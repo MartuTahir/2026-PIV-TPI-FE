@@ -16108,6 +16108,11 @@
     "unitLockedTitle": "Esta unidad todavía está bloqueada",
     "backToArchipelago": "Volver al archipiélago",
     "pageHeading": "Unidad del roadmap",
+    "cameraModesShort": {
+      "third": "3ª",
+      "first": "1ª",
+      "free": "Libre"
+    },
     "cameraModes": {
       "third": "3ª Persona",
       "first": "1ª Persona",
@@ -16880,7 +16885,8 @@
     "contentOne": "contenido",
     "contentMany": "contenidos",
     "locked": "🔒 Bloqueada",
-    "lockedTitle": "Completá las unidades requisito para entrar"
+    "lockedTitle": "Completá las unidades requisito para entrar",
+    "nextStepLabel": "Siguiente paso:"
   },
   "worldsPage": {
     "groupLabel": "Comisión",
@@ -16892,6 +16898,11 @@
     "title": "Archipiélago {{ name }}",
     "hint": "⛵ Clic o arrastra en el agua para navegar · Clic en una isla para atracar",
     "no3d": "Tu navegador no puede mostrar el mapa 3D del archipiélago.",
+    "routeStart": "Salida",
+    "routeGoal": "Meta",
+    "routePosition": "Unidad {{ position }} de {{ total }}",
+    "routeHint": "El camino une las unidades en orden: se sale por la primera y se llega a la meta.",
+    "routeAria": "Camino de las unidades",
     "loading": "Cargando…",
     "loadError": "No pudimos cargar el archipiélago",
     "retry": "Reintentar",
@@ -16913,7 +16924,41 @@
       "oneXp": "Para entrar completá la unidad {{ name }} y sumá {{ xp }} XP más",
       "allXp": "Para entrar completá las unidades {{ names }} y sumá {{ xp }} XP más",
       "anyXp": "Para entrar completá alguna de estas unidades ({{ names }}) y sumá {{ xp }} XP más",
-      "generic": "Esta unidad todavía está bloqueada: primero completá lo que piden sus nodos en otras unidades."
+      "generic": "Esta unidad todavía está bloqueada: primero completá lo que piden sus nodos en otras unidades.",
+      "nextStep": {
+        "one": "Completá la unidad {{ name }} y volvé a intentar.",
+        "all": "Completá las unidades {{ names }} y volvé a intentar.",
+        "any": "Completá alguna de estas unidades ({{ names }}) y volvé a intentar.",
+        "xp": "Sumá {{ xp }} XP más y volvé a intentar.",
+        "oneXp": "Completá la unidad {{ name }} y sumá {{ xp }} XP más.",
+        "allXp": "Completá las unidades {{ names }} y sumá {{ xp }} XP más.",
+        "anyXp": "Completá alguna de estas unidades ({{ names }}) y sumá {{ xp }} XP más.",
+        "archived": "La materia está archivada: pedile a tu docente que la reactive.",
+        "noLives": "Recuperá vidas y volvé a intentar.",
+        "dateRestricted": "Volvé cuando la unidad esté disponible.",
+        "nodeUnavailable": "Tu docente todavía no habilitó los nodos de esta unidad.",
+        "groupRestricted": "Pedile a tu docente que habilite la unidad para tu comisión.",
+        "notEnrolled": "Pedile a tu docente que te inscriba en la materia.",
+        "generic": "Abrí las unidades anteriores y completá sus nodos obligatorios; después volvé a esta."
+      }
+    },
+    "unitOrder": {
+      "title": "Orden de las unidades",
+      "summary": "{{ count }} unidades en orden",
+      "intro": "Las unidades se recorren en este orden. Lo define la materia: se edita en la lista de unidades del curso.",
+      "position": "Unidad {{ position }}",
+      "positionOf": "Es la unidad {{ position }} de {{ total }}.",
+      "whereEdited": "El orden lo define la materia y se edita en la lista de unidades del curso (Materias).",
+      "reasonLabel": "Motivo:",
+      "nextStepLabel": "Siguiente paso:",
+      "fogNote": "Niebla: todavía no podés entrar a esta unidad.",
+      "viewOnMap": "Ver en el mapa",
+      "viewOnMapOf": "Ver {{ name }} en el mapa",
+      "state": {
+        "open": "Abierta",
+        "locked": "Bloqueada",
+        "complete": "Completada"
+      }
     },
     "resetZoom": "100%",
     "resetZoomTitle": "Restablecer zoom de cámara",
@@ -16923,6 +16968,12 @@
       "completed": "★ ★ ★ SUPERADA",
       "inProgress": "⚔️ EN TRAVESÍA"
     }
+  },
+  "unlockCelebration": {
+    "nodeTitle": "Nodo desbloqueado",
+    "unitTitle": "Unidad desbloqueada",
+    "inUnit": "en {{ unit }}",
+    "close": "Cerrar el aviso"
   },
   "roadmapStore": {
     "zoneAdded": "Zona «{{ name }}» creada",

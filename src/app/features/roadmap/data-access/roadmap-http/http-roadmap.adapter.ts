@@ -563,6 +563,18 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
               positionX: dto.positionX ?? current.positionX,
               positionY: dto.positionY ?? current.positionY,
               biome: dto.biome ?? current.biome,
+              availableFrom: Object.hasOwn(dto, 'availableFrom')
+                ? dto.availableFrom
+                : current.availableFrom,
+              availableUntil: Object.hasOwn(dto, 'availableUntil')
+                ? dto.availableUntil
+                : current.availableUntil,
+              allowedRetries:
+                dto.allowedRetries !== undefined ? dto.allowedRetries : current.allowedRetries,
+              timeLimitMinutes:
+                dto.timeLimitMinutes !== undefined
+                  ? dto.timeLimitMinutes
+                  : current.timeLimitMinutes,
             },
             sortOrderOf(current, index),
           ),

@@ -714,6 +714,18 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2');
     expect(body['livesPolicy']).toBe('RECOVERY');
     expect(body['lifeRecovery']).toBeUndefined();
+    expect(body['allowedRetries']).toBe(0);
+    for (const key of [
+      'availableFrom',
+      'availableUntil',
+      'timeLimitMinutes',
+      'available_from',
+      'available_until',
+      'time_limit_minutes',
+    ]) {
+      expect(body[key]).toBeUndefined();
+    }
+    expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-2']);
     expect(activityId).toBe('n-2');
     expect(livesPolicy).toBe('RECOVERY');
   });
@@ -750,6 +762,33 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastBody).not.toHaveProperty('availableUntil');
     expect(httpService.lastBody).not.toHaveProperty('allowedRetries');
     expect(httpService.lastBody).not.toHaveProperty('timeLimitMinutes');
+  });
+
+  it('preserves existing node windows and limits when an edit omits those fields', () => {
+    const existing = structuredClone(ROADMAP);
+    existing.sections[0].nodes[1] = {
+      ...existing.sections[0].nodes[1],
+      availableFrom: '2026-10-23T10:00:00Z',
+      availableUntil: '2026-10-24T10:00:00Z',
+      allowedRetries: 3,
+      timeLimitMinutes: 30,
+    };
+    httpService.getHandler = (): Observable<unknown> => of(wrap(existing));
+
+    adapter
+      .updateActivity('c-1', 's-1', 'n-2', {
+        name: 'Renamed',
+        type: 'boss',
+        isMandatory: true,
+      })
+      .subscribe();
+
+    expect(httpService.lastBody).toMatchObject({
+      availableFrom: '2026-10-23T10:00:00Z',
+      availableUntil: '2026-10-24T10:00:00Z',
+      allowedRetries: 3,
+      timeLimitMinutes: 30,
+    });
   });
 
   it('edits nodes inside a subsection without treating them as missing', () => {

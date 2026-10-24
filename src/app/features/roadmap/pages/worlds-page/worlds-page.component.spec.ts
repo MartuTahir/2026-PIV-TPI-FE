@@ -47,6 +47,11 @@ describe('WorldsComponent (island map)', () => {
     updateSections: vi.fn(),
     resize: vi.fn(),
     destroy: vi.fn(),
+    setAtmosphere: vi.fn(),
+
+    celebrateUnlockUnit: vi.fn().mockReturnValue(false),
+    cancelUnlockCelebration: vi.fn(),
+    unlockBannerAnchor: vi.fn().mockReturnValue(null),
   };
 
   beforeEach(() => {
@@ -345,12 +350,29 @@ describe('WorldsComponent (island map)', () => {
     });
   });
 
-  it('without WebGL it explains that the 3D map cannot be shown instead of a blank page', async () => {
+  it('without WebGL it renders the accessible DOM route instead of a blank page', async () => {
     const fixture = await create({ webgl: false });
 
     expect(fixture.debugElement.query(By.css('canvas'))).toBeNull();
     expect(mock3d.init).not.toHaveBeenCalled();
-    expect(text(fixture)).toContain('Tu navegador no puede mostrar el mapa 3D');
+    expect(fixture.debugElement.query(By.css('.worlds-route-fallback'))).not.toBeNull();
+    expect(text(fixture)).toContain('El camino une las unidades en orden');
+  });
+
+  it('keeps the accessible route available with WebGL and selects a stop by keyboard control', async () => {
+    const fixture = await create({ webgl: true });
+    const root = fixture.nativeElement as HTMLElement;
+    const stops = root.querySelectorAll<HTMLButtonElement>('.worlds-route .route-stop');
+
+    expect(root.querySelector('canvas')).not.toBeNull();
+    expect(stops.length).toBeGreaterThan(0);
+    expect(stops[0]?.getAttribute('aria-label')).toContain('Salida');
+
+    const target = stops[1];
+    if (!target) throw new Error('the course has no second route stop');
+    target.click();
+    fixture.detectChanges();
+    expect(target.getAttribute('aria-current')).toBe('true');
   });
 
   it('in 3D it shows the floating card when hovering over an island', async () => {
