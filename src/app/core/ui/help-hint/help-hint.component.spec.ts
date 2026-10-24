@@ -20,10 +20,8 @@ import { HelpMascotStage } from './mascot/help-mascot-stage.service';
 const DICTIONARY: Record<string, string> = {
   'core.helpHint.trigger': 'Ayuda: {{ topic }}',
   'core.helpHint.close': 'Cerrar la ayuda',
-  'common.actions.close': 'Cerrar',
   'core.helpHint.previous': 'Anterior',
   'core.helpHint.next': 'Siguiente',
-  'core.helpHint.done': 'Entendido',
   'core.helpHint.step': 'Paso {{ current }} de {{ total }}',
   'test.coins.title': 'Monedas',
   'test.coins.s1': 'Primer paso.',
