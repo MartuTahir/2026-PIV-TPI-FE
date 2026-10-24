@@ -52,6 +52,7 @@ the front (see "Decisions").
 - [x] T5 — Feed card: author avatar (route: delegated writer)
 - [x] T6 — Feed card: whole card opens the thread, F-20 (route: delegated writer)
 - [x] T7 — Question editor in a right drawer from the feed (route: delegated writer; trigger: 3+ non-trivial files)
+- [x] T8 — Feed card titles are not underlined (user, 2026-10-23; route: inline, one CSS rule)
 
 ## Acceptance criteria
 
@@ -151,8 +152,10 @@ to be called 1 times, but got 0 times`; "has no back link…": `expected <app-ba
   post-editor-page and post-editor specs 103/103, then community suite + `dictionaries.spec.ts` 55 files,
   1018 tests. `check:fast` OK. Commit: `b60ae9066`.
 
+- T8 done inline: `.title-link` uses `text-decoration: none` (the hover colour change stays as the link cue,
+  and the whole card is the link since T6). CSS-only TDD exception; `check:fast` OK.
+
 ## Next step
 
-Closure checks on the branch (`lint:all`), visual check of the drawer and the card in the browser, then push
-and PR (user's decision). Follow-up: pass `author.avatarUrl` through `FeedCard` (`data-access/feed-view.ts`) so
-the card shows photos, not only initials.
+Visual check in the browser, rebase on `origin/develop` and PR (user's decision). Parked: livelier community
+redesign (Engram `community/redesign-livelier-arcade`).
