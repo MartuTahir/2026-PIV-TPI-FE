@@ -11030,8 +11030,6 @@
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
       "movements": "Movements",
       "auctions": "Auctions",
-      "movementsSubtitle": "Every lives and coins movement of the course, with its detail.",
-      "auctionsSubtitle": "The auctions you won in the course and the coins you paid for each one.",
       "backToWallet": "Back to the inventory"
     },
     "recent": {

@@ -11030,8 +11030,6 @@
       "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía.",
       "movements": "Movimientos",
       "auctions": "Subastas",
-      "movementsSubtitle": "Todos los movimientos de vidas y monedas del curso, con su detalle.",
-      "auctionsSubtitle": "Las subastas que ganaste en el curso y las monedas que pagaste por cada una.",
       "backToWallet": "Volver al inventario"
     },
     "recent": {
