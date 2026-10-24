@@ -125,6 +125,23 @@ export function adjustLlmWeights(criteria: readonly LlmCriterionDraft[]): LlmCri
     .slice(0, missing)
     .forEach(part => part.cents++);
 
+  // The weight input accepts 0.01 at the least: a tiny or zero share is lifted to that, and the
+  // cents it needs come from the biggest shares so the total stays exactly 100.
+  const MIN_CENTS = 1;
+  let lifted = 0;
+  for (const part of parts) {
+    if (part.cents < MIN_CENTS) {
+      lifted += MIN_CENTS - part.cents;
+      part.cents = MIN_CENTS;
+    }
+  }
+  while (lifted > 0) {
+    const biggest = parts.reduce((max, part) => (part.cents > max.cents ? part : max));
+    if (biggest.cents <= MIN_CENTS) break;
+    biggest.cents--;
+    lifted--;
+  }
+
   return criteria.map((criterion, index) => ({
     ...criterion,
     weight: String(parts[index].cents / 100),

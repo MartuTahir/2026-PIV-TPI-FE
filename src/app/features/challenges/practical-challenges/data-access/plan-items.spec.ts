@@ -1,4 +1,4 @@
-import { LlmRubricDraft, LlmRubricIssue } from './llm-grading-rubric.models';
+import { LlmCriterionDraft, LlmRubricDraft, LlmRubricIssue } from './llm-grading-rubric.models';
 import { adjustLlmWeights, aiPlanItems, areaOfItem, systemPlanItems } from './plan-items';
 import { TEST_CATALOG, TEST_DOCUMENT_WITH_CRITERIA } from './rubric-document-testing';
 import { RUBRIC_AREAS } from './rubric-document.models';
@@ -104,6 +104,26 @@ describe('plan items', () => {
       ]);
 
       expect(adjusted.map(criterion => criterion.weight)).toEqual(['66.67', '33.33']);
+    });
+
+    it('never leaves a weight under the 0.01 the input accepts and still adds up to 100', () => {
+      const row = (weight: string): LlmCriterionDraft => ({
+        criterionId: weight,
+        label: 'A',
+        description: 'd',
+        weight,
+      });
+      const adjusted = adjustLlmWeights([row('100'), row('0'), row('-5'), row('0.0001')]);
+
+      const weights = adjusted.map(criterion => Number(criterion.weight));
+      expect(weights.every(weight => weight >= 0.01)).toBe(true);
+      expect(Math.round(weights.reduce((total, weight) => total + weight, 0) * 100)).toBe(10_000);
+      expect(adjusted.map(criterion => criterion.weight)).toEqual([
+        '99.97',
+        '0.01',
+        '0.01',
+        '0.01',
+      ]);
     });
 
     it('keeps the rest of the row and leaves an all-zero list untouched', () => {
