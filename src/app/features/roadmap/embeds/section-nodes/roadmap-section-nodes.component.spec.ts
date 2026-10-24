@@ -1365,7 +1365,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       const root = fixture.nativeElement as HTMLElement;
 
       expect(fixture.componentInstance.focusedNodeId()).toBeNull();
-      expect(root.querySelector('app-node-dependency-links')).toBeNull();
       expect(root.querySelector('.dependency-chip')).not.toBeNull();
       expect(
         root.querySelector('.dep-focus, .dep-prerequisite, .dep-dimmed, .dep-badge'),

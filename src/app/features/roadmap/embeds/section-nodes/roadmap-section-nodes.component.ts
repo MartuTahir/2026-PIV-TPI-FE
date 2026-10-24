@@ -88,6 +88,7 @@ import {
   type EditorResult,
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
+import { PrerequisiteJumpService } from '../../ui/prerequisite-chips/prerequisite-jump.service';
 import { DIFFICULTY_LABEL, NODE_TYPE_LIST_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   type PrerequisiteChip,
@@ -190,9 +191,6 @@ interface Dependencies {
 
 /** Pause before the focus clears when the pointer leaves a row, so crossing a gap does not flicker. */
 const FOCUS_LEAVE_DELAY_MS = 120;
-
-/** How long the destination of a prerequisite chip stays marked after the jump. */
-const JUMP_HIGHLIGHT_MS = 2500;
 
 /** Page size of the fallback catalogue read; the Motor caps `size` at 100. */
 const CATALOG_PAGE_SIZE = 100;
@@ -342,6 +340,7 @@ export class RoadmapSectionNodesComponent {
   private readonly dialogs = viewChild.required<TemplateRef<unknown>>('dialogs');
   private readonly viewContainer = inject(ViewContainerRef);
   private readonly document = inject(DOCUMENT);
+  private readonly jump = inject(PrerequisiteJumpService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dragAutoScroll = inject(DragAutoScrollService);
   private readonly appRef = inject(ApplicationRef);
@@ -722,7 +721,7 @@ export class RoadmapSectionNodesComponent {
 
   private focusNode(nodeId: string): void {
     clearTimeout(this.focusClearTimer);
-    if (this.movingFocus || this.dragRow() || nodeId === this.dismissedNodeId) return;
+    if (this.jump.isMovingFocus || this.dragRow() || nodeId === this.dismissedNodeId) return;
     this.dismissedNodeId = null;
     this.focusedNodeId.set(nodeId);
   }
@@ -807,62 +806,12 @@ export class RoadmapSectionNodesComponent {
     return byNode;
   });
 
-  /** True while a jump moves the focus: that focus must not mark the destination's prerequisites. */
-  private movingFocus = false;
-  private jumpTimer: ReturnType<typeof setTimeout> | undefined;
-
-  /** Marks only the node a prerequisite chip led to, for a moment, and not what it needs. */
-  private highlightJump(target: HTMLElement): void {
-    clearTimeout(this.jumpTimer);
-    this.document.querySelectorAll('[data-jump]').forEach(el => el.removeAttribute('data-jump'));
-    this.focusedNodeId.set(null);
-    target.setAttribute('data-jump', 'true');
-    this.jumpTimer = setTimeout(() => target.removeAttribute('data-jump'), JUMP_HIGHLIGHT_MS);
-  }
-
-  private focusAfterJump(element: HTMLElement | null | undefined): void {
-    this.movingFocus = true;
-    element?.focus({ preventScroll: true });
-    this.movingFocus = false;
-  }
-
   /** Reveals the unit containing a prerequisite and focuses its row. */
   goToPrerequisite(nodeId: string): void {
     const entry = this.dependencyIndex().activities.get(nodeId);
     if (!entry) return;
-    const unitNames = entry.sectionName.split(' › ');
-    const reveal = (depth: number): void => {
-      const target = this.document.getElementById(`roadmap-node-${nodeId}`);
-      if (target) {
-        target.scrollIntoView({
-          block: 'center',
-          behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-            ? 'auto'
-            : 'smooth',
-        });
-        this.highlightJump(target);
-        this.focusAfterJump(target.querySelector<HTMLElement>('button, a'));
-        return;
-      }
-      if (depth >= unitNames.length) {
-        const card = Array.from(
-          this.document.querySelectorAll<HTMLElement>('[data-section-title]'),
-        ).find(element => element.dataset['sectionTitle'] === unitNames.at(-1));
-        card?.scrollIntoView({ block: 'center' });
-        if (card) this.highlightJump(card);
-        this.focusAfterJump(card);
-        return;
-      }
-      const card = Array.from(
-        this.document.querySelectorAll<HTMLElement>('[data-section-title]'),
-      ).find(element => element.dataset['sectionTitle'] === unitNames[depth]);
-      const details = card?.querySelector<HTMLDetailsElement>(
-        ':scope > details.section-disclosure',
-      );
-      if (details && !details.open) details.querySelector<HTMLElement>('summary')?.click();
-      window.setTimeout(() => reveal(depth + 1), 0);
-    };
-    reveal(0);
+    this.focusedNodeId.set(null);
+    this.jump.go(entry.sectionName.split(' › '), `roadmap-node-${nodeId}`);
   }
 
   /** What each node of the list requires, in words, for screen readers (the summary is visual). */

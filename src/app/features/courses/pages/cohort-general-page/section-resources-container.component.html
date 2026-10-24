@@ -26,6 +26,7 @@
         @let role = dependencyRoleOf(node.id);
         <li
           [id]="'student-roadmap-node-' + node.id"
+          tabindex="-1"
           [class.dep-focus]="role === 'focus'"
           [class.dep-prerequisite]="role === 'prerequisite'"
           [class.dep-dimmed]="role === 'dimmed'"

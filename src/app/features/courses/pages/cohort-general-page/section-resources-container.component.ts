@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -58,12 +57,10 @@ import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
 } from '../../../roadmap/ui/prerequisite-chips/prerequisite-chips.component';
+import { PrerequisiteJumpService } from '../../../roadmap/ui/prerequisite-chips/prerequisite-jump.service';
 
 /** Focus key of a listed content that has no node in the roadmap. */
 const looseContentKey = (contentId: string): string => `content:${contentId}`;
-
-/** How long the destination of a prerequisite chip stays marked after the jump. */
-const JUMP_HIGHLIGHT_MS = 2500;
 
 /**
  * Smart section-level resource loader used by the cohort overview. For whoever edits the course,
@@ -91,7 +88,7 @@ export class SectionResourcesContainerComponent {
   private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
-  private readonly document = inject(DOCUMENT);
+  private readonly jump = inject(PrerequisiteJumpService);
   /** Cohort of the page: its AI switch decides whether a node may use the platform AI. */
   private readonly cohortFacade = inject(CohortContextFacade, { optional: true });
 
@@ -151,7 +148,7 @@ export class SectionResourcesContainerComponent {
     }
     // The server keeps open a node created before its prerequisites were saved, so the saved
     // rule is checked here too: a node whose prerequisites are pending reads as blocked.
-    if (this.prerequisiteChips().has(node.id) && !this.ruleMetOf()(node)) return 'blocked';
+    if (!this.ruleMetOf()(node)) return 'blocked';
     return 'available';
   }
 
@@ -161,7 +158,9 @@ export class SectionResourcesContainerComponent {
 
   /** Reading nodes of the unit: the contents the student sees listed under «Recursos». */
   private readonly readingNodes = computed<readonly Activity[]>(() =>
-    (this.unit()?.activities ?? []).filter(node => !!node.contentId),
+    (this.unit()?.activities ?? []).filter(
+      node => !!node.contentId || (node.type === 'theory' && !!node.resourceUrl),
+    ),
   );
 
   /** Nodes that can list prerequisites: the challenges and the readings. */
@@ -193,7 +192,11 @@ export class SectionResourcesContainerComponent {
     const chips = this.prerequisiteChips();
     const readings = this.readingNodes();
     return this.contents().flatMap((content): ResourceEntry[] => {
-      const nodes = readings.filter(node => node.contentId === content.id);
+      const nodes = readings.filter(
+        node =>
+          node.contentId === content.id ||
+          (!!content.externalUrl && node.resourceUrl === content.externalUrl),
+      );
       if (!nodes.length) return [{ key: content.id, content }];
       return nodes.map(node => ({
         key: node.id,
@@ -281,9 +284,6 @@ export class SectionResourcesContainerComponent {
 
   /** Node whose prerequisites are marked (pointer over or focus inside its row); null at rest. */
   readonly focusedNodeId = signal<string | null>(null);
-  /** True while a jump to a prerequisite moves the focus: that focus must not mark anything. */
-  private movingFocus = false;
-  private jumpTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly focusedPrerequisiteIds = computed(
     () =>
@@ -302,7 +302,7 @@ export class SectionResourcesContainerComponent {
   }
 
   focusNode(nodeId: string): void {
-    if (!this.movingFocus) this.focusedNodeId.set(nodeId);
+    if (!this.jump.isMovingFocus) this.focusedNodeId.set(nodeId);
   }
 
   clearFocus(): void {
@@ -314,68 +314,19 @@ export class SectionResourcesContainerComponent {
     if (!row.contains(event.relatedTarget as Node | null)) this.clearFocus();
   }
 
-  /** Marks only the node a prerequisite chip led to, for a moment, and not what it needs. */
-  private highlightJump(target: HTMLElement): void {
-    clearTimeout(this.jumpTimer);
-    this.document.querySelectorAll('[data-jump]').forEach(el => el.removeAttribute('data-jump'));
-    this.clearFocus();
-    target.setAttribute('data-jump', 'true');
-    this.jumpTimer = setTimeout(() => target.removeAttribute('data-jump'), JUMP_HIGHLIGHT_MS);
-  }
-
-  /** Moves the keyboard focus to the destination of a jump without marking its prerequisites. */
-  private focusAfterJump(element: HTMLElement): void {
-    this.movingFocus = true;
-    element.focus({ preventScroll: true });
-    this.movingFocus = false;
-  }
-
   /** Moves to the prerequisite's challenge, or to its course section when it is reading content. */
   goToPrerequisite(nodeId: string): void {
     const sections = withSubsections(this.store?.sections() ?? []);
-    const activity = sections
-      .flatMap(section => section.activities)
-      .find(node => node.id === nodeId);
-    const targetId = activity?.contentId
-      ? `course-resource-${nodeId}`
-      : `student-roadmap-node-${nodeId}`;
-    const target = this.document.getElementById(targetId);
-    if (target) {
-      target.scrollIntoView({
-        block: 'center',
-        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-          ? 'auto'
-          : 'smooth',
-      });
-      this.highlightJump(target);
-      const control = target.querySelector<HTMLElement>('button');
-      if (control) this.focusAfterJump(control);
-      return;
-    }
     const unit = sections.find(section => section.activities.some(node => node.id === nodeId));
     if (!unit) return;
-    const card = Array.from(
-      this.document.querySelectorAll<HTMLElement>('[data-section-title]'),
-    ).find(element => element.dataset['sectionTitle'] === unit.name);
-    if (!card) return;
-    const details = card.querySelector<HTMLDetailsElement>(':scope > details.section-disclosure');
-    if (details && !details.open) details.querySelector<HTMLElement>('summary')?.click();
-    window.setTimeout(() => {
-      const node = this.document.getElementById(targetId);
-      const destination = node ?? card;
-      destination.scrollIntoView({
-        block: 'center',
-        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-          ? 'auto'
-          : 'smooth',
-      });
-      this.highlightJump(destination);
-      this.focusAfterJump(
-        node?.querySelector<HTMLElement>('button, a') ??
-          details?.querySelector<HTMLElement>('summary') ??
-          card,
-      );
-    }, 0);
+    const isReading = sections
+      .flatMap(section => section.activities)
+      .some(node => node.id === nodeId && (!!node.contentId || !!node.resourceUrl));
+    this.clearFocus();
+    this.jump.go(
+      [unit.name],
+      isReading ? `course-resource-${nodeId}` : `student-roadmap-node-${nodeId}`,
+    );
   }
 
   /** Opens the student's attempt history without starting or resuming an attempt. */

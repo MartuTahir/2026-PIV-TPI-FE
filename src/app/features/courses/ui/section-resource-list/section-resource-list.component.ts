@@ -59,6 +59,7 @@ export interface ResourceEntry {
             @let info = row.info;
             <li
               [id]="'course-resource-' + row.key"
+              tabindex="-1"
               [class.dep-focus]="resourceRoles().get(row.key) === 'focus'"
               [class.dep-prerequisite]="resourceRoles().get(row.key) === 'prerequisite'"
               [class.dep-dimmed]="resourceRoles().get(row.key) === 'dimmed'"
@@ -191,7 +192,7 @@ export interface ResourceEntry {
       border-color: var(--tpi-primary);
     }
     li.dep-dimmed {
-      opacity: 0.55;
+      opacity: 0.7;
     }
     li {
       display: grid;

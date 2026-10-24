@@ -257,7 +257,8 @@ describe('SectionResourcesContainerComponent', () => {
       fixture.detectChanges();
     }
 
-    it('shows prerequisite labels, status, and an expand control for overflow', () => {
+    /** A challenge that needs five readings, only the first one passed once `completed` is set. */
+    function prepareChips(): { completed: ReturnType<typeof signal<boolean>> } {
       const prerequisite = {
         id: 'node-reading',
         name: 'Lectura previa',
@@ -300,9 +301,14 @@ describe('SectionResourcesContainerComponent', () => {
       recreateFixture();
       fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
       fixture.detectChanges();
+      return { completed };
+    }
 
-      const chip = (fixture.nativeElement as HTMLElement).querySelector('.dependency-chip');
+    it('labels a pending prerequisite without a status icon and blocks the node', () => {
+      prepareChips();
       const host = fixture.nativeElement as HTMLElement;
+      const chip = host.querySelector('.dependency-chip');
+
       expect(host.querySelector('.dependency-label')?.textContent).toContain('Depende de');
       expect(chip?.textContent).toContain('Lectura previa');
       expect(chip?.textContent).not.toContain('Pendiente');
@@ -310,13 +316,25 @@ describe('SectionResourcesContainerComponent', () => {
       expect(chip?.classList).toContain('tpi-btn-ghost');
       expect(chip?.getAttribute('aria-label')).toContain('Pendiente');
       expect(host.querySelector('.node-state-heading-blocked')).not.toBeNull();
+    });
+
+    it('folds the chips past the limit behind an expand control', () => {
+      prepareChips();
+      const host = fixture.nativeElement as HTMLElement;
+
       expect(host.querySelectorAll('.dependency-chip')).toHaveLength(3);
       host.querySelector<HTMLButtonElement>('.dependency-more')?.click();
       fixture.detectChanges();
       expect(host.querySelectorAll('.dependency-chip')).toHaveLength(5);
+    });
+
+    it('marks a passed prerequisite with the check and the success look', () => {
+      const { completed } = prepareChips();
+      const chip = (fixture.nativeElement as HTMLElement).querySelector('.dependency-chip');
 
       completed.set(true);
       fixture.detectChanges();
+
       expect(chip?.textContent).not.toContain('Completado');
       expect(chip?.querySelector('.dependency-status-icon')).not.toBeNull();
       expect(chip?.classList).toContain('tpi-btn-success');

@@ -39,6 +39,7 @@
           (dragend)="canWrite() && onRowDragEnd()"
           [attr.data-row-key]="rowKey(row)"
           [attr.id]="node ? 'roadmap-node-' + node.id : null"
+          tabindex="-1"
         >
           <span class="node-icon" aria-hidden="true">
             <generic-icon [name]="iconOf(row)" [size]="20" />
