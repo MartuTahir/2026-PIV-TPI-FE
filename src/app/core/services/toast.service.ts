@@ -19,14 +19,33 @@ const KIND_TO_TONE: Record<ToastKind, GenericToastTone> = {
 @Injectable({ providedIn: 'root' })
 export class ToastService {
   private readonly uiToast = inject(UiToastService);
+  private readonly i18n = inject(I18nPort, { optional: true });
+
   readonly toasts = this.uiToast.toasts.asReadonly();
 
   show(kind: ToastKind, title: string, detail?: string, timeoutMs = 6000): string {
-    const message = detail ? (title ? `${title}: ${detail}` : detail) : title;
-    return this.uiToast.show(message, {
-      tone: KIND_TO_TONE[kind],
-      duration: timeoutMs,
-    });
+    const normalizedTitle = title.trim();
+    const normalizedDetail = detail?.trim();
+    const message = normalizedDetail
+      ? normalizedTitle
+        ? `${normalizedTitle}: ${normalizedDetail}`
+        : normalizedDetail
+      : normalizedTitle || (this.i18n?.t('errors.unexpected') ?? 'Error inesperado');
+    const tone = KIND_TO_TONE[kind];
+
+    // The same message still visible: one click, one toast, however many paths announce it.
+    const duplicate = this.uiToast
+      .toasts()
+      .find(toast => toast.message === message && toast.tone === tone);
+    if (duplicate) return duplicate.id;
+
+    const visible = this.uiToast.toasts();
+    const overflow = visible.length - MAX_VISIBLE_TOASTS + 1;
+    if (overflow > 0) {
+      for (const stale of visible.slice(0, overflow)) this.uiToast.dismiss(stale.id);
+    }
+
+    return this.uiToast.show(message, { tone, duration: timeoutMs });
   }
 
   info(title: string, detail?: string): string {
