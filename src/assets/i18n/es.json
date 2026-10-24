@@ -4811,7 +4811,6 @@
         "template": "Elegí una plantilla base para continuar.",
         "nameRequired": "El nombre es obligatorio.",
         "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
-        "descriptionRequired": "La descripción es obligatoria.",
         "descriptionTooLong": "La descripción puede tener hasta 500 caracteres.",
         "priceRequired": "El precio es obligatorio.",
         "priceRange": "Ingresá un entero entre 1 y 999.999 monedas, con hasta 6 dígitos y sin puntos, comas ni espacios.",
@@ -6843,6 +6842,16 @@
         "unavailable": "El generador no está disponible ahora. Probá de nuevo en unos minutos.",
         "timeout": "El generador tardó demasiado en responder. Revisá tus pedidos antes de reintentar.",
         "generic": "El generador no pudo responder. Probá de nuevo en unos minutos."
+      },
+      "violations": {
+        "totalQuestions": "La cantidad de preguntas pedida no está entre las permitidas. Ajustá el número e intentá de nuevo.",
+        "typePercent": "El reparto por tipo de pregunta tiene que sumar 100 %. Ajustá los porcentajes.",
+        "difficultyPercent": "El reparto por dificultad tiene que sumar 100 %. Ajustá los porcentajes.",
+        "documents": "Los documentos elegidos no están disponibles o el pedido no los admite. Revisá la selección.",
+        "pages": "El rango de páginas de un documento no es válido: revisá las páginas de inicio y fin.",
+        "focusTopic": "El tema de foco no se puede usar: revisá su largo y que no traiga instrucciones incrustadas.",
+        "instructions": "Las indicaciones no se pueden usar: revisá su largo y que no traigan instrucciones incrustadas.",
+        "generic": "Revisá las instrucciones y los parámetros de generación ingresados."
       },
       "title": "Generar preguntas con IA",
       "subtitle": "El generador de LLM escribe preguntas teóricas a partir del material del curso. Después las revisás una por una y solo las que apruebes pasan a tu banco.",
@@ -9402,23 +9411,31 @@
           "description": "Revisa los mensajes antes de que lleguen al tutor."
         },
         "EVALUATOR": {
-          "name": "Evaluador",
+          "name": "Evaluador Tutor",
           "description": "Corrige los intentos contra la rúbrica y las respuestas abiertas. Un modelo nuevo tiene que pasar la calibración antes de activarse."
         },
         "PRACTICAL_GRADER": {
-          "name": "Corrector prácticos",
+          "name": "Evaluador Práctico",
           "description": "Corrige los desafíos prácticos de los alumnos. Tiene su propio modelo, aparte del evaluador del tutor, y no pasa por la calibración de este servicio."
         },
         "GENERATOR": {
           "name": "Generador teóricos",
           "description": "Genera borradores de preguntas teóricas con el material del curso. Se configura solo para toda la plataforma."
         },
+        "AGENT": {
+          "name": "Agente",
+          "description": "Responde cuando mencionan @agente en los chats y foros del curso. Sin un modelo propio usa el del tutor."
+        },
+        "OPEN_ANSWER_GRADER": {
+          "name": "Evaluador Teórico",
+          "description": "Corrige las preguntas abiertas con la rúbrica del docente. Tiene su propio modelo; si no se le asigna uno, usa el del evaluador."
+        },
         "AUTHORING": {
           "name": "Generador prácticos",
           "description": "Propone cambios en los archivos de un desafío práctico. El docente revisa la propuesta antes de usarla."
         },
         "EMBEDDING": {
-          "name": "Embeddings",
+          "name": "RAG",
           "description": "Vectoriza los documentos del curso para que el tutor los encuentre (RAG)."
         },
         "active": "Activo",
@@ -9428,6 +9445,9 @@
         "pendingCalibrationBody": "Mientras tanto se sigue usando el evaluador anterior.",
         "overrides": "Cursos que la personalizan: {{ count }}",
         "configure": "Configurar",
+        "inheritsTutor": "Usa el modelo del Tutor",
+        "inheritTutor": "Volver a usar el del Tutor",
+        "inheritedUnknown": "El modelo del Tutor no figura en la lista",
         "noModelAssigned": "Sin modelo asignado",
         "noBackupAssigned": "Sin respaldo",
         "principal": "Principal",
@@ -9465,6 +9485,9 @@
         "reset": "Volver a la configuración global",
         "originPlatform": "Plataforma",
         "originCourse": "Este curso",
+        "readOnlyNote": "Este modelo lo define la administración de la plataforma. Por ahora no se puede cambiar desde el curso.",
+        "readOnlyNoteWithKey": "El modelo de la plataforma lo define la administración. Si querés, podés usar tu propia key en este curso.",
+        "keyAction": "Usar mi key",
         "platformTest": "Lo prueba la administración",
         "notOffered": "El proveedor ya no ofrece este modelo",
         "notApplied": "Los cambios no se aplican hasta que guardes.",
@@ -9479,6 +9502,7 @@
           "candidateSaved": "Candidato guardado",
           "candidateBody": "Calibralo para que empiece a evaluar.",
           "coursePendingBody": "Queda pendiente de la calibración del curso.",
+          "agentInherited": "El agente vuelve a usar el modelo del tutor.",
           "candidateDropped": "Candidato descartado",
           "reset": "{{ name }} vuelve a la configuración global",
           "courseConfigurationFailed": "No pudimos configurar el modelo en este curso. Comprobá que las credenciales sigan vigentes.",
@@ -14280,11 +14304,8 @@
       "loading": "Cargando el curso…",
       "personal": {
         "title": "Tu key en este curso",
-        "lede": "Tu key se usa solo para lo que generás vos y, si lo activás, para el tutor de tus alumnos. El chat del material y el evaluador siguen con la IA de la plataforma. Lo que gastes con tu key no cuenta contra el presupuesto del curso.",
-        "manage": "Administrar mis keys",
         "add": "Cargar una key",
-        "noKeysTitle": "Todavía no cargaste una key personal",
-        "noKeysBody": "Queda en tu cuenta y vale para todos tus cursos, pero se usa solo donde la actives.",
+        "noKeys": "Todavía no cargaste una key personal. Cargala en la pestaña Proveedores. Queda en tu cuenta y vale para todos tus cursos, pero se usa solo donde la actives.",
         "noModels": "Tus keys todavía no ofrecen modelos de chat.",
         "model": "Modelo de tu key",
         "modelPlaceholder": "Elegí un modelo",
@@ -14297,16 +14318,13 @@
         "mineActive": "Usa tu key: {{ key }} · {{ model }}",
         "otherActive": "Usa la key personal de otro docente del curso.",
         "unavailable": "Tu key o su modelo ya no están disponibles: se usa la IA de la plataforma.",
-        "statusPlatform": "Plataforma",
-        "statusMine": "Tu key",
-        "statusOther": "Otro docente",
         "uses": {
           "generator": {
-            "title": "Lo que generás vos",
+            "title": "Generador teóricos",
             "body": "Preguntas y borradores que pedís en este curso. Si tu key falla, el pedido falla con el motivo y no se usa la IA de la plataforma."
           },
           "tutor": {
-            "title": "El tutor de tus alumnos",
+            "title": "Tutor",
             "body": "Lo usan todos los alumnos del curso. Hay uno solo por curso: si otro docente activa su key, reemplaza la tuya. Si tu key falla, tus alumnos siguen con el tutor de la plataforma."
           }
         },
@@ -14319,14 +14337,19 @@
         "keyAdded": "Tu key quedó guardada en tu cuenta",
         "loadError": "No se pudo cargar tu key en este curso."
       },
+      "tabs": {
+        "providers": "Proveedores LLM",
+        "models": "Modelos LLM"
+      },
       "functions": {
         "title": "Modelos del curso",
-        "lede": "Qué modelo usa cada función de IA en este curso. Los cambia solo la administración.",
-        "platform": "Plataforma",
-        "course": "Elegido para este curso",
-        "pending": "Espera la calibración del curso",
+        "lede": "Qué modelo usa cada función de IA en este curso. Los cambia solo la administración. En Tutor y Generador teóricos podés usar tu propia key, y lo que gastes con ella no cuenta contra el presupuesto del curso.",
+        "setByAdmin": "Definido por la administración",
+        "personalMine": "Con tu key personal",
+        "personalOther": "Con la key personal de otro docente",
         "personalTutor": "Key personal de un docente; si falla, sigue la plataforma",
         "unknownModel": "Modelo de la plataforma",
+        "deploymentsError": "No se pudieron cargar los modelos de cada función. Se muestran sin el nombre del modelo.",
         "loadError": "No se pudieron cargar las funciones del curso."
       }
     },
@@ -18797,7 +18820,7 @@
       },
       "discarding": "Dando de baja...",
       "notFound": "La pregunta no existe o no es tuya.",
-      "loadFailed": "No se pudo cargar la pregunta",
+      "loadFailed": "No pudimos cargar los datos de la pregunta. Verificá el identificador o probá de nuevo.",
       "updated": "Pregunta guardada como v{{ number }}",
       "discardFailed": "No se pudo dar de baja la pregunta",
       "copyOf": "Copia de una pregunta existente: cambiá lo que necesites antes de crearla.",
@@ -18806,7 +18829,8 @@
       "editSubtitle": "Versión {{ number }} de {{ total }}. El tipo no se puede cambiar.",
       "close": "Cerrar el editor",
       "typesNoun": "tipos",
-      "backToBank": "Volver al banco"
+      "backToBank": "Volver al banco",
+      "recalculationLost": "Esta modificación requiere recalcular los puntajes de intentos previos. Confirmá la acción para continuar."
     },
     "impact": {
       "title": "Confirmar el recálculo",
@@ -18859,8 +18883,8 @@
       "created": "Se creó la categoría {{ name }}",
       "renamed": "La categoría ahora se llama {{ name }}",
       "deleted": "Se borró la categoría {{ name }}. Sus preguntas siguen en el banco.",
-      "deleteFailed": "No se pudo borrar la categoría. Probá de nuevo.",
-      "saveFailed": "No se pudo guardar la categoría. Probá de nuevo.",
+      "deleteFailed": "No se pudo eliminar la categoría. Verificá que no esté siendo utilizada o probá de nuevo.",
+      "saveFailed": "El nombre ingresado no es válido o ya existe en este curso.",
       "deleteConfirm": {
         "title": "¿Borrar la categoría {{ name }}?",
         "message": "Sus preguntas no se borran ni cambian: las que solo estaban en esta categoría pasan a «Sin categoría». No se puede deshacer.",
@@ -18884,7 +18908,8 @@
       "searchClear": "Borrar búsqueda",
       "noMatch": "Sin resultados para «{{ q }}»",
       "editorTitle": "Categorías",
-      "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}."
+      "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}.",
+      "assignFailedDetail": "No se pudieron actualizar las categorías de la pregunta. Revisá la selección e intentá de nuevo."
     },
     "questionsNoun": "preguntas",
     "clearSearchLabel": "Borrar la búsqueda",
@@ -19922,7 +19947,8 @@
       "title": "¿Dónde está el bug?",
       "hint": "Tocá la primera línea del bug y después la última. Si es una sola línea, tocala dos veces. Marcá cada bug por separado.",
       "codeLabel": "Código del desafío",
-      "pending": "Empezaste un rango en la línea {{ line }}: tocá la última línea del bug.",
+      "pendingTitle": "Selección sin terminar",
+      "pending": "Empezaste a marcar un bug en la línea {{ line }}, pero no terminaste la selección: tocá la última línea del bug (si es una sola línea, tocá la misma otra vez).",
       "cancelPending": "Cancelar",
       "marked": "Bugs marcados",
       "none": "Todavía no marcaste ningún bug.",
@@ -19960,7 +19986,9 @@
       "failedTitle": "No se pudo entregar",
       "failedBody": "Probá de nuevo en unos segundos.",
       "alreadySubmitted": "Este intento ya fue entregado.",
-      "saveFailed": "No se pudo guardar tu ?ltima respuesta. Conservamos tus cambios: volv? a entregar para reintentar."
+      "done": "Entregaste tu respuesta.",
+      "pendingSelection": "Tenés un bug sin terminar de marcar desde la línea {{ line }}: no se va a entregar.",
+      "saveFailed": "No se pudo guardar tu última respuesta. Conservamos tus cambios: volvé a entregar para reintentar."
     },
     "save": {
       "idle": "Tu respuesta se guarda sola mientras trabajás.",

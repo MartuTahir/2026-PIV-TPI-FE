@@ -476,10 +476,11 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       error: err => {
         this.isSaving.set(false);
         const parsed = parseBackendError(this.i18n, err);
+        // ERR-060: the drawer's own copy explains what to check, never the server wording.
         const reason =
           parsed.fieldErrors['category_ids'] ??
           parsed.generalError ??
-          this.i18n.t('theoryBankUi.categories.assignFailed');
+          this.i18n.t('theoryBankUi.categories.assignFailedDetail');
         this.generalError.set(
           versionSaved
             ? this.i18n.t('theoryBankUi.editor.versionSavedCategoriesFailed', {
@@ -564,7 +565,8 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
    * field the form has no place for (`type`, `payload.option_ids`), so it goes
    * to the general message instead of being silently dropped. HU51 adds two of those: the 409 of an
    * archived course (`course_cohort_id`) and the 428 of a recalculation saved without confirmation
-   * (`recalculation_confirmed`), which only happens if the edit changed between the impact and the save.
+   * (`recalculation_confirmed`), which only happens if the edit changed between the impact and the
+   * save; the 428 always means that, so it gets its own message (ERR-058).
    * With the global toast off (HU51), a 400 on a field the form has no input for (`reason`,
    * `recalculation_confirmed`, `course_cohort_id`) also goes to the general message.
    * @param err the failed impact, create or update
@@ -574,7 +576,18 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     const parsed = parseBackendError(this.i18n, err);
     // Read through `challengeErrorStatus`: in production the auth interceptor wraps the problem in an ApiError.
     const status = challengeErrorStatus(err);
-    if (status === 409 || status === 428) {
+    // ERR-058: a 428 is the one answer that always means the same thing (HU51: the edit changed
+    // between the impact and the save, so it lost its confirmation). It gets its own message
+    // instead of the parsed parts, which only repeat it less clearly.
+    if (status === 428) {
+      this.showError(this.i18n.t('theoryBankUi.editor.recalculationLost'));
+      return;
+    }
+    // A 409 is an edit the service refuses as a whole (HU48: an option id reused with another
+    // meaning, teacher review in an immediate content, HU51: an archived course). Each conflict
+    // arrives as its own `field: key` problem, which `parseBackendError` already turned into
+    // dictionary text, so what is shown is that wording and never the server's.
+    if (status === 409) {
       const messages = [...Object.values(parsed.fieldErrors), parsed.generalError];
       this.showError(messages.filter(Boolean).join('; '));
       return;

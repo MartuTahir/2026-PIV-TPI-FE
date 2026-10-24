@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -734,6 +734,147 @@ describe('CohortGeneralPageComponent', () => {
       'section-2',
       sectionsService.section.id,
     ]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const renderedTitles = Array.from(
+      host.querySelectorAll('.section-item .section-title'),
+      (title: Element) => title.textContent?.trim(),
+    );
+    expect(renderedTitles).toEqual(['Unidad 2', 'Unidad 1']);
+  });
+
+  it('sends every section ID when reordering roots with nested and orphaned subsections', () => {
+    const root = sectionsService.section;
+    const root2 = { ...root, id: 'root-2', orderIndex: 2 };
+    const child = { ...root, id: 'child', parentSectionId: root.id };
+    const nested = { ...root, id: 'nested', parentSectionId: child.id };
+    const orphan = { ...root, id: 'orphan', parentSectionId: 'missing-parent' };
+    sectionsService.sectionItems.set([root, nested, root2, orphan, child]);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component.onSectionDrop({ previousIndex: 0, currentIndex: 1 } as unknown as Parameters<
+      typeof component.onSectionDrop
+    >[0]);
+
+    expect(sectionsService.reorderSections).toHaveBeenCalledWith('cohort-200', [
+      root2.id,
+      root.id,
+      child.id,
+      nested.id,
+      orphan.id,
+    ]);
+  });
+
+  it('moves sections with five consecutive Alt shortcuts while saving and keeps their focus', async () => {
+    const roots = Array.from({ length: 5 }, (_, index) => ({
+      ...sectionsService.section,
+      id: `section-${index}`,
+      title: `Unidad ${index}`,
+      orderIndex: index,
+    }));
+    sectionsService.sectionItems.set(roots);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const summary = host.querySelector<HTMLElement>('.section-item summary.section-summary')!;
+    expect(summary.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowUp Alt+ArrowDown');
+    const expected = roots.map(section => section.id);
+    const movedId = expected[0];
+    const responses = [new Subject<undefined>(), new Subject<undefined>()];
+    let requestIndex = 0;
+    sectionsService.reorderSections.mockImplementation(() => responses[requestIndex++]);
+    const expectOrder = (): void => {
+      expect(
+        Array.from(host.querySelectorAll<HTMLElement>('.section-item')).map(
+          item => item.dataset['sectionId'],
+        ),
+      ).toEqual(expected);
+      expect(document.activeElement).toBe(summary);
+    };
+
+    summary.focus();
+    for (const direction of ['down', 'down', 'down', 'down', 'up']) {
+      const from = expected.indexOf(movedId);
+      const to = from + (direction === 'up' ? -1 : 1);
+      expected.splice(from, 1);
+      expected.splice(to, 0, movedId);
+      const event = new KeyboardEvent('keydown', {
+        key: direction === 'up' ? 'ArrowUp' : 'ArrowDown',
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      summary.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expectOrder();
+      expect(requestIndex).toBe(1);
+    }
+
+    responses[0].next(undefined);
+    responses[0].complete();
+    expect(requestIndex).toBe(2);
+    expect(sectionsService.reorderSections.mock.calls.at(-1)).toEqual(['cohort-200', expected]);
+    responses[1].next(undefined);
+    responses[1].complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.isReordering()).toBe(false);
+    expectOrder();
+  });
+
+  it('releases the saved section order after refresh and honors insertions and external moves', () => {
+    const root = sectionsService.section;
+    const root2 = { ...root, id: 'root-2', orderIndex: 1 };
+    sectionsService.sectionItems.set([root, root2]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.onSectionDrop({ previousIndex: 0, currentIndex: 1 } as unknown as Parameters<
+      typeof component.onSectionDrop
+    >[0]);
+    fixture.detectChanges();
+    expect(component.sections().map(section => section.id)).toEqual([root2.id, root.id]);
+
+    // The response to the post-save refresh confirms the persisted order.
+    sectionsService.sectionItems.set([
+      { ...root2, orderIndex: 0 },
+      { ...root, orderIndex: 2 },
+    ]);
+    fixture.detectChanges();
+    const inserted = { ...root, id: 'new-section', orderIndex: 1 };
+    sectionsService.sectionItems.update(sections => [...sections, inserted]);
+    fixture.detectChanges();
+    expect(component.sections().map(section => section.id)).toEqual([
+      root2.id,
+      inserted.id,
+      root.id,
+    ]);
+
+    sectionsService.sectionItems.update(sections =>
+      sections.map(section => ({
+        ...section,
+        orderIndex: section.id === root.id ? -1 : section.orderIndex,
+      })),
+    );
+    fixture.detectChanges();
+    expect(component.sections()[0].id).toBe(root.id);
+  });
+
+  it('does not move a section for shortcuts on controls inside its card', () => {
+    const control = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.section-item button',
+    )!;
+    control.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
+    expect(sectionsService.reorderSections).not.toHaveBeenCalled();
+  });
+
+  it('starts section dragging from the visible handle, leaving the disclosure summary clickable', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.section-item[cdkDragHandle]')).toBeNull();
+    expect(compiled.querySelector('.section-item .drag-handle[cdkDragHandle]')).toBeTruthy();
   });
 
   describe('roadmap synchronization on section mutations', () => {
