@@ -134,16 +134,18 @@ export class CourseAiPanelComponent {
             : {}),
         }));
     };
-    return Object.fromEntries(
-      (Object.keys(FUNCTION_OF_USE) as PersonalKeyUse[]).map(use => [use, optionsFor(use)]),
-    ) as Record<PersonalKeyUse, GenericSelectOption[]>;
+    return Object.fromEntries(USES.map(use => [use, optionsFor(use)])) as Record<
+      PersonalKeyUse,
+      GenericSelectOption[]
+    >;
   });
   readonly hasKeys = computed(() => !this.cards.error() && this.cards.value().length > 0);
   /** The cards wait for the assignments; the key controls only need the activations to be there. */
   readonly loading = computed(
     () => this.assignments.isLoading() && this.assignments.value().length === 0,
   );
-  readonly failed = computed(() => !!this.assignments.error() || !!this.activations.error());
+  /** Only the assignments feed the cards; each key drawer shows the errors of the keys itself. */
+  readonly failed = computed(() => !!this.assignments.error());
   readonly keysFailed = computed(() => !!this.cards.error());
 
   readonly rows = computed<PersonalKeyRow[]>(() =>

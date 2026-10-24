@@ -31,6 +31,14 @@ import {
   LlmFunctionCardComponent,
 } from '../../../admin/slices/10-llm-models/ui/llm-function-card/llm-function-card.component';
 
+/** Functions a course may not have: the platform only assigns them when it runs them there. */
+const OPTIONAL_FUNCTIONS: readonly LlmFunction[] = [
+  'PRACTICAL_GRADER',
+  'AUTHORING',
+  'OPEN_ANSWER_GRADER',
+  'AGENT',
+];
+
 /** One function of the course with how it stands, ready for its read-only card. */
 export interface CourseModelCard {
   readonly spec: FunctionSpec;
@@ -76,11 +84,19 @@ export class CourseAiModelsComponent {
   readonly cards = computed<CourseModelCard[]>(() => {
     this.i18n.lang();
     // The same functions as the ADMIN screen; Embeddings is infrastructure, not a choice to show.
-    return FUNCTIONS.filter(spec => spec.key !== 'EMBEDDING').map(spec => ({
+    return FUNCTIONS.filter(spec => spec.key !== 'EMBEDDING' && this.shown(spec.key)).map(spec => ({
       spec,
       state: this.stateOf(spec.key),
     }));
   });
+
+  /** The optional functions only show when the course has an assignment for them, as for ADMIN. */
+  private shown(fn: LlmFunction): boolean {
+    if (!OPTIONAL_FUNCTIONS.includes(fn)) {
+      return true;
+    }
+    return this.assignments().some(item => item.function === fn);
+  }
 
   private stateOf(fn: LlmFunction): CourseFunctionState {
     const personal = this.personalKeyOf(fn);

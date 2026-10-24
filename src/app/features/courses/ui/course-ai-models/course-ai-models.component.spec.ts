@@ -66,6 +66,14 @@ describe('CourseAiModelsComponent', () => {
 
   it('showsEveryStudentFunctionButEmbeddingsAsAReadOnlyCard', () => {
     const models = render();
+    fixture.componentRef.setInput('assignments', [
+      ...ASSIGNMENTS,
+      ...(['AGENT', 'OPEN_ANSWER_GRADER', 'AUTHORING', 'PRACTICAL_GRADER'] as const).map(fn => ({
+        ...ASSIGNMENTS[0],
+        function: fn,
+      })),
+    ]);
+    fixture.detectChanges();
 
     expect(models.cards().map(card => card.spec.key)).toEqual([
       'TUTOR',
@@ -80,6 +88,17 @@ describe('CourseAiModelsComponent', () => {
     const cards = host().querySelectorAll('app-llm-function-card');
     expect(cards.length).toBe(8);
     expect(host().querySelector('generic-select')).toBeNull();
+  });
+
+  it('hidesTheOptionalFunctionsTheCourseHasNoAssignmentFor', () => {
+    const models = render();
+
+    expect(models.cards().map(card => card.spec.key)).toEqual([
+      'TUTOR',
+      'MODERATOR',
+      'EVALUATOR',
+      'GENERATOR',
+    ]);
   });
 
   it('explainsTheSectionInAnInfoPopoverNextToItsTitle_notInAParagraph', () => {

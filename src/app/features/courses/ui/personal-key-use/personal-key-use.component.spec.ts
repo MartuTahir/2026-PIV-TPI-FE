@@ -71,7 +71,7 @@ describe('PersonalKeyUseComponent', () => {
     const host = render({ hasKeys: false });
 
     expect(host.textContent).toContain('Todavía no cargaste una key personal');
-    expect(host.textContent).toContain('Cargala más abajo, en «Mis claves»');
+    expect(host.textContent).toContain('Cargala en la pestaña Proveedores');
     expect(host.querySelector('generic-select')).toBeNull();
     expect(buttons(host)).toEqual([]);
   });

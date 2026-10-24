@@ -340,7 +340,7 @@ describe('CourseAiPanelComponent', () => {
 
     openKeyDrawers();
     expect(host.textContent).toContain('Todavía no cargaste una key personal');
-    expect(host.textContent).toContain('Cargala más abajo, en «Mis claves»');
+    expect(host.textContent).toContain('Cargala en la pestaña Proveedores');
     expect(host.querySelector('a[href="/profile/ai-keys"]')).toBeNull();
     panel.activate('generator');
     expect(models['activatePersonalKey']).not.toHaveBeenCalled();
@@ -382,6 +382,16 @@ describe('CourseAiPanelComponent', () => {
 
   it('showsOneReadOnlyCardPerFunction_andOffersTheKeyOnlyInTheTutorAndTheTheoryGenerator', () => {
     const host = render();
+    assignments.value.set(
+      (['AGENT', 'OPEN_ANSWER_GRADER', 'AUTHORING', 'PRACTICAL_GRADER'] as const).map(fn => ({
+        function: fn,
+        source: 'GLOBAL' as const,
+        principalModelDeploymentId: 'g1',
+        backups: [],
+        activationState: 'ACTIVE' as const,
+      })),
+    );
+    fixture.detectChanges();
 
     const cards = fixture.debugElement
       .queryAll(By.directive(LlmFunctionCardComponent))
@@ -393,6 +403,13 @@ describe('CourseAiPanelComponent', () => {
       'GENERATOR',
     ]);
     expect(host.textContent).toContain('Usar mi key');
+  });
+
+  it('keepsTheCardsWhenOnlyThePersonalKeysFailToLoad', () => {
+    render([MY_KEY], []);
+    activations.error.set({ status: 500 });
+
+    expect(panel.failed()).toBe(false);
   });
 
   it('theCardsFollowMyOwnActiveKeyAndAnotherTeachersTutor', () => {
