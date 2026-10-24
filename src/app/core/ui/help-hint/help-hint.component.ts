@@ -216,8 +216,12 @@ export class HelpHintComponent {
         if (panel.contains(target) || this.host.nativeElement.contains(target)) return;
 
         // A click on the mascot makes it jump instead of closing the help. Only while it is on
-        // stage: with no mascot, that column is just page and a click there closes as usual.
+        // stage: with no mascot, that column is just page and a click there closes as usual. The
+        // canvas lets pointer events through, so the click is stopped here (this listener runs
+        // first, in the capture phase): what is under the mascot must not be activated too.
         if (this.mascotShown && this.isOnMascot(event)) {
+          event.preventDefault();
+          event.stopPropagation();
           this.stage.poke();
           return;
         }

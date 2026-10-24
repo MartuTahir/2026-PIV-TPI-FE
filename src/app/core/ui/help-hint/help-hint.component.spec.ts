@@ -819,6 +819,29 @@ describe('HelpHintComponent', () => {
         expect(panel()).not.toBeNull();
       });
 
+      it('does not reach the control that is under it, nor follow its link', async () => {
+        await openBesideTheButton({ kind: 'fox' });
+        const under = document.createElement('a');
+        under.href = '#under-the-mascot';
+        const reached = vi.fn();
+        under.addEventListener('click', reached);
+        document.body.appendChild(under);
+        const click = new MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          clientX: 180,
+          clientY: 250,
+        });
+
+        under.dispatchEvent(click);
+        await settle();
+
+        expect(reached).not.toHaveBeenCalled();
+        expect(click.defaultPrevented).toBe(true);
+        expect(stage.poke).toHaveBeenCalledTimes(1);
+        under.remove();
+      });
+
       it('a click beside it, on the page, still closes the help', async () => {
         await openBesideTheButton({ kind: 'fox' });
 
