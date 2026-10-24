@@ -22,6 +22,7 @@ export const KNOWN_SERVER_RULES = [
   'OVERLAP',
   'METHODS_NEED_ONE_CLASS',
   'POINTS_SUM',
+  'ID_RETIRED',
   UNSPECIFIED_RULE,
 ] as const;
 

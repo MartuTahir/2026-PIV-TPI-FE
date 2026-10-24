@@ -1171,6 +1171,32 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
       store.reset();
       expect(store.allTouched()).toBe(false);
     });
+
+    it('integrates retiredIds in applyGradingYaml and compiledYaml', () => {
+      const yamlWithRetired = `schemaVersion: 1
+profile: java21-junit
+suites:
+  - id: base
+    name: Base
+    points: 100
+    scoring: proportional
+    select:
+      classes:
+        - a.BTest
+      methods:
+        - testOne
+retiredIds:
+  - old-suite
+`;
+      store.applyGradingYaml(yamlWithRetired);
+      expect(store.retiredIds()).toEqual(['old-suite']);
+      expect(store.compiledYaml()).toContain('retiredIds:\n  - old-suite\n');
+
+      const uid = store.cards()[0].uid;
+      store.removeCard(uid);
+      expect(store.retiredIds()).toEqual(['old-suite', 'base']);
+      expect(store.compiledYaml()).toContain('retiredIds:\n  - old-suite\n  - base\n');
+    });
   });
 });
 

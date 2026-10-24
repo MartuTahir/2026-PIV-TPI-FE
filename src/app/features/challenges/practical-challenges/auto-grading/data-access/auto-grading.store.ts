@@ -460,6 +460,7 @@ export const AutoGradingStore = signalStore(
         timeoutSec: store.timeoutSec(),
         memoryMb: store.memoryMb(),
         cards: store.cards(),
+        retiredIds: store.retiredIds(),
       }),
     ),
   })),
@@ -489,7 +490,7 @@ export const AutoGradingStore = signalStore(
       const profiles = outcome.status === 'loaded' ? outcome.profiles : store._selection().profiles;
       const next = resolveSelectionOnLoad(profiles, store._selection(), yaml);
       const suites = readGradingSuites(yaml);
-      store.loadCards(suites.cards);
+      store.loadCards(suites.cards, suites.retiredIds ?? []);
       patchState(store, {
         _selection: next,
         suitesUnsupported: suites.unsupported,

@@ -8,6 +8,7 @@ export interface GradingFormModel {
   readonly timeoutSec: number | null;
   readonly memoryMb: number | null;
   readonly cards: readonly TestCard[];
+  readonly retiredIds?: readonly string[];
 }
 
 /**
@@ -40,7 +41,14 @@ export function compileGradingYaml(model: GradingFormModel): string {
     }
   }
 
-  return `${lines.join('\n')}\n${compileSuitesYaml(model.cards)}`;
+  let yaml = `${lines.join('\n')}\n${compileSuitesYaml(model.cards)}`;
+
+  if (model.retiredIds && model.retiredIds.length > 0) {
+    const retiredLines = ['retiredIds:', ...model.retiredIds.map(id => `  - ${plainOrQuoted(id)}`)];
+    yaml = `${yaml}${retiredLines.join('\n')}\n`;
+  }
+
+  return yaml;
 }
 
 /**

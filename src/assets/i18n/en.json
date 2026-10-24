@@ -22210,6 +22210,7 @@
       "OVERLAP": "It overlaps with test {{ otherSuiteIndex }}: the same JUnit test cannot count in two tests.",
       "METHODS_NEED_ONE_CLASS": "To choose methods, the test must have a single class.",
       "POINTS_SUM": "The points add up to {{ actual }} and must add up to {{ expected }}.",
+      "ID_RETIRED": "That id was used by a deleted test and cannot be reused.",
       "UNSPECIFIED": "The Sandbox rejected this value."
     },
     "visibility": {

@@ -22210,6 +22210,7 @@
       "OVERLAP": "Se solapa con la prueba {{ otherSuiteIndex }}: un mismo test de JUnit no puede contar en dos pruebas.",
       "METHODS_NEED_ONE_CLASS": "Para elegir métodos, la prueba tiene que tener una sola clase.",
       "POINTS_SUM": "Los puntos suman {{ actual }} y tienen que sumar {{ expected }}.",
+      "ID_RETIRED": "Ese id lo usó una prueba eliminada y no se puede reutilizar.",
       "UNSPECIFIED": "El Sandbox rechazó este valor."
     },
     "visibility": {
