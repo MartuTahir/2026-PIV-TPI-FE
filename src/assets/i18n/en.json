@@ -4477,8 +4477,6 @@
       "randomOrder": "Random order",
       "randomOrderOnHint": "Each attempt gets its own order, which is saved.",
       "randomOrderOffHint": "Everyone sees the order you set.",
-      "randomOrderStateOn": "ON",
-      "randomOrderStateOff": "OFF",
       "randomOrderReview": "Question order",
       "randomOrderOn": "Random, one per attempt",
       "randomOrderOff": "The one you set",

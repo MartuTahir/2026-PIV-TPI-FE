@@ -98,7 +98,6 @@ import {
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
 import { ALL_CATEGORIES, UNCATEGORIZED } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
-import { formatCategories } from '../../ui/theory-bank-table/theory-bank-table.component';
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {
   DraftSelection,
@@ -487,7 +486,7 @@ export class ComposeQuizPageComponent {
       ? bankPageRequest({
           type: this.bankType(),
           page: this.bankPage(),
-          size: BANK_PAGE_SIZE,
+          size: this.bankPageSize(),
           q: this.bankSearch(),
           category: this.bankCategory(),
         })
@@ -511,7 +510,6 @@ export class ComposeQuizPageComponent {
     this.pageItems().map(summary => ({
       summary,
       typeLabel: this.typeLabel(summary.type),
-      categoriesLabel: formatCategories(this.i18n, summary),
       added: this.isSelected(summary.itemVersionId),
       checked: this.bankChecked().has(summary.itemVersionId),
       previewOpen: this.openPreviews().has(summary.itemVersionId),
@@ -531,7 +529,18 @@ export class ComposeQuizPageComponent {
   readonly bankHasFilters = computed(
     () => !!this.bankSearch() || !!this.bankType() || !!this.bankCategory(),
   );
-  readonly bankPageSize = BANK_PAGE_SIZE;
+  /**
+   * Questions per page of the bank: starts at the default and then follows what the panel's list
+   * fits at its natural row height, so the first page is full and the pager has no empty room.
+   */
+  readonly bankPageSize = signal(BANK_PAGE_SIZE);
+
+  /** The panel measured its list: ask the backend for as many questions as fit. */
+  onBankFit(rows: number): void {
+    if (rows === this.bankPageSize()) return;
+    this.bankPageSize.set(rows);
+    this.bankPage.set(0);
+  }
 
   readonly typeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -562,10 +571,6 @@ export class ComposeQuizPageComponent {
     this.selected().reduce((sum, selection) => sum + toCents(selection.pointsInput), 0),
   );
   readonly totalLabel = computed(() => formatCents(this.totalCents()));
-  readonly progressTone = computed(() => {
-    if (this.totalCents() === this.fullScore()) return 'success' as const;
-    return this.totalCents() > this.fullScore() ? ('danger' as const) : ('gold' as const);
-  });
 
   /** The quiz as the list shows it. */
   readonly questionRows = computed<QuizQuestionRow[]>(() => {

@@ -1,11 +1,10 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericProgress,
-  GenericSelect,
+  GenericSegmented,
   GenericSelectOption,
   GenericSwitch,
   GenericTooltip,
@@ -13,19 +12,27 @@ import {
 
 import { TPipe } from '../../../../../core/i18n';
 
+export type ScoreTone = 'success' | 'danger' | 'gold';
+
+/** Colour of the score bar for a total against the full score, both in cents. */
+export function scoreTone(totalCents: number, fullScoreCents: number): ScoreTone {
+  if (totalCents === fullScoreCents) return 'success';
+  if (totalCents > fullScoreCents || totalCents * 2 < fullScoreCents) return 'danger';
+  return 'gold';
+}
+
 /**
- * The footer of the composer's question step: the score of the quiz with "Repartir parejo", how
- * the student moves through the quiz, whether the questions come in a random order, and "Revisar
- * y guardar". Presentational: the page owns the points, the settings and the steps.
+ * The footer of the composer's question step: one row, in this order: how the student moves
+ * through the quiz, whether the questions come in a random order, the score bar, "Repartir parejo"
+ * and "Revisar y guardar". Presentational: the page owns the points, the settings and the steps.
  */
 @Component({
   selector: 'app-quiz-score-footer',
   imports: [
-    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericProgress,
-    GenericSelect,
+    GenericSegmented,
     GenericSwitch,
     GenericTooltip,
     TPipe,
@@ -41,7 +48,6 @@ export class QuizScoreFooterComponent {
   readonly fullScore = input.required<number>();
   readonly totalLabel = input.required<string>();
   readonly fullScoreLabel = input.required<string>();
-  readonly tone = input<'success' | 'danger' | 'gold'>('gold');
   /** Whether the quiz has questions to split the score among. */
   readonly canSplit = input(false);
   readonly navigationOptions = input.required<GenericSelectOption[]>();
@@ -56,6 +62,12 @@ export class QuizScoreFooterComponent {
   /** The question the reason talks about, to jump to it; null when it is about the whole quiz. */
   readonly blockedPosition = input<number | null>(null);
   readonly submitError = input<string | null>(null);
+
+  /**
+   * The bar's colour follows how much of the full score is given out: under half it is red, up to
+   * the full score it is gold, exactly the full score it is green, and over it red again.
+   */
+  readonly tone = computed<ScoreTone>(() => scoreTone(this.totalCents(), this.fullScore()));
 
   readonly split = output<void>();
   readonly navigationChange = output<string>();
