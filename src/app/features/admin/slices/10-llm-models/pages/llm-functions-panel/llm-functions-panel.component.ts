@@ -26,7 +26,6 @@ import {
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { redactTechnicalIds } from '../../../../utils/redact-technical-ids.util';
 import {
   DiscoveredModel,
   LlmScope,
@@ -364,7 +363,7 @@ export class LlmFunctionsPanelComponent {
     }
     this.tests.update(current => ({ ...current, [ref]: { status: 'running' } }));
     this.providers
-      .testExisting(this.keys(), choice.credentialId)
+      .testExisting(this.keys(), choice.credentialId, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -410,7 +409,12 @@ export class LlmFunctionsPanelComponent {
         },
         error: (failure: unknown) => {
           this.setBusy(fn, false);
-          this.toastProblem(toProviderProblem(failure));
+          this.toastProblem(
+            toProviderProblem(failure),
+            this.isCourse()
+              ? 'admin.llm.functions.toast.courseConfigurationFailed'
+              : 'admin.llm.functions.toast.assignmentFailed',
+          );
           this.cards.reload();
         },
       });
@@ -672,18 +676,18 @@ export class LlmFunctionsPanelComponent {
     return this.i18n.t('admin.llm.functions.toast.savedBody');
   }
 
-  private toastProblem(problem: ProviderProblem): void {
+  private toastProblem(problem: ProviderProblem, fallbackKey?: string): void {
+    const fallback =
+      fallbackKey ??
+      (problem.status === 0 || problem.status >= 500
+        ? 'admin.llm.common.unavailable'
+        : 'admin.llm.common.unexpected');
     const detail =
       problem.error === 'model_limit'
         ? this.i18n.t('admin.llm.functions.limitBody')
         : problem.status === 429
           ? this.i18n.t('admin.llm.common.rateLimited')
-          : (problem.detail ? redactTechnicalIds(problem.detail) : '') ||
-            this.i18n.t(
-              problem.status === 0 || problem.status >= 500
-                ? 'admin.llm.common.unavailable'
-                : 'admin.llm.common.unexpected',
-            );
+          : this.i18n.t(fallback);
     this.toast.error(this.i18n.t('admin.llm.common.failedTitle'), detail);
   }
 }
