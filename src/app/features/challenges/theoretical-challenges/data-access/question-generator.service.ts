@@ -1,8 +1,9 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import {
   DraftApproval,
@@ -182,10 +183,15 @@ export class QuestionGeneratorService {
     payload: GenerationRequestPayload,
     idempotencyKey: string,
   ): Observable<GenerationRequest> {
+    // HU120: the page says what failed next to the form; the global toast would repeat it in
+    // generic words ("Esta acción choca con el estado actual…" for a 409).
     return this.httpService.post<GenerationRequest, GenerationRequestPayload>(
       generationRequestsPath(cohortId),
       payload,
-      { headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey } },
+      {
+        headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      },
     );
   }
 
