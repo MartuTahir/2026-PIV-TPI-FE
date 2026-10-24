@@ -11789,6 +11789,7 @@
       "copyCodeAria": "Copy invitation code: {{ code }}",
       "copied": "Copied!",
       "copy": "Copy",
+      "copyFailed": "The code could not be copied. Select it and copy it manually.",
       "viewCourseAria": "View course {{ name }}",
       "viewCourse": "View course",
       "roadmap": "Adventure Mode",
@@ -13838,6 +13839,8 @@
         "ofTotal": "of {{ total }} students",
         "loadErrorTitle": "We could not load the class",
         "loadErrorBody": "It may no longer exist or you may not have access.",
+        "liveSyncErrorTitle": "Live attendance could not be updated.",
+        "liveSyncErrorBody": "The list may be out of date. Try refreshing it again.",
         "close": "Close class",
         "reopen": "Reopen class",
         "leave": {
@@ -13853,7 +13856,6 @@
         "projectorClosedTitle": "The class is closed.",
         "liveStalledTitle": "The live update stopped",
         "liveStalledBody": "The counters and the attendee list may be out of date. Check your connection and refresh.",
-        "liveStalledRetry": "Refresh now",
         "projectorClosedBody": "Reopen it to show the code again.",
         "stats": {
           "present": "Present",
@@ -13921,6 +13923,9 @@
         "confirm": "Confirm attendance",
         "confirming": "Confirming…",
         "notYou": "Not {{ name }}? Sign out",
+        "loggingOut": "Signing out…",
+        "logoutErrorTitle": "You could not be signed out.",
+        "logoutErrorBody": "You can try again or continue with this account.",
         "registered": "Attendance registered",
         "expired": "The code expired",
         "expiredBody": "Scan the QR on the projector again.",
@@ -21023,6 +21028,7 @@
       },
       "errors": {
         "unsupportedType": "{{ filename }}: this file type is not supported.",
+        "unsupportedSelection": "Files with unsupported formats were skipped. Choose only the file types listed above.",
         "tooLarge": "{{ filename }} exceeds the 5 MB limit.",
         "tooMany": "You cannot attach more than 10 files to a post.",
         "uploadFailed": "We could not upload {{ filename }}. Check your connection and try again.",
@@ -22043,6 +22049,8 @@
   },
   "homeSummary": {
     "unavailable": "Unavailable for now",
+    "loadError": "We couldn't load this information.",
+    "retry": "Retry",
     "openCourse": "Open course",
     "attendance": {
       "mine": "My attendance",

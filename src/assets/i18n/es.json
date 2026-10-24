@@ -11789,6 +11789,7 @@
       "copyCodeAria": "Copiar código de invitación: {{ code }}",
       "copied": "¡Copiado!",
       "copy": "Copiar",
+      "copyFailed": "No se pudo copiar el código. Seleccionalo y copialo manualmente.",
       "viewCourseAria": "Ver curso {{ name }}",
       "viewCourse": "Ver curso",
       "roadmap": "Modo Aventura",
@@ -13838,6 +13839,8 @@
         "ofTotal": "de {{ total }} alumnos",
         "loadErrorTitle": "No pudimos cargar la clase",
         "loadErrorBody": "Puede que ya no exista o que no tengas acceso.",
+        "liveSyncErrorTitle": "No se pudo actualizar la asistencia en vivo.",
+        "liveSyncErrorBody": "La lista puede estar desactualizada. Volvé a intentar actualizarla.",
         "close": "Cerrar clase",
         "reopen": "Reabrir clase",
         "leave": {
@@ -13853,7 +13856,6 @@
         "projectorClosedTitle": "La clase está cerrada.",
         "liveStalledTitle": "Se cortó la actualización en vivo",
         "liveStalledBody": "Los contadores y la lista de presentes pueden no estar al día. Revisá tu conexión y actualizá.",
-        "liveStalledRetry": "Actualizar ahora",
         "projectorClosedBody": "Reabrila para volver a mostrar el código.",
         "stats": {
           "present": "Presentes",
@@ -13921,6 +13923,9 @@
         "confirm": "Confirmar asistencia",
         "confirming": "Confirmando…",
         "notYou": "¿No sos {{ name }}? Cerrar sesión",
+        "loggingOut": "Cerrando sesión…",
+        "logoutErrorTitle": "No se pudo cerrar la sesión.",
+        "logoutErrorBody": "Podés volver a intentarlo o continuar con esta cuenta.",
         "registered": "Asistencia registrada",
         "expired": "El código venció",
         "expiredBody": "Volvé a escanear el QR del proyector.",
@@ -21023,6 +21028,7 @@
       },
       "errors": {
         "unsupportedType": "{{ filename }}: el tipo de archivo no está permitido.",
+        "unsupportedSelection": "Se omitieron archivos con formatos no admitidos. Elegí solo los tipos indicados arriba.",
         "tooLarge": "{{ filename }} supera el límite de 5 MB.",
         "tooMany": "No podés adjuntar más de 10 archivos a una publicación.",
         "uploadFailed": "No pudimos subir {{ filename }}. Revisá tu conexión e intentá de nuevo.",
@@ -22043,6 +22049,8 @@
   },
   "homeSummary": {
     "unavailable": "No disponible por ahora",
+    "loadError": "No pudimos cargar estos datos.",
+    "retry": "Reintentar",
     "openCourse": "Abrir curso",
     "attendance": {
       "mine": "Mi asistencia",
