@@ -34,7 +34,10 @@ describe('InMemoryRoadmapAdapter', () => {
     localStorage.clear();
     adapter = new InMemoryRoadmapAdapter();
     seed = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
-    nodeIds = seed.sections.flatMap(s => s.activities).map(a => a.id);
+    nodeIds = seed.sections
+      .flatMap(s => s.activities)
+      .filter(activity => activity.isMandatory)
+      .map(a => a.id);
   });
 
   afterEach(() => {
