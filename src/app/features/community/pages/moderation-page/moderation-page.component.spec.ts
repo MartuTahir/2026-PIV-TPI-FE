@@ -17,6 +17,7 @@ import type {
   ReportPage,
   ReportPageQuery,
 } from '../../data-access/community.models';
+import { CommunityContextLoader } from '../../data-access/community-context.loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ModerationPageComponent } from './moderation-page.component';
@@ -132,6 +133,7 @@ describe('ModerationPageComponent', () => {
   let router: Router;
   let resolveReport: ReturnType<typeof vi.fn>;
   let moderate: ReturnType<typeof vi.fn>;
+  let retryContext: ReturnType<typeof vi.fn>;
 
   // Only the search debounce runs on a timer; the rest of the page stays on real time.
   beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
@@ -142,6 +144,7 @@ describe('ModerationPageComponent', () => {
     pageQuery = (): ReportPageQuery | undefined => undefined;
     resolveReport = vi.fn();
     moderate = vi.fn();
+    retryContext = vi.fn();
 
     await TestBed.configureTestingModule({
       imports: [ModerationPageComponent],
@@ -149,6 +152,7 @@ describe('ModerationPageComponent', () => {
         provideSpanishI18n(),
         provideSystemSettingsTesting(),
         provideRouter([]),
+        { provide: CommunityContextLoader, useValue: { retry: retryContext } },
         {
           provide: CommunityService,
           useValue: {
@@ -227,6 +231,19 @@ describe('ModerationPageComponent', () => {
       ),
     ).toBe(true);
     expect(pageQuery()).toBeUndefined();
+  });
+
+  it('retries the permissions in place instead of reloading the document', () => {
+    communityStore.setLoading(false);
+    communityStore.setError('community.errorState');
+    fixture.detectChanges();
+
+    const retry = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-callout button'),
+    ).find(button => button.textContent?.trim() === 'Reintentar');
+    retry?.click();
+
+    expect(retryContext).toHaveBeenCalledTimes(1);
   });
 
   it('links to the moderators panel only for who can assign moderators', () => {

@@ -1,12 +1,10 @@
 import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, CanActivateFn, Router, UrlTree } from '@angular/router';
 
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 
 import { LoggerService } from '../../../core/logger/logger.service';
-import { isForbiddenError } from './community.errors';
-import { CommunityService } from './community.service';
-import { CommunityStore } from './community.store';
+import { CommunityContextLoader } from './community-context.loader';
 
 export const COMMUNITY_COHORT_ID_PARAM = 'cohortId';
 
@@ -19,8 +17,6 @@ export const COMMUNITY_COHORT_ID_PARAM = 'cohortId';
 export const communityAccessGuard: CanActivateFn = (
   route: ActivatedRouteSnapshot,
 ): Observable<boolean | UrlTree> => {
-  const communityService = inject(CommunityService);
-  const communityStore = inject(CommunityStore);
   const router = inject(Router);
   const logger = inject(LoggerService);
 
@@ -33,31 +29,5 @@ export const communityAccessGuard: CanActivateFn = (
     return of(router.parseUrl('/courses'));
   }
 
-  if (communityStore.currentCohortId() !== cohortId) {
-    communityStore.reset();
-  }
-
-  const requestedForumId = route.queryParamMap.get('foro');
-
-  communityStore.setCohortId(cohortId);
-  communityStore.setLoading(true);
-  communityStore.setError(null);
-
-  return communityService.loadCohortData(cohortId).pipe(
-    map(data => {
-      communityStore.applyCohortData(data, requestedForumId);
-      communityStore.setLoading(false);
-      return true;
-    }),
-    catchError((error: unknown): Observable<boolean | UrlTree> => {
-      communityStore.setLoading(false);
-      if (isForbiddenError(error)) {
-        logger.info('Access denied to community for cohort', cohortId);
-        return of(router.parseUrl(`/courses/${cohortId}/community/access-denied`));
-      }
-      logger.error('Failed to resolve community access', error);
-      communityStore.setError('community.errorState');
-      return of(true);
-    }),
-  );
+  return inject(CommunityContextLoader).load(cohortId, route.queryParamMap.get('foro'));
 };

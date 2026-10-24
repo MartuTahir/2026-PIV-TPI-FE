@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import en from '../../../assets/i18n/en.json';
 import es from '../../../assets/i18n/es.json';
-import { FakeI18nPort } from '../i18n/i18n-testing';
+import { FakeI18nPort, englishI18n, spanishI18n } from '../i18n/i18n-testing';
 import {
   ApiError,
   codeToSlug,
@@ -13,6 +14,7 @@ import {
   errorCodeMessageKey,
   errorMessageKey,
   errorStatusMessageKey,
+  httpStatusOf,
   resolveErrorMessage,
   problemSlug,
   problemTypeSlug,
@@ -372,6 +374,15 @@ const COMMUNITY_CODES = [
   'COMMUNITY_RESOLUTION_NOT_ALLOWED_YET',
 ];
 
+/** Accounting codes that reach a student; the ones only services call get the text of the status. */
+const ACCOUNTING_STUDENT_CODES = [
+  'ACCOUNTING_ACCOUNT_NOT_FOUND',
+  'ACCOUNTING_ACCOUNT_PROVISIONING',
+  'ACCOUNTING_ACCOUNT_INACTIVE',
+  'ACCOUNTING_ACCOUNT_BUSY',
+  'ACCOUNTING_LIFE_PARAMETERS_UNAVAILABLE',
+];
+
 const SANDBOX_CODES = [
   'SANDBOX_UNSUPPORTED_LANGUAGE',
   'SANDBOX_MISSING_IDEMPOTENCY_KEY',
@@ -459,5 +470,104 @@ describe('error code dictionary', () => {
   it('has a text for every code the sandbox service emits', () => {
     expect(Object.keys(codes(es))).toEqual(expect.arrayContaining(SANDBOX_CODES));
     expect(Object.keys(codes(en))).toEqual(expect.arrayContaining(SANDBOX_CODES));
+  });
+
+  it('has a text for the Accounting codes a student can hit, and none for the service-only ones', () => {
+    const present = Object.keys(codes(es)).filter(code => code.startsWith('ACCOUNTING_'));
+    expect(present.sort()).toEqual([...ACCOUNTING_STUDENT_CODES].sort());
+    expect(
+      Object.keys(codes(en))
+        .filter(code => code.startsWith('ACCOUNTING_'))
+        .sort(),
+    ).toEqual(present);
+  });
+});
+
+describe('Accounting errors through resolveErrorMessage', () => {
+  const body = (
+    code: string,
+    status: number,
+    params: Record<string, unknown> = {},
+  ): ProblemDetails => {
+    const problem = toProblemDetails({ status, code, params, detail: 'Raw backend detail' });
+    if (!problem) throw new Error('not a problem body');
+    return problem;
+  };
+  const resolve = (
+    i18n: FakeI18nPort,
+    code: string,
+    status: number,
+    params = {},
+  ): string | undefined => {
+    const problem = body(code, status, params);
+    return resolveErrorMessage(i18n, problem, problemSlug(problem));
+  };
+
+  it('tells a busy account to retry in a few seconds, in both languages, whatever the params', () => {
+    const code = 'ACCOUNTING_ACCOUNT_BUSY';
+    expect(resolve(spanishI18n(), code, 503, { retryAfterSeconds: 1 })).toBe(
+      'Tu cuenta está ocupada con otra operación y no se guardó ningún cambio. Probá de nuevo en unos segundos.',
+    );
+    expect(resolve(englishI18n(), code, 503)).toBe(
+      'Your account is busy with another operation and nothing was saved. Try again in a few seconds.',
+    );
+  });
+
+  it('never shows the backend detail for a student-facing code', () => {
+    for (const code of ACCOUNTING_STUDENT_CODES) {
+      const text = resolve(spanishI18n(), code, 404, { retryAfterSeconds: 1 });
+      expect(text, code).toBeDefined();
+      expect(text, code).not.toContain('Raw backend detail');
+      expect(text, code).not.toContain('{{');
+    }
+  });
+
+  it('answers a service-only code with the text of its status, not a made-up message', () => {
+    const i18n = spanishI18n();
+    expect(resolve(i18n, 'ACCOUNTING_INSUFFICIENT_LIVES', 409)).toBe(i18n.t('errors.byStatus.409'));
+  });
+});
+
+describe('httpStatusOf', () => {
+  it('extracts status from ApiError', () => {
+    const error = new ApiError(
+      {
+        type: 'about:blank',
+        title: 'Error',
+        status: 403,
+        detail: '',
+        instance: '',
+        requestId: '',
+      },
+      'access-denied',
+    );
+    expect(httpStatusOf(error)).toBe(403);
+  });
+
+  it('extracts status from HttpErrorResponse', () => {
+    const error = new HttpErrorResponse({ status: 500 });
+    expect(httpStatusOf(error)).toBe(500);
+  });
+
+  it('extracts status from wrapped resource error cause', () => {
+    const inner = new ApiError(
+      {
+        type: 'about:blank',
+        title: 'Error',
+        status: 422,
+        detail: '',
+        instance: '',
+        requestId: '',
+      },
+      'validation',
+    );
+    const resourceError = new Error('Resource failed', { cause: inner });
+    expect(httpStatusOf(resourceError)).toBe(422);
+  });
+
+  it('returns null for non-HTTP errors or undefined', () => {
+    expect(httpStatusOf(new Error('plain error'))).toBeNull();
+    expect(httpStatusOf(undefined)).toBeNull();
+    expect(httpStatusOf(null)).toBeNull();
   });
 });

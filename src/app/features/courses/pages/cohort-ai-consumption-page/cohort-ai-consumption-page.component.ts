@@ -48,7 +48,7 @@ import {
 } from '../../data-access/course-ai-consumption.models';
 import { isParticipantActive } from '../../data-access/cohort-groups.models';
 import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
-import { domainLabelKey } from '../../../admin/slices/17-ai-consumption/data-access/ai-domain-labels';
+import { domainLabel } from '../../../admin/slices/17-ai-consumption/data-access/ai-domain-labels';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { IdempotencyKeyTracker } from '../../../admin/slices/17-ai-consumption/data-access/idempotency-key';
 import { formatUsd } from '../../../admin/slices/17-ai-consumption/data-access/decimal-usd';
@@ -310,7 +310,7 @@ export class CohortAiConsumptionPageComponent {
     this.domains.error() || this.domains.isLoading()
       ? []
       : (this.domains.value()?.items ?? []).map(row => ({
-          domain: this.i18n.t(domainLabelKey(row.domain)),
+          domain: domainLabel(row.domain, this.i18n),
           calls: row.calls,
           cost: this.money(row.costUsd),
         })),

@@ -59,17 +59,20 @@ describe('ROADMAP_ROUTES', () => {
 });
 
 describe('ROADMAP_ROUTES for a student', () => {
-  it('sends the feature root straight to Courses, not to a blank screen', async () => {
-    TestBed.configureTestingModule({
-      providers: [
-        provideSpanishI18n(),
-        provideRouter([{ path: 'courses', component: CoursesStub }, ...ROADMAP_ROUTES]),
-        provideSessionRole('student'),
-      ],
-    });
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/');
+  it.each(['/', '/student/avatar'])(
+    'sends %s straight to Courses, not to a blank screen',
+    async url => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideSpanishI18n(),
+          provideRouter([{ path: 'courses', component: CoursesStub }, ...ROADMAP_ROUTES]),
+          provideSessionRole('student'),
+        ],
+      });
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(url);
 
-    expect(TestBed.inject(Router).url).toBe('/courses');
-  });
+      expect(TestBed.inject(Router).url).toBe('/courses');
+    },
+  );
 });

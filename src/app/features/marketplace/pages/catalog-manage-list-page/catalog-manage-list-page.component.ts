@@ -81,7 +81,11 @@ const SCOPE_VALUES = ['active', 'all'] as const;
     <section class="catalog-manage-page">
       <header class="page-header">
         <div class="head-text">
-          <generic-title [level]="1">{{ headingText() }}</generic-title>
+          @if (pickerMode() === 'enter') {
+            <h1>{{ headingText() }}</h1>
+          } @else {
+            <generic-title [level]="1">{{ headingText() }}</generic-title>
+          }
           <p class="page-subtitle">{{ subtitleText() }}</p>
         </div>
         <div class="head-tools">

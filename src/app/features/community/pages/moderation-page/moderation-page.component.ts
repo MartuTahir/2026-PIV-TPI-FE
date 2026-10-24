@@ -6,7 +6,6 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 
 import { Observable } from 'rxjs';
@@ -31,6 +30,7 @@ import {
   describeCommunityFailure,
   handleCommunityMutationError,
 } from '../../data-access/community.errors';
+import { CommunityContextLoader } from '../../data-access/community-context.loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import type { ModerationDecision } from '../../data-access/community.view';
@@ -236,7 +236,7 @@ export class ModerationPageComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
-  private readonly document = inject(DOCUMENT);
+  private readonly contextLoader = inject(CommunityContextLoader);
 
   /** Store of the tray; the page owns it, so leaving the screen drops the state. */
   protected readonly store = inject(ModerationQueueStore);
@@ -428,9 +428,9 @@ export class ModerationPageComponent {
     this.searchPending.set(false);
   }
 
-  /** Loads the screen again, so the community access guard asks for the permissions anew. */
+  /** Asks for the caller's permissions again, with the same call the access guard makes. */
   protected retryPermissions(): void {
-    this.document.location.reload();
+    this.contextLoader.retry();
   }
 
   protected reload(): void {
