@@ -6,6 +6,7 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -43,6 +44,7 @@ import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.c
 import { CommunityForumActionsComponent } from '../../ui/community-forum-actions/community-forum-actions.component';
 import { CommunityForumFormComponent } from '../../ui/community-forum-form/community-forum-form.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
+import { PostEditorPageComponent } from '../post-editor-page/post-editor-page.component';
 
 /** Query param that carries the selected forum, so a forum has a shareable URL. */
 const FORUM_QUERY_PARAM = 'foro';
@@ -72,6 +74,7 @@ const FORUM_QUERY_PARAM = 'foro';
     CommunityForumActionsComponent,
     CommunityForumFormComponent,
     CommunityForumSelectorComponent,
+    PostEditorPageComponent,
     RouterLink,
     TPipe,
   ],
@@ -121,6 +124,16 @@ export class CommunityPageComponent {
   /** Forum waiting for the archive confirmation. */
   readonly isArchiveConfirmOpen = signal(false);
   readonly forumToArchive = signal<Forum | null>(null);
+
+  /** Question editor drawer. The editor page is rendered only while it is open. */
+  readonly isQuestionDrawerOpen = signal(false);
+  private readonly questionDrawer = viewChild('questionDrawer', { read: GenericDrawer });
+  readonly questionEditor = viewChild(PostEditorPageComponent);
+  /** No closing while publishing or while the discard confirmation is up. */
+  readonly isQuestionDrawerDismissable = computed(() => {
+    const editor = this.questionEditor();
+    return !editor?.loading() && !editor?.confirmLeave();
+  });
 
   /** The URL is the source of truth for the selected forum (also on back/forward). */
   private readonly forumParam = toSignal(
@@ -233,13 +246,44 @@ export class CommunityPageComponent {
     toFeedReturnParams(this.selectedForumId(), this.feed.query().tab),
   );
 
-  /** The empty-state button of the feed opens the question editor, like the action of the header. */
-  onAskQuestion(): void {
-    if (!this.canAskInForum()) return;
-    void this.router.navigate(['new'], {
-      relativeTo: this.route,
-      queryParams: this.editorReturnParams(),
-    });
+  /** «Hacer una pregunta», in the header or in the empty feed, opens the editor in the drawer. */
+  openQuestionDrawer(): void {
+    // An archived forum is fine here: the editor falls back to the first active one, as `/new` does.
+    if (!this.canCreatePosts()) return;
+    this.isQuestionDrawerOpen.set(true);
+  }
+
+  /**
+   * Cancel, or the drawer's own close (X, Escape, backdrop). With unsaved changes the editor page
+   * asks with its discard confirmation (`canLeave`, the same one its route guard uses).
+   */
+  requestCloseQuestionDrawer(): void {
+    const editor = this.questionEditor();
+    if (editor?.loading()) return;
+    const decision = editor?.canLeave() ?? true;
+    if (decision === true) {
+      this.isQuestionDrawerOpen.set(false);
+    } else if (decision !== false) {
+      void decision.then(leave => {
+        if (leave) this.isQuestionDrawerOpen.set(false);
+      });
+    }
+  }
+
+  /**
+   * The kit drawer closes itself before it emits `closed`. Open it again right away, so it stays on
+   * screen while the person decides; it closes for good only through the open signal.
+   * A cancellable close request on GenericDrawer (kit gap) would remove this re-open.
+   */
+  onQuestionDrawerClosed(): void {
+    this.questionDrawer()?.open.set(true);
+    this.requestCloseQuestionDrawer();
+  }
+
+  /** The editor already toasts and opens the new post; the feed is reloaded in case it stays. */
+  onQuestionPublished(): void {
+    this.isQuestionDrawerOpen.set(false);
+    this.feed.reload();
   }
 
   /** The empty-state button of the resolutions tab opens the editor preconfigured for resolutions. */

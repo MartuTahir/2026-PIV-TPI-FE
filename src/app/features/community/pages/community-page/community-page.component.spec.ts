@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -15,11 +16,14 @@ try {
 import { GenericSearchField, ToastService } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
+import { PostEditorComponent } from '../../ui/post-editor/post-editor.component';
+import { PostEditorPageComponent } from '../post-editor-page/post-editor-page.component';
 import { CommunityPageComponent } from './community-page.component';
 
 describe('CommunityPageComponent', () => {
@@ -34,6 +38,7 @@ describe('CommunityPageComponent', () => {
     loadCohortData: ReturnType<typeof vi.fn>;
     createForum: ReturnType<typeof vi.fn>;
     updateForum: ReturnType<typeof vi.fn>;
+    createPost: ReturnType<typeof vi.fn>;
   };
 
   const mockCohortId = 'c-100';
@@ -122,6 +127,7 @@ describe('CommunityPageComponent', () => {
       ),
       createForum: vi.fn(),
       updateForum: vi.fn(),
+      createPost: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -129,6 +135,19 @@ describe('CommunityPageComponent', () => {
       providers: [
         CommunityStore,
         { provide: CommunityService, useValue: communityService },
+        // The question editor drawer hosts the editor page, which reads the person's attempts.
+        {
+          provide: MyAttemptsService,
+          useValue: {
+            resource: vi.fn(() => ({
+              value: signal(undefined),
+              hasValue: vi.fn(() => false),
+              isLoading: signal(false),
+              error: signal(undefined),
+              reload: vi.fn(),
+            })),
+          },
+        },
         provideRouter([]),
         provideFakeI18n(),
       ],
@@ -442,6 +461,101 @@ describe('CommunityPageComponent', () => {
       component.closeForm();
 
       expect(component.isFormOpen()).toBe(true);
+    });
+  });
+
+  describe('question editor drawer', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const drawerEditor = (): Element | null =>
+      root().querySelector('.question-drawer [role="dialog"] app-post-editor');
+    const editorPage = (): PostEditorPageComponent =>
+      fixture.debugElement.query(By.directive(PostEditorPageComponent))
+        .componentInstance as PostEditorPageComponent;
+    const closeButton = (): HTMLButtonElement | null =>
+      root().querySelector(
+        '.question-drawer [role="dialog"] button[aria-label="community.questionDrawer.close"]',
+      );
+
+    function openFromHeader(): void {
+      root().querySelector<HTMLButtonElement>('.primary-action button')?.click();
+      fixture.detectChanges();
+    }
+
+    it('opens the editor in a drawer, on the current forum, without leaving the feed', () => {
+      const navigate = vi.spyOn(router, 'navigate');
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl');
+
+      expect(drawerEditor()).toBeNull();
+      openFromHeader();
+
+      expect(drawerEditor()).not.toBeNull();
+      const editor = fixture.debugElement.query(By.directive(PostEditorComponent))
+        .componentInstance as PostEditorComponent;
+      expect(editor.selectedForumId()).toBe('f-1');
+      expect(navigate).not.toHaveBeenCalled();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('closes right away when nothing was written', () => {
+      openFromHeader();
+
+      closeButton()?.click();
+      fixture.detectChanges();
+
+      expect(drawerEditor()).toBeNull();
+    });
+
+    it('asks before closing when there are unsaved changes, and keeps the drawer open', () => {
+      openFromHeader();
+      editorPage().formDirty.set(true);
+      fixture.detectChanges();
+
+      closeButton()?.click();
+      fixture.detectChanges();
+
+      expect(drawerEditor()).not.toBeNull();
+      expect(root().querySelector('[role="alertdialog"]')).not.toBeNull();
+    });
+
+    it('closes once the person confirms they want to discard the question', async () => {
+      openFromHeader();
+      editorPage().formDirty.set(true);
+      fixture.detectChanges();
+      closeButton()?.click();
+      fixture.detectChanges();
+
+      editorPage().resolveLeave(true);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(drawerEditor()).toBeNull();
+    });
+
+    it('closes after publishing, while the new question opens', () => {
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      communityService.createPost.mockReturnValue(
+        of({ id: 'post-9', forumId: 'f-1', postType: 'QUESTION' }),
+      );
+      openFromHeader();
+
+      editorPage().onSubmit({
+        forumId: 'f-1',
+        postType: 'QUESTION',
+        challengeId: null,
+        title: '¿Cómo implementar DFS en Java?',
+        contentMarkdown: 'Tengo una duda con el algoritmo...',
+        tags: ['java'],
+      });
+      fixture.detectChanges();
+
+      expect(drawerEditor()).toBeNull();
+      expect(navigate).toHaveBeenCalledWith([
+        '/courses',
+        mockCohortId,
+        'community',
+        'posts',
+        'post-9',
+      ]);
     });
   });
 

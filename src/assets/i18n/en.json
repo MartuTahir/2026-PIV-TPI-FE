@@ -20540,6 +20540,11 @@
       },
       "newTags": "You can create a new tag by typing it in the field."
     },
+    "questionDrawer": {
+      "title": "Ask a question",
+      "subtitle": "Share your question or challenge resolution with your cohort.",
+      "close": "Close the editor"
+    },
     "author": {
       "unknown": "Unknown author"
     }

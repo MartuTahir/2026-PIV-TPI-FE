@@ -109,6 +109,9 @@ export class PostEditorComponent {
   /** Active forums available for post submission in this cohort. */
   readonly forums = input.required<Forum[]>();
 
+  /** Off when the host already shows the heading, as the feed drawer does. */
+  readonly showHeader = input(true);
+
   /** Preferred forum preselected on entry, if any. */
   readonly selectedForumId = input<string>('');
 

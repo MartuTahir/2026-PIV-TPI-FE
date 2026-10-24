@@ -20540,6 +20540,11 @@
       },
       "newTags": "Podés crear una etiqueta nueva escribiéndola en el campo."
     },
+    "questionDrawer": {
+      "title": "Hacer una pregunta",
+      "subtitle": "Compartí tu consulta o la solución a un desafío con tu cohorte.",
+      "close": "Cerrar el editor"
+    },
     "author": {
       "unknown": "Autor desconocido"
     }

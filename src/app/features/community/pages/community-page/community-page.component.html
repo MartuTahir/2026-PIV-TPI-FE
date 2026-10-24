@@ -23,16 +23,16 @@
     </div>
     @if (canCreatePosts()) {
       <div class="primary-action">
-        <a
+        <button
           genericButton
           variant="primary"
           size="md"
-          [routerLink]="['new']"
-          [queryParams]="editorReturnParams()"
+          type="button"
+          (click)="openQuestionDrawer()"
         >
           <generic-icon name="plus" [size]="16" />
           <span>{{ 'community.postEditor.titleQuestion' | t }}</span>
-        </a>
+        </button>
       </div>
     }
   </header>
@@ -149,7 +149,7 @@
             (pageChange)="feed.setPage($event)"
             (pageSizeChange)="feed.setPageSize($event)"
             (retry)="feed.reload()"
-            (askQuestion)="onAskQuestion()"
+            (askQuestion)="openQuestionDrawer()"
             (publishResolution)="onPublishResolution()"
           />
         </section>
@@ -186,6 +186,28 @@
       [formError]="formError()"
       (submitted)="submitForm($event)"
       (cancelled)="closeForm()"
+    />
+  }
+</generic-drawer>
+
+<!-- Question editor drawer. The editor is rendered only while open, so it always starts fresh. -->
+<generic-drawer
+  #questionDrawer
+  class="question-drawer"
+  [open]="isQuestionDrawerOpen()"
+  side="right"
+  size="lg"
+  [title]="'community.questionDrawer.title' | t"
+  [subtitle]="'community.questionDrawer.subtitle' | t"
+  [closeLabel]="'community.questionDrawer.close' | t"
+  [dismissable]="isQuestionDrawerDismissable()"
+  (closed)="onQuestionDrawerClosed()"
+>
+  @if (isQuestionDrawerOpen()) {
+    <app-post-editor-page
+      [embedded]="true"
+      (closeRequested)="requestCloseQuestionDrawer()"
+      (published)="onQuestionPublished()"
     />
   }
 </generic-drawer>

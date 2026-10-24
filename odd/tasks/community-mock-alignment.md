@@ -51,7 +51,7 @@ the front (see "Decisions").
 - [x] T4 — Feed card: status badge on the right, size md (route: delegated writer)
 - [x] T5 — Feed card: author avatar (route: delegated writer)
 - [x] T6 — Feed card: whole card opens the thread, F-20 (route: delegated writer)
-- [ ] T7 — Question editor in a right drawer from the feed (route: delegated writer; trigger: 3+ non-trivial files)
+- [x] T7 — Question editor in a right drawer from the feed (route: delegated writer; trigger: 3+ non-trivial files)
 
 ## Acceptance criteria
 
@@ -130,6 +130,30 @@ the feed card`.
   link only, with the tag filters outside it" passed before and after (guard, not RED). GREEN: card spec 25/25,
   `check:fast` OK. Commit: `fix(community): open the thread from anywhere on the feed card`.
 
+- T7 done. «Hacer una pregunta» (header, now a `<button>`, and the empty-feed button) opens a second
+  `generic-drawer` (`side="right"`, `size="lg"`, 720px: fits the Write/Preview tabs) on the community page that
+  renders the existing `app-post-editor-page` with `[embedded]="true"` only while open, so all its submit,
+  attachments, tags and success handling is reused, not duplicated. Embedded mode: no back link, the
+  `app-post-editor` heading is hidden (new `showHeader` input, so the page keeps one `h1`; the drawer has the
+  `h2`), Cancel emits `closeRequested` instead of navigating, and a publish emits `published` (the page still
+  toasts and opens the new question, or the forum for a resolution); the drawer closes and the feed reloads.
+  Close (X, Escape, backdrop, Cancel) goes through the editor page's `canLeave()`, the same check its route guard
+  uses: without changes it closes, with changes its `GenericConfirmModal` (destructive) asks. The kit drawer
+  closes itself before emitting `closed`, so the page re-opens it at once through the drawer's `open` model
+  while the person decides (kit gap: no cancellable close). `dismissable` is false while publishing or while the
+  confirmation is up. The forum preselection comes from `?foro=` / the store, as on `/new`. The `new` and
+  `posts/new` routes are unchanged. Focus in/trap/return come from the kit dialog focus and
+  `OverlayFocusDirective` (already imported by the page; coverage script OK). New keys
+  `community.questionDrawer.{title,subtitle,close}` in `es.json` and `en.json`.
+  RED: 7 failing, e.g. "opens the editor in a drawer, on the current forum, without leaving the feed":
+  `expected null not to be null`; "asks the host to close on cancel instead of navigating": `expected "vi.fn()"
+to be called 1 times, but got 0 times`; "has no back link…": `expected <app-back-link …> to be null` (a
+  compile-level RED came first, before the bare inputs/outputs existed). GREEN: community-page,
+  post-editor-page and post-editor specs 103/103, then community suite + `dictionaries.spec.ts` 55 files,
+  1018 tests. `check:fast` OK. Commit: `feat(community): open the question editor in a drawer`.
+
 ## Next step
 
-T4–T7 (round 2).
+Closure checks on the branch (`lint:all`), visual check of the drawer and the card in the browser, then push
+and PR (user's decision). Follow-up: pass `author.avatarUrl` through `FeedCard` (`data-access/feed-view.ts`) so
+the card shows photos, not only initials.
