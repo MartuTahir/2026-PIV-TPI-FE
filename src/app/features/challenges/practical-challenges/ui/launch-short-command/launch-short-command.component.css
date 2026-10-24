@@ -31,6 +31,18 @@
   color: var(--tpi-text-secondary);
 }
 
+.short-os-notes {
+  display: grid;
+}
+
+.short-os-notes > .short-note {
+  grid-area: 1 / 1;
+}
+
+.short-placeholder {
+  visibility: hidden;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

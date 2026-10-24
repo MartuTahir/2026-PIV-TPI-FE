@@ -8,14 +8,19 @@ import { AssessmentSessionStatus } from './assessment-pairing.models';
  * - `expired`: the code on screen is no longer valid.
  * - `connected`: the desktop app reports being connected.
  * - `preparing`: the attempt is still being created, so there is no attempt (nor code) yet.
+ * - `paired`: the app is linked to the attempt but not connected now (closed or offline), so it is
+ *   reopened as it is, without a new code.
  */
-export type LaunchState = 'closed' | 'empty' | 'live' | 'expired' | 'connected' | 'preparing';
+export type LaunchState =
+  'closed' | 'empty' | 'live' | 'expired' | 'connected' | 'preparing' | 'paired';
 
 /** Facts the launch state is derived from. */
 export interface LaunchStateFacts {
   readonly closed: boolean;
   /** The desktop app is connected and the student did not ask for another code since. */
   readonly connected: boolean;
+  /** The app is linked to the attempt (connected or not) and the student did not ask for another code. */
+  readonly paired?: boolean;
   readonly hasCode: boolean;
   readonly codeExpired: boolean;
 }
@@ -32,6 +37,9 @@ export function deriveLaunchState(facts: LaunchStateFacts): LaunchState {
   }
   if (facts.connected) {
     return 'connected';
+  }
+  if (facts.paired) {
+    return 'paired';
   }
   if (!facts.hasCode) {
     return 'empty';
@@ -52,6 +60,16 @@ export function isAppConnected(status: AssessmentSessionStatus | null): boolean 
     status.session === 'ACTIVE' &&
     status.connection === 'ONLINE'
   );
+}
+
+/**
+ * Whether an app is linked to the attempt, connected or not: its session is active and the attempt
+ * is still open. That app opens straight on its stored session, so it needs no new code.
+ * @param status session status read from the backend, or null before the first read
+ * @returns true for an active session of an open attempt
+ */
+export function isAppPaired(status: AssessmentSessionStatus | null): boolean {
+  return status !== null && !status.closedAt && status.session === 'ACTIVE';
 }
 
 /** Progress of one step of the launch sequence. */
@@ -98,4 +116,30 @@ export function secondsUntil(instant: string, nowMs: number): number {
  */
 export function isInstantPassed(instant: string, nowMs: number): boolean {
   return !(Date.parse(instant) > nowMs);
+}
+
+/** The three steps of opening the microVM app, which is installed once and then opened by link. */
+export type VmLaunchStepId = 'install' | 'open' | 'consent';
+
+/**
+ * Progress of each step of the microVM sequence. Before a code is asked for, installing is the current
+ * step; the page asks for the code once the app is installed, so with a code installing is behind the
+ * student and opening is the current action, blocked when the code expired.
+ * @param state the moment of the flow
+ * @returns progress by step
+ */
+export function vmLaunchStepProgress(
+  state: LaunchState,
+): Record<VmLaunchStepId, LaunchStepProgress> {
+  switch (state) {
+    case 'expired':
+      return { install: 'done', open: 'blocked', consent: 'todo' };
+    case 'connected':
+    case 'paired':
+      return { install: 'done', open: 'done', consent: 'done' };
+    case 'live':
+      return { install: 'done', open: 'active', consent: 'todo' };
+    default:
+      return { install: 'active', open: 'todo', consent: 'todo' };
+  }
 }

@@ -1,4 +1,5 @@
-import { formatDate } from '@angular/common';
+import { DOCUMENT, formatDate } from '@angular/common';
+import { HttpResourceRef } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   ChangeDetectionStrategy,
@@ -23,15 +24,17 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { AccentService } from '../../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
-import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
+import {
+  AssessmentSessionStatus,
+  PairingCode,
+  VmInstallCommands,
+} from '../../data-access/assessment-pairing.models';
 import {
   PairingFailureView,
   describePairingFailure,
@@ -40,7 +43,14 @@ import {
 import { AssessmentPairingService } from '../../data-access/assessment-pairing.service';
 import { formatTimeLeft, timeLeftUntil } from '../../data-access/deadline-time-left';
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
-import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
+import {
+  deriveLaunchState,
+  isAppConnected,
+  isAppPaired,
+  isInstantPassed,
+} from '../../data-access/launch-state';
+import { LaunchRuntime, detectLaunchRuntime } from '../../data-access/launch-runtime';
+import { VM_OPEN_URI } from '../../data-access/launch-uri';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import {
@@ -60,6 +70,9 @@ import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop
 import { LaunchFlowComponent, LaunchShellOption } from '../../ui/launch-flow/launch-flow.component';
 import { LaunchHelpComponent } from '../../ui/launch-help/launch-help.component';
 import { WorkspaceChipComponent } from '../../ui/workspace-chip/workspace-chip.component';
+import { LaunchRuntimePickerComponent } from '../../ui/launch-runtime-picker/launch-runtime-picker.component';
+import { LaunchVmFlowComponent } from '../../ui/launch-vm-flow/launch-vm-flow.component';
+import { LaunchVmHelpComponent } from '../../ui/launch-vm-help/launch-vm-help.component';
 
 /**
  * How often the desktop session status is read while the page is open (SWF-005). While the
@@ -89,10 +102,12 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCard,
     GenericSkeleton,
     LaunchFlowComponent,
     LaunchHelpComponent,
+    LaunchRuntimePickerComponent,
+    LaunchVmFlowComponent,
+    LaunchVmHelpComponent,
     TPipe,
     WorkspaceChipComponent,
   ],
@@ -107,7 +122,6 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
             {{ title() }}
           }
         </h1>
-        <p class="launch-intro">{{ 'attemptLaunch.guideIntro' | t }}</p>
       </header>
 
       @if (roadmapLink) {
@@ -123,20 +137,57 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
           <p>{{ 'attemptLaunch.notOpenBody' | t }}</p>
         </generic-callout>
       } @else {
-        <app-attempt-launch-brief
-          [chips]="chips()"
-          [deadlineText]="deadlineText()"
-          [statement]="statement()"
-          [loading]="detailLoading()"
-          [failed]="detailFailed()"
-          [chipsLoading]="chipsLoading()"
-        />
+        <!--
+          Two columns on a wide screen: what the attempt is and where to open it on the left, kept in
+          sight while scrolling, and the instructions on the right. One column when narrow.
+        -->
+        <div class="launch-layout">
+          <div class="launch-side">
+            <app-launch-runtime-picker
+              [runtime]="runtime()"
+              (runtimeChange)="selectRuntime($event)"
+            />
+            <section class="launch-status" aria-labelledby="launch-status-title">
+              <h2 id="launch-status-title" class="status-label">
+                {{ 'attemptLaunch.statusTitle' | t }}
+              </h2>
+              <div class="status-row">
+                <!--
+                  A short badge and the sentence apart: a badge does not wrap a whole sentence. The
+                  badge repeats the sentence in two words, so only the sentence is announced.
+                -->
+                <generic-badge [tone]="statusView().tone" aria-hidden="true">
+                  {{ statusView().badge }}
+                </generic-badge>
+                <p aria-live="polite" class="status-detail" data-testid="session-status">
+                  {{ statusView().label }}
+                </p>
+              </div>
+              @if (workspaceStatus(); as workspace) {
+                <app-workspace-chip [status]="workspace" />
+              }
+              <!-- Outside the live region on purpose: it changes on its own and is never announced. -->
+              @if (lastSignalText(); as lastSignal) {
+                <p class="status-signal" data-testid="last-signal">
+                  {{ 'attemptLaunch.lastSignal' | t: { time: lastSignal } }}
+                </p>
+              }
+            </section>
 
-        @if (firstLanguageDownload()) {
-          <p role="status">{{ 'attemptLaunch.firstLanguageDownload' | t }}</p>
-        }
-        <div class="launch-cols">
-          <div class="launch-flow">
+            <app-attempt-launch-brief
+              [chips]="chips()"
+              [deadlineText]="deadlineText()"
+              [statement]="statement()"
+              [loading]="detailLoading()"
+              [failed]="detailFailed()"
+              [chipsLoading]="chipsLoading()"
+            />
+          </div>
+
+          <div class="launch-main">
+            @if (firstLanguageDownload()) {
+              <p role="status">{{ 'attemptLaunch.firstLanguageDownload' | t }}</p>
+            }
             @if (failure(); as fail) {
               <generic-callout tone="danger" [title]="'attemptLaunch.requestFailedTitle' | t">
                 <p>{{ fail.message }}</p>
@@ -179,52 +230,36 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
               the flow gives way to the callout above instead of inviting a code that cannot work.
             -->
             @if (!workspaceFailed()) {
-              <app-launch-flow
-                [state]="launchState()"
-                [shell]="shell()"
-                [shells]="shells()"
-                [pullCommand]="pullCommand()"
-                [runCommand]="runCommand()"
-                [code]="visibleCode()"
-                [canRequest]="canRequest()"
-                (requestCode)="requestCode()"
-                (shellChange)="shell.set($event)"
-                (codeExpired)="timerExpired.set(true)"
-              />
+              @if (runtime() === 'vm') {
+                <app-launch-vm-flow
+                  [state]="launchState()"
+                  [code]="visibleCode()"
+                  [installCommands]="vmInstallCommands()"
+                  [canRequest]="canRequest()"
+                  (requestCode)="requestCode()"
+                  (openApp)="openApp()"
+                  (codeExpired)="timerExpired.set(true)"
+                />
+
+                <app-launch-vm-help />
+              } @else {
+                <app-launch-flow
+                  [state]="launchState()"
+                  [shell]="shell()"
+                  [shells]="shells()"
+                  [pullCommand]="pullCommand()"
+                  [runCommand]="runCommand()"
+                  [code]="visibleCode()"
+                  [canRequest]="canRequest()"
+                  (requestCode)="requestCode()"
+                  (shellChange)="shell.set($event)"
+                  (codeExpired)="timerExpired.set(true)"
+                />
+
+                <app-launch-help [troubles]="troubles()" [diagnostics]="diagnostics" />
+              }
             }
-
-            <app-launch-help [troubles]="troubles()" [diagnostics]="diagnostics" />
           </div>
-
-          <aside class="launch-aside" aria-labelledby="launch-how-title">
-            <generic-card>
-              <div class="how">
-                <h2 id="launch-how-title" class="how-title">{{ 'attemptLaunch.howTitle' | t }}</h2>
-                <p class="how-text">{{ 'attemptLaunch.howBody' | t }}</p>
-                <!--
-                  Only the status sentence goes in the live region: the last signal time and the
-                  deadline change on their own and must never be announced.
-                -->
-                <div class="how-status">
-                  <p class="how-label">{{ 'attemptLaunch.statusTitle' | t }}</p>
-                  <div aria-live="polite">
-                    <generic-badge [tone]="statusView().tone" data-testid="session-status">
-                      {{ statusView().label }}
-                    </generic-badge>
-                  </div>
-                  @if (workspaceStatus(); as workspace) {
-                    <app-workspace-chip [status]="workspace" />
-                  }
-                  <!-- Outside the live region on purpose: it changes on its own and is never announced. -->
-                  @if (lastSignalText(); as lastSignal) {
-                    <p class="how-signal" data-testid="last-signal">
-                      {{ 'attemptLaunch.lastSignal' | t: { time: lastSignal } }}
-                    </p>
-                  }
-                </div>
-              </div>
-            </generic-card>
-          </aside>
         </div>
       }
     </section>
@@ -243,13 +278,28 @@ export class AttemptLaunchPageComponent {
   private readonly viewport = inject(ViewportService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  protected readonly i18n = inject(I18nPort);
+  private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  protected readonly i18n = inject(I18nPort);
   private readonly startAgainButton = viewChild<GenericButton, ElementRef<HTMLElement>>(
     'startAgainButton',
     { read: ElementRef },
   );
   private workspaceWatched = false;
+
+  private readonly appleInstallResource = this.pairing.vmInstallCommandResource('apple');
+  private readonly intelInstallResource = this.pairing.vmInstallCommandResource('intel');
+  /**
+   * Command that installs the macOS app on each kind of Mac, read once so the install step needs no
+   * code. A chip whose command is unknown (not published, or the read failed) is null; with both
+   * unknown the step falls back to the code's command.
+   */
+  protected readonly vmInstallCommands = computed((): VmInstallCommands | null => {
+    const apple = commandOf(this.appleInstallResource);
+    const intel = commandOf(this.intelInstallResource);
+    return apple === null && intel === null ? null : { apple, intel };
+  });
 
   /** Attempt id, bound from the `attempts/:attemptId` route parameter. */
   readonly attemptId = input<string>();
@@ -356,6 +406,18 @@ export class AttemptLaunchPageComponent {
         : null),
   });
   readonly shell = signal<RunCommandShell>('powershell');
+  /**
+   * The desktop app the student opens the attempt with. It starts as the one that fits the computer
+   * (the microVM app on a Mac) and the student can change it.
+   */
+  readonly runtime = signal<LaunchRuntime>(
+    detectLaunchRuntime(this.document.defaultView?.navigator.platform),
+  );
+  /** The runtime the code on screen was issued for; a code is only shown under its own runtime. */
+  private readonly codeRuntime = linkedSignal<string | undefined, LaunchRuntime | null>({
+    source: () => this.attemptId(),
+    computation: () => null,
+  });
   /** Until when the backend asked to wait before another code (rate limit). */
   private readonly waitUntilMs = linkedSignal<string | undefined, number>({
     source: () => this.attemptId(),
@@ -368,8 +430,8 @@ export class AttemptLaunchPageComponent {
    */
   private readonly nowMs = signal(Date.now());
   /**
-   * True once the student asks for another code while the app is connected: the connected
-   * confirmation gives way to the new commands until the old connection drops.
+   * True once the student asks for another code while an app is linked to the attempt: the
+   * confirmation gives way to the new commands until that session ends or an app connects again.
    */
   private readonly connectionDismissed = linkedSignal<string | undefined, boolean>({
     source: () => this.attemptId(),
@@ -486,15 +548,24 @@ export class AttemptLaunchPageComponent {
   });
   /** A code is on screen and still valid, so the clock must keep ticking. */
   private readonly codeLive = computed(() => this.visibleCode() !== null && !this.codeExpired());
-  /** The current code, hidden once the attempt is closed or its repository failed. */
+  /**
+   * The current code, hidden once the attempt is closed or its repository failed, and when it was
+   * issued for another computer's app than the one on screen.
+   */
   readonly visibleCode = computed(() =>
-    this.statusView().closed || this.workspaceFailed() ? null : this.code(),
+    this.statusView().closed ||
+    this.workspaceFailed() ||
+    (this.codeRuntime() ?? 'container') !== this.runtime()
+      ? null
+      : this.code(),
   );
   /** The moment of the student, which decides what the flow shows. */
   readonly launchState = computed(() =>
     deriveLaunchState({
       closed: this.statusView().closed,
       connected: isAppConnected(this.status()) && !this.connectionDismissed(),
+      // Only the microVM app reopens on its stored session; the container flow is left as it was.
+      paired: this.runtime() === 'vm' && isAppPaired(this.status()) && !this.connectionDismissed(),
       hasCode: this.visibleCode() !== null,
       codeExpired: this.codeExpired(),
     }),
@@ -607,11 +678,16 @@ export class AttemptLaunchPageComponent {
         }
       });
     });
-    // Once the old connection drops the confirmation may come back for the next one.
+    // The confirmation comes back once the linked session ends or an app connects again (the one
+    // the new code linked, or the same one reopened): it reports the connection it shows.
+    let wasConnected = false;
     effect(() => {
-      if (!isAppConnected(this.status())) {
-        this.connectionDismissed.set(false);
+      const status = this.status();
+      const connected = isAppConnected(status);
+      if (!isAppPaired(status) || (connected && !wasConnected)) {
+        untracked(() => this.connectionDismissed.set(false));
       }
+      wasConnected = connected;
     });
   }
 
@@ -623,7 +699,13 @@ export class AttemptLaunchPageComponent {
     }
     this.requesting.set(true);
     this.failure.set(null);
-    this.pairing.requestCode(attemptId).subscribe({
+    const runtime = this.runtime();
+    // The container answer is the original one, so it is asked for exactly as before.
+    const request =
+      runtime === 'vm'
+        ? this.pairing.requestCode(attemptId, runtime)
+        : this.pairing.requestCode(attemptId);
+    request.subscribe({
       next: code => {
         if (this.attemptId() !== attemptId) {
           return;
@@ -631,8 +713,9 @@ export class AttemptLaunchPageComponent {
         this.requesting.set(false);
         this.nowMs.set(Date.now());
         this.code.set(code);
+        this.codeRuntime.set(runtime);
         this.timerExpired.set(false);
-        this.connectionDismissed.set(isAppConnected(this.status()));
+        this.connectionDismissed.set(isAppPaired(this.status()));
       },
       error: (error: unknown) => {
         if (this.attemptId() !== attemptId) {
@@ -646,6 +729,36 @@ export class AttemptLaunchPageComponent {
         }
       },
     });
+  }
+
+  /**
+   * Shows the instructions of another computer. A student who scrolled down past their start lands at
+   * the start of the new ones, instead of wherever the shorter or longer content leaves the page.
+   * @param runtime the chosen computer
+   */
+  selectRuntime(runtime: LaunchRuntime): void {
+    this.runtime.set(runtime);
+    afterNextRender(
+      () => {
+        const main = this.host.nativeElement.querySelector<HTMLElement>('.launch-main');
+        if (main !== null && main.getBoundingClientRect().top < 0) {
+          main.scrollIntoView?.({ block: 'start' });
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /**
+   * Opens the installed microVM app. The link carries no code: the student types it in the app, and
+   * an app already linked to the attempt opens on its stored session.
+   */
+  openApp(): void {
+    this.document.defaultView?.location.assign(VM_OPEN_URI);
+  }
+
+  private labelOrKey(key: string, fallback: string): string {
+    return this.i18n.has(key) ? this.i18n.t(key) : fallback;
   }
 
   private waitFor(seconds: number): void {
@@ -664,4 +777,13 @@ export class AttemptLaunchPageComponent {
       this.waitTimer = undefined;
     }
   }
+}
+
+/**
+ * The command a text resource read, trimmed.
+ * @param resource the install command resource of one chip
+ * @returns the command, or null while it is unknown, empty or failed
+ */
+function commandOf(resource: HttpResourceRef<string | undefined>): string | null {
+  return resource.hasValue() ? resource.value().trim() || null : null;
 }

@@ -89,6 +89,21 @@ describe('AssessmentPairingService error branches', () => {
     });
   });
 
+  it('asks for the microVM answer with the runtime parameter and keeps the container one as is', async () => {
+    const service = TestBed.inject(AssessmentPairingService);
+    postResult$ = of({
+      code: '7KQ2-M9XP',
+      expiresAt: '2026-10-07T12:05:00Z',
+      launchUri: 'tpi-assessment-vm://pair?code=7KQ2-M9XP',
+    });
+
+    await firstValueFrom(service.requestCode('attempt-1', 'vm'));
+    expect(lastPost?.path).toBe(`${pairingCodesEndpoint('attempt-1')}?runtime=vm`);
+
+    await firstValueFrom(service.requestCode('attempt-1'));
+    expect(lastPost?.path).toBe(pairingCodesEndpoint('attempt-1'));
+  });
+
   it('maps a raw network HttpErrorResponse to a status-0 pairing error', async () => {
     const service = TestBed.inject(AssessmentPairingService);
     postResult$ = throwError(

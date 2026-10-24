@@ -18,7 +18,11 @@ import { AccentService } from '../../../../../core/accent/accent.service';
 
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
-import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
+import {
+  AssessmentSessionStatus,
+  MacChip,
+  PairingCode,
+} from '../../data-access/assessment-pairing.models';
 import {
   AssessmentPairingError,
   AssessmentPairingService,
@@ -127,6 +131,8 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   let statusResource: FakeResource<AssessmentSessionStatus>;
   let attemptResource: FakeResource<AttemptDetail>;
   let challengeResource: FakeResource<PracticalChallengeDetail>;
+  let installResource: FakeResource<string>;
+  let intelInstallResource: FakeResource<string>;
   const isDesktop = signal(true);
 
   beforeEach(() => {
@@ -140,6 +146,8 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     attemptResource.answer.set(attemptDetail());
     challengeResource = new FakeResource<PracticalChallengeDetail>();
     challengeResource.answer.set(challengeDetail);
+    installResource = new FakeResource<string>();
+    intelInstallResource = new FakeResource<string>();
     TestBed.configureTestingModule({
       imports: [AttemptLaunchPageComponent],
       providers: [
@@ -150,6 +158,11 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
           provide: AssessmentPairingService,
           useValue: {
             requestCode,
+            vmInstallCommandResource: (chip: MacChip): HttpResourceRef<string | undefined> => {
+              const resource = chip === 'apple' ? installResource : intelInstallResource;
+              resource.id = (): string => `install-command-${chip}`;
+              return resource.asRef();
+            },
             sessionStatusResource: (
               attemptId: () => string | undefined,
             ): HttpResourceRef<AssessmentSessionStatus | undefined> => {
@@ -347,6 +360,231 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(textOf(fixture)).toContain('fijada por digest');
       expect(textOf(fixture)).not.toContain('La app todavía no está publicada');
       expect(textOf(fixture)).not.toContain('docker run');
+    });
+  });
+
+  describe('microVM runtime', () => {
+    function pickRuntime(runtime: 'vm' | 'container'): void {
+      query<HTMLButtonElement>(`[data-runtime="${runtime}"]`)?.click();
+      fixture.detectChanges();
+    }
+
+    it('starts on the container flow, which is the original one, and offers the choice', () => {
+      render();
+
+      expect(query('app-launch-runtime-picker')).not.toBeNull();
+      expect(query('app-launch-flow')).not.toBeNull();
+      expect(query('app-launch-vm-flow')).toBeNull();
+    });
+
+    it('shows the microVM flow with no Docker help after the student picks it', () => {
+      render();
+      pickRuntime('vm');
+
+      expect(query('app-launch-vm-flow')).not.toBeNull();
+      expect(query('app-launch-flow')).toBeNull();
+      expect(query('app-launch-vm-help')).not.toBeNull();
+      expect(query('app-launch-help')).toBeNull();
+      expect(textOf(fixture)).not.toContain('docker');
+    });
+
+    it('asks the backend for the microVM answer only when that runtime is chosen', () => {
+      render();
+      pickRuntime('vm');
+      click('request-command');
+
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT, 'vm');
+    });
+
+    it('offers a button that opens the app and always shows the code to type', () => {
+      requestCode.mockReturnValue(
+        of({ ...code(), launchUri: 'tpi-assessment-vm://pair?code=7KQ2-M9XP' }),
+      );
+      render();
+      pickRuntime('vm');
+      click('request-command');
+
+      const open = query<HTMLButtonElement>('[data-testid="open-app"] button');
+      expect(open).not.toBeNull();
+      expect(open?.disabled).toBe(false);
+      const pairCode = query('[data-testid="pair-code"]');
+      expect(pairCode?.textContent).toContain('7KQ2-M9XP');
+      expect(
+        pairCode?.querySelector('generic-callout[data-testid="no-paste-notice"]'),
+      ).not.toBeNull();
+      expect(pairCode?.querySelector('generic-callout')?.textContent).toContain(
+        'Escribí el código a mano',
+      );
+      expect(pairCode?.querySelector('generic-code-block button')).toBeNull();
+    });
+
+    it('folds the install step once a code is asked for, with the command one click away', () => {
+      requestCode.mockReturnValue(
+        of({
+          ...code(),
+          unixLaunchCommand: "curl -fsSL 'https://example.test/install-vm.sh' | sh",
+        }),
+      );
+      render();
+      pickRuntime('vm');
+      click('request-command');
+
+      expect(query('[data-testid="install-command"]')).toBeNull();
+      query<HTMLButtonElement>('[data-testid="show-install"] button')?.click();
+      fixture.detectChanges();
+      expect(query('[data-testid="install-command"]')?.textContent).toContain('install-vm.sh');
+    });
+
+    it('warns about the Keychain before the button that opens the app, not inside the app', () => {
+      requestCode.mockReturnValue(
+        of({ ...code(), launchUri: 'tpi-assessment-vm://pair?code=7KQ2-M9XP' }),
+      );
+      render();
+      pickRuntime('vm');
+      click('request-command');
+
+      const notice = query('[data-testid="keychain-notice"]');
+      const open = query('[data-testid="open-app"]');
+      expect(notice?.textContent).toContain('Permitir siempre');
+      expect(
+        open !== null &&
+          notice !== null &&
+          notice.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('shows the install command of each kind of Mac before the student asks for a code', () => {
+      installResource.answer.set("curl -fsSL 'https://example.test/install-vm-apple.sh' | sh\n");
+      intelInstallResource.answer.set(
+        "curl -fsSL 'https://example.test/install-vm-intel.sh' | sh\n",
+      );
+      render();
+      pickRuntime('vm');
+
+      expect(query('[data-testid="install-apple"]')?.textContent).toContain('Mac con chip Apple');
+      expect(query('[data-testid="install-command-apple"]')?.textContent).toContain(
+        'install-vm-apple.sh',
+      );
+      expect(query('[data-testid="install-intel"]')?.textContent).toContain(
+        'Mac con procesador Intel',
+      );
+      expect(query('[data-testid="install-command-intel"]')?.textContent).toContain(
+        'install-vm-intel.sh',
+      );
+      expect(query('[data-testid="which-mac"]')?.textContent).toContain('Acerca de esta Mac');
+      expect(requestCode).not.toHaveBeenCalled();
+    });
+
+    it('says when the app is not published yet for one kind of Mac', () => {
+      installResource.answer.set("curl -fsSL 'https://example.test/install-vm-apple.sh' | sh\n");
+      intelInstallResource.answer.set('');
+      render();
+      pickRuntime('vm');
+
+      expect(query('[data-testid="install-command-apple"]')).not.toBeNull();
+      expect(query('[data-testid="install-command-intel"]')).toBeNull();
+      expect(query('[data-testid="install-intel"]')?.textContent).toContain(
+        'todavía no está publicada para este tipo de Mac',
+      );
+    });
+
+    it('asks for the code inside the step that opens the app, after the install step', () => {
+      render();
+      pickRuntime('vm');
+
+      const host = fixture.nativeElement as HTMLElement;
+      const steps = Array.from(host.querySelectorAll('[data-step]')).map(step =>
+        step.getAttribute('data-step'),
+      );
+      expect(steps).toEqual(['install', 'open', 'consent']);
+      const open = query('[data-step="open"]');
+      expect(open?.querySelector('[data-testid="request-command"]')).not.toBeNull();
+      expect(query('[data-step="install"] [data-testid="request-command"]')).toBeNull();
+    });
+
+    it('shows no install command when the backend has not published the app', () => {
+      render();
+      pickRuntime('vm');
+      click('request-command');
+
+      expect(query('[data-testid="install-command"]')).toBeNull();
+    });
+
+    /** Records where the page sends the browser instead of navigating. */
+    function spyOnNavigation(): ReturnType<typeof vi.fn> {
+      const assign = vi.fn();
+      const page = fixture.componentInstance as unknown as {
+        document: { defaultView: { location: { assign: (uri: string) => void } } };
+      };
+      Object.defineProperty(page, 'document', {
+        value: { defaultView: { location: { assign } } },
+      });
+      return assign;
+    }
+
+    it('opens the app with a link that carries no code, so the code is typed in the app', () => {
+      render();
+      pickRuntime('vm');
+      click('request-command');
+      const assign = spyOnNavigation();
+
+      click('open-app');
+
+      expect(assign).toHaveBeenCalledWith('tpi-assessment-vm://open');
+      expect(query('[data-testid="pair-code"]')?.textContent).toContain('7KQ2-M9XP');
+    });
+
+    it('reopens an app linked to the attempt after it was closed, with no new code', () => {
+      statusResource.answer.set({ session: 'ACTIVE', connection: 'OFFLINE' });
+      render();
+      pickRuntime('vm');
+      const assign = spyOnNavigation();
+
+      expect(query('[data-testid="paired-notice"]')?.textContent).toContain(
+        'La app está vinculada a este intento',
+      );
+      expect(query('.steps')).toBeNull();
+      click('open-app');
+
+      expect(assign).toHaveBeenCalledWith('tpi-assessment-vm://open');
+      expect(requestCode).not.toHaveBeenCalled();
+    });
+
+    it('offers to reopen the app while it is connected too', () => {
+      statusResource.answer.set({ session: 'ACTIVE', connection: 'ONLINE' });
+      render();
+      pickRuntime('vm');
+
+      expect(textOf(fixture)).toContain('Tu app está conectada');
+      expect(textOf(fixture)).toContain('no hace falta otro código');
+      expect(query('[data-testid="open-app"]')).not.toBeNull();
+    });
+
+    it('a code for another computer stays on screen until an app connects again', () => {
+      statusResource.answer.set({ session: 'ACTIVE', connection: 'OFFLINE' });
+      render();
+      pickRuntime('vm');
+
+      click('request-command');
+      expect(query('[data-testid="paired-notice"]')).toBeNull();
+      expect(query('[data-testid="pair-code"]')?.textContent).toContain('7KQ2-M9XP');
+
+      statusResource.answer.set({ session: 'ACTIVE', connection: 'ONLINE' });
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).toContain('Tu app está conectada');
+    });
+
+    it('does not show a code of one runtime under the other', () => {
+      render();
+      pickRuntime('vm');
+      click('request-command');
+      expect(query('[data-testid="pair-code"]')).not.toBeNull();
+
+      pickRuntime('container');
+
+      expect(query('[data-testid="pair-code"]')).toBeNull();
+      expect(query('[data-testid="request-command"]')).not.toBeNull();
     });
   });
 
@@ -707,7 +945,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       const headings = elementOf(fixture).querySelectorAll('h1');
       expect(headings).toHaveLength(1);
       expect(headings[0]?.textContent?.trim()).toBe('Suma de números pares');
-      expect(query('.launch-intro')?.textContent).toContain('Prepará tu computadora');
+      expect(query('.launch-intro')).toBeNull();
     });
 
     it('shows a title skeleton while the attempt loads', () => {
@@ -948,7 +1186,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       });
       render();
 
-      const lastSignal = query('.how [data-testid="last-signal"]');
+      const lastSignal = query('.launch-status [data-testid="last-signal"]');
       expect(lastSignal?.textContent?.trim()).toMatch(/^Última señal recibida: \d{2}:\d{2}:\d{2}$/);
       expect(lastSignal?.closest('[aria-live]')).toBeNull();
     });
@@ -959,14 +1197,50 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(query('[data-testid="last-signal"]')).toBeNull();
     });
 
-    it('explains how the challenge is solved next to the status', () => {
+    it('keeps the computer choice, the state and the statement beside the instructions', () => {
       render();
 
-      expect(textOf(fixture)).toContain('Cómo se resuelve');
-      expect(textOf(fixture)).toContain('corre en Docker en tu computadora');
-      expect(query('[data-testid="session-status"]')?.textContent).toContain(
+      const side = query('.launch-side');
+      expect(side?.querySelector('app-launch-runtime-picker')).not.toBeNull();
+      expect(side?.querySelector('app-attempt-launch-brief')).not.toBeNull();
+      expect(side?.querySelector('[data-testid="session-status"]')?.textContent).toContain(
         'Todavía no vinculaste la app',
       );
+      expect(query('.launch-main app-launch-flow')).not.toBeNull();
+      expect(textOf(fixture)).not.toContain('Cómo se resuelve');
+    });
+
+    it('takes a student who scrolled past the instructions to the start of the new ones', () => {
+      render();
+      const main = query<HTMLElement>('.launch-main');
+      expect(main).not.toBeNull();
+      const scrolled = vi.fn();
+      if (main !== null) {
+        main.scrollIntoView = scrolled;
+        main.getBoundingClientRect = (): DOMRect => ({ top: -300 }) as DOMRect;
+      }
+
+      query<HTMLButtonElement>('[data-runtime="vm"]')?.click();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(scrolled).toHaveBeenCalledWith({ block: 'start' });
+    });
+
+    it('does not move the page when the instructions already start in sight', () => {
+      render();
+      const main = query<HTMLElement>('.launch-main');
+      const scrolled = vi.fn();
+      if (main !== null) {
+        main.scrollIntoView = scrolled;
+        main.getBoundingClientRect = (): DOMRect => ({ top: 120 }) as DOMRect;
+      }
+
+      query<HTMLButtonElement>('[data-runtime="vm"]')?.click();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(scrolled).not.toHaveBeenCalled();
     });
 
     it('folds the three help sections by default, each with a summary', () => {

@@ -92,6 +92,15 @@ describe('LaunchFlowComponent', () => {
   it('shows prerequisites before generating a code and keeps manual pairing secondary', () => {
     const fixture = render('empty', { canRequest: true });
     expect(text(fixture)).toContain(i18n.t('attemptLaunch.beforeStartBody'));
+    // Under the button, inside the card, so the card starts where the Mac one does.
+    const notice = host(fixture).querySelector('generic-card [data-testid="before-start"]');
+    const button = host(fixture).querySelector('[data-testid="request-command"]');
+    expect(notice).not.toBeNull();
+    expect(
+      button !== null &&
+        notice !== null &&
+        button.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(host(fixture).querySelectorAll('.flow-overview li').length).toBe(3);
     fixture.componentRef.setInput('state', 'live');
     fixture.componentRef.setInput('code', CODE);

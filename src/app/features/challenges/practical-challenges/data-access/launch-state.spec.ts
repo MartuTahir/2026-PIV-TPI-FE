@@ -5,6 +5,7 @@ import {
   LaunchStateFacts,
   deriveLaunchState,
   isAppConnected,
+  isAppPaired,
   launchStepProgress,
   secondsUntil,
 } from './launch-state';
@@ -41,6 +42,33 @@ describe('deriveLaunchState', () => {
     expect(
       deriveLaunchState(facts({ closed: true, connected: true, hasCode: true, codeExpired: true })),
     ).toBe('closed');
+  });
+});
+
+describe('deriveLaunchState with a linked app', () => {
+  it('is paired when an app is linked but not connected, whatever the code says', () => {
+    expect(deriveLaunchState(facts({ paired: true }))).toBe('paired');
+    expect(deriveLaunchState(facts({ paired: true, hasCode: true }))).toBe('paired');
+  });
+
+  it('prefers connected and closed over paired', () => {
+    expect(deriveLaunchState(facts({ paired: true, connected: true }))).toBe('connected');
+    expect(deriveLaunchState(facts({ paired: true, closed: true }))).toBe('closed');
+  });
+});
+
+describe('isAppPaired', () => {
+  it('is true for an active session, online or not', () => {
+    expect(isAppPaired({ session: 'ACTIVE', connection: 'ONLINE' })).toBe(true);
+    expect(isAppPaired({ session: 'ACTIVE', connection: 'OFFLINE' })).toBe(true);
+    expect(isAppPaired({ session: 'ACTIVE' })).toBe(true);
+  });
+
+  it('is false with no session, an ended one or a closed attempt', () => {
+    expect(isAppPaired(null)).toBe(false);
+    expect(isAppPaired({ session: 'NONE' })).toBe(false);
+    expect(isAppPaired({ session: 'REVOKED' })).toBe(false);
+    expect(isAppPaired({ session: 'ACTIVE', closedAt: '2026-10-13T12:00:00Z' })).toBe(false);
   });
 });
 
@@ -94,5 +122,32 @@ describe('secondsUntil', () => {
     expect(secondsUntil('2026-10-07T12:05:00Z', now)).toBe(300);
     expect(secondsUntil('2026-10-07T11:00:00Z', now)).toBe(0);
     expect(secondsUntil('not a date', now)).toBe(0);
+  });
+});
+
+describe('vmLaunchStepProgress', () => {
+  it('starts on installing and moves to opening once a code is asked for', async () => {
+    const { vmLaunchStepProgress } = await import('./launch-state');
+    expect(vmLaunchStepProgress('empty')).toEqual({
+      install: 'active',
+      open: 'todo',
+      consent: 'todo',
+    });
+    expect(vmLaunchStepProgress('live')).toEqual({
+      install: 'done',
+      open: 'active',
+      consent: 'todo',
+    });
+  });
+
+  it('blocks opening when the code expired and marks everything done once connected', async () => {
+    const { vmLaunchStepProgress } = await import('./launch-state');
+    expect(vmLaunchStepProgress('expired').open).toBe('blocked');
+    expect(vmLaunchStepProgress('connected')).toEqual({
+      install: 'done',
+      open: 'done',
+      consent: 'done',
+    });
+    expect(vmLaunchStepProgress('paired')).toEqual(vmLaunchStepProgress('connected'));
   });
 });

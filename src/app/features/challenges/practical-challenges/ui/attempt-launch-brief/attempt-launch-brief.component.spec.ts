@@ -74,10 +74,25 @@ describe('AttemptLaunchBriefComponent', () => {
     expect(host().querySelector('[data-testid="statement"]')).toBeNull();
   });
 
-  it('omits the meta row when there are no facts and no deadline', () => {
+  it('shows only the title in its row when there are no facts and no deadline', () => {
     fixture.detectChanges();
 
-    expect(host().querySelector('.brief__meta')).toBeNull();
+    expect(host().querySelector('.brief__chips')).toBeNull();
+    expect(host().querySelector('[data-testid="deadline"]')).toBeNull();
+    expect(host().querySelector('.brief__head h2')).not.toBeNull();
     expect(host().querySelector('[data-testid="statement"]')).toBeNull();
+  });
+
+  it('keeps the title, the facts and the deadline in one row above the statement', () => {
+    fixture.componentRef.setInput('chips', [{ label: 'Java', tone: 'neutral' }]);
+    fixture.componentRef.setInput('deadlineText', 'Plazo: mañana');
+    fixture.componentRef.setInput('statement', 'Escribí un saludo.');
+    fixture.detectChanges();
+
+    const head = host().querySelector('.brief__head');
+    expect(head?.querySelector('h2')).not.toBeNull();
+    expect(head?.querySelector('.brief__chips')).not.toBeNull();
+    expect(head?.querySelector('[data-testid="deadline"]')).not.toBeNull();
+    expect(head?.contains(host().querySelector('[data-testid="statement"]'))).toBe(false);
   });
 });

@@ -58,3 +58,12 @@ export interface AssessmentSessionStatus {
   /** Repository state; absent or `null` when the backend does not report it (no chip then). */
   readonly workspaceStatus?: WorkspaceStatus | null;
 }
+
+/** Kind of Mac an install command is for: each kind has its own app and its own command. */
+export type MacChip = 'apple' | 'intel';
+
+/** Install command of each kind of Mac; null when the app is not published for it. */
+export interface VmInstallCommands {
+  readonly apple: string | null;
+  readonly intel: string | null;
+}

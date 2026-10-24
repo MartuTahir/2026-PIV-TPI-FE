@@ -4,6 +4,11 @@
   min-width: 0;
 }
 
+/* A grid item keeps its content's width unless told otherwise: a long command would widen the card. */
+generic-card {
+  min-width: 0;
+}
+
 .flow {
   display: flex;
   flex-direction: column;

@@ -71,33 +71,31 @@ export function challengeBriefChips(
   template: `
     <generic-card>
       <section class="brief" aria-labelledby="launch-brief-title">
-        @if (chipsLoading() || chips().length > 0 || deadlineText()) {
-          <div class="brief__meta">
-            @if (chipsLoading()) {
-              <ul class="brief__chips" aria-busy="true" data-testid="chips-loading">
-                @for (placeholder of chipPlaceholders; track placeholder) {
-                  <li class="brief__chip-skeleton"><generic-skeleton variant="text" /></li>
-                }
-              </ul>
-            } @else if (chips().length > 0) {
-              <ul class="brief__chips" [attr.aria-label]="'attemptLaunch.briefChipsLabel' | t">
-                @for (chip of chips(); track chip.label) {
-                  <li>
-                    <generic-badge [tone]="chip.tone">{{ chip.label }}</generic-badge>
-                  </li>
-                }
-              </ul>
-            }
-            @if (deadlineText(); as deadline) {
-              <!-- Plain text on purpose: it is never inside a live region. -->
-              <p class="brief__deadline" data-testid="deadline">{{ deadline }}</p>
-            }
-          </div>
-        }
-
-        <h2 id="launch-brief-title" class="brief__title">
-          {{ 'practicalLabels.contextTitle' | t }}
-        </h2>
+        <!-- Title, facts and deadline on one line; the statement follows. -->
+        <div class="brief__head">
+          <h2 id="launch-brief-title" class="brief__title">
+            {{ 'practicalLabels.contextTitle' | t }}
+          </h2>
+          @if (chipsLoading()) {
+            <ul class="brief__chips" aria-busy="true" data-testid="chips-loading">
+              @for (placeholder of chipPlaceholders; track placeholder) {
+                <li class="brief__chip-skeleton"><generic-skeleton variant="text" /></li>
+              }
+            </ul>
+          } @else if (chips().length > 0) {
+            <ul class="brief__chips" [attr.aria-label]="'attemptLaunch.briefChipsLabel' | t">
+              @for (chip of chips(); track chip.label) {
+                <li>
+                  <generic-badge [tone]="chip.tone">{{ chip.label }}</generic-badge>
+                </li>
+              }
+            </ul>
+          }
+          @if (deadlineText(); as deadline) {
+            <!-- Plain text on purpose: it is never inside a live region. -->
+            <p class="brief__deadline" data-testid="deadline">{{ deadline }}</p>
+          }
+        </div>
         @if (loading()) {
           <div aria-busy="true" data-testid="statement-loading">
             <generic-skeleton variant="text" [lines]="4" />
@@ -122,16 +120,15 @@ export function challengeBriefChips(
       .brief {
         display: flex;
         flex-direction: column;
-        gap: 0.875rem;
+        gap: 0.5rem;
         min-width: 0;
       }
 
-      .brief__meta {
+      .brief__head {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        justify-content: space-between;
-        gap: 0.625rem 1.25rem;
+        gap: 0.5rem 0.875rem;
       }
 
       .brief__chips {
@@ -148,7 +145,7 @@ export function challengeBriefChips(
       }
 
       .brief__deadline {
-        margin: 0;
+        margin: 0 0 0 auto;
         font-size: 0.875rem;
         font-variant-numeric: tabular-nums;
         color: var(--tpi-text-secondary);
@@ -161,8 +158,8 @@ export function challengeBriefChips(
 
       .brief__statement {
         margin: 0;
-        max-width: 72ch;
-        line-height: 1.65;
+        max-width: 110ch;
+        line-height: 1.6;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
       }

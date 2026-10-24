@@ -74,7 +74,10 @@ function formatWait(i18n: I18nPort, seconds: number): string {
 
 /** What the launch page shows about the desktop session (SWF-005). */
 export interface SessionStatusView {
+  /** Sentence that explains the status and what to do. */
   readonly label: string;
+  /** Two or three words for the badge, which does not wrap. */
+  readonly badge: string;
   readonly tone: 'neutral' | 'success' | 'gold' | 'danger';
   /** True when the attempt is closed and the app cannot be opened for it anymore. */
   readonly closed: boolean;
@@ -97,6 +100,7 @@ export function describeSessionStatus(
     closed = false,
   ): SessionStatusView => ({
     label: i18n.t(`attemptLaunch.status.${key}`),
+    badge: i18n.t(`attemptLaunch.statusBadge.${key}`),
     tone,
     closed,
   });

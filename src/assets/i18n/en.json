@@ -15675,8 +15675,6 @@
     },
     "statementErrorTitle": "The statement could not be loaded",
     "statementErrorBody": "You can still open the app. Reload the page to try again.",
-    "howTitle": "How it is solved",
-    "howBody": "Practical challenges are solved in the assessment app, which runs in Docker on your computer. From here you generate the command that opens it and see your session status.",
     "emptyTitle": "Open the app to start",
     "emptyBody": "We generate a command with a one-time code. You paste it in your terminal and the app opens with this attempt.",
     "liveTitle": "Open the app",
@@ -15727,7 +15725,6 @@
     "runHint": "Copy the entire command, paste it in the same terminal and press Enter. Keep Docker running while you work.",
     "manualPairTitle": "Is the app already open?",
     "manualPairSummary": "Link this attempt by entering the code in the app, without running the command again.",
-    "guideIntro": "Prepare your computer, open the desktop app and link this attempt. Follow the steps below.",
     "fullCommand": {
       "title": "Full command (if the short one does not work)",
       "hint": "Use it if scripts are blocked, an antivirus stops the short one, or you want to see each step."
@@ -15738,8 +15735,7 @@
       "osLabel": "Operating system",
       "os": {
         "windows": "Windows (PowerShell)",
-        "linux": "Linux",
-        "macos": "macOS"
+        "linux": "Linux"
       },
       "whatItDoes": "It downloads the app and opens it. Once the window appears, you can close the terminal.",
       "linuxExperimental": "Linux is experimental: it needs an X11 server (DISPLAY) and Docker running. If the window does not appear, check the help.",
@@ -15748,7 +15744,101 @@
       "macosManualInstall": "If you do not have Homebrew, download XQuartz from ",
       "macosManualInstallLink": "the official XQuartz website.",
       "macosSetup": "In XQuartz Preferences > Security, enable Allow connections from network clients, then quit and reopen XQuartz. Run this setup command in an XQuartz terminal, then run the challenge command below. Afterwards revoke access with /opt/X11/bin/xhost -localhost. Never use xhost +.",
-      "unavailable": "There is no short command available for this system."
+      "unavailable": "There is no short command available for this system.",
+      "windowsNote": "Paste it in PowerShell, not in Command Prompt (cmd), and press Enter."
+    },
+    "statusBadge": {
+      "expired": "Deadline passed",
+      "submitted": "Submitted",
+      "revoked": "Session closed",
+      "ended": "Session ended",
+      "none": "Not linked",
+      "online": "Connected",
+      "offline": "Offline",
+      "unknown": "Linked"
+    },
+    "runtime": {
+      "title": "Which computer will you open the challenge on?",
+      "vm": "Mac (no Docker)",
+      "container": "Windows or Linux (with Docker)"
+    },
+    "vm": {
+      "flowTitle": "Open the challenge in the assessment app",
+      "showInstall": "Show the install command",
+      "installAfter": "It needs macOS 13 or later. It downloads about 0.7 GB and is done when the Terminal says \"TPI Assessment is installed\". If you use the command of the other kind of Mac, the Terminal says so and installs nothing.",
+      "whichMac": "Use the command of your kind of Mac. To find out which you have, open the Apple menu › About This Mac: if \"Chip\" says Apple M1, M2, M3 or similar, it has an Apple chip; if \"Processor\" says Intel, it is an Intel Mac.",
+      "chipTitle": {
+        "apple": "Mac with an Apple chip (M1, M2, M3, M4…)",
+        "intel": "Mac with an Intel processor"
+      },
+      "chipUnavailable": "The app is not published yet for this kind of Mac. Ask your teacher.",
+      "keychainTitle": "macOS may ask for your Mac password",
+      "keychainBody": "If you had an earlier version of the app, macOS may ask for your Mac password so the new one can use the key it keeps your encrypted session with. Type it and choose \"Always Allow\": the app cannot see your other passwords.",
+      "installUnavailable": "The app is not published yet. Ask your teacher.",
+      "openEmptyHint": "With the app installed, get a code to open this attempt. It lasts 5 minutes and works once.",
+      "consentHint": "The app shows you what is recorded while you solve. Once you accept it, you will see the app connected here.",
+      "generate": "Get the code",
+      "liveTitle": "Open the app",
+      "stepTitle": {
+        "install": "Install the assessment app",
+        "open": "Open this attempt in the app",
+        "consent": "Accept the consent in the app"
+      },
+      "stepInstallNote": "(first time only)",
+      "installHint": "Copy the command with \"Copy\", open the Terminal app (Applications › Utilities › Terminal), paste it and press Enter.",
+      "openHint": "Press \"Open the app\" and type this code in its window. If the browser asks for permission to open TPI Assessment, accept it.",
+      "openApp": "Open the app",
+      "pairHint": "Code to type in the app:",
+      "noPasteTitle": "Type the code by hand",
+      "noPasteBody": "You can’t copy and paste in the app: type the code exactly as you see it here.",
+      "waitingForApp": "Waiting for the app to connect…",
+      "codeValidity": "The code works only once and expires in",
+      "requestAnother": "Request another code",
+      "codeExpiredTitle": "The code expired",
+      "codeExpiredBody": "Request another code. If the app is already open, type it in its window.",
+      "doneStep": {
+        "install": "You installed the app",
+        "open": "You opened the app",
+        "consent": "You accepted the consent"
+      },
+      "connectedTitle": "Your app is connected",
+      "connectedBody": "Solve the challenge in the app window. To submit, use the “Submit” button in the app.",
+      "connectedReopen": "If you closed the app, press \"Open the app\": it is still linked to this attempt and needs no new code.",
+      "pairedTitle": "The app is linked to this attempt",
+      "pairedBody": "The app is closed or offline. Press \"Open the app\" to continue: it opens with your session and needs no new code.",
+      "otherComputer": "Moving to another computer? Request a new code and type it in the app on that computer.",
+      "stepState": {
+        "done": "Step done",
+        "active": "Current step",
+        "todo": "Pending step",
+        "blocked": "Step that needs attention"
+      },
+      "help": {
+        "troubles": {
+          "appNotOpening": {
+            "symptom": "Nothing happens when you press “Open the app”",
+            "remedy": "Open TPI Assessment from the Applications folder and type the code shown in step 2. If you have not installed it yet, do step 1 first."
+          },
+          "invalidCode": {
+            "symptom": "The app says the code is not valid",
+            "remedy": "The code expires after 5 minutes and works only once. Request another code here and type it in the app."
+          },
+          "unsupportedComputer": {
+            "symptom": "The app says your computer does not meet the requirements",
+            "remedy": "Check the requirements in this section: virtualization must be available and you need free memory and disk. If it keeps happening, tell your teacher."
+          }
+        },
+        "troubleTitle": "If the app does not open or does not accept the code",
+        "troubleSummary": "“Nothing happens when I press the button”, invalid code, the computer does not meet the requirements…",
+        "requirementsSummary": "Mac with an Apple chip or Intel · 2 GB of free memory for the environment · 1 GB of free disk",
+        "requirementsNote": "The app needs no Docker. The Terminal is used once, to install it. Having suitable equipment is each student’s responsibility.",
+        "requirementApple": "A Mac with an Apple chip (M1 or later) or an Intel processor, macOS 13 or later and the assessment app installed. The install command picks the version for your Mac.",
+        "requirementResources": "Free memory for your system plus 2 GB for the assessment environment, and at least 1 GB of free disk.",
+        "requirementLabels": {
+          "apple": "Computer",
+          "resources": "Memory and storage"
+        }
+      }
     }
   },
   "attemptWorkspace": {

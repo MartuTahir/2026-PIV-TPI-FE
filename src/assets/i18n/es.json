@@ -15675,8 +15675,6 @@
     },
     "statementErrorTitle": "No pudimos cargar la consigna",
     "statementErrorBody": "Podés abrir la app igual. Recargá la página para volver a intentarlo.",
-    "howTitle": "Cómo se resuelve",
-    "howBody": "Los desafíos prácticos se resuelven en la app de evaluación, que corre en Docker en tu computadora. Desde acá generás el comando que la abre y ves el estado de tu sesión.",
     "emptyTitle": "Abrí la app para empezar",
     "emptyBody": "Generamos un comando con un código de un solo uso. Lo pegás en tu terminal y la app se abre con este intento.",
     "liveTitle": "Abrí la app",
@@ -15727,7 +15725,6 @@
     "runHint": "Copiá el comando completo, pegalo en la misma terminal y presioná Enter. Mantené Docker abierto mientras resolvés.",
     "manualPairTitle": "¿Ya tenés la app abierta?",
     "manualPairSummary": "Vinculá este intento ingresando el código en la app, sin volver a ejecutar el comando.",
-    "guideIntro": "Prepará tu computadora, abrí la app de escritorio y vinculá este intento. Te guiamos paso a paso.",
     "fullCommand": {
       "title": "Comando completo (si el corto no te funciona)",
       "hint": "Usalo si hay scripts bloqueados, si un antivirus frena el corto o si querés ver cada paso."
@@ -15738,8 +15735,7 @@
       "osLabel": "Sistema operativo",
       "os": {
         "windows": "Windows (PowerShell)",
-        "linux": "Linux",
-        "macos": "macOS"
+        "linux": "Linux"
       },
       "whatItDoes": "Descarga la app y la abre. Cuando aparezca la ventana, podés cerrar la terminal.",
       "linuxExperimental": "Linux es experimental: necesita un servidor X11 (DISPLAY) y Docker en marcha. Si no aparece la ventana, mirá la ayuda.",
@@ -15748,7 +15744,101 @@
       "macosManualInstall": "Si no tenés Homebrew, descargá XQuartz desde ",
       "macosManualInstallLink": "el sitio oficial de XQuartz.",
       "macosSetup": "En Preferencias > Seguridad de XQuartz, activá Permitir conexiones de clientes de red, luego cerrá y volvé a abrir XQuartz. Ejecutá este comando de preparación en una terminal de XQuartz y después el comando del desafío que aparece debajo. Al terminar, revocá el permiso con /opt/X11/bin/xhost -localhost. Nunca uses xhost +.",
-      "unavailable": "No hay comando corto disponible para este sistema."
+      "unavailable": "No hay comando corto disponible para este sistema.",
+      "windowsNote": "Pegalo en PowerShell, no en el Símbolo del sistema (cmd), y presioná Enter."
+    },
+    "statusBadge": {
+      "expired": "Plazo vencido",
+      "submitted": "Entregado",
+      "revoked": "Sesión cerrada",
+      "ended": "Sesión terminada",
+      "none": "Sin vincular",
+      "online": "Conectada",
+      "offline": "Sin conexión",
+      "unknown": "Vinculada"
+    },
+    "runtime": {
+      "title": "¿Con qué computadora vas a abrir el desafío?",
+      "vm": "Mac (sin Docker)",
+      "container": "Windows o Linux (con Docker)"
+    },
+    "vm": {
+      "flowTitle": "Abrí el desafío en la app de evaluación",
+      "showInstall": "Ver el comando de instalación",
+      "installAfter": "Necesita macOS 13 o posterior. Baja unos 0,7 GB y termina cuando la Terminal dice «TPI Assessment is installed». Si usás el comando del otro tipo de Mac, la Terminal te avisa y no instala nada.",
+      "whichMac": "Usá el comando de tu tipo de Mac. Para saber cuál tenés, abrí el menú de la manzana › Acerca de esta Mac: si en «Chip» dice Apple M1, M2, M3 o similar, es chip Apple; si en «Procesador» dice Intel, es Intel.",
+      "chipTitle": {
+        "apple": "Mac con chip Apple (M1, M2, M3, M4…)",
+        "intel": "Mac con procesador Intel"
+      },
+      "chipUnavailable": "La app todavía no está publicada para este tipo de Mac. Consultá a tu docente.",
+      "keychainTitle": "macOS puede pedirte la contraseña de tu Mac",
+      "keychainBody": "Si tenías una versión anterior de la app, macOS puede pedir la contraseña de tu Mac para que la nueva use la clave con la que guarda tu sesión cifrada. Escribila y elegí «Permitir siempre»: la app no ve tus otras contraseñas.",
+      "installUnavailable": "La app todavía no está publicada. Consultá a tu docente.",
+      "openEmptyHint": "Con la app instalada, pedí un código para abrir este intento. Vale 5 minutos y sirve una sola vez.",
+      "consentHint": "La app te muestra qué se registra mientras resolvés. Cuando lo aceptes, acá vas a ver la app conectada.",
+      "generate": "Pedir el código",
+      "liveTitle": "Abrí la app",
+      "stepTitle": {
+        "install": "Instalá la app de evaluación",
+        "open": "Abrí este intento en la app",
+        "consent": "Aceptá el consentimiento en la app"
+      },
+      "stepInstallNote": "(solo la primera vez)",
+      "installHint": "Copiá el comando con «Copiar», abrí la app Terminal (Aplicaciones › Utilidades › Terminal), pegalo y presioná Enter.",
+      "openHint": "Tocá «Abrir la app» y escribí este código en su ventana. Si el navegador pide permiso para abrir TPI Assessment, aceptalo.",
+      "openApp": "Abrir la app",
+      "pairHint": "Código para escribir en la app:",
+      "noPasteTitle": "Escribí el código a mano",
+      "noPasteBody": "En la app no se puede copiar ni pegar: escribí el código tal como lo ves acá.",
+      "waitingForApp": "Esperando que la app se conecte…",
+      "codeValidity": "El código vale una sola vez y vence en",
+      "requestAnother": "Pedir otro código",
+      "codeExpiredTitle": "El código venció",
+      "codeExpiredBody": "Pedí otro código. Si la app ya está abierta, escribilo en su ventana.",
+      "doneStep": {
+        "install": "Instalaste la app",
+        "open": "Abriste la app",
+        "consent": "Aceptaste el consentimiento"
+      },
+      "connectedTitle": "Tu app está conectada",
+      "connectedBody": "Resolvé el desafío en la ventana de la app. Para entregar, usá el botón “Entregar” de la app.",
+      "connectedReopen": "Si cerraste la app, tocá «Abrir la app»: sigue vinculada a este intento y no hace falta otro código.",
+      "pairedTitle": "La app está vinculada a este intento",
+      "pairedBody": "La app está cerrada o sin conexión. Tocá «Abrir la app» para seguir: se abre con tu sesión y no hace falta otro código.",
+      "otherComputer": "¿Vas a seguir en otra computadora? Pedí un código nuevo y escribilo en la app de esa computadora.",
+      "stepState": {
+        "done": "Paso hecho",
+        "active": "Paso actual",
+        "todo": "Paso pendiente",
+        "blocked": "Paso que necesita atención"
+      },
+      "help": {
+        "troubles": {
+          "appNotOpening": {
+            "symptom": "Al tocar “Abrir la app” no pasa nada",
+            "remedy": "Abrí TPI Assessment desde la carpeta Aplicaciones y escribí el código que aparece en el paso 2. Si todavía no la instalaste, hacé primero el paso 1."
+          },
+          "invalidCode": {
+            "symptom": "La app dice que el código no es válido",
+            "remedy": "El código vence a los 5 minutos y sirve una sola vez. Pedí otro código acá y escribilo en el campo de la app."
+          },
+          "unsupportedComputer": {
+            "symptom": "La app dice que tu computadora no cumple los requisitos",
+            "remedy": "Revisá los requisitos de esta sección: la virtualización tiene que estar disponible y tenés que tener memoria y disco libres. Si sigue igual, avisale a tu docente."
+          }
+        },
+        "troubleTitle": "Si la app no se abre o no acepta el código",
+        "troubleSummary": "“No pasa nada al tocar el botón”, código inválido, la computadora no cumple los requisitos…",
+        "requirementsSummary": "Mac con chip Apple o Intel · 2 GB libres de memoria para el entorno · 1 GB libre en disco",
+        "requirementsNote": "La app no necesita Docker. La Terminal se usa una sola vez, para instalarla. Contar con un equipo adecuado es responsabilidad de cada estudiante.",
+        "requirementApple": "Mac con chip Apple (M1 o posterior) o con procesador Intel, macOS 13 o posterior y la app de evaluación instalada. El comando de instalación elige la versión de tu Mac.",
+        "requirementResources": "Memoria libre para tu sistema más 2 GB para el entorno de evaluación, y al menos 1 GB libre en disco.",
+        "requirementLabels": {
+          "apple": "Computadora",
+          "resources": "Memoria y almacenamiento"
+        }
+      }
     }
   },
   "attemptWorkspace": {

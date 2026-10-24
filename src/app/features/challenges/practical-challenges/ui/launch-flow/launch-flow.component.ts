@@ -76,11 +76,6 @@ interface LaunchStepView {
     TPipe,
   ],
   template: `
-    @if (state() !== 'closed' && state() !== 'connected') {
-      <generic-callout tone="info" [title]="'attemptLaunch.beforeStartTitle' | t">
-        <p>{{ 'attemptLaunch.beforeStartBody' | t }}</p>
-      </generic-callout>
-    }
     @switch (state()) {
       @case ('preparing') {
         <app-launch-preparing />
@@ -111,6 +106,17 @@ interface LaunchStepView {
                 {{ 'attemptLaunch.generate' | t }}
               </generic-button>
             </div>
+            <!--
+              Under the action, inside the card, so the card starts at the same height as the Mac one
+              when the student switches computer.
+            -->
+            <generic-callout
+              tone="info"
+              [title]="'attemptLaunch.beforeStartTitle' | t"
+              data-testid="before-start"
+            >
+              <p>{{ 'attemptLaunch.beforeStartBody' | t }}</p>
+            </generic-callout>
           </section>
         </generic-card>
       }
@@ -363,6 +369,17 @@ interface LaunchStepView {
                 </div>
               </generic-disclosure>
             }
+            <!--
+              Under the action, inside the card, so the card starts at the same height as the Mac one
+              when the student switches computer.
+            -->
+            <generic-callout
+              tone="info"
+              [title]="'attemptLaunch.beforeStartTitle' | t"
+              data-testid="before-start"
+            >
+              <p>{{ 'attemptLaunch.beforeStartBody' | t }}</p>
+            </generic-callout>
           </section>
         </generic-card>
       }

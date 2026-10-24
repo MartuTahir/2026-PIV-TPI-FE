@@ -15,13 +15,6 @@
   gap: var(--space-1);
 }
 
-.launch-intro {
-  margin: 0;
-  max-width: 65ch;
-  font-size: var(--fs-body);
-  color: var(--tpi-text-secondary);
-}
-
 .launch-title {
   margin: 0;
   font-size: var(--fs-title-1);
@@ -29,53 +22,34 @@
   text-wrap: balance;
 }
 
-.launch-cols {
+.launch-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
 }
 
-.launch-flow {
+.launch-side,
+.launch-main {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
 }
 
-.how {
+/* Below the fixed top bar when the page scrolls to the start of the instructions. */
+.launch-main {
+  scroll-margin-top: 5rem;
+}
+
+.launch-status {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-1);
+  min-width: 0;
 }
 
-.how-title {
-  margin: 0;
-  font-size: var(--fs-title-2);
-}
-
-.how-text {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
-.how-status {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--tpi-border);
-}
-
-.how-signal {
-  margin: 0;
-  font-size: var(--fs-ui);
-  font-variant-numeric: tabular-nums;
-  color: var(--tpi-text-secondary);
-}
-
-.how-label {
+.status-label {
   margin: 0;
   font-size: var(--fs-small);
   font-weight: 600;
@@ -84,14 +58,37 @@
   color: var(--tpi-text-secondary);
 }
 
-@container (min-width: 56rem) {
-  .launch-cols {
-    grid-template-columns: minmax(0, 1fr) 21.25rem;
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.status-detail {
+  margin: 0;
+  font-size: var(--fs-ui);
+  color: var(--tpi-text);
+}
+
+.status-signal {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--tpi-text-secondary);
+}
+
+@container (min-width: 64rem) {
+  .launch-layout {
+    grid-template-columns: 22rem minmax(0, 1fr);
   }
 
-  .launch-aside {
+  /* The computer choice, the state and the statement stay in sight while the steps scroll. */
+  .launch-side {
     position: sticky;
-    top: 1rem;
+    top: 5rem;
+    max-height: calc(100vh - 6rem);
+    overflow-y: auto;
   }
 }
 
