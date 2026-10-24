@@ -20824,12 +20824,9 @@
       "errorCount": "{{ n }} errores",
       "errorCountOne": "1 error",
       "typeUnavailable": "tipo no disponible",
-      "moved": "Prueba {{ n }} movida a la posición {{ m }} de {{ total }}",
       "actions": {
         "collapse": "Contraer {{ name }}",
         "expand": "Expandir {{ name }}",
-        "moveUp": "Subir {{ name }}",
-        "moveDown": "Bajar {{ name }}",
         "more": "Más acciones de {{ name }}",
         "duplicate": "Duplicar",
         "remove": "Eliminar"

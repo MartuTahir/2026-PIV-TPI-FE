@@ -232,37 +232,8 @@ describe('withTestCards (without TestBed)', () => {
     expect(store.canAddCard()).toBe(true);
   });
 
-  it('moveUpOnFirstIsNoOp', () => {
-    store.addCard('class', 'Prueba 1');
-    store.addCard('class', 'Prueba 2');
-    const before = store.cards();
-
-    store.moveCard('uid-1', 'up');
-
-    expect(store.cards()).toBe(before);
-  });
-
-  it('moveDownOnLastIsNoOp', () => {
-    store.addCard('class', 'Prueba 1');
-    store.addCard('class', 'Prueba 2');
-    const before = store.cards();
-
-    store.moveCard('uid-2', 'down');
-
-    expect(store.cards()).toBe(before);
-  });
-
-  it('moveSwapsNeighbours', () => {
-    store.addCard('class', 'Prueba 1');
-    store.addCard('class', 'Prueba 2');
-    store.addCard('class', 'Prueba 3');
-
-    store.moveCard('uid-2', 'up');
-    expect(store.cards().map(card => card.uid)).toEqual(['uid-2', 'uid-1', 'uid-3']);
-
-    store.moveCard('uid-2', 'down');
-    store.moveCard('uid-2', 'down');
-    expect(store.cards().map(card => card.uid)).toEqual(['uid-1', 'uid-3', 'uid-2']);
+  it('doesNotExposeMoveCard', () => {
+    expect((store as unknown as Record<string, unknown>)['moveCard']).toBeUndefined();
   });
 
   it('toggleCollapsed', () => {

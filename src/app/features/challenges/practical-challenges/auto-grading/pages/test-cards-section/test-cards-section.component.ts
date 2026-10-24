@@ -7,7 +7,6 @@ import {
   computed,
   inject,
   input,
-  signal,
 } from '@angular/core';
 
 import {
@@ -24,11 +23,7 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
-import {
-  MAX_TEST_CARDS,
-  TestCardMove,
-  TestCardPatch,
-} from '../../data-access/cards/cards.store-slice';
+import { MAX_TEST_CARDS, TestCardPatch } from '../../data-access/cards/cards.store-slice';
 import { TestCardVisibility } from '../../data-access/cards/test-card.model';
 import { testTreeFromFiles } from '../../data-access/test-tree/test-tree-from-files';
 import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
@@ -91,12 +86,6 @@ export class TestCardsSectionComponent {
 
   /** Working copy of the template files; its private tests provide the classes and methods. */
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
-
-  /**
-   * Last move, read by the polite live region of the section. Each move gets a new id, so its node
-   * is replaced and announced even when the text repeats the previous one.
-   */
-  readonly moveAnnouncement = signal<readonly { id: number; text: string }[]>([]);
 
   readonly treeClasses = computed(() => testTreeFromFiles(this.testFiles()));
 
@@ -259,30 +248,6 @@ export class TestCardsSectionComponent {
   onRemove(uid: string): void {
     this.store.removeCard(uid);
     this.focusAfterRender(() => this.document.getElementById(this.titleId));
-  }
-
-  /**
-   * Moves the card, announces its new position and keeps the focus on its move buttons.
-   * @param uid card to move
-   * @param direction where it moves
-   * @param position its 1-based position before moving
-   */
-  onMove(uid: string, direction: TestCardMove, position: number): void {
-    const total = this.store.cards().length;
-    const target = direction === 'up' ? position - 1 : position + 1;
-    if (target < 1 || target > total) {
-      return;
-    }
-    this.store.moveCard(uid, direction);
-    const text = this.i18n.t('autoGrading.cards.moved', { n: position, m: target, total });
-    this.moveAnnouncement.update(previous => [{ id: (previous[0]?.id ?? 0) + 1, text }]);
-    this.focusAfterRender(() => {
-      const other = direction === 'up' ? 'down' : 'up';
-      const same = this.document.getElementById(`test-card-${uid}-move-${direction}`);
-      return same instanceof HTMLButtonElement && !same.disabled
-        ? same
-        : this.document.getElementById(`test-card-${uid}-move-${other}`);
-    });
   }
 
   /**

@@ -35,30 +35,6 @@
       </div>
 
       <div class="test-card-actions">
-        <button
-          genericIconButton
-          size="sm"
-          type="button"
-          data-testid="move-up"
-          [id]="moveUpId()"
-          [disabled]="position() <= 1"
-          [attr.aria-label]="'autoGrading.cards.actions.moveUp' | t: { name: card().name }"
-          (click)="move.emit('up')"
-        >
-          <generic-icon name="arrow-up" [size]="16" />
-        </button>
-        <button
-          genericIconButton
-          size="sm"
-          type="button"
-          data-testid="move-down"
-          [id]="moveDownId()"
-          [disabled]="position() >= total()"
-          [attr.aria-label]="'autoGrading.cards.actions.moveDown' | t: { name: card().name }"
-          (click)="move.emit('down')"
-        >
-          <generic-icon name="arrow-down" [size]="16" />
-        </button>
         <generic-dropdown
           align="right"
           [iconOnly]="true"

@@ -37,11 +37,6 @@ const randomUid = (): string => crypto.randomUUID();
 export type TestCardPatch = Partial<Omit<TestCard, 'uid' | 'idEdited'>>;
 
 /**
- * Direction in which a card moves.
- */
-export type TestCardMove = 'up' | 'down';
-
-/**
  * State contract of the test cards slice.
  */
 export interface TestCardsState {
@@ -147,23 +142,6 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
          */
         removeCard(uid: string): void {
           patchState(store, { cards: store.cards().filter(card => card.uid !== uid) });
-        },
-
-        /**
-         * Swaps a card with its neighbour; a no-op at the matching end.
-         * @param uid card to move
-         * @param direction `up` towards the first card, `down` towards the last
-         */
-        moveCard(uid: string, direction: TestCardMove): void {
-          const cards = store.cards();
-          const index = cards.findIndex(card => card.uid === uid);
-          const target = direction === 'up' ? index - 1 : index + 1;
-          if (index < 0 || target < 0 || target >= cards.length) {
-            return;
-          }
-          const moved = [...cards];
-          [moved[index], moved[target]] = [moved[target], moved[index]];
-          patchState(store, { cards: moved });
         },
 
         /**

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { CardErrors } from '../../data-access/cards/card-validation';
-import { TestCardMove, TestCardPatch } from '../../data-access/cards/cards.store-slice';
+import { TestCardPatch } from '../../data-access/cards/cards.store-slice';
 import { TestCard } from '../../data-access/cards/test-card.model';
 import {
   CardServerErrorField,
@@ -31,7 +31,6 @@ describe('TestCardComponent', () => {
   let fixture: ComponentFixture<TestCardComponent>;
   let host: HTMLElement;
   let patches: TestCardPatch[];
-  let moves: TestCardMove[];
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -41,9 +40,7 @@ describe('TestCardComponent', () => {
     fixture = TestBed.createComponent(TestCardComponent);
     host = fixture.nativeElement as HTMLElement;
     patches = [];
-    moves = [];
     fixture.componentInstance.patch.subscribe(patch => patches.push(patch));
-    fixture.componentInstance.move.subscribe(direction => moves.push(direction));
   });
 
   function render(
@@ -132,14 +129,10 @@ describe('TestCardComponent', () => {
     expect(host.textContent).toContain('Tipo no disponible');
   });
 
-  it('disables "Subir" on the first card and "Bajar" on the last one', () => {
+  it('does not render move buttons', () => {
     render({ position: 1, total: 3 });
-    expect(button('move-up')?.disabled).toBe(true);
-    expect(button('move-down')?.disabled).toBe(false);
-
-    render({ position: 3, total: 3 });
-    expect(button('move-up')?.disabled).toBe(false);
-    expect(button('move-down')?.disabled).toBe(true);
+    expect(button('move-up')).toBeNull();
+    expect(button('move-down')).toBeNull();
   });
 
   it('shows the error count as text in the collapsed header', () => {
@@ -180,15 +173,6 @@ describe('TestCardComponent', () => {
     points.dispatchEvent(new Event('input'));
 
     expect(patches).toEqual([{ name: 'Árboles' }, { points: 2.5 }, { points: null }]);
-  });
-
-  it('emits the move direction from the buttons', () => {
-    render({ position: 2, total: 3 });
-
-    button('move-up')?.click();
-    button('move-down')?.click();
-
-    expect(moves).toEqual(['up', 'down']);
   });
 
   function serverError(field: CardServerErrorField, rule: string, params = {}): ServerFieldError {

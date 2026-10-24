@@ -20824,12 +20824,9 @@
       "errorCount": "{{ n }} errors",
       "errorCountOne": "1 error",
       "typeUnavailable": "type not available",
-      "moved": "Test {{ n }} moved to position {{ m }} of {{ total }}",
       "actions": {
         "collapse": "Collapse {{ name }}",
         "expand": "Expand {{ name }}",
-        "moveUp": "Move {{ name }} up",
-        "moveDown": "Move {{ name }} down",
         "more": "More actions for {{ name }}",
         "duplicate": "Duplicate",
         "remove": "Remove"

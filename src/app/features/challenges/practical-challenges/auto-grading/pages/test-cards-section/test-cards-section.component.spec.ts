@@ -179,37 +179,13 @@ describe('TestCardsSectionComponent', () => {
     expect(headers()).toEqual(['Prueba 1 de 1: Prueba 1']);
   });
 
-  it('moves a card and announces its new position', async () => {
+  it('does not have move announcement status region', async () => {
     await loadProfiles();
     store.addCard('methods', 'Primera');
-    store.addCard('methods', 'Segunda');
     fixture.detectChanges();
 
-    host.querySelector<HTMLButtonElement>('[data-testid="move-down"]')?.click();
-    fixture.detectChanges();
-
-    expect(headers()).toEqual(['Prueba 1 de 2: Segunda', 'Prueba 2 de 2: Primera']);
     const status = host.querySelector('[role="status"][aria-live="polite"]');
-    expect(status?.textContent?.trim()).toBe('Prueba 1 movida a la posición 2 de 2');
-  });
-
-  it('announces a second move with the same text again, as a new node', async () => {
-    await loadProfiles();
-    store.addCard('methods', 'Primera');
-    store.addCard('methods', 'Segunda');
-    fixture.detectChanges();
-    const announcement = (): Element | null =>
-      host.querySelector('[role="status"][aria-live="polite"] > *');
-
-    host.querySelector<HTMLButtonElement>('[data-testid="move-down"]')?.click();
-    fixture.detectChanges();
-    const first = announcement();
-    host.querySelector<HTMLButtonElement>('[data-testid="move-down"]')?.click();
-    fixture.detectChanges();
-
-    expect(first?.textContent?.trim()).toBe('Prueba 1 movida a la posición 2 de 2');
-    expect(announcement()?.textContent?.trim()).toBe('Prueba 1 movida a la posición 2 de 2');
-    expect(announcement()).not.toBe(first);
+    expect(status).toBeNull();
   });
 
   it('splits the points evenly across the cards', async () => {
