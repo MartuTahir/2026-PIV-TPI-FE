@@ -20649,7 +20649,11 @@
       "successResolutionBody": "Your resolution was successfully published.",
       "challengesLoading": "Loading completed challenges…",
       "challengesFailure": "Completed challenges could not be loaded. Retry or enter the challenge identifier.",
-      "titleCount": "{{ count }}/{{ max }} characters"
+      "titleCount": "{{ count }}/{{ max }} characters",
+      "removeTag": "Remove tag {{ tag }}",
+      "maxTagsReached": "Maximum of 5 tags reached",
+      "tagUsage": "{{ count }} questions",
+      "tagsCount": "{{ current }}/{{ max }} tags"
     },
     "questionEditor": {
       "heading": "Ask a question",

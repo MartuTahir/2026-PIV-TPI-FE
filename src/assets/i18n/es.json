@@ -20649,7 +20649,11 @@
       "successResolutionBody": "Tu resolución ha sido publicada con éxito.",
       "challengesLoading": "Cargando desafíos completados…",
       "challengesFailure": "No pudimos cargar los desafíos. Podés reintentar o ingresar el identificador del desafío.",
-      "titleCount": "{{ count }}/{{ max }} caracteres"
+      "titleCount": "{{ count }}/{{ max }} caracteres",
+      "removeTag": "Quitar etiqueta {{ tag }}",
+      "maxTagsReached": "Límite de 5 etiquetas alcanzado",
+      "tagUsage": "{{ count }} preguntas",
+      "tagsCount": "{{ current }}/{{ max }} etiquetas"
     },
     "questionEditor": {
       "heading": "Hacer una pregunta",
