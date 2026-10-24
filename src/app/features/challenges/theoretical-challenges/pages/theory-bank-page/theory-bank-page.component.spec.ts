@@ -802,7 +802,7 @@ describe('TheoryBankPageComponent', () => {
       render();
       const button = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-          '.bank-header-actions button',
+          '.tab-header-actions button',
         ),
       ).find(candidate => candidate.textContent?.trim() === 'Categorías');
 

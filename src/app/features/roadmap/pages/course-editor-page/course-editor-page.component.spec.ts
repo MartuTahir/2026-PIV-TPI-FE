@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -34,6 +35,9 @@ const mentors = {
 @Component({ selector: 'app-roadmaps-view-stub', template: 'roadmaps view' })
 class RoadmapsViewStub {}
 
+@Component({ selector: 'app-badges-view-stub', template: 'badges view' })
+class BadgesViewStub {}
+
 describe('CourseEditorPageComponent (map of the course roadmap)', () => {
   let harness: RouterTestingHarness;
 
@@ -59,6 +63,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
               { path: '', pathMatch: 'full', redirectTo: 'map' },
               { path: 'map', component: MapViewStub },
               { path: 'roadmaps', component: RoadmapsViewStub },
+              { path: 'badges', component: BadgesViewStub },
             ],
           },
         ]),
@@ -105,7 +110,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(page.querySelector('.name-note')?.textContent).toContain('Recargá la página');
   });
 
-  it('opens on the nodes view, with the guide character tab next to it (T-69.2)', async () => {
+  it('opens on the map, with the character, the course maps and the badges tabs (M-09)', async () => {
     const page = await open(COURSE_SEED_ID);
     const links = harness.fixture.debugElement
       .queryAll(By.directive(RouterLink))
@@ -113,9 +118,10 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     const tabs = [...page.querySelectorAll<HTMLElement>('[role="tab"]')];
 
     expect(tabs.map(t => t.textContent?.trim())).toEqual([
-      'Vista de nodos',
-      'Personaje guía',
-      'Roadmaps',
+      'Mapa',
+      'Personaje',
+      'Mapas del curso',
+      'Insignias',
     ]);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
     expect(page.textContent).toContain('map view');
@@ -134,13 +140,34 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
 
-    const nodes = page.querySelector<HTMLElement>('#course-editor-panel-nodes');
+    const nodes = page.querySelector<HTMLElement>('#course-editor-panel-map');
     expect(page.querySelector('app-mentor-editor')).not.toBeNull();
     expect(mentors.fetch).toHaveBeenCalledWith(COURSE_SEED_ID);
     expect(page.querySelector<HTMLInputElement>('app-mentor-editor input')?.value).toBe('Marta');
     // Hidden, not destroyed: back on the nodes view the map keeps its zoom and position
     expect(nodes?.hidden).toBe(true);
     expect(nodes?.textContent).toContain('map view');
+  });
+
+  it("does not offer Hernán's defaults when the guide cannot be read: shows an error with a retry (audit ERR-288)", async () => {
+    mentors.fetch.mockReturnValueOnce(throwError(() => ({ status: 500 })));
+    const page = await open(COURSE_SEED_ID, '?tab=guia');
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(page.querySelector('app-mentor-editor')).toBeNull();
+    expect(page.textContent).toContain('No pudimos cargar el personaje guía del curso');
+    expect(page.textContent).toContain('Reintentar');
+
+    // The retry asks again and, once it answers, the saved guide shows up
+    const retry = [...page.querySelectorAll<HTMLElement>('#course-editor-panel-guide button')].find(
+      button => button.textContent?.includes('Reintentar'),
+    );
+    retry?.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(page.querySelector<HTMLInputElement>('app-mentor-editor input')?.value).toBe('Marta');
   });
 
   it('puts the way back to the course above the head, and the nodes link only on the nodes view', async () => {
@@ -200,6 +227,40 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(page.mentorSaving()).toBe(false);
   });
 
+  it.each([
+    [401, 'sesión'],
+    [403, 'profesor a cargo'],
+    [422, 'Revisá el nombre'],
+    [429, 'demasiadas solicitudes'],
+  ])(
+    'explains an intercepted guide-save error %s and keeps the form recoverable',
+    async (status, message) => {
+      await open(COURSE_SEED_ID, '?tab=guia');
+      mentors.save.mockReturnValueOnce(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                status: Number(status),
+                type: 'about:blank',
+                title: 'PRIVATE',
+                detail: 'PRIVATE',
+                instance: '/test',
+                requestId: 'test-request',
+              },
+              null,
+            ),
+        ),
+      );
+      const page = harness.fixture.debugElement.query(By.directive(CourseEditorPageComponent))
+        .componentInstance as CourseEditorPageComponent;
+      page.saveMentor(SAVED);
+      expect(page.mentorError()).toContain(String(message));
+      expect(page.mentorError()).not.toContain('PRIVATE');
+      expect(page.mentorSaving()).toBe(false);
+    },
+  );
+
   it('syncs the units with Courses on entering, like the course content', async () => {
     const page = await open(COURSE_SEED_ID);
 
@@ -211,7 +272,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     const page = await open(COURSE_SEED_ID, '/roadmaps');
     const tabs = [...page.querySelectorAll<HTMLElement>('[role="tab"]')];
 
-    expect(tabs[2].textContent?.trim()).toBe('Roadmaps');
+    expect(tabs[2].textContent?.trim()).toBe('Mapas del curso');
     expect(tabs[2].getAttribute('aria-selected')).toBe('true');
     expect(tabs[0].getAttribute('aria-selected')).toBe('false');
     expect(page.querySelector('#course-editor-panel-roadmaps')?.textContent).toContain(
@@ -219,6 +280,27 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     );
     // Editing the nodes in the course belongs to the nodes view only
     expect(page.textContent).not.toContain('Editar los nodos en la materia');
+  });
+
+  it('opens the badges of the course as a real tab, reusing the catalog screen (M-09)', async () => {
+    const page = await open(COURSE_SEED_ID);
+    const tab = (i: number): HTMLElement => page.querySelectorAll<HTMLElement>('[role="tab"]')[i];
+
+    tab(3).click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(TestBed.inject(Router).url).toBe(`/teacher/course/${COURSE_SEED_ID}/badges`);
+    expect(tab(3).getAttribute('aria-selected')).toBe('true');
+    expect(page.querySelector('#course-editor-panel-badges')?.textContent).toContain('badges view');
+    // Each routed tab owns the single editor panel: the map is not drawn twice under the badges.
+    expect(page.querySelector('#course-editor-panel-map')).toBeNull();
+
+    tab(0).click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(TestBed.inject(Router).url).toBe(`/teacher/course/${COURSE_SEED_ID}/map`);
+    expect(page.textContent).toContain('map view');
   });
 
   it('moves between the nodes and the roadmaps tabs through their routes (T-57.3)', async () => {

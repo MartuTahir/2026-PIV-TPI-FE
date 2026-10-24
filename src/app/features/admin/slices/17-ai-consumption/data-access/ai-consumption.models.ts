@@ -22,7 +22,9 @@ export const AI_DOMAINS = [
   'rag',
   'moderation',
   'generator',
+  'authoring',
   'open_answer_grader',
+  'practical_grader',
   'platform',
   'unattributed',
 ] as const;

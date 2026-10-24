@@ -24,8 +24,7 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericPagination,
-  GenericRadioGroup,
-  type GenericRadioOption,
+  type GenericFilterChipOption,
   GenericSearchField,
   GenericSkeleton,
   GenericViewToggle,
@@ -47,8 +46,11 @@ import { GoalCardComponent } from '../../ui/goal-card/goal-card.component';
 import { GoalRowComponent } from '../../ui/goal-row/goal-row.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { ManageMarketFilterComponent } from '../../ui/manage-market-filter/manage-market-filter.component';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
+
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 /** Benefit filter values: `ALL` or a goal benefit type. */
 const BENEFIT_VALUES = ['ALL', 'ITEM', 'EXTERNAL'] as const;
@@ -89,7 +91,6 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
     GenericEmptyState,
     GenericIcon,
     GenericPagination,
-    GenericRadioGroup,
     GenericSearchField,
     GenericSkeleton,
     GenericViewToggle,
@@ -98,6 +99,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
     GoalCardComponent,
     GoalRowComponent,
     ManageForbiddenStateComponent,
+    ManageMarketFilterComponent,
     ManageMarketFrameComponent,
     ManageMarketNavComponent,
     TPipe,
@@ -116,42 +118,34 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
         <app-manage-market-frame
           [filtersLabel]="'marketplace.professor.nav.filters' | t"
           [resultsLabel]="'marketplace.professor.nav.results' | t"
+          [activeFilters]="activeFiltersCount()"
+          (filtersCleared)="clearPanelFilters()"
         >
+          <generic-search-field
+            search
+            [label]="'marketplace.professor.goals.searchLabel' | t"
+            [clearLabel]="'marketplace.manage.clearSearch' | t"
+            [placeholder]="'marketplace.professor.goals.searchPlaceholder' | t"
+            [(value)]="searchQuery"
+          />
+
           <ng-container filters>
             <!-- TODO(backend): GET /goals has no per-status counts, so the options carry none. -->
-            <generic-radio-group
-              name="goal-status"
+            <app-manage-market-filter
               [label]="'marketplace.professor.goals.statusLabel' | t"
               [options]="statusOptions()"
               [value]="selectedStatus()"
-              (valueChange)="onStatusChange($event ?? 'ALL')"
+              (valueChange)="onStatusChange($event)"
             />
-            <generic-radio-group
-              name="goal-benefit"
+            <app-manage-market-filter
               [label]="'marketplace.professor.goals.benefitLabel' | t"
               [options]="benefitOptions()"
               [value]="benefitFilter()"
-              (valueChange)="benefitFilter.set($event ?? 'ALL')"
+              (valueChange)="benefitFilter.set($event)"
             />
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="!hasFilters()"
-              (click)="clearFilters()"
-            >
-              {{ 'common.actions.clearFilters' | t }}
-            </generic-button>
           </ng-container>
 
           <ng-container toolbar>
-            <generic-search-field
-              class="search"
-              size="lg"
-              [label]="'marketplace.professor.goals.searchLabel' | t"
-              [clearLabel]="'marketplace.manage.clearSearch' | t"
-              [placeholder]="'marketplace.professor.goals.searchPlaceholder' | t"
-              [(value)]="searchQuery"
-            />
             <p class="count" role="status">{{ countLabel() }}</p>
             <generic-view-toggle
               class="view-toggle"
@@ -325,6 +319,8 @@ export class CourseGoalsManagePageComponent {
   private readonly toast = inject(ToastService);
   private readonly context = inject(CourseMarketContextService);
 
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
 
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
@@ -458,7 +454,7 @@ export class CourseGoalsManagePageComponent {
     );
   });
 
-  readonly statusOptions = computed<(GenericRadioOption & { readonly id: string })[]>(() => {
+  readonly statusOptions = computed<(GenericFilterChipOption & { readonly id: string })[]>(() => {
     this.i18n.lang();
     return STATUS_TABS.map(status => ({
       id: status,
@@ -469,21 +465,24 @@ export class CourseGoalsManagePageComponent {
 
   readonly statusTabs = this.statusOptions;
 
-  readonly benefitOptions = computed<GenericRadioOption[]>(() => {
+  readonly benefitOptions = computed<GenericFilterChipOption[]>(() => {
     this.i18n.lang();
     return BENEFIT_VALUES.map(value => ({
       value,
-      label: this.i18n.t('marketplace.professor.filterOption', {
-        label: this.i18n.t(`marketplace.professor.goals.benefit.${value}`),
-        count:
-          value === 'ALL'
-            ? this.goals().length
-            : this.goals().filter(goal => goal.benefitType === value).length,
-      }),
+      label: this.i18n.t(`marketplace.professor.goals.benefit.${value}`),
+      count:
+        value === 'ALL'
+          ? this.goals().length
+          : this.goals().filter(goal => goal.benefitType === value).length,
     }));
   });
 
   readonly hasFilters = computed(() => this.selectedStatus() !== 'ALL' || this.clientFiltered());
+
+  /** How many filters of the filters popover (not the search) are away from "all". */
+  readonly activeFiltersCount = computed(
+    () => Number(this.selectedStatus() !== 'ALL') + Number(this.benefitFilter() !== 'ALL'),
+  );
 
   /** The loaded goals that pass the benefit filter and the title search. */
   private readonly matching = computed((): GoalSummary[] => {
@@ -537,16 +536,16 @@ export class CourseGoalsManagePageComponent {
       : this.i18n.t('marketplace.professor.goals.countMany', { count });
   });
 
-  readonly createLink = computed(() => [
-    '/marketplace/manage',
-    this.courseId(),
-    'goals',
-    'publish',
-  ]);
+  readonly createLink = computed(() => this.link(this.courseId(), 'goals', 'publish'));
 
   clearFilters(): void {
-    this.benefitFilter.set('ALL');
     this.searchQuery.set('');
+    this.clearPanelFilters();
+  }
+
+  /** Resets the filters of the popover and leaves the search as it is. */
+  clearPanelFilters(): void {
+    this.benefitFilter.set('ALL');
     this.onStatusChange('ALL');
   }
 

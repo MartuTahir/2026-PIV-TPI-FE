@@ -273,6 +273,23 @@ describe('CourseContentService', () => {
       expect(fetchCalls[0].init.headers).toEqual({ 'Content-Type': 'text/csv' });
     });
 
+    it('declares text/markdown contentType when publishing a .md file', async () => {
+      const md = new File(['# Titulo'], 'guia.md', { type: '' });
+      http.createResponse = of({
+        content: content({ fileName: 'guia.md' }),
+        upload: {
+          uploadUrl: 'https://s3.example.com/s',
+          contentType: 'text/markdown',
+          expiresAt: 'x',
+        },
+      });
+
+      await firstValueFrom(service.publish('c1', { type: 'FILE', title: 'Guia', file: md }));
+
+      expect((http.posts[0].body as { contentType: string }).contentType).toBe('text/markdown');
+      expect(fetchCalls[0].init.headers).toEqual({ 'Content-Type': 'text/markdown' });
+    });
+
     it('publishes the file in a section', async () => {
       await firstValueFrom(
         service.publish(

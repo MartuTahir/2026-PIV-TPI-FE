@@ -5,7 +5,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import {
+  GenericBadge,
   GenericButton,
+  GenericCheckbox,
   GenericConfirmModal,
   GenericInput,
   GenericSelect,
@@ -112,11 +114,99 @@ describe('DraftQuestionCardComponent (HU86)', () => {
     expect(text()).toContain('Media');
     expect(text()).toContain('LIFO');
     expect(text()).toContain('(correcta)');
-    expect(text()).toContain('Apuntes.pdf, página 4');
+    expect(text()).toContain('Fuente: Apuntes.pdf, pág. 4');
     expect(text()).toContain('Pendiente');
   });
 
-  it('CA8 - shows a fragment with HTML as literal text', () => {
+  describe('the fragment of the material, a quiet footnote (HU120)', () => {
+    const sourceButton = (): HTMLButtonElement =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(candidate =>
+        candidate.textContent?.includes('Fuente:'),
+      )!;
+    const quote = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('blockquote.source');
+
+    it('starts folded, as a link that says the document and the page', () => {
+      render(question());
+
+      expect(sourceButton().textContent?.trim()).toBe('Fuente: Apuntes.pdf, pág. 4');
+      expect(sourceButton().getAttribute('aria-expanded')).toBe('false');
+      expect(quote()).toBeNull();
+    });
+
+    it('opens the quote it controls, and folds it again', () => {
+      render(question());
+
+      sourceButton().click();
+      fixture.detectChanges();
+
+      expect(sourceButton().getAttribute('aria-expanded')).toBe('true');
+      expect(quote()?.textContent).toBe('Una pila sigue la política LIFO');
+      expect(sourceButton().getAttribute('aria-controls')).toBe(quote()?.id);
+
+      sourceButton().click();
+      fixture.detectChanges();
+      expect(quote()).toBeNull();
+    });
+
+    it('CA8 - shows a fragment with HTML as literal text', () => {
+      render(
+        question({
+          source: { ...question().source!, text: '<img src=x onerror=alert(1)> LIFO' },
+        }),
+      );
+
+      sourceButton().click();
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('img')).toBeNull();
+      expect(quote()?.textContent).toBe('<img src=x onerror=alert(1)> LIFO');
+    });
+
+    it('keeps the warning of a suspect fragment in sight without opening it', () => {
+      render(question({ source: { ...question().source!, instructionSuspect: true } }));
+
+      const badges = fixture.debugElement
+        .queryAll(By.directive(GenericBadge))
+        .map(element => (element.nativeElement as HTMLElement).textContent?.trim());
+      expect(badges).toContain('Fragmento sospechoso');
+    });
+  });
+
+  describe('picking it for an action on several questions (HU120)', () => {
+    const pick = (): GenericCheckbox | undefined =>
+      fixture.debugElement.query(By.directive(GenericCheckbox))?.componentInstance as
+        GenericCheckbox | undefined;
+
+    it('has no checkbox unless the page lets questions be picked', () => {
+      render(question());
+
+      expect(pick()).toBeUndefined();
+    });
+
+    it('names the checkbox by its question and says when it is picked', () => {
+      render(question());
+      fixture.componentRef.setInput('selectable', true);
+      fixture.detectChanges();
+
+      pick()!.checked.set(true);
+      fixture.detectChanges();
+
+      expect(pick()!.label()).toBe('Seleccionar la pregunta 2');
+      expect(fixture.componentInstance.selected()).toBe(true);
+    });
+
+    it('cannot be picked while an action on it is in flight', () => {
+      render(question());
+      fixture.componentRef.setInput('selectable', true);
+      fixture.componentRef.setInput('busy', true);
+      fixture.detectChanges();
+
+      expect(pick()!.disabled()).toBe(true);
+    });
+  });
+
+  it('CA8 - shows a statement with HTML as literal text', () => {
     render(question({ statement: '<img src=x onerror=alert(1)> ¿Qué es?' }));
 
     expect((fixture.nativeElement as HTMLElement).querySelector('img')).toBeNull();
