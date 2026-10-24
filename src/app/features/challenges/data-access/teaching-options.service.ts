@@ -87,6 +87,19 @@ export class TeachingOptionsService {
   constructor() {
     effect(() => {
       const owner = this.owner();
+      if (!owner || this.loading() || this.first.error()) return;
+      const pagesFailed = this.pages().some(p => !!p.error());
+      const detailsFailed = this.details().some(d => !!d.error());
+      if ((pagesFailed || detailsFailed) && !this.partialWarned) {
+        this.partialWarned = true;
+        const msg =
+          this.i18n?.t('errors.teachingOptionsPartial') ??
+          'No se pudieron cargar todas tus comisiones. Es posible que la lista esté incompleta.';
+        this.toast?.warning(msg);
+      }
+    });
+    effect(() => {
+      const owner = this.owner();
       if (owner !== this.loadedOwner) {
         untracked(() => {
           for (const ref of [...this.pages(), ...this.details()]) ref.destroy();
@@ -94,6 +107,7 @@ export class TeachingOptionsService {
           this.details.set([]);
           this.detailIds.clear();
           this.loadedOwner = owner;
+          this.partialWarned = false;
         });
       }
       if (!owner || this.first.isLoading() || this.first.error() || !this.first.hasValue()) return;
@@ -152,6 +166,7 @@ export class TeachingOptionsService {
     this.pages.set([]);
     this.details.set([]);
     this.detailIds.clear();
+    this.partialWarned = false;
     this.first.reload();
   }
 }

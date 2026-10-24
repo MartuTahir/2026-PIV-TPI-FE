@@ -127,8 +127,16 @@ export class MyAttemptsPageComponent {
     () => !!(this.query().search || this.query().status || this.query().type),
   );
   readonly isAuthError = computed(() => {
-    const err = this.resource.error() as { status?: number } | null | undefined;
-    return err?.status === 401 || err?.status === 403;
+    const err = this.resource.error() as
+      { status?: number; slug?: string; problem?: { status?: number } } | null | undefined;
+    if (!err) return false;
+    const status = err.problem?.status ?? err.status;
+    return (
+      status === 401 ||
+      status === 403 ||
+      err.slug === 'access-denied' ||
+      err.slug === 'not-authenticated'
+    );
   });
   readonly snapshot = computed(() =>
     this.resource.hasValue() ? this.resource.value() : undefined,

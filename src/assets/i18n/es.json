@@ -14852,13 +14852,7 @@
         "message": "Se van a perder los cambios locales que todavía no guardaste. La versión guardada no se modifica.",
         "confirm": "Descartar cambios"
       }
-    },
-    "forbiddenTitle": "Sin permisos para acceder al intento",
-    "forbiddenBody": "No tenés permisos para ver o resolver este intento. Comprobá que estés inscripto en la comisión o que tu rol docente te permita acceder.",
-    "unauthorizedTitle": "Sesión expirada",
-    "unauthorizedBody": "Tu sesión no es válida o caducó. Volvé a iniciar sesión para continuar.",
-    "relogin": "Iniciar sesión",
-    "tutorServerDown": "El servicio del tutor no responde en este momento. Volvé a intentar en unos minutos."
+    }
   },
   "practicalLanguages": {
     "unsupported": "El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.",

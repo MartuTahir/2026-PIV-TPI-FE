@@ -256,4 +256,26 @@ describe('MyAttemptsPageComponent', () => {
       expect(text()).not.toContain('course2');
     });
   });
+
+  describe('error handling states', () => {
+    it('shows auth error state with relogin button on 403 or access-denied ApiError', () => {
+      error.set({ problem: { status: 403 }, slug: 'access-denied' });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.isAuthError()).toBe(true);
+      expect(root().textContent).toContain('myAttempts.authErrorTitle');
+      expect(root().textContent).toContain('myAttempts.relogin');
+      expect(root().textContent).not.toContain('myAttempts.retry');
+    });
+
+    it('shows generic retry state on non-auth error (500)', () => {
+      error.set({ problem: { status: 500 } });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.isAuthError()).toBe(false);
+      expect(root().textContent).toContain('myAttempts.errorTitle');
+      expect(root().textContent).toContain('myAttempts.retry');
+      expect(root().textContent).not.toContain('myAttempts.authErrorTitle');
+    });
+  });
 });

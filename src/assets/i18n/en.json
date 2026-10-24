@@ -14852,13 +14852,7 @@
         "message": "Local changes you have not saved yet will be lost. The saved version is not modified.",
         "confirm": "Discard changes"
       }
-    },
-    "forbiddenTitle": "Forbidden access to attempt",
-    "forbiddenBody": "You do not have permission to view or resolve this attempt. Verify your enrollment or permissions.",
-    "unauthorizedTitle": "Session expired",
-    "unauthorizedBody": "Your session is invalid or has expired. Please log in again to continue.",
-    "relogin": "Sign in",
-    "tutorServerDown": "The tutor service is currently unresponsive. Please try again in a few minutes."
+    }
   },
   "practicalLanguages": {
     "unsupported": "This challenge language is not enabled. Contact your teaching team to continue.",
