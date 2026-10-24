@@ -43,25 +43,26 @@
 
     <!-- One form per type visited: the ones the professor left keep what was written, out of sight. -->
     @for (type of visitedTypes(); track type) {
-      <app-theory-item-form
-        class="editor-form"
-        [hidden]="type !== selectedType()"
-        [columns]="true"
-        [type]="type"
-        [item]="seedFor(type)"
-        [fieldErrors]="type === selectedType() ? fieldErrors() : {}"
-        [key]="'bank-' + type"
-      >
-        <!-- HU110: the categories belong to the question, not to its content: saving only them keeps the version. -->
-        <section formTrail class="editor-categories">
-          <app-item-category-picker
-            [heading]="'theoryBankUi.categories.editorTitle' | t"
-            [categories]="categories()"
-            [label]="'theoryBankUi.categories.pickerLabel' | t"
-            [(selected)]="selectedCategoryIds"
-          />
-        </section>
-      </app-theory-item-form>
+      <div class="editor-slot" [hidden]="type !== selectedType()">
+        <app-theory-item-form
+          class="editor-form"
+          [columns]="true"
+          [type]="type"
+          [item]="seedFor(type)"
+          [fieldErrors]="type === selectedType() ? fieldErrors() : {}"
+          [key]="'bank-' + type"
+        >
+          <!-- HU110: the categories belong to the question, not to its content: saving only them keeps the version. -->
+          <section formTrail class="editor-categories">
+            <app-item-category-picker
+              [heading]="'theoryBankUi.categories.editorTitle' | t"
+              [categories]="categories()"
+              [label]="'theoryBankUi.categories.pickerLabel' | t"
+              [(selected)]="selectedCategoryIds"
+            />
+          </section>
+        </app-theory-item-form>
+      </div>
     }
   </ng-container>
 

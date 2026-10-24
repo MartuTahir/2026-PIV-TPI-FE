@@ -537,6 +537,24 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().statement()).toBe('Written in multiple choice');
     });
 
+    it('hides the wrapper of the type left out of sight, and shows the one being written (HU122)', () => {
+      render();
+      chooseType('MULTIPLE_CHOICE');
+      chooseType('TRUE_FALSE');
+
+      // Each form sits in its own wrapper: the [hidden] lives there, not on the form (its
+      // :host display rules would win over the attribute).
+      const wrapperOf = (type: string): HTMLElement => {
+        const form = fixture.debugElement
+          .queryAll(By.directive(TheoryItemFormComponent))
+          .find(debug => (debug.componentInstance as TheoryItemFormComponent).type() === type)!;
+        return (form.nativeElement as HTMLElement).parentElement!;
+      };
+
+      expect(wrapperOf('MULTIPLE_CHOICE').hasAttribute('hidden')).toBe(true);
+      expect(wrapperOf('TRUE_FALSE').hasAttribute('hidden')).toBe(false);
+    });
+
     it('sends only the type being written, not the ones the professor left', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
