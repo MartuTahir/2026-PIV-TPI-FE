@@ -8,6 +8,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse, TermsOfServiceDocument } from '../../../../core/models/auth.model';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TermsNoticeSyncService } from '../../../auth/data-access/terms-notice-sync.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -563,6 +564,21 @@ describe('ProfilePageComponent upcoming terms notice', () => {
       button => button.textContent?.trim() === text,
     );
   }
+
+  it('does not claim the acceptance is still in effect when the withdrawal request fails', () => {
+    createFixture(me);
+    const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
+    vi.spyOn(TestBed.inject(TermsService), 'revokeTerms').mockReturnValue(
+      throwError(() => new Error('timeout')),
+    );
+
+    (fixture.componentInstance as unknown as { confirmRevoke(): void }).confirmRevoke();
+
+    expect(toastError).toHaveBeenCalledTimes(1);
+    const text = String(toastError.mock.calls[0][0]);
+    expect(text).toContain('No pudimos confirmar si se registró el retiro');
+    expect(text).not.toContain('sigue vigente');
+  });
 
   it('reads the terms and the caller again when the shell sees the server changed, no reload needed', () => {
     createFixture(me);

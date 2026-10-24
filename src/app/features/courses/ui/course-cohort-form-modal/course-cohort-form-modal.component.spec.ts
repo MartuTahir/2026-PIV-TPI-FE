@@ -87,7 +87,7 @@ describe('CourseCohortFormModalComponent', () => {
     const findAction = (): HTMLButtonElement | undefined =>
       Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
-      ).find(button => button.textContent?.includes('Nueva materia'));
+      ).find(button => button.textContent?.includes('Agregar materia'));
 
     expect(findAction()).toBeUndefined();
 

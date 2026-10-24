@@ -246,6 +246,9 @@
 .section-content {
   margin: 0;
   color: var(--tpi-text);
+
+  /* Break at any character so long unspaced runs fill the row instead of leaving a gap. */
+  word-break: break-all;
 }
 
 .section-content.plain-text {

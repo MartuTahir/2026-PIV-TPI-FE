@@ -59,6 +59,11 @@
   "errors": {
     "unexpected": "Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.",
     "connection": "No pudimos comunicarnos con el servidor. Revisá tu conexión a internet y volvé a intentar en unos segundos.",
+    "notFound": {
+      "title": "No encontramos la página que buscás",
+      "description": "Verificá el enlace o volvé al inicio.",
+      "action": "Volver al inicio"
+    },
     "byCode": {
       "NOTIFICATIONS_MAIL_NOT_FOUND": "No encontramos un envío de mail registrado para ese evento. Revisá que el evento sea correcto.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "Esa notificación ya no está disponible. Es posible que la hayas eliminado desde otro dispositivo; actualizá la lista.",
@@ -2982,6 +2987,13 @@
     }
   },
   "auth": {
+    "session": {
+      "alreadySignedIn": "Ya iniciaste sesión en la plataforma.",
+      "expired": "Tu sesión ya no es válida. Iniciá sesión nuevamente para continuar.",
+      "restoreFailed": "No pudimos restaurar tu sesión. Comprobá tu conexión a internet y recargá la página.",
+      "renewFailed": "No pudimos renovar tu sesión. Comprobá tu conexión a internet.",
+      "logoutNotConfirmed": "No pudimos revocar la sesión en el servidor, pero cerramos tu sesión en este dispositivo."
+    },
     "passwordStrength": {
       "label": "Fuerza de la contraseña",
       "veryWeak": "Muy débil",
@@ -3459,7 +3471,7 @@
       "unavailable": "{{ provider }} no está disponible ahora.",
       "alreadyLinked": "Ya tenés una cuenta de {{ provider }} vinculada a esta cuenta.",
       "accountTaken": "Este {{ provider }} ya está usado por otra cuenta.",
-      "genericError": "No pudimos completar la acción. Probá de nuevo.",
+      "genericError": "No pudimos completar la acción con {{ provider }}. Probá de nuevo más tarde.",
       "unlinkTitle": "Desvincular proveedor",
       "unlinkText": "¿Estás seguro de que querés desvincular {{ provider }}?",
       "unlink": "Desvincular"
@@ -3523,7 +3535,7 @@
       "loading": "Cargando sesiones activas",
       "closeOthers": "Cerrar todas las demás",
       "loadErrorTitle": "No pudimos cargar tus sesiones",
-      "loadErrorDescription": "Probá nuevamente para ver los dispositivos con acceso a tu cuenta.",
+      "loadErrorDescription": "Puede ser un problema de conexión o del servicio. Revisá tu red y probá de nuevo para ver los dispositivos con acceso a tu cuenta.",
       "retry": "Reintentar",
       "emptyTitle": "No hay sesiones activas",
       "emptyDescription": "Tu cuenta no tiene sesiones disponibles para mostrar.",
@@ -3592,7 +3604,7 @@
       "revokeConfirmTitle": "¿Retirar tu aceptación?",
       "revokeConfirmText": "Vamos a cerrar tu sesión de inmediato. La próxima vez que inicies sesión vas a tener que volver a aceptar los términos vigentes.",
       "revokeCancel": "Cancelar",
-      "revokeFailed": "No pudimos retirar tu aceptación. Probá de nuevo en unos segundos."
+      "revokeFailed": "No pudimos confirmar si se registró el retiro de tu aceptación. Actualizá la página o volvé a iniciar sesión para ver el estado antes de intentarlo de nuevo."
     },
     "signOut": {
       "title": "Cerrar sesión",
@@ -3655,8 +3667,8 @@
         "size": "La imagen pesa más de 5 MB. Elegí una más liviana.",
         "invalid": "El archivo no es una imagen válida. Probá con otra.",
         "unavailable": "No pudimos guardar la foto ahora. Probá de nuevo en un rato.",
-        "failed": "No pudimos subir la foto. Probá de nuevo.",
-        "removeFailed": "No pudimos quitar la foto. Probá de nuevo."
+        "failed": "No pudimos subir la foto. Probá de nuevo; si sigue fallando, revisá tu conexión.",
+        "removeFailed": "No pudimos quitar la foto. Probá de nuevo; si sigue fallando, revisá tu conexión."
       },
       "add": "Agregar foto",
       "hint": "JPG, PNG o WebP · hasta 5 MB",
@@ -6090,7 +6102,22 @@
         "trueFalse": "Indicá si la afirmación es verdadera o falsa.",
         "singleWord": "La respuesta tiene que ser una sola palabra, sin espacios.",
         "answerLength": "La respuesta admite hasta {{ max }} caracteres.",
-        "essay": "La respuesta guía tiene que tener entre {{ min }} y {{ max }} caracteres."
+        "essay": "La respuesta guía tiene que tener entre {{ min }} y {{ max }} caracteres.",
+        "pairCount": "Tiene que haber entre {{ min }} y {{ max }} pares.",
+        "pairBlank": "Completá los dos lados de cada par.",
+        "pairDistinct": "Los elementos de cada lado tienen que ser distintos entre sí.",
+        "itemCount": "Tiene que haber entre {{ min }} y {{ max }} elementos para ordenar.",
+        "itemBlank": "Completá todos los elementos.",
+        "itemDistinct": "Los elementos tienen que ser distintos entre sí.",
+        "itemLength": "Cada elemento admite hasta {{ max }} caracteres.",
+        "text": "El texto tiene que tener entre {{ min }} y {{ max }} caracteres.",
+        "gapCount": "El texto tiene que tener entre {{ min }} y {{ max }} huecos marcados con ___.",
+        "markers": "El texto tiene {{ markers }} huecos marcados con ___ y hay {{ count }} definidos.",
+        "gap": "Hueco {{ number }}: {{ message }}",
+        "gapOptions": "Tiene que tener entre {{ min }} y {{ max }} opciones completas.",
+        "expectedValue": "El valor esperado tiene que ser un número.",
+        "tolerance": "El margen tiene que ser un número mayor o igual a 0.",
+        "points": "Los puntos tienen que ser un número mayor que 0, con hasta 2 decimales."
       },
       "conflicts": {
         "requestNotReady": "El pedido todavía no está listo para revisar.",
@@ -6314,7 +6341,7 @@
         "quantity": "Cantidad de preguntas",
         "quantityLabel": "Preguntas a generar",
         "typeSplit": "Reparto entre los tipos que genera la IA (%)",
-        "typeSplitHint": "La IA genera estos {{ count }} tipos de pregunta. Los demás tipos del banco (por ejemplo, ordenar o unir) no se generan: los creás a mano desde el banco de preguntas.",
+        "typeSplitHint": "La IA genera estos {{ count }} tipos de pregunta. Los demás tipos del banco (las calculadas, las de arrastrar y el emparejamiento aleatorio) no se generan: los creás a mano desde el banco de preguntas.",
         "difficultySplit": "Reparto por dificultad (%)",
         "optional": "Indicaciones opcionales",
         "focus": "Tema de foco",
@@ -6336,7 +6363,12 @@
         "MULTIPLE_CHOICE": "Opción múltiple",
         "TRUE_FALSE": "Verdadero o falso",
         "SHORT_ANSWER": "Respuesta corta",
-        "OPEN_ANSWER": "Respuesta abierta"
+        "OPEN_ANSWER": "Respuesta abierta",
+        "MATCHING": "Emparejamiento",
+        "ORDERING": "Ordenamiento",
+        "MISSING_WORD": "Palabra faltante",
+        "NUMERIC": "Numérica",
+        "CLOZE": "Respuestas anidadas (Cloze)"
       },
       "difficulty": {
         "EASY": "Fácil",
@@ -6388,7 +6420,48 @@
       "optionFallback": "Opción {{ number }}",
       "highlight": "Revisá esta pregunta",
       "sourceTitle": "Fragmento del material",
-      "sourceSummary": "{{ name }}, página {{ page }}"
+      "sourceSummary": "{{ name }}, página {{ page }}",
+      "pairsLabel": "Pares correctos:",
+      "pair": "{{ left }} → {{ right }}",
+      "pairLeft": "Elemento {{ number }}",
+      "pairRight": "Par del elemento {{ number }}",
+      "addPair": "Agregar par",
+      "removePair": "Quitar",
+      "removePairLabel": "Quitar el par {{ number }}",
+      "orderLabel": "Orden correcto:",
+      "position": "Posición {{ number }}",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "moveUpLabel": "Subir el elemento de la posición {{ number }}",
+      "moveDownLabel": "Bajar el elemento de la posición {{ number }}",
+      "removeItem": "Quitar",
+      "removeItemLabel": "Quitar el elemento de la posición {{ number }}",
+      "addItem": "Agregar elemento",
+      "moved": "Elemento movido a la posición {{ number }}.",
+      "text": "Texto con huecos",
+      "textHint": "Marcá cada hueco con ___ (tres guiones bajos).",
+      "textLabel": "Texto:",
+      "gap": "Hueco {{ number }}",
+      "gapOption": "Opción {{ option }} del hueco {{ number }}",
+      "gapCorrect": "Opción correcta del hueco {{ number }}",
+      "addOption": "Agregar opción",
+      "removeOption": "Quitar la última opción",
+      "removeOptionLabel": "Quitar la última opción del hueco {{ number }}",
+      "expectedValue": "Valor esperado",
+      "tolerance": "Margen (±)",
+      "expectedValueLabel": "Valor esperado:",
+      "toleranceLabel": "Margen: ± {{ value }}",
+      "exact": "Valor exacto, sin margen",
+      "blankType": "Tipo del hueco {{ number }}",
+      "points": "Puntos del hueco {{ number }}",
+      "blankSummary": "{{ type }} · Puntos: {{ points }}",
+      "total": "Total de puntos: {{ total }}",
+      "blankOption": "Opción {{ option }} del hueco {{ number }}",
+      "blankCorrect": "Opción correcta del hueco {{ number }}",
+      "blankWord": "Respuesta esperada del hueco {{ number }} (una palabra)",
+      "blankValue": "Valor esperado del hueco {{ number }}",
+      "blankTolerance": "Margen (±) del hueco {{ number }}",
+      "pairTitle": "Par {{ number }}"
     }
   },
   "teachingDestination": {
@@ -10923,7 +10996,7 @@
       "subtitle": "Definí la información común para los futuros cursos.",
       "errorTitle": "No se pudo crear el curso",
       "shortName": "Nombre corto / Sigla (opcional)",
-      "shortNamePlaceholder": "Ej: TPI-2026, PROG4",
+      "shortNamePlaceholder": "Ej.: PIV",
       "name": "Nombre completo *",
       "namePlaceholder": "Ej.: Programación IV",
       "shortDescription": "Descripción corta (opcional)",
@@ -11013,7 +11086,7 @@
       "subjectPlaceholder": "Escribí para buscar o seleccioná una materia...",
       "subjectToggle": "Desplegar opciones de materia",
       "subjectEmpty": "No se encontraron materias coincidentes.",
-      "createSubject": "+ Nueva materia",
+      "createSubject": "Agregar materia",
       "courseName": "Nombre del curso (opcional)",
       "courseNamePlaceholder": "Ej. PROGRAMACION",
       "description": "Descripción corta (opcional)",
@@ -18326,6 +18399,9 @@
       "previous": "Página anterior",
       "next": "Página siguiente",
       "page": "Página"
+    },
+    "clipboard": {
+      "copyFailed": "No pudimos copiar al portapapeles. Revisá los permisos de tu navegador o copiá el texto manualmente."
     }
   },
   "groupProgress": {
@@ -19574,7 +19650,7 @@
     "viewProfile": "Ver perfil",
     "loading": "Cargando el perfil",
     "missing": "No encontramos este perfil. Puede que la cuenta ya no esté disponible.",
-    "error": "No pudimos cargar el perfil.",
+    "error": "No pudimos cargar el perfil. Puede ser un problema de conexión; probá de nuevo.",
     "retry": "Reintentar",
     "localTime": "ahora son las {{ time }}",
     "socials": "Redes de {{ name }}",

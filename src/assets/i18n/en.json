@@ -59,6 +59,11 @@
   "errors": {
     "unexpected": "Something went wrong. Please try again in a moment.",
     "connection": "We couldn't reach the server. Check your internet connection and try again in a few seconds.",
+    "notFound": {
+      "title": "We could not find the page you are looking for",
+      "description": "Check the link or go back to the start.",
+      "action": "Back to start"
+    },
     "byCode": {
       "NOTIFICATIONS_MAIL_NOT_FOUND": "We couldn't find a mail delivery recorded for that event. Check that the event is correct.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "That notification is no longer available. You may have removed it from another device; refresh the list.",
@@ -2982,6 +2987,13 @@
     }
   },
   "auth": {
+    "session": {
+      "alreadySignedIn": "You are already signed in to the platform.",
+      "expired": "Your session is no longer valid. Please sign in again to continue.",
+      "restoreFailed": "We could not restore your session. Check your internet connection and reload the page.",
+      "renewFailed": "We could not renew your session. Check your internet connection.",
+      "logoutNotConfirmed": "We could not revoke the session on the server, but we signed you out on this device."
+    },
     "passwordStrength": {
       "label": "Password strength",
       "veryWeak": "Very weak",
@@ -3459,7 +3471,7 @@
       "unavailable": "{{ provider }} is not available right now.",
       "alreadyLinked": "You already have a {{ provider }} account linked to this account.",
       "accountTaken": "This {{ provider }} is already used by another account.",
-      "genericError": "We couldn't complete the action. Try again.",
+      "genericError": "We couldn't complete the action with {{ provider }}. Try again later.",
       "unlinkTitle": "Unlink provider",
       "unlinkText": "Are you sure you want to unlink {{ provider }}?",
       "unlink": "Unlink"
@@ -3523,7 +3535,7 @@
       "loading": "Loading active sessions",
       "closeOthers": "Close all other sessions",
       "loadErrorTitle": "We couldn't load your sessions",
-      "loadErrorDescription": "Try again to see the devices with access to your account.",
+      "loadErrorDescription": "It may be a connection or service problem. Check your network and try again to see the devices with access to your account.",
       "retry": "Try again",
       "emptyTitle": "No active sessions",
       "emptyDescription": "Your account has no sessions available to display.",
@@ -3592,7 +3604,7 @@
       "revokeConfirmTitle": "Withdraw your acceptance?",
       "revokeConfirmText": "We'll sign you out right away. Next time you sign in you'll have to accept the current terms again.",
       "revokeCancel": "Cancel",
-      "revokeFailed": "We couldn't withdraw your acceptance. Try again in a few seconds."
+      "revokeFailed": "We couldn't confirm whether the withdrawal of your acceptance was recorded. Reload the page or sign in again to check its state before trying again."
     },
     "signOut": {
       "title": "Sign out",
@@ -3655,8 +3667,8 @@
         "size": "The image is larger than 5 MB. Choose a smaller one.",
         "invalid": "The file is not a valid image. Try another one.",
         "unavailable": "We could not save the photo right now. Try again later.",
-        "failed": "We could not upload the photo. Try again.",
-        "removeFailed": "We could not remove the photo. Try again."
+        "failed": "We couldn't upload the photo. Try again; if it keeps failing, check your connection.",
+        "removeFailed": "We couldn't remove the photo. Try again; if it keeps failing, check your connection."
       },
       "add": "Add photo",
       "hint": "JPG, PNG or WebP · up to 5 MB",
@@ -6090,7 +6102,22 @@
         "trueFalse": "Indicate whether the statement is true or false.",
         "singleWord": "The answer must be one word without spaces.",
         "answerLength": "The answer accepts up to {{ max }} characters.",
-        "essay": "The guide answer must contain between {{ min }} and {{ max }} characters."
+        "essay": "The guide answer must contain between {{ min }} and {{ max }} characters.",
+        "pairCount": "There must be between {{ min }} and {{ max }} pairs.",
+        "pairBlank": "Complete both sides of every pair.",
+        "pairDistinct": "The items on each side must be different.",
+        "itemCount": "There must be between {{ min }} and {{ max }} items to order.",
+        "itemBlank": "Complete every item.",
+        "itemDistinct": "The items must be different.",
+        "itemLength": "Each item accepts up to {{ max }} characters.",
+        "text": "The text must contain between {{ min }} and {{ max }} characters.",
+        "gapCount": "The text must have between {{ min }} and {{ max }} gaps marked with ___.",
+        "markers": "The text has {{ markers }} gaps marked with ___ and {{ count }} are defined.",
+        "gap": "Gap {{ number }}: {{ message }}",
+        "gapOptions": "It must have between {{ min }} and {{ max }} complete options.",
+        "expectedValue": "The expected value must be a number.",
+        "tolerance": "The margin must be a number greater than or equal to 0.",
+        "points": "The points must be a number greater than 0, with up to 2 decimals."
       },
       "conflicts": {
         "requestNotReady": "The request is not ready for review yet.",
@@ -6314,7 +6341,7 @@
         "quantity": "Number of questions",
         "quantityLabel": "Questions to generate",
         "typeSplit": "Split across the types the AI generates (%)",
-        "typeSplitHint": "The AI generates these {{ count }} question types. The other bank types (for example, ordering or matching) are not generated: you create them by hand in the question bank.",
+        "typeSplitHint": "The AI generates these {{ count }} question types. The other bank types (calculated, drag-and-drop and random matching) are not generated: you create them by hand in the question bank.",
         "difficultySplit": "Split by difficulty (%)",
         "optional": "Optional instructions",
         "focus": "Focus topic",
@@ -6336,7 +6363,12 @@
         "MULTIPLE_CHOICE": "Multiple choice",
         "TRUE_FALSE": "True / False",
         "SHORT_ANSWER": "Short answer",
-        "OPEN_ANSWER": "Open answer"
+        "OPEN_ANSWER": "Open answer",
+        "MATCHING": "Matching",
+        "ORDERING": "Ordering",
+        "MISSING_WORD": "Missing word",
+        "NUMERIC": "Numeric",
+        "CLOZE": "Nested answers (Cloze)"
       },
       "difficulty": {
         "EASY": "Easy",
@@ -6388,7 +6420,48 @@
       "optionFallback": "Option {{ number }}",
       "highlight": "Review this question",
       "sourceTitle": "Source material excerpt",
-      "sourceSummary": "{{ name }}, page {{ page }}"
+      "sourceSummary": "{{ name }}, page {{ page }}",
+      "pairsLabel": "Correct pairs:",
+      "pair": "{{ left }} → {{ right }}",
+      "pairLeft": "Item {{ number }}",
+      "pairRight": "Match for item {{ number }}",
+      "addPair": "Add pair",
+      "removePair": "Remove",
+      "removePairLabel": "Remove pair {{ number }}",
+      "orderLabel": "Correct order:",
+      "position": "Position {{ number }}",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "moveUpLabel": "Move up the item in position {{ number }}",
+      "moveDownLabel": "Move down the item in position {{ number }}",
+      "removeItem": "Remove",
+      "removeItemLabel": "Remove the item in position {{ number }}",
+      "addItem": "Add item",
+      "moved": "Item moved to position {{ number }}.",
+      "text": "Text with gaps",
+      "textHint": "Mark each gap with ___ (three underscores).",
+      "textLabel": "Text:",
+      "gap": "Gap {{ number }}",
+      "gapOption": "Option {{ option }} of gap {{ number }}",
+      "gapCorrect": "Correct option of gap {{ number }}",
+      "addOption": "Add option",
+      "removeOption": "Remove the last option",
+      "removeOptionLabel": "Remove the last option of gap {{ number }}",
+      "expectedValue": "Expected value",
+      "tolerance": "Margin (±)",
+      "expectedValueLabel": "Expected value:",
+      "toleranceLabel": "Margin: ± {{ value }}",
+      "exact": "Exact value, no margin",
+      "blankType": "Type of blank {{ number }}",
+      "points": "Points of blank {{ number }}",
+      "blankSummary": "{{ type }} · Points: {{ points }}",
+      "total": "Total points: {{ total }}",
+      "blankOption": "Option {{ option }} of blank {{ number }}",
+      "blankCorrect": "Correct option of blank {{ number }}",
+      "blankWord": "Expected answer of blank {{ number }} (one word)",
+      "blankValue": "Expected value of blank {{ number }}",
+      "blankTolerance": "Margin (±) of blank {{ number }}",
+      "pairTitle": "Pair {{ number }}"
     }
   },
   "teachingDestination": {
@@ -10923,7 +10996,7 @@
       "subtitle": "Define the information shared by future courses.",
       "errorTitle": "Couldn't create the course",
       "shortName": "Short name / Code (optional)",
-      "shortNamePlaceholder": "E.g.: TPI-2026, PROG4",
+      "shortNamePlaceholder": "E.g.: PIV",
       "name": "Full name *",
       "namePlaceholder": "E.g.: Programming IV",
       "shortDescription": "Short description (optional)",
@@ -11013,7 +11086,7 @@
       "subjectPlaceholder": "Type to search or pick a subject...",
       "subjectToggle": "Show subject options",
       "subjectEmpty": "No matching subjects found.",
-      "createSubject": "+ New subject",
+      "createSubject": "Add subject",
       "courseName": "Course name (optional)",
       "courseNamePlaceholder": "E.g. PROGRAMACION",
       "description": "Short description (optional)",
@@ -18326,6 +18399,9 @@
       "previous": "Previous page",
       "next": "Next page",
       "page": "Page"
+    },
+    "clipboard": {
+      "copyFailed": "We couldn't copy to the clipboard. Check your browser permissions or copy the text manually."
     }
   },
   "groupProgress": {
@@ -19574,7 +19650,7 @@
     "viewProfile": "View profile",
     "loading": "Loading the profile",
     "missing": "We couldn't find this profile. The account may no longer be available.",
-    "error": "We could not load the profile.",
+    "error": "We couldn't load the profile. It may be a connection problem; try again.",
     "retry": "Try again",
     "localTime": "it is {{ time }} there",
     "socials": "{{ name }}'s links",
