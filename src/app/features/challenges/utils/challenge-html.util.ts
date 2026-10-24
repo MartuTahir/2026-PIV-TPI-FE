@@ -1,5 +1,4 @@
-// DOMPurify is the Monaco transitive dependency already used by community/markdown-renderer.
-// The team agreed to reuse it without adding a direct package.json dependency.
+// DOMPurify is a direct dependency: the sanitizer must not depend on what Monaco happens to ship.
 import DOMPurify, { type Config } from 'dompurify';
 
 /** Same limit as the engine's ChallengeTextLimits.DESCRIPTION_MAX_LENGTH (tpi-engine-challenge#377).
