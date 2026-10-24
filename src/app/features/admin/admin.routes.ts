@@ -117,7 +117,7 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Caso del golden set institucional' },
       },
-      // 12-golden-set-profile (ADMIN-only, read only; T07 owns the institutional profile)
+      // 12-golden-set-profile (ADMIN-only; the admin picks the pair, T07 owns the profile)
       {
         path: 'llm/golden-set/profile',
         canMatch: [permissionGuard('editGlobalConfig')],

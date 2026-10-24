@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 
 import {
   GenericBadge,
@@ -115,10 +116,16 @@ export class GoldenSetRunsPageComponent {
   readonly target = this.service.calibrationTargetResource();
 
   readonly candidateList = computed<EvaluatorCandidate[]>(() =>
-    toEvaluatorCandidates(this.candidates.value()),
+    this.candidates.error() ? [] : toEvaluatorCandidates(this.candidates.value()),
   );
-  readonly activeModel = computed(() => toEvaluatorCandidate(this.active.value()));
-  readonly targetModel = computed(() => toEvaluatorCandidate(this.target.value()));
+  readonly activeModel = computed(() =>
+    this.active.error() ? null : toEvaluatorCandidate(this.active.value()),
+  );
+  readonly targetModel = computed(() =>
+    this.target.error() ? null : toEvaluatorCandidate(this.target.value()),
+  );
+  /** A failed load of the evaluator in use or of the target is told apart from "none". */
+  readonly modelsFailed = computed(() => !!this.active.error() || !!this.target.error());
 
   /** Columns of the candidates table; the ⋮ menu of each row chooses or tests the model. */
   readonly candidateColumns = computed<GenericTableColumn[]>(() => [
@@ -155,6 +162,8 @@ export class GoldenSetRunsPageComponent {
   readonly chatBusy = signal(false);
   readonly chatError = signal(false);
   readonly selecting = signal(false);
+  /** The test message in flight; dropped when its drawer closes so no other drawer shows it. */
+  private chatRequest: Subscription | null = null;
 
   /** Columns of the runs table. */
   readonly runColumns = computed<GenericTableColumn[]>(() => [
@@ -318,6 +327,7 @@ export class GoldenSetRunsPageComponent {
   }
 
   openChat(candidate: EvaluatorCandidate): void {
+    this.dropChatRequest();
     this.chatMessage.set('');
     this.chatAnswer.set(null);
     this.chatError.set(false);
@@ -325,7 +335,14 @@ export class GoldenSetRunsPageComponent {
   }
 
   closeChat(): void {
+    this.dropChatRequest();
     this.chatFor.set(null);
+  }
+
+  /** Reloads the evaluator in use and the calibration target after a failure. */
+  reloadModels(): void {
+    this.active.reload();
+    this.target.reload();
   }
 
   /** Sends the test message; a reply verifies the candidate's chat, so the list refreshes. */
@@ -338,7 +355,7 @@ export class GoldenSetRunsPageComponent {
     this.chatBusy.set(true);
     this.chatError.set(false);
     this.chatAnswer.set(null);
-    this.service
+    this.chatRequest = this.service
       .chat(candidate.id, message)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -360,6 +377,12 @@ export class GoldenSetRunsPageComponent {
           this.chatError.set(true);
         },
       });
+  }
+
+  private dropChatRequest(): void {
+    this.chatRequest?.unsubscribe();
+    this.chatRequest = null;
+    this.chatBusy.set(false);
   }
 
   /** @param candidate a model @returns "key · model" as the admin recognizes it */

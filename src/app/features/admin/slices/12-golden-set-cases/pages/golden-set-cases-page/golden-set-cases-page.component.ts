@@ -101,10 +101,13 @@ export class GoldenSetCasesPageComponent {
   readonly goldenSets = this.service.goldenSetsResource();
   readonly nameMax = GOLDEN_SET_NAME_MAX;
 
-  /** Families together, newest version first. */
+  /** Families together (by id, so two with the same name do not mix), newest version first. */
   readonly items = computed<GoldenSetVersion[]>(() =>
     [...(this.goldenSets.value()?.items ?? [])].sort(
-      (a, b) => a.name.localeCompare(b.name) || b.version - a.version,
+      (a, b) =>
+        a.name.localeCompare(b.name) ||
+        a.family_id.localeCompare(b.family_id) ||
+        b.version - a.version,
     ),
   );
   readonly total = computed(() => this.items().length);

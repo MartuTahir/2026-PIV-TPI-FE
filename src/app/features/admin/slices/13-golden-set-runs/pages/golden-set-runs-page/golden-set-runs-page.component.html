@@ -30,16 +30,39 @@
       {{ 'admin.calibration.runs.candidates.title' | t }}
     </generic-title>
     <p class="hint">{{ 'admin.calibration.runs.candidates.intro' | t }}</p>
-    <dl class="models">
-      <div>
-        <dt>{{ 'admin.calibration.runs.candidates.active' | t }}</dt>
-        <dd>{{ modelName(activeModel()) }}</dd>
-      </div>
-      <div>
-        <dt>{{ 'admin.calibration.runs.candidates.target' | t }}</dt>
-        <dd>{{ modelName(targetModel()) }}</dd>
-      </div>
-    </dl>
+    @if (modelsFailed()) {
+      <generic-callout
+        tone="danger"
+        [title]="'admin.calibration.runs.candidates.modelsLoadError' | t"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="reloadModels()">
+          {{ 'admin.calibration.runs.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else {
+      <dl class="models">
+        <div>
+          <dt>{{ 'admin.calibration.runs.candidates.active' | t }}</dt>
+          <dd>
+            {{
+              active.isLoading()
+                ? ('admin.calibration.runs.candidates.loading' | t)
+                : modelName(activeModel())
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'admin.calibration.runs.candidates.target' | t }}</dt>
+          <dd>
+            {{
+              target.isLoading()
+                ? ('admin.calibration.runs.candidates.loading' | t)
+                : modelName(targetModel())
+            }}
+          </dd>
+        </div>
+      </dl>
+    }
     @if (candidates.isLoading()) {
       <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
     } @else if (candidates.error()) {

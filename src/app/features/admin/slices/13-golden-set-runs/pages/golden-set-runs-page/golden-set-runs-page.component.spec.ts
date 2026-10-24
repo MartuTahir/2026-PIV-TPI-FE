@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { of, Subject } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
@@ -77,19 +77,26 @@ interface SetupResult {
   chatMock: ReturnType<typeof vi.fn>;
   targetResource: FakeResource<unknown>;
   candidatesResource: FakeResource<unknown>;
+  activeResource: FakeResource<unknown>;
 }
 
-function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
+function setup(overrides?: {
+  runs?: ResourceState<unknown>;
+  active?: ResourceState<unknown>;
+  chat?: () => Observable<unknown>;
+}): SetupResult {
   const startSubject = new Subject<unknown>();
   const startMock = vi.fn(() => startSubject.asObservable());
   const getRunMock = vi.fn(() => new Subject<unknown>().asObservable());
   const runsResource = stubResource<unknown>(overrides?.runs ?? { value: RUNS });
   const candidatesResource = stubResource<unknown>({ value: CANDIDATES });
-  const activeResource = stubResource<unknown>({ value: CANDIDATES.items[1] });
+  const activeResource = stubResource<unknown>(overrides?.active ?? { value: CANDIDATES.items[1] });
   const targetResource = stubResource<unknown>({ value: null });
   const selectMock = vi.fn(() => of({}));
-  const chatMock = vi.fn(() =>
-    of({ text: 'Hola, soy el modelo.', input_tokens: 8, output_tokens: 6 }),
+  const chatMock = vi.fn(
+    overrides?.chat ??
+      ((): Observable<unknown> =>
+        of({ text: 'Hola, soy el modelo.', input_tokens: 8, output_tokens: 6 })),
   );
 
   TestBed.configureTestingModule({
@@ -131,6 +138,7 @@ function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
     chatMock,
     targetResource,
     candidatesResource,
+    activeResource,
   };
 }
 
@@ -550,6 +558,36 @@ describe('GoldenSetRunsPageComponent', () => {
       expect(component.chatAnswer()?.text).toBe('Hola, soy el modelo.');
       expect(candidatesResource.reloadCalls).toBe(1);
       expect(host(fixture).textContent).toContain('Hola, soy el modelo.');
+    });
+
+    it('a reply that arrives after its drawer closed never shows in another drawer', () => {
+      const answers = new Subject<unknown>();
+      const { component } = setup({ chat: () => answers.asObservable() });
+      const [first, second] = component.candidateList();
+
+      component.openChat(first);
+      component.chatMessage.set('Hola');
+      component.sendChat();
+      expect(component.chatBusy()).toBe(true);
+      component.closeChat();
+      component.openChat(second);
+      answers.next({ text: 'Respuesta de A', input_tokens: 1, output_tokens: 1 });
+
+      expect(component.chatBusy()).toBe(false);
+      expect(component.chatAnswer()).toBeNull();
+      expect(answers.observed).toBe(false);
+    });
+
+    it('a failed load of the evaluator in use is a failure with a retry, not "none"', () => {
+      const { fixture, component, activeResource } = setup({ active: { error: new Error('503') } });
+
+      expect(component.modelsFailed()).toBe(true);
+      expect(component.activeModel()).toBeNull();
+      const retry = Array.from(host(fixture).querySelectorAll('button')).find(button =>
+        button.textContent?.includes('Reintentar'),
+      );
+      retry?.click();
+      expect(activeResource.reloadCalls).toBe(1);
     });
 
     it('tells what happened to the evaluator when a passed run carries its promotion', () => {

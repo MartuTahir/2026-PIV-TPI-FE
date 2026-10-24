@@ -9223,7 +9223,11 @@
           "saveErrorTitle": "The profile could not be saved",
           "nothingToPick": "At least one published rubric template and one published institutional golden set are needed to configure the profile.",
           "versionOf": "{{ name }} · version {{ version }}",
-          "goldenSetOf": "{{ name }} · version {{ version }} · {{ count }} cases"
+          "goldenSetOf": "{{ name }} · version {{ version }} · {{ count }} cases",
+          "listsError": "The rubric templates or the golden sets could not be loaded. Try again.",
+          "listsLoading": "Loading the published versions…",
+          "missing": "Pick a published rubric template and a published golden set.",
+          "retry": "Retry"
         }
       },
       "runs": {
@@ -9301,7 +9305,7 @@
           "active": "Evaluator in use",
           "target": "Candidate chosen for calibration",
           "none": "None",
-          "loading": "Loading the candidates…",
+          "loading": "Loading…",
           "loadError": "The candidates could not be loaded",
           "empty": "There are no candidates with a card. Add a candidate model in Models to calibrate it.",
           "columns": {
@@ -9318,7 +9322,8 @@
           "selected": "Candidate chosen: the next run calibrates it.",
           "selectError": "The candidate could not be chosen. It needs a card and must not be archived.",
           "testChat": "Test chat",
-          "rowActionsAria": "Actions of {{ model }}"
+          "rowActionsAria": "Actions of {{ model }}",
+          "modelsLoadError": "The evaluator in use and the chosen candidate could not be loaded"
         },
         "chat": {
           "title": "Test {{ model }}",

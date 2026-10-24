@@ -536,7 +536,8 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     '/api/llm/admin/golden-sets/:versionId',
     route((req, res) => {
       const version = findPlatformSet(req.params.versionId);
-      if (version?.state !== 'DRAFT')
+      if (!version) return problem(res, 404, 'not_found', 'El Golden Set institucional no existe');
+      if (version.state !== 'DRAFT')
         return problem(res, 409, 'conflict', 'No se puede eliminar: el Golden Set fue publicado');
       platform.goldenSets = platform.goldenSets.filter(item => item !== version);
       return send(res, 204);

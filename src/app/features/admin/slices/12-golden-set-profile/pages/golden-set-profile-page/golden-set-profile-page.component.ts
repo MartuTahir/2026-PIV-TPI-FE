@@ -141,9 +141,20 @@ export class GoldenSetProfilePageComponent {
       })),
   );
 
-  /** The picks start on the saved profile and follow it until the admin changes them. */
-  readonly rubricChoice = linkedSignal(() => this.currentId(RUBRIC_FIELDS));
-  readonly goldenSetChoice = linkedSignal(() => this.currentId(GOLDEN_SET_FIELDS));
+  /**
+   * The picks start on the saved profile, or on the first published version while there is no
+   * profile yet (so the first one can be saved), and follow it until the admin changes them.
+   */
+  readonly rubricChoice = linkedSignal(
+    () => this.currentId(RUBRIC_FIELDS) || (this.rubricOptions()[0]?.value ?? ''),
+  );
+  readonly goldenSetChoice = linkedSignal(
+    () => this.currentId(GOLDEN_SET_FIELDS) || (this.goldenSetOptions()[0]?.value ?? ''),
+  );
+
+  /** One of the two lists failed: the admin sees the failure and a retry, not "nothing to pick". */
+  readonly listsFailed = computed(() => !!this.templates.error() || !!this.goldenSets.error());
+  readonly listsLoading = computed(() => this.templates.isLoading() || this.goldenSets.isLoading());
 
   readonly saving = signal(false);
   readonly saved = signal(false);
@@ -166,15 +177,25 @@ export class GoldenSetProfilePageComponent {
     this.profile.reload();
   }
 
+  /** Reloads the rubric templates and the golden sets after a failure. */
+  reloadLists(): void {
+    this.templates.reload();
+    this.goldenSets.reload();
+  }
+
   /** Saves the picked pair; the next institutional calibration uses it. */
   save(): void {
+    if (this.saving()) {
+      return;
+    }
     const rubricVersionId = this.rubricChoice();
     const goldenSetVersionId = this.goldenSetChoice();
-    if (!rubricVersionId || !goldenSetVersionId || this.saving()) {
+    this.saved.set(false);
+    if (!rubricVersionId || !goldenSetVersionId) {
+      this.saveError.set(this.i18n.t('admin.calibration.profile.form.missing'));
       return;
     }
     this.saving.set(true);
-    this.saved.set(false);
     this.saveError.set(null);
     this.service
       .configure({ goldenSetVersionId, rubricVersionId })

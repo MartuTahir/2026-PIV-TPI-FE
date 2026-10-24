@@ -93,6 +93,18 @@ describe('GoldenSetCasesPageComponent', () => {
     expect(host.textContent).toContain('courses.calibration.states.DRAFT');
   });
 
+  it('keeps two families with the same name apart', () => {
+    render({
+      items: [
+        { ...version('a-1', 'Institucional', 1, 'PUBLISHED'), family_id: 'fam-a' },
+        { ...version('b-1', 'Institucional', 1, 'PUBLISHED'), family_id: 'fam-b' },
+        { ...version('a-2', 'Institucional', 2, 'DRAFT'), family_id: 'fam-a' },
+      ],
+    });
+
+    expect(page.items().map(item => item.id)).toEqual(['a-2', 'a-1', 'b-1']);
+  });
+
   it('offers the next version on a published one and deleting on a draft only', () => {
     render();
 

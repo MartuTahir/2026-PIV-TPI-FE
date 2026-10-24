@@ -9223,7 +9223,11 @@
           "saveErrorTitle": "No se pudo guardar el perfil",
           "nothingToPick": "Hace falta al menos una plantilla de rúbrica publicada y un golden set institucional publicado para configurar el perfil.",
           "versionOf": "{{ name }} · versión {{ version }}",
-          "goldenSetOf": "{{ name }} · versión {{ version }} · {{ count }} casos"
+          "goldenSetOf": "{{ name }} · versión {{ version }} · {{ count }} casos",
+          "listsError": "No se pudieron cargar las plantillas de rúbrica o los golden sets. Reintentá.",
+          "listsLoading": "Cargando las versiones publicadas…",
+          "missing": "Elegí una plantilla de rúbrica y un golden set publicados.",
+          "retry": "Reintentar"
         }
       },
       "runs": {
@@ -9301,7 +9305,7 @@
           "active": "Evaluador en uso",
           "target": "Candidato elegido para calibrar",
           "none": "Ninguno",
-          "loading": "Cargando los candidatos…",
+          "loading": "Cargando…",
           "loadError": "No se pudieron cargar los candidatos",
           "empty": "No hay candidatos con tarjeta. Cargá un modelo candidato en Modelos para poder calibrarlo.",
           "columns": {
@@ -9318,7 +9322,8 @@
           "selected": "Candidato elegido: la próxima corrida lo calibra.",
           "selectError": "No se pudo elegir el candidato. Tiene que tener tarjeta y no estar archivado.",
           "testChat": "Probar chat",
-          "rowActionsAria": "Acciones de {{ model }}"
+          "rowActionsAria": "Acciones de {{ model }}",
+          "modelsLoadError": "No se pudo cargar el evaluador en uso ni el candidato elegido"
         },
         "chat": {
           "title": "Probar {{ model }}",

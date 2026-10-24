@@ -46,7 +46,7 @@ export class CalibrationProfileService {
     return this.httpService.post<void>(
       CALIBRATION_PROFILE_ENDPOINT,
       { golden_set_version_id: input.goldenSetVersionId, rubric_version_id: input.rubricVersionId },
-      { context: keepWireCase() },
+      { context: keepWireCase().set(SKIP_ERROR_TOAST, true) },
     );
   }
 }

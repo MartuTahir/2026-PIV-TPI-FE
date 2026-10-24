@@ -50,7 +50,17 @@
         {{ 'admin.calibration.profile.form.title' | t }}
       </generic-title>
       <p class="page-subtitle">{{ 'admin.calibration.profile.form.intro' | t }}</p>
-      @if (canPick()) {
+      @if (listsFailed()) {
+        <generic-callout tone="danger" [title]="'admin.calibration.profile.form.listsError' | t">
+          <generic-button action variant="ghost" size="sm" (click)="reloadLists()">
+            {{ 'admin.calibration.profile.form.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (listsLoading() && !canPick()) {
+        <p class="page-subtitle" role="status">
+          {{ 'admin.calibration.profile.form.listsLoading' | t }}
+        </p>
+      } @else if (canPick()) {
         <form class="profile-form" novalidate (submit)="$event.preventDefault(); save()">
           <generic-select
             variant="native"

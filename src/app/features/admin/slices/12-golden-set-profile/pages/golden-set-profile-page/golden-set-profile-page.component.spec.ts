@@ -98,18 +98,30 @@ interface SetupResult {
   profileResource: FakeResource;
   configureMock: ReturnType<typeof vi.fn>;
   configureSubject: Subject<void>;
+  templatesList: { reloads: number };
 }
 
 /** A list resource as `safe()` of course-calibration shapes it. */
-function stubList(value: unknown): object {
-  return { value: () => value, isLoading: () => false, error: () => undefined, reload: () => true };
+function stubList(value: unknown, error?: unknown): object & { reloads: number } {
+  const list = {
+    reloads: 0,
+    value: (): unknown => (error ? undefined : value),
+    isLoading: (): boolean => false,
+    error: (): unknown => error,
+    reload: (): boolean => {
+      list.reloads += 1;
+      return true;
+    },
+  };
+  return list;
 }
 
 function setup(
   state: ResourceState = { value: PROFILE },
-  lists: { templates?: unknown; goldenSets?: unknown } = {},
+  lists: { templates?: unknown; goldenSets?: unknown; templatesError?: unknown } = {},
 ): SetupResult {
   const profileResource = stubResource(state);
+  const templatesList = stubList(lists.templates ?? TEMPLATES, lists.templatesError);
   const configureSubject = new Subject<void>();
   const configureMock = vi.fn(() => configureSubject.asObservable());
 
@@ -128,7 +140,9 @@ function setup(
       },
       {
         provide: RubricTemplatesService,
-        useValue: { templatesResource: (): object => stubList(lists.templates ?? TEMPLATES) },
+        useValue: {
+          templatesResource: (): object => templatesList,
+        },
       },
       {
         provide: InstitutionalGoldenSetsService,
@@ -139,7 +153,7 @@ function setup(
 
   const fixture = TestBed.createComponent(GoldenSetProfilePageComponent);
   fixture.detectChanges();
-  return { fixture, profileResource, configureMock, configureSubject };
+  return { fixture, profileResource, configureMock, configureSubject, templatesList };
 }
 
 function host(fixture: ComponentFixture<GoldenSetProfilePageComponent>): HTMLElement {
@@ -478,6 +492,53 @@ describe('GoldenSetProfilePageComponent', () => {
 
       expect(fixture.componentInstance.canPick()).toBe(false);
       expect(host(fixture).querySelector('form.profile-form')).toBeNull();
+    });
+
+    it('the first profile starts on the first published versions and can be saved', () => {
+      const { fixture, configureMock } = setup({ value: {} });
+      const component = fixture.componentInstance;
+
+      const firstGoldenSet = component.goldenSetOptions()[0].value;
+      expect(component.rubricChoice()).toBe(PROFILE.rubricVersionId);
+      expect(component.goldenSetChoice()).toBe(firstGoldenSet);
+      expect(component.dirty()).toBe(true);
+      const submit = host(fixture).querySelector<HTMLButtonElement>('form.profile-form button');
+      expect(submit?.disabled).toBe(false);
+
+      component.save();
+
+      expect(configureMock).toHaveBeenCalledWith({
+        goldenSetVersionId: firstGoldenSet,
+        rubricVersionId: PROFILE.rubricVersionId,
+      });
+    });
+
+    it('says which pick is missing instead of saving nothing in silence', () => {
+      const { fixture, configureMock } = setup();
+      const component = fixture.componentInstance;
+
+      component.goldenSetChoice.set('');
+      component.save();
+
+      expect(configureMock).not.toHaveBeenCalled();
+      expect(component.saveError()).toBe(
+        'Elegí una plantilla de rúbrica y un golden set publicados.',
+      );
+    });
+
+    it('a failed list shows the failure with a retry, not "nothing to pick"', () => {
+      const { fixture, templatesList } = setup(
+        { value: PROFILE },
+        { templatesError: new Error('down') },
+      );
+
+      expect(fixture.componentInstance.listsFailed()).toBe(true);
+      expect(host(fixture).querySelector('form.profile-form')).toBeNull();
+      const text = host(fixture).textContent ?? '';
+      expect(text).not.toContain('Hace falta al menos una plantilla');
+      expect(text).toContain('No se pudieron cargar las plantillas de rúbrica');
+      retryButton(fixture)?.click();
+      expect(templatesList.reloads).toBe(1);
     });
   });
 });
