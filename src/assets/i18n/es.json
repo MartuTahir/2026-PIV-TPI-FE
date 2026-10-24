@@ -8505,7 +8505,7 @@
       "screens": {
         "parameterHistory": "Historial de {{ name }}",
         "goldenSetRuns": "Corridas de calibración",
-        "goldenSetCases": "Casos del golden set",
+        "goldenSetCases": "Golden set institucional",
         "goldenSetGovernance": "Gobierno de la calibración",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
@@ -9379,6 +9379,7 @@
         "unavailable": "La calibración no está disponible ahora: falta la política de presupuesto del evaluador o el proveedor no responde.",
         "noConnection": "No hay conexión con el servidor. Revisá tu red e intentá de nuevo.",
         "loadFailed": "No se pudo cargar la información de calibración. Intentá de nuevo.",
+        "saveFailed": "No se pudo guardar el perfil. Intentá de nuevo.",
         "noRunId": "La corrida no trae identificador; no se puede ver el detalle."
       },
       "help": {
@@ -9404,6 +9405,26 @@
           "goldenSetVersion": "Versión del golden set",
           "rubricVersion": "Versión de la rúbrica",
           "configuredAt": "Configurado el"
+        },
+        "form": {
+          "title": "Elegir la rúbrica y el golden set",
+          "intro": "La próxima calibración institucional usa este par. Solo se eligen versiones publicadas.",
+          "rubric": "Plantilla de rúbrica",
+          "rubricHint": "Las cinco dimensiones institucionales con sus pesos y anclas.",
+          "goldenSet": "Golden set institucional",
+          "goldenSetHint": "Los casos con los que se compara al modelo candidato.",
+          "save": "Guardar perfil",
+          "saving": "Guardando…",
+          "savedTitle": "Perfil guardado",
+          "saved": "La próxima calibración institucional usa la rúbrica y el golden set elegidos. Las corridas anteriores vencen.",
+          "saveErrorTitle": "No se pudo guardar el perfil",
+          "nothingToPick": "Hace falta al menos una plantilla de rúbrica publicada y un golden set institucional publicado para configurar el perfil.",
+          "versionOf": "{{ name }} · versión {{ version }}",
+          "goldenSetOf": "{{ name }} · versión {{ version }} · {{ count }} casos",
+          "listsError": "No se pudieron cargar las plantillas de rúbrica o los golden sets. Reintentá.",
+          "listsLoading": "Cargando las versiones publicadas…",
+          "missing": "Elegí una plantilla de rúbrica y un golden set publicados.",
+          "retry": "Reintentar"
         }
       },
       "runs": {
@@ -9474,7 +9495,55 @@
           "cancelled": "Cancelada",
           "expired": "Vencida"
         },
-        "notPassedTitle": "Por qué no aprobó"
+        "notPassedTitle": "Por qué no aprobó",
+        "candidates": {
+          "title": "Modelo a calibrar",
+          "intro": "La corrida califica los casos del golden set con el candidato elegido. Si aprueba, ese modelo pasa a ser el evaluador de la plataforma.",
+          "active": "Evaluador en uso",
+          "target": "Candidato elegido para calibrar",
+          "none": "Ninguno",
+          "loading": "Cargando…",
+          "loadError": "No se pudieron cargar los candidatos",
+          "empty": "No hay candidatos con tarjeta. Cargá un modelo candidato en Modelos para poder calibrarlo.",
+          "columns": {
+            "model": "Modelo",
+            "credential": "Key",
+            "slot": "Tarjeta",
+            "chat": "Chat de prueba",
+            "actions": "Acciones"
+          },
+          "chatVerified": "Respondió",
+          "chatPending": "Sin probar",
+          "isTarget": "Elegido",
+          "select": "Elegir para calibrar",
+          "selected": "Candidato elegido: la próxima corrida lo calibra.",
+          "selecting": "Eligiendo {{ model }}…",
+          "selectError": "No se pudo elegir el candidato. Tiene que tener tarjeta, no estar archivado ni deshabilitado.",
+          "selectDisabled": "Ese candidato está deshabilitado: no se puede elegir para calibrar.",
+          "testChat": "Probar chat",
+          "rowActionsAria": "Acciones de {{ model }}",
+          "modelsLoadError": "No se pudo cargar el evaluador en uso ni el candidato elegido"
+        },
+        "chat": {
+          "title": "Probar {{ model }}",
+          "intro": "Mandale un mensaje corto. Si responde, queda verificado para activarse.",
+          "message": "Mensaje",
+          "placeholder": "Por ejemplo: ¿Qué es la complejidad logarítmica?",
+          "send": "Enviar",
+          "sending": "Enviando…",
+          "answer": "Respuesta",
+          "tokens": "{{ input }} tokens de entrada · {{ output }} de salida",
+          "error": "El modelo no respondió. Revisá la key y el modelo, y probá de nuevo.",
+          "close": "Cerrar"
+        },
+        "promotion": {
+          "label": "Evaluador",
+          "PROMOTED": "Quedó activo y asignado como evaluador de la plataforma",
+          "ACTIVATED": "Quedó activo y verificado, sin reasignar el evaluador de la plataforma (la reasignación está apagada)",
+          "FAILED": "No se pudo activar o asignar ({{ reason }}): el evaluador no cambió",
+          "NONE": "Aprobó sin dejar rastro de la promoción (anterior a este registro)",
+          "UNKNOWN": "Estado sin texto propio: {{ state }}"
+        }
       },
       "verdict": {
         "title": "Calibración del evaluador activo",
@@ -10098,6 +10167,78 @@
         "loadError": "No se pudo cargar esta opción.",
         "saveError": "No se pudo guardar. Intentá de nuevo.",
         "conflict": "Otra persona cambió esta opción al mismo tiempo. Mostramos el valor actual."
+      }
+    },
+    "goldenSetCases": {
+      "title": "Golden set institucional",
+      "subtitle": "Los casos con los que se calibra el evaluador de la plataforma: conversaciones de ejemplo con la nota que les pondría un docente en las cinco dimensiones institucionales. Cada curso puede copiar una versión publicada como base.",
+      "rule": "Se publica con 3 a 5 casos, todos con sus cinco notas. Una versión publicada no se edita: para cambiarla, sacá la siguiente.",
+      "noun": "golden sets",
+      "loading": "Cargando el golden set institucional…",
+      "loadError": "No pudimos cargar el golden set institucional",
+      "loadErrorBody": "Revisá tu conexión y probá de nuevo.",
+      "retry": "Reintentar",
+      "empty": "Todavía no hay un golden set institucional",
+      "emptyBody": "Creá el primero y cargale entre 3 y 5 casos: la calibración institucional lo necesita publicado.",
+      "actionsLabel": "Acciones de {{ name }}",
+      "subtitleOf": "Versión {{ version }} · {{ count }} casos",
+      "nextVersion": "Nueva versión",
+      "deleteDraft": "Borrar borrador",
+      "view": {
+        "label": "Ver el golden set como",
+        "cards": "Tarjetas",
+        "list": "Lista"
+      },
+      "create": {
+        "title": "Nuevo golden set",
+        "summary": "Empieza como borrador vacío; después le cargás los casos.",
+        "name": "Nombre del golden set",
+        "hint": "Los docentes lo ven al elegir una base para su curso.",
+        "submit": "Crear borrador",
+        "creating": "Creando…",
+        "required": "Poné un nombre para el golden set.",
+        "duplicate": "Ya hay un golden set institucional con ese nombre. Elegí otro."
+      },
+      "delete": {
+        "title": "¿Borrar el borrador «{{ name }}»?",
+        "body": "Se borran sus casos. Solo se puede borrar un borrador que ninguna calibración usó; no se puede deshacer.",
+        "confirm": "Borrar borrador",
+        "cancel": "Cancelar"
+      },
+      "errors": {
+        "generic": "No se pudo completar. Probá de nuevo en un rato.",
+        "forbidden": "Solo un administrador puede gestionar el golden set institucional.",
+        "nextConflict": "No se pudo crear la versión siguiente: esta familia ya tiene un borrador abierto o la versión cambió. Recargá y seguí desde el borrador.",
+        "deleteConflict": "No se puede borrar: ya se publicó o alguna calibración lo usó.",
+        "stale": "La versión cambió en otro lado. Recargá para ver su estado."
+      },
+      "version": {
+        "back": "Volver al golden set institucional",
+        "title": "Versión del golden set institucional",
+        "intro": "Conversaciones de ejemplo con la nota de cada dimensión institucional. La calibración institucional compara al modelo candidato contra estas notas.",
+        "loadError": "No pudimos cargar esta versión",
+        "notFound": "Esta versión ya no existe",
+        "notFoundBody": "Puede que la hayan borrado o que el enlace sea viejo. Volvé a la lista del golden set institucional.",
+        "readOnlySuperseded": "Esta versión fue reemplazada por una más nueva y queda solo para consulta.",
+        "published": "Golden set publicado. Las calibraciones institucionales que lo usaban vencieron: volvé a calibrar."
+      },
+      "publish": {
+        "title": "¿Publicar esta versión?",
+        "body": "Una versión publicada no se edita. Las calibraciones institucionales que usaban la versión anterior vencen y hay que volver a calibrar."
+      },
+      "case": {
+        "back": "Volver a la versión",
+        "title": "Caso del golden set institucional",
+        "intro": "Cargá la conversación entre el alumno y el tutor, y la nota de referencia de cada una de las cinco dimensiones institucionales.",
+        "readOnlyBody": "Esta versión ya está publicada. Para cambiar un caso, sacá la versión siguiente."
+      },
+      "help": {
+        "institutionalGoldenSet": {
+          "title": "Golden set institucional",
+          "step1": "Son entre 3 y 5 conversaciones de ejemplo con la nota que les pondría un docente en las cinco dimensiones institucionales.",
+          "step2": "La calibración institucional hace calificar esos casos al modelo candidato y compara sus notas con las tuyas; cada curso puede copiar una versión publicada como base.",
+          "step3": "Al publicar una versión nueva, las calibraciones institucionales que usaban la anterior vencen y hay que volver a calibrar."
+        }
       }
     }
   },
@@ -14395,6 +14536,7 @@
         "down": "Bajar",
         "editTitle": "Caso {{ order }}",
         "errors": {
+          "conflict": "Esta versión ya no acepta el cambio: se publicó o ya tiene el máximo de casos. Recargá para ver su estado.",
           "emptyMessage": "Escribí el mensaje o quitalo.",
           "generic": "Revisá los datos y volvé a intentar. Si sigue fallando, probá en unos minutos.",
           "messages": "Escribí al menos un mensaje de la conversación.",

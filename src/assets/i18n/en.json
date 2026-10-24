@@ -8505,7 +8505,7 @@
       "screens": {
         "parameterHistory": "History of {{ name }}",
         "goldenSetRuns": "Calibration runs",
-        "goldenSetCases": "Golden set cases",
+        "goldenSetCases": "Institutional golden set",
         "goldenSetGovernance": "Calibration governance",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
@@ -9379,6 +9379,7 @@
         "unavailable": "Calibration is unavailable right now: the evaluator budget policy is missing or the provider is not responding.",
         "noConnection": "No connection to the server. Check your network and try again.",
         "loadFailed": "Calibration information could not be loaded. Try again.",
+        "saveFailed": "The profile could not be saved. Try again.",
         "noRunId": "The run has no id, so its detail cannot be shown."
       },
       "help": {
@@ -9404,6 +9405,26 @@
           "goldenSetVersion": "Golden set version",
           "rubricVersion": "Rubric version",
           "configuredAt": "Configured at"
+        },
+        "form": {
+          "title": "Pick the rubric and the golden set",
+          "intro": "The next institutional calibration uses this pair. Only published versions can be picked.",
+          "rubric": "Rubric template",
+          "rubricHint": "The five institutional dimensions with their weights and anchors.",
+          "goldenSet": "Institutional golden set",
+          "goldenSetHint": "The cases the candidate model is compared against.",
+          "save": "Save profile",
+          "saving": "Saving…",
+          "savedTitle": "Profile saved",
+          "saved": "The next institutional calibration uses the chosen rubric and golden set. Earlier runs expire.",
+          "saveErrorTitle": "The profile could not be saved",
+          "nothingToPick": "At least one published rubric template and one published institutional golden set are needed to configure the profile.",
+          "versionOf": "{{ name }} · version {{ version }}",
+          "goldenSetOf": "{{ name }} · version {{ version }} · {{ count }} cases",
+          "listsError": "The rubric templates or the golden sets could not be loaded. Try again.",
+          "listsLoading": "Loading the published versions…",
+          "missing": "Pick a published rubric template and a published golden set.",
+          "retry": "Retry"
         }
       },
       "runs": {
@@ -9474,7 +9495,55 @@
           "cancelled": "Cancelled",
           "expired": "Expired"
         },
-        "notPassedTitle": "Why it did not pass"
+        "notPassedTitle": "Why it did not pass",
+        "candidates": {
+          "title": "Model to calibrate",
+          "intro": "The run grades the golden set cases with the chosen candidate. If it passes, that model becomes the platform evaluator.",
+          "active": "Evaluator in use",
+          "target": "Candidate chosen for calibration",
+          "none": "None",
+          "loading": "Loading…",
+          "loadError": "The candidates could not be loaded",
+          "empty": "There are no candidates with a card. Add a candidate model in Models to calibrate it.",
+          "columns": {
+            "model": "Model",
+            "credential": "Key",
+            "slot": "Card",
+            "chat": "Test chat",
+            "actions": "Actions"
+          },
+          "chatVerified": "Replied",
+          "chatPending": "Untested",
+          "isTarget": "Chosen",
+          "select": "Choose for calibration",
+          "selected": "Candidate chosen: the next run calibrates it.",
+          "selecting": "Choosing {{ model }}…",
+          "selectError": "The candidate could not be chosen. It needs a card and must be neither archived nor disabled.",
+          "selectDisabled": "That candidate is disabled: it cannot be chosen for calibration.",
+          "testChat": "Test chat",
+          "rowActionsAria": "Actions of {{ model }}",
+          "modelsLoadError": "The evaluator in use and the chosen candidate could not be loaded"
+        },
+        "chat": {
+          "title": "Test {{ model }}",
+          "intro": "Send it a short message. If it replies, it is verified for activation.",
+          "message": "Message",
+          "placeholder": "For example: What is logarithmic complexity?",
+          "send": "Send",
+          "sending": "Sending…",
+          "answer": "Reply",
+          "tokens": "{{ input }} input tokens · {{ output }} output",
+          "error": "The model did not reply. Check the key and the model, and try again.",
+          "close": "Close"
+        },
+        "promotion": {
+          "label": "Evaluator",
+          "PROMOTED": "It became active and assigned as the platform evaluator",
+          "ACTIVATED": "It became active and verified, without reassigning the platform evaluator (reassignment is turned off)",
+          "FAILED": "It could not be activated or assigned ({{ reason }}): the evaluator did not change",
+          "NONE": "It passed without a promotion trace (before this was recorded)",
+          "UNKNOWN": "State without its own text: {{ state }}"
+        }
       },
       "verdict": {
         "title": "Active evaluator calibration",
@@ -10098,6 +10167,78 @@
         "loadError": "This option could not be loaded.",
         "saveError": "It could not be saved. Try again.",
         "conflict": "Someone else changed this option at the same time. Showing the current value."
+      }
+    },
+    "goldenSetCases": {
+      "title": "Institutional golden set",
+      "subtitle": "The cases the platform evaluator is calibrated with: sample conversations with the score a teacher would give in the five institutional dimensions. Every course can copy a published version as its base.",
+      "rule": "It is published with 3 to 5 cases, each with its five scores. A published version is not edited: to change it, create the next one.",
+      "noun": "golden sets",
+      "loading": "Loading the institutional golden set…",
+      "loadError": "We could not load the institutional golden set",
+      "loadErrorBody": "Check your connection and try again.",
+      "retry": "Retry",
+      "empty": "There is no institutional golden set yet",
+      "emptyBody": "Create the first one and load 3 to 5 cases: the institutional calibration needs it published.",
+      "actionsLabel": "Actions of {{ name }}",
+      "subtitleOf": "Version {{ version }} · {{ count }} cases",
+      "nextVersion": "New version",
+      "deleteDraft": "Delete draft",
+      "view": {
+        "label": "Show the golden set as",
+        "cards": "Cards",
+        "list": "List"
+      },
+      "create": {
+        "title": "New golden set",
+        "summary": "It starts as an empty draft; you load its cases afterwards.",
+        "name": "Golden set name",
+        "hint": "Teachers see it when picking a base for their course.",
+        "submit": "Create draft",
+        "creating": "Creating…",
+        "required": "Give the golden set a name.",
+        "duplicate": "There is already an institutional golden set with that name. Pick another one."
+      },
+      "delete": {
+        "title": "Delete the draft “{{ name }}”?",
+        "body": "Its cases are deleted. Only a draft no calibration used can be deleted; this cannot be undone.",
+        "confirm": "Delete draft",
+        "cancel": "Cancel"
+      },
+      "errors": {
+        "generic": "It could not be completed. Try again in a while.",
+        "forbidden": "Only an administrator can manage the institutional golden set.",
+        "nextConflict": "The next version could not be created: this family already has an open draft or the version changed. Reload and continue from the draft.",
+        "deleteConflict": "It cannot be deleted: it was published or a calibration used it.",
+        "stale": "The version changed elsewhere. Reload to see its state."
+      },
+      "version": {
+        "back": "Back to the institutional golden set",
+        "title": "Institutional golden set version",
+        "intro": "Sample conversations with the score of each institutional dimension. The institutional calibration compares the candidate model against these scores.",
+        "loadError": "We could not load this version",
+        "notFound": "This version no longer exists",
+        "notFoundBody": "It may have been deleted, or the link is old. Go back to the institutional golden set list.",
+        "readOnlySuperseded": "This version was superseded by a newer one and is kept for reference only.",
+        "published": "Golden set published. The institutional calibrations that used it expired: calibrate again."
+      },
+      "publish": {
+        "title": "Publish this version?",
+        "body": "A published version is not edited. The institutional calibrations that used the previous version expire and must be run again."
+      },
+      "case": {
+        "back": "Back to the version",
+        "title": "Institutional golden set case",
+        "intro": "Load the conversation between the student and the tutor, and the reference score of each of the five institutional dimensions.",
+        "readOnlyBody": "This version is already published. To change a case, create the next version."
+      },
+      "help": {
+        "institutionalGoldenSet": {
+          "title": "Institutional golden set",
+          "step1": "They are 3 to 5 sample conversations with the score a teacher would give in the five institutional dimensions.",
+          "step2": "The institutional calibration has the candidate model score those cases and compares its scores with yours; every course can copy a published version as its base.",
+          "step3": "When a new version is published, the institutional calibrations that used the previous one expire and must be run again."
+        }
       }
     }
   },
@@ -14395,6 +14536,7 @@
         "down": "Down",
         "editTitle": "Case {{ order }}",
         "errors": {
+          "conflict": "This version no longer takes the change: it was published or already has the maximum number of cases. Reload to see its state.",
           "emptyMessage": "Write the message or remove it.",
           "generic": "Check the data and try again. If it keeps failing, try again in a few minutes.",
           "messages": "Write at least one message of the conversation.",
