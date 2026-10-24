@@ -79,6 +79,7 @@ export function gradebookColumns(roadmap: GradebookRoadmapDto | null): Gradebook
 export function gradedColumns(
   columns: GradebookColumn[],
   matrix: CourseGradeMatrix | null,
+  untitled = '',
 ): GradebookColumn[] {
   if (!matrix) {
     return [];
@@ -91,7 +92,7 @@ export function gradedColumns(
       const contentType = challenge?.contentType ?? column.contentType ?? null;
       return {
         ...column,
-        title: nonBlank(challenge?.title) ?? column.title,
+        title: nonBlank(challenge?.title) ?? nonBlank(column.title) ?? untitled,
         approvalThreshold: challenge?.approvalThreshold ?? null,
         ...(contentType ? { contentType } : {}),
       };
