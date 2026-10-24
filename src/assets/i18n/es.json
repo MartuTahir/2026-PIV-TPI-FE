@@ -2186,6 +2186,7 @@
         "previous": "Anterior",
         "next": "Siguiente evento",
         "addMark": "Agregar marca",
+        "close": "Cerrar el panel de evidencia",
         "unavailable": "Este registro no guarda contenido para mostrar. Su tipo, su hora y su origen alcanzan para ubicarlo en la secuencia.",
         "openHint": "El contenido de este evento se carga solo cuando lo pedís."
       },

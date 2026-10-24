@@ -362,6 +362,68 @@ describe('EvidenceTimelineComponent', () => {
     expect(marks).toEqual([fact]);
   });
 
+  it('closes the inspector from its own button and with Escape, gaps included', () => {
+    const fact = item({
+      eventId: 'evt-a',
+      serverTs: '2026-01-01T00:05:00Z',
+      payloadAvailable: true,
+    });
+    render([fact, item({ eventId: 'evt-b', serverTs: '2026-01-01T00:20:00Z' })]);
+    fixture.componentRef.setInput('gaps', [gap()]);
+    let closed = 0;
+    component.detailClosed.subscribe(() => (closed += 1));
+    const root = fixture.nativeElement as HTMLElement;
+    const close = (): HTMLButtonElement | null =>
+      root.querySelector<HTMLButtonElement>(
+        '.timeline__detail-actions button[aria-label="Cerrar el panel de evidencia"]',
+      );
+
+    component.selectRow(0, fact);
+    fixture.componentRef.setInput('selectedItem', fact);
+    fixture.detectChanges();
+    expect(close()?.textContent).toContain('Cerrar');
+    close()!.click();
+    // The container answers the close by dropping the open fact.
+    fixture.componentRef.setInput('selectedItem', null);
+    fixture.detectChanges();
+    expect(closed).toBe(1);
+    expect(component.inspectedItem()).toBeNull();
+    expect(text()).toContain('Elegí un momento del recorrido');
+
+    component.selectRow(1);
+    fixture.detectChanges();
+    expect(component.inspectedGap()).toEqual(gap());
+    root
+      .querySelector('.timeline__detail-pane')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(component.inspectedGap()).toBeNull();
+    expect(close()).toBeNull();
+  });
+
+  it('keeps the signal chip on the qualifier line, so a flagged row needs no third line', async () => {
+    render([
+      item({ flagCodes: ['CLOCK_SKEW'], preview: { ...preview, subject: 'src/Main.java' } }),
+      item({ eventId: 'evt-2', serverTs: '2026-01-01T00:01:00Z', flagCodes: ['A', 'B'] }),
+    ]);
+    await renderRows(2);
+
+    const summaries = (fixture.nativeElement as HTMLElement).querySelectorAll('.timeline__summary');
+    expect(summaries[0].children.length).toBe(2);
+    expect(summaries[0].querySelector('.timeline__qualifier-text')?.textContent).toContain(
+      'Cambio de archivo capturado',
+    );
+    expect(
+      summaries[0].querySelector('.timeline__qualifier .timeline__flag')?.textContent,
+    ).toContain('1 señal');
+    // A flagged record without a preview still gets the line, holding only the chip.
+    expect(summaries[1].children.length).toBe(2);
+    expect(summaries[1].querySelector('.timeline__qualifier-text')).toBeNull();
+    expect(
+      summaries[1].querySelector('.timeline__qualifier .timeline__flag')?.textContent,
+    ).toContain('2 señales');
+  });
+
   it('groups nearby chronology markers without dropping events from the list', () => {
     render([
       item({ eventId: 'first', serverTs: '2026-01-01T00:00:00Z' }),
@@ -556,6 +618,12 @@ describe('EvidenceTimelineComponent', () => {
   it('labels a row accessibly with its event name and confidence', () => {
     expect(component.rowLabel({ kind: 'item', item: item() })).toBe(
       'Cambio de archivo capturado · Comprobado por el servidor',
+    );
+  });
+
+  it('names the signals of a flagged row, not only its dashed frame', () => {
+    expect(component.rowLabel({ kind: 'item', item: item({ flagCodes: ['CLOCK_SKEW'] }) })).toBe(
+      'Cambio de archivo capturado · Comprobado por el servidor · 1 señal',
     );
   });
 

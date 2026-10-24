@@ -2186,6 +2186,7 @@
         "previous": "Previous",
         "next": "Next event",
         "addMark": "Add a mark",
+        "close": "Close the evidence panel",
         "unavailable": "This record keeps no content to show. Its type, time and source are enough to place it in the sequence.",
         "openHint": "The content of this event loads only when you ask for it."
       },

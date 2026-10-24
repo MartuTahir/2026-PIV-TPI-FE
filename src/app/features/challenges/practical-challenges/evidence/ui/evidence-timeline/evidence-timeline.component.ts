@@ -121,7 +121,7 @@ const CONFIDENCE_TRANSLATION_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
   CLIENT_REPORTED: 'clientReported',
 };
 
-/** Row height at the regular layout: the subject, one qualifier line and an optional signal. */
+/** Row height at the regular layout: the subject and a qualifier line that carries the signal. */
 const ROW_HEIGHT_PX = 76;
 
 /** Taller rows on very narrow lists, where the time and the tile leave less room. */
@@ -417,7 +417,9 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                   </span>
                   <span class="timeline__summary">
                     <span class="timeline__subject">{{ gapTitle(row.gap) }}</span>
-                    <span class="timeline__qualifier">{{ gapWindow(row.gap) }}</span>
+                    <span class="timeline__qualifier">
+                      <span class="timeline__qualifier-text">{{ gapWindow(row.gap) }}</span>
+                    </span>
                   </span>
                   @if (row.gap.fromAt) {
                     <time class="timeline__time" [attr.datetime]="row.gap.fromAt">
@@ -434,19 +436,27 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                   </span>
                   <span class="timeline__summary">
                     <span class="timeline__subject">{{ rowSubject(row.item) }}</span>
-                    @if (row.item.preview?.subject || rowQualifier(row.item)) {
+                    @if (
+                      row.item.preview?.subject ||
+                      rowQualifier(row.item) ||
+                      row.item.flagCodes.length > 0
+                    ) {
                       <span class="timeline__qualifier">
-                        @if (row.item.preview?.subject) {
-                          <span class="timeline__kind">{{ eventName(row.item.type) }}</span>
+                        @if (row.item.preview?.subject || rowQualifier(row.item)) {
+                          <span class="timeline__qualifier-text">
+                            @if (row.item.preview?.subject) {
+                              <span class="timeline__kind">{{ eventName(row.item.type) }}</span>
+                            }
+                            @if (rowQualifier(row.item); as qualifier) {
+                              <span>{{ qualifier }}</span>
+                            }
+                          </span>
                         }
-                        @if (rowQualifier(row.item); as qualifier) {
-                          <span>{{ qualifier }}</span>
+                        @if (row.item.flagCodes.length > 0) {
+                          <span class="timeline__flag">
+                            {{ flagCountLabel(row.item.flagCodes.length) }}
+                          </span>
                         }
-                      </span>
-                    }
-                    @if (row.item.flagCodes.length > 0) {
-                      <span class="timeline__flag">
-                        {{ flagCountLabel(row.item.flagCodes.length) }}
                       </span>
                     }
                   </span>
@@ -500,7 +510,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
             role="region"
             [attr.aria-label]="'evidencePanel.timeline.inspector.label' | t"
             tabindex="-1"
-            (keydown.escape)="closeDetail()"
+            (keydown.escape)="closeInspector()"
           >
             @if (inspectedItem(); as item) {
               <header class="timeline__detail-head">
@@ -539,6 +549,14 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                       {{ 'evidencePanel.timeline.inspector.addMark' | t }}
                     </generic-button>
                   }
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [ariaLabel]="'evidencePanel.timeline.inspector.close' | t"
+                    (click)="closeInspector()"
+                  >
+                    {{ 'common.actions.close' | t }}
+                  </generic-button>
                 </div>
               </header>
               <div class="timeline__detail-body">
@@ -574,6 +592,16 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                     {{ 'evidencePanel.timeline.gap.kind' | t }} · {{ gapWindow(gap) }}
                   </p>
                   <h4 id="evidence-inline-detail-title">{{ gapTitle(gap) }}</h4>
+                </div>
+                <div class="timeline__detail-actions">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [ariaLabel]="'evidencePanel.timeline.inspector.close' | t"
+                    (click)="closeInspector()"
+                  >
+                    {{ 'common.actions.close' | t }}
+                  </generic-button>
                 </div>
               </header>
               <div class="timeline__detail-body">
@@ -1006,7 +1034,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       min-width: 0;
     }
     .timeline__subject,
-    .timeline__qualifier {
+    .timeline__qualifier-text {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -1017,9 +1045,18 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       font-weight: 600;
       color: var(--tpi-text);
     }
+    /* The signal chip shares the qualifier line, so a flagged row needs no third line: the text
+       gives way with an ellipsis and the chip keeps its whole label. */
     .timeline__qualifier {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
       font-size: var(--fs-small);
       color: var(--tpi-text-secondary);
+    }
+    .timeline__qualifier-text {
+      min-width: 0;
     }
     .timeline__kind::after {
       content: ' · ';
@@ -1028,7 +1065,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       content: none;
     }
     .timeline__flag {
-      justify-self: start;
+      flex: none;
       padding: 0 var(--space-2);
       border: 1px dashed var(--tpi-warning);
       border-radius: var(--radius-pill);
@@ -1522,6 +1559,12 @@ export class EvidenceTimelineComponent {
     );
     if (index >= 0) this.selectedTimelineRow.set(index);
     this.detailRequested.emit(item);
+  }
+
+  /** Empties the inspector: no row stays picked and any open detail closes. */
+  closeInspector(): void {
+    this.selectedTimelineRow.set(null);
+    this.closeDetail();
   }
 
   closeDetail(): void {
@@ -2019,7 +2062,9 @@ export class EvidenceTimelineComponent {
     const name = subject
       ? `${subject} · ${this.eventName(row.item.type)}`
       : this.eventName(row.item.type);
-    return `${name} · ${this.confidenceName(row.item.confidence)}`;
+    const label = `${name} · ${this.confidenceName(row.item.confidence)}`;
+    const flags = row.item.flagCodes.length;
+    return flags > 0 ? `${label} · ${this.flagCountLabel(flags)}` : label;
   }
 
   /**
