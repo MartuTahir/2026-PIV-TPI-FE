@@ -6213,6 +6213,10 @@
     }
   },
   "chat": {
+    "desk": {
+      "adminsLoadErrorTitle": "No pudimos cargar Administración",
+      "adminsLoadErrorBody": "No se pudo consultar el directorio. Reintentá para volver a buscar administradores."
+    },
     "notes": {
       "title": "Notas",
       "people": "Notas de personas",

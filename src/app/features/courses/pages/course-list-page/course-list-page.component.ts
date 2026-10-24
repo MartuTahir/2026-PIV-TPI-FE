@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
+import { finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
@@ -898,7 +898,7 @@ export class CourseListPageComponent {
     const bases$ = institution$.pipe(
       switchMap(institution => this.service.getCourseBasesByInstitution(institution.id)),
     );
-    const profs$ = this.service.getProfessors().pipe(catchError(() => of([])));
+    const profs$ = this.service.getProfessors();
 
     forkJoin({ bases: bases$, professors: profs$ })
       .pipe(finalize(() => this.isLoadingCohortData.set(false)))

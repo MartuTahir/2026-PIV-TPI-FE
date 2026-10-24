@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 
-import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
+import { finalize, forkJoin, switchMap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -855,19 +855,25 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     if (!current) return;
     this.cloneError.set('');
 
-    const bases$ = this.service.getInstitutionByName(DEFAULT_INSTITUTION_NAME).pipe(
-      switchMap((institution: { id: string }) =>
-        this.service.getCourseBasesByInstitution(institution.id),
-      ),
-      catchError(() => of([] as CourseBaseResponse[])),
-    );
+    const bases$ = this.service
+      .getInstitutionByName(DEFAULT_INSTITUTION_NAME)
+      .pipe(
+        switchMap((institution: { id: string }) =>
+          this.service.getCourseBasesByInstitution(institution.id),
+        ),
+      );
 
-    const profs$ = this.service.getProfessors().pipe(catchError(() => of([] as ProfessorOption[])));
+    const profs$ = this.service.getProfessors();
 
-    forkJoin({ bases: bases$, profs: profs$ }).subscribe(({ bases, profs }) => {
-      this.availableCourseBases.set(bases);
-      this.availableProfessors.set(profs);
-      this.isCloneModalOpen.set(true);
+    forkJoin({ bases: bases$, profs: profs$ }).subscribe({
+      next: ({ bases, profs }) => {
+        this.availableCourseBases.set(bases);
+        this.availableProfessors.set(profs);
+        this.isCloneModalOpen.set(true);
+      },
+      error: (error: unknown) => {
+        this.cloneError.set(configurationErrorMessage(error, this.i18n));
+      },
     });
   }
 
