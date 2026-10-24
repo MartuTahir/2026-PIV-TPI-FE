@@ -33,7 +33,12 @@ interface Page<T> {
  * global case converter would rename those keys, so the body goes in snake_case by hand and the
  * response is camelCased here.
  */
-const KEEP_KEYS = { context: skipCaseConversion() };
+const keepKeysOptions = (): { context: HttpContext } => ({
+  context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
+});
+
+/** The provider panel presents these read failures in its own safe states. */
+const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
 /**
  * llm-service providers API, through the Gateway (`/api/llm/...`). The same calls serve the
@@ -69,7 +74,9 @@ export class LlmProvidersService {
     return this.http.resource<readonly ProviderProtocol[]>(
       () => {
         const current = scope();
-        return current ? `${LlmProvidersService.basePath(current)}/providers` : undefined;
+        return current
+          ? { url: `${LlmProvidersService.basePath(current)}/providers`, context: quiet() }
+          : undefined;
       },
       { defaultValue: [], parse: (raw: unknown) => (raw as Page<ProviderProtocol>).items ?? [] },
     ) as HttpResourceRef<readonly ProviderProtocol[]>;
@@ -84,7 +91,10 @@ export class LlmProvidersService {
       () => {
         const current = scope();
         return current
-          ? `${LlmProvidersService.basePath(current)}/provider-credentials`
+          ? {
+              url: `${LlmProvidersService.basePath(current)}/provider-credentials`,
+              context: quiet(),
+            }
           : undefined;
       },
       {
@@ -105,7 +115,9 @@ export class LlmProvidersService {
   ): HttpResourceRef<SecretStoreStatus | undefined> {
     return this.http.resource<SecretStoreStatus>(() => {
       const current = scope();
-      return current ? `${LlmProvidersService.basePath(current)}/secret-store/status` : undefined;
+      return current
+        ? { url: `${LlmProvidersService.basePath(current)}/secret-store/status`, context: quiet() }
+        : undefined;
     });
   }
 
@@ -125,7 +137,7 @@ export class LlmProvidersService {
           configuration: provider.configuration,
           secrets: provider.secrets,
         },
-        KEEP_KEYS,
+        keepKeysOptions(),
       )
       .pipe(map(camel<ConnectionTest>));
   }
@@ -147,7 +159,7 @@ export class LlmProvidersService {
           configuration: provider.configuration,
           secrets: provider.secrets,
         },
-        KEEP_KEYS,
+        keepKeysOptions(),
       )
       .pipe(map(camel<ProviderCard>));
   }
@@ -157,7 +169,7 @@ export class LlmProvidersService {
    *
    * @param scope platform or course
    * @param id provider
-   * @param options `quiet`: a failure is not toasted (a background discovery, not a click)
+   * @param options `quiet`: the caller handles failures locally, so suppress the global toast
    * @returns latency and models
    */
   testExisting(
@@ -192,7 +204,7 @@ export class LlmProvidersService {
       .patch<unknown>(
         `${LlmProvidersService.basePath(scope)}/provider-credentials/${encodeURIComponent(id)}`,
         { display_name: changes.displayName, configuration: changes.configuration },
-        KEEP_KEYS,
+        keepKeysOptions(),
       )
       .pipe(map(camel<ProviderCard>));
   }
@@ -214,7 +226,7 @@ export class LlmProvidersService {
       .put<unknown>(
         `${LlmProvidersService.basePath(scope)}/provider-credentials/${encodeURIComponent(id)}/secret`,
         { secrets },
-        KEEP_KEYS,
+        keepKeysOptions(),
       )
       .pipe(map(camel<ProviderCard>));
   }
@@ -229,6 +241,7 @@ export class LlmProvidersService {
   remove(scope: LlmScope, id: string): Observable<void> {
     return this.http.delete<void>(
       `${LlmProvidersService.basePath(scope)}/provider-credentials/${encodeURIComponent(id)}`,
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
@@ -250,6 +263,7 @@ export class LlmProvidersService {
     return this.http.post<ProviderModel>(
       `${LlmProvidersService.basePath(scope)}/provider-credentials/${encodeURIComponent(id)}/models`,
       { modelId, kind },
+      { context: quiet() },
     );
   }
 

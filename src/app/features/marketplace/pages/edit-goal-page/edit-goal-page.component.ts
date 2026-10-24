@@ -362,7 +362,7 @@ export class EditGoalPageComponent implements LeaveConfirmable {
       this.errorDetail.set(
         marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error')),
       );
-      this.fieldErrors.set(mapGoalApiError(err).fieldErrors);
+      this.fieldErrors.set(mapGoalApiError(err, this.i18n).fieldErrors);
     }
   }
 }

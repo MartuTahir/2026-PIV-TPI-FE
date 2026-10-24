@@ -317,7 +317,7 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
               this.i18n.t('marketplace.goals.manage.toasts.createError'),
             ),
           );
-          this.fieldErrors.set(mapGoalApiError(err).fieldErrors);
+          this.fieldErrors.set(mapGoalApiError(err, this.i18n).fieldErrors);
         }
       },
     });

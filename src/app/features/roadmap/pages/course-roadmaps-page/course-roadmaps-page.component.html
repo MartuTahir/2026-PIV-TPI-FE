@@ -29,7 +29,7 @@
         </generic-button>
       </generic-callout>
     } @else {
-      <generic-skeleton class="settings-skeleton" variant="text" [lines]="1" aria-hidden="true" />
+      <generic-spinner size="sm" [label]="'common.states.loading' | t" />
     }
   </div>
 
@@ -124,14 +124,13 @@
         [title]="'courseRoadmaps.loadError.title' | t"
         [description]="listErrorKey() | t"
       >
-        <generic-button action variant="secondary" (click)="list.reload()">
+        <generic-button action variant="ghost" size="sm" (click)="list.reload()">
           {{ 'courseRoadmaps.retry' | t }}
         </generic-button>
       </generic-empty-state>
     } @else {
-      <p class="visually-hidden" role="status">{{ 'courseRoadmaps.loading' | t }}</p>
-      <div class="list-skeleton" aria-hidden="true">
-        <generic-skeleton variant="text" [lines]="3" />
+      <div class="list-loading" aria-busy="true">
+        <generic-spinner size="lg" [label]="'courseRoadmaps.loading' | t" />
       </div>
     }
   </div>
@@ -200,8 +199,9 @@
               </generic-button>
             </generic-callout>
           } @else {
-            <p class="visually-hidden" role="status">{{ 'courseRoadmaps.audience.loading' | t }}</p>
-            <div aria-hidden="true"><generic-skeleton variant="text" [lines]="2" /></div>
+            <div aria-busy="true">
+              <generic-spinner size="sm" [label]="'courseRoadmaps.audience.loading' | t" />
+            </div>
           }
           @if (editGroupsError()) {
             <p id="groups-error" class="groups-error" role="alert">{{ editGroupsError() }}</p>
@@ -265,10 +265,9 @@
       <p class="clone-body">{{ 'courseRoadmaps.clone.lead' | t }}</p>
       @switch (cloneCoursesState()) {
         @case ('loading') {
-          <p class="visually-hidden" role="status">
-            {{ 'courseRoadmaps.clone.loadingCourses' | t }}
-          </p>
-          <div aria-hidden="true"><generic-skeleton variant="text" [lines]="2" /></div>
+          <div aria-busy="true">
+            <generic-spinner size="sm" [label]="'courseRoadmaps.clone.loadingCourses' | t" />
+          </div>
         }
         @case ('error') {
           <generic-callout tone="danger" [title]="'courseRoadmaps.clone.coursesError' | t">

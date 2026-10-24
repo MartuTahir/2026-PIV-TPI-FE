@@ -132,6 +132,7 @@ describe('ThreadPageComponent', () => {
     'community.votes.upvote': 'Votar a favor',
     'community.votes.downvote': 'Votar en contra',
     'community.votes.score': 'Puntuación: {{ score }}',
+    'community.votes.ownContent': 'No podés votar tu propio contenido',
     'community.votes.errors.selfVote': 'No podés votar tu propio contenido.',
     'community.votes.errors.conflict': 'Esta publicación se encuentra cerrada.',
     'community.votes.errors.forbidden': 'No tenés permiso para votar en esta cohorte.',
@@ -468,6 +469,45 @@ describe('ThreadPageComponent', () => {
     expect(
       host.querySelectorAll('app-community-author generic-avatar[aria-hidden="true"]'),
     ).toHaveLength(2);
+  });
+
+  it('renders the question body as Markdown and shows raw HTML as text', async () => {
+    communityService.getPostThread.mockReturnValue(
+      of({
+        ...mockPost,
+        contentMarkdown: '# Título\n\nUna **idea** clave\n\n<script>alert(1)</script>',
+      }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const body = (fixture.nativeElement as HTMLElement).querySelector('.markdown-content')!;
+    expect(body.querySelector('h2')?.textContent).toBe('Título');
+    expect(body.querySelector('strong')?.textContent).toBe('idea');
+    expect(body.querySelector('script')).toBeNull();
+    expect(body.textContent).toContain('<script>alert(1)</script>');
+    expect(body.textContent).not.toContain('**');
+  });
+
+  it('disables voting on own content without a request, and keeps it on content of others', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const pills = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('app-vote-buttons'),
+    );
+    const [postPill, answerPill] = pills.map(pill => ({
+      disabled: Array.from(pill.querySelectorAll('button')).map(b => b.disabled),
+      title: pill.querySelector('.community-vote-pill')?.getAttribute('title') ?? null,
+    }));
+
+    expect(postPill.disabled).toEqual([true, true]);
+    expect(postPill.title).toBe('No podés votar tu propio contenido');
+    expect(answerPill.disabled).toEqual([false, false]);
+    expect(answerPill.title).toBeNull();
+    expect(communityService.votePost).not.toHaveBeenCalled();
   });
 
   it('shows the upload zone to the author and hides it from another viewer', async () => {

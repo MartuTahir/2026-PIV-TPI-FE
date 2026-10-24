@@ -73,16 +73,27 @@ export const ROADMAP_NAME_MAX_LENGTH = 120;
  */
 const KNOWN_ERRORS: Readonly<Record<string, string>> = {
   'roadmap.multiple-not-allowed': 'multipleNotAllowed',
+  ROADMAP_MULTIPLE_NOT_ALLOWED: 'multipleNotAllowed',
   'roadmap.name-taken': 'nameTaken',
+  ROADMAP_NAME_TAKEN: 'nameTaken',
   'roadmap.name-required': 'nameRequired',
+  ROADMAP_NAME_REQUIRED: 'nameRequired',
   'roadmap.primary-archive': 'primaryArchive',
+  ROADMAP_PRIMARY_ARCHIVE: 'primaryArchive',
   'roadmap.primary-unset': 'primaryUnset',
+  ROADMAP_PRIMARY_UNSET: 'primaryUnset',
   'course.archived': 'courseArchived',
+  ROADMAP_COURSE_ARCHIVED: 'courseArchived',
   'course.not-owner': 'notOwner',
+  ROADMAP_COURSE_NOT_OWNER: 'notOwner',
   'roadmap.not-found-by-id': 'notFound',
+  ROADMAP_NOT_FOUND_BY_ID: 'notFound',
   'roadmap.conflict': 'conflict',
+  ROADMAP_CONFLICT: 'conflict',
   'roadmap.groups-required': 'groupsRequired',
+  ROADMAP_GROUPS_REQUIRED: 'groupsRequired',
   'roadmap.group-unknown': 'groupUnknown',
+  ROADMAP_GROUP_UNKNOWN: 'groupUnknown',
 };
 
 /** i18n key (under `courseRoadmaps.errors`) of the message for a backend error code. */
@@ -96,8 +107,11 @@ export function roadmapErrorKey(code: string): string {
  */
 const CLONE_ERRORS: Readonly<Record<string, string>> = {
   'roadmap.multiple-not-allowed': 'multipleNotAllowed',
+  ROADMAP_MULTIPLE_NOT_ALLOWED: 'multipleNotAllowed',
   'course.archived': 'courseArchived',
+  ROADMAP_COURSE_ARCHIVED: 'courseArchived',
   'course.not-owner': 'notOwner',
+  ROADMAP_COURSE_NOT_OWNER: 'notOwner',
 };
 
 /** i18n key of the message for a backend error code of the clone dialog. */
@@ -108,5 +122,10 @@ export function cloneErrorKey(code: string): string {
 
 /** Whether the error code says the field the teacher typed is wrong, so it shows at the field. */
 export function isNameError(code: string): boolean {
-  return code === 'roadmap.name-taken' || code === 'roadmap.name-required';
+  return [
+    'roadmap.name-taken',
+    'roadmap.name-required',
+    'ROADMAP_NAME_TAKEN',
+    'ROADMAP_NAME_REQUIRED',
+  ].includes(code);
 }

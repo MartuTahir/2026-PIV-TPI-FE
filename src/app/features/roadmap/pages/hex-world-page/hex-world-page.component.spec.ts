@@ -19,7 +19,12 @@ import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.comp
 import { ToastService } from '../../../../core/services/toast.service';
 import { AvatarModularService } from '../../engine/avatar-modular.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
-import type { NodeDetail, NodeMaterial, Roadmap } from '../../data-access/roadmap/roadmap.models';
+import type {
+  NodeDetail,
+  NodeMaterial,
+  Roadmap,
+  Section,
+} from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
 import { NodeFeedbackService } from '../../data-access/challenge-attempt/node-feedback.service';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
@@ -64,6 +69,9 @@ function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
     finishReading: vi.fn(),
     destroy: vi.fn(),
     dispose: vi.fn(),
+    celebrateUnlockNode: vi.fn().mockReturnValue(false),
+    cancelUnlockCelebration: vi.fn(),
+    unlockBannerAnchor: vi.fn().mockReturnValue(null),
   };
 }
 
@@ -165,6 +173,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -217,14 +228,13 @@ describe('PlayComponent', () => {
     expect(init).toHaveBeenCalled();
   });
 
-  it('shows a skeleton, announced as a status, while the world loads', async () => {
+  it('shows a spinner, announced as a status, while the world loads', async () => {
     const { fixture } = await mountStudentWorld(() => new Promise<void>(() => undefined));
     const el = fixture.nativeElement as HTMLElement;
 
-    const status = el.querySelector('.hex-overlay [role="status"][aria-busy="true"]');
-    expect(status?.querySelector('generic-skeleton')).not.toBeNull();
-    expect(status?.textContent?.trim()).toBe('Cargando…');
-    expect(el.querySelector('generic-spinner')).toBeNull();
+    const status = el.querySelector('.hex-overlay [aria-busy="true"]');
+    expect(status?.querySelector('generic-spinner')).not.toBeNull();
+    expect(status?.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe('Cargando…');
   });
 
   it('never shows the loader error to the user and offers to retry', async () => {
@@ -246,6 +256,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
     const opening = signal(false);
 
@@ -422,6 +435,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -475,6 +491,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -531,6 +550,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -595,6 +617,9 @@ describe('PlayComponent', () => {
       startReading: vi.fn(),
       finishReading: vi.fn(),
       startCelebration: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
     const look = { ...DEFAULT_MENTOR_LOOK, hair: 'bald' as const };
     const mentors = { mentorOf: vi.fn().mockResolvedValue({ name: 'Marta', look }) };
@@ -672,6 +697,9 @@ describe('PlayComponent', () => {
       startReading: vi.fn(),
       finishReading: vi.fn(),
       startCelebration: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -760,6 +788,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -815,6 +846,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
     let courseId = '';
     let sectionId = '';
@@ -878,6 +912,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -933,6 +970,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -993,6 +1033,9 @@ describe('PlayComponent', () => {
       dispose: vi.fn(),
       toggleView: vi.fn().mockReturnValue('first'),
       setView: vi.fn().mockImplementation((v: unknown) => v),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -1629,6 +1672,73 @@ describe('PlayComponent', () => {
       expect(page.textContent).toContain('Esta unidad todavía está bloqueada');
       expect(page.textContent).toContain('Fundamentos');
       expect(panelOf(fixture)).toBeNull();
+    });
+
+    /** u1 with zone-a (holding zone-a1) and zone-b, which waits for zone-a. */
+    function seedZones(): void {
+      const seed = roadmapSeed();
+      const zone = (id: string, name: string, parent: string, order: number): Section => ({
+        id,
+        name,
+        xpThreshold: 0,
+        order,
+        parentSectionId: parent,
+        activities: [
+          {
+            id: `${id}-challenge`,
+            name: `Desafío de ${name}`,
+            type: 'theoretical-challenge',
+            isMandatory: true,
+            allowedRetries: 1,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      });
+      seed.sections[0].subsections = [
+        {
+          ...zone('zone-a', 'Bosque', 'u1', 1),
+          subsections: [zone('zone-a1', 'Claro', 'zone-a', 1)],
+        },
+        { ...zone('zone-b', 'Cueva', 'u1', 2), prerequisiteSectionIds: ['zone-a'] },
+      ];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+    }
+
+    function zoneNav(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
+      return html(fixture).querySelector('nav[aria-label="Zonas de esta isla"]');
+    }
+
+    it('links each zone of the island, without walking up to its portal (HU-58)', async () => {
+      seedZones();
+      const fixture = await openSection('u1');
+
+      const nav = zoneNav(fixture);
+      const links = [...(nav?.querySelectorAll('a') ?? [])];
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        `/roadmap/play/${COURSE_SEED_ID}/zone-a`,
+      ]);
+      // A locked zone says so and why, with no way in
+      expect(nav?.textContent).toContain('Cueva (cerrada)');
+      expect(nav?.querySelector('button')?.disabled).toBe(true);
+    });
+
+    it('links a zone back to the section that holds it and to its own zones (HU-58)', async () => {
+      seedZones();
+      const fixture = await openSection('zone-a');
+
+      const links = [...(zoneNav(fixture)?.querySelectorAll('a') ?? [])];
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        `/roadmap/play/${COURSE_SEED_ID}/u1`,
+        `/roadmap/play/${COURSE_SEED_ID}/zone-a1`,
+      ]);
+      expect(links[0].textContent).toContain(`Volver a ${roadmapSeed().sections[0].name}`);
+    });
+
+    it('has no zone links on an island without zones nor a section above it', async () => {
+      const fixture = await openSection('u1');
+
+      expect(zoneNav(fixture)).toBeNull();
     });
 
     it('takes the character to the node in the link (a content goes to its chest)', async () => {

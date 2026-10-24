@@ -120,19 +120,50 @@ describe('unit content (HU-05, T-05.4)', () => {
 });
 
 describe('isUnitLocked (every node of the unit, not only content)', () => {
-  const entry = (id: string, status: NodeStatus): UnitNodeEntry => ({
+  const entry = (
+    id: string,
+    status: NodeStatus,
+    extra: Partial<UnitNodeEntry> = {},
+  ): UnitNodeEntry => ({
     id,
     type: 'practical-challenge',
     status,
     isMandatory: true,
+    ...extra,
   });
 
   it('is not locked while a single node can be entered', () => {
     expect(isUnitLocked([entry('a', 'locked'), entry('b', 'enabled')])).toBe(false);
   });
 
+  it('is not locked while a single node is already completed', () => {
+    expect(isUnitLocked([entry('a', 'locked'), entry('b', 'completed')])).toBe(false);
+  });
+
   it('is locked when every node is locked', () => {
     expect(isUnitLocked([entry('a', 'locked'), entry('b', 'locked')])).toBe(true);
+  });
+
+  it('is not locked when the only lock is the lack of lives: the student can still go in', () => {
+    expect(isUnitLocked([entry('a', 'locked', { blockReason: 'no_lives' })])).toBe(false);
+  });
+
+  it('is not locked when the nodes only wait for the mandatory reading of the unit', () => {
+    expect(
+      isUnitLocked([
+        entry('a', 'locked', { blockReason: 'content_not_read' }),
+        entry('b', 'locked', { blockReason: 'content_not_read' }),
+      ]),
+    ).toBe(false);
+  });
+
+  it('is locked when every node waits for a prerequisite of another unit', () => {
+    expect(
+      isUnitLocked([
+        entry('a', 'locked', { blockReason: 'prerequisite_pending' }),
+        entry('b', 'locked', { blockReason: 'unit_prerequisite_pending' }),
+      ]),
+    ).toBe(true);
   });
 
   it('also locks a unit with no content nodes, which the old check missed', () => {
@@ -243,6 +274,62 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     const entries = unitNodeEntriesOf(section, progress([]), []);
 
     expect(entries.map(e => e.id)).toEqual(['c-1', 'q-1', 'p-1']);
+  });
+
+  it('lists an optional node with the rest, never dropping it for not being mandatory', () => {
+    const optional: Section = {
+      ...section,
+      activities: [
+        act('c-1', 'theory'),
+        { ...act('c-2', 'theory'), isMandatory: false },
+        { ...act('q-1', 'theoretical-challenge'), isMandatory: false },
+      ],
+    };
+
+    const entries = unitNodeEntriesOf(optional, progress([]), []);
+
+    expect(entries.map(e => e.id)).toEqual(['c-1', 'c-2', 'q-1']);
+    expect(entries.filter(e => e.isMandatory === false)).toHaveLength(2);
+  });
+
+  it('leaves the unit boundaries out of the list and out of "everything locked" (HU-64)', () => {
+    const boundary = (id: string, kind: 'start' | 'end'): Activity => ({
+      id,
+      name: `Boundary ${id}`,
+      boundary: kind,
+      isMandatory: true,
+      allowedRetries: 0,
+      positionX: 0,
+      positionY: 0,
+    });
+    const withBoundaries: Section = {
+      ...section,
+      activities: [boundary('start-1', 'start'), ...section.activities, boundary('end-1', 'end')],
+    };
+    const rows = progress([
+      // The backend reports the boundaries too, and a boundary is never something to enter.
+      { nodeId: 'start-1', status: 'locked' },
+      { nodeId: 'end-1', status: 'locked' },
+      { nodeId: 'c-1', status: 'enabled' },
+    ]);
+
+    const entries = unitNodeEntriesOf(withBoundaries, rows, []);
+
+    expect(entries.map(e => e.id)).toEqual(['c-1', 'q-1', 'p-1']);
+    // A boundary never makes the unit look enterable, and never counts as a pending node.
+    expect(isUnitLocked(entries)).toBe(false);
+
+    // A unit of boundaries alone has nothing to enter, so it is not reported as locked either.
+    const onlyBoundaries: Section = {
+      ...section,
+      activities: [boundary('start-1', 'start'), boundary('end-1', 'end')],
+    };
+    const boundaryEntries = unitNodeEntriesOf(onlyBoundaries, rows, []);
+    expect(boundaryEntries).toEqual([]);
+    expect(isUnitLocked(boundaryEntries)).toBe(false);
+
+    // Nor is a boundary a node a rule could name.
+    expect(visibleNodeNamesOf([withBoundaries], rows).has('start-1')).toBe(false);
   });
 
   describe('what is left of the rule of a locked node (T-59.3)', () => {
@@ -356,6 +443,23 @@ describe('unitNodeEntriesOf (HU-14)', () => {
 
     expect(entries[0]).toMatchObject({ status: 'locked' });
     expect(entries[0].title).toBeUndefined();
+  });
+
+  it('keeps a completed node completed even when its detail still says locked', () => {
+    // The detail resource may be reloading: what the student already completed is the truth, and a
+    // stale node must not make the whole unit look closed.
+    const entries = unitNodeEntriesOf(
+      section,
+      progress([
+        { nodeId: 'c-1', status: 'completed' },
+        { nodeId: 'q-1', status: 'enabled' },
+      ]),
+      [{ id: 'c-1', status: 'locked' }],
+    );
+
+    expect(entries[0]).toMatchObject({ status: 'completed', title: 'Name c-1' });
+    expect(entries[0].blockReason).toBeUndefined();
+    expect(isUnitLocked(entries)).toBe(false);
   });
 
   it('filters out nodes marked as hidden by Courses restrictions (T-49.10)', () => {

@@ -123,6 +123,8 @@ interface Opened {
   lives: HttpResourceRef<LivesPage | undefined>;
   /** The equipment saves the page sent. */
   equip: ReturnType<typeof vi.fn<(courseId: string, ids: string[]) => unknown>>;
+  /** How many times a page asked for the course accounting: once per page instance. */
+  accountingAsks: () => number;
   /** What the page logged. */
   logger: FakeLogger;
 }
@@ -134,7 +136,9 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   const enrollments = stubResource<BackendCourseEnrollment[]>([], options.enrollments);
   const loaded = !options.accounting?.loading && !options.accounting?.error;
   let accounting = {} as CourseAccountingRef;
+  let accountingAsks = 0;
   const courseAccounting = (courseId: () => string | undefined): CourseAccountingRef => {
+    accountingAsks++;
     accounting = {
       value: computed(() => (loaded ? courses.find(c => c.courseId === courseId()) : undefined)),
       isLoading: signal(options.accounting?.loading ?? false),
@@ -196,6 +200,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
     coins,
     lives,
     equip,
+    accountingAsks: () => accountingAsks,
     logger,
   };
 }
@@ -302,6 +307,20 @@ describe('AccountingPageComponent', () => {
       expect(url).toContain('/accounting/inventory');
       expect(url).toContain(`course=${second.courseId}`);
       expect(crumb(host)).toContain(second.courseName);
+    });
+
+    it('keeps the page and what it loaded when the student switches tabs', async () => {
+      const { harness, accountingAsks, coins } = await open(
+        `/accounting?course=${second.courseId}`,
+      );
+      const page = harness.routeDebugElement?.componentInstance as AccountingPageComponent;
+
+      await harness.navigateByUrl(`/accounting/inventory?course=${second.courseId}`);
+      await harness.navigateByUrl(`/accounting?course=${second.courseId}`);
+
+      expect(harness.routeDebugElement?.componentInstance).toBe(page);
+      expect(accountingAsks()).toBe(1);
+      expect(coins.reload).not.toHaveBeenCalled();
     });
 
     it('opens the market of the picked course from the inventory panel', async () => {
@@ -630,6 +649,21 @@ describe('AccountingPageComponent', () => {
       expect(accounting.reload).not.toHaveBeenCalled();
     });
 
+    it('forgets a failed save once the student leaves the inventory', async () => {
+      const { host, harness } = await open('/accounting/inventory', {
+        equipAnswer: throwError(() => new HttpErrorResponse({ status: 503 })),
+      });
+      harness.fixture.debugElement
+        .query(By.css('app-economy-inventory'))
+        .triggerEventHandler('selectionChange', []);
+      harness.detectChanges();
+
+      await harness.navigateByUrl('/accounting');
+      await harness.navigateByUrl('/accounting/inventory');
+
+      expect(host.textContent).not.toContain('No pudimos guardar tu equipamiento');
+    });
+
     it('shows a spinner while the courses load', async () => {
       const { host } = await open('/accounting', { enrollments: { loading: true } });
 
@@ -774,6 +808,29 @@ describe('AccountingPageComponent', () => {
 
       expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(27);
       expect(daysAgo(asked.coins()?.from)).toBeLessThan(32);
+    });
+
+    it('brings the wallet back to three months after another period in the full list', async () => {
+      const { asked, harness, host } = await open('/accounting/movements');
+
+      pickPeriod(host, '1');
+      harness.detectChanges();
+      await harness.navigateByUrl('/accounting');
+
+      expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(85);
+      expect(daysAgo(asked.coins()?.from)).toBeLessThan(95);
+    });
+
+    it('brings the wallet back to three months after an unfinished custom range', async () => {
+      const { asked, harness, host } = await open('/accounting/movements');
+
+      pickPeriod(host, 'custom');
+      harness.detectChanges();
+      expect(asked.coins()).toBeUndefined();
+      await harness.navigateByUrl('/accounting');
+
+      expect(asked.coins()?.courseId).toBe(first.courseId);
+      expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(85);
     });
 
     /** Picks a period through the native select of the movements list, as the student does. */

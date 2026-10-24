@@ -76,28 +76,31 @@ describe('focusFirstInvalid', () => {
       <input id="second" aria-invalid="true" />`;
     document.body.appendChild(host);
 
-    const frames = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
-      callback(0);
-      return 0;
-    });
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
     try {
       focusFirstInvalid(host);
+      vi.advanceTimersToNextFrame();
     } finally {
-      frames.mockRestore();
+      vi.useRealTimers();
     }
 
     expect(document.activeElement?.id).toBe('first');
     host.remove();
   });
 
-  it('does nothing when no field is invalid', async () => {
+  it('does nothing when no field is invalid', () => {
     const host = document.createElement('div');
     host.innerHTML = '<input id="ok" />';
     document.body.appendChild(host);
 
     const previousActive = document.activeElement;
-    focusFirstInvalid(host);
-    await new Promise(resolve => setTimeout(resolve, 50));
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    try {
+      focusFirstInvalid(host);
+      vi.advanceTimersToNextFrame();
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(document.activeElement).toBe(previousActive);
     host.remove();

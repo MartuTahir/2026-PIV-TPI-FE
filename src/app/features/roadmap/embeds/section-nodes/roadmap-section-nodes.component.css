@@ -17,25 +17,6 @@
   font-size: var(--fs-small);
 }
 
-.unit-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3) calc(var(--space-4) + var(--space-1));
-  margin-bottom: var(--space-3);
-}
-
-.biome-select {
-  display: block;
-  flex: 0 1 16rem;
-}
-
-.unit-rule-text {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
 .nodes-hint {
   margin: 0 0 var(--space-2);
   color: var(--tpi-text-secondary);
@@ -204,23 +185,29 @@ li.empty {
   white-space: nowrap;
 }
 
+/*
+ * inline-block (not flex) so the ellipsis above applies; no padding, so a title that opens
+ * something keeps the same height as a plain title (the kit link button adds 4px top and bottom).
+ */
 .node-title-link {
-  display: inline-flex;
+  display: inline-block;
   max-width: 100%;
+  padding: 0;
   color: var(--tpi-primary);
+  text-align: start;
   text-decoration: none;
 }
 
-/* The title opens on click, but it keeps the look of any other row: no underline, no color change. */
+/*
+ * The title opens on click, but it keeps the look of any other row: no underline, no color change.
+ * The buttons use `<button genericButton>`, so this class lands on the element itself and wins over
+ * the kit's `.tpi-linkbtn` without `::ng-deep`.
+ */
 .node-title-link,
 .node-title-link:hover,
 .node-title-link:active,
 .node-title-link:visited,
-.node-title-link:focus,
-.node-title-link ::ng-deep .tpi-linkbtn,
-.node-title-link ::ng-deep .tpi-linkbtn:hover,
-.node-title-link ::ng-deep .tpi-linkbtn:active,
-.node-title-link ::ng-deep .tpi-linkbtn:focus {
+.node-title-link:focus {
   color: var(--tpi-primary);
   text-decoration: none;
   cursor: pointer;

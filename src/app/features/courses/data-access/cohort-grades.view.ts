@@ -1,4 +1,5 @@
 import { CohortParticipant, isParticipantInactive } from './cohort-participant.models';
+import { csvDocument } from './csv';
 import {
   CourseGradeBreakdown,
   CourseGradeChallenge,
@@ -227,12 +228,6 @@ export interface GradebookCsvLabels {
   courseStatus: Record<CourseGradeStatus, string>;
 }
 
-/** Spreadsheets in es-AR split on `;`, since the decimal separator is the comma. */
-const CSV_SEPARATOR = ';';
-
-const csvField = (value: string): string =>
-  /[";\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-
 /**
  * The rows the professor is looking at (every page, current filters) as CSV: one column per
  * challenge with the counted score, or the state when there is no score. Starts with a BOM so
@@ -258,9 +253,5 @@ export function gradebookCsv(
     formatGradeScore(row.finalScore, locale) ?? '',
     labels.courseStatus[row.status],
   ]);
-  return (
-    '﻿' +
-    [header, ...lines].map(line => line.map(csvField).join(CSV_SEPARATOR)).join('\r\n') +
-    '\r\n'
-  );
+  return csvDocument([header, ...lines]);
 }
