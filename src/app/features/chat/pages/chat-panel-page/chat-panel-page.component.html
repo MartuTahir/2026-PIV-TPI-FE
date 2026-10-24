@@ -45,11 +45,19 @@
         (personSelect)="openResult($event)"
       />
     } @else if (state.tab() === 'requests') {
-      <app-chat-group-invitations
+      <app-chat-panel-requests
+        [folder]="requestsFolder()"
+        [requests]="
+          requestsFolder() === 'SPAM' ? requests.spam().requests : requests.inbox().requests
+        "
         [invitations]="invitations.invitations()"
-        [pendingIds]="invitations.pending()"
-        (accept)="acceptInvitation($event)"
-        (decline)="declineInvitation($event)"
+        [spamCount]="requests.spam().total"
+        [pendingIds]="answering()"
+        (folderChange)="requestsFolder.set($event)"
+        (acceptRequest)="acceptRequest($event)"
+        (declineRequest)="declineRequest($event)"
+        (acceptInvitation)="acceptInvitation($event)"
+        (declineInvitation)="declineInvitation($event)"
       />
     } @else {
       <app-chat-panel-list

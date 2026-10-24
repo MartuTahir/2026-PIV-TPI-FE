@@ -5759,14 +5759,29 @@
       "unblockError": "This person could not be unblocked. Try again."
     },
     "invitations": {
-      "title": "Group invitations",
-      "invitedBy": "{{ name }} invited you to {{ group }}",
-      "someone": "Someone",
-      "accept": "Accept",
-      "decline": "Decline",
       "accepted": "You joined {{ group }}",
       "declined": "You declined the invitation",
       "error": "The invitation could not be answered. Try again."
+    },
+    "requests": {
+      "folders": "Request folders",
+      "inbox": "Received",
+      "spam": "Spam",
+      "pending": "Pending requests",
+      "new": "{{ count }} new",
+      "invitedTo": "Invited you to {{ group }}",
+      "wantsToWrite": "Wants to send you a message",
+      "someone": "Someone",
+      "accept": "Accept",
+      "decline": "Decline",
+      "accepted": "You accepted the request",
+      "declined": "You declined the request",
+      "error": "The request could not be answered. Try again.",
+      "empty": {
+        "title": "You have no requests",
+        "inbox": "When someone wants to write to you or add you to a group, you will see it here.",
+        "spam": "Requests from people who share no course with you land here."
+      }
     },
     "mentions": {
       "listLabel": "People to mention",

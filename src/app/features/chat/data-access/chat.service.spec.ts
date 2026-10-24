@@ -184,6 +184,22 @@ describe('ChatService', () => {
     expect(httpStub.putBody).toEqual({ muted: false });
   });
 
+  it('reads one folder of message requests quietly, in one page', () => {
+    service.messageRequests('SPAM').subscribe();
+
+    expect(httpStub.getEndpoint).toBe('/notifications/chat/requests?folder=spam&size=50');
+    expect(httpStub.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('accepts and declines a message request with POST and an empty body', () => {
+    service.acceptMessageRequest('req-1').subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/requests/req-1/accept');
+    expect(httpStub.postBody).toEqual({});
+
+    service.declineMessageRequest('req-1').subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/requests/req-1/decline');
+  });
+
   it('reads the pending group invitations quietly with GET /chat/groups/invitations', () => {
     service.groupInvitations().subscribe();
 

@@ -5759,14 +5759,29 @@
       "unblockError": "No se pudo desbloquear a esta persona. Intentá de nuevo."
     },
     "invitations": {
-      "title": "Invitaciones a grupos",
-      "invitedBy": "{{ name }} te invitó a {{ group }}",
-      "someone": "Alguien",
-      "accept": "Aceptar",
-      "decline": "Rechazar",
       "accepted": "Te sumaste a {{ group }}",
       "declined": "Rechazaste la invitación",
       "error": "No se pudo responder la invitación. Intentá de nuevo."
+    },
+    "requests": {
+      "folders": "Carpetas de solicitudes",
+      "inbox": "Recibidas",
+      "spam": "SPAM",
+      "pending": "Solicitudes pendientes",
+      "new": "{{ count }} nuevas",
+      "invitedTo": "Te invitó a {{ group }}",
+      "wantsToWrite": "Quiere enviarte un mensaje",
+      "someone": "Alguien",
+      "accept": "Aceptar",
+      "decline": "Rechazar",
+      "accepted": "Aceptaste la solicitud",
+      "declined": "Rechazaste la solicitud",
+      "error": "No se pudo responder la solicitud. Intentá de nuevo.",
+      "empty": {
+        "title": "No tenés solicitudes",
+        "inbox": "Cuando alguien quiera escribirte o sumarte a un grupo, lo vas a ver acá.",
+        "spam": "Acá llegan las solicitudes de personas con las que no compartís un curso."
+      }
     },
     "mentions": {
       "listLabel": "Personas para mencionar",

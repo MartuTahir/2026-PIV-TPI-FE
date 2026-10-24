@@ -134,6 +134,10 @@ class ChatServiceStub {
     return of([]);
   }
 
+  messageRequests(): Observable<{ content: never[]; totalElements: number }> {
+    return of({ content: [], totalElements: 0 });
+  }
+
   fetchCourseChannel(courseId: string): Observable<CourseChannel> {
     return of({
       id: `g-${courseId}`,

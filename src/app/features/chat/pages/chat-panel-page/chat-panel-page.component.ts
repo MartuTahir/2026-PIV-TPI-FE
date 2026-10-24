@@ -36,13 +36,18 @@ import {
 } from '../../data-access/chat-panel.models';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
 import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
-import { GroupInvitation } from '../../data-access/chat.models';
+import { ChatMessageRequestsService } from '../../data-access/chat-message-requests.service';
+import {
+  GroupInvitation,
+  MessageRequest,
+  MessageRequestFolder,
+} from '../../data-access/chat.models';
 import { NotePerson } from '../../data-access/notes.models';
 import { PresenceService } from '../../data-access/presence.service';
 import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list.component';
 import { ChatPanelSearchResultsComponent } from '../../ui/chat-panel-search-results/chat-panel-search-results.component';
 import { ChatPanelComponent } from '../../ui/chat-panel/chat-panel.component';
-import { ChatGroupInvitationsComponent } from '../../ui/chat-group-invitations/chat-group-invitations.component';
+import { ChatPanelRequestsComponent } from '../../ui/chat-panel-requests/chat-panel-requests.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
 import { ChatNotesComponent } from '../chat-notes/chat-notes.component';
@@ -66,7 +71,7 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
   standalone: true,
   imports: [
     ChatPanelComponent,
-    ChatGroupInvitationsComponent,
+    ChatPanelRequestsComponent,
     ChatNotesComponent,
     ChatPanelListComponent,
     ChatPanelSearchResultsComponent,
@@ -87,6 +92,7 @@ export class ChatPanelPageComponent {
   readonly state = inject(ChatPanelStateService);
   readonly data = inject(ChatPanelDataService);
   readonly invitations = inject(ChatGroupInvitationsService);
+  readonly requests = inject(ChatMessageRequestsService);
 
   private readonly presence = inject(PresenceService);
   private readonly auth = inject(AuthService);
@@ -120,8 +126,18 @@ export class ChatPanelPageComponent {
   );
   readonly groupUnread = computed(() => tabUnread(this.groupRows()));
 
-  /** What waits for the caller's answer: the invitations to friend groups. */
-  readonly pendingRequests = computed(() => this.invitations.invitations().length);
+  /** What waits for the caller's answer: received message requests and group invitations. */
+  readonly pendingRequests = computed(
+    () => this.requests.inbox().total + this.invitations.invitations().length,
+  );
+
+  /** Folder of the requests tab on screen. */
+  readonly requestsFolder = signal<MessageRequestFolder>('INBOX');
+
+  /** Requests and invitations whose answer is in flight. */
+  readonly answering = computed<ReadonlySet<string>>(
+    () => new Set([...this.requests.pending(), ...this.invitations.pending()]),
+  );
 
   /** Individuales, Grupales and Solicitudes, with what is new in each. Admins only chat 1:1. */
   readonly tabOptions = computed<GenericSegmentedOption[]>(() => {
@@ -255,10 +271,13 @@ export class ChatPanelPageComponent {
       untracked(() => this.data.load());
     });
 
-    // Invitations to friend groups are read each time the panel opens, so a new one shows up.
+    // What waits for an answer is read each time the panel opens, so a new request shows up.
     effect(() => {
       if (this.state.isOpen() && !this.isAdmin()) {
-        untracked(() => this.invitations.load());
+        untracked(() => {
+          this.invitations.load();
+          this.requests.load();
+        });
       }
     });
 
@@ -393,6 +412,31 @@ export class ChatPanelPageComponent {
     const scope = this.noteScope();
     this.pendingNoteScope = scope;
     this.noteOpen = this.openResult(recipient, () => this.noteScope() === scope) ?? null;
+  }
+
+  /** Accepts a message request and opens its conversation, where both may now write. */
+  acceptRequest(request: MessageRequest): void {
+    this.requests
+      .accept(request.requestId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: channelId => {
+          this.toast.success(this.i18n.t('chat.requests.accepted'));
+          this.state.openTarget({ kind: 'direct', conversationId: channelId });
+        },
+        error: () => this.toast.error(this.i18n.t('chat.requests.error')),
+      });
+  }
+
+  /** Declines a message request. The requester is never told. */
+  declineRequest(request: MessageRequest): void {
+    this.requests
+      .decline(request.requestId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.toast.success(this.i18n.t('chat.requests.declined')),
+        error: () => this.toast.error(this.i18n.t('chat.requests.error')),
+      });
   }
 
   /** Joins the group of an invitation and shows the group tab, where it is now listed. */

@@ -20,8 +20,9 @@ import {
   ChatPanelDataService,
   ChatPanelDataStatus,
 } from '../../data-access/chat-panel-data.service';
-import { Conversation, GroupInvitation } from '../../data-access/chat.models';
+import { Conversation, GroupInvitation, MessageRequest } from '../../data-access/chat.models';
 import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
+import { ChatMessageRequestsService } from '../../data-access/chat-message-requests.service';
 import { PanelCourse, PanelRow } from '../../data-access/chat-panel.logic';
 import {
   ChatPanelTab,
@@ -79,6 +80,22 @@ const ANA_EXISTING: PanelSearchResult = { ...ANA, existingConversationId: 'conv-
 class DirectConversationPageStub {
   readonly conversationId = input<string | undefined>();
   readonly groupTitle = input<string | null>(null);
+}
+
+/** Message requests, without HTTP. */
+class ChatMessageRequestsServiceStub {
+  readonly inbox = signal<{ requests: readonly MessageRequest[]; total: number }>({
+    requests: [],
+    total: 0,
+  });
+  readonly spam = signal<{ requests: readonly MessageRequest[]; total: number }>({
+    requests: [],
+    total: 0,
+  });
+  readonly pending = signal<ReadonlySet<string>>(new Set());
+  readonly load = vi.fn();
+  readonly accept = vi.fn((): Observable<string> => of('room-r-1'));
+  readonly decline = vi.fn((): Observable<void> => of(undefined));
 }
 
 /** Pending invitations to friend groups, without HTTP. */
@@ -198,12 +215,14 @@ describe('ChatPanelPageComponent', () => {
   let data: ChatPanelDataServiceStub;
   let toast: { error: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn> };
   let invitations: ChatGroupInvitationsServiceStub;
+  let requests: ChatMessageRequestsServiceStub;
   const currentUser = signal({ id: 'self' });
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
     toast = { error: vi.fn(), success: vi.fn() };
     invitations = new ChatGroupInvitationsServiceStub();
+    requests = new ChatMessageRequestsServiceStub();
     currentUser.set({ id: 'self' });
     await TestBed.configureTestingModule({
       imports: [ChatPanelPageComponent],
@@ -214,6 +233,7 @@ describe('ChatPanelPageComponent', () => {
         { provide: ToastService, useValue: toast },
         { provide: AuthService, useValue: { currentUser } },
         { provide: ChatGroupInvitationsService, useValue: invitations },
+        { provide: ChatMessageRequestsService, useValue: requests },
       ],
     })
       .overrideComponent(ChatPanelPageComponent, {
@@ -891,9 +911,9 @@ describe('ChatPanelPageComponent', () => {
       await openWithInvitation();
 
       expect(invitations.load).toHaveBeenCalled();
-      expect(element.querySelector('app-chat-group-invitations')?.textContent).toContain(
-        'Ana Gómez te invitó a Estudio',
-      );
+      const tab = element.querySelector('app-chat-panel-requests')?.textContent ?? '';
+      expect(tab).toContain('Ana Gómez');
+      expect(tab).toContain('Te invitó a Estudio');
     });
 
     it('hides the invitations while searching', async () => {
@@ -901,7 +921,7 @@ describe('ChatPanelPageComponent', () => {
       state.setQuery('ana');
       fixture.detectChanges();
 
-      expect(element.querySelector('app-chat-group-invitations')).toBeNull();
+      expect(element.querySelector('app-chat-panel-requests')).toBeNull();
     });
 
     it('accepting joins the group and shows the group tab', async () => {
@@ -923,6 +943,34 @@ describe('ChatPanelPageComponent', () => {
       expect(toast.error).toHaveBeenCalledWith(
         'No se pudo responder la invitación. Intentá de nuevo.',
       );
+    });
+
+    it('counts the received requests and the invitations on the requests tab', async () => {
+      requests.inbox.set({ requests: [], total: 2 });
+      await openWithInvitation();
+
+      expect(fixture.componentInstance.pendingRequests()).toBe(3);
+      expect(requests.load).toHaveBeenCalled();
+    });
+
+    it('accepting a message request opens its conversation', async () => {
+      await openWithInvitation();
+
+      fixture.componentInstance.acceptRequest({
+        requestId: 'r-1',
+        channelId: 'room-r-1',
+        requesterId: 'ana',
+        requesterName: 'Ana Gómez',
+        requesterRole: 'STUDENT',
+        preview: 'Hola',
+        requestedAt: '2026-10-23T12:00:00Z',
+        folder: 'INBOX',
+        sharedCourses: [],
+      });
+
+      expect(requests.accept).toHaveBeenCalledWith('r-1');
+      expect(state.target()).toEqual({ kind: 'direct', conversationId: 'room-r-1' });
+      expect(toast.success).toHaveBeenCalledWith('Aceptaste la solicitud');
     });
 
     it('opens a friend group as a conversation titled with its name', async () => {

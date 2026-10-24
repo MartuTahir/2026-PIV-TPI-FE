@@ -15,6 +15,9 @@ import {
   CourseChannel,
   DirectoryRequest,
   GroupInvitation,
+  MessageRequestFolder,
+  MessageRequestOutcome,
+  MessageRequestPage,
   OpenConversationRequest,
   SendChatMessageRequest,
   normalizeCourseChannel,
@@ -28,6 +31,9 @@ const CHAT_API = '/notifications/chat';
  * about a channel they never opened only gets in the way.
  */
 const QUIET_FAILURE = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+
+/** Most message requests the panel reads in one go; the folder total says if there are more. */
+const MESSAGE_REQUESTS_PAGE_SIZE = 50;
 
 /** Lines asked for around one message: 15 before, the message and 15 after (HU3/16). */
 export const AROUND_PAGE_SIZE = 31;
@@ -188,6 +194,33 @@ export class ChatService {
    */
   clearRoom(roomId: string): Observable<void> {
     return this.http.post<void, Record<string, never>>(`${CHAT_API}/rooms/${roomId}/clear`, {});
+  }
+
+  /**
+   * Message requests the signed-in person received in one folder, newest first
+   * (`GET /api/notifications/chat/requests?folder=`). Read for the panel's own sake.
+   */
+  messageRequests(folder: MessageRequestFolder): Observable<MessageRequestPage> {
+    return this.http.get<MessageRequestPage>(
+      `${CHAT_API}/requests?folder=${folder.toLowerCase()}&size=${MESSAGE_REQUESTS_PAGE_SIZE}`,
+      QUIET_FAILURE,
+    );
+  }
+
+  /** Accepts a message request: both people may write in its room from now on. */
+  acceptMessageRequest(requestId: string): Observable<MessageRequestOutcome> {
+    return this.http.post<MessageRequestOutcome, Record<string, never>>(
+      `${CHAT_API}/requests/${requestId}/accept`,
+      {},
+    );
+  }
+
+  /** Declines a message request. The requester is never told. */
+  declineMessageRequest(requestId: string): Observable<void> {
+    return this.http.post<void, Record<string, never>>(
+      `${CHAT_API}/requests/${requestId}/decline`,
+      {},
+    );
   }
 
   /**

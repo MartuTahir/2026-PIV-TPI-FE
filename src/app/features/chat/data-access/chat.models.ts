@@ -33,6 +33,40 @@ export type ConversationKind =
   | 'DIRECT'
   | 'FRIEND_GROUP';
 
+/** Folder of a message request: INBOX when the two share an active course, SPAM otherwise. */
+export type MessageRequestFolder = 'INBOX' | 'SPAM';
+
+/**
+ * A message request waiting for the signed-in person: "{Nombre} quiere enviarte un mensaje"
+ * (`GET /api/notifications/chat/requests`). A request from somebody who shares no active course
+ * lands in SPAM.
+ */
+export interface MessageRequest {
+  readonly requestId: string;
+  readonly channelId: string;
+  readonly requesterId: string;
+  /** Display name of the requester; null when Users cannot name them. */
+  readonly requesterName: string | null;
+  readonly requesterRole: string | null;
+  /** First message of the request, shown before accepting it. */
+  readonly preview: string | null;
+  readonly requestedAt: string;
+  readonly folder: MessageRequestFolder;
+  readonly sharedCourses: readonly { readonly courseId: string; readonly name: string }[];
+}
+
+/** One page of message requests and how many there are in all. */
+export interface MessageRequestPage {
+  readonly content: readonly MessageRequest[];
+  readonly totalElements: number;
+}
+
+/** Answer to accepting a message request: the room both people may now write in. */
+export interface MessageRequestOutcome {
+  readonly requestId: string;
+  readonly channelId: string;
+}
+
 /**
  * An invitation to a friend group waiting for the signed-in person
  * (`GET /api/notifications/chat/groups/invitations`, HU-06 T03).
