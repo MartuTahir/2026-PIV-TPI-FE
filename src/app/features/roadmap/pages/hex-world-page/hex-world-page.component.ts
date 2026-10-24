@@ -18,7 +18,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { type Observable, Subscription, catchError, firstValueFrom, of } from 'rxjs';
+import { type Observable, Subscription, firstValueFrom, of } from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
@@ -855,16 +855,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.toastService.error(this.i18n.t('hexWorld.sessionRequired'));
         return of(undefined);
       }
-      return this.port
-        .getSectionReadingProgress(params.studentId, params.courseCohortId, params.sectionId)
-        .pipe(catchError(() => of(undefined)));
+      return this.port.getSectionReadingProgress(
+        params.studentId,
+        params.courseCohortId,
+        params.sectionId,
+      );
     },
   });
+
+  /** Retries only the reading query; does not recreate the world or repeat an attempt. */
+  retryReadingProgress(): void {
+    if (!this.readingProgress.isLoading()) this.readingProgress.reload();
+  }
 
   /** Reading pill text: how many mandatory readings are done, or that there are none. */
   protected readonly readingProgressLabel = computed(() => {
     this.i18n.lang();
-    const p = this.readingProgress.value();
+    const p = this.readingProgress.hasValue() ? this.readingProgress.value() : undefined;
     if (!p) return null;
     return p.mandatoryTotal === 0
       ? this.i18n.t('hexWorld.noMandatory')

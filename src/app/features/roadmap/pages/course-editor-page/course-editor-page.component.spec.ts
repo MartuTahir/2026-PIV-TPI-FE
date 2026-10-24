@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -199,6 +200,40 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(page.mentorError()).toContain('Solo el profesor a cargo del curso');
     expect(page.mentorSaving()).toBe(false);
   });
+
+  it.each([
+    [401, 'sesión'],
+    [403, 'profesor a cargo'],
+    [422, 'Revisá el nombre'],
+    [429, 'demasiadas solicitudes'],
+  ])(
+    'explains an intercepted guide-save error %s and keeps the form recoverable',
+    async (status, message) => {
+      await open(COURSE_SEED_ID, '?tab=guia');
+      mentors.save.mockReturnValueOnce(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                status: Number(status),
+                type: 'about:blank',
+                title: 'PRIVATE',
+                detail: 'PRIVATE',
+                instance: '/test',
+                requestId: 'test-request',
+              },
+              null,
+            ),
+        ),
+      );
+      const page = harness.fixture.debugElement.query(By.directive(CourseEditorPageComponent))
+        .componentInstance as CourseEditorPageComponent;
+      page.saveMentor(SAVED);
+      expect(page.mentorError()).toContain(String(message));
+      expect(page.mentorError()).not.toContain('PRIVATE');
+      expect(page.mentorSaving()).toBe(false);
+    },
+  );
 
   it('syncs the units with Courses on entering, like the course content', async () => {
     const page = await open(COURSE_SEED_ID);
