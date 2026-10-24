@@ -6,6 +6,7 @@ import {
   inject,
   input,
   output,
+  viewChild,
 } from '@angular/core';
 
 import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
@@ -117,7 +118,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
             [label]="'courses.sectionCard.subsectionActions' | t: { title: subsection().title }"
             align="right"
             [items]="sectionActionItems(subsection())"
-            (itemSelect)="onSectionAction(subsection(), $event, subsectionResources)"
+            (itemSelect)="onSectionAction(subsection(), $event)"
           />
         }
       </header>
@@ -356,6 +357,7 @@ export class GeneralSubsectionCardComponent {
 
   readonly action = output<SectionCardAction>();
   readonly completionRequested = output<SectionResponse>();
+  private readonly resourcesContainer = viewChild(SectionResourcesContainerComponent);
 
   readonly childSubsections = computed(() => this.subsectionsByParent()(this.subsection().id));
   readonly canAddSubsection = computed(() => this.depth() < 5 && this.canWrite());
@@ -543,13 +545,9 @@ export class GeneralSubsectionCardComponent {
     ];
   }
 
-  onSectionAction(
-    section: SectionResponse,
-    item: GenericMenuItem,
-    resources: SectionResourcesContainerComponent,
-  ): void {
+  onSectionAction(section: SectionResponse, item: GenericMenuItem): void {
     if (item.id === 'unit-rules') {
-      resources.openUnitRules();
+      this.resourcesContainer()?.openUnitRules();
       return;
     }
     this.action.emit({ section, item });
