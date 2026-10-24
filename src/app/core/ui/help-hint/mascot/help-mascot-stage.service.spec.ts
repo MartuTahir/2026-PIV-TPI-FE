@@ -18,6 +18,7 @@ interface FakeRenderer {
   readonly setPet: Mock<MascotRenderer['setPet']>;
   readonly draw: Mock<MascotRenderer['draw']>;
   readonly clear: Mock<MascotRenderer['clear']>;
+  readonly dispose: Mock<MascotRenderer['dispose']>;
 }
 
 /** A renderer that records what it is asked to do, so the stage logic runs without WebGL. */
@@ -27,14 +28,15 @@ function fakeRenderer(
   const setPet = vi.fn<MascotRenderer['setPet']>(() => Promise.resolve(roles));
   const draw = vi.fn<MascotRenderer['draw']>();
   const clear = vi.fn<MascotRenderer['clear']>();
+  const dispose = vi.fn<MascotRenderer['dispose']>();
   const renderer: MascotRenderer = {
     setPet,
     unitsPerPixel: (height: number): number => 1.6 / height,
     draw,
     clear,
-    dispose: vi.fn<MascotRenderer['dispose']>(),
+    dispose,
   };
-  return { renderer, setPet, draw, clear };
+  return { renderer, setPet, draw, clear, dispose };
 }
 
 const AREA = { left: 100, top: 100, width: 112, height: 160 };
@@ -314,5 +316,125 @@ describe('HelpMascotStage', () => {
     clock = 10.1;
     stage.advance(clock);
     expect(fake.draw).toHaveBeenCalledTimes(1);
+  });
+
+  describe('the canvas covers only where the mascot can be', () => {
+    const SPOT = { left: 600, top: 300, width: 112, height: 160 };
+    const BUTTON = {
+      left: 520,
+      top: 360,
+      right: 544,
+      bottom: 384,
+      width: 24,
+      height: 24,
+    } as DOMRect;
+
+    function ask(area = SPOT, origin: DOMRect | null = BUTTON): StageRequest {
+      return { kind: 'fox', area: () => area, origin: () => origin };
+    }
+
+    function box(canvas: HTMLCanvasElement): {
+      left: string;
+      top: string;
+      width: string;
+      height: string;
+    } {
+      return {
+        left: canvas.style.left,
+        top: canvas.style.top,
+        width: canvas.style.width,
+        height: canvas.style.height,
+      };
+    }
+
+    it('is the spot and the info button with some room around, not the whole window', async () => {
+      configure(fakeRenderer());
+      const stage = TestBed.inject(HelpMascotStage);
+
+      await stage.show(ask());
+      clock = 10.2;
+      stage.advance(clock);
+
+      // 0.8 of the stage height (128 px) around the button (left) and the spot (right).
+      expect(box(stageCanvas()!)).toEqual({
+        left: '392px',
+        top: '172px',
+        width: '448px',
+        height: '416px',
+      });
+    });
+
+    it('draws the spot relative to the canvas', async () => {
+      configure(fakeRenderer());
+      const stage = TestBed.inject(HelpMascotStage);
+
+      await stage.show(ask());
+      clock = 10.2;
+      stage.advance(clock);
+
+      expect(lastDraw()[2]).toEqual({ left: 208, top: 128, width: 112, height: 160 });
+    });
+
+    it('never goes out of the window', async () => {
+      configure(fakeRenderer());
+      const stage = TestBed.inject(HelpMascotStage);
+
+      await stage.show(ask({ left: 10, top: 5, width: 112, height: 160 }, null));
+      clock = 10.2;
+      stage.advance(clock);
+
+      const canvas = stageCanvas()!;
+      expect(canvas.style.left).toBe('0px');
+      expect(canvas.style.top).toBe('0px');
+      expect(lastDraw()[2]).toEqual({ left: 10, top: 5, width: 112, height: 160 });
+
+      await stage.show(ask({ left: 900, top: 700, width: 112, height: 160 }, null));
+      clock = 10.4;
+      stage.advance(clock);
+
+      const right = parseFloat(canvas.style.left) + parseFloat(canvas.style.width);
+      const bottom = parseFloat(canvas.style.top) + parseFloat(canvas.style.height);
+      expect(right).toBeLessThanOrEqual(window.innerWidth);
+      expect(bottom).toBeLessThanOrEqual(window.innerHeight);
+    });
+
+    it('follows the spot when the pop moves, and only touches its style when that changes', async () => {
+      configure(fakeRenderer());
+      const stage = TestBed.inject(HelpMascotStage);
+      let spot = SPOT;
+      await stage.show({ kind: 'fox', area: () => spot, origin: () => BUTTON });
+      clock = 10.2;
+      stage.advance(clock);
+      const canvas = stageCanvas()!;
+      const before = box(canvas);
+      const setLeft = vi.spyOn(canvas.style, 'left', 'set');
+
+      clock = 10.3;
+      stage.advance(clock);
+      expect(setLeft).not.toHaveBeenCalled();
+
+      spot = { ...SPOT, left: SPOT.left + 40 };
+      clock = 10.4;
+      stage.advance(clock);
+
+      expect(setLeft).toHaveBeenCalledTimes(1);
+      expect(box(canvas).left).toBe(before.left);
+      expect(box(canvas).width).toBe('488px');
+    });
+  });
+
+  it('releases the renderer and the canvas when the app goes away', async () => {
+    configure(fakeRenderer());
+    const stage = TestBed.inject(HelpMascotStage);
+    await stage.show(request('fox'));
+    clock = 10.2;
+    stage.advance(clock);
+    expect(stageCanvas()).not.toBeNull();
+
+    TestBed.resetTestingModule();
+
+    expect(fake.dispose).toHaveBeenCalledTimes(1);
+    expect(stageCanvas()).toBeNull();
+    expect(stage.active).toBe(false);
   });
 });

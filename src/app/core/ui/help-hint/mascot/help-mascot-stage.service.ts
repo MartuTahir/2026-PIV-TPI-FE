@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, InjectionToken, inject } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, inject } from '@angular/core';
 
 import { LoggerService } from '../../../logger/logger.service';
 import { PetVariant, petSpec } from './help-mascot.catalog';
@@ -21,6 +21,15 @@ export const HELP_MASCOT_CLOCK = new InjectionToken<() => number>('HELP_MASCOT_C
   factory: () => (): number => performance.now() / 1000,
 });
 
+/**
+ * Stacking order of the canvas. It lives on `document.body`, so it must beat every page layer; the
+ * top layer of the browser (where the pop is) is handled apart, see `ensureCanvas`.
+ */
+const CANVAS_Z_INDEX = 99999;
+
+/** The canvas covers the stage and the way to the info button, plus this much of the stage height around. */
+const REGION_MARGIN = 0.8;
+
 /** What the stage needs to show one mascot. */
 export interface StageRequest {
   /** Lowercase value of the pet identifier. */
@@ -34,9 +43,11 @@ export interface StageRequest {
 }
 
 /**
- * The one place where the help mascot is drawn: a single full-screen, transparent canvas for the
- * whole app. Nothing is created until a mascot is requested, so while there is no mascot source
- * the stage costs nothing: no canvas, no WebGL context and no `three` download.
+ * The one place where the help mascot is drawn: a single transparent canvas for the whole app. It
+ * only covers the spot of the mascot and the way to the info button (not the whole window), so the
+ * frames are cheap. Nothing is created until a mascot is requested, so while there is no mascot
+ * source the stage costs nothing: no canvas, no WebGL context and no `three` download. When the
+ * app goes away the renderer and the canvas are released.
  */
 @Injectable({ providedIn: 'root' })
 export class HelpMascotStage {
@@ -56,6 +67,12 @@ export class HelpMascotStage {
   private session = 0;
   /** Last spot the mascot stood on: it keeps flying back after the pop (and its spot) is gone. */
   private lastArea: StageArea | null = null;
+  /** The part of the window the canvas covers now, to touch its style only when it changes. */
+  private region: StageArea | null = null;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.dispose());
+  }
 
   /** True while a mascot is on stage (or still leaving). */
   get active(): boolean {
@@ -142,7 +159,14 @@ export class HelpMascotStage {
     if (!pose.visible || !area) {
       this.ready.clear();
     } else {
-      this.ready.draw(pose, requests, area, time, delta);
+      const region = this.fitCanvas(area, this.request.origin());
+      this.ready.draw(
+        pose,
+        requests,
+        { ...area, left: area.left - region.left, top: area.top - region.top },
+        time,
+        delta,
+      );
     }
 
     if (this.motion.gone) {
@@ -153,6 +177,65 @@ export class HelpMascotStage {
       this.lastArea = null;
       this.lower();
     }
+  }
+
+  /**
+   * Gives the canvas the part of the window the mascot can be in: its spot, the info button it
+   * flies from, and some room around for the jumps. Moving it costs nothing; only a change of its
+   * size reallocates the drawing buffer.
+   * @returns the part of the window the canvas covers, in CSS pixels
+   */
+  private fitCanvas(area: StageArea, origin: DOMRect | null): StageArea {
+    const canvas = this.canvas;
+    const view = this.document.defaultView;
+    const screenWidth = view?.innerWidth ?? Number.POSITIVE_INFINITY;
+    const screenHeight = view?.innerHeight ?? Number.POSITIVE_INFINITY;
+    const margin = area.height * REGION_MARGIN;
+    const left = Math.min(area.left, origin?.left ?? area.left) - margin;
+    const top = Math.min(area.top, origin?.top ?? area.top) - margin;
+    const right = Math.max(area.left + area.width, origin?.right ?? 0) + margin;
+    const bottom = Math.max(area.top + area.height, origin?.bottom ?? 0) + margin;
+    const region: StageArea = {
+      left: Math.max(0, Math.floor(left)),
+      top: Math.max(0, Math.floor(top)),
+      width: 0,
+      height: 0,
+    };
+    const fitted: StageArea = {
+      ...region,
+      width: Math.max(1, Math.ceil(Math.min(right, screenWidth) - region.left)),
+      height: Math.max(1, Math.ceil(Math.min(bottom, screenHeight) - region.top)),
+    };
+    const last = this.region;
+    const changed =
+      last?.left !== fitted.left ||
+      last.top !== fitted.top ||
+      last.width !== fitted.width ||
+      last.height !== fitted.height;
+    if (canvas && changed) {
+      canvas.style.left = `${fitted.left}px`;
+      canvas.style.top = `${fitted.top}px`;
+      canvas.style.width = `${fitted.width}px`;
+      canvas.style.height = `${fitted.height}px`;
+      this.region = fitted;
+    }
+    return fitted;
+  }
+
+  /** Releases the renderer, the WebGL context and the canvas. */
+  private dispose(): void {
+    this.stopLoop();
+    this.session++;
+    this.motion = null;
+    this.request = null;
+    this.lastArea = null;
+    this.region = null;
+    const renderer = this.ready;
+    this.ready = null;
+    this.renderer = null;
+    renderer?.dispose();
+    this.canvas?.remove();
+    this.canvas = null;
   }
 
   private startLoop(): void {
@@ -195,9 +278,9 @@ export class HelpMascotStage {
     // beat. So the canvas is a manual popover too: shown after the pop, it is drawn above it.
     // The reset (margin, border, background...) undoes the browser's default popover styles.
     canvas.style.cssText =
-      'position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;' +
+      'position:fixed;left:0;top:0;right:auto;bottom:auto;width:100vw;height:100vh;max-width:none;max-height:none;' +
       'margin:0;padding:0;border:0;background:transparent;overflow:visible;' +
-      'pointer-events:none;z-index:99999';
+      `pointer-events:none;z-index:${CANVAS_Z_INDEX}`;
     if (this.supportsPopover(canvas)) canvas.setAttribute('popover', 'manual');
     canvas.hidden = true;
     this.document.body.appendChild(canvas);
