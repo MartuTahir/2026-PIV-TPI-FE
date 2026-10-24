@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
+
 import { SearchableSelectComponent } from './searchable-select.component';
 
 describe('SearchableSelectComponent', () => {
@@ -11,11 +13,12 @@ describe('SearchableSelectComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [SearchableSelectComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(SearchableSelectComponent);
     fixture.componentRef.setInput('label', 'Curso');
     fixture.componentRef.setInput('options', [
-      { value: 'c1', label: 'Programación II' },
+      { value: 'c1', label: 'Programación II', searchTerms: ['2026-COURSE-01'] },
       { value: 'c2', label: 'Bases de Datos' },
       { value: 'c3', label: 'Programación III' },
     ]);
@@ -89,10 +92,40 @@ describe('SearchableSelectComponent', () => {
     expect(options()).toEqual(['Programación II', 'Bases de Datos', 'Programación III']);
   });
 
+  it('chevronButton_togglesTheListAndAnnouncesItsState', () => {
+    const toggle = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[genericIconButton]',
+    )!;
+
+    expect(toggle.type).toBe('button');
+    expect(toggle.getAttribute('aria-label')).toBe('Mostrar opciones');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(options()).toEqual(['Programación II', 'Bases de Datos', 'Programación III']);
+    expect(toggle.getAttribute('aria-label')).toBe('Ocultar opciones');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(options()).toEqual([]);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('typing_filtersIgnoringCaseAndAccents', () => {
     type('PROGRAMACION');
 
     expect(options()).toEqual(['Programación II', 'Programación III']);
+  });
+
+  it('typing_matchesSearchTermsWithoutShowingThemAsOptionText', () => {
+    type('2026-course');
+
+    expect(options()).toEqual(['Programación II']);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('2026-COURSE-01');
   });
 
   it('typing_noMatch_saysSo', () => {

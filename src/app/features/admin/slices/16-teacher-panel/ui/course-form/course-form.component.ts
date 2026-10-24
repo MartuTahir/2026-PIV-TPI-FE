@@ -21,6 +21,7 @@ export const COURSE_PICKED_HINT = 'El panel se abre al elegir el curso.';
   template: `
     <app-course-picker
       [label]="'admin.teacherPanel.courseForm.course' | t"
+      [allowEmptyOptions]="true"
       [hint]="pickedHint"
       [value]="courseId() ?? ''"
       (valueChange)="pick($event)"

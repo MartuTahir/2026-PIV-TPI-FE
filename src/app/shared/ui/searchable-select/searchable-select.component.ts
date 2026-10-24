@@ -9,10 +9,16 @@ import {
   signal,
 } from '@angular/core';
 
+import { GenericIconButton } from '@2026-p4-fe/ui';
+
+import { I18nPort } from '../../../core/i18n';
+
 /** One entry of the list: the value the parent stores and the text the user reads and searches. */
 export interface SearchableSelectOption {
   value: string;
   label: string;
+  /** Extra hidden text that can find this option without exposing it in the list. */
+  searchTerms?: readonly string[];
 }
 
 /** Unique ids per instance, so two pickers on one page never share their list or label. */
@@ -36,6 +42,7 @@ function normalize(text: string): string {
 @Component({
   selector: 'app-searchable-select',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [GenericIconButton],
   host: {
     '(document:click)': 'onDocumentClick($event)',
   },
@@ -77,9 +84,21 @@ function normalize(text: string): string {
           (input)="onType($any($event.target).value)"
           (keydown)="onKeydown($event)"
         />
-        <svg class="chevron" [class.open]="isOpen()" viewBox="0 0 24 24" aria-hidden="true">
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
+        <button
+          genericIconButton
+          size="sm"
+          type="button"
+          tabindex="-1"
+          [attr.aria-label]="toggleListLabel()"
+          [attr.aria-expanded]="isOpen()"
+          [attr.aria-controls]="id + '-list'"
+          [disabled]="disabled()"
+          (click)="toggleList()"
+        >
+          <svg class="chevron" [class.open]="isOpen()" viewBox="0 0 24 24" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
       </div>
 
       @if (isOpen()) {
@@ -269,6 +288,7 @@ function normalize(text: string): string {
 })
 export class SearchableSelectComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly i18n = inject(I18nPort);
 
   readonly label = input.required<string>();
   readonly options = input<SearchableSelectOption[]>([]);
@@ -298,6 +318,13 @@ export class SearchableSelectComponent {
   readonly query = signal('');
   readonly activeIndex = signal(0);
 
+  readonly toggleListLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.isOpen() ? 'core.searchableSelect.hideOptions' : 'core.searchableSelect.showOptions',
+    );
+  });
+
   readonly selectedLabel = computed(
     () => this.options().find(option => option.value === this.value())?.label ?? '',
   );
@@ -309,7 +336,11 @@ export class SearchableSelectComponent {
     const query = normalize(this.query().trim());
     return query === ''
       ? this.options()
-      : this.options().filter(option => normalize(option.label).includes(query));
+      : this.options().filter(
+          option =>
+            normalize(option.label).includes(query) ||
+            (option.searchTerms?.some(term => normalize(term).includes(query)) ?? false),
+        );
   });
 
   readonly activeOptionId = computed(() =>
@@ -332,6 +363,19 @@ export class SearchableSelectComponent {
     const selected = this.options().findIndex(option => option.value === this.value());
     this.activeIndex.set(Math.max(0, selected));
     this.isOpen.set(true);
+  }
+
+  /** Opens or closes the list from the chevron and keeps typing focus in the combobox. */
+  toggleList(): void {
+    if (this.disabled()) {
+      return;
+    }
+    if (this.isOpen()) {
+      this.close();
+    } else {
+      this.openList();
+    }
+    this.host.nativeElement.querySelector<HTMLInputElement>('input')?.focus();
   }
 
   close(): void {

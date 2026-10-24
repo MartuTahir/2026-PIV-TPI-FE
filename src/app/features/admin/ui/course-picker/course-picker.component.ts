@@ -83,6 +83,8 @@ export class CoursePickerComponent {
   readonly value = input('');
   /** Offers "whole platform" first, for a field where no course is a valid answer. */
   readonly allowAll = input(false);
+  /** Keeps the field searchable while the course catalog is empty or still loading. */
+  readonly allowEmptyOptions = input(false);
   /** Text of that option; the whole platform when empty. */
   readonly allLabel = input('');
   /** Ids to offer instead of every course of the catalog. */
@@ -113,7 +115,7 @@ export class CoursePickerComponent {
     this.i18n.lang();
     return {
       placeholder: this.i18n.t(
-        this.courses().length === 0 && !this.allowAll()
+        this.courses().length === 0 && !this.allowAll() && !this.allowEmptyOptions()
           ? 'admin.courseCatalog.none'
           : 'admin.courseCatalog.search',
       ),
@@ -174,15 +176,15 @@ export class CoursePickerComponent {
     const options = this.courses().map((course, index) => {
       const key = labels[index].toLowerCase();
       if (!repeated.has(key)) {
-        return { value: course.id, label: labels[index] };
+        return { value: course.id, label: labels[index], searchTerms: [course.id] };
       }
       if (course.entry) {
         const dates = cohortStatusAndDates(course.entry, this.locale);
-        return { value: course.id, label: `${labels[index]} · ${dates}` };
+        return { value: course.id, label: `${labels[index]} · ${dates}`, searchTerms: [course.id] };
       }
       const place = (places.get(key) ?? 0) + 1;
       places.set(key, place);
-      return { value: course.id, label: `${labels[index]} (${place})` };
+      return { value: course.id, label: `${labels[index]} (${place})`, searchTerms: [course.id] };
     });
     const special = [...this.specialOptions()];
     return this.allowAll()
@@ -198,13 +200,17 @@ export class CoursePickerComponent {
   });
 
   protected readonly isDisabled = computed(
-    () => this.disabled() || (this.courses().length === 0 && !this.allowAll()),
+    () =>
+      this.disabled() ||
+      (this.courses().length === 0 && !this.allowAll() && !this.allowEmptyOptions()),
   );
 
   protected readonly effectiveDisabledHint = computed(
     () =>
       this.disabledHint() ||
-      (this.courses().length === 0 && !this.allowAll() ? this.texts().noneHint : ''),
+      (this.courses().length === 0 && !this.allowAll() && !this.allowEmptyOptions()
+        ? this.texts().noneHint
+        : ''),
   );
 
   constructor() {

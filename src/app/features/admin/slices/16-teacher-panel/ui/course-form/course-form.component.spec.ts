@@ -26,15 +26,17 @@ const COURSES = [
 describe('TeacherPanelCourseFormComponent', () => {
   let fixture: ComponentFixture<TeacherPanelCourseFormComponent>;
   let selected: string[];
+  let catalogCourses: ReturnType<typeof signal<typeof COURSES>>;
 
   beforeEach(async () => {
+    catalogCourses = signal(COURSES);
     await TestBed.configureTestingModule({
       imports: [TeacherPanelCourseFormComponent],
       providers: [
         provideSpanishI18n(),
         {
           provide: AdminCourseCatalogService,
-          useValue: { entries: signal(COURSES), ensureLoaded: vi.fn() },
+          useValue: { entries: catalogCourses, ensureLoaded: vi.fn() },
         },
       ],
     }).compileComponents();
@@ -68,6 +70,39 @@ describe('TeacherPanelCourseFormComponent', () => {
 
     expect(
       Array.from(host().querySelectorAll('[role="option"]')).map(option =>
+        option.textContent?.trim(),
+      ),
+    ).toEqual(['Programación IV', 'Redes']);
+  });
+
+  it('render_course_canSearchByCourseCodeWithoutShowingItInTheList', () => {
+    input().value = 'c-prog';
+    input().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(
+      Array.from(host().querySelectorAll<HTMLElement>('[role="option"]')).map(option =>
+        option.textContent?.trim(),
+      ),
+    ).toEqual(['Programación IV']);
+    expect(host().textContent).not.toContain('c-prog');
+  });
+
+  it('render_course_keepsTheInputEnabledWhileTheCatalogIsEmpty', () => {
+    catalogCourses.set([]);
+    fixture.detectChanges();
+
+    expect(input().disabled).toBe(false);
+    expect(input().placeholder).toBe('Buscar curso…');
+  });
+
+  it('render_course_chevronOpensTheFullCourseList', () => {
+    const toggle = host().querySelector<HTMLButtonElement>('button[genericIconButton]')!;
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(
+      Array.from(host().querySelectorAll<HTMLElement>('[role="option"]')).map(option =>
         option.textContent?.trim(),
       ),
     ).toEqual(['Programación IV', 'Redes']);

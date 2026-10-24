@@ -464,6 +464,10 @@
       "next": "Siguiente",
       "done": "Entendido",
       "step": "Paso {{ current }} de {{ total }}"
+    },
+    "searchableSelect": {
+      "showOptions": "Mostrar opciones",
+      "hideOptions": "Ocultar opciones"
     }
   },
   "myAttempts": {
