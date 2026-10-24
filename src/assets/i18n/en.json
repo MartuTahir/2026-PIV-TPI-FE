@@ -3990,6 +3990,7 @@
       "editTitle": "Edit question",
       "newSubtitle": "It is added to the quiz and reaches your bank when you save the quiz.",
       "editBankSubtitle": "Changes are saved to your bank as a new version when you save the quiz.",
+      "editSavedSubtitle": "Changes go to the new version of the quiz when you save it; earlier attempts keep the question as it was.",
       "closeEditor": "Close the editor",
       "chooseType": "Question type",
       "typeHints": {
@@ -4109,7 +4110,7 @@
       "title": "Edit quiz",
       "loading": "Loading the quiz…",
       "attemptsTitle": "This quiz already has attempts",
-      "attempts": "Attempts in progress: {{ open }}. Submissions: {{ submitted }}. They keep the version they answered, with their grades; the attempts opened after you save get this version.",
+      "attempts": "In progress: {{ open }} · Submitted: {{ submitted }}. They keep their version and grade; the next attempts get the one you save.",
       "failedTitle": "We could not load the quiz",
       "failed": "Try again in a moment. If the problem continues, go back to the list.",
       "retry": "Try again",

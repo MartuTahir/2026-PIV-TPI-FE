@@ -3990,6 +3990,7 @@
       "editTitle": "Editar pregunta",
       "newSubtitle": "Se agrega al cuestionario y llega a tu banco cuando guardes el cuestionario.",
       "editBankSubtitle": "Los cambios se guardan en tu banco como una versión nueva cuando guardes el cuestionario.",
+      "editSavedSubtitle": "Los cambios van a la versión nueva del cuestionario cuando lo guardes; los intentos anteriores siguen con la pregunta como estaba.",
       "closeEditor": "Cerrar el editor",
       "chooseType": "Tipo de pregunta",
       "typeHints": {
@@ -4109,7 +4110,7 @@
       "title": "Editar cuestionario",
       "loading": "Cargando el cuestionario…",
       "attemptsTitle": "Este cuestionario ya tiene intentos",
-      "attempts": "Intentos en curso: {{ open }}. Entregas: {{ submitted }}. Siguen con la versión que respondieron, con sus notas; los intentos que se abran después de guardar reciben esta versión.",
+      "attempts": "En curso: {{ open }} · Entregados: {{ submitted }}. Conservan su versión y su nota; los próximos intentos reciben la que guardes.",
       "failedTitle": "No pudimos cargar el cuestionario",
       "failed": "Reintentá en unos momentos. Si el problema sigue, volvé al listado.",
       "retry": "Reintentar",

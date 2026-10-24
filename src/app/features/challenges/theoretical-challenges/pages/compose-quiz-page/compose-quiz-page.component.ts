@@ -695,10 +695,13 @@ export class ComposeQuizPageComponent {
     this.i18n.lang();
     const key = this.editor()?.key;
     const selection = key ? this.selected().find(candidate => candidate.key === key) : undefined;
+    if (selection?.kind !== 'bank') return this.i18n.t('myQuiz.composer.newSubtitle');
+    // A saved question of the quiz being edited is the quiz's own copy, not a bank question.
+    const saved = this.editSeed?.selections.some(
+      seed => seed.item.itemId === selection.item.itemId,
+    );
     return this.i18n.t(
-      selection?.kind === 'bank'
-        ? 'myQuiz.composer.editBankSubtitle'
-        : 'myQuiz.composer.newSubtitle',
+      saved ? 'myQuiz.composer.editSavedSubtitle' : 'myQuiz.composer.editBankSubtitle',
     );
   });
 

@@ -1756,7 +1756,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.editLoad()).toBe('ready');
       expect(page.selected().length).toBe(2);
       expect(page.editAttempts()).toEqual({ open: 1, submitted: 2 });
-      expect(element.textContent).toContain('Intentos en curso: 1. Entregas: 2.');
+      expect(element.textContent).toContain('En curso: 1 · Entregados: 2.');
     });
 
     it('offers to try again when the quiz cannot be loaded', async () => {
@@ -1820,6 +1820,8 @@ describe('ComposeQuizPageComponent', () => {
       await startEditing();
 
       page.editQuestion('bank-71');
+      // A saved question is the quiz's own copy: the drawer says where its changes go.
+      expect(page.editorSubtitle()).toContain('versión nueva del cuestionario');
       editorForm().statement.set('¿Qué es un puerto TCP?');
       page.confirmEditor();
       page.save();
