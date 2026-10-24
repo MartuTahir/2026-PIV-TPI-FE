@@ -44,13 +44,7 @@
           </a>
         } @else {
           <!-- Without an archipelago to go back to, the way out is My courses. -->
-          <a
-            genericButton
-            variant="success"
-            size="sm"
-            routerLink="/courses"
-            [title]="'hexWorld.backTitle' | t"
-          >
+          <a genericButton variant="success" size="sm" routerLink="/courses">
             {{ 'hexWorld.myClasses' | t }}
           </a>
         }
@@ -62,25 +56,23 @@
           <!-- How many nodes of the unit are done, centered in the bar. The count is the kit's link
                button that shows or hides the list of nodes it counts; the bar sits below it. -->
           <div class="hud-unit-progress">
-            <generic-tooltip [text]="'hexWorld.listToggleTitle' | t">
-              <generic-button
-                #contentsToggle
-                variant="link"
-                size="sm"
-                [ariaExpanded]="contentsOpen()"
-                ariaControls="unit-contents-panel"
-                [ariaLabel]="'hexWorld.progressToggle' | t: { progress: unitProgressText() }"
-                (click)="contentsOpen.set(!contentsOpen())"
-              >
-                {{ 'hexWorld.unitProgressCount' | t: progress }}
-                <generic-icon
-                  class="hud-unit-progress-arrow"
-                  [class.hud-unit-progress-arrow-open]="contentsOpen()"
-                  name="chevron"
-                  [size]="14"
-                />
-              </generic-button>
-            </generic-tooltip>
+            <generic-button
+              #contentsToggle
+              variant="link"
+              size="sm"
+              [ariaExpanded]="contentsOpen()"
+              ariaControls="unit-contents-panel"
+              [ariaLabel]="'hexWorld.progressToggle' | t: { progress: unitProgressText() }"
+              (click)="contentsOpen.set(!contentsOpen())"
+            >
+              {{ 'hexWorld.unitProgressCount' | t: progress }}
+              <generic-icon
+                class="hud-unit-progress-arrow"
+                [class.hud-unit-progress-arrow-open]="contentsOpen()"
+                name="chevron"
+                [size]="14"
+              />
+            </generic-button>
             <!-- ui-review: visual-only bar hidden with aria-hidden; the count button above names it -->
             <generic-progress
               aria-hidden="true"
@@ -126,24 +118,49 @@
         }
       </div>
 
-      <!-- The camera view lives in the settings menu: the HUD keeps only what is used while
-           playing, so the bar stays centred and short (M-04). -->
       <div class="hud-actions">
+        <div class="camera-btn-group" role="group" [attr.aria-label]="'hexWorld.cameraLabel' | t">
+          <button
+            genericButton
+            [variant]="view() === 'third' ? 'secondary' : 'ghost'"
+            size="sm"
+            [attr.aria-pressed]="view() === 'third'"
+            (click)="setCameraView('third')"
+          >
+            {{ 'hexWorld.cameraModesShort.third' | t }}
+          </button>
+          <button
+            genericButton
+            [variant]="view() === 'first' ? 'secondary' : 'ghost'"
+            size="sm"
+            [attr.aria-pressed]="view() === 'first'"
+            (click)="setCameraView('first')"
+          >
+            {{ 'hexWorld.cameraModesShort.first' | t }}
+          </button>
+          <button
+            genericButton
+            [variant]="view() === 'free' ? 'secondary' : 'ghost'"
+            size="sm"
+            [attr.aria-pressed]="view() === 'free'"
+            (click)="setCameraView('free')"
+          >
+            {{ 'hexWorld.cameraModesShort.free' | t }}
+          </button>
+        </div>
         @if (isStudentSession()) {
-          <generic-tooltip [text]="'hexWorld.inventoryToggleTitle' | t">
-            <button
-              #inventoryToggle
-              genericIconButton
-              size="sm"
-              type="button"
-              [attr.aria-expanded]="inventoryOpen()"
-              aria-controls="inventory-panel"
-              [attr.aria-label]="'hexWorld.inventoryToggleTitle' | t"
-              (click)="inventoryOpen.set(!inventoryOpen())"
-            >
-              <generic-icon name="bag" [size]="18" />
-            </button>
-          </generic-tooltip>
+          <button
+            #inventoryToggle
+            genericIconButton
+            size="sm"
+            type="button"
+            [attr.aria-expanded]="inventoryOpen()"
+            aria-controls="inventory-panel"
+            [attr.aria-label]="'hexWorld.inventoryToggleTitle' | t"
+            (click)="inventoryOpen.set(!inventoryOpen())"
+          >
+            <generic-icon name="bag" [size]="18" />
+          </button>
         }
         <generic-dropdown
           [label]="'hexWorld.settings' | t"
@@ -238,17 +255,16 @@
       >
         <div class="hud-contents-head">
           <generic-title [level]="2" class="hud-title">{{ 'hexWorld.contents' | t }}</generic-title>
-          <generic-tooltip class="hud-contents-close" [text]="'hexWorld.hideList' | t">
-            <button
-              genericIconButton
-              size="sm"
-              type="button"
-              [attr.aria-label]="'hexWorld.hideList' | t"
-              (click)="closeContents()"
-            >
-              <generic-icon name="close" [size]="20" />
-            </button>
-          </generic-tooltip>
+          <button
+            class="hud-contents-close"
+            genericIconButton
+            size="sm"
+            type="button"
+            [attr.aria-label]="'hexWorld.hideList' | t"
+            (click)="closeContents()"
+          >
+            <generic-icon name="close" [size]="20" />
+          </button>
         </div>
         @if (zoneLinks(); as links) {
           <!-- HU-58: the portals as links, so a zone is reachable without the 3D or walking up to

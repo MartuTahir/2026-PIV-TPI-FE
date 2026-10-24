@@ -19,6 +19,14 @@
   border-left: 4px solid transparent;
 }
 
+.code-line-pickable {
+  cursor: pointer;
+}
+
+.code-line-pickable:hover:not(.code-line-marked, .code-line-pending) {
+  background: color-mix(in srgb, var(--tpi-primary) 6%, transparent);
+}
+
 .code-line-marked {
   border-left-color: var(--tpi-warning);
   background: color-mix(in srgb, var(--tpi-warning) 14%, transparent);

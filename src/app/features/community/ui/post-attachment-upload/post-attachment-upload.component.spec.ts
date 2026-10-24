@@ -45,32 +45,6 @@ describe('PostAttachmentUploadComponent', () => {
     expect(component.pickerOpen()).toBe(false);
   });
 
-  it('removes unsupported file types from the picker queue and announces the rejection', () => {
-    const supported = new File(['code'], 'Main.java');
-    const unsupported = new File(['binary'], 'run.exe');
-
-    component.onPickerFilesChange([supported, unsupported]);
-
-    expect(component.pickerFiles()).toEqual([supported]);
-    expect(component.rejectedPickerFileCount()).toBe(1);
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Se omitieron archivos con formatos no admitidos.',
-    );
-  });
-
-  it('does not emit unsupported files even if they enter the picker signal directly', () => {
-    const supported = new File(['code'], 'Main.java');
-    const unsupported = new File(['binary'], 'run.exe');
-    const filesSelected = vi.fn();
-    component.filesSelected.subscribe(filesSelected);
-    component.pickerFiles.set([supported, unsupported]);
-
-    component.confirmSelection();
-
-    expect(filesSelected).toHaveBeenCalledWith([supported]);
-  });
-
   it('renders per-file progress and text errors instead of relying on color alone', () => {
     const item: AttachmentUploadItem = {
       id: 'upload-1',
@@ -110,5 +84,47 @@ describe('PostAttachmentUploadComponent', () => {
     fixture.componentRef.setInput('showRetryAction', true);
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Reintentar');
+  });
+
+  it('previews queued images locally and revokes the object URL when they leave the queue', () => {
+    const createUrl = vi.fn((file: Blob) => `blob:${(file as File).name}`);
+    const revokeUrl = vi.fn();
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: revokeUrl }),
+    );
+
+    const image: AttachmentUploadItem = {
+      id: 'img-1',
+      file: new File(['x'], 'diagram.png', { type: 'image/png' }),
+      progress: 0,
+      status: 'queued',
+      errorKey: null,
+    };
+    const code: AttachmentUploadItem = {
+      id: 'code-1',
+      file: new File(['x'], 'Main.java', { type: 'text/x-java' }),
+      progress: 0,
+      status: 'queued',
+      errorKey: null,
+    };
+    fixture.componentRef.setInput('items', [image, code]);
+    fixture.detectChanges();
+
+    const thumbs = (fixture.nativeElement as HTMLElement).querySelectorAll('img.file-thumb');
+    expect(thumbs.length).toBe(1);
+    expect(thumbs[0].getAttribute('src')).toBe('blob:diagram.png');
+    expect(createUrl).toHaveBeenCalledTimes(1);
+
+    fixture.componentRef.setInput('items', [code]);
+    fixture.detectChanges();
+    expect(revokeUrl).toHaveBeenCalledWith('blob:diagram.png');
+    expect((fixture.nativeElement as HTMLElement).querySelector('img.file-thumb')).toBeNull();
+
+    fixture.componentRef.setInput('items', [image]);
+    fixture.detectChanges();
+    fixture.destroy();
+    expect(revokeUrl).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
   });
 });

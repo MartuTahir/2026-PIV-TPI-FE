@@ -6,7 +6,7 @@ import {
   HttpResponse,
 } from '@angular/common/http';
 
-import { Observable, firstValueFrom, of, throwError } from 'rxjs';
+import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -20,6 +20,7 @@ import {
   contentStatusEndpoint,
   provisioningRetryEndpoint,
   provisioningStatusEndpoint,
+  refactoringBaselineEndpoint,
   templateFilesEndpoint,
   templateRefsFromHeaders,
   templateSyncEndpoint,
@@ -296,7 +297,7 @@ describe('ChallengeAuthoringService', () => {
       );
       expect(lastPost?.body).toEqual({ files: [{ path: 'Main.java', content: 'class Main {}' }] });
       expect(run.status).toBe('PENDING');
-      const previewRequest = resourceCallbacks.at(-1)?.();
+      const previewRequest = resourceCallbacks[4]?.();
       expect(
         previewRequest && typeof previewRequest !== 'string' ? previewRequest.url : previewRequest,
       ).toContain('/previews/preview-2');
@@ -308,7 +309,7 @@ describe('ChallengeAuthoringService', () => {
       postResult$ = of({ previewId: 'preview-3', status: 'PENDING' });
       service.rerunBugFixBaseline([]).subscribe();
 
-      const request = resourceCallbacks.at(-1)?.();
+      const request = resourceCallbacks[4]?.();
       expect(request && typeof request !== 'string' ? request.url : request).toContain(
         '/bug-fix-baseline/previews/preview-3',
       );
@@ -320,7 +321,7 @@ describe('ChallengeAuthoringService', () => {
       postResult$ = of({ previewId: 'preview-4', status: 'PENDING' });
       service.rerunBugFixBaseline([]).subscribe();
       const previewUrl = (): unknown => {
-        const request = resourceCallbacks.at(-1)?.();
+        const request = resourceCallbacks[4]?.();
         return request && typeof request !== 'string' ? request.url : request;
       };
       expect(previewUrl()).toContain('/previews/preview-4');
@@ -336,6 +337,153 @@ describe('ChallengeAuthoringService', () => {
       const service = TestBed.inject(ChallengeAuthoringService);
 
       const error = await firstValueFrom(service.rerunBugFixBaseline([])).catch(
+        (caught: unknown) => caught,
+      );
+
+      expect((error as Error).message).toContain('No challenge selected');
+    });
+  });
+
+  describe('refactoring baseline and preview', () => {
+    it('builds its endpoint', () => {
+      expect(refactoringBaselineEndpoint('challenge-1')).toBe(
+        '/practical-challenge/challenges/challenge-1/refactoring-baseline',
+      );
+    });
+
+    it('reads the baseline only for a refactoring challenge, without the error toast of a 404', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      challengePresent = true;
+
+      expect(resourceCallbacks[5]()).toBeUndefined();
+
+      challengeType = ChallengeType.Refactoring;
+      const request = resourceCallbacks[5]();
+      if (!request || typeof request === 'string') {
+        throw new Error('Expected a baseline request with an HTTP context');
+      }
+      expect(request.url).toBe('/practical-challenge/challenges/challenge-1/refactoring-baseline');
+      expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('retries the saved baseline through the runs endpoint', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ baselineId: 'baseline-retry', status: 'PENDING' });
+      const result = await firstValueFrom(service.retryStoredRefactoringBaseline());
+      expect(lastPost?.path).toBe(
+        '/practical-challenge/challenges/challenge-1/refactoring-baseline/runs',
+      );
+      expect(lastPost?.body).toEqual({});
+      expect(result.status).toBe('PENDING');
+    });
+
+    it('posts a draft preview and reads its independent result', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-refactoring', status: 'PENDING' });
+
+      const preview = await firstValueFrom(
+        service.rerunRefactoringBaseline(
+          [{ path: 'Main.java', content: 'class Main {}' }],
+          'draft-signature',
+        ),
+      );
+
+      expect(lastPost?.path).toBe(
+        '/practical-challenge/challenges/challenge-1/refactoring-baseline/previews',
+      );
+      expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(service.refactoringPreviewSignature()).toBe('draft-signature');
+      expect(lastPost?.body).toEqual({
+        files: [{ path: 'Main.java', content: 'class Main {}' }],
+      });
+      expect(preview.status).toBe('PENDING');
+      const previewRequest = resourceCallbacks[6]?.();
+      expect(
+        previewRequest && typeof previewRequest !== 'string' ? previewRequest.url : previewRequest,
+      ).toContain('/previews/preview-refactoring');
+    });
+
+    it('exposes and clears the preview that is currently shown', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      expect(service.hasRefactoringPreview()).toBe(false);
+      postResult$ = of({ previewId: 'preview-refactoring', status: 'PENDING' });
+
+      await firstValueFrom(service.rerunRefactoringBaseline([]));
+      expect(service.hasRefactoringPreview()).toBe(true);
+
+      service.clearRefactoringPreview();
+      expect(service.hasRefactoringPreview()).toBe(false);
+      expect(resourceCallbacks[6]?.()).toBeUndefined();
+    });
+
+    it('forgets the refactoring preview when another challenge is selected', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-refactoring', status: 'PENDING' });
+      service.rerunRefactoringBaseline([]).subscribe();
+      const previewUrl = (): unknown => {
+        const request = resourceCallbacks[6]?.();
+        return request && typeof request !== 'string' ? request.url : request;
+      };
+      expect(previewUrl()).toContain('/previews/preview-refactoring');
+
+      service.select('challenge-1');
+      expect(previewUrl()).toContain('/previews/preview-refactoring');
+
+      service.select('challenge-2');
+      expect(previewUrl()).toBeUndefined();
+    });
+
+    it('ignores a preview response from a challenge that is no longer selected', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      const result = new Subject<unknown>();
+      postResult$ = result;
+      service.rerunRefactoringBaseline([], 'draft-signature').subscribe();
+
+      service.select('challenge-2');
+      result.next({ previewId: 'preview-old', status: 'PENDING' });
+      result.complete();
+
+      expect(service.hasRefactoringPreview()).toBe(false);
+      expect(service.refactoringPreviewSignature()).toBeNull();
+    });
+
+    it('forgets the preview signature together with the preview of another challenge', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-refactoring', status: 'PENDING' });
+      await firstValueFrom(service.rerunRefactoringBaseline([], 'draft-signature'));
+
+      service.select('challenge-1');
+      expect(service.refactoringPreviewSignature()).toBe('draft-signature');
+
+      service.select('challenge-2');
+      expect(service.refactoringPreviewSignature()).toBeNull();
+    });
+
+    it('fails the refactoring preview resource when its result request fails', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-refactoring', status: 'PENDING' });
+      service.rerunRefactoringBaseline([]).subscribe();
+
+      const request = resourceCallbacks[6]?.();
+      const target = request && typeof request !== 'string' ? request.url : request;
+      expect(target).toContain('/refactoring-baseline/previews/preview-refactoring');
+      expect(
+        request && typeof request !== 'string' ? request.context?.get(SKIP_ERROR_TOAST) : null,
+      ).toBe(true);
+    });
+
+    it('rejects a refactoring run when no challenge has been selected', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+
+      const error = await firstValueFrom(service.rerunRefactoringBaseline([])).catch(
         (caught: unknown) => caught,
       );
 
