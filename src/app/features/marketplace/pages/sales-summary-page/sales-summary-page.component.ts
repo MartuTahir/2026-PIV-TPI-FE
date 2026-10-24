@@ -13,7 +13,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericIcon,
-  GenericInput,
+  GenericDateField,
   GenericItemIcon,
   GenericProgress,
   GenericSelect,
@@ -84,7 +84,7 @@ function displayDay(iso: string): string {
     GenericButton,
     GenericCallout,
     GenericIcon,
-    GenericInput,
+    GenericDateField,
     GenericItemIcon,
     GenericProgress,
     GenericSelect,
@@ -110,18 +110,31 @@ function displayDay(iso: string): string {
           </div>
           <div class="period">
             @if (preset() === 'custom') {
-              <generic-input
-                type="date"
+              <generic-date-field
                 [label]="'salesSummary.period.from' | t"
+                [placeholder]="'common.dateField.placeholder' | t"
+                [pickerLabel]="'common.dateField.picker' | t"
+                [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                [invalidLabel]="'common.dateField.invalid' | t"
+                [outOfRangeLabel]="'common.dateField.outOfRange' | t"
+                [locale]="i18n.locale()"
                 [(value)]="from"
               />
-              <generic-input
-                type="date"
+              <generic-date-field
                 [label]="'salesSummary.period.to' | t"
+                [placeholder]="'common.dateField.placeholder' | t"
+                [pickerLabel]="'common.dateField.picker' | t"
+                [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                [invalidLabel]="'common.dateField.invalid' | t"
+                [outOfRangeLabel]="'common.dateField.outOfRange' | t"
+                [locale]="i18n.locale()"
                 [error]="periodError()"
                 [(value)]="to"
               />
-              <generic-button variant="ghost" size="sm" (click)="clearPeriod()">
+              <!-- Default size: the same height as the date fields and the period select beside it. -->
+              <generic-button variant="ghost" (click)="clearPeriod()">
                 {{ 'salesSummary.period.clear' | t }}
               </generic-button>
             }
@@ -261,7 +274,7 @@ function displayDay(iso: string): string {
 export class SalesSummaryPageComponent {
   private readonly salesService = inject(SalesSummaryService);
   private readonly permissions = inject(PermissionsService);
-  private readonly i18n = inject(I18nPort);
+  protected readonly i18n = inject(I18nPort);
   private readonly catalogService = inject(CatalogManageService);
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */

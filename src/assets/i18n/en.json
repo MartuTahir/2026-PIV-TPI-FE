@@ -4855,7 +4855,8 @@
         "overCutoff": "The duration exceeds the time left in the cohort. Review days, hours and minutes; the server confirms the limit when saving.",
         "reviewTitle": "Review duration",
         "unavailableTitle": "The cohort is about to end",
-        "unavailable": "Less than one minute remains in the cohort. A publication can no longer be configured."
+        "unavailable": "Less than one minute remains in the cohort. A publication can no longer be configured.",
+        "hint": "Optional. Leave it blank and the offer lasts until the cohort ends."
       },
       "icon": {
         "label": "Icon",
@@ -6178,7 +6179,13 @@
             "finalPhase": "Enter the final phase minutes; it must be shorter than the duration.",
             "start": "Choose an opening in the future."
           },
-          "requiredNote": "Fields marked with * are required."
+          "requiredNote": "Fields marked with * are required.",
+          "timingGroup": "Duration and closing",
+          "amountsGroup": "Bid amounts",
+          "startDate": "Date",
+          "startTime": "Time (24 h)",
+          "hourLabel": "Hour",
+          "minuteLabel": "Minutes"
         },
         "viewLabel": "Auctions view"
       },
@@ -19684,6 +19691,14 @@
     },
     "clipboard": {
       "copyFailed": "We couldn't copy to the clipboard. Check your browser permissions or copy the text manually."
+    },
+    "dateField": {
+      "placeholder": "dd/mm/yyyy",
+      "picker": "Open calendar",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "invalid": "Type a real date in the dd/mm/yyyy format.",
+      "outOfRange": "Pick a date inside the allowed range."
     }
   },
   "groupProgress": {
