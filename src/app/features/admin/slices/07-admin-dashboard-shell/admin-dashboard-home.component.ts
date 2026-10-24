@@ -14,9 +14,13 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericChart,
+  type GenericChartPoint,
   GenericEmptyState,
   GenericIcon,
   GenericProgress,
+  GenericSegmented,
+  type GenericSegmentedOption,
   GenericSkeleton,
   GenericStat,
 } from '@2026-p4-fe/ui';
@@ -24,9 +28,11 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
 import { DEFAULT_POLL_MS, pollEvery } from '../../../../core/utils/poll-every';
 
 import { CourseLookupService } from '../../data-access/course-lookup.service';
+import { RiskLevel } from '../../data-access/reports.models';
 import { teamName } from '../../data-access/team-names';
 import { AdminAuditService } from '../11-admin-audit/data-access/admin-audit.service';
 import { AuditEntry } from '../11-admin-audit/data-access/admin-audit.models';
@@ -34,42 +40,17 @@ import { MISSING_VALUE, isUuid, resourceOf } from '../11-admin-audit/data-access
 import { eventLabelKey } from '../11-admin-audit/data-access/audit-event-types';
 import { CsatKpi } from '../15-kpi-dashboard/data-access/csat-kpi.models';
 import { KpiDashboardService } from '../15-kpi-dashboard/data-access/kpi-dashboard.service';
-import { TeacherPanel, countAtLevel } from '../16-teacher-panel/data-access/teacher-panel.models';
+import {
+  TeacherPanel,
+  countAtLevel,
+  countTrends,
+} from '../16-teacher-panel/data-access/teacher-panel.models';
 import { TeacherPanelService } from '../16-teacher-panel/data-access/teacher-panel.service';
-import { buildAttentionItems } from './data-access/attention';
+import { agoOf, buildAttentionItems } from './data-access/attention';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import { AttentionQueueComponent } from './ui/attention-queue/attention-queue.component';
 import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
-
-/** How a block of the overview is doing: its own request decides, so one failure hides nothing else. */
-export type BlockState = 'loading' | 'error' | 'ready';
-
-/** What the overview needs to know about a request to tell how its block is doing. */
-interface RequestLike {
-  error(): unknown;
-  isLoading(): boolean;
-  hasValue(): boolean;
-}
-
-/**
- * State of a block from its request.
- *
- * @param request resource behind the block; absent when the user cannot read it.
- * @param kept whether the block still holds data from an earlier read: a reload that is running or
- *   failed keeps it on screen (the overview polls, so a failed reload is routine).
- * @returns `error` when it failed with nothing to show, `loading` while it has nothing to show
- *   yet, `ready` otherwise.
- */
-export function blockStateOf(request: RequestLike | undefined, kept = false): BlockState {
-  if (!request || kept) {
-    return 'ready';
-  }
-  if (request.error()) {
-    return 'error';
-  }
-  return request.isLoading() && !request.hasValue() ? 'loading' : 'ready';
-}
 
 /** Most courses the satisfaction block lists; the screen with the whole list is one click away. */
 const MAX_CSAT_COURSES = 3;
@@ -86,6 +67,64 @@ interface MeterRow {
   label: string;
   value: number;
   tone: 'primary' | 'gold' | 'success' | 'danger';
+}
+
+/** One risk level of the course: a slice of the donut and a card that links to its students. */
+interface RiskRow extends MeterRow {
+  key: 'high' | 'medium' | 'low';
+  level: RiskLevel;
+  /** Color of its slice, the same as the tone of its card. */
+  color: string;
+  /** "5 % del curso": the share of the course in this level, said in words. */
+  hint: string;
+  /** Accessible name of the link: how many students it lists, not only the level. */
+  linkLabel: string;
+}
+
+/** How the risk block draws the course: the donut, or one card per level that links to its students. */
+export type RiskView = 'chart' | 'levels';
+
+/** Where the chosen view of the risk block is remembered (`list-views` §1). */
+export const RISK_VIEW_KEY = 'tpi.view.admin.overview.risk';
+
+/** The view the risk block was left in; the donut by default. */
+function savedRiskView(): RiskView {
+  try {
+    return localStorage.getItem(RISK_VIEW_KEY) === 'levels' ? 'levels' : 'chart';
+  } catch {
+    return 'chart';
+  }
+}
+
+/** Risk levels, most urgent first, with the kit tone of their card and the color of their slice. */
+const RISK_ROWS: readonly Pick<RiskRow, 'key' | 'level' | 'tone' | 'color'>[] = [
+  { key: 'high', level: 'RED', tone: 'danger', color: 'var(--tpi-danger)' },
+  { key: 'medium', level: 'YELLOW', tone: 'gold', color: 'var(--tpi-warning)' },
+  { key: 'low', level: 'GREEN', tone: 'success', color: 'var(--tpi-success)' },
+];
+
+/**
+ * Factors of the backend classifier (AcademicRiskClassifier) that explain a risk. The approval one
+ * only says a student is fine, so it is not a reason; a code not listed here is left out.
+ */
+const RISK_REASONS = [
+  'INACTIVITY_GT_10_DAYS',
+  'INACTIVITY_5_TO_10_DAYS',
+  'FAILURE_RATE_GT_60',
+  'FAILURE_RATE_40_TO_60',
+  'LIVES_EXHAUSTED',
+  'INSUFFICIENT_SAMPLE',
+  'MODERATE_PERFORMANCE_GAP',
+] as const;
+
+/** How many reasons the block lists: the most frequent ones, the panel has the rest. */
+const RISK_REASONS_SHOWN = 3;
+
+/** A reason of risk and how many students at high or medium risk have it. */
+interface RiskReason {
+  code: string;
+  count: number;
+  text: string;
 }
 
 /**
@@ -131,9 +170,11 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericChart,
     GenericEmptyState,
     GenericIcon,
     GenericProgress,
+    GenericSegmented,
     CoursePickerComponent,
     GenericSkeleton,
     GenericStat,
@@ -270,7 +311,10 @@ export class AdminDashboardHomeComponent {
   });
 
   readonly highRiskStudents = computed(() => this.riskCounts()?.high ?? null);
-  readonly studentsInCourse = computed(() => {
+  /** All students returned by the panel, including those without a computed risk. */
+  readonly studentsInCourse = computed(() => this.lastPanel()?.students.length ?? 0);
+  /** The classified population represented by the risk chart and its percentages. */
+  readonly studentsWithRisk = computed(() => {
     const counts = this.riskCounts();
     return counts ? counts.high + counts.medium + counts.low : 0;
   });
@@ -356,24 +400,151 @@ export class AdminDashboardHomeComponent {
   });
 
   // ── Bars ─────────────────────────────────────────────────────────────────────────────────────
-  /** One bar per risk level of the course: its name and its count are text, color only adds to them. */
-  readonly riskRows = computed<MeterRow[]>(() => {
+  /** What the risk block says about the course on screen: which one, and how many students it has. */
+  readonly riskCaption = computed(() => {
+    this.i18n.lang();
+    const count = this.studentsInCourse();
+    return this.i18n.t(
+      count === 1
+        ? 'admin.backoffice.home.riskChart.captionOne'
+        : 'admin.backoffice.home.riskChart.captionMany',
+      { course: this.selectedCourseName(), count, calculated: this.studentsWithRisk() },
+    );
+  });
+
+  /**
+   * One card per risk level of the course, most urgent first: its name, count and share are text,
+   * color only adds to them. Each one opens the teacher panel filtered by that level.
+   */
+  readonly riskRows = computed<RiskRow[]>(() => {
     this.i18n.lang();
     const counts = this.riskCounts();
     if (!counts) {
       return [];
     }
-    const label = (level: 'high' | 'medium' | 'low'): string =>
-      this.i18n.t(`admin.backoffice.home.riskChart.${level}`);
+    const total = this.studentsWithRisk();
+    return RISK_ROWS.map(({ key, level, tone, color }) => {
+      const value = counts[key];
+      const share = total > 0 ? Math.round((value / total) * 100) : 0;
+      const label = this.i18n.t(`admin.backoffice.home.riskChart.${key}`);
+      return {
+        key,
+        level,
+        tone,
+        color,
+        label,
+        value,
+        hint: this.i18n.t('admin.backoffice.home.riskChart.share', { share }),
+        linkLabel: this.i18n.t('admin.backoffice.home.riskChart.levelLink', {
+          count: value,
+          level: label,
+        }),
+      };
+    });
+  });
+
+  /** The same levels as slices of the donut, in the color of their card. */
+  readonly riskSlices = computed<GenericChartPoint[]>(() =>
+    this.riskRows().map(({ label, value, color }) => ({ label, value, color })),
+  );
+
+  /** Which view of the risk the block shows: one at a time, the donut unless the admin picked the cards. */
+  readonly riskView = signal<RiskView>(savedRiskView());
+
+  /** The two views of the risk block, as the options of its switch. */
+  readonly riskViewOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
     return [
-      { key: 'high', label: label('high'), value: counts.high, tone: 'danger' },
-      { key: 'medium', label: label('medium'), value: counts.medium, tone: 'gold' },
-      { key: 'low', label: label('low'), value: counts.low, tone: 'success' },
+      { value: 'chart', label: this.i18n.t('admin.backoffice.home.riskChart.view.chart') },
+      { value: 'levels', label: this.i18n.t('admin.backoffice.home.riskChart.view.levels') },
     ];
   });
 
-  /** Students of the course, the whole a risk bar is measured against (never 0, to keep the bar valid). */
-  readonly riskMax = computed(() => Math.max(this.studentsInCourse(), 1));
+  /** Shows the view the admin picked and remembers it for the next visit. */
+  setRiskView(view: string): void {
+    const picked: RiskView = view === 'levels' ? 'levels' : 'chart';
+    this.riskView.set(picked);
+    try {
+      localStorage.setItem(RISK_VIEW_KEY, picked);
+    } catch {
+      // The preference is a convenience: without storage the donut is shown.
+    }
+  }
+
+  /** Approval rate of the course and when its risk was last computed, whichever of them is known. */
+  readonly riskFacts = computed(() => {
+    this.i18n.lang();
+    const panel = this.lastPanel();
+    if (!panel) {
+      return '';
+    }
+    const facts: string[] = [];
+    if (panel.courseApprovalRate !== null) {
+      facts.push(
+        this.i18n.t('admin.backoffice.home.riskChart.approval', {
+          rate: Math.round(panel.courseApprovalRate),
+        }),
+      );
+    }
+    const computedAt = Math.max(
+      ...panel.students.map(student => Date.parse(student.riskComputedAt ?? '') || 0),
+      0,
+    );
+    if (computedAt > 0) {
+      const { unit, count } = agoOf((Date.now() - computedAt) / 60_000);
+      facts.push(
+        this.i18n.t('admin.backoffice.home.riskChart.computedAt', {
+          when: this.i18n.t(`admin.backoffice.home.ago.${unit}`, { count }),
+        }),
+      );
+    }
+    return facts.join(' · ');
+  });
+
+  /** How many students got worse and how many better since the previous computation, as text. */
+  readonly riskTrend = computed(() => {
+    this.i18n.lang();
+    const panel = this.lastPanel();
+    if (!panel) {
+      return null;
+    }
+    const { WORSENED: worsened, IMPROVED: improved, SAME: same } = countTrends(panel.students);
+    // With no earlier computation there is nothing to compare: better say nothing than "no change".
+    if (worsened + improved + same === 0) {
+      return null;
+    }
+    const say = (key: 'worsened' | 'improved', count: number): string =>
+      this.i18n.t(`admin.backoffice.home.riskChart.${key}${count === 1 ? 'One' : 'Many'}`, {
+        count,
+      });
+    return {
+      worsened: worsened > 0 ? say('worsened', worsened) : '',
+      improved: improved > 0 ? say('improved', improved) : '',
+    };
+  });
+
+  /** The most frequent reasons of risk among the students at high or medium risk. */
+  readonly riskReasons = computed<RiskReason[]>(() => {
+    this.i18n.lang();
+    const counts = new Map<string, number>();
+    for (const student of this.lastPanel()?.students ?? []) {
+      if (student.riskLevel !== 'RED' && student.riskLevel !== 'YELLOW') {
+        continue;
+      }
+      const codes = new Set((student.riskFactors ?? '').split(',').map(code => code.trim()));
+      for (const code of RISK_REASONS.filter(reason => codes.has(reason))) {
+        counts.set(code, (counts.get(code) ?? 0) + 1);
+      }
+    }
+    return [...counts]
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, RISK_REASONS_SHOWN)
+      .map(([code, count]) => ({
+        code,
+        count,
+        text: this.i18n.t(`admin.backoffice.home.riskChart.reasons.${code}`),
+      }));
+  });
 
   /** Satisfaction of the courses that have enough answers to show it, the least satisfied first. */
   readonly satisfactionRows = computed<MeterRow[]>(() =>

@@ -19,14 +19,19 @@ import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.comp
 import { ToastService } from '../../../../core/services/toast.service';
 import { AvatarModularService } from '../../engine/avatar-modular.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
-import type { NodeDetail, NodeMaterial, Roadmap } from '../../data-access/roadmap/roadmap.models';
+import type {
+  NodeDetail,
+  NodeMaterial,
+  Roadmap,
+  Section,
+} from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { NodeFeedbackService } from '../../data-access/challenge-attempt/node-feedback.service';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
-import { InventoryApiError } from '../../data-access/inventory/inventory-error';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
 import { inventorySeed } from '../../data-access/mocks/inventory.seed';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -64,6 +69,9 @@ function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
     finishReading: vi.fn(),
     destroy: vi.fn(),
     dispose: vi.fn(),
+    celebrateUnlockNode: vi.fn().mockReturnValue(false),
+    cancelUnlockCelebration: vi.fn(),
+    unlockBannerAnchor: vi.fn().mockReturnValue(null),
   };
 }
 
@@ -75,6 +83,57 @@ async function settle(): Promise<void> {
 /** Root element of a rendered page. */
 function html(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
+}
+
+async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageComponent>> {
+  const mockWorld3d = {
+    init: vi.fn().mockResolvedValue(undefined),
+    setView: vi.fn(),
+    applyTheme: vi.fn(),
+    setEffectsEnabled: vi.fn(),
+    refreshVisibility: vi.fn(),
+    finishDialogue: vi.fn(),
+    destroy: vi.fn(),
+    dispose: vi.fn(),
+  };
+  await TestBed.configureTestingModule({
+    imports: [HexWorldPageComponent],
+    providers: [
+      provideSpanishI18n(),
+      provideRouter([]),
+      { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+      { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+      {
+        provide: AuthService,
+        useValue: {
+          currentUser: signal({ id: 'student-1', role: 'student' }),
+          roles: computed(() => 'student'),
+        },
+      },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: {
+            queryParamMap: { get: (): string | null => null },
+            paramMap: {
+              get: (key: string): string | null =>
+                key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+            },
+          },
+        },
+      },
+    ],
+  })
+    .overrideComponent(HexWorldPageComponent, {
+      set: { providers: [{ provide: World3dService, useValue: mockWorld3d }] },
+    })
+    .compileComponents();
+  const fixture = TestBed.createComponent(HexWorldPageComponent);
+  fixture.detectChanges();
+  if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
+  else await settle();
+  fixture.detectChanges();
+  return fixture;
 }
 
 describe('PlayComponent', () => {
@@ -102,6 +161,48 @@ describe('PlayComponent', () => {
     sessionStorage.clear();
   });
 
+  it('allows a challenge while its content chests remain unread', async () => {
+    const fixture = await mountWorldForFeedback();
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    const layout = comp.currentLayout()!;
+    const unrelatedAttachment = layout.attachments[0];
+    if (!unrelatedAttachment)
+      throw new Error('the unit seed should include an unread content chest');
+    comp.currentLayout.set({
+      ...layout,
+      attachments: layout.attachments.map(attachment =>
+        attachment.attachmentId === unrelatedAttachment.attachmentId
+          ? { ...attachment, moduleId: tower.moduleId }
+          : attachment,
+      ),
+    });
+    const unreadAttachments = comp
+      .currentLayout()!
+      .attachments.filter(attachment => attachment.moduleId === tower.moduleId);
+    expect(unreadAttachments.length).toBeGreaterThan(0);
+    vi.spyOn(comp, 'activityOf').mockReturnValue({
+      id: tower.moduleId,
+      type: 'theoretical-challenge',
+      challengeId: 'challenge-1',
+    } as never);
+    const open = vi
+      .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
+      .mockImplementation(() => undefined);
+
+    comp.openChallenge(tower);
+
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('marks an unread content objective as reachable', async () => {
+    const fixture = await mountWorldForFeedback();
+    const objective = fixture.componentInstance.nextObjective();
+
+    expect(objective).not.toBeNull();
+    expect(objective?.status).toBe('ready');
+  });
+
   async function mountStudentWorld(init: () => Promise<void>): Promise<{
     fixture: ComponentFixture<HexWorldPageComponent>;
     init: MockInstance;
@@ -114,6 +215,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -166,14 +270,37 @@ describe('PlayComponent', () => {
     expect(init).toHaveBeenCalled();
   });
 
-  it('shows a skeleton, announced as a status, while the world loads', async () => {
+  it('announces a failed reading-progress query and retries the read without restarting the world', async () => {
+    const { fixture, init } = await mountStudentWorld(() => Promise.resolve());
+    const port = TestBed.inject(RoadmapDataPort);
+    const read = vi
+      .spyOn(port, 'getSectionReadingProgress')
+      .mockReturnValueOnce(throwError(() => new Error('PRIVATE')));
+    fixture.componentInstance.retryReadingProgress();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    expect(html(fixture).textContent).toContain('No pudimos consultar tu progreso de lectura');
+    expect(html(fixture).textContent).not.toContain('PRIVATE');
+    const callout = Array.from(html(fixture).querySelectorAll('generic-callout')).find(el =>
+      el.textContent?.includes('No pudimos consultar tu progreso de lectura'),
+    );
+    callout?.querySelector<HTMLButtonElement>('button')?.click();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(html(fixture).textContent).not.toContain('No pudimos consultar tu progreso de lectura');
+    expect(init).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a spinner, announced as a status, while the world loads', async () => {
     const { fixture } = await mountStudentWorld(() => new Promise<void>(() => undefined));
     const el = fixture.nativeElement as HTMLElement;
 
-    const status = el.querySelector('.hex-overlay [role="status"][aria-busy="true"]');
-    expect(status?.querySelector('generic-skeleton')).not.toBeNull();
-    expect(status?.textContent?.trim()).toBe('Cargando…');
-    expect(el.querySelector('generic-spinner')).toBeNull();
+    const status = el.querySelector('.hex-overlay [aria-busy="true"]');
+    expect(status?.querySelector('generic-spinner')).not.toBeNull();
+    expect(status?.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe('Cargando…');
   });
 
   it('never shows the loader error to the user and offers to retry', async () => {
@@ -182,7 +309,7 @@ describe('PlayComponent', () => {
     );
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Volvé a intentarlo en unos instantes.');
+    expect(text).toContain('escenario 3D');
     expect(text).not.toContain('WebGL');
     expect(text).toContain('Reintentar');
   });
@@ -195,6 +322,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
     const opening = signal(false);
 
@@ -371,6 +501,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -424,6 +557,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -480,6 +616,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -529,6 +668,68 @@ describe('PlayComponent', () => {
     expect(fixture.componentInstance.currentBiome()).toBe('lava');
   });
 
+  it('retries a failed world build in place without reloading the document', async () => {
+    const mockWorld3d = {
+      init: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('WebGL context lost'))
+        .mockResolvedValue(undefined),
+      setView: vi.fn(),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: { providers: [{ provide: World3dService, useValue: mockWorld3d }] },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    expect(fixture.componentInstance.error()).not.toBe('');
+
+    fixture.componentInstance.retryWorld();
+    await settle();
+
+    expect(mockWorld3d.destroy).toHaveBeenCalledTimes(1);
+    expect(mockWorld3d.init).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.error()).toBe('');
+  });
+
   it('uses the name and look the course gave its guide, in every biome (T-69.2)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
@@ -544,6 +745,9 @@ describe('PlayComponent', () => {
       startReading: vi.fn(),
       finishReading: vi.fn(),
       startCelebration: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
     const look = { ...DEFAULT_MENTOR_LOOK, hair: 'bald' as const };
     const mentors = { mentorOf: vi.fn().mockResolvedValue({ name: 'Marta', look }) };
@@ -621,6 +825,9 @@ describe('PlayComponent', () => {
       startReading: vi.fn(),
       finishReading: vi.fn(),
       startCelebration: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -709,6 +916,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -764,6 +974,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
     let courseId = '';
     let sectionId = '';
@@ -827,6 +1040,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -882,6 +1098,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -942,6 +1161,9 @@ describe('PlayComponent', () => {
       dispose: vi.fn(),
       toggleView: vi.fn().mockReturnValue('first'),
       setView: vi.fn().mockImplementation((v: unknown) => v),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -1433,25 +1655,22 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
 
       expect(open).not.toHaveBeenCalled();
-      expect(html.textContent).toContain('No pudimos abrir el material, intentá de nuevo');
+      expect(html.textContent).toContain('No pudimos abrir el material.');
       open.mockRestore();
     });
 
-    it('the chest counter shows the chests read on this island over its total', async () => {
-      // A chest read on another island of the same course must not count here.
-      localStorage.setItem(
-        `educa.visited.${COURSE_SEED_ID}`,
-        JSON.stringify({ v: ['u2-a1'], p: [] }),
-      );
+    it('shows how many nodes of the whole unit are done, and the percentage', async () => {
       const fixture = await openSection('u1');
-      const page = fixture.componentInstance;
-
-      page.startReading(chestOf('u1-a1', 'u1'));
-      page.finishReading();
       fixture.detectChanges();
+      const progress = (fixture.nativeElement as HTMLElement).querySelector('.hud-unit-progress');
 
-      const pill = (fixture.nativeElement as HTMLElement).querySelector('.hex-pill-green');
-      expect(pill?.textContent?.trim()).toBe('⭐ 1/1');
+      expect(progress?.textContent).toMatch(
+        new RegExp(`0/${roadmapSeed().sections[0].activities.length}`),
+      );
+      expect(progress?.textContent).toContain('0%');
+      // The bar carries no visible label: the count above it already says what it measures.
+      expect(progress?.textContent).not.toContain('Progreso de la unidad');
+      expect(progress?.querySelector('generic-progress')?.getAttribute('aria-hidden')).toBe('true');
     });
   });
 
@@ -1459,6 +1678,7 @@ describe('PlayComponent', () => {
     const seedUnitSize = roadmapSeed().sections[0].activities.length;
 
     const goToNode = vi.fn().mockReturnValue('walking');
+    const setSelectedNode = vi.fn();
 
     async function openSection(
       sectionId: string,
@@ -1502,6 +1722,7 @@ describe('PlayComponent', () => {
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
                   goToNode,
+                  setSelectedNode,
                   destroy: vi.fn(),
                   dispose: vi.fn(),
                 },
@@ -1567,7 +1788,7 @@ describe('PlayComponent', () => {
       expect(locked.length).toBeGreaterThan(0);
       for (const item of locked) {
         expect(item.textContent).toContain('Bloqueado');
-        expect(item.textContent).toContain('Motivo: ');
+        expect(item.textContent).toMatch(/Completá primero: |Completá el nodo bloqueante/);
       }
     });
 
@@ -1584,6 +1805,73 @@ describe('PlayComponent', () => {
       expect(page.textContent).toContain('Esta unidad todavía está bloqueada');
       expect(page.textContent).toContain('Fundamentos');
       expect(panelOf(fixture)).toBeNull();
+    });
+
+    /** u1 with zone-a (holding zone-a1) and zone-b, which waits for zone-a. */
+    function seedZones(): void {
+      const seed = roadmapSeed();
+      const zone = (id: string, name: string, parent: string, order: number): Section => ({
+        id,
+        name,
+        xpThreshold: 0,
+        order,
+        parentSectionId: parent,
+        activities: [
+          {
+            id: `${id}-challenge`,
+            name: `Desafío de ${name}`,
+            type: 'theoretical-challenge',
+            isMandatory: true,
+            allowedRetries: 1,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      });
+      seed.sections[0].subsections = [
+        {
+          ...zone('zone-a', 'Bosque', 'u1', 1),
+          subsections: [zone('zone-a1', 'Claro', 'zone-a', 1)],
+        },
+        { ...zone('zone-b', 'Cueva', 'u1', 2), prerequisiteSectionIds: ['zone-a'] },
+      ];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+    }
+
+    function zoneNav(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
+      return html(fixture).querySelector('nav[aria-label="Zonas de esta isla"]');
+    }
+
+    it('links each zone of the island, without walking up to its portal (HU-58)', async () => {
+      seedZones();
+      const fixture = await openSection('u1');
+
+      const nav = zoneNav(fixture);
+      const links = [...(nav?.querySelectorAll('a') ?? [])];
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        `/roadmap/play/${COURSE_SEED_ID}/zone-a`,
+      ]);
+      // A locked zone says so and why, with no way in
+      expect(nav?.textContent).toContain('Cueva (cerrada)');
+      expect(nav?.querySelector('button')?.disabled).toBe(true);
+    });
+
+    it('links a zone back to the section that holds it and to its own zones (HU-58)', async () => {
+      seedZones();
+      const fixture = await openSection('zone-a');
+
+      const links = [...(zoneNav(fixture)?.querySelectorAll('a') ?? [])];
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        `/roadmap/play/${COURSE_SEED_ID}/u1`,
+        `/roadmap/play/${COURSE_SEED_ID}/zone-a1`,
+      ]);
+      expect(links[0].textContent).toContain(`Volver a ${roadmapSeed().sections[0].name}`);
+    });
+
+    it('has no zone links on an island without zones nor a section above it', async () => {
+      const fixture = await openSection('u1');
+
+      expect(zoneNav(fixture)).toBeNull();
     });
 
     it('takes the character to the node in the link (a content goes to its chest)', async () => {
@@ -1607,7 +1895,7 @@ describe('PlayComponent', () => {
       expect(goToNode).toHaveBeenCalledWith('u1-a3');
     });
 
-    it('says the node is under the fog when the character cannot walk there yet', async () => {
+    it('keeps an unseen prerequisite unnamed when a node is still under the fog', async () => {
       const fixture = await openSection('u1');
       const info = vi.spyOn(TestBed.inject(ToastService), 'info');
       goToNode.mockReturnValueOnce('fogged');
@@ -1616,7 +1904,8 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       await settle();
 
-      expect(info).toHaveBeenCalledWith(expect.stringContaining('bajo la niebla'));
+      expect(info).toHaveBeenCalledWith(expect.stringContaining('desafío anterior'));
+      expect(info).not.toHaveBeenCalledWith(expect.stringContaining('Práctica guiada'));
     });
 
     it('says the node has no place in the map instead of doing nothing', async () => {
@@ -1650,7 +1939,7 @@ describe('PlayComponent', () => {
       expect(goToNode).toHaveBeenLastCalledWith('u1-a1');
     });
 
-    it('leaves a tap on a different node to the URL change, so it does not walk twice', async () => {
+    it('walks as soon as a different node is tapped, without waiting for the URL (M-03)', async () => {
       const fixture = await openSection('u1');
       vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
       fixture.componentRef.setInput('node', 'u1-a3');
@@ -1662,7 +1951,19 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       await settle();
 
-      expect(goToNode).not.toHaveBeenCalled();
+      // The link still keeps ?node= for a reload, but the character starts walking on the click.
+      expect(goToNode).toHaveBeenCalledTimes(1);
+      expect(goToNode).toHaveBeenLastCalledWith('u1-a1');
+    });
+
+    it('keeps the blue selection ring of the picked node on the world (M-01)', async () => {
+      const fixture = await openSection('u1');
+
+      fixture.componentRef.setInput('node', 'u1-a1');
+      fixture.detectChanges();
+      await settle();
+
+      expect(setSelectedNode).toHaveBeenLastCalledWith('u1-a1');
     });
 
     it('says nothing while the world or the character are still loading', async () => {
@@ -1678,13 +1979,39 @@ describe('PlayComponent', () => {
       expect(info).not.toHaveBeenCalled();
     });
 
-    it('hides and shows the panel from the HUD button', async () => {
+    it('toggles the unit list from progress and closes it with the close control', async () => {
       const fixture = await openSection('u1');
 
       fixture.componentInstance.contentsOpen.set(false);
       fixture.detectChanges();
 
       expect(panelOf(fixture)).toBeNull();
+
+      const progress = html(fixture).querySelector('.hud-unit-progress')!;
+      const toggle = progress.querySelector<HTMLButtonElement>('generic-button button')!;
+      // The count is the kit's link button, with no fill of its own; the bar sits below it.
+      expect(toggle.classList.contains('tpi-linkbtn')).toBe(true);
+      expect(toggle.textContent).toMatch(/\d+\/\d+ completados/);
+      expect(toggle.contains(progress.querySelector('generic-progress'))).toBe(false);
+      expect(progress.textContent).toContain('%');
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      toggle.click();
+      fixture.detectChanges();
+
+      const panel = panelOf(fixture)!;
+      const heading = panel.querySelector('.hud-contents-head')!;
+      const close = heading.querySelector<HTMLButtonElement>('button')!;
+      expect(heading.lastElementChild?.tagName.toLowerCase()).toBe('generic-tooltip');
+      expect(heading.lastElementChild?.contains(close)).toBe(true);
+      expect(close.getAttribute('aria-label')).toBe('Ocultar la lista de nodos');
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(panel.id).toBe(toggle.getAttribute('aria-controls'));
+
+      close.click();
+      fixture.detectChanges();
+
+      expect(panelOf(fixture)).toBeNull();
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
     });
   });
 
@@ -1999,778 +2326,7 @@ describe('PlayComponent', () => {
     });
   });
 
-  describe('mandatory-reading pill (HU-19, T-19.2)', () => {
-    async function openSectionWithReadingProgress(
-      progress: { mandatoryTotal: number; readCount: number; complete: boolean } | undefined,
-      studentId: string | null = 'student-1',
-      toastSpy?: ReturnType<typeof vi.fn>,
-    ): Promise<{
-      fixture: ComponentFixture<HexWorldPageComponent>;
-      adapter: InMemoryRoadmapAdapter;
-    }> {
-      const adapter = new InMemoryRoadmapAdapter();
-      vi.spyOn(adapter, 'getSectionReadingProgress').mockReturnValue(
-        progress
-          ? of({ sectionId: 'u1', ...progress })
-          : throwError(() => new Error('student.not-enrolled')),
-      );
-
-      await TestBed.configureTestingModule({
-        imports: [HexWorldPageComponent],
-        providers: [
-          provideRouter([]),
-          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
-          { provide: RoadmapDataPort, useValue: adapter },
-          ...(toastSpy
-            ? [{ provide: ToastService, useValue: { info: vi.fn(), error: toastSpy } }]
-            : []),
-          {
-            provide: AuthService,
-            useValue: {
-              currentUser: signal(studentId ? { id: studentId, role: 'student' } : null),
-              roles: computed(() => (studentId ? 'student' : undefined)),
-            },
-          },
-          {
-            provide: ActivatedRoute,
-            useValue: {
-              snapshot: {
-                queryParamMap: { get: (): string | null => null },
-                paramMap: {
-                  get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
-                },
-              },
-            },
-          },
-        ],
-      })
-        .overrideComponent(HexWorldPageComponent, {
-          set: {
-            providers: [
-              {
-                provide: World3dService,
-                useValue: {
-                  init: vi.fn().mockResolvedValue(undefined),
-                  setView: vi.fn(),
-                  applyTheme: vi.fn(),
-                  setEffectsEnabled: vi.fn(),
-                  refreshVisibility: vi.fn(),
-                  startReading: vi.fn(),
-                  finishReading: vi.fn(),
-                  destroy: vi.fn(),
-                  dispose: vi.fn(),
-                },
-              },
-            ],
-          },
-        })
-        .compileComponents();
-      const fixture = TestBed.createComponent(HexWorldPageComponent);
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-      return { fixture, adapter };
-    }
-
-    function pillOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
-      return (fixture.nativeElement as HTMLElement).querySelector('.hex-pill-violet');
-    }
-
-    it('shows «X de Y» when the unit has mandatory readings (CA1)', async () => {
-      const { fixture } = await openSectionWithReadingProgress({
-        mandatoryTotal: 5,
-        readCount: 3,
-        complete: false,
-      });
-
-      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 3 de 5');
-    });
-
-    it('shows «sin lecturas obligatorias» when the unit has none (CA3)', async () => {
-      const { fixture } = await openSectionWithReadingProgress({
-        mandatoryTotal: 0,
-        readCount: 0,
-        complete: true,
-      });
-
-      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 sin lecturas obligatorias');
-    });
-
-    it('hides the pill when the request fails (e.g. student.not-enrolled)', async () => {
-      const { fixture } = await openSectionWithReadingProgress(undefined);
-
-      expect(pillOf(fixture)).toBeNull();
-    });
-
-    it('calls getSectionReadingProgress with the logged-in student id for student-alpha (T-14.1)', async () => {
-      const { adapter } = await openSectionWithReadingProgress(
-        { mandatoryTotal: 2, readCount: 1, complete: false },
-        'student-alpha',
-      );
-      expect(adapter.getSectionReadingProgress).toHaveBeenCalledWith(
-        'student-alpha',
-        COURSE_SEED_ID,
-        'u1',
-      );
-    });
-
-    it('calls getSectionReadingProgress with the logged-in student id for student-beta (T-14.1)', async () => {
-      const { adapter } = await openSectionWithReadingProgress(
-        { mandatoryTotal: 2, readCount: 1, complete: false },
-        'student-beta',
-      );
-      expect(adapter.getSectionReadingProgress).toHaveBeenCalledWith(
-        'student-beta',
-        COURSE_SEED_ID,
-        'u1',
-      );
-    });
-
-    it('does not call getSectionReadingProgress and announces error when there is no session (T-14.1)', async () => {
-      const toastErrorSpy = vi.fn();
-      const { adapter, fixture } = await openSectionWithReadingProgress(
-        { mandatoryTotal: 2, readCount: 1, complete: false },
-        null,
-        toastErrorSpy,
-      );
-
-      expect(adapter.getSectionReadingProgress).not.toHaveBeenCalled();
-      expect(pillOf(fixture)).toBeNull();
-      expect(toastErrorSpy).toHaveBeenCalledWith(expect.stringContaining('Iniciá sesión'));
-    });
-  });
-
-  describe('mandatory-reading pill updates without reloading (HU-19, T-19.3)', () => {
-    /** The chest of a node, as the 3D engine reports it when the avatar walks up to it. */
-    function chestOf(nodeId: string, sectionId: string): AttachmentMarker {
-      return {
-        q: 0,
-        r: 0,
-        model: 'chest',
-        ox: 0,
-        oz: 0,
-        rotY: 0,
-        sectionId,
-        moduleId: `${sectionId}-a2`,
-        attachmentId: nodeId,
-        title: 'Introducción de la unidad',
-        description: '',
-        type: 'document',
-      };
-    }
-
-    async function openSection(
-      sectionId: string,
-    ): Promise<ComponentFixture<HexWorldPageComponent>> {
-      await TestBed.configureTestingModule({
-        imports: [HexWorldPageComponent],
-        providers: [
-          provideRouter([]),
-          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
-          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-          {
-            provide: AuthService,
-            useValue: {
-              currentUser: signal({ id: 'student-1', role: 'student' }),
-              roles: computed(() => 'student'),
-            },
-          },
-          {
-            provide: ActivatedRoute,
-            useValue: {
-              snapshot: {
-                queryParamMap: { get: (): string | null => null },
-                paramMap: {
-                  get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,
-                },
-              },
-            },
-          },
-        ],
-      })
-        .overrideComponent(HexWorldPageComponent, {
-          set: {
-            providers: [
-              {
-                provide: World3dService,
-                useValue: {
-                  init: vi.fn().mockResolvedValue(undefined),
-                  setView: vi.fn(),
-                  applyTheme: vi.fn(),
-                  setEffectsEnabled: vi.fn(),
-                  refreshVisibility: vi.fn(),
-                  startReading: vi.fn(),
-                  finishReading: vi.fn(),
-                  destroy: vi.fn(),
-                  dispose: vi.fn(),
-                },
-              },
-            ],
-          },
-        })
-        .compileComponents();
-      const fixture = TestBed.createComponent(HexWorldPageComponent);
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-      return fixture;
-    }
-
-    function pillOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
-      return (fixture.nativeElement as HTMLElement).querySelector('.hex-pill-violet');
-    }
-
-    it('goes from «0 de 1» to «1 de 1» right after marking the content read, with no reload', async () => {
-      // 'u1-a1' is the only mandatory CONTENT node of section u1 in the seed (roadmapSeed()).
-      const fixture = await openSection('u1');
-      const page = fixture.componentInstance;
-
-      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 0 de 1');
-
-      page.startReading(chestOf('u1-a1', 'u1'));
-      page.finishReading();
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-
-      expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 1 de 1');
-    });
-  });
-
-  describe('inventory panel (T-40.3)', () => {
-    /** Records every call so a test can prove when the port was and was not touched. */
-    class SpyInventoryPort extends InventoryDataPort {
-      calls: string[] = [];
-      response: Observable<InventoryView> = of(seedView());
-
-      getInventory(courseId: string): Observable<InventoryView> {
-        this.calls.push(courseId);
-        return this.response;
-      }
-    }
-
-    function seedView(over: Partial<InventoryView> = {}): InventoryView {
-      return { ...inventorySeed(COURSE_SEED_ID, 'student-1'), ...over };
-    }
-
-    async function openWorld(
-      role: string,
-      port: SpyInventoryPort,
-      sectionId = 'u1',
-    ): Promise<ComponentFixture<HexWorldPageComponent>> {
-      await TestBed.configureTestingModule({
-        imports: [HexWorldPageComponent],
-        providers: [
-          provideRouter([]),
-          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-          { provide: InventoryDataPort, useValue: port },
-          {
-            provide: AuthService,
-            useValue: {
-              currentUser: signal({ id: 'student-1', role }),
-              roles: computed(() => role),
-            },
-          },
-          {
-            provide: ActivatedRoute,
-            useValue: {
-              snapshot: {
-                queryParamMap: { get: (): string | null => null },
-                paramMap: {
-                  get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,
-                },
-              },
-            },
-          },
-        ],
-      })
-        .overrideComponent(HexWorldPageComponent, {
-          set: {
-            providers: [{ provide: World3dService, useValue: worldStub() }],
-          },
-        })
-        .compileComponents();
-      const fixture = TestBed.createComponent(HexWorldPageComponent);
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-      return fixture;
-    }
-
-    /**
-     * Host of the inventory toggle. `aria-expanded` is bound on the host, and the one on the
-     * "Ver en lista" toggle cannot be told apart by attribute alone, so the inventory toggle is
-     * located through the panel it controls.
-     */
-    function toggleHost(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
-      const host = html(fixture).querySelector<HTMLElement>(
-        'generic-button[aria-controls="inventory-panel"]',
-      );
-      expect(host).toBeTruthy();
-      return host!;
-    }
-
-    /** The native button inside the toggle, which is what actually holds the focus. */
-    function toggleOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement {
-      const button = toggleHost(fixture).querySelector('button');
-      expect(button).toBeTruthy();
-      return button!;
-    }
-
-    async function openPanel(
-      fixture: ComponentFixture<HexWorldPageComponent>,
-    ): Promise<ComponentFixture<HexWorldPageComponent>> {
-      toggleOf(fixture).click();
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-      return fixture;
-    }
-
-    function text(fixture: ComponentFixture<HexWorldPageComponent>): string {
-      return html(fixture).textContent ?? '';
-    }
-
-    function retryOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement | null {
-      return (
-        Array.from(html(fixture).querySelectorAll('button')).find(b =>
-          b.textContent?.includes('Reintentar'),
-        ) ?? null
-      );
-    }
-
-    it('reads the inventory once on entry for a student session', async () => {
-      const port = new SpyInventoryPort();
-      await openWorld('student', port);
-
-      expect(port.calls).toEqual([COURSE_SEED_ID]);
-    });
-
-    it('renders the HUD with the student’s lives and items', async () => {
-      const port = new SpyInventoryPort();
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeTruthy();
-      expect(text(fixture)).toContain('MI INVENTARIO');
-      expect(text(fixture)).toContain('3 de 3 vidas');
-    });
-
-    it('shows the empty state when the student owns nothing', async () => {
-      const port = new SpyInventoryPort();
-      port.response = of(seedView({ items: [] }));
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      expect(html(fixture).querySelector('generic-empty-state')).toBeTruthy();
-      expect(text(fixture)).toContain('Todavía no tenés ítems');
-    });
-
-    it('marks the bar as out of date and shows the notice when the reading is stale', async () => {
-      const port = new SpyInventoryPort();
-      port.response = of(seedView({ stale: true, notice: 'Accounting no respondió' }));
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      // The mark is text in the toggle, not only a colour.
-      expect(toggleOf(fixture).textContent).toContain('desactualizado');
-      expect(text(fixture)).toContain('Datos desactualizados');
-      expect(text(fixture)).toContain('Accounting no respondió');
-    });
-
-    it('offers no retry on 403, because retrying cannot enrol the student', async () => {
-      const port = new SpyInventoryPort();
-      port.response = throwError(() => new InventoryApiError('no inscripto', 403, 'not-enrolled'));
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      expect(text(fixture)).toContain('No estás inscripto en este curso');
-      expect(retryOf(fixture)).toBeNull();
-    });
-
-    it('offers a retry on 503 and re-reads when it is pressed', async () => {
-      const port = new SpyInventoryPort();
-      port.response = throwError(() => new InventoryApiError('sin inventario', 503, 'unavailable'));
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      expect(text(fixture)).toContain('Inventario no disponible');
-      const retry = retryOf(fixture);
-      expect(retry).toBeTruthy();
-
-      port.response = of(seedView());
-      retry!.click();
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-
-      expect(port.calls.length).toBe(2);
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeTruthy();
-    });
-
-    it('never calls the port and never renders the button for a teacher session', async () => {
-      const port = new SpyInventoryPort();
-      const fixture = await openWorld('teacher', port);
-
-      expect(port.calls).toEqual([]);
-      expect(
-        html(fixture).querySelector('generic-button[aria-controls="inventory-panel"]'),
-      ).toBeNull();
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeNull();
-    });
-
-    it('never calls the port for an admin session either', async () => {
-      const port = new SpyInventoryPort();
-      const fixture = await openWorld('admin', port);
-
-      expect(port.calls).toEqual([]);
-      expect(
-        html(fixture).querySelector('generic-button[aria-controls="inventory-panel"]'),
-      ).toBeNull();
-    });
-
-    it('keeps the world alive when the inventory fails', async () => {
-      const port = new SpyInventoryPort();
-      port.response = throwError(() => new Error('boom'));
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      // The world resolved its section and still renders its canvas and its bar.
-      expect(fixture.componentInstance.missing()).toBe(false);
-      expect(html(fixture).querySelector('canvas.hex-canvas')).toBeTruthy();
-      expect(html(fixture).querySelector('.hex-hud')).toBeTruthy();
-      expect(fixture.componentInstance.title()).toContain('Fundamentos');
-      // And the failure stays inside the panel instead of taking the page over.
-      expect(html(fixture).querySelector('.hex-overlay-error')).toBeNull();
-      expect(text(fixture)).toContain('No se pudo cargar el inventario');
-    });
-
-    it('starts closed and toggles the panel, keeping aria-expanded in step', async () => {
-      const port = new SpyInventoryPort();
-      const fixture = await openWorld('student', port);
-
-      expect(toggleHost(fixture).getAttribute('aria-expanded')).toBe('false');
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeNull();
-
-      await openPanel(fixture);
-      expect(toggleHost(fixture).getAttribute('aria-expanded')).toBe('true');
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeTruthy();
-
-      toggleOf(fixture).click();
-      fixture.detectChanges();
-      expect(toggleHost(fixture).getAttribute('aria-expanded')).toBe('false');
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeNull();
-    });
-
-    it('closes the panel with Escape and hands the focus back to its toggle', async () => {
-      const port = new SpyInventoryPort();
-      port.response = throwError(() => new InventoryApiError('sin inventario', 503, 'unavailable'));
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      // Focus is inside the panel, on the retry button.
-      const retry = retryOf(fixture);
-      expect(retry).toBeTruthy();
-      retry!.focus();
-      expect(document.activeElement).toBe(retry);
-
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      fixture.detectChanges();
-
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeNull();
-      // Focus goes back to the toggle, never into the canvas.
-      expect(document.activeElement).toBe(toggleOf(fixture));
-      expect(document.activeElement).not.toBe(html(fixture).querySelector('canvas'));
-    });
-
-    it('leaves the focus untouched on Escape when the panel does not own it', async () => {
-      const port = new SpyInventoryPort();
-      const fixture = await openWorld('student', port);
-      await openPanel(fixture);
-
-      // Focus is still on the toggle itself, outside the panel.
-      const toggle = toggleOf(fixture);
-      toggle.focus();
-
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      fixture.detectChanges();
-
-      expect(html(fixture).querySelector('app-inventory-hud')).toBeNull();
-      expect(document.activeElement).toBe(toggle);
-    });
-  });
-
-  describe('inventory panel and Market shortcuts (T-40.3)', () => {
-    /** Always fails, so the panel shows the retry button that has to keep the shortcuts sane. */
-    class SpyInventoryPort extends InventoryDataPort {
-      calls: string[] = [];
-
-      getInventory(): Observable<InventoryView> {
-        this.calls.push(COURSE_SEED_ID);
-        return throwError(() => new InventoryApiError('sin inventario', 503, 'unavailable'));
-      }
-    }
-
-    async function openAtMarket(
-      port: SpyInventoryPort,
-    ): Promise<ComponentFixture<HexWorldPageComponent>> {
-      await TestBed.configureTestingModule({
-        imports: [HexWorldPageComponent],
-        providers: [
-          provideRouter([]),
-          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-          { provide: InventoryDataPort, useValue: port },
-          {
-            provide: AuthService,
-            useValue: {
-              currentUser: signal({ id: 'student-1', role: 'student' }),
-              roles: computed(() => 'student'),
-            },
-          },
-          {
-            provide: ActivatedRoute,
-            useValue: {
-              snapshot: {
-                queryParamMap: { get: (): string | null => null },
-                paramMap: {
-                  get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
-                },
-              },
-            },
-          },
-        ],
-      })
-        .overrideComponent(HexWorldPageComponent, {
-          set: {
-            providers: [
-              { provide: World3dService, useValue: worldStub() },
-              {
-                provide: DungeonShop3dService,
-                useValue: {
-                  init: vi.fn().mockResolvedValue(undefined),
-                  resize: vi.fn(),
-                  destroy: vi.fn(),
-                  triggerVendorReaction: vi.fn(),
-                },
-              },
-            ],
-          },
-        })
-        .compileComponents();
-      const fixture = TestBed.createComponent(HexWorldPageComponent);
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-      // Standing on the market tile is the precondition of the E/Enter shortcut.
-      fixture.componentInstance.nearMarket.set({
-        q: 0,
-        r: 0,
-        model: 'market',
-        ox: 0,
-        oz: 0,
-        rotY: 0,
-        sectionId: 'u1',
-        moduleId: 'u1-market',
-        title: 'Mercado',
-      });
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-      return fixture;
-    }
-
-    /** Native button of the inventory toggle, the one that can hold the focus. */
-    function toggleButton(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement {
-      const host = html(fixture).querySelector<HTMLElement>(
-        'generic-button[aria-controls="inventory-panel"]',
-      );
-      expect(host).toBeTruthy();
-      const button = host!.querySelector('button');
-      expect(button).toBeTruthy();
-      return button!;
-    }
-
-    /** Native button of the Market call to action. */
-    function marketCta(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement {
-      const cta = html(fixture).querySelector<HTMLElement>('.market-access-cta');
-      expect(cta).toBeTruthy();
-      const button = cta!.querySelector('button');
-      expect(button).toBeTruthy();
-      return button!;
-    }
-
-    it('does not reach the Market when Enter is pressed on the inventory retry', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-      toggleButton(fixture).click();
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
-
-      const retry = Array.from(html(fixture).querySelectorAll('button')).find(b =>
-        b.textContent?.includes('Reintentar'),
-      );
-      expect(retry).toBeTruthy();
-
-      // Enter on a focused button is the browser's own activation, so the page must not also
-      // read it as "walk into the Market".
-      retry!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-
-      expect(navigate).not.toHaveBeenCalled();
-    });
-
-    it('keeps V and X working while a button holds the focus', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      const page = fixture.componentInstance as unknown as { view(): string };
-      const before = page.view();
-
-      const toggle = toggleButton(fixture);
-      toggle.focus();
-
-      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', bubbles: true }));
-      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
-      fixture.detectChanges();
-
-      // The camera starts in the free view (the theme's default) and V copies the engine's cycle,
-      // which the engine double answers with `first`.
-      expect(before).toBe('free');
-      expect(page.view()).toBe('first');
-      expect(navigate).not.toHaveBeenCalled();
-    });
-
-    it('switches camera view using 1, 2, and 3 keys', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const page = fixture.componentInstance as unknown as { view(): string };
-      const toggle = toggleButton(fixture);
-      toggle.focus();
-
-      toggle.dispatchEvent(
-        new KeyboardEvent('keydown', { key: '1', code: 'Digit1', bubbles: true }),
-      );
-      fixture.detectChanges();
-      expect(page.view()).toBe('first');
-
-      toggle.dispatchEvent(
-        new KeyboardEvent('keydown', { key: '2', code: 'Digit2', bubbles: true }),
-      );
-      fixture.detectChanges();
-      expect(page.view()).toBe('third');
-
-      toggle.dispatchEvent(
-        new KeyboardEvent('keydown', { key: '3', code: 'Digit3', bubbles: true }),
-      );
-      fixture.detectChanges();
-      expect(page.view()).toBe('free');
-    });
-
-    it('does not change camera on modified number keys and still toggles effects with X', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const page = fixture.componentInstance as unknown as { view(): string };
-      const toggle = toggleButton(fixture);
-      toggle.focus();
-
-      const before = page.view();
-      for (const mod of [
-        { ctrlKey: true },
-        { altKey: true },
-        { shiftKey: true },
-        { metaKey: true },
-      ]) {
-        toggle.dispatchEvent(
-          new KeyboardEvent('keydown', { key: '1', code: 'Digit1', bubbles: true, ...mod }),
-        );
-      }
-      fixture.detectChanges();
-      expect(page.view()).toBe(before);
-
-      // Numpad path still works.
-      toggle.dispatchEvent(new KeyboardEvent('keydown', { code: 'Numpad2', bubbles: true }));
-      fixture.detectChanges();
-      expect(page.view()).toBe('third');
-
-      // X still toggles effects (regression guard for the shortcut swallowing bug).
-      const world3d = (
-        fixture.componentInstance as unknown as {
-          world3d: { setEffectsEnabled: ReturnType<typeof vi.fn> };
-        }
-      ).world3d;
-      world3d.setEffectsEnabled.mockClear();
-      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
-      fixture.detectChanges();
-      expect(world3d.setEffectsEnabled).toHaveBeenCalled();
-    });
-
-    it('includes camera option in settings dropdown', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const comp = fixture.componentInstance as unknown as {
-        settingsItems(): { id: string; label: string }[];
-      };
-      const cameraItems = comp.settingsItems().filter(item => item.id.startsWith('camera:'));
-      expect(cameraItems.length).toBe(3);
-      expect(cameraItems.some(item => item.id === 'camera:first')).toBe(true);
-    });
-
-    it('sets the camera view from the settings dropdown', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const comp = fixture.componentInstance as unknown as {
-        onSetting(item: { id: string }): void;
-        view(): string;
-        world3d: { setView: ReturnType<typeof vi.fn> };
-      };
-      comp.onSetting({ id: 'camera:first' });
-      fixture.detectChanges();
-      expect(comp.world3d.setView).toHaveBeenCalledWith('first');
-      expect(comp.view()).toBe('first');
-    });
-
-    it('opens the shop interior with Enter on the CTA button instead of navigating (T-40.7)', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-      const cta = marketCta(fixture);
-      // Enter fires the native click, which opens the in-world shop (no navigation).
-      cta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      cta.click();
-      await settle();
-      fixture.detectChanges();
-
-      expect(html(fixture).querySelector('app-shop-interior')).toBeTruthy();
-      expect(navigate).not.toHaveBeenCalled();
-    });
-
-    it('opens the shop interior with a click instead of navigating (T-40.7)', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-      marketCta(fixture).click();
-      await settle();
-      fixture.detectChanges();
-
-      expect(html(fixture).querySelector('app-shop-interior')).toBeTruthy();
-      expect(navigate).not.toHaveBeenCalled();
-    });
-
-    it('points nextObjective to unread open annexes first (blocked) and skips fogged stretches', async () => {
-      const fixture = await openAtMarket(new SpyInventoryPort());
-      const comp = fixture.componentInstance;
-
-      // In u1, the first open stretch has an unread annex (u1-a1) blocking the challenge tower (u1-a2)
-      expect(comp.nextObjective()).toEqual({ nodeId: 'u1-a1', status: 'blocked' });
-
-      // Once u1-a1 is read, the challenge tower u1-a2 becomes ready
-      TestBed.inject(RoadmapStore).markContentRead('u1-a1');
-      fixture.detectChanges();
-      expect(comp.nextObjective()).toEqual({ nodeId: 'u1-a2', status: 'ready' });
-    });
-  });
-
-  describe('streak HUD in the world (HU-73, T-73.3)', () => {
+  describe('unit bar of the world', () => {
     /**
      * In-memory roadmap whose `getProgress` always fails, like the real backend when Accounting
      * is down (student.not-enrolled 403 / 503). The world still loads (roadmap and level come from
@@ -2784,9 +2340,8 @@ describe('PlayComponent', () => {
     }
 
     /**
-     * Mounts the world for a session whose id matches the fixture with a seeded streak, so the
-     * store's own progress carries `currentStreak`/`maxStreak` and the HUD has something to show.
-     * `seedProgress('stu-01')` is the only student with a non-zero streak (3 current, 5 best).
+     * Mounts the world for a session of the given role and id. `seedProgress('stu-01')` is the
+     * student with a seeded streak, so a test can check the bar leaves it out even when it exists.
      */
     async function openWorldAs(
       role: string,
@@ -2834,54 +2389,49 @@ describe('PlayComponent', () => {
       return fixture;
     }
 
-    function flameOf(fixture: ComponentFixture<HexWorldPageComponent>): Element | null {
-      return (fixture.nativeElement as HTMLElement).querySelector(
-        'app-streak generic-streak-flame',
-      );
+    function hudOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.hex-hud')!;
     }
 
-    it('shows the real streak of the logged-in student on the world HUD', async () => {
+    it('keeps level and streak out of the unit bar: they live on the worlds screen', async () => {
       const fixture = await openWorldAs('student', 'stu-01');
+      const hud = hudOf(fixture);
 
-      const flame = flameOf(fixture);
-      expect(flame).toBeTruthy();
-      expect(flame?.classList.contains('inactive')).toBe(false);
-      expect(flame?.textContent).toContain('3');
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max')?.textContent,
-      ).toBe('5');
+      expect(hud).toBeTruthy();
+      expect(hud.querySelector('app-level-hud')).toBeNull();
+      expect(hud.querySelector('app-streak')).toBeNull();
     });
 
-    it('keeps the flame inactive when the student has no streak yet', async () => {
-      // Any student other than `stu-01` seeds a zero streak, so the HUD renders but stays dim.
-      const fixture = await openWorldAs('student', 'stu-02');
+    it('opens the backpack from an icon button of the kit, named for screen readers', async () => {
+      const fixture = await openWorldAs('student', 'stu-01');
+      const toggle = hudOf(fixture).querySelector<HTMLButtonElement>(
+        'button[aria-controls="inventory-panel"]',
+      )!;
 
-      const flame = flameOf(fixture);
-      expect(flame).toBeTruthy();
-      expect(flame?.classList.contains('inactive')).toBe(true);
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
-      ).toBeNull();
+      expect(toggle).toBeTruthy();
+      expect(toggle.querySelector('generic-icon')).toBeTruthy();
+      expect(toggle.getAttribute('aria-label')).toBeTruthy();
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+      toggle.click();
+      fixture.detectChanges();
+
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(html(fixture).querySelector('#inventory-panel')).toBeTruthy();
     });
 
-    it('does not show the streak to a teacher, whose progress is not the student’s', async () => {
+    it('shows no backpack to a teacher, who has no inventory of their own', async () => {
       const fixture = await openWorldAs('teacher', 'stu-01');
 
-      expect(flameOf(fixture)).toBeNull();
+      expect(hudOf(fixture).querySelector('button[aria-controls="inventory-panel"]')).toBeNull();
     });
 
-    it('keeps the HUD alive at zero when the progress request fails, instead of breaking the world', async () => {
+    it('keeps the bar alive when the progress request fails, instead of breaking the world', async () => {
       const fixture = await openWorldAs('student', 'stu-01', ProgressFailingRoadmap);
 
-      // The world still rendered (no empty/error state took over) and the streak HUD is there,
-      // dimmed and without a best, exactly like when the student simply has no streak yet.
-      expect(html(fixture).querySelector('.hud-progress')).toBeTruthy();
-      const flame = flameOf(fixture);
-      expect(flame).toBeTruthy();
-      expect(flame?.classList.contains('inactive')).toBe(true);
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
-      ).toBeNull();
+      // The world still rendered (no empty/error state took over) with its settings menu.
+      expect(hudOf(fixture)).toBeTruthy();
+      expect(hudOf(fixture).querySelector('generic-dropdown')).toBeTruthy();
     });
   });
 });
@@ -3124,11 +2674,701 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
 
       const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a2')!;
 
-      comp.openChallenge(tower, true);
+      comp.openChallenge(tower);
 
       const raw = sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`);
       expect(raw).not.toBeNull();
       expect(JSON.parse(raw!)).toEqual({ x: 3, z: 7, rotY: 0.5, camYaw: 1.0 });
     });
+
+    describe('pending correction polling', () => {
+      beforeEach(() => vi.useFakeTimers());
+      afterEach(() => vi.useRealTimers());
+
+      const pendingAttempt = {
+        state: 'PENDING_CORRECTION',
+        countedAttemptId: null,
+        countedScore: null,
+        verdict: null,
+        attemptsLeft: null,
+      };
+
+      it('refreshes a pending tower, updates its look and reloads roadmap progress once', async () => {
+        const fixture = await mountWorldForFeedback();
+        const comp = fixture.componentInstance;
+        const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+        vi.spyOn(comp, 'activityOf').mockReturnValue({
+          id: tower.moduleId,
+          type: 'practical-challenge',
+          challengeId: 'challenge-1',
+        } as never);
+        const countedAttempt = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+        countedAttempt.mockReturnValueOnce(of(pendingAttempt)).mockReturnValueOnce(
+          of({
+            state: 'COUNTED',
+            countedAttemptId: 'attempt-1',
+            countedScore: 92,
+            verdict: 'PASSED',
+            attemptsLeft: 2,
+          }),
+        );
+        const open = vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open');
+        const reload = vi.spyOn(TestBed.inject(RoadmapStore), 'reload');
+        comp.nearTower.set(tower);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(countedAttempt).toHaveBeenCalledTimes(1);
+        expect(comp.countedAttemptState(tower)).toBe('PENDING_CORRECTION');
+
+        await vi.advanceTimersByTimeAsync(15_000);
+        fixture.detectChanges();
+
+        expect(countedAttempt).toHaveBeenCalledTimes(2);
+        expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
+        expect(html(fixture).textContent).toContain('Torre superada');
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(open).not.toHaveBeenCalled();
+      });
+
+      it('does no background read when no cached towers are pending', async () => {
+        const fixture = await mountWorldForFeedback();
+        const countedAttempt = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+
+        await vi.advanceTimersByTimeAsync(15_000);
+
+        expect(countedAttempt).not.toHaveBeenCalled();
+        fixture.destroy();
+      });
+
+      it('keeps a counted attempt with a pending verdict pending until a final verdict arrives', async () => {
+        const fixture = await mountWorldForFeedback();
+        const comp = fixture.componentInstance;
+        const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+        vi.spyOn(comp, 'activityOf').mockReturnValue({
+          id: tower.moduleId,
+          type: 'practical-challenge',
+          challengeId: 'challenge-1',
+        } as never);
+        const countedAttempt = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+        countedAttempt
+          .mockReturnValueOnce(of(pendingAttempt))
+          .mockReturnValueOnce(
+            of({
+              state: 'COUNTED',
+              countedAttemptId: 'attempt-1',
+              countedScore: null,
+              verdict: 'PENDING',
+              attemptsLeft: null,
+            }),
+          )
+          .mockReturnValueOnce(
+            of({
+              state: 'COUNTED',
+              countedAttemptId: 'attempt-1',
+              countedScore: 92,
+              verdict: 'PASSED',
+              attemptsLeft: 2,
+            }),
+          );
+        const reload = vi.spyOn(TestBed.inject(RoadmapStore), 'reload');
+        comp.nearTower.set(tower);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(0);
+
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(comp.countedAttemptState(tower)).toBe('COUNTED');
+        expect(comp.towerDisplayState(tower.moduleId)).toBe('pending');
+        expect(reload).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(15_000);
+
+        expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
+        expect(reload).toHaveBeenCalledTimes(1);
+        fixture.destroy();
+      });
+
+      it('keeps a failed background read cached and retries it on the next tick', async () => {
+        const fixture = await mountWorldForFeedback();
+        const comp = fixture.componentInstance;
+        const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+        vi.spyOn(comp, 'activityOf').mockReturnValue({
+          id: tower.moduleId,
+          type: 'theoretical-challenge',
+          challengeId: 'challenge-1',
+        } as never);
+        const countedAttempt = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+        countedAttempt
+          .mockReturnValueOnce(of(pendingAttempt))
+          .mockReturnValueOnce(throwError(() => new Error('offline')))
+          .mockReturnValueOnce(
+            of({
+              state: 'COUNTED',
+              countedAttemptId: 'attempt-1',
+              countedScore: 92,
+              verdict: 'PASSED',
+              attemptsLeft: 2,
+            }),
+          );
+        comp.nearTower.set(tower);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(0);
+
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(comp.countedAttemptState(tower)).toBe('PENDING_CORRECTION');
+        expect(comp.towerDisplayState(tower.moduleId)).toBe('pending');
+        await vi.advanceTimersByTimeAsync(15_000);
+
+        expect(countedAttempt).toHaveBeenCalledTimes(3);
+        expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
+        fixture.destroy();
+      });
+    });
+
+    it('shows pending correction instead of a start button on a not-passed practical tower', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'PENDING_CORRECTION',
+          countedAttemptId: null,
+          countedScore: null,
+          verdict: null,
+          attemptsLeft: null,
+        }),
+      );
+      const open = vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open');
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(html(fixture).textContent).toContain('Esperando la corrección del docente');
+      expect(html(fixture).textContent).toContain('Ver mis intentos');
+      expect(html(fixture).textContent).not.toContain('Desafío ⚔️');
+      expect(html(fixture).querySelector('[role="status"]')).not.toBeNull();
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('keeps the start button available when counted-attempt prefetch fails', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        throwError(() => new Error('offline')),
+      );
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(html(fixture).textContent).toContain('Desafío ⚔️');
+      expect(html(fixture).textContent).not.toContain('Esperando la corrección del docente');
+    });
+
+    it('retries counted-attempt prefetch after a transient failure on re-approach', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      const read = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+      read.mockReturnValueOnce(throwError(() => new Error('offline'))).mockReturnValueOnce(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 92,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        }),
+      );
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      comp.nearTower.set(null);
+      fixture.detectChanges();
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
+      fixture.destroy();
+    });
+
+    it('silently falls back to the current start button when theoretical count lookup fails', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'theoretical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        throwError(() => new Error('offline')),
+      );
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(comp.towerDisplayState(tower.moduleId)).toBe('normal');
+      expect(html(fixture).textContent).toContain('Desafío ⚔️');
+      expect(html(fixture).textContent).not.toContain('Desaprobado');
+    });
+
+    it('shows and opens a theoretical Motor-passed review without marking the Roadmap node complete', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'theoretical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 92,
+          verdict: 'PASSED',
+          attemptsLeft: 2,
+        }),
+      );
+      const open = vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(comp.towerPassed(tower.moduleId)).toBe(false);
+      expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
+      expect(html(fixture).textContent).toContain('Torre superada');
+      const review = [...html(fixture).querySelectorAll('generic-button')].find(button =>
+        button.textContent?.includes('Ver revisión'),
+      );
+      expect(review).toBeDefined();
+      comp.viewTheoreticalReview(tower);
+      expect(navigate).toHaveBeenCalledWith([
+        '/challenges/theoretical/attempts',
+        'attempt-1',
+        'review',
+      ]);
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('disables retry when a theoretical counted failure has no attempts left', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'theoretical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 48,
+          verdict: 'FAILED',
+          attemptsLeft: 0,
+        }),
+      );
+      const open = vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open');
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(html(fixture).textContent).toContain('Desaprobado · nota 48');
+      expect(html(fixture).textContent).toContain('Sin intentos disponibles');
+      const disabled = [...html(fixture).querySelectorAll('generic-button')].find(button =>
+        button.textContent?.includes('Desafío ⚔️'),
+      );
+      expect(disabled?.querySelector('button')?.disabled).toBe(true);
+      disabled?.querySelector('button')?.click();
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('retries a theoretical counted failure while attempts remain', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'theoretical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 48,
+          verdict: 'FAILED',
+          attemptsLeft: 2,
+        }),
+      );
+      const open = vi
+        .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
+        .mockImplementation(() => undefined);
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      const retry = [...html(fixture).querySelectorAll('generic-button')].find(button =>
+        button.textContent?.includes('Repetir'),
+      );
+      expect(retry?.querySelector('button')?.disabled).toBe(false);
+      retry?.querySelector('button')?.click();
+      expect(open).toHaveBeenCalled();
+    });
+
+    it('navigates to all attempts without opening a challenge attempt', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const attempts = TestBed.inject(ChallengeAttemptService);
+      const openSpy = vi.spyOn(attempts, 'open').mockImplementation(() => undefined);
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      comp.viewAttempts();
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/attempts']);
+      expect(openSpy).not.toHaveBeenCalled();
+    });
+
+    it('routes the NPC attempts choice to the attempt list even for a failed practical', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      const npc = comp.currentLayout()!.npcs.find(item => item.moduleId === tower.moduleId)!;
+      vi.spyOn(comp, 'towerDisplayState').mockReturnValue('failed');
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      const attempts = vi.spyOn(comp, 'viewAttempts').mockImplementation(() => undefined);
+      const feedback = vi.spyOn(comp, 'viewFeedback').mockResolvedValue();
+      const internal = comp as unknown as {
+        talk: { set(value: { npc: NpcSpot; step: number }): void };
+        onTalkChoice(id: string): void;
+      };
+      internal.talk.set({ npc, step: 2 });
+
+      internal.onTalkChoice('attempts');
+
+      expect(attempts).toHaveBeenCalledOnce();
+      expect(feedback).not.toHaveBeenCalled();
+      fixture.destroy();
+    });
+
+    it('shows three available findings and a no-historical-reference result', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+      comp.feedback.set({
+        tower,
+        status: 'ready',
+        counted: {
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 82,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        },
+        summary: {
+          feedbackState: 'AVAILABLE',
+          summaryItems: [1, 2, 3, 4].map(n => ({
+            severity: 'warning',
+            message: `Hallazgo ${n}`,
+            code: null,
+            file: null,
+            line: null,
+          })),
+        },
+      });
+      fixture.detectChanges();
+      const ready = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(ready).toContain('Hallazgo 1');
+      expect(ready).toContain('Hallazgo 3');
+      expect(ready).not.toContain('Hallazgo 4');
+
+      comp.feedback.set({
+        tower,
+        status: 'ready',
+        counted: {
+          state: 'NO_HISTORICAL_REFERENCE',
+          countedAttemptId: null,
+          countedScore: null,
+          verdict: null,
+          attemptsLeft: null,
+        },
+      });
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'Resultado no disponible',
+      );
+      expect(comp.feedbackStateKey('FUTURE_BACKEND_STATE')).toBe(
+        'hexWorld.feedback.state.NO_HISTORICAL_REFERENCE',
+      );
+      expect(comp.feedbackVerdictKey('UNKNOWN')).toBe(
+        'hexWorld.feedback.state.NO_HISTORICAL_REFERENCE',
+      );
+    });
+
+    it('includes challenge and course context when opening the full practical review', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      comp.feedback.set({
+        tower,
+        status: 'ready',
+        counted: {
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 82,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        },
+      });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      comp.openReview();
+
+      expect(navigate).toHaveBeenCalledWith(['/attempts', 'attempt-1', 'review'], {
+        queryParams: { challengeId: 'challenge-1', courseId: comp.aid() },
+      });
+      fixture.destroy();
+    });
+
+    it('keeps a failed feedback read in an error state without opening an attempt', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: 'tower-1',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        throwError(() => new Error('offline')),
+      );
+      const openSpy = vi
+        .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
+        .mockImplementation(() => undefined);
+
+      await comp.viewFeedback({ moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced);
+      fixture.detectChanges();
+
+      expect(comp.feedback()?.status).toBe('error');
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'No se pudo cargar el feedback.',
+      );
+      expect(openSpy).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('HexWorldPageComponent — unit lookup failures (audit ERR-303, ERR-304)', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  /** Opens a unit of `courseId` (empty: reached by `student/play/:sectionId`) after `arrange`. */
+  async function open(
+    courseId: string,
+    sectionId: string,
+    arrange: (port: RoadmapDataPort) => void,
+  ): Promise<{
+    comp: HexWorldPageComponent;
+    root: HTMLElement;
+    fixture: ComponentFixture<HexWorldPageComponent>;
+  }> {
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? courseId : key === 'sectionId' ? sectionId : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: { providers: [{ provide: World3dService, useValue: worldStub() }] },
+      })
+      .compileComponents();
+    arrange(TestBed.inject(RoadmapDataPort));
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    return { comp: fixture.componentInstance, root: html(fixture), fixture };
+  }
+
+  it('says the lookup failed, not that the world is missing, when the roadmap read fails with a 500', async () => {
+    const { comp, root } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('boom'), { status: 500 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(true);
+    expect(comp.missing()).toBe(false);
+    expect(root.textContent).toContain('No pudimos consultar la información de la unidad');
+    expect(root.textContent).toContain('Reintentar');
+    expect(root.textContent).not.toContain('Mundo no encontrado');
+  });
+
+  it('also treats a network failure (status 0) as a failed lookup', async () => {
+    const { comp } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('offline'), { status: 0 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(true);
+    expect(comp.missing()).toBe(false);
+  });
+
+  it.each([408, 425, 429, 502])(
+    'treats a temporary %i as a failed lookup, not as a missing world or another unit',
+    async status => {
+      const { comp, root } = await open(COURSE_SEED_ID, 'u1', port => {
+        vi.spyOn(port, 'getRoadmap').mockReturnValue(
+          throwError(() => Object.assign(new Error('later'), { status })),
+        );
+      });
+
+      expect(comp.lookupFailed()).toBe(true);
+      expect(comp.missing()).toBe(false);
+      expect(root.textContent).not.toContain('Mundo no encontrado');
+    },
+  );
+
+  it("keeps «missing» for an explicit 403 (the unit is not the student's)", async () => {
+    const { comp } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('forbidden'), { status: 403 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(false);
+    expect(comp.missing()).toBe(true);
+  });
+
+  it('recovers through the retry control of the failed lookup state, and back-to-courses stays', async () => {
+    const { comp, root } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('offline'), { status: 0 })),
+      );
+    });
+    const retryWorld = vi.spyOn(comp, 'retryWorld').mockImplementation(() => undefined);
+    const retry = Array.from(root.querySelectorAll<HTMLElement>('app-error-state button')).find(
+      button => button.textContent?.includes('Reintentar'),
+    );
+
+    expect(retry).toBeDefined();
+    retry?.click();
+
+    expect(retryWorld).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('app-error-state a')?.textContent).toContain('Volver a Mis cursos');
+    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('keeps «not found» for a 404, which really means the course has no such roadmap', async () => {
+    const { comp } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('missing'), { status: 404 })),
+      );
+    });
+
+    expect(comp.missing()).toBe(true);
+    expect(comp.lookupFailed()).toBe(false);
+  });
+
+  it('says the lookup failed when the course list cannot be read and the unit is not in the route course', async () => {
+    const { comp } = await open('', 'u1', port => {
+      vi.spyOn(port, 'listCourses').mockReturnValue(
+        throwError(() => Object.assign(new Error('boom'), { status: 503 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(true);
+    expect(comp.missing()).toBe(false);
+  });
+
+  it('does not substitute another unit when the course list failed and the requested unit is absent', async () => {
+    const { comp } = await open(COURSE_SEED_ID, 'unknown-unit', port => {
+      vi.spyOn(port, 'listCourses').mockReturnValue(
+        throwError(() => Object.assign(new Error('offline'), { status: 0 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(true);
+    expect(comp.missing()).toBe(false);
+    expect(comp.activeUnitId()).toBe('');
+  });
+
+  it('does not treat the deliberate courses.not-owned-by-roadmap answer as a failure', async () => {
+    const { comp } = await open('', 'u-does-not-exist', port => {
+      vi.spyOn(port, 'listCourses').mockReturnValue(
+        throwError(() =>
+          Object.assign(new Error('not owned'), {
+            status: 501,
+            code: 'courses.not-owned-by-roadmap',
+          }),
+        ),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(false);
+    expect(comp.missing()).toBe(true);
   });
 });

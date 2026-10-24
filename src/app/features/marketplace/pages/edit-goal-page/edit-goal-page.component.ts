@@ -16,13 +16,15 @@ import {
   GenericConfirmModal,
   GenericEmptyState,
   GenericSkeleton,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { FormLeave } from '../../data-access/form-leave';
-import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalProfessorView, GoalUpdateRequest } from '../../data-access/course-goals-manage.models';
@@ -39,6 +41,8 @@ import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalFormComponent } from '../../ui/goal-form/goal-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
 /**
  * Container page for editing an existing collective goal (with D12 restricted edit support).
  * US-9480, Taiga #9545.
@@ -52,6 +56,8 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     GenericConfirmModal,
     GenericEmptyState,
     GenericSkeleton,
+    GenericTitle,
+    BackLinkComponent,
     CourseClosedNoticeComponent,
     GoalFormComponent,
     ManageForbiddenStateComponent,
@@ -64,7 +70,13 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
       <section class="editor-page">
         <div class="head-block">
           <header>
-            <h1>{{ 'marketplace.goals.manage.editTitle' | t }}</h1>
+            <app-back-link
+              [to]="link(courseId(), 'goals')"
+              [label]="'marketplace.professor.goals.backToSection' | t"
+            />
+            <generic-title [level]="1">
+              {{ 'marketplace.goals.manage.editTitle' | t }}
+            </generic-title>
             <p class="subtitle">{{ subtitle() }}</p>
           </header>
         </div>
@@ -132,7 +144,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
         } @else if (!goal()) {
           <generic-empty-state
             [title]="'marketplace.goals.manage.notFoundTitle' | t"
-            [description]="'marketplace.goals.manage.notFoundDescription' | t: { id: goalId() }"
+            [description]="'marketplace.goals.manage.notFoundDescription' | t"
           />
         } @else {
           <app-goal-form
@@ -165,7 +177,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
   styleUrl: './edit-goal-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EditGoalPageComponent implements FormLeaveConfirmable {
+export class EditGoalPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly catalogManage = inject(CatalogManageService);
@@ -173,6 +185,8 @@ export class EditGoalPageComponent implements FormLeaveConfirmable {
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
   private readonly context = inject(CourseMarketContextService);
+
+  protected readonly link = injectManageMarketLink();
 
   readonly courseId = input.required<string>();
 
@@ -295,7 +309,7 @@ export class EditGoalPageComponent implements FormLeaveConfirmable {
   }
 
   goBack(): void {
-    void this.router.navigate(['/marketplace/manage', this.courseId(), 'goals']);
+    void this.router.navigate(this.link(this.courseId(), 'goals'));
   }
 
   onSubmit(event: { request: GoalUpdateRequest; asDraft?: boolean }): void {
@@ -333,7 +347,7 @@ export class EditGoalPageComponent implements FormLeaveConfirmable {
               : 'marketplace.goals.manage.toasts.saved',
           ),
         );
-        this.leave.leaveAfterSave(['/marketplace/manage', courseId, 'goals']);
+        this.leave.leaveAfterSave(this.link(courseId, 'goals'));
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);
@@ -352,7 +366,7 @@ export class EditGoalPageComponent implements FormLeaveConfirmable {
       this.errorDetail.set(
         marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error')),
       );
-      this.fieldErrors.set(mapGoalApiError(err).fieldErrors);
+      this.fieldErrors.set(mapGoalApiError(err, this.i18n).fieldErrors);
     }
   }
 }

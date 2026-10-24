@@ -120,7 +120,12 @@
             }
             @if (isStudent()) {
               <li>
-                <a class="menu-item" routerLink="/roadmap/student/avatar" (click)="closeMenu()">
+                <a
+                  class="menu-item"
+                  [routerLink]="['/harbor']"
+                  [queryParams]="{ editor: true }"
+                  (click)="closeMenu()"
+                >
                   <svg class="tpi-icon" aria-hidden="true" focusable="false">
                     <use href="#nav-shirt" />
                   </svg>
@@ -132,7 +137,7 @@
                   <svg class="tpi-icon" aria-hidden="true" focusable="false">
                     <use href="#nav-backpack" />
                   </svg>
-                  {{ 'navbar.account.inventory' | t }}
+                  {{ 'navbar.account.equipment' | t }}
                 </a>
               </li>
             }

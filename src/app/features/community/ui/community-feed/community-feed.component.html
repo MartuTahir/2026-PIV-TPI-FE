@@ -1,0 +1,256 @@
+<generic-tabs
+  #tabs
+  class="tabs"
+  [idPrefix]="tabsIdPrefix"
+  [tabs]="[
+    { id: 'popular', label: 'community.feed.tabs.popular' | t },
+    { id: 'recent', label: 'community.feed.tabs.recent' | t },
+    { id: 'unanswered', label: 'community.feed.tabs.unanswered' | t },
+    { id: 'featured', label: 'community.feed.tabs.featured' | t },
+    { id: 'resolutions', label: 'community.feed.tabs.resolutions' | t },
+  ]"
+  [activeId]="query().tab"
+  (tabChange)="onTabChange($event.id)"
+/>
+
+<div
+  class="panel"
+  role="tabpanel"
+  [id]="tabs.panelId(query().tab)"
+  [attr.aria-labelledby]="tabs.tabId(query().tab)"
+>
+  <div class="toolbar">
+    <div class="search-wrapper">
+      <generic-search-field
+        class="search"
+        [(value)]="searchText"
+        [label]="'community.feed.search.label' | t"
+        [placeholder]="'community.feed.search.placeholder' | t"
+        [clearLabel]="'community.feed.search.clear' | t"
+      />
+      <span class="search-hint">{{ 'community.feed.search.hint' | t }}</span>
+    </div>
+
+    @if (isFiltered()) {
+      <div
+        class="active-filters"
+        role="region"
+        [attr.aria-label]="'community.feed.activeFilters' | t"
+      >
+        <span class="active-filters-label">{{ 'community.feed.activeFilters' | t }}:</span>
+
+        @if (forumTitle(); as forum) {
+          <span class="filter-chip">
+            <span class="filter-chip-text">{{ 'community.feed.chips.forum' | t: { forum } }}</span>
+            <button
+              genericButton
+              variant="ghost"
+              size="sm"
+              type="button"
+              class="chip-dismiss-btn"
+              [attr.aria-label]="'community.feed.chips.clearForum' | t"
+              (click)="searchAllForums.emit()"
+            >
+              <generic-icon name="close" [size]="14" />
+            </button>
+          </span>
+        }
+
+        @if (query().q; as q) {
+          <span class="filter-chip">
+            <span class="filter-chip-text">
+              {{ 'community.feed.chips.search' | t: { query: q } }}
+            </span>
+            <button
+              genericButton
+              variant="ghost"
+              size="sm"
+              type="button"
+              class="chip-dismiss-btn"
+              [attr.aria-label]="'community.feed.chips.clearSearch' | t"
+              (click)="clearSearch.emit()"
+            >
+              <generic-icon name="close" [size]="14" />
+            </button>
+          </span>
+        }
+
+        @if (query().tag; as tag) {
+          <span class="filter-chip">
+            <span class="filter-chip-text">{{ 'community.feed.chips.tag' | t: { tag } }}</span>
+            <button
+              genericButton
+              variant="ghost"
+              size="sm"
+              type="button"
+              class="chip-dismiss-btn"
+              [attr.aria-label]="'community.feed.chips.clearTag' | t: { tag }"
+              (click)="tagCleared.emit()"
+            >
+              <generic-icon name="close" [size]="14" />
+            </button>
+          </span>
+        }
+
+        @if (activeFilterCount() > 1) {
+          <button
+            genericButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="clearFilters.emit()"
+          >
+            {{ 'community.feed.chips.clearAll' | t }}
+          </button>
+        }
+      </div>
+    }
+
+    <generic-view-toggle
+      class="view-toggle"
+      [mode]="viewMode()"
+      (modeChange)="viewModeChange.emit($event)"
+      [groupLabel]="'community.feed.view.group' | t"
+      [cardsLabel]="'community.feed.view.cards' | t"
+      [cardsTitle]="'community.feed.view.cards' | t"
+      [listLabel]="'community.feed.view.list' | t"
+      [listTitle]="'community.feed.view.list' | t"
+    />
+  </div>
+  @if (hasLockedResolutions()) {
+    <div class="locked-banner" role="status">
+      <generic-callout tone="info" [title]="'community.feed.lockedResolutions.title' | t">
+        <p class="locked-message">
+          @if (lockedCount() === 1) {
+            {{ 'community.feed.lockedResolutions.single' | t }}
+          } @else {
+            {{ 'community.feed.lockedResolutions.multiple' | t: { count: lockedCount() } }}
+          }
+        </p>
+        @if (formattedUnlocksAt(); as unlockDate) {
+          <p class="locked-date">
+            {{ 'community.feed.lockedResolutions.unlocksAt' | t: { date: unlockDate } }}
+          </p>
+        }
+      </generic-callout>
+    </div>
+  }
+
+  <p class="results-summary visually-hidden" aria-live="polite">
+    @if (!isLoading() && !hasError()) {
+      {{ 'community.feed.summary' | t: range() }}
+    }
+  </p>
+
+  <div class="results" #results tabindex="-1" [attr.aria-busy]="isLoading()">
+    @if (isLoading() && !hasPosts()) {
+      <p class="visually-hidden" role="status">{{ 'community.feed.loading' | t }}</p>
+      <ul class="skeleton-grid" aria-hidden="true">
+        @for (skeleton of skeletons; track skeleton) {
+          <li><generic-skeleton variant="card" /></li>
+        }
+      </ul>
+    } @else if (hasError()) {
+      <app-error-state
+        [title]="'community.feed.error.title' | t"
+        [description]="'community.feed.error.description' | t"
+        [retryLabel]="'community.feed.error.retry' | t"
+        (retry)="retry.emit()"
+      />
+    } @else if (!hasPosts() && total() > 0) {
+      <generic-empty-state
+        [title]="'community.feed.pageUnavailable.title' | t"
+        [description]="'community.feed.pageUnavailable.description' | t"
+      >
+        <div class="state-action" action>
+          <button genericButton variant="ghost" size="sm" type="button" (click)="retry.emit()">
+            {{ 'common.actions.retry' | t }}
+          </button>
+        </div>
+      </generic-empty-state>
+    } @else if (!hasPosts() && isFiltered()) {
+      <generic-empty-state
+        [title]="filteredEmptyTitle()"
+        [description]="filteredEmptyDescription()"
+      >
+        <div class="state-action empty-actions" action>
+          @if (query().q) {
+            <button genericButton variant="secondary" type="button" (click)="clearSearch.emit()">
+              {{ 'community.feed.filteredOut.clearSearch' | t }}
+            </button>
+          }
+          @if (query().tag) {
+            <button genericButton variant="secondary" type="button" (click)="tagCleared.emit()">
+              {{ 'community.feed.filteredOut.clearTag' | t }}
+            </button>
+          }
+          @if (forumTitle()) {
+            <button genericButton variant="ghost" type="button" (click)="searchAllForums.emit()">
+              {{ 'community.feed.filteredOut.searchAllForums' | t }}
+            </button>
+          }
+          @if (activeFilterCount() > 1) {
+            <button genericButton variant="ghost" type="button" (click)="clearFilters.emit()">
+              {{ 'community.feed.filteredOut.clearAll' | t }}
+            </button>
+          }
+        </div>
+      </generic-empty-state>
+    } @else if (!hasPosts()) {
+      <generic-empty-state [title]="tabEmptyTitle()" [description]="tabEmptyDescription()">
+        @if (canShowEmptyAction()) {
+          <div class="state-action" action>
+            @if (isResolutionsTab()) {
+              <button
+                genericButton
+                variant="primary"
+                type="button"
+                (click)="publishResolution.emit()"
+              >
+                {{ 'community.feed.publishResolution' | t }}
+              </button>
+            } @else {
+              <button genericButton variant="primary" type="button" (click)="askQuestion.emit()">
+                {{ 'community.askQuestion' | t }}
+              </button>
+            }
+          </div>
+        }
+      </generic-empty-state>
+    } @else {
+      <ul [class]="viewMode() === 'list' ? 'list' : 'cards'" role="list">
+        @for (card of cards(); track card.id) {
+          <li>
+            <app-community-post-card
+              [card]="card"
+              [cohortId]="cohortId()"
+              [accentColor]="accentColor()"
+              (tagSelected)="tagSelected.emit($event)"
+            />
+          </li>
+        }
+      </ul>
+    }
+  </div>
+
+  @if (hasPosts() || total() > 0) {
+    <generic-pagination
+      class="pagination"
+      [page]="query().page"
+      (pageChange)="onPageChange($event)"
+      [pageSize]="query().size"
+      (pageSizeChange)="pageSizeChange.emit($event)"
+      [pageSizeOptions]="pageSizes"
+      [total]="total()"
+      [summaryText]="'community.feed.summary' | t: range()"
+      [noun]="'community.feed.noun' | t"
+      [showingLabel]="'common.pagination.showing' | t"
+      [ofLabel]="'common.pagination.of' | t"
+      [pageSizeLabel]="'common.pagination.pageSize' | t"
+      [navLabel]="'common.pagination.nav' | t"
+      [previousLabel]="'common.pagination.previous' | t"
+      [nextLabel]="'common.pagination.next' | t"
+      [pageLabel]="'common.pagination.page' | t"
+    />
+  }
+</div>

@@ -5,11 +5,20 @@
   </a>
 </div>
 
-@if (loading()) {
-  <div role="status" aria-busy="true">
-    <span class="visually-hidden">{{ 'inventoryRm.loading' | t }}</span>
-    <generic-skeleton variant="card" />
-    <generic-skeleton variant="text" [lines]="3" />
+@if (blocked() === 'no-course') {
+  <generic-callout tone="info" [title]="'inventoryRm.blocked.noCourseTitle' | t">
+    <p>{{ 'inventoryRm.blocked.noCourseBody' | t }}</p>
+    <a genericButton action variant="secondary" size="sm" routerLink="/courses">
+      {{ 'inventoryRm.blocked.chooseCourse' | t }}
+    </a>
+  </generic-callout>
+} @else if (blocked() === 'not-student') {
+  <generic-callout tone="info" [title]="'inventoryRm.blocked.notStudentTitle' | t">
+    <p>{{ 'inventoryRm.blocked.notStudentBody' | t }}</p>
+  </generic-callout>
+} @else if (loading()) {
+  <div class="loading" aria-busy="true">
+    <generic-spinner size="lg" [label]="'inventoryRm.loading' | t" />
   </div>
 } @else if (errorCopy(); as copy) {
   <generic-callout [tone]="copy.retryable ? 'danger' : 'warning'" [title]="copy.title | t">

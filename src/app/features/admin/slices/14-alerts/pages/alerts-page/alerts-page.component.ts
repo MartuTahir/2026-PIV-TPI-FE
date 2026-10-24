@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
@@ -33,6 +34,7 @@ import {
   ManualAlert,
   ManualAlertRequest,
 } from '../../data-access/alerts.models';
+import { backofficeErrorStatus, backofficeErrorText } from '../../../08-resilience-error-api';
 import { AlertsService } from '../../data-access/alerts.service';
 import { ActiveAlertsListComponent } from '../../ui/active-alerts-list/active-alerts-list.component';
 import { AlertNotifyModalComponent } from '../../ui/alert-notify-modal/alert-notify-modal.component';
@@ -40,6 +42,7 @@ import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/ale
 import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/alert-threshold-table.component';
 import { ManualAlertDrawerComponent } from '../../ui/manual-alert-drawer/manual-alert-drawer.component';
 import { ManualAlertsListComponent } from '../../ui/manual-alerts-list/manual-alerts-list.component';
+import { ALERTS_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Smart Container page component for managing alert thresholds and monitoring
@@ -55,6 +58,7 @@ import { ManualAlertsListComponent } from '../../ui/manual-alerts-list/manual-al
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
+    HelpHintComponent,
     ActiveAlertsListComponent,
     AlertNotifyModalComponent,
     AlertThresholdModalComponent,
@@ -77,6 +81,8 @@ export class AlertsPageComponent {
   /** Names the courses of the thresholds and the alerts, which come with ids only. */
   protected readonly courses = inject(CourseLookupService);
 
+  protected readonly help = ALERTS_HELP_TOPICS;
+
   /** Active tab: thresholds, threshold alerts or manual alerts. */
   readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>('thresholds');
 
@@ -88,8 +94,16 @@ export class AlertsPageComponent {
     // t() does not read the language signal: reading it here re-labels the tabs on a switch.
     this.i18n.lang();
     return [
-      { id: 'thresholds', label: 'Umbrales configurados', count: this.thresholds().length },
-      { id: 'alerts', label: 'Alertas', count: this.activeAlertsCount() },
+      {
+        id: 'thresholds',
+        label: this.i18n.t('admin.alerts.tabs.thresholds'),
+        count: this.thresholds().length,
+      },
+      {
+        id: 'alerts',
+        label: this.i18n.t('admin.alerts.tabs.alerts'),
+        count: this.activeAlertsCount(),
+      },
       {
         id: 'manual',
         label: this.i18n.t('admin.alerts.manual.list.tab'),
@@ -275,16 +289,23 @@ export class AlertsPageComponent {
         this.isMutating.set(false);
         this.closeModal();
         this.feedbackSuccess.set(
-          threshold ? 'Umbral actualizado correctamente.' : 'Umbral creado correctamente.',
+          this.i18n.t(
+            `admin.alerts.feedback.${threshold ? 'thresholdUpdated' : 'thresholdCreated'}`,
+          ),
         );
         this.thresholdsResource.reload();
       },
       error: (err: unknown) => {
         this.isMutating.set(false);
-        if (err instanceof HttpErrorResponse && err.status === 409) {
-          this.feedbackError.set('Ya existe un umbral configurado para ese indicador y curso.');
+        // The auth interceptor hands an ApiError, so the status is read from either shape.
+        if (backofficeErrorStatus(err) === 409) {
+          this.feedbackError.set(this.i18n.t('admin.alerts.feedback.duplicate'));
         } else {
-          this.feedbackError.set('Ocurrió un error al guardar el umbral de alerta.');
+          this.feedbackError.set(
+            this.i18n.t('admin.alerts.feedback.saveFailed', {
+              reason: backofficeErrorText(err, this.i18n).message,
+            }),
+          );
         }
       },
     });
@@ -314,12 +335,16 @@ export class AlertsPageComponent {
       next: () => {
         this.isMutating.set(false);
         this.cancelDeleteThreshold();
-        this.feedbackSuccess.set('Umbral eliminado correctamente.');
+        this.feedbackSuccess.set(this.i18n.t('admin.alerts.feedback.thresholdDeleted'));
         this.thresholdsResource.reload();
       },
-      error: () => {
+      error: (err: unknown) => {
         this.isMutating.set(false);
-        this.feedbackError.set('Ocurrió un error al intentar eliminar el umbral.');
+        this.feedbackError.set(
+          this.i18n.t('admin.alerts.feedback.deleteFailed', {
+            reason: backofficeErrorText(err, this.i18n).message,
+          }),
+        );
       },
     });
   }
@@ -350,12 +375,12 @@ export class AlertsPageComponent {
       next: () => {
         this.isNotifying.set(false);
         this.closeNotifyModal();
-        this.feedbackSuccess.set('Notificación enviada a los alumnos afectados.');
+        this.feedbackSuccess.set(this.i18n.t('admin.alerts.feedback.notifySent'));
         this.alertsResource.reload();
       },
       error: () => {
         this.isNotifying.set(false);
-        this.feedbackError.set('Error al enviar la notificación a los alumnos afectados.');
+        this.feedbackError.set(this.i18n.t('admin.alerts.feedback.notifyFailed'));
       },
     });
   }

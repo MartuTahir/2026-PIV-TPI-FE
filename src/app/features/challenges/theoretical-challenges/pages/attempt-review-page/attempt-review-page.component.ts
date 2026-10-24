@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -60,12 +60,14 @@ export type ReviewLoadError =
  * @param error the failed request
  * @returns the i18n key: 404 unknown attempt, 403 somebody else's attempt, anything else generic
  */
-export const reviewErrorKey = (error: HttpErrorResponse): ReviewLoadError =>
-  error.status === 404
+export const reviewErrorKey = (error: unknown): ReviewLoadError => {
+  const status = httpStatusOf(error) ?? 0;
+  return status === 404
     ? 'theoretical.attempt.review.notFound'
-    : error.status === 403
+    : status === 403
       ? 'theoretical.attempt.review.forbidden'
       : 'theoretical.attempt.review.generic';
+};
 
 /** The notice of a state without a final grade, as the i18n keys of its title and text. */
 const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> = {
@@ -402,7 +404,7 @@ export class AttemptReviewPageComponent {
           this.source.set(source);
           this.loading.set(false);
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.errorKey.set(reviewErrorKey(error));
           this.loading.set(false);
         },

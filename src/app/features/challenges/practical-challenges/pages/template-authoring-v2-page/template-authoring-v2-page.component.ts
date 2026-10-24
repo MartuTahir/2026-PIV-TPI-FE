@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  EffectCleanupRegisterFn,
   DestroyRef,
   Injector,
   afterNextRender,
@@ -9,13 +10,12 @@ import {
   effect,
   inject,
   input,
-  isDevMode,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
@@ -25,6 +25,8 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericBadge,
+  GenericDisclosure,
   GenericPageLoading,
   GenericInput,
   GenericText,
@@ -36,13 +38,14 @@ import {
   GenericTabItem,
   GenericTabs,
   GenericTitle,
+  GenericTooltip,
+  GenericStatusIcon,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
-import { environment } from '../../../../../../environments/environment';
 
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { monacoLanguageForPath, validLanguageTestPath } from '../../data-access/language-registry';
@@ -67,11 +70,12 @@ import {
 } from '../../ui/authoring-worktree/authoring-worktree.component';
 import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/authoring-context-menu.component';
 import { AuthoringOpenFilesComponent } from '../../ui/authoring-open-files/authoring-open-files.component';
-import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import { ChallengeType, WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
 import {
   CHALLENGE_PROVISIONING_PROBLEM,
   ChallengeProvisioningStatus,
+  TemplateBaselineRead,
   TemplateSource,
 } from '../../data-access/challenge-authoring.models';
 import {
@@ -79,7 +83,18 @@ import {
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
-import { isInlineType } from '../../data-access/inline-attempt.models';
+import { isKeyAuthoredType } from '../../data-access/inline-attempt.models';
+import {
+  BUG_FIX_BASELINE_POLL_MS,
+  BUG_FIX_BASELINE_TIMEOUT_MS,
+  BugFixBaselineNotice,
+  bugFixBaselineNotice,
+  bugFixPreviewNotice,
+  bugFixPreviewProblem,
+  bugFixPreviewStatus,
+  bugFixRunStatus,
+} from '../../data-access/bug-fix-baseline-notice';
+import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
 import {
   nodeHandBackState,
   readChallengeAuthoringContext,
@@ -108,10 +123,14 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericBadge,
+    GenericDisclosure,
     GenericPageLoading,
     GenericSpinner,
     GenericText,
     GenericTitle,
+    GenericTooltip,
+    GenericStatusIcon,
     GenericInput,
     GenericConfirmModal,
     GenericSelect,
@@ -149,52 +168,127 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
           </div>
           <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
-            <span class="status" [class.status-dirty]="headerDirty()">
-              <span class="status-dot" aria-hidden="true"></span>
-              {{
-                (headerDirty()
-                  ? headerPending() === 1
-                    ? 'practicalAuthoringV2.pendingChange'
-                    : 'practicalAuthoringV2.pendingChanges'
-                  : 'practicalAuthoringV2.unchanged'
-                ) | t: { count: headerPending() }
-              }}
-            </span>
-            @if (autoGradingSaveReason(); as reason) {
-              <generic-text
-                size="sm"
-                class="save-disabled-reason"
-                data-testid="save-disabled-reason"
+            @if (isBugFixing()) {
+              <div class="action-group action-group-tests" data-testid="action-group-tests">
+                <generic-badge
+                  [tone]="bugFixRunStatus().tone"
+                  [appearance]="bugFixRunStatus().appearance"
+                  data-testid="bug-fix-run-status"
+                >
+                  {{
+                    'practicalAuthoringV2.bugFixBaseline.savedStatus'
+                      | t: { status: (bugFixRunStatus().labelKey | t) }
+                  }}
+                </generic-badge>
+                <button
+                  genericButton
+                  type="button"
+                  class="rerun-baseline"
+                  variant="ghost"
+                  size="md"
+                  aria-describedby="bug-fix-preview-hint"
+                  [disabled]="
+                    !canPreviewBugFix() ||
+                    rerunningBaseline() ||
+                    bugFixPreviewPending() ||
+                    bugFixBaselinePending() ||
+                    bugFixBaselineNotRun()
+                  "
+                  (click)="rerunBugFixBaseline()"
+                >
+                  {{
+                    (rerunningBaseline() || bugFixPreviewPending()
+                      ? 'practicalAuthoringV2.bugFixBaseline.previewRunning'
+                      : 'practicalAuthoringV2.bugFixBaseline.preview'
+                    ) | t
+                  }}
+                </button>
+                @if (bugFixPreviewStatus(); as previewStatus) {
+                  <generic-badge
+                    [tone]="previewStatus.tone"
+                    [appearance]="previewStatus.appearance"
+                    data-testid="bug-fix-preview-status"
+                  >
+                    {{
+                      'practicalAuthoringV2.bugFixBaseline.previewStatus'
+                        | t: { status: (previewStatus.labelKey | t) }
+                    }}
+                  </generic-badge>
+                }
+                @if (bugFixBaseline()?.status === 'FAILED' || bugFixBaselineLoadFailed()) {
+                  <generic-button
+                    variant="ghost"
+                    size="md"
+                    [disabled]="rerunningBaseline() || bugFixPreviewPending()"
+                    (click)="retryStoredBugFixBaseline()"
+                  >
+                    {{ 'practicalAuthoringV2.bugFixBaseline.retryStored' | t }}
+                  </generic-button>
+                }
+                <generic-tooltip
+                  [text]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
+                  position="bottom"
+                  data-testid="preview-help"
+                >
+                  <button
+                    genericButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    [iconOnly]="true"
+                    [attr.aria-label]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
+                  >
+                    <generic-status-icon tone="info" [size]="16" />
+                  </button>
+                </generic-tooltip>
+                <span id="bug-fix-preview-hint" class="preview-hint">
+                  {{ 'practicalAuthoringV2.bugFixBaseline.previewHint' | t }}
+                </span>
+              </div>
+            }
+            <div class="action-group action-group-status" data-testid="action-group-status">
+              <span class="status" [class.status-dirty]="headerDirty()">
+                <span class="status-dot" aria-hidden="true"></span>
+                {{
+                  (headerDirty()
+                    ? headerPending() === 1
+                      ? 'practicalAuthoringV2.pendingChange'
+                      : 'practicalAuthoringV2.pendingChanges'
+                    : 'practicalAuthoringV2.unchanged'
+                  ) | t: { count: headerPending() }
+                }}
+              </span>
+            </div>
+            <div class="action-group action-group-save" data-testid="action-group-save">
+              @if (headerHint(); as hint) {
+                <span id="save-hint" class="save-hint" data-testid="save-disabled-reason">
+                  {{ hint }}
+                </span>
+              }
+              <generic-button
+                variant="ghost"
+                size="md"
+                [disabled]="!headerDirty() || headerSaving()"
+                (click)="cancelHeader()"
               >
-                {{ reason }}
-              </generic-text>
-            }
-            <generic-button
-              variant="ghost"
-              size="md"
-              [disabled]="!headerDirty() || headerSaving()"
-              (click)="cancelHeader()"
-            >
-              {{ 'practicalAuthoringV2.cancel' | t }}
-            </generic-button>
-            @if (!onRubric() && saveHint(); as hint) {
-              <span id="save-hint" class="status">{{ hint }}</span>
-            }
-            <button
-              genericButton
-              type="button"
-              variant="primary"
-              size="md"
-              class="save-button"
-              [attr.aria-disabled]="!onRubric() && !headerCanSave() ? 'true' : null"
-              [attr.aria-describedby]="!onRubric() && saveHint() ? 'save-hint' : null"
-              [disabled]="saveNativeDisabled()"
-              (click)="saveHeader()"
-            >
-              {{
-                (headerSaving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.save') | t
-              }}
-            </button>
+                {{ 'practicalAuthoringV2.cancel' | t }}
+              </generic-button>
+              <button
+                genericButton
+                type="button"
+                variant="primary"
+                size="md"
+                class="save-button"
+                [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
+                [attr.aria-describedby]="headerHint() ? 'save-hint' : null"
+                [disabled]="saveNativeDisabled()"
+                (click)="saveHeader()"
+              >
+                {{
+                  (headerSaving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.save') | t
+                }}
+              </button>
+            </div>
           </div>
         </header>
         <generic-tabs
@@ -299,66 +393,60 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                   <h2>{{ 'practicalAuthoringV2.explorerTitle' | t }}</h2>
                   <div class="explorer-actions">
                     <button
-                      genericButton
-                      variant="ghost"
+                      genericIconButton
                       size="sm"
                       type="button"
                       [disabled]="saving()"
+                      [attr.aria-label]="'practicalAuthoringV2.newFile' | t"
                       [title]="'practicalAuthoringV2.newFile' | t"
                       (click)="beginCreation('file')"
                     >
                       <i class="codicon codicon-new-file" aria-hidden="true"></i>
-                      {{ 'practicalAuthoringV2.newFile' | t }}
                     </button>
                     <button
-                      genericButton
-                      variant="ghost"
+                      genericIconButton
                       size="sm"
                       type="button"
                       [disabled]="saving()"
+                      [attr.aria-label]="'practicalAuthoringV2.newFolder' | t"
                       [title]="'practicalAuthoringV2.newFolder' | t"
                       (click)="beginCreation('folder')"
                     >
                       <i class="codicon codicon-new-folder" aria-hidden="true"></i>
-                      {{ 'practicalAuthoringV2.newFolder' | t }}
                     </button>
                     <button
-                      genericButton
-                      variant="ghost"
+                      genericIconButton
                       size="sm"
                       type="button"
                       [disabled]="saving()"
+                      [attr.aria-label]="'practicalAuthoringV2.fromTemplate' | t"
                       [title]="'practicalAuthoringV2.fromTemplate' | t"
                       (click)="beginCreation('template')"
                     >
                       <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
-                      {{ 'practicalAuthoringV2.fromTemplateShort' | t }}
                     </button>
-                    @if (devToolsEnabled) {
-                      <button
-                        genericIconButton
-                        size="sm"
-                        type="button"
-                        [disabled]="saving()"
-                        [attr.aria-label]="'practicalAuthoringV2.loadSample.label' | t"
-                        [title]="'practicalAuthoringV2.loadSample.tooltip' | t"
-                        (click)="requestSampleLoad()"
-                      >
-                        <i class="codicon codicon-beaker" aria-hidden="true"></i>
-                      </button>
-                    }
                     <button
-                      genericButton
-                      variant="ghost"
+                      genericIconButton
                       size="sm"
                       type="button"
+                      [disabled]="saving()"
+                      [attr.aria-label]="'practicalAuthoringV2.loadSample.label' | t"
+                      [title]="'practicalAuthoringV2.loadSample.tooltip' | t"
+                      (click)="requestSampleLoad()"
+                    >
+                      <i class="codicon codicon-beaker" aria-hidden="true"></i>
+                    </button>
+                    <button
+                      genericIconButton
+                      size="sm"
+                      type="button"
+                      [attr.aria-label]="'practicalAuthoringV2.collapseExplorer' | t"
                       [title]="'practicalAuthoringV2.collapseExplorer' | t"
                       aria-controls="authoring-explorer"
                       aria-expanded="true"
                       (click)="toggleExplorer()"
                     >
                       <i class="codicon codicon-layout-sidebar-left-off" aria-hidden="true"></i>
-                      {{ 'practicalAuthoringV2.collapseExplorerShort' | t }}
                     </button>
                   </div>
                 </div>
@@ -455,10 +543,45 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                   [value]="selectedFile()?.content ?? ''"
                   [language]="languageForPath(selectedPath() ?? '')"
                   [readOnly]="!selectedFile() || saving()"
+                  [lineMarks]="bugFixTestMarks()"
+                  [tabFocusHint]="'practicalAuthoringV2.tabFocusHint' | t"
                   (valueChange)="editContent($event)"
                 />
               </section>
             </section>
+          }
+          @if (bugFixTestOutcomes(); as outcomes) {
+            <generic-disclosure
+              class="bug-fix-tests"
+              data-testid="bug-fix-tests"
+              [title]="'practicalAuthoringV2.bugFixBaseline.testsTitle' | t"
+              [count]="outcomes.failing.length + outcomes.passing.length"
+            >
+              <h3>{{ 'practicalAuthoringV2.bugFixBaseline.markFailing' | t }}</h3>
+              @if (outcomes.failing.length) {
+                <ul data-testid="bug-fix-tests-failing">
+                  @for (test of outcomes.failing; track test) {
+                    <li>
+                      <code>{{ test }}</code>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p>{{ 'practicalAuthoringV2.bugFixBaseline.testsNone' | t }}</p>
+              }
+              <h3>{{ 'practicalAuthoringV2.bugFixBaseline.markPassing' | t }}</h3>
+              @if (outcomes.passing.length) {
+                <ul data-testid="bug-fix-tests-passing">
+                  @for (test of outcomes.passing; track test) {
+                    <li>
+                      <code>{{ test }}</code>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p>{{ 'practicalAuthoringV2.bugFixBaseline.testsNone' | t }}</p>
+              }
+            </generic-disclosure>
           }
         </div>
         @if (permissions.can('configureAutoGrading')) {
@@ -488,14 +611,18 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             }
           </section>
         }
-        @if (activeTab() === 'rubric') {
+        @if (rubricVisited()) {
           <section
             class="tab-panel rubric-panel"
             role="tabpanel"
+            [hidden]="activeTab() !== 'rubric'"
             [id]="authoringTabs.panelId('rubric')"
             [attr.aria-labelledby]="authoringTabs.tabId('rubric')"
           >
-            <app-rubric-authoring-tab [challengeId]="challengeId()" />
+            <app-rubric-authoring-tab
+              [challengeId]="challengeId()"
+              [aiEnabled]="rubricAiEnabled()"
+            />
           </section>
         }
         @if (contextPoint(); as point) {
@@ -636,17 +763,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly filesResource = this.service.templateFiles;
   readonly activeTab = signal<AuthoringTab>('content');
   /**
-   * The tab the tab bar shows. It follows the clicks first and goes back to the active tab when
-   * leaving the rubric is held back by the unsaved-changes confirmation.
+   * The tab the tab bar shows. It follows the clicks and the active tab.
    */
   readonly shownTab = signal<string>('content');
   private readonly rubricTab = viewChild(RubricAuthoringTabComponent);
-  /** Whether the rubric has edits that were not saved; only possible while its tab is open. */
+  /**
+   * Whether the rubric has edits that were not saved. The rubric tab mounts the first time it
+   * opens and then stays mounted (hidden), so the header sees its draft from every tab.
+   */
   readonly rubricDirty = computed(() => this.rubricTab()?.isDirty() ?? false);
-  /** What a held-back departure was heading to: another URL or another tab of this page. */
-  readonly pendingLeave = signal<{ url: string } | { tab: string } | null>(null);
+  /** The URL a held-back departure was heading to. */
+  readonly pendingLeave = signal<{ url: string } | null>(null);
   /** What the header Cancel is about to discard while its confirmation is open. */
-  readonly discardTarget = signal<'files' | 'rubric' | null>(null);
+  readonly discardTarget = signal<'files' | 'rubric' | 'both' | null>(null);
   /**
    * Set while the page itself moves on (a confirmed departure or one of its own redirects), so
    * the leave guard lets that navigation through.
@@ -657,6 +786,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * so a run being followed and the draft survive switching tabs.
    */
   readonly calibrationVisited = signal(false);
+  /** The rubric tab was opened once: its course is read once and kept for the next visits. */
+  protected readonly rubricVisited = signal(false);
   readonly tabItems = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     const tabs: GenericTabItem[] = [
@@ -725,6 +856,39 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       return false;
     }
     return canWriteCohort(membership, cohort, this.auth.currentUser()?.role);
+  });
+
+  /**
+   * The course of the challenge whose AI permission gates the LLM evaluator. It is read only while
+   * the rubric tab is open: any other tab never pays for it, and a course without AI never sends an
+   * LLM-related request. It is read the first time the tab opens, not on every visit.
+   */
+  private readonly rubricCourse = rxResource({
+    params: () =>
+      this.rubricVisited() || this.activeTab() === 'rubric'
+        ? (this.calibrationCourseId() ?? undefined)
+        : undefined,
+    stream: ({ params }) => this.courses.getCohortById(params),
+  });
+
+  /**
+   * Whether the rubric tab may offer the LLM evaluator, or `undefined` while that is still not
+   * known: the tab then shows neither editor, because edits made in the institutional one would be
+   * lost when the answer swaps it. Only an explicit `true` offers the LLM; a failed read, a missing
+   * field or a stored `false` keep the institutional editor exactly as before.
+   */
+  readonly rubricAiEnabled = computed<boolean | undefined>(() => {
+    const courseId = this.calibrationCourseId();
+    if (!courseId) {
+      // The course comes with the challenge: until it answers there is no way to know.
+      const challenge = this.service.challenge;
+      return !challenge.hasValue() && !challenge.error() ? undefined : false;
+    }
+    if (this.rubricCourse.hasValue()) {
+      const cohort = this.rubricCourse.value();
+      return cohort.id === courseId && cohort.aiEnabled === true;
+    }
+    return this.rubricCourse.error() ? false : undefined;
   });
   readonly selectedPath = signal<string | null>(null);
   readonly openPaths = signal<string[]>([]);
@@ -799,8 +963,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       .sort(),
   );
   readonly draftFiles = signal<WorkspaceFileDto[]>([]);
-  /** Dev-only helpers (sample challenge loader); never available in production builds. */
-  readonly devToolsEnabled = isDevMode() && !environment.production;
   readonly sampleConfirmOpen = signal(false);
   readonly saving = signal(false);
   readonly saveMessage = signal('');
@@ -829,11 +991,111 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private redirectedChallengeId: string | undefined;
   private reportedFilesError: unknown;
 
+  /** Whether the challenge is a bug-fixing one, whose tests also run against the original code. */
+  readonly isBugFixing = computed(
+    () =>
+      this.service.challenge.hasValue() &&
+      this.service.challenge.value()?.type === ChallengeType.BugFixing,
+  );
+  readonly canPreviewBugFix = computed(() => this.isBugFixing() && this.language().code === 'JAVA');
+  /** Last run against the original code, read only when the resource holds one. */
+  readonly bugFixBaseline = computed(() =>
+    !this.baselineTimedOut() &&
+    this.service.bugFixBaseline.hasValue() &&
+    this.matchesRequestedBaseline()
+      ? this.service.bugFixBaseline.value()
+      : null,
+  );
+  /** A `404` means the template was never saved, so the original code was never run. */
+  readonly bugFixBaselineNotRun = computed(
+    () =>
+      !this.awaitingBaseline() &&
+      !this.baselineTimedOut() &&
+      httpStatus(this.service.bugFixBaseline.error()) === 404,
+  );
+  readonly bugFixBaselineLoadFailed = computed(
+    () =>
+      this.baselineTimedOut() ||
+      (!!this.service.bugFixBaseline.error() &&
+        httpStatus(this.service.bugFixBaseline.error()) !== 404),
+  );
+  readonly rerunningBaseline = signal(false);
+  readonly bugFixPreview = computed(() =>
+    this.service.bugFixPreview.hasValue() ? this.service.bugFixPreview.value() : null,
+  );
+  readonly bugFixPreviewPending = computed(() => this.bugFixPreview()?.status === 'PENDING');
+  /** Reading the draft preview failed, so its polling stopped. */
+  readonly bugFixPreviewLoadFailed = computed(() => !!this.service.bugFixPreview.error());
+  /** Badge of the saved validation, the only run that opens the attempts. */
+  readonly bugFixRunStatus = computed(() =>
+    bugFixRunStatus(
+      this.bugFixBaseline(),
+      this.bugFixBaselineNotRun(),
+      this.bugFixBaselineLoadFailed(),
+      this.awaitingBaseline(),
+    ),
+  );
+  /** Badge of the last draft preview, apart from the saved validation; null when none was run. */
+  readonly bugFixPreviewStatus = computed(() =>
+    bugFixPreviewStatus(this.bugFixPreview(), this.bugFixPreviewLoadFailed()),
+  );
+  private announcedPreview: string | null = null;
+  private reportedPreviewError: unknown;
+  /** Whether the last run against the original code is still running. */
+  readonly bugFixBaselinePending = computed(
+    () =>
+      !this.baselineTimedOut() &&
+      (this.awaitingBaseline() || this.bugFixBaseline()?.status === 'PENDING'),
+  );
+  /** The run and outcome last told in a toast, so each one is told once. */
+  private announcedBaseline: string | null = null;
+  /** The saved run seen pending here: only its end is told, not the state found on opening. */
+  private watchedBaseline: string | null = null;
+  /** Set by a save or a retry, whose new run is told when it ends even if never seen pending. */
+  private readonly awaitingBaseline = signal(false);
+  private readonly baselineTimedOut = signal(false);
+  private previousBaselineId: string | null = null;
+  private readonly expectedTemplateCommit = signal<string | undefined>(undefined);
+  /**
+   * The tests of the saved validation, failing (they detect the bug) and passing, listed outside
+   * the editor so the outcome is never conveyed by the line colors alone.
+   */
+  readonly bugFixTestOutcomes = computed(() => {
+    const baseline = this.isBugFixing() ? this.bugFixBaseline() : null;
+    if (baseline?.status !== 'READY' && baseline?.status !== 'INVALID') return null;
+    return { failing: baseline.failingTests, passing: baseline.passingTests };
+  });
+  /**
+   * The test methods of the open file, red when they fail with the original code (they detect the
+   * bug) and green when they already pass. They follow the edits of the file.
+   */
+  readonly bugFixTestMarks = computed(() => {
+    this.i18n.lang();
+    if (!this.isBugFixing()) return [];
+    return bugFixTestMarks(
+      this.selectedPath(),
+      this.selectedFile()?.content ?? '',
+      this.bugFixBaseline(),
+      {
+        failing: this.i18n.t('practicalAuthoringV2.bugFixBaseline.markFailing'),
+        passing: this.i18n.t('practicalAuthoringV2.bugFixBaseline.markPassing'),
+      },
+    );
+  });
+
+  /** The heading never shows the challenge id: a localized text stands in until there is a title. */
   readonly challengeTitle = computed(() => {
+    this.i18n.lang();
     const challenge = this.service.challenge.hasValue()
       ? this.service.challenge.value()
       : undefined;
-    return challenge?.title ?? this.challengeId();
+    const title = challenge?.title?.trim();
+    if (title) return title;
+    return this.i18n.t(
+      this.service.challenge.isLoading()
+        ? 'practicalAuthoringV2.loadingTitle'
+        : 'practicalAuthoringV2.untitledChallenge',
+    );
   });
   readonly treeFiles = computed(() =>
     this.draftFiles()
@@ -909,8 +1171,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       )
       .map(file => file.path),
   );
-  /** The header acts on the rubric while its tab is open and on the files otherwise. */
-  protected readonly onRubric = computed(() => this.activeTab() === 'rubric');
   /** Edits of the rubric not saved yet, as the rubric tab counts them. */
   readonly rubricPending = computed(() => this.rubricTab()?.pendingChanges() ?? 0);
   /**
@@ -918,34 +1178,41 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * still in flight, which is not over until the backend answers.
    */
   readonly hasUnsavedChanges = computed(
-    () => this.rubricDirty() || this.isDirty() || this.saving() || !!this.rubricTab()?.saving(),
+    () => this.rubricDirty() || this.isDirty() || this.saving() || !!this.rubricTab()?.isSaving(),
   );
-  /**
-   * What the confirmation tells the student is at stake. Leaving for another tab only loses the
-   * rubric, because the files live in this page; leaving the page loses whatever is unsaved.
-   */
+  /** What the confirmation tells the student is at stake when leaving the page. */
   readonly leaveScope = computed<'files' | 'rubric' | 'both' | 'saving'>(() => {
-    const pending = this.pendingLeave();
-    if (pending && 'tab' in pending) return 'rubric';
     const files = this.isDirty();
     const rubric = this.rubricDirty();
     if (files && rubric) return 'both';
     if (rubric) return 'rubric';
     return files ? 'files' : 'saving';
   });
-  readonly headerDirty = computed(() => (this.onRubric() ? this.rubricDirty() : this.isDirty()));
-  readonly headerPending = computed(() =>
-    this.onRubric() ? (this.rubricTab()?.pendingChanges() ?? 0) : this.pendingChanges(),
-  );
-  readonly headerSaving = computed(() =>
-    this.onRubric() ? (this.rubricTab()?.saving() ?? false) : this.saving(),
-  );
+  // The header is global: one state for the files (which include the grading.yml edited in the
+  // execution tab) and the rubric, identical on every tab.
+  readonly headerDirty = computed(() => this.isDirty() || this.rubricDirty());
+  readonly headerPending = computed(() => this.pendingChanges() + this.rubricPending());
+  readonly headerSaving = computed(() => this.saving() || !!this.rubricTab()?.isSaving());
   readonly autoGradingSaveReason = computed(() =>
     this.gradingBlocksSave() ? this.autoGrading.saveDisabledReason() : null,
   );
 
-  readonly headerCanSave = computed(() =>
-    this.onRubric() ? (this.rubricTab()?.canSaveChanges() ?? false) : this.canSave(),
+  /** Whether at least one dirty part can be saved right now. */
+  readonly headerCanSave = computed(() => this.canSave() || this.rubricSavable());
+  private readonly rubricSavable = computed(
+    () => this.rubricDirty() && (this.rubricTab()?.canSaveChanges() ?? false),
+  );
+  /** Why the rubric edits cannot be saved right now, or null when they can (or there are none). */
+  readonly rubricSaveReason = computed(() => {
+    this.i18n.lang();
+    const tab = this.rubricTab();
+    return this.rubricDirty() && tab && !tab.isSaving() && !tab.canSaveChanges()
+      ? this.i18n.t('practicalAuthoringV2.rubricSaveBlocked')
+      : null;
+  });
+  /** The one reason shown next to Save: the repository state, the grading.yml or the rubric. */
+  readonly headerHint = computed(
+    () => this.saveHint() ?? this.autoGradingSaveReason() ?? this.rubricSaveReason(),
   );
   /** Whether the repository state itself blocks saving, so Save must stay focusable. */
   readonly saveBlocked = computed(() => this.saveBlockedKey() !== null);
@@ -953,10 +1220,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * Native disabled for the header Save. A blocked Save is never natively disabled: it stays in
    * the tab order with `aria-disabled` and points at the hint that explains why it cannot save.
    */
-  readonly saveNativeDisabled = computed(() =>
-    this.onRubric()
-      ? !this.headerCanSave()
-      : this.headerSaving() || (!this.headerDirty() && !this.saveBlocked()),
+  readonly saveNativeDisabled = computed(
+    () => this.headerSaving() || (!this.headerDirty() && !this.saveBlocked()),
   );
 
   readonly pendingChanges = computed(() => {
@@ -974,7 +1239,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   constructor() {
     // The browser asks before the tab is closed or reloaded with unsaved changes. In-app
-    // navigation is covered by the leave guard and the rubric tab switch by selectTab.
+    // navigation is covered by the leave guard; switching tabs loses nothing, because the rubric
+    // tab stays mounted.
     effect(onCleanup => {
       if (!this.hasUnsavedChanges() || typeof window === 'undefined') return;
       const handler = (event: BeforeUnloadEvent): void => {
@@ -983,6 +1249,27 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       };
       window.addEventListener('beforeunload', handler);
       onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
+    effect(onCleanup => {
+      const preview = this.bugFixPreview();
+      if (!preview?.status || preview.status !== 'PENDING') return;
+      this.pollBugFixRun(this.service.bugFixPreview, onCleanup);
+    });
+    // A failed read of the draft preview ends its polling: tell it, and the badge says so too.
+    effect(() => {
+      const error = this.service.bugFixPreview.error();
+      if (!error || error === this.reportedPreviewError) return;
+      this.reportedPreviewError = error;
+      untracked(() =>
+        this.toast.error(this.i18n.t('practicalAuthoringV2.bugFixBaseline.previewLoadFailed')),
+      );
+    });
+    effect(() => {
+      const preview = this.bugFixPreview();
+      const notice = bugFixPreviewNotice(preview);
+      if (!notice || notice.key === this.announcedPreview) return;
+      this.announcedPreview = notice.key;
+      this.showBugFixNotice(notice);
     });
     const themeObserver = new MutationObserver(() =>
       this.treeTheme.set(
@@ -1013,6 +1300,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.baselineNotice.set(false);
         this.verifyingBaseline.set(false);
         this.verifyFailed.set(false);
+        this.watchedBaseline = null;
+        this.awaitingBaseline.set(false);
+        this.baselineTimedOut.set(false);
+        this.previousBaselineId = null;
+        this.expectedTemplateCommit.set(undefined);
       }
       if (!this.filesResource.hasValue() || this.filesResource.isLoading() || this.seededFor === id)
         return;
@@ -1049,6 +1341,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.seededSource.set(seededFromSnapshot ? 'SNAPSHOT' : 'REPOSITORY');
       this.conflictPaths.set(conflicts);
       this.baseline.set(files.map(file => ({ ...file })));
+      // The refs travel with the files they were served with: both are the editor baseline.
+      this.service.adoptBaselineRefs(this.service.templateResourceRefs());
       this.draftFiles.set(draftFiles.map(file => ({ ...file })));
       if (source === 'SNAPSHOT') {
         this.provisioning.observe(id, 'PROVISIONING');
@@ -1086,7 +1380,39 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.reportedFilesError = error;
       untracked(() => this.toast.error(this.i18n.t('practicalAuthoringV2.loadError')));
     });
-    // An inline challenge (bug hunting, code completion) is authored with its
+    effect(onCleanup => {
+      // A new save restarts the deadline; repeated reads of an old run do not.
+      this.expectedTemplateCommit();
+      if (!this.challengeId() || !this.isBugFixing() || !this.bugFixBaselinePending()) return;
+      const timer = setTimeout(() => this.baselineTimedOut.set(true), BUG_FIX_BASELINE_TIMEOUT_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
+    // Read pending validation until it ends or the wait expires.
+    effect(onCleanup => {
+      if (!this.isBugFixing() || !this.bugFixBaselinePending()) return;
+      // Each read brings a new run object, so a run still pending schedules the next read too.
+      this.pollBugFixRun(this.service.bugFixBaseline, onCleanup);
+    });
+    // How the run ended is told once per run and outcome, in a toast, and only when it ends here:
+    // a run seen pending, or the one a save or a retry requested. A failed read is always told.
+    effect(() => {
+      if (!this.isBugFixing()) return;
+      const baseline = this.bugFixBaseline();
+      if (baseline?.status === 'PENDING') {
+        this.watchedBaseline = baseline.baselineId;
+        return;
+      }
+      const loadFailed = this.bugFixBaselineLoadFailed();
+      const notice = bugFixBaselineNotice(baseline, loadFailed);
+      if (!notice || notice.key === this.announcedBaseline) return;
+      this.announcedBaseline = notice.key;
+      const ended =
+        loadFailed || this.awaitingBaseline() || baseline?.baselineId === this.watchedBaseline;
+      if (!ended) return;
+      this.awaitingBaseline.set(false);
+      this.showBugFixNotice(notice);
+    });
+    // An inline challenge (bug hunting, code completion) or an SQL query is authored with its
     // answer key editor, which lives on the setup page, not as loose files.
     effect(() => {
       const id = this.challengeId();
@@ -1095,7 +1421,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         : undefined;
       if (
         challenge?.id !== id ||
-        !isInlineType(challenge.type) ||
+        !isKeyAuthoredType(challenge.type) ||
         this.redirectedChallengeId === id
       ) {
         return;
@@ -1201,12 +1527,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.verifyingBaseline.set(true);
     this.verifyFailed.set(false);
     this.service
-      .readTemplateFiles(id)
+      .readTemplateBaseline(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: repositoryFiles => {
+        next: read => {
           if (id !== this.challengeId()) return;
-          this.applyRepositoryBaseline(repositoryFiles);
+          this.applyRepositoryBaseline(read);
         },
         error: () => {
           this.verifyingBaseline.set(false);
@@ -1214,10 +1540,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         },
       });
   }
-  private applyRepositoryBaseline(repositoryFiles: readonly WorkspaceFileDto[]): void {
-    const result = reconcileBaseline(this.baseline(), repositoryFiles, this.draftFiles());
+  private applyRepositoryBaseline(read: TemplateBaselineRead): void {
+    const result = reconcileBaseline(this.baseline(), read.files, this.draftFiles());
     const paths = new Set(result.files.map(file => file.path));
-    this.baseline.set(repositoryFiles.map(file => ({ ...file })));
+    this.baseline.set(read.files.map(file => ({ ...file })));
+    // The refs are adopted with the files they were read with, which are now incorporated.
+    this.service.adoptBaselineRefs(read.refs);
     this.draftFiles.set(result.files);
     this.openPaths.update(open => open.filter(path => paths.has(path)));
     const selected = this.selectedPath();
@@ -1262,34 +1590,33 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   selectTab(id: string): void {
-    if (this.activeTab() === 'rubric' && id !== 'rubric' && this.holdTab(id)) {
-      this.shownTab.set('rubric');
-      return;
-    }
     if (id === 'content' || id === 'rubric' || id === 'calibration') {
       this.activeTab.set(id);
     } else if (id === 'execution' && this.permissions.can('configureAutoGrading')) {
       this.activeTab.set(id);
     }
     if (id === 'calibration') this.calibrationVisited.set(true);
+    if (id === 'rubric') this.rubricVisited.set(true);
     this.shownTab.set(this.activeTab());
   }
 
   /**
-   * The header Cancel drops every unsaved change of the files (and their local draft) or of the
+   * The header Cancel drops every unsaved change of the files (and their local draft) and of the
    * rubric, so it only asks for confirmation; nothing is discarded until it is accepted.
    */
   cancelHeader(): void {
     if (!this.headerDirty() || this.headerSaving()) return;
-    this.discardTarget.set(this.onRubric() ? 'rubric' : 'files');
+    const files = this.isDirty();
+    const rubric = this.rubricDirty();
+    this.discardTarget.set(files && rubric ? 'both' : rubric ? 'rubric' : 'files');
   }
 
-  /** Discards what the confirmation named: the rubric edits or the file changes. */
+  /** Discards what the confirmation named: the rubric edits, the file changes or both. */
   confirmDiscard(): void {
     const target = this.discardTarget();
     this.discardTarget.set(null);
-    if (target === 'rubric') this.rubricTab()?.discardChanges();
-    else if (target === 'files') this.cancelChanges();
+    if (target === 'rubric' || target === 'both') this.rubricTab()?.discardChanges();
+    if (target === 'files' || target === 'both') this.cancelChanges();
   }
 
   /** Keeps every unsaved change; focus goes back to the Cancel button. */
@@ -1297,14 +1624,54 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.discardTarget.set(null);
   }
 
+  /**
+   * Saves everything dirty, the files first and then the rubric. Each part is saved on its own, so
+   * when one fails it stays dirty and the other stays saved. When both are saved together the
+   * page reports a single outcome: one success toast, or one error.
+   */
   saveHeader(): void {
-    if (this.onRubric()) {
+    if (this.headerSaving()) return;
+    // Save stays focusable while blocked (aria-disabled), so a blocked part stops here.
+    const files = this.canSave();
+    const rubric = this.rubricSavable();
+    if (files && rubric) {
+      this.save(filesSaved => {
+        // The rubric may have stopped being savable while the files were going out.
+        if (!this.rubricSavable()) {
+          this.reportPartialSave(filesSaved);
+          return;
+        }
+        this.rubricTab()?.saveChanges({
+          quietSuccess: true,
+          onSettled: rubricSaved => this.reportCombinedSave(filesSaved, rubricSaved),
+        });
+      });
+    } else if (files) {
+      // A rubric that is dirty but cannot be saved stays pending: say so instead of staying silent.
+      this.save(filesSaved => {
+        if (filesSaved && this.rubricDirty()) this.reportPartialSave(true);
+      });
+    } else if (rubric) {
       this.rubricTab()?.saveChanges();
-      return;
+    } else if (this.headerHint()) {
+      // Nothing can be saved: announce why, since the button stays focusable.
+      this.saveMessage.set(this.headerHint() ?? '');
     }
-    // Save stays focusable while blocked (aria-disabled), so an invalid configuration stops here.
-    if (this.gradingBlocksSave()) return;
-    this.save();
+  }
+
+  /** The rubric could not be saved with the files: tell what was saved and what is pending. */
+  private reportPartialSave(filesSaved: boolean): void {
+    if (filesSaved) {
+      this.toast.warning(this.i18n.t('practicalAuthoringV2.savedFilesRubricPending'));
+    } else {
+      this.toast.error(this.saveMessage());
+    }
+  }
+
+  /** The rubric reports its own failure, so only a file failure needs a toast of its own. */
+  private reportCombinedSave(filesSaved: boolean, rubricSaved: boolean): void {
+    if (filesSaved && rubricSaved) this.toast.success(this.i18n.t('practicalAuthoringV2.saved'));
+    else if (!filesSaved && rubricSaved) this.toast.error(this.saveMessage());
   }
 
   /**
@@ -1318,33 +1685,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return false;
   }
 
-  /** Leaves through the held-back navigation or tab switch, dropping what was not saved. */
+  /** Leaves through the held-back navigation, dropping what was not saved. */
   confirmLeave(): void {
     const pending = this.pendingLeave();
     this.pendingLeave.set(null);
     if (!pending) return;
-    if ('tab' in pending) {
-      this.leaveConfirmed = true;
-      this.selectTab(pending.tab);
-      this.leaveConfirmed = false;
-      return;
-    }
     void this.runUnguarded(() => this.router.navigateByUrl(pending.url));
   }
 
   /** Stays on the page; nothing that was edited is touched. */
   cancelLeave(): void {
     this.pendingLeave.set(null);
-  }
-
-  /**
-   * Leaving the rubric tab destroys it, so only unsaved rubric edits hold a tab switch. The files
-   * live in this page and survive any switch.
-   */
-  private holdTab(id: string): boolean {
-    if (this.leaveConfirmed || !this.rubricDirty()) return false;
-    if (!this.pendingLeave()) this.pendingLeave.set({ tab: id });
-    return true;
   }
 
   /**
@@ -1374,9 +1725,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.publishState.set('idle');
     this.persistDraft();
   }
-  /** Dev-only: asks before replacing a non-empty or modified draft with the sample challenge. */
+  /** Asks before replacing a non-empty or modified draft with the sample challenge. */
   requestSampleLoad(): void {
-    if (!this.devToolsEnabled || this.saving()) return;
+    if (this.saving()) return;
     if (this.draftFiles().length > 0 || this.isDirty()) this.sampleConfirmOpen.set(true);
     else void this.loadSample();
   }
@@ -1384,12 +1735,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.sampleConfirmOpen.set(false);
   }
   /**
-   * Dev-only: replaces the draft with the sample challenge. It is not saved automatically. The
-   * fixture is loaded on demand so it never ships in the production bundle.
+   * Replaces the draft with the sample challenge. It is not saved automatically. The fixture is
+   * loaded on demand so it stays out of the main bundle.
    */
   async loadSample(): Promise<void> {
     this.sampleConfirmOpen.set(false);
-    if (!this.devToolsEnabled || this.saving()) return;
+    if (this.saving()) return;
     const sample = await import('../../data-access/sample-challenge.fixture');
     if (this.saving()) return;
     this.creationMode.set(null);
@@ -1424,6 +1775,62 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.saveError.set('');
   }
   /**
+   * Runs the hidden tests against the original code of a bug-fixing challenge again, and reads
+   * the new run so the panel follows it until it ends.
+   */
+  retryStoredBugFixBaseline(): void {
+    if (
+      this.rerunningBaseline() ||
+      (this.bugFixBaseline()?.status !== 'FAILED' && !this.bugFixBaselineLoadFailed())
+    )
+      return;
+    this.rerunningBaseline.set(true);
+    this.service.retryStoredBugFixBaseline().subscribe({
+      next: () => {
+        this.awaitNewBaseline();
+        this.rerunningBaseline.set(false);
+      },
+      error: () => {
+        this.rerunningBaseline.set(false);
+        this.toast.error(this.i18n.t('practicalAuthoringV2.bugFixBaseline.rerunFailed'));
+      },
+    });
+  }
+
+  /**
+   * Runs the hidden tests against the code in the editor, saved or not, as a draft preview. It
+   * never changes the saved validation, so it does not open the attempts: only a save or a retry
+   * of the saved validation does.
+   */
+  rerunBugFixBaseline(): void {
+    if (this.rerunningBaseline()) return;
+    const files = this.draftFiles().filter(file => {
+      const path = file.path.replaceAll('\\', '/').toLowerCase();
+      return !path.startsWith('tests/') && !/(^|\/)src\/test\//.test(path);
+    });
+    const problem = bugFixPreviewProblem(files);
+    if (problem) {
+      this.toast.error(this.i18n.t(problem));
+      return;
+    }
+    this.rerunningBaseline.set(true);
+    this.service.rerunBugFixBaseline(files).subscribe({
+      next: () => {
+        this.rerunningBaseline.set(false);
+      },
+      error: (failure: unknown) => {
+        this.rerunningBaseline.set(false);
+        this.toast.error(
+          this.i18n.t(
+            httpStatus(failure) === 400
+              ? 'practicalAuthoringV2.bugFixBaseline.previewRejected'
+              : 'practicalAuthoringV2.bugFixBaseline.previewRequestFailed',
+          ),
+        );
+      },
+    });
+  }
+  /**
    * Commits the working copy to the challenge branch and syncs the template.
    * @param onSettled called once with whether the sync succeeded; not called when nothing is sent
    */
@@ -1440,13 +1847,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           .map(file => file.path),
       )
       .subscribe({
-        next: () => {
+        next: result => {
           this.baseline.set(savedFiles);
           this.conflictPaths.set([]);
           this.baselineNotice.set(false);
           this.clearDraft();
+          this.refreshBaselineAfterSave(this.challengeId());
+          // The resource is shared by every page instance: keep it fresh so a later visit does not
+          // seed from the pre-save files. The editor refs come from the read above, never from it.
           this.filesResource.reload();
           this.service.contentStatus.reload();
+          // Each save of a bug-fixing template runs its tests against the original code again.
+          if (this.isBugFixing()) this.awaitNewBaseline(result.commitSha);
+          this.service.bugFixBaseline.reload();
           this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
           this.saving.set(false);
           onSettled?.(true);
@@ -1470,6 +1883,79 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           onSettled?.(false);
         },
       });
+  }
+
+  /**
+   * Reads what the repository serves after a save and incorporates it into the editor, so the
+   * refs of the next save never get ahead of the files the editor holds. If another writer
+   * committed in between, their changes are merged into the baseline and the working copy. When
+   * the read fails the previous refs stay: the next save is rejected as stale instead of
+   * overwriting content the editor never saw.
+   */
+  private refreshBaselineAfterSave(id: string): void {
+    this.service
+      .readTemplateBaseline(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: read => {
+          if (id !== this.challengeId()) return;
+          const result = reconcileBaseline(this.baseline(), read.files, this.draftFiles());
+          const paths = new Set(result.files.map(file => file.path));
+          this.baseline.set(read.files.map(file => ({ ...file })));
+          this.service.adoptBaselineRefs(read.refs);
+          this.draftFiles.set(result.files);
+          this.openPaths.update(open => open.filter(path => paths.has(path)));
+          const selected = this.selectedPath();
+          if (selected && !paths.has(selected)) this.selectedPath.set(this.openPaths()[0] ?? null);
+          this.verifyFailed.set(false);
+          if (result.baselineChanged) {
+            this.conflictPaths.set(result.conflictingPaths);
+            this.baselineNotice.set(result.conflictingPaths.length === 0);
+            this.saveMessage.set(this.i18n.t('challengeProvisioning.baselineUpdated'));
+            this.persistDraft();
+          }
+        },
+        error: () => this.verifyFailed.set(true),
+      });
+  }
+
+  private awaitNewBaseline(templateCommit?: string): void {
+    this.previousBaselineId = this.service.bugFixBaseline.hasValue()
+      ? (this.service.bugFixBaseline.value()?.baselineId ?? null)
+      : null;
+    this.expectedTemplateCommit.set(templateCommit);
+    this.baselineTimedOut.set(false);
+    this.awaitingBaseline.set(true);
+  }
+
+  private showBugFixNotice(notice: BugFixBaselineNotice): void {
+    untracked(() =>
+      this.toast.show(
+        notice.kind,
+        this.i18n.t(notice.titleKey),
+        this.i18n.t(notice.detailKey, notice.params),
+        notice.kind === 'error' ? 8000 : 6000,
+      ),
+    );
+  }
+
+  private pollBugFixRun<T>(resource: HttpResourceRef<T>, onCleanup: EffectCleanupRegisterFn): void {
+    resource.isLoading();
+    resource.error();
+    if (resource.hasValue()) resource.value();
+    const timer = setTimeout(() => resource.reload(), BUG_FIX_BASELINE_POLL_MS);
+    onCleanup(() => clearTimeout(timer));
+  }
+
+  private matchesRequestedBaseline(): boolean {
+    if (!this.awaitingBaseline()) return true;
+    const baseline = this.service.bugFixBaseline.value();
+    return (
+      !!baseline &&
+      baseline.baselineId !== this.previousBaselineId &&
+      (!this.expectedTemplateCommit() ||
+        baseline.templateCommitSha === this.expectedTemplateCommit())
+    );
   }
 
   /**

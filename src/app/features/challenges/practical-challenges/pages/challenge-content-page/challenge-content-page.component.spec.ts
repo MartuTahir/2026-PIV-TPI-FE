@@ -11,6 +11,7 @@ import {
 import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
 import { it, vi } from 'vitest';
 
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { languageDefinition } from '../../data-access/language-registry';
@@ -27,6 +28,7 @@ import {
 } from '../../data-access/authoring-draft.store';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
+import { toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
 
@@ -53,6 +55,9 @@ describe('ChallengeContentPageComponent', () => {
     ensureFromMotor: vi.fn(),
     updateStatement: vi.fn(),
     syncTemplate: vi.fn(),
+    readTemplateBaseline: vi.fn(),
+    adoptBaselineRefs: vi.fn(),
+    templateResourceRefs: vi.fn((): { ref: string; sha: string | null }[] => []),
   };
 
   const readyChallenge = {
@@ -134,6 +139,8 @@ describe('ChallengeContentPageComponent', () => {
       (_id: string, _course: string, _type: ChallengeType, cohort?: string) =>
         of({ ...readyChallenge, courseCohortId: cohort }),
     );
+    serviceStub.readTemplateBaseline.mockReset();
+    serviceStub.readTemplateBaseline.mockReturnValue(NEVER);
     serviceStub.updateStatement.mockImplementation(() => of(readyChallenge));
     serviceStub.syncTemplate.mockImplementation(() =>
       of({ commitSha: 'sha-1', branch: 'main', timestamp: '2026-01-01T00:00:00Z' }),
@@ -1020,7 +1027,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.contentError()).toContain('Revisá lo que falta');
   });
 
-  it('shows the problem title, detail, type and retry delay for a rejected save', () => {
+  it('shows status, problem type and retry delay for a rejected save, never the backend text (UUID-012)', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     serviceStub.syncTemplate.mockReturnValue(
       throwError(
@@ -1037,8 +1044,9 @@ describe('ChallengeContentPageComponent', () => {
 
     fixture.componentInstance.saveContent();
 
-    expect(fixture.componentInstance.contentError()).toContain('Límite de uso alcanzado');
-    expect(fixture.componentInstance.contentError()).toContain(
+    expect(fixture.componentInstance.contentError()).toContain('(HTTP 429)');
+    expect(fixture.componentInstance.contentError()).not.toContain('Límite de uso alcanzado');
+    expect(fixture.componentInstance.contentError()).not.toContain(
       'Esperá antes de sincronizar nuevamente.',
     );
     expect(fixture.componentInstance.contentError()).toContain(
@@ -1148,7 +1156,7 @@ describe('ChallengeContentPageComponent', () => {
     ]);
   });
 
-  it('only lists algorithms with automatic tests in the type selector', () => {
+  it('only lists the creatable workspace types in the type selector', () => {
     fixture.detectChanges();
 
     const options = Array.from(
@@ -1156,7 +1164,120 @@ describe('ChallengeContentPageComponent', () => {
     );
     const refactoring = options.find(option => option.value === 'REFACTORING');
     expect(refactoring).toBeUndefined();
-    expect(options.map(option => option.value)).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS']);
+    expect(options.map(option => option.value)).toEqual([
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      'BUG_FIXING',
+    ]);
+  });
+
+  it('applies the Java-only restriction to the automatic route hand-off', () => {
+    params.next(convertToParamMap({ language: 'PYTHON' }));
+    setChallenge('challenge-1', 'course-1', undefined, ChallengeType.BugFixing);
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      ChallengeType.AlgorithmsWithAutomaticTests,
+      undefined,
+      'PYTHON',
+    );
+    expect(
+      serviceStub.ensureFromMotor.mock.calls.every(call => call[2] !== ChallengeType.BugFixing),
+    ).toBe(true);
+  });
+
+  it('only offers bug fixing for Java and falls back to algorithms when the language changes', () => {
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    const typeValues = (): string[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
+      ).map(option => option.value);
+    component.courseForm.controls.type.setValue(ChallengeType.BugFixing);
+
+    component.courseForm.controls.language.setValue('JAVASCRIPT');
+    fixture.detectChanges();
+
+    expect(typeValues()).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS']);
+    expect(component.courseForm.controls.type.value).toBe(
+      ChallengeType.AlgorithmsWithAutomaticTests,
+    );
+
+    component.courseForm.controls.language.setValue('JAVA');
+    fixture.detectChanges();
+
+    expect(typeValues()).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'BUG_FIXING']);
+  });
+
+  describe('content status read', () => {
+    const seedStatusError = (error: unknown): void => {
+      serviceStub.contentStatus.error = (): unknown => error;
+      seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+      fixture.detectChanges();
+    };
+
+    it('treats the transient provisioning 409 as pending: no error state', () => {
+      seedStatusError(
+        new ApiError(
+          {
+            type: 'https://tpi.utn.frc/errors/challenge-provisioning',
+            status: 409,
+            title: 'Conflict',
+            detail: 'The template repository is still being created',
+            instance: '',
+            requestId: '',
+            code: 'PRACTICAL_CHALLENGE_PROVISIONING',
+          },
+          null,
+        ),
+      );
+
+      expect(fixture.componentInstance.statusFailed()).toBe(false);
+      expect(nativeText()).not.toContain('No se pudo comprobar el estado del contenido');
+    });
+
+    it('shows the error state with a retry for any other failure of the read', () => {
+      seedStatusError(
+        new ApiError(
+          {
+            type: 'https://tpi.utn.frc/errors/internal',
+            status: 500,
+            title: 'Server Error',
+            detail: 'boom',
+            instance: '',
+            requestId: '',
+          },
+          null,
+        ),
+      );
+
+      expect(fixture.componentInstance.statusFailed()).toBe(true);
+      expect(nativeText()).toContain('No se pudo comprobar el estado del contenido');
+      const retry = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+      ).find(button => button.textContent?.includes('Reintentar'));
+      retry!.click();
+      expect(serviceStub.contentStatus.reload).toHaveBeenCalled();
+    });
+
+    it('does not treat a 409 of another problem type as the provisioning refusal', () => {
+      seedStatusError(
+        new ApiError(
+          {
+            type: 'https://tpi.utn.frc/errors/duplicate',
+            status: 409,
+            title: 'Conflict',
+            detail: 'other',
+            instance: '',
+            requestId: '',
+          },
+          null,
+        ),
+      );
+
+      expect(fixture.componentInstance.statusFailed()).toBe(true);
+    });
   });
 
   it('authors a bug hunting challenge with the answer key editor and saves a README with it', () => {
@@ -1196,6 +1317,48 @@ describe('ChallengeContentPageComponent', () => {
       { id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' },
     ]);
     expect(files[2].content).toContain('# Suma');
+  });
+
+  it('adopts the refs of the template at seeding and those of the repository after a save', () => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => ({
+      ...readyChallenge,
+      type: ChallengeType.BugHunting,
+    });
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => [
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'a\nb\nc\n' },
+    ];
+    const seededRefs = [{ ref: 'refs/heads/main', sha: 'main-sha-0' }];
+    serviceStub.templateResourceRefs.mockReturnValue(seededRefs);
+    setChallenge();
+    fixture.detectChanges();
+    expect(serviceStub.adoptBaselineRefs).toHaveBeenCalledWith(seededRefs);
+
+    // The repository serves the saved content plus another writer's file.
+    const savedRefs = [{ ref: 'refs/heads/main', sha: 'main-sha-1' }];
+    serviceStub.readTemplateBaseline.mockReturnValue(
+      of({
+        files: [
+          { path: 'src/main/java/ar/edu/utn/Main.java', content: 'a\nb\nc\n' },
+          { path: 'src/main/java/ar/edu/utn/Other.java', content: 'other writer' },
+        ],
+        refs: savedRefs,
+      }),
+    );
+    fixture.componentInstance.onInlineKey({
+      type: ChallengeType.BugHunting,
+      scoringMode: 'ALL_OR_NOTHING',
+      answerMode: 'OPTIONS',
+      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' }],
+      blanks: [],
+    });
+    fixture.componentInstance.saveContent();
+
+    expect(serviceStub.adoptBaselineRefs).toHaveBeenCalledWith(savedRefs);
+    expect(fixture.componentInstance.draft().map(file => file.path)).toContain(
+      'src/main/java/ar/edu/utn/Other.java',
+    );
   });
 
   it('keeps one blank per marker when the code of a code completion changes', () => {
@@ -1478,5 +1641,189 @@ describe('ChallengeContentPageComponent', () => {
     expect(page.publicTestFiles().length).toBe(1);
     expect(page.hiddenTestFiles().length).toBe(1);
     expect(page.languageForPath('src/index.js')).toBe('javascript');
+  });
+
+  describe('SQL query challenge', () => {
+    const seedSql = (files: { path: string; content: string }[]): void => {
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => ({
+        ...readyChallenge,
+        type: ChallengeType.SqlQuery,
+        language: 'SQL',
+      });
+      serviceStub.templateFiles.hasValue = (): boolean => true;
+      serviceStub.templateFiles.value = (): unknown => files;
+      setChallenge();
+      fixture.detectChanges();
+    };
+
+    it('shows the SQL key editor instead of the project editor', () => {
+      seedSql([{ path: 'README.md', content: '# Suma\n\nConsigna\n' }]);
+      const page = fixture.componentInstance;
+      expect(page.isSql()).toBe(true);
+      expect(page.isInline()).toBe(false);
+      expect(nativeText()).toContain('Consulta SQL: respuesta y datos');
+      expect(nativeText()).not.toContain('Agregar archivo');
+    });
+
+    it('saves the key, the starter and the README as one commit', () => {
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        datasets: [{ id: 'visible', seed: 'INSERT INTO a VALUES (1);' }],
+        reference: 'SELECT id FROM a',
+      });
+      page.onSqlStarter('-- escribí tu consulta\nSELECT\n');
+      page.saveContent();
+      const [files] = serviceStub.syncTemplate.mock.calls[0] as [
+        { path: string; content: string }[],
+      ];
+      expect(files.map(file => file.path).sort()).toEqual([
+        'README.md',
+        'starter.sql',
+        'tests/answer-key.yml',
+      ]);
+      const key = JSON.parse(files.find(file => file.path === 'tests/answer-key.yml')!.content) as {
+        type: string;
+        kind: string;
+        reference: string;
+      };
+      expect(key.type).toBe('SQL_QUERY');
+      expect(key.kind).toBe('QUERY');
+      expect(key.reference).toBe('SELECT id FROM a');
+    });
+
+    it('keeps the remote reference when the key editor changes after the baseline adopts it', () => {
+      const baseline = new Subject<{
+        files: { path: string; content: string }[];
+        refs: { ref: string; sha: string | null }[];
+      }>();
+      serviceStub.readTemplateBaseline.mockReturnValue(baseline);
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        datasets: [{ id: 'visible', seed: 'INSERT INTO a VALUES (1);' }],
+        reference: 'SELECT id FROM local',
+      });
+      page.saveContent();
+
+      const remoteRefs = [{ ref: 'refs/heads/main', sha: 'main-sha-1' }];
+      baseline.next({
+        files: [
+          {
+            path: 'tests/answer-key.yml',
+            content: toSqlAnswerKeyFile({
+              ...page.sqlKey(),
+              schema: 'CREATE TABLE a (id INT);',
+              datasets: [{ id: 'visible', seed: 'INSERT INTO a VALUES (1);' }],
+              reference: 'SELECT id FROM other-tab',
+            }),
+          },
+        ],
+        refs: remoteRefs,
+      });
+      baseline.complete();
+      expect(serviceStub.adoptBaselineRefs).toHaveBeenCalledWith(remoteRefs);
+      const adopted = JSON.parse(
+        page.draft().find(file => file.path === 'tests/answer-key.yml')!.content,
+      ) as { reference: string };
+      expect(adopted.reference).toBe('SELECT id FROM other-tab');
+
+      // The next form change starts from the key the editor shows, which must be the adopted one.
+      page.onSqlKey({ ...page.sqlKey(), schema: 'CREATE TABLE a (id INT, label TEXT);' });
+      page.saveContent();
+
+      const [files] = serviceStub.syncTemplate.mock.calls[1] as [
+        { path: string; content: string }[],
+      ];
+      const key = JSON.parse(files.find(file => file.path === 'tests/answer-key.yml')!.content) as {
+        reference: string;
+      };
+      expect(key.reference).toBe('SELECT id FROM other-tab');
+      expect(page.sqlKey().reference).toBe('SELECT id FROM other-tab');
+    });
+
+    it('keeps a pending local SQL edit when a delayed baseline brings another key', () => {
+      const baseline = new Subject<{
+        files: { path: string; content: string }[];
+        refs: { ref: string; sha: string | null }[];
+      }>();
+      serviceStub.readTemplateBaseline.mockReturnValue(baseline);
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        datasets: [{ id: 'visible', seed: 'INSERT INTO a VALUES (1);' }],
+        reference: 'SELECT id FROM saved',
+      });
+      page.saveContent();
+
+      page.onSqlKey({
+        ...page.sqlKey(),
+        reference: 'SELECT id FROM pending',
+        numericTolerance: '1.',
+      });
+      const remoteRefs = [{ ref: 'refs/heads/main', sha: 'main-sha-2' }];
+      baseline.next({
+        files: [
+          {
+            path: 'tests/answer-key.yml',
+            content: toSqlAnswerKeyFile({
+              ...page.sqlKey(),
+              schema: 'CREATE TABLE a (id INT);',
+              datasets: [{ id: 'visible', seed: 'INSERT INTO a VALUES (1);' }],
+              reference: 'SELECT id FROM other-tab',
+            }),
+          },
+        ],
+        refs: remoteRefs,
+      });
+      baseline.complete();
+
+      expect(page.sqlKey().reference).toBe('SELECT id FROM pending');
+      expect(page.sqlKey().numericTolerance).toBe('1.');
+      const key = JSON.parse(
+        page.draft().find(file => file.path === 'tests/answer-key.yml')!.content,
+      ) as { reference: string };
+      expect(key.reference).toBe('SELECT id FROM pending');
+      expect(serviceStub.adoptBaselineRefs).toHaveBeenCalledWith(remoteRefs);
+    });
+
+    it('drops the starter file when its text is cleared', () => {
+      seedSql([{ path: 'starter.sql', content: 'SELECT' }]);
+      const page = fixture.componentInstance;
+      page.onSqlStarter('  ');
+      expect(page.draft().some(file => file.path === 'starter.sql')).toBe(false);
+    });
+
+    it('stops the save before any write while the key is incomplete', () => {
+      seedSql([]);
+      fixture.componentInstance.saveContent();
+      expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.contentError()).toContain('esquema');
+    });
+
+    it('leaves a key written by hand untouched and says so', () => {
+      seedSql([{ path: 'tests/answer-key.yml', content: 'schema_version: 1\nkind: QUERY\n' }]);
+      expect(fixture.componentInstance.sqlKeyEditable()).toBe(false);
+      expect(nativeText()).not.toContain('Consulta SQL: respuesta y datos');
+    });
+
+    it('hands the challenge over in SQL whatever language the form held', () => {
+      setChallenge('challenge-1', 'course-1', undefined, ChallengeType.SqlQuery);
+      fixture.detectChanges();
+      expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+        'challenge-1',
+        'course-1',
+        ChallengeType.SqlQuery,
+        undefined,
+        'SQL',
+      );
+    });
   });
 });

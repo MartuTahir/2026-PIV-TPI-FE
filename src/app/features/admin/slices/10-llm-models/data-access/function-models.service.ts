@@ -6,7 +6,8 @@ import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import {
   BackupEntry,
-  ChatModerationStatus,
+  ChatModerationChain,
+  CourseAgentSetting,
   CourseAssignment,
   CourseDeployment,
   CourseOverride,
@@ -24,13 +25,10 @@ export const MODEL_ASSIGNMENTS_BASE = '/llm/model-assignments';
 /** Evaluator candidates and calibration target. */
 export const EVALUATOR_MODELS_BASE = '/llm/admin/evaluator-models';
 
-/** Chat moderation providers, read only: their models come from the service configuration. */
-export const CHAT_MODERATION_PROVIDERS = '/llm/admin/moderation/providers';
-
 /** Functions with a single platform model, without backups or calibration. */
-type SingleFunction = 'MODERATOR' | 'GENERATOR' | 'EMBEDDING';
+type SingleFunction = 'MODERATOR' | 'PRACTICAL_GRADER' | 'GENERATOR' | 'AUTHORING' | 'EMBEDDING';
 
-/** The screen explains these read failures in place, so they raise no global toast. */
+/** The screen presents safe errors for these requests, so they raise no global toast. */
 const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
 /** A list response of llm-service: `{ items: [...] }`. */
@@ -40,9 +38,13 @@ interface Page<T> {
 
 const itemsOf = <T>(raw: unknown): readonly T[] => (raw as Page<T> | null)?.items ?? [];
 
-const idempotent = (key: string): { headers: HttpHeaders } => ({
+const idempotent = (key: string): { headers: HttpHeaders; context: HttpContext } => ({
   headers: new HttpHeaders({ 'Idempotency-Key': key }),
+  context: quiet(),
 });
+
+/** Only the Tutor and the Evaluator chain backups; the other functions have a principal only. */
+const hasBackups = (fn: LlmFunction): boolean => fn === 'TUTOR' || fn === 'EVALUATOR';
 
 const coursePath = (courseId: string): string => `/llm/courses/${encodeURIComponent(courseId)}`;
 
@@ -87,12 +89,40 @@ export class FunctionModelsService {
   }
 
   /**
+   * Without an assignment the chat moderation runs on the llm-service configuration and this read
+   * fails: the card shows it empty, so it raises no toast.
+   *
    * @param when whether to fetch (platform only)
-   * @returns the routing of the chat moderation: providers in order, model and breaker
+   * @returns the principal and backup assigned to the chat moderation
    */
-  chatModerationResource(when: () => boolean): HttpResourceRef<ChatModerationStatus | undefined> {
-    return this.http.resource<ChatModerationStatus>(() =>
-      when() ? { url: CHAT_MODERATION_PROVIDERS, context: quiet() } : undefined,
+  chatModerationChainResource(
+    when: () => boolean,
+  ): HttpResourceRef<ChatModerationChain | undefined> {
+    return this.http.resource<ChatModerationChain>(() =>
+      when()
+        ? { url: `${MODEL_ASSIGNMENTS_BASE}/social_moderation/candidates`, context: quiet() }
+        : undefined,
+    );
+  }
+
+  /**
+   * @param principal deployment of the classifier that decides
+   * @param backup deployment of the one that answers when the principal fails, if any
+   * @param idempotencyKey key of this submission
+   * @returns the saved chain
+   */
+  saveChatModeration(
+    principal: string,
+    backup: string | null,
+    idempotencyKey: string,
+  ): Observable<ChatModerationChain> {
+    return this.http.put<ChatModerationChain>(
+      `${MODEL_ASSIGNMENTS_BASE}/social_moderation/candidates`,
+      {
+        principalModelDeploymentId: principal,
+        backups: backup ? [{ modelDeploymentId: backup, priority: 1 }] : [],
+      },
+      idempotent(idempotencyKey),
     );
   }
 
@@ -189,6 +219,7 @@ export class FunctionModelsService {
     return this.http.post<EvaluatorDeployment>(
       `${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}/select-for-calibration`,
       {},
+      { context: quiet() },
     );
   }
 
@@ -199,7 +230,9 @@ export class FunctionModelsService {
    * @returns completes when archived
    */
   dropEvaluatorCandidate(deploymentId: string): Observable<void> {
-    return this.http.delete<void>(`${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}`);
+    return this.http.delete<void>(`${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}`, {
+      context: quiet(),
+    });
   }
 
   /**
@@ -212,7 +245,7 @@ export class FunctionModelsService {
     return this.http.resource<readonly CourseAssignment[]>(
       () => {
         const id = courseId();
-        return id ? `${coursePath(id)}/model-assignments` : undefined;
+        return id ? { url: `${coursePath(id)}/model-assignments`, context: quiet() } : undefined;
       },
       { defaultValue: [], parse: itemsOf<CourseAssignment> },
     ) as HttpResourceRef<readonly CourseAssignment[]>;
@@ -240,7 +273,7 @@ export class FunctionModelsService {
    * @param courseId the course
    * @param fn the function
    * @param principal deployment of the principal
-   * @param backups deployments of the backups (Tutor only)
+   * @param backups deployments of the backups (sent for every function with backups, see `hasBackups`)
    * @returns the function as it stands
    */
   saveForCourse(
@@ -253,11 +286,14 @@ export class FunctionModelsService {
       `${coursePath(courseId)}/model-assignments/${fn.toLowerCase()}`,
       {
         principalModelDeploymentId: principal,
-        backups: backups.map((modelDeploymentId, index) => ({
-          modelDeploymentId,
-          priority: index + 1,
-        })),
+        ...(hasBackups(fn) && {
+          backups: backups.map((modelDeploymentId, index) => ({
+            modelDeploymentId,
+            priority: index + 1,
+          })),
+        }),
       },
+      { context: quiet() },
     );
   }
 
@@ -280,6 +316,32 @@ export class FunctionModelsService {
   }
 
   /**
+   * Whether the course @agente answers the mentions of the course channel and the forums.
+   * Off when the course never turned it on.
+   *
+   * @param courseId the course, or `undefined` to skip the read
+   */
+  courseAgentResource(courseId: () => string | undefined): HttpResourceRef<CourseAgentSetting> {
+    return this.http.resource<CourseAgentSetting>(
+      () => {
+        const id = courseId();
+        return id ? { url: `${coursePath(id)}/agent`, context: quiet() } : undefined;
+      },
+      { defaultValue: { enabled: false } },
+    ) as HttpResourceRef<CourseAgentSetting>;
+  }
+
+  /**
+   * Turns the course @agente on or off.
+   *
+   * @param courseId the course
+   * @param enabled whether it answers in the course
+   */
+  setCourseAgent(courseId: string, enabled: boolean): Observable<CourseAgentSetting> {
+    return this.http.put<CourseAgentSetting>(`${coursePath(courseId)}/agent`, { enabled });
+  }
+
+  /**
    * Activates a model of one of my personal keys for my generator or for the course tutor (the
    * last tutor activation of the course replaces the previous one).
    *
@@ -293,9 +355,11 @@ export class FunctionModelsService {
     use: PersonalKeyUse,
     modelDeploymentId: string,
   ): Observable<PersonalKeyActivation> {
-    return this.http.put<PersonalKeyActivation>(`${coursePath(courseId)}/personal-keys/${use}`, {
-      modelDeploymentId,
-    });
+    return this.http.put<PersonalKeyActivation>(
+      `${coursePath(courseId)}/personal-keys/${use}`,
+      { modelDeploymentId },
+      { context: quiet() },
+    );
   }
 
   /**
@@ -306,7 +370,9 @@ export class FunctionModelsService {
    * @returns completes when nothing is activated any more
    */
   deactivatePersonalKey(courseId: string, use: PersonalKeyUse): Observable<unknown> {
-    return this.http.delete<unknown>(`${coursePath(courseId)}/personal-keys/${use}`);
+    return this.http.delete<unknown>(`${coursePath(courseId)}/personal-keys/${use}`, {
+      context: quiet(),
+    });
   }
 
   /**
@@ -319,6 +385,7 @@ export class FunctionModelsService {
   resetForCourse(courseId: string, fn: LlmFunction): Observable<CourseAssignment> {
     return this.http.delete<CourseAssignment>(
       `${coursePath(courseId)}/model-assignments/${fn.toLowerCase()}`,
+      { context: quiet() },
     );
   }
 }

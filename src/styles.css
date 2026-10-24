@@ -21,10 +21,6 @@ body {
   max-width: 100vw;
 }
 
-html {
-  overflow-x: hidden;
-}
-
 /* The virtual scroll content wrapper must fill the viewport: left to its
    shrink-to-fit width, a long unbreakable row content stretches every row and
    the viewport overflows sideways (evidence timeline rows). */
@@ -76,6 +72,22 @@ h6 {
   --tpi-radius-sm: 4px;
   --tpi-radius-md: 6px;
   --tpi-radius-lg: 12px;
+
+  /* Padding of the shell content area. Pages that run edge to edge (the arcade attempt) cancel it
+     with these variables instead of repeating the numbers. The mobile values below follow the
+     shell breakpoint of `main-layout` (820px, defined there too: change both). The variables sit on
+     :root, so pages outside the shell (auth) see them too; only shell pages read them. */
+  --shell-pad-top: 22px;
+  --shell-pad-inline: 32px;
+  --shell-pad-bottom: 32px;
+}
+
+@media (width <= 820px) {
+  :root {
+    --shell-pad-top: 18px;
+    --shell-pad-inline: 16px;
+    --shell-pad-bottom: 84px; /* leaves room for the bottom navigation */
+  }
 }
 
 input,
@@ -236,4 +248,10 @@ generic-tabs .tpi-tabs {
 :root[data-dyslexia='on'] :is(#dyslexia-boost, *):not(.monaco-editor, .monaco-editor *)::after {
   font-family: var(--font-dyslexic);
   font-size-adjust: var(--font-dyslexic-adjust);
+}
+
+/* GenericSelect: move selection checkmark to the left and tone it green */
+.tpi-select-option .tpi-select-check {
+  order: -1;
+  color: var(--accent-success);
 }

@@ -15,7 +15,13 @@ import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { concatMap, from, map, Observable, of, switchMap, toArray } from 'rxjs';
 
-import { GenericButton, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericEmptyState,
+  GenericPopover,
+  GenericSkeleton,
+  GenericStatusIcon,
+} from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -35,6 +41,8 @@ import {
   COURSE_FUNCTIONS,
   EMPTY_DRAFT,
   FunctionDraft,
+  isGraderUnassigned,
+  isModerationUnassigned,
   isUnassigned,
   FUNCTIONS,
   FunctionSpec,
@@ -52,6 +60,25 @@ import {
 } from '../../ui/llm-function-card/llm-function-card.component';
 
 /**
+ * Whether an optional function's card can show: hidden until the first answer and when the read
+ * fails for a reason other than "no model" (409); a reload keeps it while the last value stays.
+ *
+ * @param resource the function's assignment read
+ * @param unassigned which read failures mean "no model"
+ * @returns whether to show its card
+ */
+function readable(
+  resource: Pick<HttpResourceRef<SingleAssignment | undefined>, 'value' | 'error' | 'isLoading'>,
+  unassigned: (error: unknown) => boolean = isUnassigned,
+): boolean {
+  const error = resource.error();
+  if (error) {
+    return unassigned(error);
+  }
+  return !resource.isLoading() || resource.value() !== undefined;
+}
+
+/**
  * Which model each AI function uses, for the platform or a course (ADMIN only since 2026-10-21; a
  * teacher sees the course functions read only), as the approved mockup shows it. The selectors offer the registered and the discovered
  * models of every provider; picking one that is not registered registers it on save (ADR-027).
@@ -63,6 +90,8 @@ import {
     GenericButton,
     GenericEmptyState,
     GenericSkeleton,
+    GenericPopover,
+    GenericStatusIcon,
     LlmFunctionCardComponent,
     TPipe,
   ],
@@ -71,6 +100,8 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LlmFunctionsPanelComponent {
+  readonly introHelpOpen = signal(false);
+
   private readonly providers = inject(LlmProvidersService);
   private readonly models = inject(FunctionModelsService);
   private readonly toast = inject(ToastService);
@@ -88,9 +119,17 @@ export class LlmFunctionsPanelComponent {
     return scope.kind === 'course' ? scope.courseId : undefined;
   });
   readonly isCourse = computed(() => this.scope().kind === 'course');
-  /** A course only shows the functions it may override; the Generator is platform only. */
+  /**
+   * A course only shows the functions it may override; the theory generator is platform only. The
+   * practical grader and authoring show only while llm-service knows them: globally they are read,
+   * in a course they must come in the course assignments (a teacher cannot read the global ones).
+   */
   readonly functions = computed<readonly FunctionSpec[]>(() =>
-    this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS,
+    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => this.visible(fn.key)),
+  );
+  /** The chat moderator shares a row with the practical grader, or goes before Embeddings. */
+  readonly chatModerationBefore = computed<LlmFunction>(() =>
+    this.functions().some(fn => fn.key === 'PRACTICAL_GRADER') ? 'PRACTICAL_GRADER' : 'EMBEDDING',
   );
   private readonly isGlobal = (): boolean => this.scope().kind === 'global';
   private readonly keys = computed<LlmScope>(() => this.scope());
@@ -99,7 +138,15 @@ export class LlmFunctionsPanelComponent {
   // Platform
   readonly tutor = this.models.tutorResource(this.isGlobal);
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
+  /**
+   * The practical grader and authoring are read only globally; an llm-service that cannot read
+   * them hides their card instead of failing the screen, so they stay out of `singles`. The
+   * grader's 503 means "no model" (see `isGraderUnassigned`). In a course both come from the
+   * course assignments.
+   */
+  readonly practicalGrader = this.models.singleResource('PRACTICAL_GRADER', this.isGlobal);
   readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
+  readonly authoring = this.models.singleResource('AUTHORING', this.isGlobal);
   readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
   private readonly singles = (): readonly HttpResourceRef<SingleAssignment | undefined>[] => [
     this.moderator,
@@ -109,11 +156,17 @@ export class LlmFunctionsPanelComponent {
   readonly activeEvaluator = this.models.activeEvaluatorResource(this.isGlobal);
   readonly evaluatorCandidate = this.models.evaluatorCandidateResource(this.isGlobal);
   readonly overrides = this.models.overridesResource(this.isGlobal);
-  /** Read only: the chat moderation models come from the llm-service configuration. */
-  readonly chatModeration = this.models.chatModerationResource(this.isGlobal);
-  readonly chatModerationStatus = computed(() =>
-    this.chatModeration.error() ? null : (this.chatModeration.value() ?? null),
-  );
+  /** The classifiers assigned to the chat moderation; none until an admin picks them. */
+  readonly chatModerationChain = this.models.chatModerationChainResource(this.isGlobal);
+  readonly chatModerationBusy = signal(false);
+  /**
+   * The read failed for a reason other than "no assignment": the card says so instead of showing
+   * empty selectors that would replace the assignment on save.
+   */
+  readonly chatModerationFailed = computed(() => {
+    const error = this.chatModerationChain.error();
+    return !!error && !isModerationUnassigned(error);
+  });
 
   // Course
   readonly courseAssignments = this.models.courseAssignmentsResource(() => this.courseId());
@@ -156,7 +209,17 @@ export class LlmFunctionsPanelComponent {
     const active = this.activeEvaluator.value();
     const candidate = this.evaluatorCandidate.value();
     const isCandidate = !!candidate && candidate.id !== active?.id;
+    const activeRef = active
+      ? (this.refOf(active.id) ??
+        this.choices().find(
+          c => c.credentialId === active.credentialId && c.modelId === active.modelId,
+        )?.ref ??
+        null)
+      : null;
     return {
+      activeModel: active?.modelId ?? null,
+      activeProvider: active?.credentialName ?? null,
+      activeRef,
       activeLabel: active ? `${active.modelId} · ${active.credentialName}` : null,
       candidateId: isCandidate ? candidate.id : null,
       candidateLabel: isCandidate ? `${candidate.modelId} · ${candidate.credentialName}` : null,
@@ -177,13 +240,36 @@ export class LlmFunctionsPanelComponent {
    * What is saved today for every function, as selector values. A computed, so each card gets the
    * same object between change detection passes and its draft is not reset under the user.
    */
+  private readonly localSavedDrafts = signal<Partial<Record<LlmFunction, FunctionDraft>>>({});
+
+  /**
+   * What is saved today for every function, as selector values. A computed, so each card gets the
+   * same object between change detection passes and its draft is not reset under the user.
+   */
   readonly savedDrafts = computed<Record<LlmFunction, FunctionDraft>>(() => {
     const drafts = {} as Record<LlmFunction, FunctionDraft>;
+    const local = this.localSavedDrafts();
     for (const fn of FUNCTIONS) {
-      drafts[fn.key] = this.savedOf(fn.key);
+      drafts[fn.key] = local[fn.key] ?? this.savedOf(fn.key);
     }
     return drafts;
   });
+
+  /** Whether the function's card shows in this scope (see `functions`). */
+  private visible(fn: LlmFunction): boolean {
+    if (fn !== 'PRACTICAL_GRADER' && fn !== 'AUTHORING') {
+      return true;
+    }
+    if (this.isCourse()) {
+      return !!this.assignmentOf(fn);
+    }
+    if (!this.isGlobal()) {
+      return false;
+    }
+    return fn === 'AUTHORING'
+      ? readable(this.authoring)
+      : readable(this.practicalGrader, isGraderUnassigned);
+  }
 
   private savedOf(fn: LlmFunction): FunctionDraft {
     if (this.isCourse()) {
@@ -193,7 +279,7 @@ export class LlmFunctionsPanelComponent {
       }
       return {
         principal: this.refOf(assignment.principalModelDeploymentId),
-        backups: assignment.backups.map(backup => this.refOf(backup.modelDeploymentId)),
+        backups: (assignment.backups ?? []).map(backup => this.refOf(backup.modelDeploymentId)),
       };
     }
     switch (fn) {
@@ -208,8 +294,12 @@ export class LlmFunctionsPanelComponent {
       }
       case 'MODERATOR':
         return this.singleDraft(this.moderator);
+      case 'PRACTICAL_GRADER':
+        return this.singleDraft(this.practicalGrader);
       case 'GENERATOR':
         return this.singleDraft(this.generator);
+      case 'AUTHORING':
+        return this.singleDraft(this.authoring);
       case 'EMBEDDING':
         return this.singleDraft(this.embedding);
       case 'EVALUATOR': {
@@ -248,6 +338,9 @@ export class LlmFunctionsPanelComponent {
     return {
       source: assignment?.source ?? 'GLOBAL',
       pending: assignment?.activationState === 'PENDING_CALIBRATION',
+      currentModel: choice?.modelId ?? null,
+      currentProvider: choice?.providerName ?? null,
+      currentRef: choice?.ref ?? null,
       currentLabel: choice ? `${choice.providerName} · ${choice.modelId}` : '',
       assignedLabel: assignment?.source === 'COURSE' ? this.assignedLabelOf(assignment) : '',
     };
@@ -280,7 +373,7 @@ export class LlmFunctionsPanelComponent {
     }
     this.tests.update(current => ({ ...current, [ref]: { status: 'running' } }));
     this.providers
-      .testExisting(this.keys(), choice.credentialId)
+      .testExisting(this.keys(), choice.credentialId, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -319,13 +412,19 @@ export class LlmFunctionsPanelComponent {
       )
       .subscribe({
         next: () => {
+          this.localSavedDrafts.update(current => ({ ...current, [fn]: draft }));
           this.setBusy(fn, false);
           this.toast.success(this.savedTitle(fn), this.savedBody(fn));
           this.reload(fn);
         },
         error: (failure: unknown) => {
           this.setBusy(fn, false);
-          this.toastProblem(toProviderProblem(failure));
+          this.toastProblem(
+            toProviderProblem(failure),
+            this.isCourse()
+              ? 'admin.llm.functions.toast.courseConfigurationFailed'
+              : 'admin.llm.functions.toast.assignmentFailed',
+          );
           this.cards.reload();
         },
       });
@@ -430,6 +529,58 @@ export class LlmFunctionsPanelComponent {
     return this.courseAssignments.value().find(item => item.function === fn);
   }
 
+  /** What is assigned to the chat moderation as selector values; empty before any assignment. */
+  private readonly localChatModerationSaved = signal<FunctionDraft | null>(null);
+
+  /** What is assigned to the chat moderation as selector values; empty before any assignment. */
+  readonly chatModerationSaved = computed<FunctionDraft>(() => {
+    const local = this.localChatModerationSaved();
+    if (local) {
+      return local;
+    }
+    const chain = this.chatModerationChain.error() ? undefined : this.chatModerationChain.value();
+    return chain
+      ? {
+          principal: this.refOf(chain.principalModelDeploymentId),
+          backups: chain.backups.map(backup => this.refOf(backup.modelDeploymentId)),
+        }
+      : EMPTY_DRAFT;
+  });
+
+  /**
+   * Registers the classifiers that are only discovered, then assigns them to the chat moderation.
+   *
+   * @param draft the principal and, at most, one backup
+   */
+  saveChatModeration(draft: FunctionDraft): void {
+    const refs = [draft.principal, ...draft.backups].filter((ref): ref is string => !!ref);
+    this.chatModerationBusy.set(true);
+    this.registered(refs)
+      .pipe(
+        switchMap(([principal, backup]) =>
+          this.models.saveChatModeration(principal, backup ?? null, crypto.randomUUID()),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.localChatModerationSaved.set(draft);
+          this.chatModerationBusy.set(false);
+          this.toast.success(
+            this.i18n.t('admin.llm.chatModeration.toast.saved'),
+            this.i18n.t('admin.llm.chatModeration.toast.savedBody'),
+          );
+          this.cards.reload();
+          this.chatModerationChain.reload();
+        },
+        error: (failure: unknown) => {
+          this.chatModerationBusy.set(false);
+          this.toastProblem(toProviderProblem(failure));
+          this.cards.reload();
+        },
+      });
+  }
+
   private refOf(deploymentId: string | null): string | null {
     if (!deploymentId) {
       return null;
@@ -490,8 +641,14 @@ export class LlmFunctionsPanelComponent {
       case 'MODERATOR':
         this.moderator.reload();
         return;
+      case 'PRACTICAL_GRADER':
+        this.practicalGrader.reload();
+        return;
       case 'GENERATOR':
         this.generator.reload();
+        return;
+      case 'AUTHORING':
+        this.authoring.reload();
         return;
       case 'EMBEDDING':
         this.embedding.reload();
@@ -529,18 +686,18 @@ export class LlmFunctionsPanelComponent {
     return this.i18n.t('admin.llm.functions.toast.savedBody');
   }
 
-  private toastProblem(problem: ProviderProblem): void {
+  private toastProblem(problem: ProviderProblem, fallbackKey?: string): void {
+    const fallback =
+      fallbackKey ??
+      (problem.status === 0 || problem.status >= 500
+        ? 'admin.llm.common.unavailable'
+        : 'admin.llm.common.unexpected');
     const detail =
       problem.error === 'model_limit'
         ? this.i18n.t('admin.llm.functions.limitBody')
         : problem.status === 429
           ? this.i18n.t('admin.llm.common.rateLimited')
-          : (problem.detail ??
-            this.i18n.t(
-              problem.status === 0 || problem.status >= 500
-                ? 'admin.llm.common.unavailable'
-                : 'admin.llm.common.unexpected',
-            ));
+          : this.i18n.t(fallback);
     this.toast.error(this.i18n.t('admin.llm.common.failedTitle'), detail);
   }
 }

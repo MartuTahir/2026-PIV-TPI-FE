@@ -6,7 +6,12 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { GenericEmptyState, GenericSearchField, GenericSelect, ToastService } from '@2026-p4-fe/ui';
+import {
+  GenericConfirmModal,
+  GenericEmptyState,
+  GenericSearchField,
+  ToastService,
+} from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
@@ -34,7 +39,13 @@ import { InvitationCodeModalComponent } from '../../ui/invitation-code-modal/inv
 import { CohortParticipantsPageComponent } from './cohort-participants-page.component';
 
 interface FakeCohortContextFacade {
-  cohort: () => { id: string; name: string; professorId?: string; invitationCode?: string };
+  cohort: () => {
+    id: string;
+    name: string;
+    courseBaseName: string;
+    professorId?: string;
+    invitationCode?: string;
+  };
   membership: Signal<unknown>;
   canWrite: Signal<boolean>;
   isStudent: WritableSignal<boolean>;
@@ -374,11 +385,13 @@ describe('CohortParticipantsPageComponent', () => {
       cohort: (): {
         id: string;
         name: string;
+        courseBaseName: string;
         professorId?: string;
         invitationCode?: string;
       } => ({
         id: 'cohort-100',
         name: 'Cohorte 2026',
+        courseBaseName: 'Programación III',
         professorId: 'prof-1',
         invitationCode: 'JOIN-2026',
       }),
@@ -436,14 +449,18 @@ describe('CohortParticipantsPageComponent', () => {
 
   it('renders page header and subtitle', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.page-title')?.textContent).toContain('Participantes del curso');
+    expect(compiled.querySelector('app-course-tab-header generic-title')?.textContent).toContain(
+      'Participantes',
+    );
   });
 
   it('explains the participants and the invitation code next to their headings', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
-      button.getAttribute('aria-label'),
-    );
+    const labels = [
+      ...compiled.querySelectorAll(
+        '.tab-header-title-row app-help-hint button, .title-row app-help-hint button',
+      ),
+    ].map(button => button.getAttribute('aria-label'));
 
     expect(labels).toEqual(['Ayuda: Participantes', 'Ayuda: Código de invitación']);
     expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
@@ -458,7 +475,46 @@ describe('CohortParticipantsPageComponent', () => {
       const section = (fixture.nativeElement as HTMLElement).querySelector('.invitation-section');
       expect(section).not.toBeNull();
       expect(section?.textContent).toContain('JOIN-2026');
-      expect(section?.textContent).toContain('Personalizar');
+      expect(section?.querySelector('generic-dropdown')).not.toBeNull();
+      expect(section?.textContent).toContain('Administrar');
+      expect(component.codeMenuItems().map(item => item.label)).toEqual([
+        'Personalizar código',
+        'Regenerar código',
+      ]);
+    });
+
+    it('hides the code actions for a read-only member', () => {
+      (facadeStub.canWrite as WritableSignal<boolean>).set(false);
+      fixture.detectChanges();
+
+      const section = (fixture.nativeElement as HTMLElement).querySelector('.invitation-section');
+      expect(section?.textContent).toContain('JOIN-2026');
+      expect(section?.querySelector('generic-dropdown')).toBeNull();
+    });
+
+    it('opens the custom code modal from the "Administrar" menu', () => {
+      component.onCodeAction({ id: 'customize', label: 'Personalizar código' });
+      fixture.detectChanges();
+
+      expect(component.isCodeModalOpen()).toBe(true);
+      expect(fixture.debugElement.query(By.directive(InvitationCodeModalComponent))).not.toBeNull();
+    });
+
+    it('asks for a destructive confirmation before regenerating the code', () => {
+      component.onCodeAction({ id: 'regenerate', label: 'Regenerar código' });
+      fixture.detectChanges();
+
+      expect(component.regenerateConfirmOpen()).toBe(true);
+      expect(facadeStub.regenerateInvitationCode).not.toHaveBeenCalled();
+      const confirm = fixture.debugElement.query(By.directive(GenericConfirmModal));
+      expect(confirm).not.toBeNull();
+      expect((confirm.componentInstance as GenericConfirmModal).destructive()).toBe(true);
+
+      component.confirmRegenerateCode();
+      fixture.detectChanges();
+
+      expect(component.regenerateConfirmOpen()).toBe(false);
+      expect(facadeStub.regenerateInvitationCode).toHaveBeenCalledTimes(1);
     });
 
     it('hides the invitation panel for students', () => {
@@ -495,11 +551,55 @@ describe('CohortParticipantsPageComponent', () => {
     });
   });
 
-  it('saves the exported roster as participantes-curso-<id>.csv', () => {
-    component.exportCsv();
+  describe('CSV export', () => {
+    it('opens the column picker instead of downloading the roster of emails', () => {
+      component.exportCsv();
+      fixture.detectChanges();
 
-    expect(coursesService.exportCalled).toBe(true);
-    expect(savedBlobs.map(saved => saved.filename)).toEqual(['participantes-curso-cohort-100.csv']);
+      expect(component.isExportModalOpen()).toBe(true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-participants-export-modal'),
+      ).not.toBeNull();
+      expect(coursesService.exportCalled).toBe(false);
+      expect(savedBlobs).toEqual([]);
+    });
+
+    it('saves the participants it shows with the chosen columns, named after the course', async () => {
+      component.exportCsv();
+      component.exportParticipants(['fullName', 'email', 'role', 'groups', 'status']);
+
+      expect(savedBlobs.map(saved => saved.filename)).toEqual([
+        'participantes-programacion-iii.csv',
+      ]);
+      const lines = (await savedBlobs[0].blob.text()).replace('\uFEFF', '').split('\r\n');
+      expect(lines[0]).toBe('Nombre completo;Email;Rol;Grupos;Estado');
+      expect(lines).toContain('Román Riquelme;roman@utn.edu.ar;Estudiante;Grupo Alpha;Activo');
+      expect(lines).toContain('Mario Santos;santos@utn.edu.ar;Profesor;;Activo');
+      expect(component.isExportModalOpen()).toBe(false);
+      expect(coursesService.exportCalled).toBe(false);
+    });
+
+    it('exports only the participants of the current filters', async () => {
+      component.roleFilter.set('STUDENT');
+      component.exportParticipants(['fullName']);
+
+      const lines = (await savedBlobs[0].blob.text()).replace('\uFEFF', '').split('\r\n');
+      expect(lines.filter(Boolean)).toEqual(['Nombre completo', 'Román Riquelme']);
+    });
+
+    it('does not save a file without columns', () => {
+      component.exportParticipants([]);
+
+      expect(savedBlobs).toEqual([]);
+    });
+
+    it('closes the column picker without saving when it is cancelled', () => {
+      component.exportCsv();
+      component.closeExportModal();
+
+      expect(component.isExportModalOpen()).toBe(false);
+      expect(savedBlobs).toEqual([]);
+    });
   });
 
   it('displays students and professors from participants endpoint', () => {
@@ -545,9 +645,20 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.filteredParticipants()[0].fullName).toBe('Román Riquelme');
   });
 
+  it('labels the import and export actions of the toolbar', () => {
+    const toolbar = (fixture.nativeElement as HTMLElement).querySelector('.toolbar-actions');
+    expect(toolbar?.textContent).toContain('Importar');
+    expect(toolbar?.textContent).toContain('Exportar');
+  });
+
   it('offers sort, role, group and status selects with translated options', () => {
-    const selects = fixture.debugElement.queryAll(By.directive(GenericSelect));
-    expect(selects.length).toBe(4);
+    // The selects live in the filters panel, rendered in an overlay only while it is open.
+    expect(document.body.querySelectorAll('.filters-panel generic-select').length).toBe(0);
+
+    component.filtersOpen.set(true);
+    fixture.detectChanges();
+
+    expect(document.body.querySelectorAll('.filters-panel generic-select').length).toBe(4);
     expect(component.roleFilterOptions()[0].label).toBe('Todos los roles');
     expect(component.groupFilterOptions().map(option => option.value)).toContain('UNASSIGNED');
     expect(component.sortSelectOptions()[1].label).toBe('Más recientes');
@@ -996,7 +1107,7 @@ describe('CohortParticipantsPageComponent', () => {
 
       component.confirmStatusChange();
 
-      expect(component.statusModalError()).toContain('Error al dar de baja');
+      expect(component.statusModalError()).toContain('No se pudo dar de baja');
       expect(component.statusModalParticipant()).not.toBeNull();
     });
 
@@ -1033,8 +1144,8 @@ describe('CohortParticipantsPageComponent', () => {
 
       expect(component.isSubmittingReactivation()).toBe(false);
       expect(component.localStatusOverrides().has(student.id)).toBe(false);
-      expect(component.actionError()).toContain('Error al volver a activar');
-      expect(toastService.lastMessage).toContain('Error al volver a activar');
+      expect(component.actionError()).toContain('No se pudo volver a activar');
+      expect(toastService.lastMessage).toContain('No se pudo volver a activar');
     });
 
     it('displays non-blocking reload error warning with retry button when reloading fails with existing data', () => {

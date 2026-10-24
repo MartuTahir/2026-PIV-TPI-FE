@@ -5,11 +5,30 @@ import {
   CorrectionReason,
   EvaluationStatus,
   EvaluationVerdict,
+  CREATABLE_WORKSPACE_TYPES,
   SUPPORTED_PRACTICAL_MODALITIES,
+  isCreatableWorkspaceType,
+  creatableTypesFor,
+  fixedLanguageOf,
+  ProgrammingLanguage,
   isSupportedModality,
 } from './practical-challenges.models';
 
 describe('Practical challenge models', () => {
+  it('offers bug fixing only for Java in every creation flow', () => {
+    expect(creatableTypesFor('JAVA')).toEqual(CREATABLE_WORKSPACE_TYPES);
+    for (const language of ['PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', '']) {
+      expect(creatableTypesFor(language)).toEqual([ChallengeType.AlgorithmsWithAutomaticTests]);
+    }
+  });
+  it('offers the SQL query to SQL alone, and nothing else to SQL', () => {
+    expect(creatableTypesFor('SQL')).toEqual([ChallengeType.SqlQuery]);
+    for (const language of ['JAVA', 'JAVASCRIPT']) {
+      expect(creatableTypesFor(language)).not.toContain(ChallengeType.SqlQuery);
+    }
+    expect(fixedLanguageOf(ChallengeType.SqlQuery)).toBe(ProgrammingLanguage.Sql);
+    expect(fixedLanguageOf(ChallengeType.AlgorithmsWithAutomaticTests)).toBeUndefined();
+  });
   it('mirrors every challenge type of the microservice', () => {
     expect(Object.values(ChallengeType) as string[]).toEqual([
       'ALGORITHMS_WITH_AUTOMATIC_TESTS',
@@ -18,10 +37,38 @@ describe('Practical challenge models', () => {
       'ARCHITECTURE_AND_MICROSERVICES_MODELING',
       'CODE_COMPLETION',
       'BUG_HUNTING',
+      'BUG_FIXING',
       'VIRTUAL_PEER_CODE_REVIEW',
       'SOKOBAN_CODE_GATES',
       'SQL_QUERY',
     ]);
+  });
+
+  describe('isCreatableWorkspaceType', () => {
+    it('accepts the workspace types the challenge form creates', () => {
+      expect(CREATABLE_WORKSPACE_TYPES).toEqual([
+        ChallengeType.AlgorithmsWithAutomaticTests,
+        ChallengeType.BugFixing,
+      ]);
+      expect(isCreatableWorkspaceType('BUG_FIXING')).toBe(true);
+      expect(isCreatableWorkspaceType('ALGORITHMS_WITH_AUTOMATIC_TESTS')).toBe(true);
+    });
+
+    it('accepts the SQL query the form creates, which is not a workspace modality', () => {
+      expect(isCreatableWorkspaceType('SQL_QUERY')).toBe(true);
+      expect(isSupportedModality('SQL_QUERY')).toBe(false);
+    });
+
+    it('accepts the SQL query the form creates, which is not a workspace modality', () => {
+      expect(isCreatableWorkspaceType('SQL_QUERY')).toBe(true);
+      expect(isSupportedModality('SQL_QUERY')).toBe(false);
+    });
+
+    it('rejects the inline types, the types without a flow and missing values', () => {
+      expect(isCreatableWorkspaceType('BUG_HUNTING')).toBe(false);
+      expect(isCreatableWorkspaceType('REFACTORING')).toBe(false);
+      expect(isCreatableWorkspaceType(undefined)).toBe(false);
+    });
   });
 
   it('has an end-user label for every modality', () => {
@@ -34,6 +81,7 @@ describe('Practical challenge models', () => {
     it('accepts a modality the workspace can host', () => {
       expect(SUPPORTED_PRACTICAL_MODALITIES).toContain(ChallengeType.AlgorithmsWithAutomaticTests);
       expect(isSupportedModality(ChallengeType.AlgorithmsWithAutomaticTests)).toBe(true);
+      expect(isSupportedModality(ChallengeType.BugFixing)).toBe(true);
     });
 
     it('rejects a known modality that is not hostable yet', () => {

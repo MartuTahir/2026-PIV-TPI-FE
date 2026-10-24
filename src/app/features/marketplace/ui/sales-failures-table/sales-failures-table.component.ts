@@ -15,7 +15,7 @@ import { SalesSummaryFailure } from '../../data-access/sales-summary.models';
   imports: [GenericTable, TPipe],
   template: `
     <section class="failures" aria-labelledby="sales-failures-title">
-      <h2 id="sales-failures-title">{{ 'salesSummary.failures.title' | t }}</h2>
+      <h4 id="sales-failures-title">{{ 'salesSummary.failures.title' | t }}</h4>
       <generic-table
         [caption]="'salesSummary.failures.title' | t"
         [columns]="columns()"

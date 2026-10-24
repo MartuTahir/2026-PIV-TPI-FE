@@ -9,13 +9,16 @@
   <!-- Whoever edits the course sees the resources as the reading nodes of the roadmap. -->
   <app-roadmap-section-nodes
     [sectionTitle]="sectionTitle()"
+    [courseSectionId]="courseSectionId()"
+    [ancestors]="ancestors()"
     [resources]="resources()"
     [canLeaveToCreate]="true"
-    [courseSectionId]="courseSectionId()"
-    (addResource)="openSectionResources()"
+    [aiEnabled]="aiEnabled()"
+    (addResource)="openSectionResources($event)"
     (openResource)="openFileById($event)"
     (openChallenge)="viewChallenge($event)"
     (removeResource)="askRemoveResource($event)"
+    (editHtmlPage)="editHtmlPage($event)"
   />
 } @else {
   @if (challengeNodes().length) {
@@ -26,15 +29,33 @@
             <generic-icon [name]="challengeIconName(node)" [size]="20" />
           </span>
           <span class="node-copy">
-            <generic-button
-              class="node-title-link"
-              variant="link"
-              size="sm"
-              [disabled]="isChallengeLocked(node.id)"
-              (click)="openChallenge(node)"
-            >
-              {{ node.name }}
-            </generic-button>
+            @if (isCompleted(node)) {
+              <span class="node-title">{{ node.name }}</span>
+              <span class="node-passed">{{ 'hexWorld.towerPassed' | t }}</span>
+              <span class="node-actions">
+                <generic-button variant="link" size="sm" (click)="viewAttempts()">
+                  {{ 'hexWorld.viewAttempts' | t }}
+                </generic-button>
+                <generic-button
+                  variant="link"
+                  size="sm"
+                  [disabled]="isChallengeLocked(node.id)"
+                  (click)="openChallenge(node)"
+                >
+                  {{ 'hexWorld.repeat' | t }}
+                </generic-button>
+              </span>
+            } @else {
+              <generic-button
+                class="node-title-link"
+                variant="link"
+                size="sm"
+                [disabled]="isChallengeLocked(node.id)"
+                (click)="openChallenge(node)"
+              >
+                {{ node.name }}
+              </generic-button>
+            }
             @if (challengeDetails(node); as details) {
               <span class="node-details">{{ details }}</span>
             }
@@ -52,7 +73,6 @@
   <app-section-resource-list
     [contents]="contents()"
     [isLoading]="contentsResource.isLoading()"
-    [openingContentId]="openingContentId()"
     [showCompletion]="showCompletion()"
     [completionLabel]="completionLabel()"
     [completionDescription]="completionDescription()"

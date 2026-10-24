@@ -198,6 +198,17 @@ export class DryRunPanelComponent {
   }
 
   /**
+   * Title of a suite: the name of its card, or a localized label when the card was removed. Never
+   * the technical suite id (UUID-009).
+   * @param suite suite to name
+   * @returns the title
+   */
+  suiteName(suite: DryRunSuiteView): string {
+    this.i18n.lang();
+    return suite.name ?? this.i18n.t('autoGrading.dryRun.suite.unnamed');
+  }
+
+  /**
    * Summary line of a suite: points, tests and status, in text.
    * @param suite suite to describe
    * @returns the translated summary

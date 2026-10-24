@@ -17,7 +17,7 @@ export type GuideTabId = 'telegram' | 'discord' | 'personal' | 'alerts';
 
 /**
  * Interactive instructional drawer detailing step-by-step channel setup,
- * bots, webhooks, 1:1 preferences, and campaign rules.
+ * bots, 1:1 preferences, and campaign rules.
  */
 @Component({
   selector: 'app-notification-guide-drawer',

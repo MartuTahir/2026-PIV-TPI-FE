@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButtonStyle, GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 
 /**
  * Presentational forbidden state for the per-course manage pages (catalog
@@ -13,17 +14,20 @@ import { TPipe } from '../../../../core/i18n';
  */
 @Component({
   selector: 'app-manage-forbidden-state',
-  imports: [RouterLink, GenericButtonStyle, GenericEmptyState, TPipe],
+  standalone: true,
+  imports: [RouterLink, GenericButtonStyle, ErrorStateComponent, TPipe],
   template: `
     <section class="manage-forbidden-state">
-      <generic-empty-state
+      <!-- It replaces the market header and its h1, and the error state names no heading. -->
+      <h1 class="tpi-sr-only">{{ 'marketplace.errors.forbidden.heading' | t }}</h1>
+      <app-error-state
         [title]="'marketplace.errors.forbidden.title' | t"
         [description]="'marketplace.errors.forbidden.description' | t"
       >
-        <a genericButton action variant="gold" size="sm" routerLink="/marketplace">
+        <a stateAction genericButton variant="gold" size="sm" routerLink="/marketplace">
           {{ 'marketplace.errors.forbidden.back' | t }}
         </a>
-      </generic-empty-state>
+      </app-error-state>
     </section>
   `,
   styleUrl: './manage-forbidden-state.component.css',

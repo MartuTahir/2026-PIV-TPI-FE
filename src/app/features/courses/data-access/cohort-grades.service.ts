@@ -102,7 +102,11 @@ export class CohortGradesService {
     }).pipe(
       switchMap(({ columns, students }) =>
         this.matrix(context.cohortId, columns).pipe(
-          map(matrix => ({ columns: gradedColumns(columns, matrix), students, matrix })),
+          map(matrix => ({
+            columns: gradedColumns(columns, matrix),
+            students,
+            matrix,
+          })),
         ),
       ),
     );

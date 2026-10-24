@@ -17,13 +17,15 @@ import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
  *   (retry)="resource.reload()"
  * >
  *   <a stateAction genericButton variant="primary" size="sm" routerLink="/x">{{ 'x.back' | t }}</a>
- *   <p>Reference: <code>{{ requestId }}</code></p>
+ *   <p>{{ 'x.error.contactSupport' | t }}</p>
  * </app-error-state>
  * ```
  *
  * - `retryLabel`: shows the retry button; leave it out for a 403 or 404, where retrying is useless.
  * - `[stateAction]` content: the way out next to the retry (back to a list, clear filters).
- * - Any other content goes under the state, e.g. a request id for the team.
+ * - Any other content goes under the state, e.g. what to do if the problem persists. Never print a
+ *   raw technical identifier there (request id, trace id, UUID): the user cannot act on it. If the
+ *   team needs a reference, show a short, translated incident code, not the id of the request.
  *
  * When one section fails but other data stays on screen, use `GenericCallout tone="danger"`
  * instead of this component.

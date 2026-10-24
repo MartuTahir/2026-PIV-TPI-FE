@@ -5,7 +5,7 @@ import { afterEach, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { I18nPort } from '../../../../../../core/i18n';
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { Alert } from '../../data-access/alerts.models';
@@ -91,6 +91,7 @@ describe('ActiveAlertsListComponent', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     localStorage.removeItem(ALERTS_VIEW_KEY);
   });
 
@@ -506,24 +507,106 @@ describe('ActiveAlertsListComponent', () => {
     });
 
     it('mode_storageUnavailable_fallsBackToCards', () => {
-      // GIVEN
-      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-        throw new Error('blocked');
+      // GIVEN: mock the storage the component reads, independent of the DOM realm's prototype.
+      localStorage.setItem(ALERTS_VIEW_KEY, 'list');
+      const getItem = vi.fn<Storage['getItem']>((): string | null => {
+        throw new DOMException('Storage is blocked', 'SecurityError');
       });
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-        throw new Error('blocked');
-      });
+      vi.stubGlobal('localStorage', { getItem });
 
       // WHEN
       const again = TestBed.createComponent(ActiveAlertsListComponent);
-      again.componentInstance.setMode('list');
+
+      // THEN: check the fallback while storage is still unavailable.
+      expect(again.componentInstance.mode()).toBe('cards');
+      expect(getItem).toHaveBeenCalledWith(ALERTS_VIEW_KEY);
+    });
+
+    it('mode_storageWriteUnavailable_keepsTheChosenViewWithoutPersistingIt', () => {
+      // GIVEN
+      const realStorage = localStorage;
+      const setItem = vi.fn<Storage['setItem']>((): void => {
+        throw new DOMException('Storage is blocked', 'SecurityError');
+      });
+      vi.stubGlobal('localStorage', { setItem });
+
+      // WHEN
+      component.setMode('list');
 
       // THEN
-      expect(again.componentInstance.mode()).toBe('list');
-      vi.restoreAllMocks();
-      expect(TestBed.createComponent(ActiveAlertsListComponent).componentInstance.mode()).toBe(
-        'cards',
+      expect(component.mode()).toBe('list');
+      expect(setItem).toHaveBeenCalledWith(ALERTS_VIEW_KEY, 'list');
+      expect(realStorage.getItem(ALERTS_VIEW_KEY)).toBeNull();
+    });
+  });
+
+  describe('order', () => {
+    /** An inactive alert of the course, with the given id. */
+    function inactive(id: string): Alert {
+      return { ...mockAlerts[1], id, courseId: 'CURS-2W2' };
+    }
+
+    it('cards_inactiveSentFirst_showsTheActiveAlertsFirst', () => {
+      // GIVEN: the backend sends an inactive alert before the active ones
+      const alerts = [
+        inactive('al-old'),
+        { ...mockAlerts[0], id: 'al-a' },
+        { ...mockAlerts[0], id: 'al-b' },
+      ];
+
+      // WHEN
+      render(alerts);
+
+      // THEN: active first, each status in the order it arrived
+      expect(component.visible().map(alert => alert.id)).toEqual(['al-a', 'al-b', 'al-old']);
+      const badges = [...root().querySelectorAll('.alert-status-badge')].map(badge =>
+        badge.textContent?.trim(),
       );
+      expect(badges).toEqual(['Activa', 'Activa', 'Inactiva']);
+    });
+
+    it('table_inactiveSentFirst_listsTheActiveAlertsFirst', () => {
+      // GIVEN
+      render([inactive('al-old'), mockAlerts[0]]);
+
+      // WHEN
+      component.setMode('list');
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.rows().map(row => [row['id'], row['status']])).toEqual([
+        ['al-1', 'Activa'],
+        ['al-old', 'Inactiva'],
+      ]);
+    });
+
+    it('page_aFullPageOfInactiveSentFirst_keepsTheActiveAlertsOnTheFirstPage', () => {
+      // GIVEN: more inactive alerts than fit in a page, then two active ones
+      const old = Array.from({ length: CARDS_PAGE_SIZE }, (_, index) =>
+        inactive(`al-old-${index}`),
+      );
+
+      // WHEN
+      render([...old, { ...mockAlerts[0], id: 'al-a' }, { ...mockAlerts[0], id: 'al-b' }]);
+
+      // THEN
+      expect(
+        component
+          .visible()
+          .slice(0, 2)
+          .map(alert => alert.id),
+      ).toEqual(['al-a', 'al-b']);
+    });
+
+    it('statusFilter_inactive_keepsTheOrderTheBackendSent', () => {
+      // GIVEN
+      render([inactive('al-x'), mockAlerts[0], inactive('al-y')]);
+
+      // WHEN
+      component.setStatusFilter('RESOLVED');
+
+      // THEN
+      expect(component.filteredAlerts().map(alert => alert.id)).toEqual(['al-x', 'al-y']);
     });
   });
 
@@ -598,5 +681,54 @@ describe('ActiveAlertsListComponent', () => {
       // THEN
       expect(component.page()).toBe(0);
     });
+  });
+});
+
+describe('ActiveAlertsListComponent in English', () => {
+  it('names the indicator, the value and the description in English, and searches in English', async () => {
+    localStorage.removeItem(ALERTS_VIEW_KEY);
+    await TestBed.configureTestingModule({
+      imports: [ActiveAlertsListComponent],
+      providers: [
+        provideEnglishI18n(),
+        provideSystemSettingsTesting(),
+        {
+          provide: AdminCourseCatalogService,
+          useValue: { entries: signal([]), ensureLoaded: vi.fn() },
+        },
+        {
+          provide: CourseLookupService,
+          useValue: { names: signal(new Map()), request: vi.fn() },
+        },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ActiveAlertsListComponent);
+    const alert: Alert = {
+      id: 'al-en',
+      thresholdId: 'th-en',
+      indicator: 'INACTIVITY_DAYS',
+      courseId: null,
+      currentValue: 12,
+      status: 'ACTIVE',
+      triggeredAt: '2026-10-15T10:00:00Z',
+      resolvedAt: null,
+      details: 'Value 12 breached threshold boundaries: min=null, max=7',
+    };
+    fixture.componentRef.setInput('alerts', [alert]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(component.getIndicatorLabel(alert)).toBe('Days of inactivity');
+    expect(component.formatValue(alert)).toBe('12 days');
+    expect(text).toContain('Days of inactivity');
+    expect(text).toContain('The recorded value (12 days) went over the maximum allowed of 7 days.');
+    expect(text).not.toMatch(/Días de inactividad|días|El valor registrado/);
+
+    // The search compares the texts the admin reads, in their language.
+    component.searchName.set('inactivity');
+    fixture.detectChanges();
+    expect(component.visible().map(item => item.id)).toEqual(['al-en']);
+    localStorage.removeItem(ALERTS_VIEW_KEY);
   });
 });

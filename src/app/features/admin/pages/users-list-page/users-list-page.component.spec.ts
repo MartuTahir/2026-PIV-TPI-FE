@@ -17,6 +17,7 @@ import { SEARCH_DEBOUNCE_MS, UsersListPageComponent } from './users-list-page.co
 function buildUsers(count: number): AdminUser[] {
   return Array.from({ length: count }, (_, i): AdminUser => ({
     id: `u-${i}`,
+    publicRef: `ref-${i}`,
     firstNames: `Nombre${i}`,
     lastNames: 'Apellido',
     email: `user${i}@example.com`,
@@ -194,7 +195,7 @@ describe('UsersListPageComponent', () => {
   it('links the name of each user to their profile', async () => {
     await load(buildUsers(25));
     const link = rows()[0].querySelector<HTMLAnchorElement>('a.user-link');
-    expect(link?.getAttribute('href')).toBe('/profile/public/u-24');
+    expect(link?.getAttribute('href')).toBe('/profile/public/ref-24');
   });
 
   it('puts the email in its own cell, with the full address as a tooltip', async () => {
@@ -536,6 +537,33 @@ describe('UsersListPageComponent', () => {
       // THEN: the table is empty and the debounce has not fired yet
       expect(pageRows()).toBe(0);
       expect(routerNavigateSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('error handling messages (ERR-069)', () => {
+    it('shows network connection advice when status is 0', async () => {
+      const req = http.expectOne(API.users);
+      req.error(new ProgressEvent('error'), { status: 0 });
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(host().textContent).toContain('No pudimos conectar con el servidor');
+    });
+
+    it('shows server failure advice when request fails with 500 ApiError', async () => {
+      const req = http.expectOne(API.users);
+      req.flush(
+        { type: 'about:blank', title: 'Internal Server Error', status: 500, detail: 'db down' },
+        {
+          status: 500,
+          statusText: 'Internal Server Error',
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(host().textContent).toContain('El servidor no pudo procesar la solicitud');
     });
   });
 });

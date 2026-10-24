@@ -49,7 +49,7 @@
 
   @if (errorKey(); as key) {
     <generic-callout tone="danger">
-      {{ key === 'detail' ? errorDetail() : (key | t) }}
+      {{ key | t }}
       @if (retryAfter(); as seconds) {
         <strong>{{ 'auth.login.errors.retryIn' | t: { seconds: seconds } }}</strong>
       }

@@ -740,7 +740,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(toastError).not.toHaveBeenCalled();
     });
 
-    it('keeps the generic refusal when the legacy body carries no business code', () => {
+    it('uses HTTP validation guidance without inferring a Git refusal from a legacy body with no business code', () => {
       service.open(command);
       httpTesting.expectOne(gateUrl).flush(eligible);
       httpTesting.expectOne(intentos).flush(
@@ -754,8 +754,10 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
 
       expect(handoff.progress()?.failure).toBe(
-        'No pudimos abrir el intento. Probá de nuevo en unos segundos.',
+        'No pudimos preparar el intento con estos datos. Volvé al nodo del curso e intentá abrirlo desde ahí.',
       );
+      expect(handoff.progress()?.failure).not.toContain('GitHub');
+      expect(handoff.progress()?.failure).not.toContain('configurar tu cuenta');
     });
 
     it('explains a student-not-eligible refusal with the gate reason on the screen', () => {
@@ -829,6 +831,31 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(handoff.lateAttempt()).toBeNull();
     });
 
+    it.each([
+      [403, 'permiso'],
+      [429, 'demasiadas solicitudes'],
+      [422, 'estos datos'],
+      [404, 'ya no está disponible'],
+      [500, 'no responde'],
+    ])(
+      'explains status %s when preparing an attempt without exposing server details',
+      (status, message) => {
+        service.open(command);
+        httpTesting.expectOne(gateUrl).flush(eligible);
+        httpTesting.expectOne(intentos).flush(
+          {
+            type: 'about:blank',
+            status: Number(status),
+            title: 'PRIVATE',
+            detail: 'PRIVATE DETAIL',
+          },
+          { status: Number(status), statusText: 'Error' },
+        );
+        expect(handoff.progress()?.failure).toContain(String(message));
+        expect(handoff.progress()?.failure).not.toContain('PRIVATE');
+      },
+    );
+
     it('tells apart an exhausted attempt count (409) from an unavailable service (503)', () => {
       service.open(command);
       httpTesting.expectOne(gateUrl).flush(eligible);
@@ -878,6 +905,21 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/attempts', 'att-t'], {
         queryParams: { courseId: 'c-1', sectionId: 's-1' },
       });
+    });
+
+    it('shows a generic student-facing message for an unmapped theoretical Motor 409', () => {
+      service.open(theoretical);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting
+        .expectOne(intentos)
+        .flush(
+          { type: '/errors/attempt-conflict', title: 'Conflict', status: 409 },
+          { status: 409, statusText: 'Conflict' },
+        );
+
+      expect(toastError).toHaveBeenCalledWith(
+        'Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.',
+      );
     });
 
     it('re-attaches to the attempt in flight when the student clicks the node again', async () => {

@@ -1,0 +1,43 @@
+<div class="dashboard-chart">
+  <header class="chart-header">
+    @if (heading()) {
+      <generic-title class="chart-title" [level]="headingLevel()">{{ heading() }}</generic-title>
+    }
+
+    @if (hasData()) {
+      <generic-view-toggle
+        size="control"
+        [mode]="viewMode()"
+        [groupLabel]="toggleLabel()"
+        [cardsLabel]="chartLabel()"
+        [cardsTitle]="chartTooltip()"
+        [listLabel]="tableLabel()"
+        [listTitle]="tableTooltip()"
+        (modeChange)="setViewMode($event)"
+      />
+    }
+  </header>
+
+  @if (!hasData()) {
+    <generic-empty-state [title]="emptyTitle()" />
+  } @else if (isTableView()) {
+    <generic-table
+      [caption]="caption()"
+      [columns]="resolvedColumns()"
+      [rows]="resolvedRows()"
+      [searchable]="false"
+      [emptyMessage]="emptyTitle()"
+      [pageSize]="effectivePageSize()"
+    />
+  } @else {
+    <generic-chart
+      [type]="chartType()"
+      [caption]="caption()"
+      [data]="chartData()"
+      [height]="height()"
+      [valueFormat]="valueFormat()"
+      [summaryText]="summaryText()"
+    />
+    <p class="tpi-sr-only">{{ 'dashboards.a11y.chartDescriptionNotice' | t }}</p>
+  }
+</div>

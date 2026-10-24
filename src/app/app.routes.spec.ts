@@ -44,8 +44,13 @@ async function navigateAs(
   return router.url;
 }
 
-const AUTH_SCREENS = ['/login', '/verify-code', '/forgot-password', '/resend-activation'];
-const EMAIL_LINKS = ['/activate?token=abc', '/reset?token=abc', '/secondary-email?token=abc'];
+const AUTH_SCREENS = ['/login', '/verify-code', '/resend-activation'];
+const PUBLIC_SCREENS = [
+  '/forgot-password',
+  '/activate?token=abc',
+  '/reset?token=abc',
+  '/secondary-email?token=abc',
+];
 const GATE_SCREENS = ['/account-pending', '/change-password', '/accept-terms'];
 const GITHUB_RETURNS = [
   '/onboarding/github/callback?code=c&state=s',
@@ -62,44 +67,50 @@ describe('app routes', () => {
       });
     }
 
-    for (const url of EMAIL_LINKS) {
-      it(`reaches the email link ${url} with its token intact`, async () => {
+    for (const url of PUBLIC_SCREENS) {
+      it(`reaches the public screen ${url} with its URL intact`, async () => {
         expect(await navigateAs(false, url)).toBe(url);
       });
     }
 
     for (const url of [...GATE_SCREENS, '/dashboard', '/attempts']) {
       it(`is sent to login from ${url}`, async () => {
-        expect(await navigateAs(false, url)).toBe(`/login?returnUrl=${encodeURIComponent(url)}`);
+        expect(await navigateAs(false, url)).toBe(
+          `/login?returnUrl=${encodeURIComponent(url)}&reason=not-authenticated`,
+        );
       });
     }
 
     it('sends the old attempt history path to its own screen', async () => {
       expect(await navigateAs(false, '/challenges/attempts')).toBe(
-        `/login?returnUrl=${encodeURIComponent('/attempts')}`,
+        `/login?returnUrl=${encodeURIComponent('/attempts')}&reason=not-authenticated`,
       );
     });
 
     for (const url of ['/register', '/register/confirmation']) {
       it(`has no self-registration: ${url} is an unknown path`, async () => {
-        expect(await navigateAs(false, url)).toBe('/login');
+        expect(await navigateAs(false, url)).toBe(url);
       });
     }
 
-    it('lands on login for an unknown path', async () => {
-      expect(await navigateAs(false, '/does-not-exist')).toBe('/login');
+    it('stays on the not-found page for an unknown path', async () => {
+      expect(await navigateAs(false, '/does-not-exist')).toBe('/does-not-exist');
     });
   });
 
   describe('authenticated visitor', () => {
-    for (const url of ['/', '/does-not-exist', ...AUTH_SCREENS]) {
+    for (const url of ['/', ...AUTH_SCREENS]) {
       it(`is sent to the dashboard from ${url}`, async () => {
         expect(await navigateAs(true, url)).toBe('/dashboard');
       });
     }
 
-    for (const url of EMAIL_LINKS) {
-      it(`still reaches the email link ${url} with its token intact`, async () => {
+    it('stays on the not-found page for an unknown path', async () => {
+      expect(await navigateAs(true, '/does-not-exist')).toBe('/does-not-exist');
+    });
+
+    for (const url of PUBLIC_SCREENS) {
+      it(`still reaches the public screen ${url} with its URL intact`, async () => {
         expect(await navigateAs(true, url)).toBe(url);
       });
     }

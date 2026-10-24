@@ -158,6 +158,30 @@ describe('OfferDetailComponent', () => {
     expect(definitionOf('Vigencia')).toBe('Disponible hasta 30/11/2026');
   });
 
+  it('shows max lives warning callout when maxLivesReached is true', () => {
+    fixture.componentRef.setInput('maxLivesReached', true);
+    fixture.detectChanges();
+
+    const callout = host.querySelector('generic-callout[tone="warning"]');
+    expect(callout).not.toBeNull();
+    expect(callout?.textContent).toContain('Ya tenés el máximo de vidas de este curso');
+  });
+
+  it('shows partial lives info callout when partialLives is set', () => {
+    fixture.componentRef.setInput('partialLives', 1);
+    fixture.detectChanges();
+
+    const callout1 = host.querySelector('generic-callout[tone="info"]');
+    expect(callout1).not.toBeNull();
+    expect(callout1?.textContent).toContain('Solo vas a recibir 1 vida');
+
+    fixture.componentRef.setInput('partialLives', 2);
+    fixture.detectChanges();
+
+    const callout2 = host.querySelector('generic-callout[tone="info"]');
+    expect(callout2?.textContent).toContain('Solo vas a recibir 2 vidas');
+  });
+
   it('does not leave a static title attribute on any element, which browsers show as a tooltip', () => {
     expect(host.querySelectorAll('[title]').length).toBe(0);
   });

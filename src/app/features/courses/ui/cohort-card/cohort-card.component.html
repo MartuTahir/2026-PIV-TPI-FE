@@ -39,6 +39,9 @@
     </header>
 
     <div class="tile-body summary-body">
+      @if (shortDescription()) {
+        <p class="course-description cohort-short-desc">{{ shortDescription() }}</p>
+      }
       <ng-content select="[dashboard-body]" />
     </div>
 
@@ -88,10 +91,6 @@
       </div>
 
       <div class="row-head-side">
-        @if (cohort().invitationCode) {
-          <app-invitation-code-chip [code]="cohort().invitationCode!" layout="inline" />
-        }
-
         <div class="row-action">
           @if (opensAdventure()) {
             <generic-button
@@ -104,16 +103,6 @@
               {{ 'courses.card.roadmap' | t }}
             </generic-button>
           }
-          <a
-            genericButton
-            variant="secondary"
-            size="sm"
-            [routerLink]="['/ranking', cohort().id]"
-            [attr.aria-label]="'courses.card.rankingAria' | t: { name: displayName() }"
-          >
-            <generic-icon name="trophy" [size]="16" />
-            {{ 'courses.card.ranking' | t }}
-          </a>
           @if (!opensAdventure()) {
             <generic-button
               variant="primary"
@@ -135,48 +124,9 @@
       </div>
     </div>
 
-    <span class="period-text" [attr.aria-label]="'courses.card.periodAria' | t">
-      <generic-icon name="clock" [size]="14" />
-      <span class="dates-text">{{ formattedStartDate() }} — {{ formattedEndDate() }}</span>
-      @if (durationLabel()) {
-        <span class="duration-hint">{{ durationLabel() }}</span>
-      }
-    </span>
-
     @if (shortDescription()) {
       <p class="course-description cohort-short-desc">{{ shortDescription() }}</p>
     }
-
-    <div class="row-meta">
-      <div class="row-team-group" [id]="'cohort-team-' + cohort().id">
-        @if (tutorsList().length > 0) {
-          <app-course-team-chips [members]="rowTeam()" [showLabel]="false" />
-          @if (extraTeamCount() > 0) {
-            <generic-button
-              variant="quiet"
-              size="sm"
-              [ariaExpanded]="teamExpanded()"
-              [ariaControls]="'cohort-team-' + cohort().id"
-              (click)="toggleTeam()"
-            >
-              {{
-                teamExpanded()
-                  ? ('courses.card.showLessTeam' | t)
-                  : ('courses.card.showMoreTeam' | t)
-              }}
-            </generic-button>
-          }
-        } @else {
-          <span class="prof-text">{{ professorsDisplay() }}</span>
-        }
-      </div>
-
-      @if (settings().tags && settings().tags.length > 0) {
-        <div class="row-tags-group">
-          <app-course-tags [tags]="settings().tags" />
-        </div>
-      }
-    </div>
   </article>
 } @else {
   <article
@@ -223,33 +173,9 @@
       @if (shortDescription()) {
         <p class="course-description cohort-short-desc">{{ shortDescription() }}</p>
       }
-
-      <p class="tile-period" [attr.aria-label]="'courses.card.periodAria' | t">
-        <generic-icon name="clock" [size]="16" />
-        <span class="dates-text">{{ formattedStartDate() }} — {{ formattedEndDate() }}</span>
-        @if (durationLabel()) {
-          <span class="duration-hint">{{ durationLabel() }}</span>
-        }
-      </p>
-
-      @if (tutorsList().length > 0) {
-        <app-course-team-avatars [members]="tutorsList()" />
-      } @else {
-        <p class="tile-team">
-          <generic-icon name="user" [size]="16" />
-          <span class="prof-text">{{ professorsDisplay() }}</span>
-        </p>
-      }
-
-      @if (settings().tags && settings().tags.length > 0) {
-        <app-course-tags [tags]="settings().tags" />
-      }
     </div>
 
     <footer class="tile-foot">
-      @if (cohort().invitationCode) {
-        <app-invitation-code-chip [code]="cohort().invitationCode!" layout="box" />
-      }
       <div class="actions">
         @if (opensAdventure()) {
           <generic-button
@@ -278,18 +204,6 @@
             </svg>
           </generic-button>
         }
-        <a
-          genericButton
-          block
-          class="action-ranking"
-          variant="secondary"
-          size="sm"
-          [routerLink]="['/ranking', cohort().id]"
-          [attr.aria-label]="'courses.card.rankingAria' | t: { name: displayName() }"
-        >
-          <generic-icon name="trophy" [size]="16" />
-          {{ 'courses.card.ranking' | t }}
-        </a>
         @if (!canMutate()) {
           <div class="actions-end">
             <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>

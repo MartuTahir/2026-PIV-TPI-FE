@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -22,6 +30,8 @@ import {
   goalClosingDate,
 } from '../../data-access/goal-manage-display';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
+
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 /** Art of the benefit a goal grants: the summary carries no item image, only its kind. */
 export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: Tone }> = {
@@ -48,7 +58,7 @@ export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: T
   ],
   template: `
     <article class="row tpi-card tpi-studs" [class]="toneClass()">
-      <div class="art"><generic-item-icon [kind]="art().kind" [size]="32" /></div>
+      <div class="art"><generic-item-icon [kind]="art().kind" [size]="56" /></div>
 
       <div class="main">
         <div class="meta">
@@ -143,7 +153,7 @@ export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: T
                 variant="ghost"
                 size="sm"
                 [attr.aria-label]="item.label"
-                [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
+                [routerLink]="link(courseId(), 'goals', goal().goalId)"
               >
                 {{ 'marketplace.goals.manage.actions.viewDetail' | t }}
               </a>
@@ -154,7 +164,7 @@ export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: T
                 variant="secondary"
                 size="sm"
                 [attr.aria-label]="item.label"
-                [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId, 'edit']"
+                [routerLink]="link(courseId(), 'goals', goal().goalId, 'edit')"
               >
                 <generic-icon name="edit" [size]="16" />
                 {{ 'marketplace.goals.manage.actions.edit' | t }}
@@ -205,6 +215,8 @@ export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: T
 export class GoalRowComponent {
   private readonly i18n = inject(I18nPort);
 
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
   readonly goal = input.required<GoalSummary>();
   readonly readOnly = input(false);
@@ -216,6 +228,18 @@ export class GoalRowComponent {
   readonly publish = output<number>();
   readonly cancelGoal = output<number>();
   readonly discard = output<number>();
+
+  /** Last action asked from this row: while the row is busy, its button shows the busy text. */
+  private readonly requested = signal<'publish' | 'discard' | 'cancel' | null>(null);
+  protected readonly running = computed(() => (this.busy() ? this.requested() : null));
+
+  /** @param action the button pressed @param goalId the goal of this row */
+  protected request(action: 'publish' | 'discard' | 'cancel', goalId: number): void {
+    this.requested.set(action);
+    if (action === 'publish') this.publish.emit(goalId);
+    else if (action === 'discard') this.discard.emit(goalId);
+    else this.cancelGoal.emit(goalId);
+  }
 
   protected readonly art = computed(() => GOAL_BENEFIT_ART[this.goal().benefitType]);
   protected readonly toneClass = computed(() => `tone-${this.art().tone}`);

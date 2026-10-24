@@ -1,0 +1,179 @@
+/*
+ * One column that can shrink: a bare `display: grid` makes an `auto` column, which grows to the
+ * min-content of its widest child. The five tabs do not wrap (about 600px), so on a phone they
+ * stretched the panel, the results and every card past the screen.
+ */
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.tabs {
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.active-tag-name {
+  color: var(--text-primary);
+}
+
+.active-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+}
+
+.view-toggle {
+  margin-inline-start: auto;
+}
+
+.results:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.cards,
+.list,
+.skeleton-grid {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cards: columns of at least 20rem and rows of one height, so every card matches its row. */
+.cards,
+.skeleton-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  grid-auto-rows: 1fr;
+}
+
+.list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cards > li,
+.list > li {
+  min-width: 0;
+}
+
+.state-action {
+  margin-top: var(--space-3);
+}
+
+/* Full width, like Ranking and Desafíos: the kit host uses container queries, and a centering
+   flex wrapper would leave it with zero width (FRONTEND.md §6.1). */
+.pagination {
+  display: block;
+  width: 100%;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.locked-banner {
+  min-width: 0;
+}
+
+.locked-message,
+.locked-date {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.locked-date {
+  margin-top: var(--space-1);
+}
+
+.search-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.search {
+  width: 100%;
+}
+
+.search-hint {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.active-filters-label {
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+.filter-chip-text {
+  color: var(--text-primary);
+}
+
+.chip-dismiss-btn {
+  padding: 0;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  color: var(--text-muted);
+  border-radius: var(--radius-pill);
+}
+
+.chip-dismiss-btn:hover {
+  color: var(--text-primary);
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}

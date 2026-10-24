@@ -6,6 +6,7 @@ import { BehaviorSubject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { MyAttemptsPage } from '../../data-access/my-attempts.models';
 import { MyAttemptsService } from '../../data-access/my-attempts.service';
@@ -54,7 +55,14 @@ describe('MyAttemptsPageComponent', () => {
     error,
     reload,
   };
-  const cohorts = { value: signal(undefined), hasValue: (): boolean => false };
+  interface CohortsPage {
+    content: { id: string; courseBaseName: string; settings?: null }[];
+  }
+  const cohortsValue = signal<CohortsPage | undefined>(undefined);
+  const cohorts = {
+    value: cohortsValue,
+    hasValue: (): boolean => cohortsValue() !== undefined,
+  };
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   const params = new BehaviorSubject(convertToParamMap({}));
@@ -66,6 +74,7 @@ describe('MyAttemptsPageComponent', () => {
     storage.setItem.mockClear();
     vi.stubGlobal('localStorage', storage);
     value.set(data);
+    cohortsValue.set(undefined);
     loading.set(false);
     error.set(undefined);
     reload.mockClear();
@@ -195,5 +204,101 @@ describe('MyAttemptsPageComponent', () => {
     expect(trigger).not.toBeNull();
     expect(trigger?.getAttribute('aria-label')).toBe('core.helpHint.trigger');
     expect(trigger?.closest('h1, h2, h3, h4, generic-title')).toBeNull();
+  });
+
+  describe('course of each attempt (UUID-006)', () => {
+    const text = (): string => root().textContent ?? '';
+    const course = (row = 0): unknown => fixture.componentInstance.rows()[row]?.['course'];
+
+    it('never shows the raw course id while the cohorts are unknown', () => {
+      expect(course()).toBe('myAttempts.unknownCourse');
+      expect(text()).not.toContain('course1');
+    });
+
+    it('never shows the raw course id in the cards either', () => {
+      fixture.componentInstance.setMode('cards');
+      fixture.detectChanges();
+      expect(text()).toContain('myAttempts.unknownCourse');
+      expect(text()).not.toContain('course1');
+    });
+
+    it('shows the course name when the student belongs to it', () => {
+      cohortsValue.set({ content: [{ id: 'course1', courseBaseName: 'Programación IV' }] });
+      fixture.detectChanges();
+      expect(course()).toBe('Programación IV');
+      expect(text()).toContain('Programación IV');
+      expect(text()).not.toContain('myAttempts.unknownCourse');
+    });
+
+    it('labels a course the student no longer belongs to instead of showing its id', () => {
+      cohortsValue.set({ content: [{ id: 'other-course', courseBaseName: 'Otra materia' }] });
+      fixture.detectChanges();
+      expect(course()).toBe('myAttempts.unknownCourse');
+      expect(text()).not.toContain('course1');
+      expect(text()).not.toContain('Otra materia');
+    });
+
+    it('labels each attempt on its own when only some courses are known', () => {
+      value.set({
+        ...data,
+        data: [
+          data.data[0],
+          {
+            ...data.data[0],
+            courseId: 'course2',
+            detail: { ...data.data[0].detail, attemptId: 'a2' },
+          },
+        ],
+      });
+      cohortsValue.set({ content: [{ id: 'course1', courseBaseName: 'Programación IV' }] });
+      fixture.detectChanges();
+      expect(course(0)).toBe('Programación IV');
+      expect(course(1)).toBe('myAttempts.unknownCourse');
+      expect(text()).not.toContain('course2');
+    });
+  });
+
+  describe('error handling states', () => {
+    it('shows auth error state with relogin button on 403 or access-denied ApiError', () => {
+      const apiErr = new ApiError(
+        {
+          status: 403,
+          type: 'https://example.com/access-denied',
+          title: '',
+          detail: '',
+          instance: '',
+          requestId: '',
+        },
+        'access-denied',
+      );
+      error.set(new Error('Http failure', { cause: apiErr }));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.isAuthError()).toBe(true);
+      expect(root().textContent).toContain('myAttempts.authErrorTitle');
+      expect(root().textContent).toContain('myAttempts.relogin');
+      expect(root().textContent).not.toContain('myAttempts.retry');
+    });
+
+    it('shows generic retry state on non-auth error (500)', () => {
+      const apiErr = new ApiError(
+        {
+          status: 500,
+          type: 'https://example.com/server-error',
+          title: '',
+          detail: '',
+          instance: '',
+          requestId: '',
+        },
+        null,
+      );
+      error.set(new Error('Http failure', { cause: apiErr }));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.isAuthError()).toBe(false);
+      expect(root().textContent).toContain('myAttempts.errorTitle');
+      expect(root().textContent).toContain('myAttempts.retry');
+      expect(root().textContent).not.toContain('myAttempts.authErrorTitle');
+    });
   });
 });

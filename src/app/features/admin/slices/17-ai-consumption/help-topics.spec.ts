@@ -33,11 +33,14 @@ describe('AI_CONSUMPTION_HELP_TOPICS', () => {
 
     // THEN
     expect(topicKeys).toEqual([
+      'balanceByProvider',
       'ceilingUsage',
-      'estimatedAmounts',
+      'courseUsage',
+      'domainUsage',
       'monthMetrics',
       'monthSummary',
       'providersBalance',
+      'systems',
     ]);
   });
 

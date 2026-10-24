@@ -245,8 +245,8 @@ describe('CohortGeneralPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Contenido del curso');
     expect(compiled.textContent).toContain('Nueva sección');
-    expect(compiled.querySelector('.content-header')).toBeTruthy();
-    expect(compiled.querySelector('.content-header-actions generic-button')).toBeTruthy();
+    expect(compiled.querySelector('app-course-tab-header')).toBeTruthy();
+    expect(compiled.querySelector('.tab-header-actions generic-button')).toBeTruthy();
   });
 
   describe('archived cohort write guards (US-06, CA6)', () => {
@@ -310,8 +310,8 @@ describe('CohortGeneralPageComponent', () => {
 
   it('explains the section visibility to the teaching staff next to the content heading', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
-      button.getAttribute('aria-label'),
+    const labels = [...compiled.querySelectorAll('.tab-header-title-row app-help-hint button')].map(
+      button => button.getAttribute('aria-label'),
     );
 
     expect(labels).toEqual(['Ayuda: Visibilidad de las secciones']);
@@ -328,7 +328,9 @@ describe('CohortGeneralPageComponent', () => {
     });
     fixture.detectChanges();
     const labels = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.title-row app-help-hint button'),
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.tab-header-title-row app-help-hint button',
+      ),
     ].map(button => button.getAttribute('aria-label'));
 
     expect(labels).toEqual(['Ayuda: Secciones bloqueadas']);
@@ -401,15 +403,8 @@ describe('CohortGeneralPageComponent', () => {
     expect(sectionsService.uncompleteSection).not.toHaveBeenCalled();
   });
 
-  it('shows the PDFs assigned to a section and requests an inline URL when opened', () => {
-    const replace = vi.fn();
-    const popup = {
-      opener: window,
-      document: { title: '' },
-      location: { replace },
-      close: vi.fn(),
-    } as unknown as Window;
-    vi.spyOn(window, 'open').mockReturnValue(popup);
+  it('shows the PDFs assigned to a section and opens them in the viewer page', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     const disclosure = (fixture.nativeElement as HTMLElement).querySelector<HTMLDetailsElement>(
       '.section-disclosure',
@@ -427,12 +422,12 @@ describe('CohortGeneralPageComponent', () => {
 
     // Whoever edits the course sees the PDF as a reading node, opened from its title.
     host
-      .querySelector<HTMLButtonElement>('app-roadmap-section-nodes .node-title-link button')
+      .querySelector<HTMLButtonElement>('app-roadmap-section-nodes button.node-title-link')
       ?.click();
 
-    expect(contentService.getDownloadUrl).toHaveBeenCalledWith('pdf-1', true);
-    expect(replace).toHaveBeenCalledWith('https://storage.test/signed-pdf');
-    expect(popup.opener).toBeNull();
+    const [commands, extras] = navigate.mock.calls[0];
+    expect(commands).toEqual(['/courses', 'cohort-200', 'files', 'pdf-1']);
+    expect(extras?.queryParams?.['sectionId']).toBe('11111111-1111-4111-8111-111111111111');
   });
 
   it('shows readable access restrictions to professors without entering settings', () => {
@@ -724,6 +719,39 @@ describe('CohortGeneralPageComponent', () => {
     ]);
   });
 
+  it('sends the whole section tree when a section with subsections is dropped (M-08)', () => {
+    const section1 = sectionsService.section;
+    const section2: SectionResponse = {
+      ...sectionsService.section,
+      id: 'section-2',
+      title: 'Unidad 2',
+      orderIndex: 1,
+    };
+    const subsection: SectionResponse = {
+      ...sectionsService.section,
+      id: 'section-1-1',
+      title: 'Subunidad 1.1',
+      parentSectionId: section1.id,
+      orderIndex: 1,
+    };
+    sectionsService.sectionItems.set([section1, section2, subsection]);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component.onSectionDrop({
+      previousIndex: 0,
+      currentIndex: 1,
+    } as unknown as Parameters<typeof component.onSectionDrop>[0]);
+
+    // The backend rejects the order when one section of the cohort is missing: the subsection
+    // travels with its unit, right below it.
+    expect(sectionsService.reorderSections).toHaveBeenCalledWith('cohort-200', [
+      'section-2',
+      section1.id,
+      subsection.id,
+    ]);
+  });
+
   describe('roadmap synchronization on section mutations', () => {
     it('syncs sections quietly with roadmapStore after creating a section', () => {
       const roadmapStore = TestBed.inject(RoadmapStore);
@@ -786,83 +814,10 @@ describe('CohortGeneralPageComponent', () => {
     });
   });
 
-  it('renders the assistant wizard as a floating action button for writers', () => {
+  it('does not render the floating assistant: the wizard opens from add content', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const fab = compiled.querySelector('.assistant-fab');
-    expect(fab).toBeTruthy();
-    expect(compiled.querySelector('.assistant-fab-container')).toBeTruthy();
-  });
-
-  it('renders course links including general links from cohort settings and join URLs', () => {
-    facade.setMembership({
-      courseCohortId: mockCohort.id,
-      role: 'STUDENT',
-      canRead: true,
-      canWrite: false,
-    });
-    facade.setCohort({
-      ...mockCohort,
-      settings: {
-        generalLinks: [
-          {
-            id: 'link-1',
-            name: 'Drive de la cátedra',
-            description: 'Apuntes y presentaciones',
-            url: 'https://drive.google.com/test',
-          },
-        ],
-      },
-    });
-    const externalGroupsService = TestBed.inject(
-      ExternalGroupsService,
-    ) as unknown as ExternalGroupsServiceStub;
-    const viewSignal = signal({
-      telegram_ready: true,
-      telegram_join_url: 'https://t.me/joinchat/test',
-      discord_ready: true,
-      discord_join_url: 'https://discord.gg/test',
-    });
-    vi.spyOn(externalGroupsService, 'watch').mockReturnValue({
-      isLoading: signal(false),
-      error: signal(null),
-      value: viewSignal,
-      status: signal('resolved'),
-      reload: vi.fn(),
-    } as unknown as HttpResourceRef<ExternalGroupView | undefined>);
-
-    fixture.destroy();
-    fixture = TestBed.createComponent(CohortGeneralPageComponent);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.course-links-card')).toBeTruthy();
-    expect(compiled.textContent).toContain('Drive de la cátedra');
-    expect(compiled.textContent).toContain('Apuntes y presentaciones');
-    expect(compiled.textContent).toContain('Grupo oficial de Telegram');
-    expect(compiled.textContent).toContain('Servidor oficial de Discord');
-  });
-
-  it('still shows the sections when the external groups of Notifications cannot be loaded', () => {
-    const externalGroupsService = TestBed.inject(
-      ExternalGroupsService,
-    ) as unknown as ExternalGroupsServiceStub;
-    vi.spyOn(externalGroupsService, 'watch').mockReturnValue({
-      isLoading: signal(false),
-      error: signal(new Error('502 Bad Gateway')),
-      value: () => {
-        throw new Error('Resource is currently in an error state');
-      },
-      status: signal('error'),
-      reload: vi.fn(),
-    } as unknown as HttpResourceRef<ExternalGroupView | undefined>);
-
-    fixture.destroy();
-    fixture = TestBed.createComponent(CohortGeneralPageComponent);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Unidad 1');
-    expect(compiled.textContent).not.toContain('Grupo oficial de Telegram');
+    expect(compiled.querySelector('.assistant-fab')).toBeNull();
+    expect(compiled.querySelector('.assistant-fab-container')).toBeNull();
   });
 
   it('does not display professor assignment actions on the general page', () => {
@@ -945,12 +900,6 @@ describe('CohortGeneralPageComponent empty sections', () => {
     expect(compiled.querySelector('app-section-form-modal')).toBeTruthy();
 
     // The roadmap of the cohort is edited from here: its map, its badges and the sync of its units.
-    const component = emptyFixture.componentInstance;
-    expect(component.workspaceItems().map(item => item.label)).toEqual([
-      'Ver mapa del roadmap',
-      'Insignias del curso',
-    ]);
-    expect(compiled.textContent).toContain('Más acciones');
     expect(compiled.querySelector('app-roadmap-course-status')).toBeTruthy();
   });
 });

@@ -14,6 +14,8 @@ import { LANGUAGE_REGISTRY } from './language-registry';
 export enum ProgrammingLanguage {
   Java = 'JAVA',
   JavaScript = 'JAVASCRIPT',
+  /** Language of the SQL query challenges, and of nothing else. */
+  Sql = 'SQL',
 }
 
 /**
@@ -37,6 +39,7 @@ export enum ChallengeType {
   ArchitectureAndMicroservicesModeling = 'ARCHITECTURE_AND_MICROSERVICES_MODELING',
   CodeCompletion = 'CODE_COMPLETION',
   BugHunting = 'BUG_HUNTING',
+  BugFixing = 'BUG_FIXING',
   VirtualPeerCodeReview = 'VIRTUAL_PEER_CODE_REVIEW',
   SokobanCodeGates = 'SOKOBAN_CODE_GATES',
   SqlQuery = 'SQL_QUERY',
@@ -257,7 +260,57 @@ export interface SubmitResult {
  */
 export const SUPPORTED_PRACTICAL_MODALITIES: readonly ChallengeType[] = [
   ChallengeType.AlgorithmsWithAutomaticTests,
+  ChallengeType.BugFixing,
 ];
+
+/**
+ * Workspace modalities a professor can create from the challenge form: both are authored as a
+ * project with hidden tests. A bug-fixing challenge ships the code with the bug, and the
+ * backend runs its tests against that code to know which ones the student has to make pass.
+ */
+export const CREATABLE_WORKSPACE_TYPES = SUPPORTED_PRACTICAL_MODALITIES;
+
+/**
+ * Every type the challenge form can create: the workspace ones plus the SQL query, which is
+ * solved in the browser and authored with an answer key instead of a project.
+ */
+export const CREATABLE_PRACTICAL_TYPES: readonly ChallengeType[] = [
+  ...CREATABLE_WORKSPACE_TYPES,
+  ChallengeType.SqlQuery,
+];
+
+/**
+ * Types the chosen language can create. SQL belongs to the SQL query alone (and the SQL query to
+ * SQL alone); bug fixing is validated for Java tests only; the other languages author algorithms.
+ * @param language language code chosen in the form
+ * @returns the types the form offers for it
+ */
+export const creatableTypesFor = (language: string): readonly ChallengeType[] => {
+  if (language === String(ProgrammingLanguage.Sql)) return [ChallengeType.SqlQuery];
+  return CREATABLE_WORKSPACE_TYPES.filter(
+    type => language === String(ProgrammingLanguage.Java) || type !== ChallengeType.BugFixing,
+  );
+};
+
+/**
+ * Language a type is written in when it admits a single one.
+ * @param type challenge type
+ * @returns `SQL` for the SQL query, undefined for the types that follow the chosen language
+ */
+export const fixedLanguageOf = (
+  type: string | null | undefined,
+): ProgrammingLanguage | undefined =>
+  type === ChallengeType.SqlQuery ? ProgrammingLanguage.Sql : undefined;
+
+/**
+ * Indicates whether a type is one the challenge form can create.
+ * @param value challenge type chosen in the form
+ * @returns whether the type is a creatable workspace type
+ */
+export const isCreatableWorkspaceType = (
+  value: string | null | undefined,
+): value is ChallengeType =>
+  typeof value === 'string' && (CREATABLE_PRACTICAL_TYPES as readonly string[]).includes(value);
 
 /**
  * Indicates whether a challenge type is one the attempt workspace can host.

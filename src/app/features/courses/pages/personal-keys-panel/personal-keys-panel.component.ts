@@ -37,6 +37,7 @@ import {
 import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data-access/llm-providers.service';
 import {
   choicesOf,
+  LlmFunction,
   ModelChoice,
   PersonalKeyActivation,
   PersonalKeyUse,
@@ -45,6 +46,15 @@ import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-
 
 /** The two things a personal key can be turned on for in a course (decision of 2026-10-21). */
 const USES: readonly PersonalKeyUse[] = ['generator', 'tutor'];
+
+/** The course function each personal-key use runs, to look up the models recommended for it. */
+const FUNCTION_OF_USE: Readonly<Record<PersonalKeyUse, LlmFunction>> = {
+  generator: 'GENERATOR',
+  tutor: 'TUTOR',
+};
+
+/** Provider key of the embeddings that run inside llm-service. */
+const LOCAL_EMBEDDINGS = 'onnx-local';
 
 /** How a use stands for the teacher looking at it. */
 export interface PersonalKeyRow {
@@ -102,10 +112,14 @@ export class PersonalKeysPanelComponent {
   readonly busy = signal<Partial<Record<PersonalKeyUse, boolean>>>({});
   private readonly asked = new Set<string>();
 
+  /** My keys that can answer chat: the local ONNX one only runs embeddings. */
+  private readonly chatCards = computed(() =>
+    this.cards.value().filter(card => card.providerKey !== LOCAL_EMBEDDINGS),
+  );
   /** Chat models of my keys, registered or only offered by the provider. */
   readonly choices = computed<ModelChoice[]>(() =>
-    choicesOf(this.cards.value(), this.discovered(), 'course').filter(
-      choice => choice.kind !== 'embedding',
+    choicesOf(this.chatCards(), this.discovered(), 'course').filter(
+      choice => choice.kind !== 'embedding' && choice.kind !== 'moderation',
     ),
   );
   readonly options = computed<GenericSelectOption[]>(() =>
@@ -114,13 +128,41 @@ export class PersonalKeysPanelComponent {
       label: `${choice.providerName} · ${choice.modelId}`,
     })),
   );
-  readonly hasKeys = computed(() => this.cards.value().length > 0);
+  /** Same models for both uses, the ones recommended for that use first and badged. */
+  readonly optionsByUse = computed<Record<PersonalKeyUse, GenericSelectOption[]>>(() => {
+    const recommended = this.i18n.t('admin.llm.functions.recommended');
+    const optionsFor = (use: PersonalKeyUse): GenericSelectOption[] => {
+      const fits = (choice: ModelChoice): boolean =>
+        choice.recommendedFor.includes(FUNCTION_OF_USE[use]);
+      const picked = this.pickedOf(use);
+      return [...this.choices()]
+        .sort((a, b) => Number(fits(b)) - Number(fits(a)))
+        .map(choice => ({
+          value: choice.ref,
+          label: `${choice.providerName} · ${choice.modelId}`,
+          // A text badge with its own accessible name, not only a color or the star.
+          // The picked row already carries the listbox check: its badge would sit out of line.
+          ...(fits(choice) && choice.ref !== picked
+            ? {
+                badge: {
+                  label: `☆ ${recommended}`,
+                  tone: 'primary' as const,
+                  ariaLabel: recommended,
+                },
+              }
+            : {}),
+        }));
+    };
+    return { generator: optionsFor('generator'), tutor: optionsFor('tutor') };
+  });
+  readonly hasKeys = computed(() => !this.cards.error() && this.cards.value().length > 0);
   readonly loading = computed(
     () =>
       (this.activations.isLoading() && this.activations.value().length === 0) ||
       (this.cards.isLoading() && this.cards.value().length === 0),
   );
   readonly failed = computed(() => !!this.activations.error());
+  readonly keysFailed = computed(() => !!this.cards.error());
 
   readonly rows = computed<PersonalKeyRow[]>(() =>
     USES.map(use => this.rowOf(use, this.activations.value())),
@@ -129,7 +171,7 @@ export class PersonalKeysPanelComponent {
   constructor() {
     effect(() => {
       // A disabled key cannot be tested (404): it only offers what it already registered.
-      for (const card of this.cards.value().filter(item => item.state === 'ACTIVE')) {
+      for (const card of this.chatCards().filter(item => item.state === 'ACTIVE')) {
         untracked(() => this.discover(card.id));
       }
     });
@@ -226,6 +268,11 @@ export class PersonalKeysPanelComponent {
     this.activations.reload();
   }
 
+  /** Retry after the personal keys failed to load. */
+  retryKeys(): void {
+    this.cards.reload();
+  }
+
   private rowOf(
     use: PersonalKeyUse,
     activations: readonly PersonalKeyActivation[],
@@ -298,12 +345,11 @@ export class PersonalKeysPanelComponent {
     const problem = toProviderProblem(failure);
     this.toast.error(
       this.i18n.t('admin.llm.common.failedTitle'),
-      problem.detail ??
-        this.i18n.t(
-          problem.status === 0 || problem.status >= 500
-            ? 'admin.llm.common.unavailable'
-            : 'admin.llm.common.unexpected',
-        ),
+      this.i18n.t(
+        problem.status === 0 || problem.status >= 500
+          ? 'admin.llm.common.unavailable'
+          : 'admin.llm.common.unexpected',
+      ),
     );
     this.cards.reload();
   }

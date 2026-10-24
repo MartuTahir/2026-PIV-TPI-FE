@@ -1,24 +1,42 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
+import { AuthService } from '../../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
+import { authInterceptor } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { ToastService } from '../../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { FunctionModelsService } from './function-models.service';
 
 describe('FunctionModelsService', () => {
   let service: FunctionModelsService;
   let http: HttpTestingController;
+  let toast: { error: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
+    toast = { error: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
         HttpGenericService,
         FunctionModelsService,
+        provideFakeI18n(),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        {
+          provide: Router,
+          useValue: { url: '/courses/c1/settings', navigate: vi.fn(), navigateByUrl: vi.fn() },
+        },
+        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        { provide: ToastService, useValue: toast },
       ],
     });
     service = TestBed.inject(FunctionModelsService);
@@ -66,35 +84,14 @@ describe('FunctionModelsService', () => {
     const generator = TestBed.runInInjectionContext(() =>
       service.singleResource('GENERATOR', () => true),
     );
-    const moderation = TestBed.runInInjectionContext(() =>
-      service.chatModerationResource(() => true),
-    );
     TestBed.tick();
 
     const assignment = http.expectOne('/api/llm/model-assignments/generator');
     expect(assignment.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     assignment.flush({ model_deployment_id: 'd5' });
-    const providers = http.expectOne('/api/llm/admin/moderation/providers');
-    expect(providers.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    providers.flush({
-      routing_mode: 'PRIORITY',
-      providers: [
-        {
-          provider: 'llama-guard',
-          model: 'openai/gpt-oss-safeguard-20b',
-          position: 1,
-          deciding: true,
-          registered: true,
-          breaker: 'CLOSED',
-          timeout_ms: 1800,
-        },
-      ],
-    });
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(generator.value()?.modelDeploymentId).toBe('d5');
-    expect(moderation.value()?.routingMode).toBe('PRIORITY');
-    expect(moderation.value()?.providers[0].timeoutMs).toBe(1800);
   });
 
   it('savingTheGenerator_putsItsSingleModel', () => {
@@ -102,6 +99,7 @@ describe('FunctionModelsService', () => {
 
     const put = http.expectOne('/api/llm/model-assignments/generator');
     expect(put.request.method).toBe('PUT');
+    expect(put.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(put.request.headers.get('Idempotency-Key')).toBe('k1');
     expect(put.request.body).toEqual({ model_deployment_id: 'd5' });
     put.flush({ model_deployment_id: 'd5' });
@@ -119,6 +117,7 @@ describe('FunctionModelsService', () => {
     service.saveTutor('d1', ['d3'], 'k-1').subscribe();
     const tutor = http.expectOne('/api/llm/model-assignments/tutor/candidates');
     expect(tutor.request.method).toBe('PUT');
+    expect(tutor.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(tutor.request.headers.get('Idempotency-Key')).toBe('k-1');
     expect(tutor.request.body).toEqual({
       principal_model_deployment_id: 'd1',
@@ -126,8 +125,26 @@ describe('FunctionModelsService', () => {
     });
     tutor.flush({});
 
+    service.saveChatModeration('d7', 'd8', 'k-3').subscribe();
+    const moderation = http.expectOne('/api/llm/model-assignments/social_moderation/candidates');
+    expect(moderation.request.method).toBe('PUT');
+    expect(moderation.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(moderation.request.headers.get('Idempotency-Key')).toBe('k-3');
+    expect(moderation.request.body).toEqual({
+      principal_model_deployment_id: 'd7',
+      backups: [{ model_deployment_id: 'd8', priority: 1 }],
+    });
+    moderation.flush({});
+
+    service.saveChatModeration('d7', null, 'k-4').subscribe();
+    const alone = http.expectOne('/api/llm/model-assignments/social_moderation/candidates');
+    expect(alone.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(alone.request.body).toEqual({ principal_model_deployment_id: 'd7', backups: [] });
+    alone.flush({});
+
     service.saveSingle('EMBEDDING', 'd4', 'k-2').subscribe();
     const single = http.expectOne('/api/llm/model-assignments/embedding');
+    expect(single.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(single.request.body).toEqual({ model_deployment_id: 'd4' });
     expect(single.request.headers.get('Idempotency-Key')).toBe('k-2');
     single.flush({});
@@ -135,12 +152,14 @@ describe('FunctionModelsService', () => {
 
   it('evaluatorCandidate_isProposedAndDropped', () => {
     service.proposeEvaluator('d9').subscribe();
-    expect(
-      http.expectOne('/api/llm/admin/evaluator-models/d9/select-for-calibration').request.method,
-    ).toBe('POST');
+    const proposed = http.expectOne('/api/llm/admin/evaluator-models/d9/select-for-calibration');
+    expect(proposed.request.method).toBe('POST');
+    expect(proposed.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
     service.dropEvaluatorCandidate('d9').subscribe();
-    expect(http.expectOne('/api/llm/admin/evaluator-models/d9').request.method).toBe('DELETE');
+    const dropped = http.expectOne('/api/llm/admin/evaluator-models/d9');
+    expect(dropped.request.method).toBe('DELETE');
+    expect(dropped.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('courseCalls_useTheCoursePath', async () => {
@@ -151,7 +170,9 @@ describe('FunctionModelsService', () => {
       service.courseDeploymentsResource(() => 'c 1'),
     );
     TestBed.tick();
-    http.expectOne('/api/llm/courses/c%201/model-assignments').flush({
+    const assignmentRequest = http.expectOne('/api/llm/courses/c%201/model-assignments');
+    expect(assignmentRequest.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    assignmentRequest.flush({
       items: [
         {
           function: 'EVALUATOR',
@@ -170,16 +191,35 @@ describe('FunctionModelsService', () => {
     service.saveForCourse('c 1', 'TUTOR', 'd1', ['d3']).subscribe();
     const put = http.expectOne('/api/llm/courses/c%201/model-assignments/tutor');
     expect(put.request.method).toBe('PUT');
+    expect(put.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(put.request.body).toEqual({
       principal_model_deployment_id: 'd1',
       backups: [{ model_deployment_id: 'd3', priority: 1 }],
     });
     put.flush({});
 
+    service.saveForCourse('c 1', 'TUTOR', 'd1', []).subscribe();
+    const putEmpty = http.expectOne('/api/llm/courses/c%201/model-assignments/tutor');
+    expect(putEmpty.request.body).toEqual({ principal_model_deployment_id: 'd1', backups: [] });
+    putEmpty.flush({});
+
+    service.saveForCourse('c 1', 'AUTHORING', 'd2', []).subscribe();
+    const putAuthoring = http.expectOne('/api/llm/courses/c%201/model-assignments/authoring');
+    expect(putAuthoring.request.method).toBe('PUT');
+    expect(putAuthoring.request.body).toEqual({
+      principal_model_deployment_id: 'd2',
+    });
+    putAuthoring.flush({});
+
+    service.saveForCourse('c 1', 'MODERATOR', 'd2', []).subscribe();
+    const putModerator = http.expectOne('/api/llm/courses/c%201/model-assignments/moderator');
+    expect(putModerator.request.body).toEqual({ principal_model_deployment_id: 'd2' });
+    putModerator.flush({});
+
     service.resetForCourse('c 1', 'MODERATOR').subscribe();
-    expect(
-      http.expectOne('/api/llm/courses/c%201/model-assignments/moderator').request.method,
-    ).toBe('DELETE');
+    const reset = http.expectOne('/api/llm/courses/c%201/model-assignments/moderator');
+    expect(reset.request.method).toBe('DELETE');
+    expect(reset.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('personalKeys_readActivateAndDeactivateOnTheCoursePath', async () => {
@@ -204,12 +244,82 @@ describe('FunctionModelsService', () => {
     service.activatePersonalKey('c 1', 'generator', 'd9').subscribe();
     const put = http.expectOne('/api/llm/courses/c%201/personal-keys/generator');
     expect(put.request.method).toBe('PUT');
+    expect(put.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(put.request.body).toEqual({ model_deployment_id: 'd9' });
     put.flush({});
 
     service.deactivatePersonalKey('c 1', 'tutor').subscribe();
-    expect(http.expectOne('/api/llm/courses/c%201/personal-keys/tutor').request.method).toBe(
-      'DELETE',
+    const deleted = http.expectOne('/api/llm/courses/c%201/personal-keys/tutor');
+    expect(deleted.request.method).toBe('DELETE');
+    expect(deleted.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    deleted.flush(null);
+  });
+
+  it('personalKeyMutations_doNotToastUnknownProblemDetails', () => {
+    const secret = 'SECRET: worker stack trace and SQL detail';
+    let activationFailure: unknown;
+    service.activatePersonalKey('c1', 'generator', 'd1').subscribe({
+      error: (failure: unknown) => (activationFailure = failure),
+    });
+    const activation = http.expectOne('/api/llm/courses/c1/personal-keys/generator');
+    activation.flush(
+      { type: 'about:blank', title: 'Unprocessable Entity', status: 422, detail: secret },
+      { status: 422, statusText: 'Unprocessable Entity' },
     );
+
+    let deactivationFailure: unknown;
+    service.deactivatePersonalKey('c1', 'tutor').subscribe({
+      error: (failure: unknown) => (deactivationFailure = failure),
+    });
+    const deactivation = http.expectOne('/api/llm/courses/c1/personal-keys/tutor');
+    deactivation.flush(
+      { type: 'about:blank', title: 'Internal Server Error', status: 500, detail: secret },
+      { status: 500, statusText: 'Internal Server Error' },
+    );
+
+    expect(activation.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(deactivation.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(activationFailure).toBeInstanceOf(ApiError);
+    expect(deactivationFailure).toBeInstanceOf(ApiError);
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(JSON.stringify(toast.error.mock.calls)).not.toContain(secret);
+  });
+
+  it('readsTheChatModerationChainQuietly_andNotWhenItIsNotAsked', async () => {
+    const chain = TestBed.runInInjectionContext(() =>
+      service.chatModerationChainResource(() => true),
+    );
+    const off = TestBed.runInInjectionContext(() =>
+      service.chatModerationChainResource(() => false),
+    );
+    TestBed.tick();
+
+    const request = http.expectOne('/api/llm/model-assignments/social_moderation/candidates');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ principal_model_deployment_id: 'd7', backups: [] });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(chain.value()).toEqual({ principalModelDeploymentId: 'd7', backups: [] });
+    expect(off.value()).toBeUndefined();
+  });
+
+  it('courseAgent_startsOffAndIsSwitchedOnTheCoursePath', async () => {
+    const setting = TestBed.runInInjectionContext(() => service.courseAgentResource(() => 'c 1'));
+    expect(setting.value()).toEqual({ enabled: false });
+    TestBed.tick();
+    const get = http.expectOne('/api/llm/courses/c%201/agent');
+    expect(get.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    get.flush({ enabled: true, updated_at: '2026-10-22T12:00:00Z', updated_by: 'u1' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(setting.value()).toEqual({
+      enabled: true,
+      updatedAt: '2026-10-22T12:00:00Z',
+      updatedBy: 'u1',
+    });
+
+    service.setCourseAgent('c 1', false).subscribe();
+    const put = http.expectOne('/api/llm/courses/c%201/agent');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ enabled: false });
+    put.flush({ enabled: false });
   });
 });

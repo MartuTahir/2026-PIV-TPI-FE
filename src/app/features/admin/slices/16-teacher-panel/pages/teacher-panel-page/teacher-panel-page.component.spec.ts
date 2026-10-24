@@ -153,6 +153,9 @@ describe('TeacherPanelPageComponent', () => {
             'admin.teacherPanel.page',
             'admin.teacherPanel.summary',
             'admin.teacherPanel.courseForm',
+            'admin.teacherPanel.lives',
+            'admin.teacherPanel.help',
+            'core.helpHint',
             'common',
           ),
         ),
@@ -379,6 +382,57 @@ describe('TeacherPanelPageComponent', () => {
     fixture.detectChanges();
   }
 
+  describe('help', () => {
+    const helpButtons = (): HTMLButtonElement[] =>
+      Array.from(
+        element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+      );
+
+    it('should explain the page with one help beside its heading, never inside it', async () => {
+      await settle();
+
+      const buttons = helpButtons();
+
+      expect(buttons.length).toBe(1);
+      expect(buttons[0].getAttribute('aria-label')).toBe('Ayuda: Panel docente');
+      expect(buttons[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+    });
+
+    it('should keep the help while a course is open', async () => {
+      openCourse();
+      await answer(panel());
+
+      expect(helpButtons().length).toBe(1);
+    });
+
+    it('should open the help and read its three steps, the last one closing it', async () => {
+      await settle();
+      helpButtons()[0].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const steps: string[] = [];
+      for (let index = 0; index < 3; index++) {
+        steps.push(document.querySelector('[role="dialog"] .step')?.textContent?.trim() ?? '');
+        const navigation = document.querySelectorAll<HTMLButtonElement>(
+          '[role="dialog"] .nav button',
+        );
+        navigation[navigation.length - 1]?.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+
+      expect(steps).toEqual([
+        'El panel lista a los alumnos del curso con su nivel de riesgo académico, para saber a quién acompañar primero.',
+        'El riesgo sube por días sin actividad (desde 5, medio; más de 10, alto) y desafíos fallidos (desde 40 %, medio; más de 60 %, alto).',
+        'Evolución compara el riesgo actual con el de la medición anterior; si no hay una anterior, dice "Primera medición".',
+      ]);
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+    });
+  });
+
   it('should ask for a course and request nothing when the route has none', async () => {
     await settle();
 
@@ -407,7 +461,7 @@ describe('TeacherPanelPageComponent', () => {
     expect(text).not.toContain('Más de 10 días sin actividad');
   });
 
-  it('should show the id of a student users-service does not know, and still name the others', async () => {
+  it('should never show the id of a student users-service does not know, and still name the others', async () => {
     openCourse();
 
     await answer(panel(), [account('green-01', 'Gabriela', 'Verde')]);
@@ -418,16 +472,18 @@ describe('TeacherPanelPageComponent', () => {
       'Alumno sin datos de cuenta',
       'Gabriela Verde',
     ]);
-    expect(text).toContain('red-0001');
+    expect(text).not.toContain('red-0001');
+    expect(text).not.toContain('yellow01');
     expect(text).not.toContain('No se pudo leer el directorio de usuarios');
   });
 
-  it('should keep working with ids and say so when no account can be read', async () => {
+  it('should keep working without names and say so when no account can be read', async () => {
     openCourse();
 
     await answer(panel(), 403);
 
     expect(element().textContent).toContain('No se pudo leer el directorio de usuarios');
+    expect(element().textContent).not.toContain('red-0001');
     expect(listedNames()).toEqual([
       'Alumno sin datos de cuenta',
       'Alumno sin datos de cuenta',
@@ -521,9 +577,10 @@ describe('TeacherPanelPageComponent', () => {
       privateAccount as unknown as AdminUser,
     ]);
 
-    // THEN: the id stands where the email would go
+    // THEN: the name stands alone, never followed by the id
     const row = element().querySelector('generic-table tbody tr')?.textContent ?? '';
-    expect(row).toContain('Rosa Rojo · red-0001');
+    expect(row).toContain('Rosa Rojo');
+    expect(row).not.toContain('red-0001');
     expect(row).toContain('—');
   });
 
@@ -625,6 +682,23 @@ describe('TeacherPanelPageComponent', () => {
 
     expect(listedNames()).toEqual(['Yago Amarillo']);
     expect(filterMenus()[0]).toContain('Riesgo medio');
+  });
+
+  it('should open filtered by the risk level the link asks for', async () => {
+    fixture.componentRef.setInput('risk', 'YELLOW');
+    openCourse();
+    await answer(panel());
+
+    expect(listedNames()).toEqual(['Yago Amarillo']);
+    expect(filterMenus()[0]).toContain('Riesgo medio');
+  });
+
+  it('should open with every student when the link asks for an unknown level', async () => {
+    fixture.componentRef.setInput('risk', 'PURPLE');
+    openCourse();
+    await answer(panel());
+
+    expect(listedNames().length).toBe(3);
   });
 
   it('should say no student matches when the filters leave nobody', async () => {
@@ -2694,13 +2768,7 @@ describe('TeacherPanelPageComponent', () => {
       levelXp: 500,
       lives: 5,
       maxLives: 5,
-      livesHearts: [
-        { filled: true },
-        { filled: true },
-        { filled: true },
-        { filled: true },
-        { filled: true },
-      ],
+      livesSource: 'COHORT',
       coins: 125,
       actions: [],
       ...overrides,
@@ -2919,6 +2987,113 @@ describe('TeacherPanelPageComponent', () => {
       expect(heartIcons.length).toBe(15);
     });
 
+    describe('lives as hearts (HU24)', () => {
+      /** Heart icons drawn in the table, as "heart" / "heart-empty". */
+      const tableHearts = (): string[] =>
+        fixture.debugElement
+          .queryAll(By.css('generic-table app-teacher-panel-lives-hearts generic-icon'))
+          .map(icon => (icon.componentInstance as GenericIcon).name());
+
+      const livesTexts = (): string[] =>
+        Array.from(
+          element().querySelectorAll('generic-table app-teacher-panel-lives-hearts .tpi-sr-only'),
+        ).map(node => node.textContent?.trim() ?? '');
+
+      it('hearts_whenCohortMaxIs5AndStudentHas3_drawsThreeFullAndTwoEmpty', async () => {
+        // GIVEN: the cohort has PAR-12 with 5 maximum lives and the student has 3
+        openCourse();
+        await answer(
+          panel({
+            students: [student({ studentId: 'green-01', currentLives: 3 })],
+            livesConfig: { initialLives: 3, maxLives: 5, source: 'COHORT' },
+          }),
+        );
+
+        // THEN
+        expect(tableHearts()).toEqual(['heart', 'heart', 'heart', 'heart-empty', 'heart-empty']);
+        expect(livesTexts()).toEqual(['3 de 5 vidas']);
+        expect(element().querySelector('.lives-note')).toBeNull();
+      });
+
+      it('hearts_whenStudentKeptMoreLivesThanTheMax_drawsTheMaxFullAndCountsTheRest', async () => {
+        // GIVEN: PAR-12 was lowered to 3 and the student kept their 5 lives
+        openCourse();
+        await answer(
+          panel({
+            students: [student({ studentId: 'green-01', currentLives: 5 })],
+            livesConfig: { initialLives: 3, maxLives: 3, source: 'COHORT' },
+          }),
+        );
+
+        // THEN
+        expect(tableHearts()).toEqual(['heart', 'heart', 'heart']);
+        expect(element().querySelector('generic-table .extra')?.textContent?.trim()).toBe('+2');
+        expect(livesTexts()).toEqual(['5 vidas, 2 más que el máximo de 3']);
+      });
+
+      it('hearts_withoutABalanceFromT08_drawsNone', async () => {
+        // GIVEN: the cohort config arrived, but T08 has no balance for the student
+        openCourse();
+        await answer(
+          panel({
+            students: [student({ studentId: 'green-01', currentLives: null, livesExhausted: 2 })],
+            livesConfig: { initialLives: 3, maxLives: 5, source: 'GLOBAL' },
+          }),
+        );
+
+        // THEN: no hearts are made up, and no note explains a maximum nobody sees
+        expect(tableHearts()).toEqual([]);
+        expect(element().querySelector('.lives-note')).toBeNull();
+      });
+
+      it('hearts_fromABackendWithoutTheLivesConfig_drawsNone', async () => {
+        // GIVEN: an older backend, without lives_config (current_lives alone says nothing)
+        openCourse();
+        await answer(panel({ students: [student({ studentId: 'green-01', currentLives: 3 })] }));
+
+        // THEN
+        expect(tableHearts()).toEqual([]);
+      });
+
+      it('livesNote_whenTheCourseUsesTheGlobalSetting_saysSoOnce', async () => {
+        // GIVEN
+        openCourse();
+        await answer(
+          panel({
+            students: [
+              student({ studentId: 'green-01', currentLives: 3 }),
+              student({ studentId: 'red-0001', riskLevel: 'RED', currentLives: 0 }),
+            ],
+            livesConfig: { initialLives: 3, maxLives: 3, source: 'GLOBAL' },
+          }),
+        );
+
+        // THEN
+        const notes = element().querySelectorAll('.lives-note');
+        expect(notes.length).toBe(1);
+        expect(notes[0].textContent?.trim()).toBe(
+          'Las vidas siguen la configuración general de la plataforma: este curso no tiene una propia.',
+        );
+        expect(livesTexts()).toContain('0 de 3 vidas');
+      });
+
+      it('livesNote_whenOnlyTheFactoryDefaultApplies_saysSo', async () => {
+        // GIVEN
+        openCourse();
+        await answer(
+          panel({
+            students: [student({ studentId: 'green-01', currentLives: 3 })],
+            livesConfig: { initialLives: 3, maxLives: 3, source: 'FACTORY_DEFAULT' },
+          }),
+        );
+
+        // THEN
+        expect(element().querySelector('.lives-note')?.textContent).toContain(
+          'valor predeterminado del sistema',
+        );
+      });
+    });
+
     it('onInlineSendNotice_whenRequestFails_preservesSameIdempotencyKeyOnRetry', async () => {
       // GIVEN
       openCourse();
@@ -2936,7 +3111,10 @@ describe('TeacherPanelPageComponent', () => {
       req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
 
       // THEN
-      expect(toastErrorSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.failed');
+      // The notice says why it failed and what to do (ERR-099); this spec translates keys to keys.
+      expect(toastErrorSpy).toHaveBeenCalledWith(
+        'admin.teacherPanel.notice.failed admin.backoffice.errors.messages.server',
+      );
       expect(comp.remindSending()).toBe(false);
       expect(comp.inlineNoticeIdempotencyKey()).toBe(key1!);
 

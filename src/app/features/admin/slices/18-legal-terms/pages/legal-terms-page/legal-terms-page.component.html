@@ -27,7 +27,7 @@
         'admin.legalTerms.scheduledBody'
           | t
             : {
-                version: scheduled.versionCode ?? scheduled.id,
+                version: versionDisplay(scheduled),
                 date: (scheduled.effectiveFrom | date: 'dd/MM/yyyy' : 'UTC') ?? '',
               }
       }}
@@ -143,7 +143,7 @@
                   <generic-badge tone="secondary" size="sm">
                     {{ 'admin.legalTerms.status.' + version.status | t }}
                   </generic-badge>
-                  <span class="version-code">{{ version.versionCode ?? version.id }}</span>
+                  <span class="version-code">{{ versionDisplay(version) }}</span>
                   <span class="summary">{{ viewSummary(version) }}</span>
                   <div class="row-actions">
                     @if (version.status === 'SCHEDULED') {
@@ -572,7 +572,7 @@
     class="admin-drawer"
     [open]="true"
     size="xl"
-    [ariaLabel]="version.versionCode ?? version.id"
+    [ariaLabel]="versionDisplay(version)"
     [closeLabel]="'admin.legalTerms.close' | t"
     (closed)="closeReading()"
   >
@@ -580,7 +580,7 @@
     <div class="drawer-content">
       <header class="drawer-head">
         <div class="drawer-heading">
-          <h2 class="drawer-title">{{ version.versionCode ?? version.id }}</h2>
+          <h2 class="drawer-title">{{ versionDisplay(version) }}</h2>
           <p class="drawer-subtitle">{{ 'admin.legalTerms.status.' + version.status | t }}</p>
         </div>
         <div class="drawer-tools">

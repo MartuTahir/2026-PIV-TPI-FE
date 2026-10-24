@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { environment } from '../../../../../environments/environment';
 
 import {
   AttendanceAlertLevel,
@@ -163,6 +164,21 @@ export class AttendanceService {
     );
   }
 
+  /**
+   * Closes a class while the page is being left. The usual request would be cancelled with the
+   * page, so this one is sent with keepalive and the session cookie; nobody waits for its answer.
+   */
+  closeClassOnExit(classId: string): void {
+    if (typeof fetch !== 'function') return;
+    fetch(`${environment.apiUrl}${this.classUrl(classId)}/close`, {
+      method: 'POST',
+      keepalive: true,
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    }).catch(() => undefined);
+  }
+
   reopenClass(classId: string): Observable<AttendanceClass> {
     return this.http.post<AttendanceClass, Record<string, never>>(
       `${this.classUrl(classId)}/reopen`,
@@ -175,7 +191,10 @@ export class AttendanceService {
     return this.http.get<AttendanceQrToken>(`${this.classUrl(classId)}/qr`);
   }
 
-  /** Live state of a QR class; the front polls it while the class is open. */
+  /**
+   * Live state of a QR class; the front polls it while the class is open. Quiet: the panel counts
+   * the failed reads and shows its own warning, so a dropped connection is not also a toast.
+   */
   live(
     classId: string,
     level?: AttendanceAlertLevel,
@@ -187,6 +206,7 @@ export class AttendanceService {
     const query = params.toString();
     return this.http.get<AttendanceLive>(
       `${this.classUrl(classId)}/live${query ? `?${query}` : ''}`,
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 

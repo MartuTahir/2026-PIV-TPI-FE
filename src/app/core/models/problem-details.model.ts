@@ -1,3 +1,6 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+import type { I18nParams } from '../i18n/i18n.models';
 import type { I18nPort } from '../i18n/i18n.port';
 
 /** One invalid field of a validation error (`errors[]` of the common error contract). */
@@ -209,8 +212,9 @@ export function errorMessageKey(slug: ErrorTypeSlug): string {
 
 /**
  * Agreed user-facing message per error type (T-4223). Replaces the backend's
- * technical title/detail. `validation` is left out on purpose: its `detail`
- * names the offending field, which is more useful than a generic text.
+ * technical title/detail. Every slug but `validation` has one, so a new slug without a text does
+ * not compile. `validation` is left out on purpose: its text is built from the codes of `errors[]`
+ * (see `fieldValidationMessage`), and screens with a better text of their own keep using it.
  * The dictionaries translate each one under `errors.byType.<slug>`; this Spanish copy is
  * only the fallback for an `ApiError` built without the i18n layer.
  */
@@ -279,10 +283,56 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'provider-account-taken': 'Ese proveedor ya está usado por otra cuenta.',
   'provider-not-linked': 'No tenés una cuenta vinculada con ese proveedor.',
   'provider-unavailable': 'El proveedor no responde. Probá de nuevo más tarde.',
+  'whitelist-request-expired':
+    'Esta solicitud venció antes de resolverse, así que ya no se puede procesar. Si todavía hace falta, hay que crear una nueva.',
+  'secondary-email-taken': 'Ese email de respaldo ya pertenece a otra cuenta. Usá otro.',
+  'institutional-email':
+    'El email de respaldo tiene que ser personal, no institucional. Ingresá otro.',
+  'secondary-already-verified':
+    'Ese email de respaldo ya está verificado, no hace falta repetirlo.',
+  'secondary-not-found': 'Tu cuenta no tiene un email de respaldo. Agregá uno desde tu perfil.',
+  'pending-mismatch':
+    'Ese no es el email al que enviamos el código. Ingresá el mismo que usaste al pedirlo.',
+  'secondary-not-verified':
+    'Tu email de respaldo todavía no está verificado. Verificalo con el código que te enviamos.',
+  'replacement-required':
+    'Ya tenés un email de respaldo. Confirmá que querés reemplazarlo y volvé a guardar.',
+  'google-unlink-required':
+    'Guardar este email desvincula tu cuenta de Google. Aceptá el aviso y volvé a guardar para continuar.',
+  'google-already-linked':
+    'Tu cuenta ya tiene Google vinculado. Desvinculalo antes de vincular otra cuenta.',
+  'google-subject-taken':
+    'Esa cuenta de Google ya está vinculada a otro usuario. Usá otra cuenta de Google.',
+  'invalid-google-credential':
+    'No pudimos validar tu cuenta de Google. Volvé a intentarlo; si se repite, recargá la página.',
+  'google-not-linked':
+    'Esa cuenta de Google no está vinculada a ninguna cuenta. Iniciá sesión con tu email y vinculala desde tu perfil.',
+  'google-email-unusable':
+    'El email que informa Google no se puede usar acá. Usá otra cuenta de Google o ingresá con tu email.',
+  'google-unavailable':
+    'El ingreso con Google no está disponible en este momento. Ingresá con tu email y contraseña.',
+  'provider-invalid-identity':
+    'El proveedor devolvió datos que no pudimos usar. Probá de nuevo en unos minutos.',
+  'invalid-avatar':
+    'No pudimos usar esa foto. Elegí una imagen en un formato admitido y de menor tamaño.',
+  'avatar-not-uploaded': 'La foto no llegó a subirse. Volvé a elegirla y probá de nuevo.',
+  'storage-unavailable':
+    'El almacenamiento de archivos no está disponible en este momento. Probá de nuevo en unos minutos.',
+  'invalid-password': 'La contraseña no es correcta. Revisala y volvé a intentar.',
+  'totp-already-active':
+    'La app autenticadora ya está activa en tu cuenta. Desactivala antes de configurar otra.',
+  'totp-not-active':
+    'La app autenticadora no está activa en tu cuenta, así que no hay nada que cambiar. Actualizá la página.',
+  'totp-setup-required':
+    'Primero tenés que empezar la configuración de la app autenticadora. Volvé a iniciar el proceso.',
+  'totp-setup-conflict':
+    'Se hizo otro cambio en tu app autenticadora al mismo tiempo. Actualizá la página y volvé a intentar.',
+  'trusted-device-not-found':
+    'Ese dispositivo ya no está en tu lista de confianza. Actualizá la página para ver la lista al día.',
   'community-read-only': 'Esta comunidad está archivada y se encuentra en modo solo lectura.',
   'not-found': 'No encontramos lo que buscabas.',
   'bad-request': 'No pudimos procesar la solicitud. Revisá los datos e intentá de nuevo.',
-};
+} satisfies Record<Exclude<ErrorTypeSlug, 'validation'>, string>;
 
 /** Whether an error type has an agreed message, and so a translation under `errors.byType`. */
 export function hasAgreedMessage(slug: ErrorTypeSlug | null): slug is ErrorTypeSlug {
@@ -302,24 +352,139 @@ export function translatedAgreedMessage(
   return i18n.has(key) ? i18n.t(key) : undefined;
 }
 
+/** i18n key holding the user-facing text of a contract `code`. */
+export function errorCodeMessageKey(code: string): string {
+  return `errors.byCode.${code}`;
+}
+
+/** i18n key holding the text for an HTTP status that has no text of its own (`5xx` for 500+). */
+export function errorStatusMessageKey(status: number): string {
+  return `errors.byStatus.${status >= 500 ? '5xx' : status}`;
+}
+
+/** Keeps the `params` of the contract that a translation can interpolate (strings and numbers). */
+function interpolableParams(params: ProblemDetails['params']): I18nParams {
+  const result: I18nParams = {};
+  for (const [name, value] of Object.entries(params ?? {})) {
+    if (typeof value === 'string' || typeof value === 'number') result[name] = value;
+  }
+  return result;
+}
+
+/** Whether an error is a field validation failure, whose `errors[]` say what is wrong. */
+function isFieldValidation(problem: ProblemDetails, slug: ErrorTypeSlug | null): boolean {
+  return slug === 'validation' || (problem.code?.startsWith('VALIDATION_') ?? false);
+}
+
+/** i18n key holding the text of a field code of `errors[]` (`VALIDATION_REQUIRED`...). */
+export function fieldErrorMessageKey(code: string): string {
+  return `errors.validation.byCode.${code}`;
+}
+
+/**
+ * Text of a field validation failure built from the codes of its `errors[]`, never from the
+ * server `detail`: that one names DTO fields in English (`email: must be a well-formed email
+ * address`). Each distinct code gives one sentence, and the text ends saying what to do. Field
+ * names are left out: the form marks its own fields from `ApiError.errors`.
+ * Returns `undefined` when no code of the error has a text (then the text of the status is used).
+ */
+function fieldValidationMessage(
+  i18n: I18nPort,
+  errors: readonly ProblemFieldError[] | undefined,
+): string | undefined {
+  const sentences = new Set<string>();
+  for (const { code } of errors ?? []) {
+    const key = fieldErrorMessageKey(code);
+    if (code && i18n.has(key)) sentences.add(i18n.t(key));
+  }
+  if (sentences.size === 0 || !i18n.has('errors.validation.retry')) return undefined;
+  return [...sentences, i18n.t('errors.validation.retry')].join(' ');
+}
+
+/**
+ * The user-facing text of an error, in the language the user picked, without ever showing the
+ * backend's own `detail` (it is not translated and may name internals). Order:
+ * 1. `errors.byCode.<code>` — one entry per code, interpolating the contract `params`;
+ * 2. field validation only: `errors.validation.byCode.<code>` of each item of `errors[]`;
+ * 3. `errors.byType.<slug>` — the agreed text of a legacy type;
+ * 4. `errors.byStatus.<status>` — a text for the HTTP status;
+ * 5. `errors.unexpected`.
+ *
+ * A body without `code` (a service that has not migrated) and without an agreed type gets the
+ * same text by status: its `detail` is just as untranslated and may name internals.
+ *
+ * Returns `undefined` when the i18n layer is missing or loading — `ApiError` then decides the text.
+ */
+export function resolveErrorMessage(
+  i18n: I18nPort | null,
+  problem: ProblemDetails,
+  slug: ErrorTypeSlug | null,
+): string | undefined {
+  if (!i18n) return undefined;
+  const code = problem.code ?? null;
+  if (code) {
+    const key = errorCodeMessageKey(code);
+    if (i18n.has(key)) return i18n.t(key, interpolableParams(problem.params));
+  }
+  if (isFieldValidation(problem, slug)) {
+    const fields = fieldValidationMessage(i18n, problem.errors);
+    if (fields) return fields;
+  }
+  const agreed = translatedAgreedMessage(i18n, slug);
+  if (agreed) return agreed;
+  // Dictionary still loading: keep the previous behaviour rather than showing a raw key.
+  if (!i18n.has('errors.unexpected')) return undefined;
+  const statusKey = errorStatusMessageKey(problem.status);
+  return i18n.has(statusKey) ? i18n.t(statusKey) : i18n.t('errors.unexpected');
+}
+
+/**
+ * Used when nothing can tell the person more and no dictionary is loaded yet: the backend text is
+ * never shown, with or without a `code`. It mirrors `errors.unexpected` of `es.json`, like
+ * `ERROR_MESSAGES` mirrors `errors.byType`; the spec keeps both equal.
+ */
+export const GENERIC_ERROR_MESSAGE =
+  'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.';
+
+/**
+ * Whether the message stands in for a backend text that was left out: an error with neither a
+ * `code` nor an agreed type gets the text of its status. Screens with a better text use theirs.
+ */
+function hidesServerDetail(problem: ProblemDetails, slug: ErrorTypeSlug | null): boolean {
+  return !problem.code && !hasAgreedMessage(slug);
+}
+
 /** Error thrown/propagated by the auth interceptor, wrapping the parsed ProblemDetails. */
 export class ApiError extends Error {
   /** The contract `code`, or `null` while the service has not migrated. Use it to pick texts. */
   public readonly code: string | null;
   public readonly params: Readonly<Record<string, unknown>>;
   public readonly errors: readonly ProblemFieldError[];
+  /** True when `message` stands in for a backend text that was left out: callers may use their own. */
+  public readonly hidesServerDetail: boolean;
 
-  /** `message`: the agreed message already translated; the Spanish one when left out. */
+  /**
+   * `message`: the text already translated (see `resolveErrorMessage`). When left out, the
+   * agreed Spanish one of the type, or `GENERIC_ERROR_MESSAGE`: never the backend `detail` or
+   * `title`, which are untranslated and may name fields, routes or internals.
+   */
   constructor(
     public readonly problem: ProblemDetails,
     public readonly slug: ErrorTypeSlug | null,
     message?: string,
   ) {
-    super(
-      message ?? (slug ? ERROR_MESSAGES[slug] : undefined) ?? (problem.detail || problem.title),
-    );
+    super(message ?? (slug ? ERROR_MESSAGES[slug] : undefined) ?? GENERIC_ERROR_MESSAGE);
+    this.hidesServerDetail = hidesServerDetail(problem, slug);
     this.code = problem.code ?? null;
     this.params = problem.params ?? {};
     this.errors = problem.errors ?? [];
   }
+}
+/** HTTP status behind a failed request, unwrapping ApiError, HttpErrorResponse and resource causes. */
+export function httpStatusOf(error: unknown): number | null {
+  if (error instanceof ApiError) return error.problem.status;
+  if (error instanceof HttpErrorResponse) return error.status;
+  const cause = (error as { cause?: unknown } | null | undefined)?.cause;
+  if (cause && cause !== error) return httpStatusOf(cause);
+  return null;
 }

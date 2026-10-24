@@ -1,6 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  untracked,
+} from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -11,6 +19,9 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
+import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
+import { joinedPersonName } from '../../../chat/data-access/person-name';
 import { CalibrationStatus, ProjectedCourseStatus } from '../../data-access/ia-governance.models';
 import { IaGovernanceService } from '../../data-access/ia-governance.service';
 
@@ -64,7 +75,7 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
       <header class="page-header">
         <div class="header-titles">
           <h1 id="calibration-heading" class="page-title">Calibración del curso</h1>
-          <code class="course-id">{{ courseId() }}</code>
+          <p class="course-name">{{ courseName() }}</p>
         </div>
         <generic-button
           variant="ghost"
@@ -99,7 +110,7 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
       } @else if (calibrationResource.error()) {
         <div class="state-container" role="alert" aria-live="assertive">
           <generic-callout tone="red" title="Error al cargar la calibración">
-            <p>No fue posible obtener el estado de calibración del curso.</p>
+            <p>{{ errorMessage() }}</p>
             <div class="callout-actions">
               <generic-button
                 variant="ghost"
@@ -154,7 +165,7 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
               <dt>Aprobada por</dt>
               <dd>
                 @if (data.approvedByDocenteId) {
-                  <code>{{ data.approvedByDocenteId }}</code>
+                  {{ personLabel(data.approvedByDocenteId) }}
                 } @else {
                   —
                 }
@@ -164,7 +175,7 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
               <dt>Docente titular</dt>
               <dd>
                 @if (data.titularDocenteId) {
-                  <code>{{ data.titularDocenteId }}</code>
+                  {{ personLabel(data.titularDocenteId) }}
                 } @else {
                   Sin asignar
                 }
@@ -205,14 +216,8 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
         color: var(--tpi-text, #111827);
       }
 
-      .course-id {
-        display: inline-block;
-        margin-top: 0.25rem;
-        font-family: monospace;
-        font-size: 0.75rem;
-        padding: 0.125rem 0.375rem;
-        border-radius: 0.25rem;
-        background: var(--tpi-bg-subtle, #f3f4f6);
+      .course-name {
+        margin: 0.25rem 0 0;
         color: var(--tpi-text-secondary, #374151);
       }
 
@@ -268,21 +273,16 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
         font-size: 0.9375rem;
         color: var(--tpi-text, #111827);
       }
-
-      .fact code {
-        font-family: monospace;
-        font-size: 0.75rem;
-        padding: 0.125rem 0.375rem;
-        border-radius: 0.25rem;
-        background: var(--tpi-bg-subtle, #f3f4f6);
-        color: var(--tpi-text-secondary, #374151);
-      }
     `,
   ],
+  // The page owns the lookups, so the names it has read live as long as the page does.
+  providers: [CourseLookupService, UserLookupService],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseCalibrationPageComponent {
   private readonly governanceService = inject(IaGovernanceService);
+  private readonly courseLookup = inject(CourseLookupService);
+  private readonly userLookup = inject(UserLookupService);
 
   /** Course to inspect, bound from the `:courseId` route parameter. */
   readonly courseId = input.required<string>();
@@ -293,10 +293,53 @@ export class CourseCalibrationPageComponent {
   /** Loaded projection, or undefined while loading or on failure. */
   readonly calibration = computed(() => this.calibrationResource.value());
 
+  /** Name of the course on screen: the page never shows its id. */
+  readonly courseName = computed(() => this.courseLookup.label(this.courseId()));
+
+  constructor() {
+    // The course and the docentes of the projection are asked for by name.
+    effect(() => {
+      const courseId = this.courseId();
+      const data = this.calibration();
+      untracked(() => {
+        this.courseLookup.request([courseId]);
+        this.userLookup.request(
+          [data?.titularDocenteId, data?.approvedByDocenteId].filter((id): id is string => !!id),
+        );
+      });
+    });
+  }
+
+  /**
+   * Full name of a docente of the projection: "..." while it is being read and
+   * "Docente sin nombre" when it cannot be read. Never the id.
+   */
+  personLabel(id: string): string {
+    const person = this.userLookup.users().get(id);
+    const name = person ? joinedPersonName(person.firstNames, person.lastNames) : null;
+    if (name) {
+      return name;
+    }
+    const answered = this.userLookup.unknown().has(id) || this.userLookup.failed().has(id);
+    return person || answered ? 'Docente sin nombre' : '...';
+  }
+
   /** HTTP status of the failure, when the resource failed with one. */
   private readonly errorStatus = computed(() => {
-    const error = this.calibrationResource.error();
-    return error instanceof HttpErrorResponse ? error.status : null;
+    const error: unknown = this.calibrationResource.error();
+    return httpStatusOf(error);
+  });
+
+  /** User-facing message depending on server failure vs connection issue. */
+  readonly errorMessage = computed(() => {
+    const status = this.errorStatus();
+    if (status === 0) {
+      return 'No pudimos conectar con el servidor de calibración. Comprobá tu conexión a internet y presioná Reintentar.';
+    }
+    if (status !== null && status >= 500) {
+      return 'El servidor de calibración no responde o tuvo un problema interno. Probá nuevamente en unos instantes.';
+    }
+    return 'No fue posible obtener el estado de calibración del curso. Verificá tu conexión y reintentá.';
   });
 
   /** The endpoint is admin-only, so a docente reaching it gets a 403. */

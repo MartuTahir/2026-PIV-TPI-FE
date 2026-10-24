@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -20,6 +28,8 @@ import {
   goalClosingDate,
 } from '../../data-access/goal-manage-display';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
+
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 /**
  * Presentational card representing a single collective goal in the course listing (US-9480).
@@ -79,10 +89,7 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
             </generic-badge>
           </div>
 
-          <a
-            class="goal-title-link"
-            [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
-          >
+          <a class="goal-title-link" [routerLink]="link(courseId(), 'goals', goal().goalId)">
             <h2 class="goal-title">{{ goal().title }}</h2>
           </a>
         </div>
@@ -130,7 +137,7 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
                   genericButton
                   variant="secondary"
                   size="sm"
-                  [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
+                  [routerLink]="link(courseId(), 'goals', goal().goalId)"
                 >
                   {{ 'marketplace.goals.manage.actions.viewDetail' | t }}
                 </a>
@@ -140,9 +147,14 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
                   variant="primary"
                   size="sm"
                   [disabled]="busy()"
-                  (click)="publish.emit(goal().goalId)"
+                  (click)="request('publish', goal().goalId)"
                 >
-                  {{ 'marketplace.goals.manage.actions.publish' | t }}
+                  {{
+                    (running() === 'publish'
+                      ? 'marketplace.goals.manage.actions.publishing'
+                      : 'marketplace.goals.manage.actions.publish'
+                    ) | t
+                  }}
                 </generic-button>
               }
               @case ('edit') {
@@ -150,7 +162,7 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
                   genericButton
                   variant="ghost"
                   size="sm"
-                  [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId, 'edit']"
+                  [routerLink]="link(courseId(), 'goals', goal().goalId, 'edit')"
                 >
                   {{ 'marketplace.goals.manage.actions.edit' | t }}
                 </a>
@@ -160,9 +172,14 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
                   variant="danger"
                   size="sm"
                   [disabled]="busy()"
-                  (click)="discard.emit(goal().goalId)"
+                  (click)="request('discard', goal().goalId)"
                 >
-                  {{ 'marketplace.goals.manage.actions.discardDraft' | t }}
+                  {{
+                    (running() === 'discard'
+                      ? 'marketplace.goals.manage.actions.discarding'
+                      : 'marketplace.goals.manage.actions.discardDraft'
+                    ) | t
+                  }}
                 </generic-button>
               }
               @case ('cancel') {
@@ -171,9 +188,14 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
                   variant="danger"
                   size="sm"
                   [disabled]="busy()"
-                  (click)="cancelGoal.emit(goal().goalId)"
+                  (click)="request('cancel', goal().goalId)"
                 >
-                  {{ 'marketplace.goals.manage.actions.cancel' | t }}
+                  {{
+                    (running() === 'cancel'
+                      ? 'marketplace.goals.manage.actions.cancelling'
+                      : 'marketplace.goals.manage.actions.cancel'
+                    ) | t
+                  }}
                 </generic-button>
               }
             }
@@ -188,6 +210,8 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 export class GoalCardComponent {
   private readonly i18n = inject(I18nPort);
 
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
   readonly goal = input.required<GoalSummary>();
   readonly readOnly = input(false);
@@ -198,6 +222,18 @@ export class GoalCardComponent {
   readonly publish = output<number>();
   readonly cancelGoal = output<number>();
   readonly discard = output<number>();
+
+  /** Last action asked from this card: while the card is busy, its button shows the busy text. */
+  private readonly requested = signal<'publish' | 'discard' | 'cancel' | null>(null);
+  protected readonly running = computed(() => (this.busy() ? this.requested() : null));
+
+  /** @param action the button pressed @param goalId the goal of this card */
+  protected request(action: 'publish' | 'discard' | 'cancel', goalId: number): void {
+    this.requested.set(action);
+    if (action === 'publish') this.publish.emit(goalId);
+    else if (action === 'discard') this.discard.emit(goalId);
+    else this.cancelGoal.emit(goalId);
+  }
 
   readonly statusTone = computed(() => GOAL_STATUS_TONE[this.goal().status] ?? 'neutral');
 

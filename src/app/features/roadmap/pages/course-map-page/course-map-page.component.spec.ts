@@ -1,26 +1,139 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { signal } from '@angular/core';
+import { inject, signal } from '@angular/core';
 import { Observable, map, of, throwError } from 'rxjs';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
 
-import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
+import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
-import type { Activity } from '../../data-access/roadmap/roadmap.models';
+import type { Activity, NodeType, Roadmap } from '../../data-access/roadmap/roadmap.models';
+import { isEditableActivity, withSubsections } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
+import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { emptyChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import type {
+  BackendGraphNodeType,
+  BackendGraphView,
+  BackendGraphViewEdge,
+  BackendGraphViewNode,
+  BackendGraphViewSection,
+} from '../../data-access/roadmap-http/backend-graph-view.dto';
+import { backendGraphViewToRoadmapGraphView } from '../../data-access/roadmap-http/graph-view.mapper';
+import { RoadmapGraphViewService } from '../../data-access/roadmap-http/graph-view.service';
+import type { RoadmapGraphView } from '../../data-access/roadmap/generic-graph.models';
 import { CourseMapPageComponent } from './course-map-page.component';
+import { NODE_SLOT_HEIGHT, NODE_SLOT_WIDTH } from './map-layout';
+
+/** Node type of the roadmap as the graph view sends it on the wire (T-18.5). */
+const WIRE_NODE_TYPE: Record<NodeType, BackendGraphNodeType> = {
+  theory: 'CONTENT',
+  'theoretical-challenge': 'THEORETICAL_CHALLENGE',
+  'practical-challenge': 'PRACTICAL_CHALLENGE',
+  boss: 'EXAM',
+  milestone: 'UNIT',
+};
+
+/** Nodes and edges the wire answers instead of the ones the roadmap holds, for one test. */
+let wireNodes: BackendGraphViewNode[] | null = null;
+let wireEdges: BackendGraphViewEdge[] | null = null;
+let wireSections: BackendGraphViewSection[] | null = null;
+/** Makes the next graph read fail, to exercise the map's fallback to the section DTOs. */
+let graphFails = false;
+let graphReads = 0;
+
+/**
+ * The open roadmap as `GET /roadmaps/{id}/graph` carries it, with the positions the teacher saved
+ * (the roadmap DTO does not keep them) and one edge per prereq of the roadmap.
+ */
+function graphWireOf(roadmap: Roadmap | null, roadmapId: string): BackendGraphView {
+  const nodes: BackendGraphViewNode[] = withSubsections(roadmap?.sections ?? []).flatMap(section =>
+    section.activities.filter(isEditableActivity).map(activity => ({
+      id: activity.id,
+      sectionId: section.id,
+      type: WIRE_NODE_TYPE[activity.type],
+      name: activity.name,
+      sortOrder: activity.sortOrder ?? 1,
+      mandatory: activity.isMandatory,
+      available: activity.available !== false,
+      x: null,
+      y: null,
+    })),
+  );
+  const edges: BackendGraphViewEdge[] = (roadmap?.connections ?? []).map(connection => ({
+    id: connection.id,
+    sourceId: connection.nodeOriginId,
+    targetId: connection.nodeDestinationId,
+    relationType: 'requires',
+    label: null,
+    visible: true,
+    affectsUnlock: true,
+  }));
+  return {
+    roadmapId,
+    courseId: roadmap?.courseCohortId ?? roadmapId,
+    nodes,
+    edges,
+    layout: {
+      // Like the backend, every zone at any depth is a section of the layout too (HU-58)
+      sections: withSubsections(roadmap?.sections ?? []).map((section, index) => ({
+        id: section.id,
+        name: section.name,
+        sortOrder: section.order ?? index + 1,
+        visible: section.visible !== false,
+      })),
+      hiddenTypes: [],
+    },
+  };
+}
+
+/**
+ * Answers the graph endpoint from the roadmap that is open, so the map is drawn from the wire the
+ * way it is in production, and a test can replace the nodes or the edges of one answer.
+ */
+class FakeRoadmapGraphViewService {
+  private readonly store = inject(RoadmapStore);
+  private readonly i18n = inject(I18nPort);
+
+  readRoadmapGraph(roadmapId: string): Observable<RoadmapGraphView> {
+    graphReads += 1;
+    return graphFails ? throwError(() => new Error('graph unavailable')) : of(this.view(roadmapId));
+  }
+
+  readCourseGraph(courseId: string): Observable<RoadmapGraphView> {
+    graphReads += 1;
+    return graphFails ? throwError(() => new Error('graph unavailable')) : of(this.view(courseId));
+  }
+
+  private view(id: string): RoadmapGraphView {
+    const wire = graphWireOf(this.store.roadmap(), id);
+    return backendGraphViewToRoadmapGraphView(
+      {
+        ...wire,
+        nodes: wireNodes ?? wire.nodes,
+        edges: wireEdges ?? wire.edges,
+        layout: { ...wire.layout, sections: wireSections ?? wire.layout.sections },
+      },
+      key => this.i18n.t(key),
+    );
+  }
+}
 
 describe('CourseMapPageComponent (teacher map in nodes)', () => {
   beforeEach(() => {
     localStorage.clear();
+    wireNodes = null;
+    wireEdges = null;
+    wireSections = null;
+    graphFails = false;
+    graphReads = 0;
   });
   afterEach(() => {
     localStorage.clear();
@@ -33,6 +146,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         provideSpanishI18n(),
+        // The map opens the Motor preview when the staff enters a challenge node.
+        { provide: RoadmapRoleService, useValue: { role: (): string => 'TEACHER' } },
+        // The map reads its nodes, positions and relations from the graph view (T-18.5).
+        { provide: RoadmapGraphViewService, useClass: FakeRoadmapGraphViewService },
         // The root node shows the course name, read from Courses.
         {
           provide: CoursesService,
@@ -78,6 +195,15 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(component.edges().length).toBeGreaterThan(0);
   });
 
+  it('names a missing node as unnamed, never with its id (K-05)', async () => {
+    const fixture = await create();
+
+    const name = fixture.componentInstance.nodeNameOf('3fa85f64-5717-4562-b3fc-2c963f66afa6');
+
+    expect(name).toBe('Elemento sin nombre');
+    expect(name).not.toContain('3fa85f64');
+  });
+
   it('leaves the units to Courses: none is created, edited or removed from the map (T-37.1)', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;
@@ -115,6 +241,72 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(component.countsFor(sectionId).nodes).toBe(before + 1);
     const created = component.store.sectionById(sectionId)?.activities.at(-1);
     expect(created?.type).toBe('theoretical-challenge');
+  });
+
+  it('draws an optional node exactly like a mandatory one (HU-11)', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const sectionId = component.sections()[0]?.id ?? '';
+
+    component.openNewNode(sectionId);
+    component.onSave({
+      title: 'Lectura opcional',
+      description: '',
+      nodeType: 'theory',
+      url: '',
+      isMandatory: false,
+    });
+    fixture.detectChanges();
+
+    const created = component.store.sectionById(sectionId)?.activities.at(-1);
+    expect(created?.isMandatory).toBe(false);
+    // Both the layout and the SVG carry it: it is not filtered by being optional.
+    expect(component.nodes().some(n => n.id === created?.id && n.kind === 'node')).toBe(true);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector(`#node-elem-${created?.id}`)).not.toBeNull();
+  });
+
+  it('does not PATCH item effects when an edit leaves them unchanged', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const section = component.sections()[0];
+    const activity = section?.activities[0];
+    if (!section || !activity) throw new Error('seed section without activities');
+    const updateItemEffects = vi.spyOn(component.store, 'updateItemEffects');
+
+    component.select(activity.id);
+    component.openEdit();
+    component.onSave({
+      title: activity.name,
+      description: activity.description ?? '',
+      allowedItemEffects: [],
+    });
+
+    expect(updateItemEffects).not.toHaveBeenCalled();
+  });
+
+  it('PATCHes item effects when an edit changes the allowed set', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const section = component.sections()[0];
+    const activity = section?.activities[0];
+    if (!section || !activity) throw new Error('seed section without activities');
+    const updateItemEffects = vi.spyOn(component.store, 'updateItemEffects');
+
+    component.select(activity.id);
+    component.openEdit();
+    component.onSave({
+      title: activity.name,
+      description: activity.description ?? '',
+      allowedItemEffects: ['ABSORB_FAILURE'],
+    });
+
+    expect(updateItemEffects).toHaveBeenCalledWith(
+      activity.id,
+      ['ABSORB_FAILURE'],
+      expect.any(Function),
+      expect.any(Function),
+    );
   });
 
   it('edits a node keeping its type when the dialog omits it', async () => {
@@ -454,6 +646,21 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(component.dlg()).toBeNull();
     });
 
+    it('preloads the saved window, limits and lives policy when reopening a node', async () => {
+      const state = {
+        availableFrom: '2026-10-23T10:00:00Z',
+        availableUntil: '2026-10-24T10:00:00Z',
+        allowedRetries: 2,
+        timeLimitMinutes: 45,
+        livesPolicy: 'RECOVERY' as const,
+      };
+      const { fixture, nodeId } = await createWithArchivedNode(state);
+      const component = fixture.componentInstance;
+      component.select(nodeId);
+      component.openEdit();
+      expect(component.dlg()).toMatchObject(state);
+    });
+
     it('does not touch the availability when the dialog leaves it as it was', async () => {
       const { fixture, nodeId } = await createWithArchivedNode();
       const component = fixture.componentInstance;
@@ -500,6 +707,205 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
       expect(side()).toContain('No disponible');
       expect(side()).not.toContain('Desafío dado de baja');
+    });
+  });
+
+  describe('subsections of a unit (HU-58)', () => {
+    /** The seed course with a subsection in its first unit, as the backend nests it. */
+    function seedWithSubsection(): void {
+      const seed = roadmapSeed();
+      seed.sections[0].subsections = [
+        { id: 'sub-1', name: 'Bosque de práctica', xpThreshold: 0, order: 99, activities: [] },
+      ];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+    }
+
+    it('lists the subsections of the selected unit, each with its own add-a-challenge button', async () => {
+      seedWithSubsection();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const root = fixture.nativeElement as HTMLElement;
+
+      component.select(component.sections()[0]?.id ?? '');
+      fixture.detectChanges();
+
+      const list = root.querySelector('.side-subsections');
+      expect(list?.getAttribute('aria-label')).toBe('Subsecciones de la unidad');
+      expect(list?.textContent).toContain('Bosque de práctica · Nodos: 0');
+      expect(list?.querySelector('button')?.getAttribute('aria-label')).toBe(
+        'Agregar un desafío a la subsección Bosque de práctica',
+      );
+    });
+
+    it('creates the challenge inside the subsection, not in its unit', async () => {
+      seedWithSubsection();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const unitId = component.sections()[0]?.id ?? '';
+      const unitNodesBefore = component.store.sectionById(unitId)?.activities.length;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('.side-subsections button')
+        ?.click();
+      component.onSave({
+        title: 'Quiz del bosque',
+        description: '',
+        nodeType: 'theoretical-challenge',
+        url: '',
+      });
+      fixture.detectChanges();
+
+      const subsection = component.store.sectionById('sub-1');
+      expect(subsection?.activities.map(a => a.name)).toEqual(['Quiz del bosque']);
+      expect(subsection?.activities[0].type).toBe('theoretical-challenge');
+      expect(component.store.sectionById(unitId)?.activities.length).toBe(unitNodesBefore);
+    });
+
+    it('shows no subsection list for a unit without them', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+
+      component.select(component.sections()[0]?.id ?? '');
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.side-subsections')).toBeNull();
+    });
+
+    /** The seed course with a zone that has a challenge in its second unit. */
+    function seedWithZoneNode(): { unitId: string; zoneNode: Activity } {
+      const seed = roadmapSeed();
+      const zoneNode: Activity = {
+        id: 'zone-node',
+        name: 'Quiz del bosque',
+        type: 'theoretical-challenge',
+        isMandatory: true,
+        allowedRetries: 1,
+        positionX: 0,
+        positionY: 0,
+      };
+      seed.sections[1].subsections = [
+        {
+          id: 'zone-1',
+          name: 'Bosque de práctica',
+          xpThreshold: 0,
+          order: 1,
+          activities: [zoneNode],
+          parentSectionId: seed.sections[1].id,
+        },
+      ];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+      return { unitId: seed.sections[1].id, zoneNode };
+    }
+
+    it('draws each zone as a group of its own, with its nodes in it', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+
+      const groups = component.groupBounds().map(group => [group.id, group.name]);
+      const node = component.nodes().find(n => n.id === 'zone-node')!;
+      expect(groups).toContainEqual([unitId, component.store.sectionById(unitId)!.name]);
+      expect(groups).toContainEqual(['zone-1', 'Bosque de práctica']);
+      expect(node.sectionId).toBe('zone-1');
+    });
+
+    it('creates a zone inside the selected unit from its panel', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const root = fixture.nativeElement as HTMLElement;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      [...root.querySelectorAll<HTMLButtonElement>('button')]
+        .find(button => button.textContent?.trim() === '+ Zona')
+        ?.click();
+      fixture.detectChanges();
+      component.zoneDraft.set('Cueva de integración');
+      component.saveNewZone(unitId, new Event('submit'));
+      fixture.detectChanges();
+
+      expect(component.store.sectionById(unitId)?.subsections?.map(z => z.name)).toEqual([
+        'Bosque de práctica',
+        'Cueva de integración',
+      ]);
+      expect(component.store.sections().map(s => s.name)).not.toContain('Cueva de integración');
+      expect(component.zoneDraft()).toBeNull();
+    });
+
+    it('keeps the zone form open with a name the backend would refuse', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      component.openNewZone(unitId);
+      component.zoneDraft.set('Zo');
+
+      component.saveNewZone(unitId, new Event('submit'));
+
+      expect(component.zoneError()).toBe('Entre 3 y 80 caracteres');
+      expect(component.zoneDraft()).toBe('Zo');
+      expect(component.zoneParent()).toBe(unitId);
+      expect(component.store.sectionById(unitId)?.subsections).toHaveLength(1);
+    });
+
+    it("offers a zone's rule the units and zones before it, never its own unit (T-58.3)", async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+
+      const offered = component.zoneCandidates('zone-1').map(candidate => candidate.id);
+
+      expect(offered).toContain(component.sections()[0].id);
+      expect(offered).not.toContain(unitId);
+      expect(offered).not.toContain('zone-1');
+    });
+
+    it('opens the rules editor of a zone from its row and saves its rule', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const firstUnit = component.sections()[0].id;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('[aria-label="Reglas de la zona Bosque de práctica"]')
+        ?.click();
+      fixture.detectChanges();
+      expect(component.zoneRulesFor()?.id).toBe('zone-1');
+
+      component.onZoneRulesSave('zone-1', { mode: 'AND', prerequisiteIds: [firstUnit] });
+      fixture.detectChanges();
+
+      expect(component.store.sectionById('zone-1')?.prerequisiteSectionIds).toEqual([firstUnit]);
+      expect(component.zoneRulesFor()).toBeNull();
+    });
+
+    it('creates a zone inside a zone from the zone row, and draws it as a group too', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const root = fixture.nativeElement as HTMLElement;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      root
+        .querySelector<HTMLButtonElement>('[aria-label="Nueva zona de Bosque de práctica"]')
+        ?.click();
+      fixture.detectChanges();
+      expect(component.zoneParent()).toBe('zone-1');
+      component.zoneDraft.set('Claro del bosque');
+      component.saveNewZone('zone-1', new Event('submit'));
+      fixture.detectChanges();
+
+      const inner = component.store.sectionById('zone-1')?.subsections ?? [];
+      expect(inner.map(zone => zone.name)).toEqual(['Claro del bosque']);
+      expect(component.groupBounds().map(group => group.id)).toContain(inner[0].id);
+      expect(root.querySelector('.side-subsections-inner')?.textContent).toContain(
+        'Claro del bosque',
+      );
     });
   });
 
@@ -613,7 +1019,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     component.select(src);
     component.startConnectMode();
     component.confirmConnect(src);
-    expect(component.liveAnnouncement()).toBe('No se pueden conectar estos nodos');
+    expect(component.liveAnnouncement()).toBe('No se puede crear la relación: formaría un ciclo');
 
     // Error from store / API
     const storeSpy = vi
@@ -667,5 +1073,379 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     // Escape in canvas cancels connect mode
     component.handleCanvasKey(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(component.connectSourceId()).toBeNull();
+  });
+
+  describe('circular nodes with labelled arrows', () => {
+    it('draws a circle with the glyph inside and the title underneath, never a card', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const node = component.nodes().find(candidate => candidate.kind === 'node');
+      if (!node) throw new Error('map without nodes');
+      const root = fixture.nativeElement as HTMLElement;
+      const rendered = root.querySelector<SVGGElement>(`#node-elem-${node.id}`);
+      if (!rendered) throw new Error('node not rendered');
+
+      const circle = rendered.querySelector<SVGCircleElement>('.node-circle');
+      expect(circle).not.toBeNull();
+      expect(Number(circle?.getAttribute('r'))).toBeGreaterThan(20);
+      // Nothing of the old rectangular card survives.
+      expect(rendered.querySelector('rect')).toBeNull();
+
+      const glyph = rendered.querySelector<SVGTextElement>('.node-glyph');
+      expect(glyph?.textContent?.trim()).toBeTruthy();
+
+      const title = rendered.querySelector<SVGTextElement>('.node-title');
+      expect(title?.textContent?.trim()).toBeTruthy();
+      // The title sits under the circle, not inside it.
+      expect(Number(title?.getAttribute('y'))).toBeGreaterThan(Number(circle?.getAttribute('r')));
+    });
+
+    it('keeps the focus ring, the selected ring and the keyboard role on the circle', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const node = component.nodes().find(candidate => candidate.kind === 'node');
+      if (!node) throw new Error('map without nodes');
+      component.select(node.id);
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      const rendered = root.querySelector<SVGGElement>(`#node-elem-${node.id}`);
+
+      expect(rendered?.getAttribute('role')).toBe('button');
+      expect(rendered?.getAttribute('tabindex')).toBe('0');
+      expect(rendered?.getAttribute('aria-label')).toContain(node.label);
+      expect(rendered?.querySelector('.node-focus-ring')).not.toBeNull();
+      expect(rendered?.querySelector('.node-selection-ring')).not.toBeNull();
+    });
+
+    it('writes the type of the relation above its arrow', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const draggable = component.edges().find(edge => edge.kind !== 'tree');
+      if (!draggable) throw new Error('map without relations');
+      const root = fixture.nativeElement as HTMLElement;
+
+      const labels = [...root.querySelectorAll('.map-edge-group .edge-label-text')].map(label =>
+        label.textContent?.trim(),
+      );
+      expect(labels).toContain(draggable.typeLabel);
+      expect(labels).toContain('Requiere');
+      const line = root.querySelector<SVGPathElement>('.map-edge-group .map-edge-line');
+      expect(line?.getAttribute('marker-end')).toContain('map-edge-arrow');
+    });
+
+    it('draws the unit start and end as nodes too, with their own glyph', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const unit = component.sections()[0];
+      if (!unit) throw new Error('seed without sections');
+      wireNodes = [
+        ...graphWireOf(component.store.roadmap(), COURSE_SEED_ID).nodes,
+        {
+          id: 'start-node',
+          sectionId: unit.id,
+          type: 'START',
+          name: 'Bienvenidos',
+          sortOrder: 0,
+          mandatory: true,
+          available: true,
+          x: null,
+          y: null,
+        },
+      ];
+      TestBed.inject(RoadmapStore).reload();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const rendered = (fixture.nativeElement as HTMLElement).querySelector<SVGGElement>(
+        '#node-elem-start-node',
+      );
+      expect(rendered).not.toBeNull();
+      expect(rendered?.querySelector('.node-circle')).not.toBeNull();
+      expect(rendered?.querySelector('.node-glyph')?.textContent).toContain('🚩');
+      expect(rendered?.getAttribute('aria-label')).toContain('Inicio de la unidad');
+    });
+  });
+
+  describe('the graph view the API answers (T-18.5)', () => {
+    /** Makes the map read the graph again, as every mutation of the roadmap does. */
+    async function readAgain(fixture: ComponentFixture<CourseMapPageComponent>): Promise<void> {
+      TestBed.inject(RoadmapStore).reload();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    const wireOf = (component: CourseMapPageComponent): BackendGraphView =>
+      graphWireOf(component.store.roadmap(), COURSE_SEED_ID);
+
+    it('re-reads each roadmap snapshot while keeping the content revision stable when identical', async () => {
+      const fixture = await create();
+      const internals = fixture.componentInstance as unknown as {
+        graphRequest: () => { revision: string };
+      };
+      const initialRevision = internals.graphRequest().revision;
+      const initialReads = graphReads;
+      const port = TestBed.inject(RoadmapDataPort);
+      const getRoadmap = port.getRoadmap.bind(port);
+      vi.spyOn(port, 'getRoadmap').mockImplementation(id =>
+        getRoadmap(id).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map((section, sectionIndex) => ({
+              ...section,
+              activities: section.activities.map((activity, activityIndex) =>
+                sectionIndex === 0 && activityIndex === 0
+                  ? { ...activity, name: `${activity.name} renamed` }
+                  : activity,
+              ),
+            })),
+          })),
+        ),
+      );
+
+      await readAgain(fixture);
+      const renamedRevision = internals.graphRequest().revision;
+      expect(renamedRevision).not.toBe(initialRevision);
+      const renamedReads = graphReads;
+      expect(renamedReads).toBeGreaterThan(initialReads);
+
+      await readAgain(fixture);
+      expect(internals.graphRequest().revision).toBe(renamedRevision);
+      expect(graphReads).toBeGreaterThan(renamedReads);
+    });
+
+    it('draws a node where the teacher saved it instead of its automatic cell', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const activity = component.sections()[0]?.activities[0];
+      if (!activity) throw new Error('seed section without activities');
+      wireNodes = wireOf(component).nodes.map(node =>
+        node.id === activity.id ? { ...node, x: 940, y: 520 } : node,
+      );
+
+      await readAgain(fixture);
+
+      const drawn = component.nodes().find(node => node.id === activity.id);
+      expect(drawn).toMatchObject({ x: 940, y: 520 });
+      // The unit box follows the node the teacher placed: it is not cut by the old cell.
+      const box = component.groupBounds().find(group => group.id === drawn?.sectionId);
+      expect(box?.x).toBeLessThanOrEqual(940 - NODE_SLOT_WIDTH / 2);
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThanOrEqual(520 + NODE_SLOT_HEIGHT / 2);
+    });
+
+    it('places unsaved nodes at finite distinct positions in their unit', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const [first, second] = component.sections()[0]?.activities ?? [];
+      if (!first || !second) throw new Error('seed without a chain of nodes');
+
+      const nodes = component.nodes();
+      const before = nodes.find(node => node.id === first.id);
+      const after = nodes.find(node => node.id === second.id);
+
+      expect(before).toBeDefined();
+      expect(after).toBeDefined();
+      expect(Number.isFinite(before?.x)).toBe(true);
+      expect(Number.isFinite(before?.y)).toBe(true);
+      expect(Number.isFinite(after?.x)).toBe(true);
+      expect(Number.isFinite(after?.y)).toBe(true);
+      expect({ x: before?.x, y: before?.y }).not.toEqual({ x: after?.x, y: after?.y });
+      expect(before?.sectionId).toBe(after?.sectionId);
+    });
+
+    it('draws a hidden relation muted, with its own style, direction and translated label', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const ids = component.sections().flatMap(section => section.activities.map(a => a.id));
+      const [source, target] = ids.slice(-2);
+      wireEdges = [
+        ...wireOf(component).edges,
+        {
+          id: 'e-recommends-hidden',
+          sourceId: source,
+          targetId: target,
+          relationType: 'recommends',
+          label: null,
+          visible: false,
+          affectsUnlock: false,
+        },
+      ];
+
+      await readAgain(fixture);
+
+      const edge = component.edges().find(candidate => candidate.id === 'e-recommends-hidden');
+      expect(edge).toMatchObject({
+        relationType: 'RECOMMENDS',
+        lineStyle: 'dashed',
+        directed: true,
+        variant: 'muted',
+      });
+      expect(edge?.typeLabel).toBe('Recomienda');
+      // The line always names the real type; the panel and the legend say it is hidden.
+      expect(edge?.visible).toBe(false);
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('.map-edge-group.edge-relation.edge-muted')).not.toBeNull();
+    });
+
+    it('keeps drawing a node the graph view marks as optional, with its own badge', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const activity = component.sections()[0]?.activities[0];
+      if (!activity) throw new Error('seed section without activities');
+      wireNodes = wireOf(component).nodes.map(node =>
+        node.id === activity.id ? { ...node, mandatory: false } : node,
+      );
+
+      await readAgain(fixture);
+
+      expect(component.nodes().some(node => node.id === activity.id && node.kind === 'node')).toBe(
+        true,
+      );
+      const root = fixture.nativeElement as HTMLElement;
+      const rendered = root.querySelector(`#node-elem-${activity.id}`);
+      expect(rendered).not.toBeNull();
+      // Optional is said with the badge and the accessible name, never with the colour alone.
+      expect(rendered?.querySelector('.node-badge-requirement')?.textContent).toContain('☆');
+      expect(rendered?.getAttribute('aria-label')).toContain('Opcional');
+    });
+
+    it('draws a unit Courses hides with its hidden flag instead of dropping it', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const unit = component.sections()[1];
+      if (!unit) throw new Error('seed without two sections');
+      const wire = wireOf(component);
+      wireSections = wire.layout.sections.map(section =>
+        section.id === unit.id ? { ...section, visible: false } : section,
+      );
+
+      await readAgain(fixture);
+
+      expect(component.groupBounds().find(group => group.id === unit.id)?.hidden).toBe(true);
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('.map-group-box.group-hidden')).not.toBeNull();
+    });
+
+    it('keeps drawing the roadmap from the sections when the graph read fails', async () => {
+      graphFails = true;
+      const fixture = await create();
+      const component = fixture.componentInstance;
+
+      expect(component.nodes().filter(node => node.kind === 'node').length).toBeGreaterThan(0);
+      expect(component.edges().some(edge => edge.kind === 'prereq')).toBe(true);
+    });
+
+    it('draws the unit start and end as read-only boundary nodes', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const unit = component.sections()[0];
+      if (!unit) throw new Error('seed without sections');
+      wireNodes = [
+        ...wireOf(component).nodes,
+        {
+          id: 'start-1',
+          sectionId: unit.id,
+          type: 'START',
+          name: 'Bienvenidos',
+          sortOrder: 0,
+          mandatory: true,
+          available: true,
+          x: null,
+          y: null,
+        },
+      ];
+
+      await readAgain(fixture);
+
+      const drawn = component.nodes().find(node => node.id === 'start-1');
+      expect(drawn).toMatchObject({ boundary: 'start', detail: 'Inicio de la unidad' });
+      component.select('start-1');
+      fixture.detectChanges();
+      component.openEdit();
+      expect(component.dlg()).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'Este nodo lo crea el sistema',
+      );
+    });
+
+    it('never lets the map move, remove or connect a boundary card', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const unit = component.sections()[0];
+      if (!unit) throw new Error('seed without sections');
+      wireNodes = [
+        ...wireOf(component).nodes,
+        {
+          id: 'start-1',
+          sectionId: unit.id,
+          type: 'START',
+          name: 'Bienvenidos',
+          sortOrder: 0,
+          mandatory: true,
+          available: true,
+          x: null,
+          y: null,
+        },
+      ];
+
+      await readAgain(fixture);
+      const editable = component.nodes().find(node => node.kind === 'node' && !node.boundary);
+      if (!editable) throw new Error('no editable node to connect');
+
+      component.select('start-1');
+      component.moveSelected(1);
+      component.requestRemoveSelected();
+
+      expect(component.removeTarget()).toBeNull();
+      expect(component.canConnect(editable.id, 'start-1')).toBe(false);
+      expect(component.canConnect('start-1', editable.id)).toBe(false);
+    });
+  });
+
+  it('opens the Motor preview when the staff enters a challenge node', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const activity = component
+      .sections()
+      .flatMap(section => section.activities)
+      .find(node => !!node.challengeId);
+    if (!activity) throw new Error('seed without a challenge node');
+    const drawn = component.nodes().find(node => node.id === activity.id);
+    if (!drawn) throw new Error('challenge node not drawn');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    component.select(activity.id);
+    component.onDbl(drawn);
+
+    expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', activity.challengeId, 'view']);
+    expect(navigate.mock.calls[0]?.[1]).toMatchObject({
+      queryParams: {
+        origin: 'roadmap',
+        nodeId: activity.id,
+        courseCohortId: COURSE_SEED_ID,
+      },
+    });
+    expect(component.dlg()).toBeNull();
+  });
+
+  it('keeps the edit dialog for a node without a challenge', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const activity = component
+      .sections()
+      .flatMap(section => section.activities)
+      .find(node => isEditableActivity(node) && !node.challengeId);
+    if (!activity) throw new Error('seed without a plain node');
+    const drawn = component.nodes().find(node => node.id === activity.id);
+    if (!drawn) throw new Error('plain node not drawn');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    component.select(activity.id);
+    component.onDbl(drawn);
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.dlg()?.nodeId).toBe(activity.id);
   });
 });

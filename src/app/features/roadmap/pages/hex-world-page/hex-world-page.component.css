@@ -25,8 +25,8 @@
   top: 0.5rem;
   right: 0.5rem;
   left: 0.5rem;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16rem minmax(0, 1fr);
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-4);
@@ -41,7 +41,6 @@
 }
 
 .hud-where,
-.hud-progress,
 .hud-actions {
   display: flex;
   align-items: center;
@@ -50,21 +49,41 @@
 }
 
 .hud-where {
-  flex: 1 1 14rem;
+  grid-column: 1;
   overflow: hidden;
 }
 
 .hud-actions {
+  grid-column: 3;
   margin-left: auto;
+  min-height: var(--space-6);
 }
 
-.hud-level {
-  min-width: 9rem;
+/* Student status of the second row: reading progress, level and streak. */
+.hud-progress-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
-/* Streak HUD (HU-73, T-73.3): a compact flame next to the level bar, on the world's dark surface. */
-.hud-streak {
-  flex: none;
+/* Compact HUD pill: reading progress of the unit, next to the level bar. */
+.hex-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill, 9999px);
+  font-family: var(--font-ui);
+  font-size: var(--fs-micro);
+  color: var(--tpi-text);
+  white-space: nowrap;
+}
+
+.hex-pill-violet {
+  background: color-mix(in srgb, var(--accent-secondary) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-secondary) 45%, transparent);
 }
 
 .hud-help {
@@ -106,48 +125,12 @@
   font-weight: 700;
 }
 
-.hud-help-trigger {
-  cursor: pointer;
-  font-weight: 700;
-}
-
-@media (width <= 40rem) {
-  .hud-level,
-  .hud-streak {
-    display: none;
-  }
-}
-
 .hex-name {
   overflow: hidden;
   font-weight: 700;
   color: var(--accent-gold-fill);
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.hex-pill {
-  padding: calc(var(--space-1) / 2) var(--space-2);
-  border-radius: var(--radius-pill);
-  font-family: var(--font-ui);
-  font-size: var(--fs-micro);
-  color: var(--tpi-text);
-}
-
-.hex-pill-green {
-  background: color-mix(in srgb, var(--accent-success) 8000%, transparent);
-}
-
-.hex-pill-gold {
-  background: color-mix(in srgb, var(--accent-gold) 8000%, transparent);
-}
-
-.hex-pill-violet {
-  background: color-mix(in srgb, var(--accent-secondary) 8000%, transparent);
-}
-
-.spacer {
-  flex: 1;
 }
 
 .hex-hint {
@@ -166,8 +149,11 @@
   top: 4rem;
   right: 0.5rem;
   width: 18rem;
+  max-height: calc(100% - 5rem);
   padding: var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 40%, transparent);
+  overflow: hidden auto;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
   background: var(--tpi-surface);
   box-shadow: var(--shadow-card);
@@ -182,27 +168,88 @@
   margin-inline: auto;
 }
 
+/* Three columns so the title is centered on the panel and the close button stays on the right */
 .hud-contents-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: 2.25rem 1fr 2.25rem;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
 }
 
-.camera-btn-group {
-  display: inline-flex;
+.hud-contents-head::before {
+  content: '';
+}
+
+/* HU-58: links to the zones of the island and back to the section that holds it */
+.hud-zones-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.hud-contents-close {
+  display: block;
+  justify-self: end;
+  color: var(--tpi-text-secondary);
+}
+
+.hud-contents-close:hover {
+  color: var(--tpi-text);
+}
+
+/* Progress shares the HUD grid instead of floating in a second card. Layout only: the toggle is
+   the kit's link button as it is, and the bar sits below it, outside the button. */
+.hud-unit-progress {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   gap: var(--space-1);
+  width: 100%;
+}
+
+.hud-unit-progress generic-progress {
+  width: 100%;
+}
+
+/* On narrow screens progress gets its own row below the unit name. */
+@media (width <= 60rem) {
+  .hex-hud {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .hud-actions {
+    grid-column: 2;
+  }
+
+  .hud-unit-progress {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-self: center;
+    max-width: 20rem;
+  }
+}
+
+/* The arrow says the progress unfolds a list; it turns up while the list is open. */
+.hud-unit-progress-arrow {
+  display: inline-flex;
+}
+
+.hud-unit-progress-arrow-open {
+  transform: rotate(180deg);
 }
 
 .hud-panel-contents {
+  top: 6rem;
   right: auto;
   left: 0.5rem;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   width: 20rem;
-  max-height: calc(100% - 6rem);
+  max-height: calc(100% - 8rem);
   overflow-y: auto;
 }
 
@@ -220,12 +267,6 @@
 .hud-panel-inventory p {
   margin: 0;
   font-size: var(--fs-ui);
-}
-
-/* Text, not only a colour: the bar marks that the reading is out of date. */
-.inventory-stale-mark {
-  font-size: var(--fs-micro);
-  color: var(--accent-gold-fill);
 }
 
 .hud-title {
@@ -274,6 +315,11 @@
 .hud-text {
   font-size: var(--fs-ui);
   color: var(--tpi-text-secondary);
+}
+
+/* The note under the title of the node list reads centered, like the title */
+.hud-panel-contents .hud-text {
+  text-align: center;
 }
 
 .hud-reading {
@@ -346,8 +392,8 @@
 
 .hex-loading {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  align-items: center;
+  justify-content: center;
   width: min(80%, 28rem);
   margin-top: var(--space-3);
   font-family: var(--font-ui);
@@ -364,12 +410,6 @@
 
 .hud-panel-center .hud-btn {
   justify-content: center;
-}
-
-.hud-btn ::ng-deep .btn {
-  flex: 1;
-  justify-content: center;
-  text-align: center;
 }
 
 .hud-btn-lg {
@@ -390,11 +430,6 @@
 .hud-reading-footer .hud-btn {
   justify-content: center;
   margin-top: 0;
-}
-
-.hud-answer ::ng-deep .btn {
-  font-family: var(--font-ui);
-  font-size: var(--fs-lead);
 }
 
 .hud-castle-actions {

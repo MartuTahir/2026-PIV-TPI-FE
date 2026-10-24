@@ -34,15 +34,11 @@ import {
 } from '../../data-access/group-progress/group-progress-summary';
 import { GroupComparisonTableComponent } from '../../ui/group-comparison-table/group-comparison-table.component';
 
-/** Characters of the student id shown when Courses does not bring the name. */
-const SHORT_ID_LENGTH = 8;
-
 /** One row of the table, ready to render. */
 interface ProgressLine {
   studentId: string;
   /** Name from Courses; null when the roster does not bring this student. */
   name: string | null;
-  shortId: string;
   xp: number;
   completed: number;
   total: number;
@@ -87,7 +83,7 @@ interface ProgressLine {
           [title]="'groupProgress.groupsErrorTitle' | t"
           [description]="'groupProgress.retryHint' | t"
         >
-          <generic-button action variant="secondary" size="sm" (click)="groups.reload()">
+          <generic-button action variant="ghost" size="sm" (click)="groups.reload()">
             {{ 'groupProgress.retry' | t }}
           </generic-button>
         </generic-empty-state>
@@ -100,6 +96,8 @@ interface ProgressLine {
         @if (comparisonRows().length >= 2) {
           <app-group-comparison-table
             [summaries]="comparisonRows()"
+            [retrying]="cohortProgress.isLoading()"
+            (retryRequested)="cohortProgress.reload()"
             (groupSelected)="selectGroupFromComparison($event)"
           />
         }
@@ -125,7 +123,7 @@ interface ProgressLine {
               [title]="'groupProgress.progressErrorTitle' | t"
               [description]="'groupProgress.retryHint' | t"
             >
-              <generic-button action variant="secondary" size="sm" (click)="progress.reload()">
+              <generic-button action variant="ghost" size="sm" (click)="progress.reload()">
                 {{ 'groupProgress.retry' | t }}
               </generic-button>
             </generic-empty-state>
@@ -152,9 +150,7 @@ interface ProgressLine {
               >
                 <ng-template genericTableCell="name" let-row>
                   @let line = lineOf(row);
-                  <generic-cell-name
-                    [name]="line.name ?? ('groupProgress.unknownStudent' | t: { id: line.shortId })"
-                  />
+                  <generic-cell-name [name]="line.name ?? ('groupProgress.unknownStudent' | t)" />
                 </ng-template>
                 <ng-template genericTableCell="progress" let-row>
                   @let line = lineOf(row);
@@ -179,6 +175,7 @@ interface ProgressLine {
 
         <generic-callout tone="info" [title]="'groupProgress.rankingNoteTitle' | t">
           <p class="note">{{ 'groupProgress.rankingNote' | t }}</p>
+          <!-- A text link inside the note, not a button: it keeps the primary color of the page. -->
           <a class="note-link" [routerLink]="['/ranking', courseId]">
             {{ 'groupProgress.rankingLink' | t }}
           </a>
@@ -274,7 +271,6 @@ export class GroupProgressPageComponent {
     return students.map(student => ({
       studentId: student.studentId,
       name: names.get(student.studentId) ?? null,
-      shortId: student.studentId.slice(0, SHORT_ID_LENGTH),
       xp: student.xpTotal,
       completed: student.completedNodes,
       total: student.totalNodes,

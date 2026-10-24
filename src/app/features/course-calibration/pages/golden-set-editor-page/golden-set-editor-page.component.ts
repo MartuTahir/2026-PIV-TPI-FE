@@ -17,12 +17,11 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericIcon,
-  GenericModal,
+  GenericConfirmModal,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
@@ -32,7 +31,6 @@ import {
   isNotFound,
   MAX_CASES,
   MIN_CASES,
-  scoresComplete,
 } from '../../data-access/calibration.models';
 import {
   CourseCalibrationRunsService,
@@ -43,9 +41,7 @@ import { PublishConfirmComponent } from '../../ui/editors/publish-confirm/publis
 import { GoldenSetImportModalComponent } from '../../ui/golden-set-import-modal/golden-set-import-modal.component';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { GoldenSetRunsPanelComponent } from '../golden-set-runs-panel/golden-set-runs-panel.component';
-
-/** How long a case excerpt is in the list. */
-const EXCERPT_LENGTH = 120;
+import { GoldenSetVersionView } from './golden-set-version-view';
 
 /**
  * Golden Set editor (`/courses/:cohortId/settings/calibration/golden-sets/:versionId`).
@@ -64,11 +60,10 @@ const EXCERPT_LENGTH = 120;
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
-    GenericModal,
+    GenericConfirmModal,
     GenericSkeleton,
     GoldenSetImportModalComponent,
     GoldenSetRunsPanelComponent,
-    OverlayFocusDirective,
     PublishConfirmComponent,
     RouterLink,
     TPipe,
@@ -77,20 +72,17 @@ const EXCERPT_LENGTH = 120;
   styleUrl: './golden-set-editor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class GoldenSetEditorPageComponent {
+export class GoldenSetEditorPageComponent extends GoldenSetVersionView {
   private readonly facade = inject(CohortContextFacade);
   private readonly goldenSets = inject(CourseGoldenSetsService);
   private readonly runs = inject(CourseCalibrationRunsService);
   private readonly toast = inject(ToastService);
-  private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Route param. */
   readonly versionId = input.required<string>();
 
-  readonly minCases = MIN_CASES;
-  readonly maxCases = MAX_CASES;
   readonly courseId = computed(() => this.facade.cohort()?.id);
   readonly detail = this.goldenSets.detailResource(() => {
     const courseId = this.courseId();
@@ -99,11 +91,15 @@ export class GoldenSetEditorPageComponent {
   readonly active = this.runs.activeResource(() => this.courseId());
 
   readonly removing = signal<GoldenSetCase | null>(null);
+  /** The case whose removal is in flight: `removing` is already cleared by then. */
+  readonly removingId = signal<string | null>(null);
   readonly busy = signal(false);
   readonly confirmOpen = signal(false);
   readonly importOpen = signal(false);
   /** Why the last action failed, already readable; null when nothing failed. */
   readonly problem = signal<string | null>(null);
+  readonly canRetry = signal(false);
+  private retryFn: (() => void) | null = null;
   /** Publishing keeps its Idempotency-Key while a retry may repeat it. */
   private readonly publishKeys = new IdempotencyKeys();
   /** Creating the next version keeps its key too, for the same reason. */
@@ -119,21 +115,8 @@ export class GoldenSetEditorPageComponent {
     () =>
       `/courses/${this.courseId() ?? ''}/settings/calibration/golden-sets/${this.versionId()}/cases`,
   );
-  /** Unknown (null) while loading or after a failed load: nothing is editable until it is known. */
-  readonly state = computed(() => this.detail.value()?.state ?? null);
-  readonly cases = computed(() => this.detail.value()?.cases ?? []);
   readonly editable = computed(() => this.facade.canWrite() && this.state() === 'DRAFT');
   readonly canCreateNext = computed(() => this.facade.canWrite() && this.state() === 'PUBLISHED');
-  readonly canAdd = computed(() => this.editable() && this.cases().length < MAX_CASES);
-  readonly incomplete = computed(
-    () => this.cases().filter(item => !scoresComplete(item.reference_scores)).length,
-  );
-  readonly countOk = computed(
-    () => this.cases().length >= MIN_CASES && this.cases().length <= MAX_CASES,
-  );
-  readonly canPublish = computed(
-    () => this.editable() && this.countOk() && this.incomplete() === 0,
-  );
   /**
    * Publishing must be confirmed when the course has an active calibration, or when it could not
    * be read (only a 404 rules it out): an unknown state never skips the warning.
@@ -147,29 +130,16 @@ export class GoldenSetEditorPageComponent {
   );
   readonly removeOpen = computed(() => this.removing() !== null);
 
-  /** @returns the first student message of the case, shortened */
-  excerptOf(item: GoldenSetCase): string {
-    const message = item.transcript.find(entry => entry.role === 'STUDENT') ?? item.transcript[0];
-    const text = message?.content.trim() ?? '';
-    return text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH)}…` : text;
-  }
-
-  isComplete(item: GoldenSetCase): boolean {
-    return scoresComplete(item.reference_scores);
-  }
-
   /** @param count cases a batch import added to the draft */
   onImported(count: number): void {
     this.toast.success(this.i18n.t('courses.calibration.import.done', { count }));
     this.detail.reload();
   }
 
-  reload(): void {
-    this.detail.reload();
-  }
-
   askRemove(item: GoldenSetCase): void {
     this.problem.set(null);
+    this.canRetry.set(false);
+    this.retryFn = null;
     this.removing.set(item);
   }
 
@@ -183,13 +153,14 @@ export class GoldenSetEditorPageComponent {
     }
   }
 
-  confirmRemove(): void {
+  /** @param target the case to remove; the one the dialog asked about unless a retry brings it */
+  confirmRemove(target: GoldenSetCase | null = this.removing()): void {
     const courseId = this.courseId();
-    const target = this.removing();
-    if (!courseId || !target) {
+    if (!courseId || !target || this.busy()) {
       return;
     }
     this.busy.set(true);
+    this.removingId.set(target.id);
     this.goldenSets
       .deleteCase(courseId, this.versionId(), target.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -197,6 +168,7 @@ export class GoldenSetEditorPageComponent {
         next: () => {
           this.busy.set(false);
           this.removing.set(null);
+          this.removingId.set(null);
           this.toast.success(
             this.i18n.t('courses.calibration.goldenSetEditor.toast.removed', {
               order: target.order + 1,
@@ -207,7 +179,13 @@ export class GoldenSetEditorPageComponent {
         error: (failure: unknown) => {
           this.busy.set(false);
           this.removing.set(null);
+          this.removingId.set(null);
           this.problem.set(this.describe(failure, 'remove'));
+          // `removing` was cleared above, so the retry carries the case itself.
+          this.retryFn = (): void => {
+            this.confirmRemove(target);
+          };
+          this.canRetry.set(true);
         },
       });
   }
@@ -218,15 +196,11 @@ export class GoldenSetEditorPageComponent {
       return;
     }
     this.problem.set(null);
-    if (!this.canPublish()) {
-      this.problem.set(
-        this.i18n.t(
-          this.countOk()
-            ? 'courses.calibration.goldenSetEditor.errors.incompleteScores'
-            : 'courses.calibration.goldenSetEditor.errors.caseCount',
-          { min: MIN_CASES, max: MAX_CASES },
-        ),
-      );
+    this.canRetry.set(false);
+    this.retryFn = null;
+    const blocker = this.publishBlocker();
+    if (blocker) {
+      this.problem.set(blocker);
       return;
     }
     if (this.hasActiveCalibration()) {
@@ -238,7 +212,7 @@ export class GoldenSetEditorPageComponent {
 
   publish(): void {
     const courseId = this.courseId();
-    if (!courseId) {
+    if (!courseId || this.busy()) {
       return;
     }
     this.busy.set(true);
@@ -257,8 +231,22 @@ export class GoldenSetEditorPageComponent {
           this.busy.set(false);
           this.confirmOpen.set(false);
           this.problem.set(this.describe(failure, 'publish'));
+          this.retryFn = (): void => {
+            this.publish();
+          };
+          this.canRetry.set(true);
         },
       });
+  }
+
+  retryLastAction(): void {
+    if (this.retryFn) {
+      const fn = this.retryFn;
+      this.problem.set(null);
+      this.canRetry.set(false);
+      this.retryFn = null;
+      fn();
+    }
   }
 
   createNextVersion(): void {
@@ -288,6 +276,10 @@ export class GoldenSetEditorPageComponent {
         error: (failure: unknown) => {
           this.busy.set(false);
           this.problem.set(this.describe(failure, 'next'));
+          this.retryFn = (): void => {
+            this.createNextVersion();
+          };
+          this.canRetry.set(true);
         },
       });
   }

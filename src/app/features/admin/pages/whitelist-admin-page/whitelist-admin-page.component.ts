@@ -7,14 +7,14 @@ import {
   signal,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, Observable, of, Subscription } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TPipe } from '../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
-import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { ErrorCopy, errorSlug, userFacingErrorMessage } from '../../data-access/user-facing-error';
 import {
   ReviewWhitelistRequest,
   WhitelistableRole,
@@ -39,35 +39,15 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
-/** Supports the application's wrapped errors and direct HttpClient problem responses. */
-function whitelistProblem(
-  error: unknown,
-): (Pick<ProblemDetails, 'type'> & { detail?: string }) | null {
-  const value: unknown =
-    error instanceof ApiError
-      ? error.problem
-      : error instanceof HttpErrorResponse
-        ? error.error
-        : null;
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    !('type' in value) ||
-    typeof value.type !== 'string'
-  ) {
-    return null;
-  }
-  return {
-    type: value.type,
-    detail: 'detail' in value && typeof value.detail === 'string' ? value.detail : undefined,
-  };
-}
-
 /** The back answers a repeated email with the `duplicate-email` problem type. */
 function isDuplicateEmail(error: unknown): boolean {
-  if (error instanceof ApiError && error.slug === 'duplicate-email') return true;
-  return whitelistProblem(error)?.type.endsWith('/duplicate-email') ?? false;
+  return errorSlug(error) === 'duplicate-email';
 }
+
+const ENTRIES_ERROR_COPY: ErrorCopy = {
+  bySlug: { validation: 'La lista cambió mientras la recorrías. Volvé a cargarla.' },
+  fallback: 'Reintentá cargar la lista.',
+};
 
 type WhitelistView = 'enabled' | 'pending' | 'done';
 
@@ -328,7 +308,12 @@ export class WhitelistAdminPageComponent {
     this.poolRequest = this.adminService
       .listWhitelist(0, SEARCH_POOL_SIZE)
       .pipe(
-        catchError(() => of(null)),
+        catchError(() => {
+          this.toast.error(
+            'No se pudo realizar la búsqueda en la lista de solicitudes. Reintentá en unos instantes.',
+          );
+          return of(null);
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(response => {
@@ -352,8 +337,7 @@ export class WhitelistAdminPageComponent {
       .listWhitelist(requestedPage, this.pageSize)
       .pipe(
         catchError((error: unknown) => {
-          const problem = whitelistProblem(error);
-          if (requestedPage > 0 && problem?.type.endsWith('/validation')) {
+          if (requestedPage > 0 && errorSlug(error) === 'validation') {
             this.page.set(0);
             this.toast.info('La lista cambió. Volvimos a la primera página.');
             return this.adminService
@@ -377,7 +361,7 @@ export class WhitelistAdminPageComponent {
   }
 
   private entriesFailure(error: unknown): Observable<null> {
-    this.entriesError.set(whitelistProblem(error)?.detail ?? 'Reintentá cargar la lista.');
+    this.entriesError.set(userFacingErrorMessage(error, ENTRIES_ERROR_COPY));
     return of(null);
   }
 
@@ -461,7 +445,9 @@ export class WhitelistAdminPageComponent {
             this.load();
             return;
           }
-          this.toast.error('No pudimos actualizar la solicitud');
+          this.toast.error(
+            'No fue posible actualizar el estado de la solicitud. Por favor, reintentá la acción.',
+          );
         },
       });
   }

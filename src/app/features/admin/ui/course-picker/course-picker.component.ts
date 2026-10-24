@@ -16,7 +16,7 @@ import {
   AdminCourseCatalogService,
   CourseCatalogEntry,
 } from '../../data-access/admin-course-catalog.service';
-import { CourseLookupService, shortCourseId } from '../../data-access/course-lookup.service';
+import { CourseLookupService } from '../../data-access/course-lookup.service';
 import { cohortStatusAndDates } from '../../slices/16-teacher-panel/data-access/teacher-panel.view';
 import {
   SearchableSelectComponent,
@@ -45,7 +45,8 @@ interface PickerCourse {
  * by the page's `CourseLookupService` when it has one, and offered as "unnamed course" otherwise).
  * With `allowAll` a first option stands for the whole platform and has an empty value.
  *
- * Two courses with the same name are told apart by their status and dates, never by an id.
+ * Two courses with the same name are told apart by their status and dates; a course without dates
+ * (one the catalog does not list) by its place among them, "(2)", never by an id.
  */
 @Component({
   selector: 'app-course-picker',
@@ -82,6 +83,11 @@ export class CoursePickerComponent {
   readonly value = input('');
   /** Offers "whole platform" first, for a field where no course is a valid answer. */
   readonly allowAll = input(false);
+  /**
+   * Keeps the field searchable while the course catalog is still loading, instead of reading as
+   * "no courses yet"; once the catalog answers with no course, the field says so.
+   */
+  readonly allowEmptyOptions = input(false);
   /** Text of that option; the whole platform when empty. */
   readonly allLabel = input('');
   /** Ids to offer instead of every course of the catalog. */
@@ -112,9 +118,7 @@ export class CoursePickerComponent {
     this.i18n.lang();
     return {
       placeholder: this.i18n.t(
-        this.courses().length === 0 && !this.allowAll()
-          ? 'admin.courseCatalog.none'
-          : 'admin.courseCatalog.search',
+        this.hasNothingToPick() ? 'admin.courseCatalog.none' : 'admin.courseCatalog.search',
       ),
       noResults: this.i18n.t('admin.courseCatalog.noResults'),
       noneHint: this.i18n.t('admin.courseCatalog.noneHint'),
@@ -168,12 +172,21 @@ export class CoursePickerComponent {
         )
         .map(label => label.toLowerCase()),
     );
-    const options = this.courses().map((course, index) => ({
-      value: course.id,
-      label: repeated.has(labels[index].toLowerCase())
-        ? `${labels[index]} · ${this.tellApart(course)}`
-        : labels[index],
-    }));
+    // Courses of the same name without dates are numbered in the order they are listed.
+    const places = new Map<string, number>();
+    const options = this.courses().map((course, index) => {
+      const key = labels[index].toLowerCase();
+      if (!repeated.has(key)) {
+        return { value: course.id, label: labels[index] };
+      }
+      if (course.entry) {
+        const dates = cohortStatusAndDates(course.entry, this.locale);
+        return { value: course.id, label: `${labels[index]} · ${dates}` };
+      }
+      const place = (places.get(key) ?? 0) + 1;
+      places.set(key, place);
+      return { value: course.id, label: `${labels[index]} (${place})` };
+    });
     const special = [...this.specialOptions()];
     return this.allowAll()
       ? [
@@ -187,14 +200,23 @@ export class CoursePickerComponent {
       : [...special, ...options];
   });
 
-  protected readonly isDisabled = computed(
-    () => this.disabled() || (this.courses().length === 0 && !this.allowAll()),
+  /** No course to offer, and the catalog is not on its way with some (see `allowEmptyOptions`). */
+  private readonly hasNothingToPick = computed(
+    () =>
+      this.courses().length === 0 &&
+      !this.allowAll() &&
+      !(this.allowEmptyOptions() && this.catalogPending()),
   );
 
+  private readonly catalogPending = computed(() => {
+    const state = this.catalog.state();
+    return state === 'idle' || state === 'loading';
+  });
+
+  protected readonly isDisabled = computed(() => this.disabled() || this.hasNothingToPick());
+
   protected readonly effectiveDisabledHint = computed(
-    () =>
-      this.disabledHint() ||
-      (this.courses().length === 0 && !this.allowAll() ? this.texts().noneHint : ''),
+    () => this.disabledHint() || (this.hasNothingToPick() ? this.texts().noneHint : ''),
   );
 
   constructor() {
@@ -205,13 +227,6 @@ export class CoursePickerComponent {
         untracked(() => this.lookup?.request(ids));
       }
     });
-  }
-
-  /** What tells a course from another of the same name: its status and dates, or else its id. */
-  private tellApart(course: PickerCourse): string {
-    return course.entry
-      ? cohortStatusAndDates(course.entry, this.locale)
-      : shortCourseId(course.id);
   }
 
   private compare(a: PickerCourse, b: PickerCourse): number {

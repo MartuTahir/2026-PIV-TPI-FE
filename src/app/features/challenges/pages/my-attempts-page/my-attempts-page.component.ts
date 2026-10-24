@@ -33,6 +33,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import {
@@ -46,8 +47,11 @@ import { MyAttemptsService } from '../../data-access/my-attempts.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
-import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 
 const VIEW_KEY = 'tpi.view.challenges.myAttempts';
 
@@ -123,6 +127,14 @@ export class MyAttemptsPageComponent {
   readonly filtered = computed(
     () => !!(this.query().search || this.query().status || this.query().type),
   );
+  readonly isAuthError = computed(() => {
+    const status = httpStatusOf(this.resource.error());
+    if (status === 401 || status === 403) return true;
+    const err = this.resource.error() as
+      { slug?: string; cause?: { slug?: string } } | null | undefined;
+    const slug = err?.slug ?? err?.cause?.slug;
+    return slug === 'access-denied' || slug === 'not-authenticated';
+  });
   readonly snapshot = computed(() =>
     this.resource.hasValue() ? this.resource.value() : undefined,
   );
@@ -167,7 +179,8 @@ export class MyAttemptsPageComponent {
       return {
         id: detail.attemptId,
         title: attempt.title ?? this.i18n.t('myAttempts.unknownTitle'),
-        course: courses.get(attempt.courseId) ?? attempt.courseId,
+        // Never the raw course id: a course missing from the student's cohorts gets a label.
+        course: courses.get(attempt.courseId) ?? this.i18n.t('myAttempts.unknownCourse'),
         type: this.i18n.t(`myAttempts.types.${attempt.type ?? 'unknown'}`),
         number: detail.attemptNumber ?? this.i18n.t('myAttempts.notAvailable'),
         date:

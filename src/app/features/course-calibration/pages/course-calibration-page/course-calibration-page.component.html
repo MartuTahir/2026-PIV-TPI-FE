@@ -1,4 +1,9 @@
 <section class="page" aria-labelledby="course-calibration-title">
+  <span class="tpi-sr-only" role="status">
+    @if (!courseId()) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <h2 id="course-calibration-title">{{ 'courses.calibration.title' | t }}</h2>
     <p class="intro">{{ 'courses.calibration.intro' | t }}</p>
@@ -53,7 +58,7 @@
       }
     </div>
   } @else {
-    <div class="loading" role="status" [attr.aria-label]="'courses.calibration.loading' | t">
+    <div class="loading" aria-busy="true">
       <generic-skeleton variant="card" />
       <generic-skeleton variant="card" />
     </div>

@@ -10,6 +10,7 @@ import {
   linkedSignal,
   LOCALE_ID,
   signal,
+  untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -17,9 +18,15 @@ import { GenericButton, GenericCallout, GenericSkeleton, GenericTitle } from '@2
 
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
-import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import {
+  eventScope,
+  IngestedEvent,
+  SourceIngestionStats,
+} from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
 import { IngestionEventsTableComponent } from '../../ui/ingestion-events-table/ingestion-events-table.component';
 import { sourceLabel } from '../../data-access/ingestion-labels';
@@ -28,6 +35,7 @@ import {
   IngestionSummaryPanelComponent,
 } from '../../ui/ingestion-summary-panel/ingestion-summary-panel.component';
 import { SourceHealthBadgeComponent } from '../../ui/source-health-badge/source-health-badge.component';
+import { INGESTION_MONITOR_HELP_TOPICS } from '../../help-topics';
 
 /** How often the freshness and the open source's events are reloaded while the page stays open. */
 export const FRESHNESS_REFRESH_MS = 5_000;
@@ -54,22 +62,23 @@ function readFine(resource: {
     GenericCallout,
     GenericSkeleton,
     GenericTitle,
+    HelpHintComponent,
     TPipe,
     IngestionSummaryPanelComponent,
     IngestionEventsTableComponent,
     SourceHealthBadgeComponent,
   ],
+  providers: [CourseLookupService],
   template: `
     <section class="ingestion-monitor-page">
       <header class="page-head">
-        <div>
+        <div class="title-row">
           <generic-title [level]="1">
             {{ 'admin.backoffice.ingestion.pageTitle' | t }}
           </generic-title>
-          <p class="page-description">
-            {{ 'admin.backoffice.ingestion.pageDescription' | t }}
-          </p>
+          <app-help-hint [topic]="help.dataMonitor" />
         </div>
+        <p class="page-description">{{ 'admin.backoffice.ingestion.pageDescription' | t }}</p>
       </header>
 
       @if (refreshFailed()) {
@@ -115,23 +124,28 @@ function readFine(resource: {
             <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
           </div>
         } @else if (!hasEvents() && eventsResource.error()) {
-          <generic-callout tone="danger" [title]="'admin.backoffice.ingestion.error' | t">
+          <generic-callout
+            tone="danger"
+            [title]="'admin.backoffice.ingestion.eventsErrorTitle' | t"
+          >
             <p>{{ 'admin.backoffice.ingestion.loadEventsError' | t }}</p>
             <generic-button action variant="ghost" size="sm" (click)="eventsResource.reload()">
               {{ 'admin.backoffice.ingestion.retry' | t }}
             </generic-button>
           </generic-callout>
         } @else {
-          <app-ingestion-events-table [events]="events()" [sourceTeam]="team" />
+          <app-ingestion-events-table
+            [events]="events()"
+            [sourceTeam]="team"
+            [courseNames]="courses.names()"
+          />
         }
       } @else {
         <!-- Overview: only the state of each source; the events are one click away. -->
         <div class="view-head">
-          <div>
+          <div class="title-row">
             <generic-title [level]="2">{{ 'admin.backoffice.ingestion.topics' | t }}</generic-title>
-            <p class="view-description">
-              {{ 'admin.backoffice.ingestion.topicsDescription' | t }}
-            </p>
+            <app-help-hint [topic]="help.sourceStates" />
           </div>
         </div>
 
@@ -146,7 +160,10 @@ function readFine(resource: {
             <generic-skeleton variant="card" aria-hidden="true" />
           </div>
         } @else if (freshnessResource.error()) {
-          <generic-callout tone="danger" [title]="'admin.backoffice.ingestion.error' | t">
+          <generic-callout
+            tone="danger"
+            [title]="'admin.backoffice.ingestion.freshnessErrorTitle' | t"
+          >
             <p>{{ 'admin.backoffice.ingestion.freshnessLoadError' | t }}</p>
             <generic-button action variant="ghost" size="sm" (click)="freshnessResource.reload()">
               {{ 'admin.backoffice.ingestion.retry' | t }}
@@ -171,6 +188,7 @@ export class IngestionMonitorPageComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
+  protected readonly courses = inject(CourseLookupService);
   private timer: ReturnType<typeof setInterval> | undefined;
   /** True when a minute was skipped with the tab hidden: coming back reads everything at once. */
   private missedWhileHidden = false;
@@ -255,6 +273,7 @@ export class IngestionMonitorPageComponent {
     }
   });
 
+  protected readonly help = INGESTION_MONITOR_HELP_TOPICS;
   protected readonly sourceName = sourceLabel;
   protected readonly ageOf = (stats: SourceIngestionStats): string =>
     describeAge(stats.minutesSinceLastEvent, this.i18n);
@@ -265,6 +284,20 @@ export class IngestionMonitorPageComponent {
     inject(BreadcrumbService).bindPageCrumbs(() => {
       const team = this.team();
       return team ? [{ label: sourceLabel(team) }] : [];
+    });
+    // A course is shown by its name: ask for the course of each event that has one. Without any,
+    // nothing is asked, so a backend that does not send the scope yet costs no extra request.
+    effect(() => {
+      const ids = new Set<string>();
+      for (const event of this.events()) {
+        const courseId = (event.courseId ?? '').trim();
+        if (eventScope(event) === 'COURSE' && courseId !== '') {
+          ids.add(courseId);
+        }
+      }
+      if (ids.size > 0) {
+        untracked(() => this.courses.request(ids));
+      }
     });
     this.startPolling();
     const onVisibilityChange = (): void => {

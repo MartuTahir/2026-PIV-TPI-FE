@@ -115,6 +115,16 @@ describe('EditOfferPageComponent', () => {
     return textOf(fixture);
   }
 
+  it('says the offer does not exist without printing the id the URL carried', () => {
+    const offerId = '3f2a9c1e-7b4d-4e8a-9d21-5c6b8a0f1e34';
+    fixture.componentRef.setInput('offerId', offerId);
+    fixture.detectChanges();
+
+    expect(text()).toContain('No encontramos la oferta');
+    expect(text()).toContain('La oferta solicitada no existe');
+    expect(text()).not.toContain(offerId);
+  });
+
   it('replaces the form with the closed notice when Courses archived the course', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).not.toBeNull();
 
@@ -528,8 +538,8 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
     fixture.detectChanges();
   });
 
-  it('heads the page with the title and the subtitle, and no back link: the breadcrumb is the way up', () => {
-    expect(host().querySelector('a.back')).toBeNull();
+  it('heads the page with a way back to Tienda, the title and the subtitle', () => {
+    expect(host().querySelector('app-back-link')?.textContent).toContain('Volver a Tienda');
     expect(host().querySelector('h1')?.textContent).toBe('Editar oferta');
     expect(text()).toContain('Los cambios se ven en la tienda de Cohorte 2026 apenas guardás.');
   });

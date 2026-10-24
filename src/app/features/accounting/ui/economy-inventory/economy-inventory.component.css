@@ -2,11 +2,13 @@
   display: block;
 }
 
-/* Backpack, available items and the picked item side by side; they stack on smaller screens. */
+/* Backpack and available items side by side; they stack on smaller screens. The picked item
+   opens in a popup beside its tile. */
 .inventory {
+  position: relative;
   display: grid;
-  grid-template-areas: 'bag items detail';
-  grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr) minmax(0, 18rem);
+  grid-template-areas: 'bag items';
+  grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
 }
@@ -18,33 +20,22 @@
   font-size: var(--fs-small);
 }
 
-/* Suitcase: a card with one compartment per scope; the mascot peeks over it. */
+/* Suitcase: a card with the backpack in 3D and one compartment per scope. */
 .suitcase {
-  --peek: 4.5rem;
-
   position: sticky;
   top: var(--space-4);
   grid-area: bag;
-  padding-top: var(--peek);
-}
-
-/* The suitcase body hides the lower edge of the mascot, as the login card does. */
-.mascot {
-  position: absolute;
-  top: 0;
-  left: var(--space-4);
-  width: 110px;
 }
 
 .catalog {
   grid-area: items;
 }
 
-/* The picked item stays in view while the student scrolls the list. */
-.detail {
-  position: sticky;
-  top: var(--space-4);
-  grid-area: detail;
+/* Laid over the card header, right after its title (HelpHintBesideTitleDirective places it). */
+.title-hint {
+  position: absolute;
+  margin-left: var(--space-1);
+  visibility: hidden;
 }
 
 .suitcase-body {
@@ -59,15 +50,24 @@
   border-radius: var(--radius-card);
 }
 
+/* The backpack showcase on top, centered, with the slots in use under it. */
 .pack-head {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
+.pack-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The 3D showcase of the backpack, as large as the suitcase allows. */
 .pack-art {
-  flex: none;
-  width: 6.5rem;
+  width: min(100%, 20rem);
 }
 
 .slot-meter {
@@ -94,14 +94,6 @@
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
-}
-
-.title {
-  margin: 0;
-  color: var(--text-primary);
-  font-family: var(--font-display);
-  font-size: var(--fs-lead);
-  line-height: 1.4;
 }
 
 .compartments {
@@ -163,63 +155,196 @@
   touch-action: pan-y;
 }
 
+/* With a slot chosen, the items that cannot go in its row fade so the ones that can stand out. */
+.drag.off-target {
+  opacity: 0.35;
+  transition: opacity 150ms ease;
+}
+
+.drag.off-target:hover,
+.drag.off-target:focus-within {
+  opacity: 0.6;
+}
+
+/* Every item glows in the colour of its scope, as the kit tile marks it; a chosen slot dims the rest. */
+.drag[data-glow='general'] {
+  --glow-color: var(--accent-gold-fill);
+}
+
+.drag[data-glow='practice'] {
+  --glow-color: var(--accent-danger-fill);
+}
+
+.drag[data-glow='theory'] {
+  --glow-color: var(--accent-primary-fill);
+}
+
+/* A ring in the scope colour with a soft halo that breathes, drawn behind the tile so the units
+   badge stays on top; the list keeps room for the halo. */
+.drag.glow {
+  position: relative;
+  justify-self: start;
+  isolation: isolate;
+}
+
+.drag.glow::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: var(--radius-control);
+  box-shadow:
+    0 0 0 2px var(--glow-color),
+    0 0 8px 1px color-mix(in srgb, var(--glow-color) 55%, transparent);
+  pointer-events: none;
+  content: '';
+  animation: scope-glow 2s ease-in-out infinite;
+}
+
+@keyframes scope-glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drag.glow::after {
+    animation: none;
+  }
+}
+
 .cdk-drag-preview {
   opacity: 0.9;
 }
 
-.hint {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
+/* The chosen slot keeps the kit "ready" glow and adds a solid ring, so it reads as picked. */
+.drop.chosen {
+  border-radius: var(--radius-control);
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+/* Room kept for the chosen-slot message, so choosing a slot does not grow the suitcase. */
+.target {
+  min-height: 2lh;
   margin: 0;
-  color: var(--text-muted);
-  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
-.hint generic-icon {
-  flex: none;
-  color: var(--accent-primary-fill);
-}
-
-/* Available items: search and order, filters, the list and its pager. */
+/* Available items: the search with the menu of filters and order beside it, then the list. */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-2) var(--space-3);
   margin-top: var(--space-3);
 }
 
+/* The search takes the room the filters menu leaves. */
 .search {
   flex: 1 1 14rem;
   min-width: 0;
 }
 
-.filters {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
+.results {
+  min-height: 1lh;
+  margin: var(--space-3) 0 0;
 }
 
-.results-bar {
+/* As wide as the panel it opens ([width]="288") and as high as the search beside it (the kit's
+   38px control height), so the menu keeps its size open and the toolbar lines up. */
+.filter-trigger {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  inline-size: 18rem;
+  max-inline-size: 100%;
+  block-size: 2.375rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+  color: var(--tpi-text);
+  text-align: start;
+}
+
+.toolbar generic-popover:hover .filter-trigger,
+.toolbar generic-popover:focus-within .filter-trigger {
+  border-color: var(--tpi-primary);
+}
+
+.filter-label {
+  flex: none;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.filter-value {
+  display: flex;
+  flex: 1;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: 2.25rem;
-  margin-top: var(--space-3);
+  min-inline-size: 0;
+  font-size: var(--fs-small);
+}
+
+.filter-value > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-value generic-icon {
+  flex-shrink: 0;
+  transform: rotate(90deg);
+}
+
+/* The panel scrolls as a whole, so the search and "Limpiar filtros" stay at its end. */
+.filter-panel {
+  display: grid;
+  gap: var(--space-4);
+  max-height: min(32rem, 70vh);
+  padding: var(--space-3);
+  overflow-y: auto;
+}
+
+.filter-options {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0 0 var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.filter-options legend {
+  margin-bottom: var(--space-3);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.filter-sort {
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--tpi-border);
 }
 
 .pool {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
   gap: var(--space-3) var(--space-2);
   align-content: start;
   min-height: 8.5rem;
-  padding: var(--space-3) var(--space-1);
-  border-block: 1px solid var(--border-subtle);
+  padding: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* TODO(ui-kit): generic-item-tile has a fixed 52px size; the list draws its tiles a quarter
+   larger, as a whole so the icon, the scope marker and the units badge keep their proportions. */
+.pool app-accounting-item-slot {
+  zoom: 1.25;
 }
 
 .pool:focus-visible {
@@ -237,34 +362,99 @@
   padding-top: var(--space-3);
 }
 
-/* The picked item, with its "Equipar" or "Quitar" action. */
-.info {
+/* The picked item with its "Equipar" or "Quitar" action, in a popup beside its tile. It does not
+   block the list, so a double click still works. */
+.popup {
+  --arrow-size: 0.75rem;
+  --arrow-left: 50%;
+
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
+  gap: var(--space-4);
+  width: 23rem;
+  max-width: calc(100vw - 2 * var(--space-4));
+  padding: var(--space-4);
   color: var(--text-primary);
   font-size: var(--fs-small);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-primary);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 
-.info-head {
+/* The arrow points at the tile: centred, or over the tile when the popup lines up with an edge. */
+.popup[data-align='start'] {
+  --arrow-left: 2rem;
+}
+
+.popup[data-align='end'] {
+  --arrow-left: calc(100% - 2rem);
+}
+
+.popup::before {
+  position: absolute;
+  bottom: 100%;
+  left: var(--arrow-left);
+  width: var(--arrow-size);
+  height: var(--arrow-size);
+  background: var(--tpi-surface);
+  border-top: 1px solid var(--tpi-primary);
+  border-left: 1px solid var(--tpi-primary);
+  content: '';
+  transform: translate(-50%, 50%) rotate(45deg);
+}
+
+.popup.above::before {
+  top: 100%;
+  bottom: auto;
+  transform: translate(-50%, -50%) rotate(225deg);
+}
+
+.popup-body {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
+  gap: var(--space-4);
+  align-items: flex-start;
+  padding-right: var(--space-6);
 }
 
-.info-art {
+.popup-art {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  color: var(--text-primary);
+  width: 4rem;
+  height: 4rem;
   background: var(--bg-surface-alt);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control);
+}
+
+.popup-title {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+.popup-close {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+}
+
+/* Centered at the bottom of the popup, it runs into its bottom padding so the border cuts the
+   mascot below the eyes. */
+.peek {
+  display: flex;
+  justify-content: center;
+  height: 3rem;
+  margin-bottom: calc(var(--space-4) * -1);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.peek .mascot {
+  flex: none;
+  width: 5.5rem;
 }
 
 .info-text {
@@ -284,66 +474,92 @@
   color: var(--urgent);
 }
 
-/* Side by side, the three panels are as tall as the tallest one. */
-@media (width >= 1400px) {
+/* Side by side, the list card is as tall as the suitcase and the list fills what its card leaves:
+   a page is as many tiles as fit there (EconomyInventoryComponent measures it), so the list pages
+   instead of growing the card. */
+@media (width >= 900px) {
   .inventory {
     align-items: stretch;
   }
 
-  .suitcase,
-  .detail {
+  .suitcase {
     position: relative;
     top: 0;
     display: flex;
     flex-direction: column;
   }
 
-  .suitcase-body,
-  .detail generic-section-card {
+  .suitcase-body {
     flex: 1;
   }
 
-  .catalog,
-  .detail generic-section-card {
+  /* The square 3D backpack gives up the height the slots need, so the page fits the screen
+     instead of scrolling a little; it never goes below a readable size. */
+  .pack-art {
+    width: clamp(10rem, calc(100dvh - 42.5rem), 20rem);
+  }
+
+  .catalog {
     display: flex;
     flex-direction: column;
   }
 
   /* TODO(ui-kit#179): drop these ::ng-deep rules once GenericSectionCard can fill its cell.
      ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#179. */
-  :is(.catalog, .detail) ::ng-deep generic-card {
+  .catalog ::ng-deep generic-card {
     flex: 1;
     display: flex;
     flex-direction: column;
   }
 
-  /* ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#179. */
-  :is(.catalog, .detail) ::ng-deep .tpi-card {
+  /* ui-review: UI-004; the list takes the height left in the kit card, pending ui-kit#179. */
+  .catalog ::ng-deep .tpi-card {
     flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Its own content does not size it, so a long list never stretches the row. */
+  .pool {
+    flex: 1 1 0;
+    min-height: 10rem;
+    contain: size;
+    overflow: hidden;
   }
 }
 
-/* No room for three columns: the picked item goes under the list. */
-@media (width < 1400px) {
-  .inventory {
-    grid-template-areas:
-      'bag items'
-      'bag detail';
-    grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr);
+/* Short windows: even at its smallest the stacked backpack leaves the page scrolling (about 108px
+   at 776px high), so it goes beside the slots in use, where it no longer adds their height, and
+   shrinks further. */
+@media (width >= 900px) and (height < 840px) {
+  .pack-head {
+    flex-direction: row;
+    gap: var(--space-3);
   }
 
-  .detail {
-    position: static;
+  .pack-meta {
+    align-items: flex-start;
+  }
+
+  .pack-art {
+    flex: none;
+    width: clamp(8.5rem, calc(100dvh - 40.5rem), 11rem);
+  }
+}
+
+/* Narrower screens give the list a bit more room. */
+@media (width < 1400px) {
+  .inventory {
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
   }
 }
 
 @media (width < 900px) {
   .inventory {
-    grid-template-areas:
+    grid-template:
       'bag'
       'items'
-      'detail';
-    grid-template-columns: minmax(0, 1fr);
+      / minmax(0, 1fr);
   }
 
   .suitcase {
@@ -352,16 +568,7 @@
   }
 }
 
-/* On a phone the mascot would only push the suitcase down, so it stays out. */
 @media (width < 620px) {
-  .suitcase {
-    --peek: 0;
-  }
-
-  .mascot {
-    display: none;
-  }
-
   .compartment {
     grid-template-columns: minmax(0, 1fr);
   }

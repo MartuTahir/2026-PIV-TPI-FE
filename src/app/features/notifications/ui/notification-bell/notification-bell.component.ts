@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -18,12 +19,14 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericIcon,
+  GenericIconButton,
   GenericPopover,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
@@ -44,11 +47,19 @@ import {
   hasActiveFilters,
   type NotificationFilters,
 } from '../../data-access/notification-filters';
+import { relativeTime } from '../../data-access/notification-time';
+import { ExternalInvitationsService } from '../../data-access/services/external-invitations.service';
 import { NotificationsService } from '../../data-access/services/notifications.service';
 import { NotificationFiltersComponent } from '../notification-filters/notification-filters.component';
+import { NotificationIconComponent } from '../notification-icon/notification-icon.component';
 
-const PANEL_PAGE_SIZE = 20;
+/** The panel shows the latest notices only; the rest are in the history page. */
+export const PANEL_PAGE_SIZE = 10;
 const HISTORY_ROUTE = '/notifications';
+/** Query parameter of the history page that opens its channel settings tab. */
+const CHANNELS_TAB_QUERY = { tab: 'channels' } as const;
+/** Query parameter of the history page that opens the invitation centre. */
+const INVITATIONS_TAB_QUERY = { tab: 'invitations' } as const;
 
 /** Item texts the panel clamps to two lines. */
 const CLAMPED_TEXT = '.bell-clamp';
@@ -85,14 +96,16 @@ interface PeekState {
 }
 
 /**
- * Bell trigger and floating history panel, with the compact filters. The kit GenericPopover
- * anchors the panel and handles Escape, outside clicks and the focus return to the bell.
+ * Bell trigger and floating panel with the latest notices and the compact filters. The kit
+ * GenericPopover anchors the panel and handles Escape, outside clicks and the focus return to
+ * the bell. The bell and the chat panel never stay open together: opening one closes the other.
  * Mount it from the shell when the navbar is allowed to change.
  */
 @Component({
   selector: 'app-notification-bell',
   imports: [
     GenericIcon,
+    GenericIconButton,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -103,6 +116,7 @@ interface PeekState {
     NgTemplateOutlet,
     CountBubbleDirective,
     NotificationFiltersComponent,
+    NotificationIconComponent,
     TPipe,
   ],
   providers: [UserLookupService],
@@ -117,6 +131,15 @@ export class NotificationBellComponent {
   private readonly router = inject(Router);
   private readonly chatPanel = inject(ChatPanelStateService);
   private readonly toast = inject(ToastService);
+  private readonly tokens = inject(TokenStoreService);
+  private readonly invitationsApi = inject(ExternalInvitationsService);
+
+  private readonly isStudent = computed(() => this.tokens.roles().includes('STUDENT'));
+  private readonly pendingInvitations = this.invitationsApi.pending(this.isStudent);
+  /** Pending course-group invites, shown on the invitations shortcut. */
+  protected readonly invitationCount = computed(() =>
+    this.isStudent() ? (this.pendingInvitations.value()?.length ?? 0) : 0,
+  );
 
   /**
    * Chat notices stay in the list only for a role that has the panel. Anyone else
@@ -135,6 +158,9 @@ export class NotificationBellComponent {
    * item has keyboard focus.
    */
   protected readonly peek = signal<PeekState | null>(null);
+
+  /** Moment the relative times are counted from; refreshed every time the panel opens. */
+  private readonly now = signal(new Date());
 
   /** The panel shows a list narrowed by the user, so "empty" means "nothing matches". */
   protected readonly isFiltered = computed(() => hasActiveFilters(this.service.filters()));
@@ -166,6 +192,12 @@ export class NotificationBellComponent {
         .filter((id): id is string => id !== null);
       this.names.request(ids);
     });
+    // The chat panel opening (from its own button) closes the bell.
+    effect(() => {
+      if (this.chatPanel.isOpen() && untracked(() => this.service.isPanelOpen())) {
+        this.service.closePanel();
+      }
+    });
     this.service.fetchUnreadCount();
     this.service.connectStream();
     inject(DestroyRef).onDestroy(() => {
@@ -188,6 +220,8 @@ export class NotificationBellComponent {
       return;
     }
     if (this.service.isPanelOpen()) return;
+    this.chatPanel.close();
+    this.now.set(new Date());
     this.service.openPanel();
     this.service.fetchNotifications(0, PANEL_PAGE_SIZE);
     this.service.fetchCategories();
@@ -198,8 +232,10 @@ export class NotificationBellComponent {
     this.service.fetchNotifications(0, PANEL_PAGE_SIZE);
   }
 
-  loadMore(): void {
-    this.service.fetchNotifications(this.service.currentPage() + 1, PANEL_PAGE_SIZE);
+  /** The close button of the panel; the focus goes back to the bell like with Escape. */
+  close(): void {
+    this.peek.set(null);
+    this.service.closePanel();
   }
 
   applyFilters(filters: NotificationFilters): void {
@@ -256,15 +292,16 @@ export class NotificationBellComponent {
     this.peek.set(null);
     this.service.markAsRead(item.id);
     this.service.closePanel();
-    // A chat notice opens this panel on its conversation, including the mentioned message.
+    if (!item.targetUrl) return;
+    // A chat notice opens the chat panel on its conversation, including the mentioned message.
+    // One without a conversation (a message request) opens the panel on its list.
     // A role without the panel never reaches this click: those notices are not listed.
-    if (
-      item.targetUrl &&
-      !this.chatPanel.openFromUrl(item.targetUrl) &&
-      !isChatUrl(item.targetUrl)
-    ) {
-      void this.router.navigateByUrl(item.targetUrl);
+    if (this.chatPanel.openFromUrl(item.targetUrl)) return;
+    if (isChatUrl(item.targetUrl)) {
+      this.chatPanel.open();
+      return;
     }
+    void this.router.navigateByUrl(item.targetUrl);
   }
 
   protected isActionDisabled(item: UserNotification): boolean {
@@ -292,30 +329,27 @@ export class NotificationBellComponent {
         this.service.markAsRead(item.id);
         this.service.fetchNotifications(0, PANEL_PAGE_SIZE);
       },
-      error: (err: HttpErrorResponse) => {
+      error: (_err: HttpErrorResponse) => {
         this.executingActionId.set(null);
-        const detail =
-          typeof err.error === 'object' && err.error !== null && 'detail' in err.error
-            ? String((err.error as { detail?: unknown }).detail)
-            : undefined;
-        this.toast.error(detail ?? this.i18n.t('notifications.actionError'));
+        this.toast.error(this.i18n.t('notifications.actionError'));
       },
     });
   }
 
-  openPreferences(): void {
+  /** Leaves the panel for the channel settings tab of the history page. */
+  openChannels(): void {
     this.service.closePanel();
-    void this.router.navigate(['/profile'], { queryParams: { tab: 'security' } });
+    void this.router.navigate([HISTORY_ROUTE], { queryParams: CHANNELS_TAB_QUERY });
   }
 
-  formatDate(value: string): string {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return value;
-    }
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(date);
+  /** Leaves the panel for the invitation centre. */
+  openInvitations(): void {
+    this.service.closePanel();
+    void this.router.navigate([HISTORY_ROUTE], { queryParams: INVITATIONS_TAB_QUERY });
+  }
+
+  /** How long ago the notice arrived, abbreviated: "Hace 4 min". */
+  itemTime(item: UserNotification): string {
+    return relativeTime(item.createdAt, this.now(), this.i18n.locale(), 'short');
   }
 }

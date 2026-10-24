@@ -39,7 +39,9 @@ describe('ChangePasswordFormComponent', () => {
     TestBed.configureTestingModule({
       imports: [ChangePasswordFormComponent],
       providers: [
-        provideFakeI18n(),
+        provideFakeI18n({
+          'auth.changePassword.passwordMismatch': 'Las contraseñas no coinciden.',
+        }),
         { provide: AuthService, useValue: auth },
         { provide: Router, useValue: router },
       ],

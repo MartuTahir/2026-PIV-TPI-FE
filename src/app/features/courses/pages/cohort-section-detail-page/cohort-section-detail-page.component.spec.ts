@@ -145,7 +145,7 @@ describe('CohortSectionDetailPageComponent', () => {
   it('shows the error callout with retry', () => {
     service.error.set(new Error('boom'));
     fixture.detectChanges();
-    expect(compiled.querySelector('generic-callout[tone="red"]')).toBeTruthy();
+    expect(compiled.querySelector('generic-callout[tone="danger"]')).toBeTruthy();
   });
 
   it('navigates to roadmap when openInRoadmap is called', () => {
@@ -168,5 +168,53 @@ describe('CohortSectionDetailPageComponent', () => {
 
     component.setSubsectionOpen('subsection-1', false);
     expect(component.isSubsectionOpen('subsection-1')).toBe(false);
+  });
+
+  describe('text written in Markdown', () => {
+    const markdownSection = (description: string): SectionResponse => ({
+      ...SECTION,
+      description,
+      settings: {
+        ...SECTION.settings,
+        content: { format: 'MARKDOWN', html: '# Tema\n\nTexto con **negrita**' },
+      },
+    });
+
+    it('renders it as Markdown when it is shown from the section content', () => {
+      service.value.set(markdownSection(''));
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('.section-description h2')?.textContent).toBe('Tema');
+      expect(compiled.querySelector('.section-description strong')?.textContent).toBe('negrita');
+      expect(compiled.textContent).not.toContain('**negrita**');
+      expect(compiled.textContent).not.toContain('# Tema');
+    });
+
+    it('keeps showing the summary first when the section has one', () => {
+      service.value.set(markdownSection('Resumen de la unidad'));
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('app-section-markdown')).toBeNull();
+      expect(compiled.querySelector('.section-description')?.textContent).toContain(
+        'Resumen de la unidad',
+      );
+    });
+
+    it('does not use the Markdown view for an HTML section', () => {
+      service.value.set({
+        ...SECTION,
+        description: '',
+        settings: {
+          ...SECTION.settings,
+          content: { format: 'HTML', html: '<p>Cuerpo en HTML</p>' },
+        },
+      });
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('app-section-markdown')).toBeNull();
+      expect(compiled.querySelector('.section-description')?.textContent).toContain(
+        'Cuerpo en HTML',
+      );
+    });
   });
 });

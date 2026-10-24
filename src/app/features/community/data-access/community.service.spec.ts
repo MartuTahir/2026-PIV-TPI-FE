@@ -19,6 +19,7 @@ import {
   AttachmentUploadUrl,
   CohortCommunity,
   CohortMe,
+  FeedPage,
   Forum,
   PostComment,
   PostDetail,
@@ -320,6 +321,25 @@ describe('CommunityService', () => {
       params: { page: 1, size: 20 },
     });
     expect(result).toEqual(mockPostDetail);
+  });
+
+  it('searches the cohort questions by text without the global error toast', () => {
+    const page: FeedPage = { items: [], page: 0, size: 8, total: 0 };
+    httpMock.get.mockReturnValue(of(page));
+
+    let result: FeedPage | undefined;
+    service.searchPosts(mockCohortId, 'recursión').subscribe(res => {
+      result = res;
+    });
+
+    const [url, options] = httpMock.get.mock.calls[0] as [
+      string,
+      { params: Record<string, unknown>; context: HttpContext },
+    ];
+    expect(url).toBe(`/community/cohorts/${mockCohortId}/posts`);
+    expect(options.params).toEqual({ q: 'recursión', size: 8 });
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(result).toEqual(page);
   });
 
   it('submits a new answer to a post thread', () => {

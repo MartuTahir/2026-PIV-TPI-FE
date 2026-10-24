@@ -1,21 +1,22 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
-import { catchError, of } from 'rxjs';
-import { GenericButton, GenericCard, GenericConfirmModal, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericConfirmModal,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
-import {
-  providerAccountTakenMessage,
-  providerAlreadyLinkedMessage,
-} from '../../../onboarding/data-access/git-link-errors';
 import {
   GitLinkProvider,
   GitLinkReturn,
   GitLinkService,
   GitProviderLinkView,
 } from '../../../onboarding/data-access/git-link.service';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 interface ProviderRow {
   id: GitLinkProvider;
@@ -28,6 +29,13 @@ const PROVIDERS: ProviderRow[] = [
   { id: 'GITLAB', label: 'GitLab' },
 ];
 
+/** The message of each error the link endpoints answer; any other slug gets the generic one. */
+const ERROR_KEYS: ReadonlyMap<string, string> = new Map([
+  ['provider-not-supported', 'profile.linkedProviders.unavailable'],
+  ['provider-already-linked', 'profile.linkedProviders.alreadyLinked'],
+  ['provider-account-taken', 'profile.linkedProviders.accountTaken'],
+]);
+
 /**
  * GitHub, Bitbucket and GitLab rows for the profile and the onboarding step.
  * All providers are always shown, in that order (DEC-BB-10).
@@ -37,6 +45,7 @@ const PROVIDERS: ProviderRow[] = [
   standalone: true,
   imports: [
     NgTemplateOutlet,
+    GenericCallout,
     GenericCard,
     GenericButton,
     GenericConfirmModal,
@@ -51,6 +60,7 @@ const PROVIDERS: ProviderRow[] = [
 export class LinkedProvidersComponent {
   private readonly gitLinks = inject(GitLinkService);
   private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
 
   /** Where the OAuth callback should come back. */
   readonly returnTo = input<GitLinkReturn>('profile');
@@ -66,6 +76,8 @@ export class LinkedProvidersComponent {
 
   protected readonly providers = PROVIDERS;
   protected readonly links = signal<GitProviderLinkView[] | null>(null);
+  /** The list could not be read: an empty list would wrongly say no account is linked. */
+  protected readonly loadFailed = signal(false);
   protected readonly busyProvider = signal<GitLinkProvider | null>(null);
   protected readonly confirmOpen = signal(false);
   protected readonly confirmProvider = signal<GitLinkProvider | null>(null);
@@ -126,7 +138,10 @@ export class LinkedProvidersComponent {
   }
 
   protected confirmLabel(): string {
-    return PROVIDERS.find(row => row.id === this.confirmProvider())?.label ?? 'el proveedor';
+    return (
+      PROVIDERS.find(row => row.id === this.confirmProvider())?.label ??
+      this.i18n.t('profile.linkedProviders.fallbackProvider')
+    );
   }
 
   protected unlink(provider: GitLinkProvider): void {
@@ -144,14 +159,21 @@ export class LinkedProvidersComponent {
     });
   }
 
+  protected retry(): void {
+    this.loadFailed.set(false);
+    this.links.set(null);
+    this.reload();
+  }
+
   private reload(holdEntry = false): void {
-    this.gitLinks
-      .list()
-      .pipe(catchError(() => of([] as GitProviderLinkView[])))
-      .subscribe(links => {
+    this.gitLinks.list({ quiet: true }).subscribe({
+      next: links => {
+        this.loadFailed.set(false);
         this.links.set(links);
         if (links.length > 0 && !holdEntry) this.linked.emit();
-      });
+      },
+      error: () => this.loadFailed.set(true),
+    });
   }
 
   /** Returns true when the notice is an error, so onboarding does not skip past it. */
@@ -165,10 +187,7 @@ export class LinkedProvidersComponent {
 
   private messageFor(provider: GitLinkProvider, error: unknown): string {
     const label = PROVIDERS.find(row => row.id === provider)?.label ?? provider;
-    if (!(error instanceof ApiError)) return 'No pudimos completar la acción. Probá de nuevo.';
-    if (error.slug === 'provider-not-supported') return `${label} no está disponible ahora.`;
-    if (error.slug === 'provider-already-linked') return providerAlreadyLinkedMessage(label);
-    if (error.slug === 'provider-account-taken') return providerAccountTakenMessage(label);
-    return 'No pudimos completar la acción. Probá de nuevo.';
+    const key = error instanceof ApiError && error.slug ? ERROR_KEYS.get(error.slug) : undefined;
+    return this.i18n.t(key ?? 'profile.linkedProviders.genericError', { provider: label });
   }
 }

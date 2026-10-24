@@ -8,7 +8,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse, TermsOfServiceDocument } from '../../../../core/models/auth.model';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TermsNoticeSyncService } from '../../../auth/data-access/terms-notice-sync.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -84,7 +84,7 @@ describe('ProfilePageComponent logout confirmation', () => {
   let host: HTMLElement;
   let logoutCalls: number;
   let shellAvatars: (string | null)[];
-  let profileMe: Mock<() => Observable<MeResponse>>;
+  let profileMe: Mock<(options?: { quiet?: boolean }) => Observable<MeResponse>>;
   let uploadBanner: Mock<(file: File) => Observable<MeResponse>>;
   let deleteBanner: Mock<() => Observable<void>>;
   let notificationPreferences: {
@@ -113,7 +113,7 @@ describe('ProfilePageComponent logout confirmation', () => {
         {
           provide: ProfileService,
           useValue: {
-            me: (): Observable<MeResponse> => profileMe(),
+            me: (options?: { quiet?: boolean }): Observable<MeResponse> => profileMe(options),
             uploadAvatar: (): Observable<MeResponse> =>
               of({ ...me, avatarUrl: 'https://files.example/ana.png' }),
             deleteAvatar: (): Observable<void> => of(undefined),
@@ -174,6 +174,29 @@ describe('ProfilePageComponent logout confirmation', () => {
       button => button.textContent?.trim() === text,
     );
   }
+
+  it('reads the profile without the global toast, since the page explains a failure itself', () => {
+    expect(profileMe).toHaveBeenCalledWith({ quiet: true });
+  });
+
+  it('says the profile could not be loaded and reads it again from the retry button', () => {
+    const page = fixture.componentInstance as unknown as { retryMe(): void };
+    profileMe.mockReturnValueOnce(throwError(() => new Error('server error')));
+    page.retryMe();
+    fixture.detectChanges();
+
+    const empty = host.querySelector('generic-empty-state');
+    expect(empty?.textContent).toContain('No pudimos cargar tu información de perfil');
+    // Any failure of /me lands here (500, 403, offline), so the text does not blame the connection.
+    expect(empty?.textContent).not.toContain('conexión');
+
+    profileMe.mockClear();
+    findButton('Reintentar', empty ?? host)?.click();
+    fixture.detectChanges();
+
+    expect(profileMe).toHaveBeenCalledExactlyOnceWith({ quiet: true });
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+  });
 
   /** The logout lives in the security tab, so the tests open it first. */
   function openSecurityTab(): void {
@@ -313,48 +336,6 @@ describe('ProfilePageComponent logout confirmation', () => {
     fixture.detectChanges();
 
     expect(logoutCalls).toBe(1);
-  });
-
-  it('loads three enabled notification preferences and updates only the selected key', () => {
-    openSecurityTab();
-    expect(notificationPreferences.get.mock.calls.length).toBe(1);
-    expect(host.textContent).toContain('Solicitudes de acceso pendientes');
-    expect(host.textContent).toContain('Solicitudes aprobadas');
-    expect(host.textContent).toContain('Solicitudes rechazadas');
-
-    const switches = fixture.debugElement.queryAll(By.css('generic-switch'));
-    expect(switches.length).toBe(3);
-    expect((switches[0].componentInstance as GenericSwitch).checked()).toBe(true);
-    switches[0].triggerEventHandler('checkedChange', false);
-    fixture.detectChanges();
-    expect(notificationPreferences.update).toHaveBeenCalledWith('STAFF_ACCESS_REQUESTED', false);
-  });
-
-  it('renders a typed validation problem when a preference update fails', () => {
-    openSecurityTab();
-    notificationPreferences.update.mockReturnValue(
-      throwError(
-        () =>
-          new ApiError(
-            {
-              type: 'https://tpi.utn.frc/errors/validation',
-              title: 'Invalid preference',
-              status: 400,
-              detail: '',
-              instance: '',
-              requestId: 'request-1',
-            },
-            'validation',
-          ),
-      ),
-    );
-    fixture.debugElement
-      .query(By.css('generic-switch'))
-      .triggerEventHandler('checkedChange', false);
-    fixture.detectChanges();
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-      'No se pudo guardar la preferencia',
-    );
   });
 
   describe('dyslexia switch', () => {
@@ -591,6 +572,21 @@ describe('ProfilePageComponent upcoming terms notice', () => {
       button => button.textContent?.trim() === text,
     );
   }
+
+  it('does not claim the acceptance is still in effect when the withdrawal request fails', () => {
+    createFixture(me);
+    const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
+    vi.spyOn(TestBed.inject(TermsService), 'revokeTerms').mockReturnValue(
+      throwError(() => new Error('timeout')),
+    );
+
+    (fixture.componentInstance as unknown as { confirmRevoke(): void }).confirmRevoke();
+
+    expect(toastError).toHaveBeenCalledTimes(1);
+    const text = String(toastError.mock.calls[0][0]);
+    expect(text).toContain('No pudimos confirmar si se registró el retiro');
+    expect(text).not.toContain('sigue vigente');
+  });
 
   it('reads the terms and the caller again when the shell sees the server changed, no reload needed', () => {
     createFixture(me);

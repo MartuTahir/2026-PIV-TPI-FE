@@ -165,7 +165,7 @@ describe('CohortRosterPageComponent', () => {
     facade.students.set([]);
     fixture.detectChanges();
 
-    const callout = compiled.querySelector('generic-callout[tone="red"]');
+    const callout = compiled.querySelector('generic-callout[tone="danger"]');
     expect(callout?.textContent).toContain('Error al cargar el padrón');
 
     fixture.debugElement
@@ -220,17 +220,17 @@ describe('CohortRosterPageComponent', () => {
     expect(compiled.querySelector('generic-pagination')).toBeNull();
   });
 
-  it('renders accessible "Importar padrón" and "Exportar CSV" buttons when canWrite is true', () => {
+  it('renders accessible "Importar padrón" and "Exportar" buttons when canWrite is true', () => {
     const toolbar = compiled.querySelector('.roster-toolbar');
     expect(toolbar?.textContent).toContain('Importar padrón');
-    expect(toolbar?.textContent).toContain('Exportar CSV');
+    expect(toolbar?.textContent).toContain('Exportar');
     expect(toolbar?.textContent).toContain('alumnos en el padrón');
 
     const toolbarButtons = fixture.debugElement
       .queryAll(By.css('.roster-toolbar generic-button'))
       .map(btn => (btn.nativeElement as HTMLElement).textContent ?? '');
     expect(toolbarButtons.some(text => text.includes('Importar padrón'))).toBe(true);
-    expect(toolbarButtons.some(text => text.includes('Exportar CSV'))).toBe(true);
+    expect(toolbarButtons.some(text => text.includes('Exportar'))).toBe(true);
     expect(compiled.querySelector('app-roster-table')).not.toBeNull();
   });
 
@@ -253,10 +253,10 @@ describe('CohortRosterPageComponent', () => {
     expect(navigatedUrl).toEqual([]);
   });
 
-  it('exports the full roster as a CSV file when "Exportar CSV" is clicked', () => {
+  it('exports the full roster as a CSV file when "Exportar" is clicked', () => {
     fixture.debugElement
       .queryAll(By.css('.roster-toolbar generic-button'))
-      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Exportar CSV'))
+      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Exportar'))
       ?.triggerEventHandler('click', undefined);
     fixture.detectChanges();
 
@@ -273,7 +273,7 @@ describe('CohortRosterPageComponent', () => {
     fixture.detectChanges();
 
     expect(saveSpy).not.toHaveBeenCalled();
-    const callout = compiled.querySelector('generic-callout[tone="red"]');
+    const callout = compiled.querySelector('generic-callout[tone="danger"]');
     expect(callout?.textContent).toContain('No se pudo exportar el padrón');
   });
 
@@ -285,7 +285,7 @@ describe('CohortRosterPageComponent', () => {
       .queryAll(By.css('.roster-toolbar generic-button'))
       .map(btn => (btn.nativeElement as HTMLElement).textContent ?? '');
     expect(toolbarButtons.some(text => text.includes('Importar padrón'))).toBe(false);
-    expect(toolbarButtons.some(text => text.includes('Exportar CSV'))).toBe(false);
+    expect(toolbarButtons.some(text => text.includes('Exportar'))).toBe(false);
   });
 
   it('surfaces ApiError detail when CSV export fails with ProblemDetails', () => {
@@ -301,7 +301,7 @@ describe('CohortRosterPageComponent', () => {
     fixture.detectChanges();
 
     expect(saveSpy).not.toHaveBeenCalled();
-    const callout = compiled.querySelector('generic-callout[tone="red"]');
+    const callout = compiled.querySelector('generic-callout[tone="danger"]');
     expect(callout?.textContent).toContain('No tenés permisos para exportar el padrón.');
   });
 });

@@ -290,7 +290,7 @@ describe('GroupProgressPageComponent', () => {
     expect(rows[1].textContent).toContain('0 de 6 nodos');
   });
 
-  it('falls back to a short id when Courses does not bring the name of a student', async () => {
+  it('falls back to a generic label, never the id, when Courses does not bring the name', async () => {
     const { fixture } = create({
       answer: () =>
         progressOf(G_2W1, [
@@ -300,7 +300,8 @@ describe('GroupProgressPageComponent', () => {
 
     await pick(fixture, G_2W1.id);
 
-    expect(text(fixture)).toContain('Estudiante abcdef12');
+    expect(text(fixture)).toContain('Estudiante sin identificar');
+    expect(text(fixture)).not.toContain('abcdef12');
   });
 
   it('says there are no nodes instead of drawing an empty bar', async () => {
@@ -471,6 +472,26 @@ describe('GroupProgressPageComponent', () => {
     expect(text(fixture)).toContain('1 alumnos en 2W1');
   });
 
+  it('reloads the comparison from a failed row and restores its actual progress', async () => {
+    const { fixture, roadmap } = create({
+      cohort: (groupId, attempt) =>
+        groupId === G_2W2.id && attempt === 0
+          ? 'error'
+          : progressOf(groupId === G_2W1.id ? G_2W1 : G_2W2, []),
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const retry = root.querySelector<HTMLButtonElement>('button[aria-label*="Volver a consultar"]');
+    expect(retry).not.toBeNull();
+    retry?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(roadmap.reload).toHaveBeenCalledTimes(1);
+    expect(root.textContent).not.toContain('No pudimos cargar el avance');
+    expect(root.querySelectorAll('app-group-comparison-table tbody tr')).toHaveLength(2);
+  });
+
   it('keeps remaining groups visible when one group fails to load', async () => {
     const { fixture } = create({
       cohort: groupId =>
@@ -493,6 +514,6 @@ describe('GroupProgressPageComponent', () => {
     expect(rows?.[0].textContent).toContain('2W1');
     expect(rows?.[0].textContent).toContain('83% de avance promedio');
     expect(rows?.[1].textContent).toContain('2W2');
-    expect(rows?.[1].textContent).toContain('No se pudo cargar');
+    expect(rows?.[1].textContent).toContain('No pudimos cargar el avance');
   });
 });

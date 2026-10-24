@@ -65,6 +65,7 @@
               [enrollments]="enrollments()"
               [loading]="enrollmentsLoading()"
               (enter)="openCourse($event)"
+              (retry)="loadEnrollments()"
             />
           }
 
@@ -256,54 +257,6 @@
             <app-totp-panel />
             <app-trusted-devices-panel />
           </div>
-
-          <!-- Opt-in/out of the staff access request notifications. -->
-          <generic-card>
-            <section class="panel" aria-labelledby="profile-notifications-title">
-              <div class="title-row start">
-                <h2 id="profile-notifications-title">
-                  {{ 'profile.notificationPreferences.title' | t }}
-                </h2>
-                <app-help-hint [topic]="help.notifications" />
-              </div>
-              <div class="switches" [attr.aria-busy]="notificationPreferencesLoading()">
-                <generic-switch
-                  [label]="'profile.notificationPreferences.requested' | t"
-                  [hint]="'profile.notificationPreferences.requestedHint' | t"
-                  [checked]="notificationPreferences().STAFF_ACCESS_REQUESTED"
-                  [disabled]="
-                    notificationPreferencesLoading() || notificationPreferenceSaving() !== null
-                  "
-                  (checkedChange)="changeNotificationPreference('STAFF_ACCESS_REQUESTED', $event)"
-                />
-                <generic-switch
-                  [label]="'profile.notificationPreferences.approved' | t"
-                  [hint]="'profile.notificationPreferences.approvedHint' | t"
-                  [checked]="notificationPreferences().STAFF_ACCESS_APPROVED"
-                  [disabled]="
-                    notificationPreferencesLoading() || notificationPreferenceSaving() !== null
-                  "
-                  (checkedChange)="changeNotificationPreference('STAFF_ACCESS_APPROVED', $event)"
-                />
-                <generic-switch
-                  [label]="'profile.notificationPreferences.rejected' | t"
-                  [hint]="'profile.notificationPreferences.rejectedHint' | t"
-                  [checked]="notificationPreferences().STAFF_ACCESS_REJECTED"
-                  [disabled]="
-                    notificationPreferencesLoading() || notificationPreferenceSaving() !== null
-                  "
-                  (checkedChange)="changeNotificationPreference('STAFF_ACCESS_REJECTED', $event)"
-                />
-              </div>
-              @if (notificationPreferencesError()) {
-                <generic-callout tone="danger" density="compact">
-                  {{ notificationPreferencesError() }}
-                </generic-callout>
-              }
-            </section>
-          </generic-card>
-
-          <app-personal-notification-preferences />
 
           <div class="security-row">
             <generic-card>
@@ -644,5 +597,9 @@
   <generic-empty-state
     [title]="'profile.error.title' | t"
     [description]="'profile.error.description' | t"
-  />
+  >
+    <generic-button action variant="secondary" size="sm" (click)="retryMe()">
+      {{ 'profile.error.retry' | t }}
+    </generic-button>
+  </generic-empty-state>
 }

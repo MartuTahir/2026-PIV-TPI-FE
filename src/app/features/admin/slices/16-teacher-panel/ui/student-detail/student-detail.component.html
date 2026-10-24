@@ -24,12 +24,8 @@
           </dl>
         </div>
         @if (!student.hasAccount) {
-          <!-- The id is an internal code that tells a teacher nothing, so it only shows when it
-               is all there is to find the student by. -->
-          <p class="muted">
-            {{ 'admin.teacherPanel.detail.noAccount' | t }}
-            <span class="mono">{{ student.studentId }}</span>
-          </p>
+          <!-- The id is an internal code that tells a teacher nothing, so it is never shown. -->
+          <p class="muted">{{ 'admin.teacherPanel.detail.noAccount' | t }}</p>
         }
       </section>
 
@@ -114,33 +110,18 @@
               <generic-coin-counter [count]="student.coins!" size="md" />
             }
             @if (student.lives !== null && student.maxLives !== null) {
-              <div
+              <app-teacher-panel-lives-hearts
                 class="lives-badge-container"
-                [attr.aria-label]="
-                  student.lives +
-                  ' de ' +
-                  student.maxLives +
-                  ' ' +
-                  ('admin.teacherPanel.detail.livesSuffix' | t)
-                "
-              >
-                <div class="detail-hearts">
-                  @for (heart of student.livesHearts; track $index) {
-                    <generic-icon
-                      [name]="heart.filled ? 'heart' : 'heart-empty'"
-                      [size]="18"
-                      class="detail-heart"
-                      [class.empty]="!heart.filled"
-                    />
-                  }
-                </div>
-                <span class="muted">
-                  {{ student.lives }}/{{ student.maxLives }}
-                  {{ 'admin.teacherPanel.detail.livesSuffix' | t }}
-                </span>
-              </div>
+                [current]="student.lives"
+                [max]="student.maxLives"
+                size="md"
+                [showValue]="true"
+              />
             }
           </div>
+          @if (student.lives !== null && student.maxLives !== null && livesSourceNote(); as note) {
+            <p class="muted lives-source">{{ note | t }}</p>
+          }
           @if (student.currentXp !== null && student.levelXp !== null && student.level !== null) {
             <div class="detail-xp">
               <generic-xp-bar

@@ -88,13 +88,13 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
             <generic-spinner [label]="'courses.roster.loading' | t" />
           </div>
         } @else if (error()) {
-          <generic-callout tone="red" [title]="'courses.roster.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.roster.errorTitle' | t">
             <p>
               {{ errorMessage() }}
             </p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reloadRoster()">
-                {{ 'courses.common.retry' | t }}
+                {{ 'common.actions.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -117,10 +117,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
                 [disabled]="isExporting()"
                 (click)="exportRoster()"
               >
-                {{
-                  (isExporting() ? 'courses.participants.exporting' : 'courses.participants.export')
-                    | t
-                }}
+                {{ (isExporting() ? 'courses.roster.exporting' : 'courses.roster.export') | t }}
               </generic-button>
             </div>
           }
@@ -146,19 +143,14 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
                   [disabled]="isExporting()"
                   (click)="exportRoster()"
                 >
-                  {{
-                    (isExporting()
-                      ? 'courses.participants.exporting'
-                      : 'courses.participants.export'
-                    ) | t
-                  }}
+                  {{ (isExporting() ? 'courses.roster.exporting' : 'courses.roster.export') | t }}
                 </generic-button>
               }
             </div>
           </div>
 
           @if (exportError()) {
-            <generic-callout tone="red" [title]="'courses.roster.exportErrorTitle' | t">
+            <generic-callout tone="danger" [title]="'courses.roster.exportErrorTitle' | t">
               <p>{{ exportError() }}</p>
             </generic-callout>
           }

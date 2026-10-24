@@ -1,21 +1,5 @@
 <generic-card>
   <div class="stack">
-    @if (noticeOpen()) {
-      <generic-callout tone="success" [title]="'profile.secondaryEmail.sentNoticeTitle' | t">
-        <p class="sent-notice">
-          {{ 'profile.secondaryEmail.sentNoticeText' | t: { email: sentNotice()?.email ?? '' } }}
-        </p>
-        <generic-button
-          [block]="true"
-          action
-          variant="ghost"
-          size="md"
-          (click)="onNoticeOpen(false)"
-        >
-          {{ 'profile.secondaryEmail.sentNoticeClose' | t }}
-        </generic-button>
-      </generic-callout>
-    }
     <div class="title-row">
       <h2>{{ 'profile.secondaryEmail.title' | t }}</h2>
       <app-help-hint [topic]="help.secondaryEmail" />
@@ -34,34 +18,33 @@
       </generic-button>
     } @else {
       <p class="address">{{ email() }}</p>
-      @if (fromGoogle()) {
-        <generic-text size="md">{{ 'profile.secondaryEmail.fromGoogle' | t }}</generic-text>
-      }
       @if (verified()) {
         <generic-badge tone="success">{{ 'profile.secondaryEmail.verified' | t }}</generic-badge>
-        <generic-text size="md">{{ 'profile.secondaryEmail.verifiedHint' | t }}</generic-text>
       } @else {
         <generic-badge tone="gold">{{ 'profile.secondaryEmail.pending' | t }}</generic-badge>
-        <generic-button
-          [block]="true"
-          variant="secondary"
-          size="md"
-          [disabled]="busy()"
-          (click)="resend.emit()"
-        >
-          {{ (busy() ? 'profile.busy.sending' : 'profile.secondaryEmail.resend') | t }}
-        </generic-button>
       }
       <div class="actions">
-        <generic-button
-          [block]="true"
-          variant="secondary"
-          size="md"
-          [disabled]="busy()"
-          (click)="openForm()"
-        >
-          {{ 'profile.secondaryEmail.replace' | t }}
-        </generic-button>
+        @if (verified()) {
+          <generic-button
+            [block]="true"
+            variant="secondary"
+            size="md"
+            [disabled]="busy()"
+            (click)="openForm()"
+          >
+            {{ 'profile.secondaryEmail.replace' | t }}
+          </generic-button>
+        } @else {
+          <generic-button
+            [block]="true"
+            variant="secondary"
+            size="md"
+            [disabled]="busy()"
+            (click)="resend.emit()"
+          >
+            {{ (busy() ? 'profile.busy.sending' : 'profile.secondaryEmail.resend') | t }}
+          </generic-button>
+        }
         <generic-button
           [block]="true"
           variant="danger"

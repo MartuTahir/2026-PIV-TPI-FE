@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   FakeResource,
@@ -89,6 +90,69 @@ describe('PersonalKeysPanelComponent', () => {
     expect(host.textContent).toContain('Lo que generás vos');
     expect(host.textContent).toContain('El tutor de tus alumnos');
     expect(host.textContent).toContain('Usa la IA de la plataforma.');
+  });
+
+  it('leavesTheLocalOnnxKeyOutOfTheSelectors_evenWithAModelItCallsChat', () => {
+    const onnx: ProviderCard = {
+      ...GROQ_CARD,
+      id: 'k2',
+      providerKey: 'onnx-local',
+      displayName: 'Local ONNX',
+      configuration: {},
+      models: [{ id: 'o1', modelId: 'onnx-chat', kind: 'chat' }],
+    };
+    render([MY_KEY, onnx]);
+
+    expect(panel.options().map(option => option.label)).not.toContain('Local ONNX · onnx-chat');
+    const tested = providers['testExisting'].mock.calls.map((call): unknown => call[1] as unknown);
+    expect(tested).not.toContain('k2');
+  });
+
+  it('putsTheModelsRecommendedForEachUseFirst_withABadge', () => {
+    render();
+    panel.discovered.set({
+      k1: [
+        {
+          modelId: 'llama-3.1-8b-instant',
+          displayName: 'x',
+          kind: 'chat',
+          recommendedFor: ['tutor'],
+        },
+      ],
+    });
+
+    const { generator, tutor } = panel.optionsByUse();
+
+    expect(tutor.map(option => option.label)).toEqual([
+      'Mi Groq · llama-3.1-8b-instant',
+      'Mi Groq · llama-3.3-70b-versatile',
+    ]);
+    expect(tutor[0].badge?.ariaLabel).toBe('Recomendado');
+    expect(tutor[1].badge).toBeUndefined();
+    expect(generator.map(option => option.label)).toEqual([
+      'Mi Groq · llama-3.3-70b-versatile',
+      'Mi Groq · llama-3.1-8b-instant',
+    ]);
+    expect(generator.every(option => option.badge === undefined)).toBe(true);
+  });
+
+  it('dropsTheBadgeOfThePickedModel_soTheCheckKeepsTheListAligned', () => {
+    render();
+    panel.discovered.set({
+      k1: [
+        {
+          modelId: 'llama-3.1-8b-instant',
+          displayName: 'x',
+          kind: 'chat',
+          recommendedFor: ['tutor'],
+        },
+      ],
+    });
+    panel.pick('tutor', 'k1|llama-3.1-8b-instant');
+
+    const { tutor } = panel.optionsByUse();
+
+    expect(tutor.find(option => option.value === 'k1|llama-3.1-8b-instant')?.badge).toBeUndefined();
   });
 
   it('turnsOnARegisteredModelForTheTutor_andTellsThePage', () => {
@@ -193,6 +257,64 @@ describe('PersonalKeysPanelComponent', () => {
     expect(panel.busy().tutor).toBe(false);
   });
 
+  it('mapsUnknownRFC7807FailuresToSafeTranslatedCopy', () => {
+    render();
+    const secret = 'SECRET: worker stack trace and SQL detail';
+    models['activatePersonalKey'].mockReturnValue(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'about:blank',
+              title: 'Unprocessable Entity',
+              status: 422,
+              detail: secret,
+              instance: '',
+              requestId: '',
+            },
+            null,
+          ),
+      ),
+    );
+    panel.pick('tutor', 'k1|llama-3.3-70b-versatile');
+    panel.activate('tutor');
+
+    expect(toast.error.mock.calls.at(-1)).toEqual([
+      'No se pudo completar la operación',
+      'Ocurrió un error inesperado. Probá de nuevo.',
+    ]);
+    expect(JSON.stringify(toast.error.mock.calls)).not.toContain(secret);
+  });
+
+  it('keepsTheSafeUnavailableCopyForServerFailures', () => {
+    render();
+    models['deactivatePersonalKey'].mockReturnValue(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'about:blank',
+              title: 'Internal Server Error',
+              status: 503,
+              detail: 'SECRET: internal evaluator diagnostics',
+              instance: '',
+              requestId: '',
+            },
+            null,
+          ),
+      ),
+    );
+    panel.deactivate('tutor');
+
+    expect(toast.error.mock.calls.at(-1)).toEqual([
+      'No se pudo completar la operación',
+      'El servicio de IA no está disponible en este momento. Probá de nuevo en unos minutos.',
+    ]);
+    expect(JSON.stringify(toast.error.mock.calls)).not.toContain(
+      'SECRET: internal evaluator diagnostics',
+    );
+  });
+
   it('withoutKeysOffersToAddOne_andDoesNothingWithoutAModel', () => {
     const host = render([]);
 
@@ -200,6 +322,24 @@ describe('PersonalKeysPanelComponent', () => {
     expect(host.querySelector('a[href="/profile/ai-keys"]')).not.toBeNull();
     panel.activate('generator');
     expect(models['activatePersonalKey']).not.toHaveBeenCalled();
+  });
+
+  it('showsASafeRetryableFailureInsteadOfTheEmptyKeysState', () => {
+    const host = render([]);
+    cards.error.set({ detail: 'SECRET: provider database diagnostics' });
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('No se pudieron cargar tus keys personales');
+    expect(host.textContent).not.toContain('Todavía no cargaste una key personal');
+    expect(host.textContent).not.toContain('SECRET: provider database diagnostics');
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+
+    const retry = Array.from(host.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Reintentar'),
+    );
+    expect(retry).toBeDefined();
+    retry?.click();
+    expect(cards.reload).toHaveBeenCalled();
   });
 
   it('asksForTheModelsOfMyKeysAgainWhenTheyChange_andRetriesAFailedLoad', () => {

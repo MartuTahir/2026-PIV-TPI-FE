@@ -1,5 +1,6 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { httpResource } from '@angular/common/http';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -170,6 +171,18 @@ export class UsersListPageComponent {
   readonly dir = input<string>();
 
   protected readonly users = httpResource<AdminUser[]>(() => API.users);
+  protected readonly errorMessage = computed(() => {
+    const error: unknown = this.users.error();
+    if (!error) return '';
+    const status = httpStatusOf(error) ?? 0;
+    if (status === 0) {
+      return 'No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo.';
+    }
+    if (status >= 500) {
+      return 'El servidor no pudo procesar la solicitud. Por favor, reintentá en unos momentos.';
+    }
+    return 'No pudimos cargar los usuarios. Si tu conexión a internet funciona correctamente, reintentá en unos instantes.';
+  });
   /** User whose role is being changed in the side panel; `null` hides the panel. */
   protected readonly roleUser = signal<AdminUser | null>(null);
   /** The new-admin form is open in the side panel; it replaces a role panel and vice versa. */
@@ -364,7 +377,7 @@ export class UsersListPageComponent {
 
   protected onAction(user: AdminUser, item: GenericMenuItem): void {
     if (item.id === 'profile') {
-      void this.router.navigate(['/profile/public', user.id]);
+      void this.router.navigate(['/profile/public', user.publicRef ?? user.id]);
     } else if (item.id === 'role') {
       this.creating.set(false);
       this.roleUser.set(user);

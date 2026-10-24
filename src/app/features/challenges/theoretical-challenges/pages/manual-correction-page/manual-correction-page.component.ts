@@ -51,6 +51,7 @@ import {
   ManualCorrectionService,
 } from '../../data-access/manual-correction.service';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+import { IntegrityFlagsBadgeComponent } from '../../ui/integrity-flags-badge.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -156,6 +157,7 @@ export const gradeError = (
     GenericTextarea,
     GenericTitle,
     TheoryNavComponent,
+    IntegrityFlagsBadgeComponent,
     TPipe,
   ],
   template: `
@@ -228,6 +230,9 @@ export const gradeError = (
                         <generic-badge tone="gold" appearance="soft" size="sm">
                           {{ 'manualCorrection.dueSoon' | t }}
                         </generic-badge>
+                      }
+                      @if ((item.integrityFlags ?? 0) > 0) {
+                        <app-integrity-flags-badge [count]="item.integrityFlags ?? 0" />
                       }
                       @if (isSettled(item)) {
                         <generic-badge tone="gold" appearance="outline" size="sm">
@@ -749,9 +754,11 @@ export class ManualCorrectionPageComponent {
       error: (error: unknown) => {
         this.submitting.set(null);
         const response = error as HttpErrorResponse;
-        const message =
-          (response.error as { message?: string } | null)?.message ??
-          this.i18n.t('manualCorrection.settleFailed');
+        // UUID-014: the raw backend message only classifies the failure; it is never shown.
+        // Each branch renders its own localized copy instead.
+        const rawMessage = (
+          (response.error as { message?: string } | null)?.message ?? ''
+        ).toLowerCase();
         if (isCorrectionExpired(response)) {
           this.expired.set(true);
           this.service.reload();
@@ -761,18 +768,21 @@ export class ManualCorrectionPageComponent {
           return;
         }
         if (STALE_STATUSES.has(response.status)) {
-          this.stale.set(message);
+          this.stale.set(this.i18n.t('manualCorrection.staleBody'));
           this.service.reload();
           return;
         }
         if (
           response.status === 400 &&
-          (message.toLowerCase().includes('motivo') || message.toLowerCase().includes('reason'))
+          (rawMessage.includes('motivo') || rawMessage.includes('reason'))
         ) {
-          this.setReasonError(item.correctionId, message);
+          this.setReasonError(
+            item.correctionId,
+            this.i18n.t('manualCorrection.validation.reasonRejected'),
+          );
           return;
         }
-        this.setError(item.correctionId, message);
+        this.setError(item.correctionId, this.i18n.t('manualCorrection.settleFailed'));
       },
     });
   }

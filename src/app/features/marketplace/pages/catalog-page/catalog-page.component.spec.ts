@@ -1,3 +1,4 @@
+import { BackendAccountState } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
@@ -131,6 +132,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   const mockError = signal<unknown>(undefined);
   const reloadSpy = vi.fn();
   const wallet = signal<CourseWallet | null | undefined>(undefined);
+  const accountState = signal<BackendAccountState | undefined>(undefined);
 
   const fakeResource = {
     value: mockValue.asReadonly(),
@@ -201,13 +203,18 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     mockIsLoading.set(false);
     mockError.set(undefined);
     wallet.set(undefined);
+    accountState.set(undefined);
     reloadAccount.mockClear();
     reloadSpy.mockReset();
 
     await TestBed.configureTestingModule({
       imports: [CatalogPageComponent],
       providers: [
-        provideMarketHeaderTesting(wallet, reloadAccount),
+        provideMarketHeaderTesting(wallet, reloadAccount, {
+          value: accountState,
+          isLoading: signal(false),
+          error: signal(undefined),
+        }),
         provideSpanishI18n(),
         provideRouter([]),
         {
@@ -221,7 +228,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       .overrideComponent(CatalogPageComponent, {
         set: {
           providers: [
-            provideMarketHeaderTesting(wallet, reloadAccount),
+            provideMarketHeaderTesting(wallet, reloadAccount, {
+              value: accountState,
+              isLoading: signal(false),
+              error: signal(undefined),
+            }),
             provideSpanishI18n(),
             { provide: OrderTrackingService, useValue: trackingStub },
           ],
@@ -240,9 +251,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.componentRef.setInput('showcase', true);
       fixture.detectChanges();
       expect(element().querySelector('app-course-market-header')).toBeNull();
-      expect(element().querySelector('.showcase-heading a')?.textContent).toContain(
-        'Ver el catálogo completo',
-      );
+      expect(element().querySelector('.showcase-heading a')).toBeNull();
       expect(cards().length).toBe(6);
       element().querySelector<HTMLButtonElement>('app-shop-offer-card button')!.click();
       fixture.detectChanges();
@@ -263,9 +272,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('.filters')).toBeNull();
       expect(element().querySelector('.pager-slot')).toBeNull();
       expect(element().querySelector('generic-pagination')).toBeNull();
-      expect(element().querySelector('.showcase-heading a')?.getAttribute('href')).toBe(
-        '/marketplace/course/COURSE_PROG4_2026/catalog',
-      );
+      expect(element().querySelector('.showcase-heading a')).toBeNull();
       expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('cards');
       expect(element().querySelectorAll('.is-compact').length).toBe(6);
       expect(names()).toEqual([
@@ -342,8 +349,6 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
         '/marketplace/course/COURSE_PROG4_2026/auctions',
         '/marketplace/course/COURSE_PROG4_2026/goals',
         '/marketplace/course/COURSE_PROG4_2026/chests',
-        '/marketplace/course/COURSE_PROG4_2026/inventory',
-        '/marketplace/course/COURSE_PROG4_2026/orders',
       ]);
     });
   });
@@ -681,8 +686,8 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       const [limited, unlimited] = Array.from(cards());
-      expect(limited.querySelector('.notes')?.textContent).toContain('4 disponibles');
-      expect(unlimited.querySelector('.notes .info')).toBeNull();
+      expect(limited.querySelector('.card-notes')?.textContent).toContain('4 disponibles');
+      expect(unlimited.querySelector('.card-notes .info')).toBeNull();
       expect(element().textContent).not.toContain('Stock ilimitado');
     });
 
@@ -788,6 +793,9 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   describe('page size measured from the offers area', () => {
     afterEach(() => vi.unstubAllGlobals());
 
+    /** Reports a new size of the offers area, as the browser does after layout. */
+    let resizeArea: (area: { width: number; height: number }) => void;
+
     /** Renders the offers area; the shared media query matches fixed desktop viewports. */
     function renderIn(
       area: { width: number; height: number },
@@ -797,7 +805,9 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       vi.stubGlobal(
         'ResizeObserver',
         class {
-          constructor(private readonly callback: (entries: unknown[]) => void) {}
+          constructor(private readonly callback: (entries: unknown[]) => void) {
+            resizeArea = (next): void => callback([{ contentRect: next }]);
+          }
           observe(): void {
             this.callback([{ contentRect: area }]);
           }
@@ -825,6 +835,17 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('.offers')?.getAttribute('style')).toContain('--cols: 1');
     });
 
+    it('refits the page when the measured area changes', () => {
+      renderIn({ width: 640, height: 600 });
+      expect(cards().length).toBe(2);
+
+      // (900 - 56 + 12) / (224 + 12) = 3 rows.
+      resizeArea({ width: 640, height: 900 });
+      fixture.detectChanges();
+
+      expect(cards().length).toBe(3);
+    });
+
     it('fits rows in the list view', () => {
       renderIn({ width: 640, height: 600 });
       component = fixture.componentInstance;
@@ -832,8 +853,8 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       component.view.set('list');
       fixture.detectChanges();
 
-      // (600 - 56 + 12) / (108 + 12) = 4 rows of one column, with room for long titles.
-      expect(cards().length).toBe(4);
+      // (600 - 56 + 8) / (94 + 8) = 5 compact rows, with room for the pager.
+      expect(cards().length).toBe(5);
     });
 
     it('shows eight in one column when the window is narrow', () => {
@@ -852,7 +873,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(style).toContain('--rows: 1');
       expect(style).not.toContain('--card-scale');
       expect(element().querySelector('generic-pagination')).toBeNull();
-      expect(element().querySelector('.showcase-heading a')).not.toBeNull();
+      expect(element().querySelector('.showcase-heading a')).toBeNull();
     });
 
     it('keeps at least one showcase offer when the area is shorter than a card', () => {
@@ -1124,6 +1145,84 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     expect(element().textContent).toContain('Elegí un curso para abrir su vitrina');
     const cta = element().querySelector('a[routerLink="/marketplace"]');
     expect(cta?.textContent).toContain('Elegir curso');
+  });
+  describe('life purchase limits (issue #180)', () => {
+    const LIFE_OFFER: MarketplaceOffer = {
+      ...OFFER,
+      id: 99,
+      itemType: 'LIFE',
+      coinPrice: 50,
+      configuration: { charges: 1, applicableChallenges: 'ALL', livesGranted: 2 },
+    };
+
+    it('blocks purchase and reports max lives reached when currentLives >= maxLives', () => {
+      mockValue.set([LIFE_OFFER]);
+      accountState.set({
+        availableBalance: 500,
+        totalBalance: 500,
+        reservedBalance: 0,
+        currentLives: 5,
+        maxLives: 5,
+        reservedLives: 0,
+        totalLivesLost: 0,
+        isActive: true,
+      });
+      fixture.detectChanges();
+
+      expect(component.isMaxLivesOffer(LIFE_OFFER)).toBe(true);
+      expect(component.partialLivesOf(LIFE_OFFER)).toBeNull();
+      expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(true);
+
+      component.openPurchaseDialog(LIFE_OFFER);
+      expect(component.isConfirmOpen()).toBe(false);
+    });
+
+    it('computes partial lives notice when currentLives + livesGranted > maxLives', () => {
+      mockValue.set([LIFE_OFFER]);
+      accountState.set({
+        availableBalance: 500,
+        totalBalance: 500,
+        reservedBalance: 0,
+        currentLives: 4,
+        maxLives: 5,
+        reservedLives: 0,
+        totalLivesLost: 0,
+        isActive: true,
+      });
+      fixture.detectChanges();
+
+      expect(component.isMaxLivesOffer(LIFE_OFFER)).toBe(false);
+      expect(component.partialLivesOf(LIFE_OFFER)).toBe(1);
+      expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(false);
+    });
+
+    it('does not block purchase if account query is missing or failed', () => {
+      mockValue.set([LIFE_OFFER]);
+      accountState.set(undefined);
+      fixture.detectChanges();
+
+      expect(component.isMaxLivesOffer(LIFE_OFFER)).toBe(false);
+      expect(component.partialLivesOf(LIFE_OFFER)).toBeNull();
+      expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(false);
+    });
+
+    it('does not affect non-life offers even when student has max lives', () => {
+      mockValue.set([OFFER]);
+      accountState.set({
+        availableBalance: 500,
+        totalBalance: 500,
+        reservedBalance: 0,
+        currentLives: 5,
+        maxLives: 5,
+        reservedLives: 0,
+        totalLivesLost: 0,
+        isActive: true,
+      });
+      fixture.detectChanges();
+
+      expect(component.isMaxLivesOffer(OFFER)).toBe(false);
+      expect(component.partialLivesOf(OFFER)).toBeNull();
+    });
   });
 });
 
@@ -1463,8 +1562,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
       expect(component.purchaseViewFor(fixture.componentInstance.offers()[0]).processing).toBe(
         false,
       );
-      // The confirmation closed when the order was accepted; only a success reopens it, on its
-      // success step. Every other ending stays in the tracking bar.
+      // Processing stays in the dialog; success replaces it and other endings close it.
       if (status === 'CONFIRMED') {
         expect(dialog()?.textContent).toContain('¡Compra exitosa!');
       } else {
@@ -1503,14 +1601,15 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     );
   }
 
-  it('closes the confirmation once the order is accepted and shows "¡Compra exitosa!" in it when it is confirmed', () => {
+  it('keeps the confirmation open while processing and shows "¡Compra exitosa!" in it when it is confirmed', () => {
     vi.useFakeTimers();
     try {
       clickCardPurchase('Escudo Rúnico');
       confirm();
 
-      expect(dialog()).toBeNull();
-      expect(fixture.componentInstance.isConfirmOpen()).toBe(false);
+      expect(dialog()?.querySelector('app-mascot')).not.toBeNull();
+      expect(dialog()?.textContent).toContain('Procesando la compra');
+      expect(fixture.componentInstance.isConfirmOpen()).toBe(true);
 
       finishOrder('CONFIRMED');
 
@@ -1656,7 +1755,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(statusRegion()?.textContent).toContain('Cancelaste la compra');
   });
 
-  it('gives the focus back to the card "Comprar" once the confirmation closes on accept', () => {
+  it('gives the focus back to the card "Comprar" when the student closes the processing confirmation', () => {
     const buy = card('Escudo Rúnico').querySelector<HTMLButtonElement>(
       'button[aria-label="Comprar Escudo Rúnico"]',
     );
@@ -1667,6 +1766,9 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
     confirm();
 
+    expect(dialog()?.textContent).toContain('Procesando la compra');
+    cancelButton()?.click();
+    fixture.detectChanges();
     expect(dialog()).toBeNull();
     expect(document.activeElement).toBe(buy);
   });
@@ -1774,11 +1876,11 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(trackingStub.event()?.orderId).toBe('new-order');
   });
 
-  it('closes the confirmation when the order is accepted (202) and keeps it processing while it runs', () => {
+  it('keeps the confirmation processing when the order is accepted (202)', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
-    expect(dialog()).toBeNull();
+    expect(dialog()?.textContent).toContain('Procesando la compra');
     expect(fixture.componentInstance.purchaseState().status).toBe('accepted');
 
     clickCardPurchase('Escudo Rúnico');

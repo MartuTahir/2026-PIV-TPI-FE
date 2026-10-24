@@ -113,7 +113,7 @@ describe('gradebookColumns', () => {
 });
 
 describe('gradedColumns', () => {
-  it('keeps only the challenges Motor graded, with its title and threshold', () => {
+  it('keeps only the challenges Motor graded, with its title, content type and threshold', () => {
     const graded = gradedColumns(
       [column('c1'), column('draft')],
       matrix({
@@ -130,7 +130,47 @@ describe('gradedColumns', () => {
       }),
     );
 
-    expect(graded).toEqual([{ ...column('c1'), title: 'Loops TP', approvalThreshold: 70 }]);
+    expect(graded).toEqual([
+      { ...column('c1'), title: 'Loops TP', approvalThreshold: 70, contentType: 'PRACTICAL' },
+    ]);
+  });
+
+  it('preserves the roadmap node content type when Motor sends null', () => {
+    const fromRoadmap = gradebookColumns({
+      sections: [
+        {
+          id: 's1',
+          name: 'Unit 1',
+          sortOrder: 1,
+          nodes: [
+            {
+              type: 'THEORETICAL_CHALLENGE',
+              name: 'Quiz 1',
+              sortOrder: 1,
+              mandatory: true,
+              challengeId: 't1',
+            },
+          ],
+        },
+      ],
+    });
+    const graded = gradedColumns(
+      fromRoadmap,
+      matrix({
+        challenges: [
+          {
+            challengeId: 't1',
+            title: 'Quiz 1',
+            contentType: null,
+            mandatory: true,
+            weight: 1,
+            approvalThreshold: 60,
+          },
+        ],
+      }),
+    );
+
+    expect(graded[0]?.contentType).toBe('THEORETICAL');
   });
 
   it('falls back to the roadmap name when Motor has no title', () => {
@@ -288,10 +328,9 @@ describe('filterGradebookRows', () => {
     expect(ids(filterGradebookRows(named, { ...none, search: 'gomez' }))).toEqual(['u2']);
   });
 
-  it('narrows by group and course status', () => {
+  it('narrows by group', () => {
     expect(ids(filterGradebookRows(rows, none))).toEqual(['u1', 'u2']);
     expect(ids(filterGradebookRows(rows, { ...none, groupId: 'g2' }))).toEqual(['u2']);
-    expect(ids(filterGradebookRows(rows, { ...none, status: 'APPROVED' }))).toEqual(['u2']);
   });
 });
 

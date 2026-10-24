@@ -1,7 +1,13 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
-import { RoadmapDataPort } from './roadmap-data.port';
-import { needsRuleTree, ruleLeaves, validateRule, withoutElement } from '../../domain/rule-tree';
+import { RoadmapDataPort, type NewTypedRelation, type RelationPatch } from './roadmap-data.port';
+import {
+  needsRuleTree,
+  ruleLeafRefs,
+  ruleLeaves,
+  validateRule,
+  withoutElement,
+} from '../../domain/rule-tree';
 import { missingRuleOf } from '../../domain/missing-rule';
 import { blockReasonOf } from '../../domain/unlock-rules';
 import {
@@ -18,14 +24,19 @@ import {
   NodeRules,
   PrerequisiteMode,
   RuleGroup,
+  RuleLeaf,
   Progress,
   Roadmap,
+  RoadmapRelation,
   Section,
   SectionMaterials,
   SectionReadingProgress,
   StudentLevel,
+  type ItemEffect,
   sortOrderOf,
+  withSubsections,
 } from './roadmap.models';
+import { CATALOG_TO_WIRE_RELATION } from './generic-graph.models';
 import { levelFromCurve } from '../mocks/level-curve';
 import {
   COURSE_SEED_ID,
@@ -149,16 +160,29 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   addSection(courseCohortId: string, dto: NewSection): Observable<Section> {
     // Like the backend, the first section creates the course's roadmap.
     const roadmap = this.roadmapOf(courseCohortId) ?? this.create(courseCohortId);
-    const order = roadmap.sections.length + 1;
+    // A zone goes inside its section (HU-58), like the backend's parent_section_id: a unit or
+    // another zone
+    const parent = dto.parentSectionId ? this.section(roadmap, dto.parentSectionId) : undefined;
+    if (dto.parentSectionId && !parent) {
+      return throwError(
+        () => new RoadmapApiError(`No existe la unidad ${dto.parentSectionId}`, 404),
+      );
+    }
+    const siblings = parent ? (parent.subsections ?? []) : roadmap.sections;
+    const order = siblings.length + 1;
     const section: Section = {
-      id: `u${order}-${Date.now().toString(36)}`,
+      // A zone carries the id of the section that holds it, like a node does: two zones with the
+      // same order in different sections, made in the same millisecond, never share an id
+      id: `${parent ? `${parent.id}-z` : 'u'}${order}-${Date.now().toString(36)}`,
       name: dto.name,
       xpThreshold: dto.xpThreshold,
       order,
       activities: [],
       biome: dto.biome,
+      ...(parent ? { parentSectionId: parent.id } : {}),
     };
-    roadmap.sections.push(section);
+    if (parent) parent.subsections = [...siblings, section];
+    else roadmap.sections.push(section);
     this.save(roadmap);
     return of(structuredClone(section));
   }
@@ -180,8 +204,18 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (!roadmap) return of(void 0);
     // Cascading removal: also the connections touching its nodes (RF-NFR-01, 400/404 of the
     // openapi for sections — here it is reflected as graph cleanup in the mock).
-    const nodeIds = new Set(this.section(roadmap, sectionId)?.activities.map(a => a.id) ?? []);
-    roadmap.sections = roadmap.sections.filter(u => u.id !== sectionId);
+    const removed = this.section(roadmap, sectionId);
+    const nodeIds = new Set(
+      withSubsections(removed ? [removed] : []).flatMap(section =>
+        section.activities.map(activity => activity.id),
+      ),
+    );
+    // A zone (HU-58) leaves the section that holds it, at any depth; a unit leaves the roadmap
+    const parent = removed?.parentSectionId
+      ? this.section(roadmap, removed.parentSectionId)
+      : undefined;
+    if (parent) parent.subsections = (parent.subsections ?? []).filter(z => z.id !== sectionId);
+    else roadmap.sections = roadmap.sections.filter(u => u.id !== sectionId);
     roadmap.connections = roadmap.connections.filter(
       c => !nodeIds.has(c.nodeOriginId) && !nodeIds.has(c.nodeDestinationId),
     );
@@ -254,12 +288,12 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     const section = roadmap && this.section(roadmap, sectionId);
     if (roadmap && section) {
       section.activities = section.activities.filter(a => a.id !== activityId);
-      // Logical removal of the node → also the connections touching it (mirrors DELETE /nodos/{id}).
+      // Logical removal of the node â†’ also the connections touching it (mirrors DELETE /nodos/{id}).
       roadmap.connections = roadmap.connections.filter(
         c => c.nodeOriginId !== activityId && c.nodeDestinationId !== activityId,
       );
       // The nodes whose combined rule required it lose that leaf (and the groups it empties).
-      for (const other of roadmap.sections.flatMap(s => s.activities)) {
+      for (const other of withSubsections(roadmap.sections).flatMap(s => s.activities)) {
         if (!other.rule || !ruleLeaves(other.rule).includes(activityId)) continue;
         const pruned = withoutElement(other.rule, activityId);
         if (needsRuleTree(pruned)) other.rule = pruned;
@@ -305,6 +339,35 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(structuredClone(activity));
   }
 
+  /** Turns the platform AI on or off for one node (mirror of PATCH /nodes/{nodeId}/ai). */
+  override updateAiUsage(
+    courseCohortId: string,
+    nodeId: string,
+    usesAi: boolean,
+  ): Observable<Activity> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const activity = roadmap && this.node(roadmap, nodeId);
+    if (!roadmap || !activity)
+      return throwError(() => new RoadmapApiError(`No existe la actividad ${nodeId}`, 404));
+    activity.usesAi = usesAi;
+    this.save(roadmap);
+    return of(structuredClone(activity));
+  }
+
+  override updateItemEffects(
+    courseCohortId: string,
+    nodeId: string,
+    effects: readonly ItemEffect[],
+  ): Observable<Activity> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const activity = roadmap && this.node(roadmap, nodeId);
+    if (!roadmap || !activity)
+      return throwError(() => new RoadmapApiError(`No existe la actividad ${nodeId}`, 404));
+    activity.allowedItemEffects = [...effects];
+    this.save(roadmap);
+    return of(structuredClone(activity));
+  }
+
   /**
    * Mock of the Courses material (HU-04, T-04.3): every unit offers two sample files, with ids
    * derived from the unit so a linked node keeps pointing at the same one after a refresh.
@@ -346,6 +409,63 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     }
     section.activities.splice(before ? targetIndex : targetIndex + 1, 0, activity);
     section.activities.forEach((a, index) => (a.sortOrder = index + 1));
+    this.save(roadmap);
+    return of(void 0);
+  }
+
+  /** Exchanges the place of two siblings, keeping the rest of the unit where it is. */
+  swapActivityOrder(
+    courseCohortId: string,
+    sectionId: string,
+    firstActivityId: string,
+    secondActivityId: string,
+  ): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section) return of(void 0);
+    const first = section.activities.findIndex(a => a.id === firstActivityId);
+    const second = section.activities.findIndex(a => a.id === secondActivityId);
+    if (first < 0 || second < 0 || first === second) return of(void 0);
+    // The two slots trade their node: the rest of the unit keeps its place.
+    const swapped = section.activities[first];
+    section.activities[first] = section.activities[second];
+    section.activities[second] = swapped;
+    section.activities.forEach((a, index) => (a.sortOrder = index + 1));
+    this.save(roadmap);
+    return of(void 0);
+  }
+
+  /**
+   * Moves a node to another unit of the same roadmap — mirror of PATCH /nodes/{id}/section. The
+   * node is appended at the end of the destination unit, as the backend does.
+   */
+  moveActivityToSection(
+    courseCohortId: string,
+    activityId: string,
+    sectionId: string,
+  ): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) {
+      return throwError(() => new RoadmapApiError(`El roadmap ${courseCohortId} no existe`, 404));
+    }
+    const target = this.section(roadmap, sectionId);
+    if (!target) {
+      return throwError(
+        () => new RoadmapApiError(`La unidad ${sectionId} no existe en este roadmap`, 404),
+      );
+    }
+    const origin = roadmap.sections.find(section =>
+      section.activities.some(activity => activity.id === activityId),
+    );
+    if (!origin) {
+      return throwError(() => new RoadmapApiError(`El nodo ${activityId} no existe`, 404));
+    }
+    if (origin.id === sectionId) return of(void 0);
+    const index = origin.activities.findIndex(activity => activity.id === activityId);
+    const [moved] = origin.activities.splice(index, 1);
+    origin.activities.forEach((a, position) => (a.sortOrder = position + 1));
+    target.activities.push(moved);
+    target.activities.forEach((a, position) => (a.sortOrder = position + 1));
     this.save(roadmap);
     return of(void 0);
   }
@@ -431,8 +551,123 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
+   * Typed relation between two nodes or two units (HU-65) — mirror of
+   * POST /roadmaps/{roadmapId}/relations: only the four informative types, the two endpoints must
+   * belong to the roadmap and be of the same level, and the same typed relation is not repeated.
+   * `requires` is not created here: it is a node or unit rule.
+   */
+  addRelation(courseCohortId: string, relation: NewTypedRelation): Observable<RoadmapRelation> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) {
+      return throwError(() => new RoadmapApiError(`El roadmap ${courseCohortId} no existe`, 404));
+    }
+    if (!CATALOG_TO_WIRE_RELATION[relation.relationType]) {
+      return throwError(
+        () =>
+          new RoadmapApiError(`Tipo de relación fuera del catálogo: ${relation.relationType}`, 400),
+      );
+    }
+    if (relation.relationType === 'REQUIRES') {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'Los requires se editan desde las reglas del nodo o de la unidad',
+            400,
+          ),
+      );
+    }
+    if (relation.sourceId === relation.targetId) {
+      return throwError(
+        () => new RoadmapApiError('Una relación no puede unir una pieza consigo misma', 400),
+      );
+    }
+    const source = this.pieceOf(roadmap, relation.sourceId);
+    const target = this.pieceOf(roadmap, relation.targetId);
+    if (!source || !target || source !== target) {
+      return throwError(
+        () => new RoadmapApiError('Los extremos de la relación no son válidos', 400),
+      );
+    }
+    const relations = roadmap.relations ?? [];
+    const duplicate = relations.some(
+      existing =>
+        existing.sourceId === relation.sourceId &&
+        existing.targetId === relation.targetId &&
+        existing.relationType === relation.relationType,
+    );
+    if (duplicate) {
+      return throwError(() => new RoadmapApiError('Ya existe esa relación', 409));
+    }
+    const created: RoadmapRelation = {
+      id: `rel-${Date.now().toString(36)}`,
+      sourceId: relation.sourceId,
+      targetId: relation.targetId,
+      relationType: relation.relationType,
+      label: relation.label ?? null,
+      visible: true,
+      affectsUnlock: false,
+    };
+    roadmap.relations = [...relations, created];
+    this.save(roadmap);
+    return of(structuredClone(created));
+  }
+
+  /**
+   * Changes the type, own label or visibility of a typed relation — mirror of
+   * PATCH /roadmaps/{id}/relations/{relationId}. `requires` is a rule, so it is never edited here.
+   */
+  updateRelation(
+    courseCohortId: string,
+    relationId: string,
+    patch: RelationPatch,
+  ): Observable<RoadmapRelation> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) {
+      return throwError(() => new RoadmapApiError(`El roadmap ${courseCohortId} no existe`, 404));
+    }
+    const relations = roadmap.relations ?? [];
+    const current = relations.find(relation => relation.id === relationId);
+    if (!current) {
+      return throwError(() => new RoadmapApiError(`La relación ${relationId} no existe`, 404));
+    }
+    if (patch.relationType === 'REQUIRES') {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'Los requires se editan desde las reglas del nodo o de la unidad',
+            400,
+          ),
+      );
+    }
+    const updated: RoadmapRelation = {
+      ...current,
+      ...(patch.relationType ? { relationType: patch.relationType } : {}),
+      ...(patch.label === undefined ? {} : { label: patch.label }),
+      ...(patch.visible === undefined ? {} : { visible: patch.visible }),
+    };
+    roadmap.relations = relations.map(relation =>
+      relation.id === relationId ? updated : relation,
+    );
+    this.save(roadmap);
+    return of(structuredClone(updated));
+  }
+
+  /** Logical removal of a typed relation — mirror of DELETE /roadmaps/{id}/relations/{relationId}. */
+  removeRelation(courseCohortId: string, relationId: string): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) return of(void 0);
+    const known = (roadmap.relations ?? []).some(relation => relation.id === relationId);
+    if (!known) {
+      return throwError(() => new RoadmapApiError(`La relación ${relationId} no existe`, 404));
+    }
+    roadmap.relations = (roadmap.relations ?? []).filter(relation => relation.id !== relationId);
+    this.save(roadmap);
+    return of(void 0);
+  }
+
+  /**
    * Mirrors the backend's `GraphService.updateRules`: validates every prerequisite first (same
-   * roadmap → 400 `node.prerequisite-invalid`; no cycle → 409 `node.prerequisite-cycle`) and only
+   * roadmap â†’ 400 `node.prerequisite-invalid`; no cycle â†’ 409 `node.prerequisite-cycle`) and only
    * then saves the mode and leaves exactly the requested prerequisites. Kept edges keep their id.
    */
   updateRules(
@@ -472,7 +707,45 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (!roadmap || !node) {
       return throwError(() => new RoadmapApiError(`No existe el nodo ${nodeId}`, 404));
     }
-    const wanted = [...new Set(prerequisiteNodeIds)];
+    // A leaf of another type does not live in the node edges: it only lives in the rule tree.
+    const leaves: readonly RuleLeaf[] = rule
+      ? ruleLeafRefs(rule)
+      : prerequisiteNodeIds.map(elementId => ({ elementId }));
+    const nodeIds = leaves
+      .filter(leaf => leaf.elementType !== 'SECTION')
+      .map(leaf => leaf.elementId);
+    const sectionIds = leaves
+      .filter(leaf => leaf.elementType === 'SECTION')
+      .map(leaf => leaf.elementId);
+    const optionalNode = nodeIds.find(id => this.node(roadmap, id)?.isMandatory === false);
+    if (optionalNode) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            `El nodo ${optionalNode} es opcional y no puede ser prerrequisito de otro elemento.`,
+            400,
+          ),
+      );
+    }
+    const missingSection = sectionIds.find(id => !this.section(roadmap, id));
+    if (missingSection) {
+      return throwError(
+        () => new RoadmapApiError(`La unidad ${missingSection} no existe en el curso.`, 400),
+      );
+    }
+    const ownerSection = roadmap.sections.find(section =>
+      section.activities.some(activity => activity.id === nodeId),
+    );
+    if (ownerSection && sectionIds.includes(ownerSection.id)) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            `El nodo ${nodeId} no puede exigir su propia unidad: nunca podría abrirse.`,
+            400,
+          ),
+      );
+    }
+    const wanted = [...new Set(nodeIds)];
     const invalid = wanted.find(id => !this.node(roadmap, id));
     if (invalid) {
       return throwError(
@@ -580,7 +853,40 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (!roadmap || !section) {
       return throwError(() => new RoadmapApiError(`No existe la unidad ${sectionId}`, 404));
     }
-    const wanted = [...new Set(prerequisiteSectionIds)];
+    const leaves: readonly RuleLeaf[] = rule
+      ? ruleLeafRefs(rule)
+      : prerequisiteSectionIds.map(elementId => ({ elementId }));
+    const sectionIds = leaves
+      .filter(leaf => leaf.elementType !== 'NODE')
+      .map(leaf => leaf.elementId);
+    const nodeIds = leaves.filter(leaf => leaf.elementType === 'NODE').map(leaf => leaf.elementId);
+    const missingNode = nodeIds.find(id => !this.node(roadmap, id));
+    if (missingNode) {
+      return throwError(
+        () => new RoadmapApiError(`El nodo ${missingNode} no existe en el curso.`, 400),
+      );
+    }
+    const optionalNode = nodeIds.find(id => this.node(roadmap, id)?.isMandatory === false);
+    if (optionalNode) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            `El nodo ${optionalNode} es opcional y no puede ser prerrequisito de otro elemento.`,
+            400,
+          ),
+      );
+    }
+    const ownNode = nodeIds.find(id => section.activities.some(activity => activity.id === id));
+    if (ownNode) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            `La unidad ${sectionId} no puede exigir un nodo propio: nunca podría abrirse.`,
+            400,
+          ),
+      );
+    }
+    const wanted = [...new Set(sectionIds)];
     const invalid = wanted.find(id => id === sectionId || !this.section(roadmap, id));
     if (invalid) {
       return throwError(
@@ -645,10 +951,12 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     );
     const nodes = progress.nodes.map(node => {
       if (node.status !== 'locked') return node;
-      const section = roadmap.sections.find(s => s.activities.some(a => a.id === node.nodeId));
+      const section = withSubsections(roadmap.sections).find(s =>
+        s.activities.some(a => a.id === node.nodeId),
+      );
       const activity = section?.activities.find(a => a.id === node.nodeId);
       if (!section || !activity) return node;
-      const blockReason = blockReasonOf(roadmap, section, activity, progress);
+      const blockReason = blockReasonOf(roadmap, activity, progress);
       const missing =
         blockReason === 'prerequisite_pending' && activity.rule
           ? missingRuleOf(activity.rule, id => completed.has(id), progress.xpTotal)
@@ -877,8 +1185,18 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return roadmap;
   }
 
+  /** A unit or one of its subsections (HU-58), like the backend's /sections/{id} routes. */
   private section(roadmap: Roadmap, sectionId: string): Section | undefined {
-    return roadmap.sections.find(u => u.id === sectionId);
+    return withSubsections(roadmap.sections).find(u => u.id === sectionId);
+  }
+
+  /** Level of a piece of the roadmap — node or unit — or null when it belongs to another roadmap. */
+  private pieceOf(roadmap: Roadmap, pieceId: string): 'node' | 'section' | null {
+    if (roadmap.sections.some(section => section.id === pieceId)) return 'section';
+    if (roadmap.sections.some(section => section.activities.some(a => a.id === pieceId))) {
+      return 'node';
+    }
+    return null;
   }
 
   /**
@@ -899,7 +1217,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       name: dto.name.trim(),
       type: dto.type,
       isMandatory: dto.isMandatory,
-      allowedRetries: isChallenge ? Math.max(0, Math.min(3, dto.allowedRetries)) : 0,
+      allowedRetries: isChallenge ? (dto.allowedRetries ?? undefined) : undefined,
       challengeId: isChallenge
         ? (previous?.challengeId ?? `desafio-ext-${Date.now().toString(36)}`)
         : undefined,
@@ -921,7 +1239,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   }
 
   private node(roadmap: Roadmap, activityId: string): Activity | undefined {
-    for (const u of roadmap.sections) {
+    for (const u of withSubsections(roadmap.sections)) {
       const a = u.activities.find(x => x.id === activityId);
       if (a) return a;
     }
@@ -929,7 +1247,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
-   * Can `toId` be reached from `fromId` following `connections` (DFS)? Connecting origin→destination
+   * Can `toId` be reached from `fromId` following `connections` (DFS)? Connecting originâ†’destination
    * closes a cycle exactly when destination already reaches origin — preventive feedback in the
    * front before the backend's rejection (`DetectorCiclos`), see the graphic editor prompt.
    */
@@ -982,10 +1300,12 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   /**
    * Compatibility with roadmaps saved before this editor: without `connections` and with
    * nodes without `positionX`/`positionY`. Assigns them the default grid and persists, so the
-   * migration runs only once (checklist: "old nodes → non-overlapping default position").
+   * migration runs only once (checklist: "old nodes â†’ non-overlapping default position").
    */
   private migrate(rm: Roadmap): Roadmap {
     rm.connections ??= [];
+    // Typed relations (HU-65) arrived after this storage key: old roadmaps have none.
+    rm.relations ??= [];
     let change = false;
     for (const u of rm.sections) {
       u.activities.forEach((a, i) => {

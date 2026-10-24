@@ -36,7 +36,6 @@ import {
   GenericSkeleton,
   GenericSpinner,
   GenericTableAction,
-  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -62,6 +61,7 @@ import {
 } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { CourseTabHeaderComponent } from '../../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   bankUrl,
   editQuestionUrl,
@@ -185,6 +185,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
 @Component({
   selector: 'app-theory-bank-page',
   imports: [
+    CourseTabHeaderComponent,
     TheoryBankCardsComponent,
     TheoryBankTableComponent,
     TheoryQuestionViewComponent,
@@ -202,7 +203,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     GenericSelect,
     GenericSkeleton,
     GenericSpinner,
-    GenericTitle,
     GenericViewToggle,
     ItemCategoriesManagerComponent,
     ItemCategoryPickerComponent,
@@ -216,15 +216,16 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       [style.height.px]="frameHeight()"
       [attr.aria-busy]="items.isLoading()"
     >
-      <header class="bank-header">
-        <div class="bank-title">
-          <generic-title [level]="2">{{ 'theoryBankUi.title' | t }}</generic-title>
-        </div>
-        <div class="bank-header-actions">
+      <app-course-tab-header
+        [heading]="'theoryBankUi.title' | t"
+        [description]="'theoryBankUi.subtitle' | t"
+      >
+        <ng-container ngProjectAs="[actions]">
           <!-- HU110: the categories are the professor's, so they are managed from any bank. -->
           <button
             genericButton
             variant="secondary"
+            size="sm"
             type="button"
             aria-haspopup="dialog"
             [attr.aria-expanded]="managerOpen()"
@@ -238,18 +239,19 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               <a
                 genericButton
                 variant="secondary"
+                size="sm"
                 routerLink="/challenges/theoretical/generator"
                 [queryParams]="{ course }"
               >
                 {{ 'theoryBankUi.generate' | t }}
               </a>
             }
-            <a genericButton variant="primary" [routerLink]="newQuestionLink()">
+            <a genericButton variant="primary" size="sm" [routerLink]="newQuestionLink()">
               {{ 'theoryBankUi.newQuestion' | t }}
             </a>
           }
-        </div>
-      </header>
+        </ng-container>
+      </app-course-tab-header>
 
       <div class="bank-filters">
         <!-- Searches as the professor types; Enter searches at once and the X clears it. -->
@@ -407,7 +409,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       side="right"
       size="lg"
       [open]="previewing() !== null"
-      [title]="'theoryBankUi.preview.title' | t: { id: previewing()?.itemId ?? '' }"
+      [title]="'theoryBankUi.preview.title' | t"
       [subtitle]="previewTypeLabel()"
       [closeLabel]="'theoryBankUi.close' | t"
       (closed)="closePreview()"
@@ -491,7 +493,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       side="right"
       size="md"
       [open]="assigning() !== null"
-      [title]="'theoryBankUi.categories.assignTitle' | t: { id: assigning()?.itemId ?? '' }"
+      [title]="'theoryBankUi.categories.assignTitle' | t"
       [subtitle]="assigning()?.statement ?? ''"
       [closeLabel]="'theoryBankUi.close' | t"
       (closed)="assigning.set(null)"
@@ -603,31 +605,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       .bank-table-container:focus-visible {
         outline: var(--focus-ring-width) solid var(--focus-ring-color);
         outline-offset: var(--focus-ring-offset);
-      }
-
-      .bank-header {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-4);
-        align-items: center;
-        justify-content: space-between;
-        min-width: 0;
-      }
-
-      .bank-title {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-3);
-        min-width: 0;
-      }
-
-      .bank-header-actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-3);
-        max-width: 100%;
       }
 
       .bank-filters {
@@ -1382,7 +1359,7 @@ export class TheoryBankPageComponent implements OnInit {
           this.closePreview();
         }
         this.categoryService.reload();
-        this.toast.success(this.i18n.t('theoryBankUi.discarded', { id: item.itemId }));
+        this.toast.success(this.i18n.t('theoryBankUi.discarded'));
       },
       error: err => {
         this.discardBusy.set(false);

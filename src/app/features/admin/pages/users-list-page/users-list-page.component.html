@@ -55,7 +55,7 @@
 
   @if (users.error()) {
     <generic-callout tone="danger" [title]="'No pudimos cargar los usuarios'">
-      Revisá tu conexión e intentá de nuevo.
+      {{ errorMessage() }}
       <generic-button action variant="ghost" size="sm" (click)="users.reload()">
         Reintentar
       </generic-button>
@@ -172,7 +172,10 @@
                 @let meta = statusMeta(user.accountStatus);
                 <tr [class.is-editing]="user.id === roleUser()?.id">
                   <td>
-                    <a class="user-link" [routerLink]="['/profile/public', user.id]">
+                    <a
+                      class="user-link"
+                      [routerLink]="['/profile/public', user.publicRef ?? user.id]"
+                    >
                       <generic-avatar
                         size="xs"
                         ring="none"

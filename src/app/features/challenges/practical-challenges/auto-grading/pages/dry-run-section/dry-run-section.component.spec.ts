@@ -126,12 +126,15 @@ describe('DryRunSectionComponent', () => {
     expect(host.querySelector('generic-disclosure')?.textContent).toContain('Casos básicos');
   });
 
-  it('keepsTheSuiteIdWhenTheCardWasRemoved', () => {
+  // The suite id is never shown (UUID-009): a removed card is labelled instead.
+  it('labelsTheSuiteWhenTheCardWasRemoved', () => {
     cards.set([]);
     dryRun.set({ ...IDLE, phase: 'done', dryRunId: 'run-1', result: COMPLETED });
     fixture.detectChanges();
 
-    expect(host.querySelector('generic-disclosure')?.textContent).toContain('basicas');
+    const disclosure = host.querySelector('generic-disclosure')?.textContent;
+    expect(disclosure).toContain('Suite sin nombre');
+    expect(disclosure).not.toContain('basicas');
   });
 
   it('resumesTheSameRunAfterATimeout', () => {
@@ -254,6 +257,48 @@ describe('DryRunSectionComponent', () => {
     const start = host.querySelector<HTMLButtonElement>('button[data-testid="dry-run-start"]');
     expect(start?.disabled).toBe(true);
     expect(host.textContent).toContain('Hay una prueba en curso. Podés volver a probar en 12 s.');
+  });
+
+  it('clearsCooldownAndEnablesStartWhenCountdownReachesZero', () => {
+    disabledReason.set('rateLimited');
+    dryRun.set({
+      ...IDLE,
+      cooldown: {
+        code: 'DRY_RUN_RATE_LIMITED',
+        retryAfterSeconds: 1,
+        remainingSeconds: 1,
+        expiresAt: Date.now() + 1000,
+      },
+    });
+    fixture.detectChanges();
+
+    expect(startButton().disabled).toBe(true);
+    expect(host.textContent).toContain('Límite de pruebas alcanzado');
+
+    // Countdown hits zero, store removes cooldown
+    disabledReason.set(null);
+    dryRun.set({ ...IDLE, cooldown: null });
+    fixture.detectChanges();
+
+    expect(startButton().disabled).toBe(false);
+    expect(host.querySelector('[data-testid="dry-run-reason"]')).toBeNull();
+  });
+
+  it('handlesBoundaryRemainingSecondsOfOneSecondInSingularForm', () => {
+    disabledReason.set('rateLimited');
+    dryRun.set({
+      ...IDLE,
+      cooldown: {
+        code: 'DRY_RUN_RATE_LIMITED',
+        retryAfterSeconds: 1,
+        remainingSeconds: 1,
+        expiresAt: Date.now() + 1000,
+      },
+    });
+    fixture.detectChanges();
+
+    expect(startButton().disabled).toBe(true);
+    expect(host.textContent).toContain('Podés volver a probar en 1 s.');
   });
 
   it('forwardsThePublishRequestAndTheStateOfThePublish', () => {

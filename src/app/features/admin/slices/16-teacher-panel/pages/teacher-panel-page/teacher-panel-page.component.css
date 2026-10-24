@@ -16,6 +16,13 @@
   gap: var(--space-4);
 }
 
+/* A heading and its help button side by side. */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .context {
   margin: 0;
   color: var(--tpi-text-secondary);
@@ -85,7 +92,8 @@
   min-width: 14rem;
 }
 
-.search-note {
+.search-note,
+.lives-note {
   margin: 0;
   font-size: var(--fs-ui);
   color: var(--tpi-text-secondary);
@@ -96,21 +104,6 @@
   align-items: center;
   gap: var(--space-3);
   flex-wrap: wrap;
-}
-
-.table-lives {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.table-heart {
-  color: var(--tpi-danger);
-}
-
-.table-heart.empty {
-  color: var(--tpi-text-secondary);
-  opacity: 0.6;
 }
 
 .header-actions {

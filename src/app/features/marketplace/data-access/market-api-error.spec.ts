@@ -19,7 +19,7 @@ function apiError(
   slug: string,
   status: number,
   detail: string,
-  errors?: { field: string; message: string }[],
+  errors?: { field: string; message: string; code?: unknown }[],
 ): ApiError {
   const problem = {
     type: `https://tpi.utn.frc/errors/${slug}`,
@@ -48,6 +48,24 @@ describe('marketProblemOf', () => {
       detail: 'La solicitud contiene campos inválidos.',
       errors: [{ field: 'configuration.multiplier', message: 'debe ser al menos 1.10' }],
     });
+  });
+
+  it('keeps the code of a field error when tpi-market sends one', () => {
+    const problem = marketProblemOf(
+      apiError('validation-error', 400, 'La solicitud contiene campos inválidos.', [
+        {
+          field: 'closesAt',
+          message: 'debe ser una fecha futura',
+          code: 'VALIDATION_INVALID_VALUE',
+        },
+        { field: 'title', message: 'no debe estar vacío', code: 42 },
+      ]),
+    );
+
+    expect(problem?.errors).toEqual([
+      { field: 'closesAt', message: 'debe ser una fecha futura', code: 'VALIDATION_INVALID_VALUE' },
+      { field: 'title', message: 'no debe estar vacío' },
+    ]);
   });
 
   it('returns no field errors when the ApiError has none', () => {
@@ -136,6 +154,19 @@ describe('marketErrorMessage', () => {
     expect(
       marketErrorMessage(i18n, apiError('validation-error', 400, 'Campos inválidos'), 'fallback'),
     ).toBe('Campos inválidos');
+  });
+
+  it('shows the default message instead of a detail with a technical id', () => {
+    const details = [
+      'Offer 3f2b1c9e-8a7d-4e6f-9b0a-1c2d3e4f5a6b not found',
+      'Order with id 42 is not cancellable',
+      'Oferta #17 agotada',
+    ];
+    for (const detail of details) {
+      expect(marketErrorMessage(i18n, apiError('conflict', 409, detail), 'fallback')).toBe(
+        'fallback',
+      );
+    }
   });
 
   it('shows the real status when there is no detail', () => {

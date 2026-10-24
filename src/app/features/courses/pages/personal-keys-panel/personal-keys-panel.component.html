@@ -4,6 +4,19 @@
     <p class="lede">{{ 'courses.aiSettings.personal.lede' | t }}</p>
   </div>
 
+  @if (!loading() && keysFailed()) {
+    <generic-callout
+      role="alert"
+      tone="danger"
+      [title]="'courses.aiSettings.personal.keysLoadError' | t"
+    >
+      <p>{{ 'courses.aiSettings.personal.keysLoadErrorBody' | t }}</p>
+      <generic-button action variant="ghost" size="sm" (click)="retryKeys()">
+        {{ 'admin.llm.common.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
+
   @if (loading()) {
     <div class="rows" aria-busy="true">
       <generic-skeleton variant="card" />
@@ -16,7 +29,7 @@
       </generic-button>
     </generic-callout>
   } @else {
-    @if (!hasKeys()) {
+    @if (!keysFailed() && !hasKeys()) {
       <generic-empty-state
         [title]="'courses.aiSettings.personal.noKeysTitle' | t"
         [description]="'courses.aiSettings.personal.noKeysBody' | t"
@@ -70,9 +83,10 @@
                   @if (options().length > 0) {
                     <generic-select
                       class="model"
+                      variant="listbox"
                       [label]="'courses.aiSettings.personal.model' | t"
                       [placeholder]="'courses.aiSettings.personal.modelPlaceholder' | t"
-                      [options]="options()"
+                      [options]="optionsByUse()[row.use]"
                       [disabled]="busy()[row.use] ?? false"
                       [value]="pickedOf(row.use)"
                       (valueChange)="pick(row.use, $event)"

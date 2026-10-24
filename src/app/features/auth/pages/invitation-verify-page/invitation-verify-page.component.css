@@ -8,12 +8,10 @@
   margin: var(--space-5) 0 var(--space-4);
 }
 
-.alert {
+/* Keeps the error callout apart from the code field above and the buttons below. */
+generic-callout {
+  display: block;
   margin: var(--space-4) 0;
-  padding: var(--space-3) var(--space-4);
-  color: var(--tpi-danger);
-  background: color-mix(in srgb, currentcolor 10%, transparent);
-  border-radius: var(--radius-card);
 }
 
 /* Side by side and centered; they wrap onto a new line when the card is too narrow. */

@@ -17,6 +17,7 @@ import {
   CreateForumRequest,
   CreatePostRequest,
   CreateReportRequest,
+  FeedPage,
   Forum,
   ModerationActionRequest,
   ModerationActionResponse,
@@ -235,6 +236,21 @@ export class CommunityService {
   voteAnswer(answerId: string, value: VoteValue): Observable<VoteResponse> {
     return this.http.put<VoteResponse, VoteRequest>(`${COMMUNITY_BASE}/answers/${answerId}/vote`, {
       value,
+    });
+  }
+
+  /**
+   * Searches the questions of a cohort by text, newest first. The mark-as-duplicate flow
+   * uses it to find the original question.
+   *
+   * @param cohortId Cohort whose feed is searched.
+   * @param query Text to look for (the backend accepts up to 200 characters).
+   * @param size Most results to return.
+   */
+  searchPosts(cohortId: string, query: string, size = 8): Observable<FeedPage> {
+    return this.http.get<FeedPage>(`${COMMUNITY_BASE}/cohorts/${cohortId}/posts`, {
+      params: { q: query, size },
+      ...INLINE_FAILURE,
     });
   }
 

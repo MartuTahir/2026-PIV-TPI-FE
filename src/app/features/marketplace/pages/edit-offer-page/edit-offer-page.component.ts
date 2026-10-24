@@ -26,7 +26,7 @@ import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { FormLeave } from '../../data-access/form-leave';
-import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   ApiFieldErrors,
@@ -44,6 +44,8 @@ import {
   CatalogOfferUpdateRequest,
   CourseCatalogManageOffer,
 } from '../../data-access/catalog-manage.models';
+
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 /**
  * Container for editing an existing catalog offer.
@@ -75,6 +77,8 @@ import {
         <app-offer-editor-head
           [title]="'marketplace.manage.editTitle' | t"
           [subtitle]="subtitle()"
+          [backLink]="link(courseId())"
+          [backLabel]="'marketplace.professor.store.backToSection' | t"
         />
 
         @if (errorDetail(); as message) {
@@ -121,7 +125,7 @@ import {
         } @else if (!offer()) {
           <generic-empty-state
             [title]="'marketplace.manage.offerNotFoundTitle' | t"
-            [description]="'marketplace.manage.offerNotFoundDescription' | t: { id: offerId() }"
+            [description]="'marketplace.manage.offerNotFoundDescription' | t"
           />
         } @else {
           <app-offer-form
@@ -153,7 +157,7 @@ import {
   styleUrl: './edit-offer-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EditOfferPageComponent implements FormLeaveConfirmable {
+export class EditOfferPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
@@ -161,6 +165,8 @@ export class EditOfferPageComponent implements FormLeaveConfirmable {
   private readonly toast = inject(ToastService);
 
   /** Route params bound via `withComponentInputBinding`. */
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
 
   readonly offerId = input.required<string>();
@@ -251,7 +257,7 @@ export class EditOfferPageComponent implements FormLeaveConfirmable {
   }
 
   goBack(): void {
-    void this.router.navigate(['/marketplace/manage', this.courseId()]);
+    void this.router.navigate(this.link(this.courseId()));
   }
 
   readonly isSubmitting = signal(false);
@@ -286,7 +292,7 @@ export class EditOfferPageComponent implements FormLeaveConfirmable {
         this.isSubmitting.set(false);
         this.toast.success(this.i18n.t('marketplace.manage.saved', { name: updated.customName }));
         this.form()?.markSaved();
-        this.leave.leaveAfterSave(['/marketplace/manage', this.courseId()]);
+        this.leave.leaveAfterSave(this.link(this.courseId()));
       },
       error: (error: unknown) => {
         if (isCourseClosedError(error)) {

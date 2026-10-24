@@ -1,20 +1,22 @@
 <div class="inventory" cdkDropListGroup>
   <section class="suitcase" [attr.aria-label]="backpackLabel()">
-    <!-- Same staging as the login: the mascot peeks over the top edge of the suitcase. -->
-    <app-mascot class="mascot" [mood]="mascotMood()" />
     <div class="suitcase-body">
+      <!-- The section is named after the backpack (aria-label), so it needs no visible title. -->
       <header class="pack-head">
-        <app-accounting-backpack
+        <app-item-viewer-3d
           class="pack-art"
-          [backpack]="course().backpack"
           [label]="backpackLabel()"
-        />
-        <div>
+          [modelUrl]="course().backpack.modelUrl ?? null"
+          [model]="backpackModel()"
+          [stashMove]="stashMove()"
+        >
+          <app-accounting-backpack [backpack]="course().backpack" [label]="backpackLabel()" />
+        </app-item-viewer-3d>
+        <div class="pack-meta">
           <div class="title-row">
-            <h2 class="title">{{ backpackLabel() }}</h2>
-            <app-help-hint [topic]="help.items" />
+            <p class="meta">{{ equippedLabel() }}</p>
+            <app-help-hint [topic]="help.equip" />
           </div>
-          <p class="meta">{{ equippedLabel() }}</p>
           <span class="slot-meter" aria-hidden="true">
             @for (n of [0, 1, 2, 3, 4, 5, 6, 7, 8]; track n) {
               <i [class.on]="n < placedCount()"></i>
@@ -42,6 +44,7 @@
               @for (cell of row.cells; track $index) {
                 <div
                   class="drop"
+                  [class.chosen]="isTarget(row.row, $index)"
                   cdkDropList
                   cdkDropListSortingDisabled
                   [cdkDropListData]="{ row: row.row, index: $index }"
@@ -57,7 +60,9 @@
                       [attr.aria-label]="slotLabel(row.row, cell.item)"
                     >
                       <div
+                        #pickTile
                         class="drag"
+                        [attr.data-pick]="'slot:' + cell.id"
                         cdkDrag
                         [cdkDragData]="{
                           from: 'slot',
@@ -73,14 +78,16 @@
                           [item]="cell.item"
                           [selected]="isPicked({ from: 'slot', instanceId: cell.id })"
                           (picked)="pickFromSlot(cell.id)"
+                          (dblclick)="quickRemove(cell.id)"
                         />
                       </div>
                     </div>
                   } @else {
                     <generic-item-slot
-                      [state]="slotState(row.row)"
-                      [label]="slotLabel(row.row, null)"
+                      [state]="slotState(row.row, $index)"
+                      [label]="slotLabel(row.row, null, $index)"
                       (placed)="placePicked(row.row, $index)"
+                      (click)="chooseSlot(row.row, $index)"
                     />
                   }
                 </div>
@@ -90,9 +97,12 @@
         }
       </div>
 
-      <p class="hint">
-        <generic-icon name="bag" [size]="16" />
-        <span>{{ 'accounting.inventory.dragHint' | t }}</span>
+      <p class="target" role="status">
+        @if (notice(); as message) {
+          {{ message }}
+        } @else if (targetInfo(); as target) {
+          {{ 'accounting.inventory.targetHint' | t: { scope: target.scope } }}
+        }
       </p>
     </div>
   </section>
@@ -106,54 +116,78 @@
     <div class="toolbar">
       <generic-search-field
         class="search"
-        size="sm"
         [label]="'accounting.inventory.filters.search' | t"
         [placeholder]="'accounting.inventory.search' | t"
         [clearLabel]="'accounting.movements.clearSearch' | t"
         [value]="filters().query"
         (valueChange)="setFilters({ query: $event })"
       />
-      <generic-dropdown
-        align="right"
-        [label]="sortTrigger()"
-        [items]="sortOptions()"
-        (itemSelect)="setSort($event.id)"
-      />
+      <generic-popover
+        [triggerLabel]="('accounting.inventory.filters.menu' | t) + ': ' + filtersSummary()"
+        [panelLabel]="'accounting.inventory.filters.menu' | t"
+        placement="bottom"
+        alignment="end"
+        [gap]="2"
+        [width]="288"
+      >
+        <span popoverTrigger class="filter-trigger">
+          <span class="filter-label">{{ 'accounting.inventory.filters.menu' | t }}</span>
+          <span class="filter-value">
+            <span>{{ filtersSummary() }}</span>
+            <generic-icon name="chevron" [size]="16" aria-hidden="true" />
+          </span>
+        </span>
+        <div class="filter-panel">
+          @for (menu of filterMenus(); track menu.id) {
+            <fieldset class="filter-options">
+              <legend>{{ menu.label }}</legend>
+              <generic-checkbox
+                [label]="menu.anyLabel"
+                [checked]="filters()[menu.id].length === 0"
+                (checkedChange)="clearFilter(menu.id)"
+              />
+              @for (option of menu.options; track option.value) {
+                <generic-checkbox
+                  [label]="option.label"
+                  [checked]="isFiltered(menu.id, option.value)"
+                  (checkedChange)="toggleFilter(menu, option.value, $event)"
+                />
+              }
+              @if (menu.id === 'scopes') {
+                <generic-checkbox
+                  [label]="'accounting.inventory.filters.fitsNow' | t"
+                  [description]="'accounting.inventory.filters.fitsNowHint' | t"
+                  [checked]="filters().fitsNow"
+                  (checkedChange)="setFilters({ fitsNow: $event })"
+                />
+              }
+            </fieldset>
+          }
+          <generic-radio-group
+            class="filter-sort"
+            name="inventory-sort"
+            [label]="'accounting.inventory.filters.sortLabel' | t"
+            [options]="sortOptions()"
+            [value]="sort()"
+            (valueChange)="setSort($event)"
+          />
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [block]="true"
+            [disabled]="!hasFilters()"
+            (click)="clearFilters()"
+          >
+            {{ 'accounting.inventory.filters.clear' | t }}
+          </generic-button>
+        </div>
+      </generic-popover>
     </div>
 
-    <div class="filters">
-      <generic-filter-chips
-        [label]="'accounting.inventory.filters.scopes' | t"
-        [multiple]="true"
-        [options]="scopeOptions()"
-        [value]="[...filters().scopes]"
-        (valueChange)="setFilters({ scopes: $event })"
-      />
-      @if (kindOptions().length > 0) {
-        <generic-filter-chips
-          [label]="'accounting.inventory.filters.kinds' | t"
-          [multiple]="true"
-          [options]="kindOptions()"
-          [value]="[...filters().kinds]"
-          (valueChange)="setFilters({ kinds: $event })"
-        />
-      }
-      <generic-switch
-        [label]="'accounting.inventory.filters.fitsNow' | t"
-        [hint]="'accounting.inventory.filters.fitsNowHint' | t"
-        [checked]="filters().fitsNow"
-        (checkedChange)="setFilters({ fitsNow: $event })"
-      />
-    </div>
-
-    <div class="results-bar">
-      <p class="muted" role="status">{{ resultsLabel() }}</p>
-      @if (hasFilters()) {
-        <generic-button variant="ghost" size="sm" (click)="clearFilters()">
-          {{ 'accounting.inventory.filters.clear' | t }}
-        </generic-button>
-      }
-    </div>
+    <p class="results muted" role="status">{{ resultsLabel() }}</p>
+    @if (saveError(); as error) {
+      <p class="status error" role="alert">{{ error | t }}</p>
+    }
     <div
       #results
       class="pool"
@@ -166,7 +200,12 @@
     >
       @for (entry of pageEntries(); track entry.item.id) {
         <div
+          #pickTile
           class="drag"
+          [attr.data-pick]="'pool:' + entry.item.id"
+          [class.off-target]="isOffTarget(entry.item.scope)"
+          [class.glow]="glows(entry.item.scope)"
+          [attr.data-glow]="glowScope(entry.item.scope)"
           cdkDrag
           [cdkDragData]="{ from: 'pool', itemId: entry.item.id, scope: entry.item.scope }"
           [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
@@ -179,6 +218,7 @@
             [quantity]="entry.free.length"
             [selected]="isPicked({ from: 'pool', itemId: entry.item.id })"
             (picked)="pickFromPool(entry.item)"
+            (dblclick)="quickEquip(entry.item)"
           />
         </div>
       } @empty {
@@ -202,13 +242,13 @@
       }
     </div>
 
-    @if (shown().length > pageSize) {
+    @if (shown().length > pageSize()) {
       <div class="pagination">
         <generic-pagination
           appAnnouncePagination
           [noun]="'accounting.inventory.filters.noun' | t"
           [total]="shown().length"
-          [pageSize]="pageSize"
+          [pageSize]="pageSize()"
           [pageSizeOptions]="noPageSizeChoices"
           [page]="page()"
           [showingLabel]="'common.pagination.showing' | t"
@@ -223,25 +263,60 @@
       </div>
     }
   </generic-section-card>
+  <!-- What each item status means, beside the title of the list (the kit card has no slot there). -->
+  <app-help-hint
+    class="title-hint"
+    appHelpHintBesideTitle="generic-section-card.catalog header h2"
+    [topic]="help.available"
+  />
 
-  <aside class="detail">
-    <generic-section-card [headingLevel]="2" [title]="'accounting.inventory.detailTitle' | t">
-      <div class="info" aria-live="polite">
-        @if (selected(); as current) {
-          <div class="info-head">
-            <span class="info-art" aria-hidden="true">
-              <generic-item-icon
-                [kind]="current.item.art.kind"
-                [tier]="current.item.art.tier"
-                [size]="30"
-              />
-            </span>
+  <ng-template
+    cdkConnectedOverlay
+    [cdkConnectedOverlayOrigin]="popupAnchor() ?? host"
+    [cdkConnectedOverlayOpen]="popupOpen()"
+    [cdkConnectedOverlayPositions]="popupPositions"
+    (positionChange)="onPopupPosition($event)"
+    (overlayOutsideClick)="closePopupOutside($event)"
+    (overlayKeydown)="onPopupKeydown($event)"
+    (attach)="focusPopup()"
+  >
+    <!-- Focus enters the popup when it opens, so its title is read, and Tab stays inside it. -->
+    <section
+      #popupPanel
+      tabindex="-1"
+      class="popup"
+      [class.above]="popupPlacement().above"
+      [attr.data-align]="popupPlacement().align"
+      role="dialog"
+      aria-labelledby="inventory-popup-title"
+      cdkTrapFocus
+    >
+      <generic-button
+        class="popup-close"
+        variant="quiet"
+        size="sm"
+        [iconOnly]="true"
+        [ariaLabel]="'accounting.inventory.detailClose' | t"
+        (click)="closePopupToTile()"
+      >
+        <generic-icon name="close" [size]="16" />
+      </generic-button>
+      @if (selected(); as current) {
+        <div class="popup-body">
+          <span class="popup-art" aria-hidden="true">
+            <generic-item-icon
+              [kind]="current.item.art.kind"
+              [tier]="current.item.art.tier"
+              [size]="40"
+            />
+          </span>
+          <div class="info-text">
+            <h2 id="inventory-popup-title" class="popup-title">
+              {{ 'accounting.inventory.detailTitle' | t }}
+            </h2>
             <b>{{ current.item.name }}</b>
-          </div>
-          <span class="info-text">
             <span class="muted">
-              {{ sectionOf(current.item).labelKey | t }} ·
-              {{ sectionOf(current.item).descriptionKey | t }}
+              {{ sectionOf(current.item).labelKey | t }}
               @if (current.from === 'pool') {
                 · {{ 'accounting.inventory.freeUnits' | t: { count: current.free } }}
               } @else {
@@ -255,53 +330,38 @@
               <span class="muted">{{ 'accounting.inventory.uses' | t: uses }}</span>
             }
             @if (current.from === 'pool' && !current.slot) {
-              <span class="muted">
-                {{
-                  (isEquippable(current.item.scope)
-                    ? 'accounting.inventory.noFreeSlot'
-                    : 'accounting.inventory.notEquippable'
-                  ) | t
-                }}
-              </span>
+              <span class="muted">{{ noSlotReason(current.item) }}</span>
             }
-          </span>
-          @if (current.from === 'pool') {
-            <generic-button
-              variant="primary"
-              size="sm"
-              [block]="true"
-              [disabled]="saving() || !current.slot"
-              (click)="equipPicked()"
-            >
-              {{ 'accounting.inventory.equip' | t }}
-            </generic-button>
-          } @else {
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [block]="true"
-              [destructive]="true"
-              [disabled]="saving()"
-              (click)="removePicked()"
-            >
-              {{ 'accounting.inventory.remove' | t }}
-            </generic-button>
-          }
-        } @else {
-          <div class="info-head">
-            <span class="info-art" aria-hidden="true">
-              <generic-icon name="bag" [size]="20" />
-            </span>
-            <span class="muted">{{ 'accounting.panel.detailHint' | t }}</span>
           </div>
+        </div>
+        @if (current.from === 'pool') {
+          <generic-button
+            variant="primary"
+            size="sm"
+            [block]="true"
+            [disabled]="saving() || !current.slot"
+            (click)="equipPicked()"
+          >
+            {{ 'accounting.inventory.equip' | t }}
+          </generic-button>
+        } @else {
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [block]="true"
+            [destructive]="true"
+            [disabled]="saving()"
+            (click)="removePicked()"
+          >
+            {{ 'accounting.inventory.remove' | t }}
+          </generic-button>
         }
-      </div>
 
-      @if (saving()) {
-        <p class="status" role="status">{{ 'accounting.inventory.saving' | t }}</p>
-      } @else if (saveError(); as error) {
-        <p class="status error" role="alert">{{ error | t }}</p>
+        <!-- The mascot peeks up from the bottom edge of the popup, cut by it. -->
+        <div class="peek">
+          <app-mascot class="mascot" [mood]="mascotMood()" />
+        </div>
       }
-    </generic-section-card>
-  </aside>
+    </section>
+  </ng-template>
 </div>

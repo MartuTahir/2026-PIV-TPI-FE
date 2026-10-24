@@ -1,3 +1,44 @@
+:host {
+  display: block;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.group-count {
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+/* The chevron turns when the folded block of done nodes is open. */
+.done-chevron {
+  display: inline-flex;
+}
+
+.done-chevron-open {
+  transform: rotate(180deg);
+}
+
 .node-list {
   display: flex;
   flex-direction: column;
@@ -7,67 +48,91 @@
   list-style: none;
 }
 
-.node-row {
+.node-card {
   display: flex;
-  align-items: center;
-  gap: calc(var(--space-2) + (var(--space-1) / 2));
-  padding: calc(var(--space-2) + (var(--space-1) / 2)) var(--space-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  text-decoration: none;
-}
-
-a.node-row:hover,
-a.node-row:focus-visible,
-.node-row[aria-current='location'] {
-  border-color: var(--accent-secondary);
-}
-
-a.node-row:focus-visible {
-  outline: 2px solid var(--accent-secondary);
-  outline-offset: 2px;
-}
-
-.node-row-locked {
-  border-style: dashed;
-  background: var(--bg-surface-alt);
-  color: var(--text-muted);
-}
-
-.node-main {
-  display: flex;
-  flex-grow: 1;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
 
-  /* Long titles (file names) must wrap inside the row instead of overflowing the panel */
+  /* Long titles (file names) must wrap inside the card instead of overflowing the panel */
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
+.node-card:not(.node-card-locked) {
+  cursor: pointer;
+}
+
+.node-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.node-type {
+  flex-shrink: 0;
+  color: var(--tpi-primary);
+}
+
+.node-card-locked .node-type {
+  color: var(--tpi-text-secondary);
+}
+
 .node-title {
-  font-size: var(--fs-ui);
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--tpi-text);
+}
+
+.node-card-locked .node-title {
+  color: var(--tpi-text-secondary);
+}
+
+/* The title is the link of the row: it reads as the title, and shows focus for the keyboard. */
+.node-title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.node-title-link:hover {
+  text-decoration: underline;
+}
+
+.node-title-link:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+
+.node-meta,
+.node-reason,
+.node-pending,
+.node-fog {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.node-pending {
   font-weight: 600;
+  color: var(--tpi-text);
 }
 
-.node-meta {
-  font-size: var(--fs-micro);
-  color: var(--text-muted);
-}
-
-/* Text cue for the current node: its border alone matches hover and focus. */
-.node-here {
+/* Text cue for the current and the next node: color alone would not tell them apart. */
+.node-here,
+.node-next {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  margin: 0;
   font-size: var(--fs-micro);
-  font-weight: 600;
-  color: var(--text-primary);
+  font-weight: 700;
+  color: var(--tpi-primary);
 }
 
-.node-reason {
-  font-size: var(--fs-micro);
-  color: var(--text-primary);
+.node-action {
+  align-self: flex-start;
 }

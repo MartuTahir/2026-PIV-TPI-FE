@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 
 import {
@@ -13,6 +12,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import { historyLoadErrorMessage } from '../../data-access/history-load-error';
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
 import { historyAuthorIds, withHistoryAuthors } from '../../data-access/parameter-history.view';
@@ -69,24 +69,26 @@ export class ParameterHistoryPageComponent {
   });
 
   /** Newest version first with its author resolved; the first one is the value in force. */
-  readonly versions = computed(() =>
-    withHistoryAuthors(this.historyEntries(), {
-      users: this.userLookup.users(),
-      unknown: this.userLookup.unknown(),
-      failed: this.userLookup.failed(),
-    }),
-  );
+  readonly versions = computed(() => {
+    this.i18n.lang();
+    return withHistoryAuthors(
+      this.historyEntries(),
+      {
+        users: this.userLookup.users(),
+        unknown: this.userLookup.unknown(),
+        failed: this.userLookup.failed(),
+      },
+      {
+        loading: this.i18n.t('admin.backoffice.parameters.history.authorLoading'),
+        unknown: this.i18n.t('admin.backoffice.parameters.history.authorUnknown'),
+      },
+    );
+  });
 
   readonly errorMessage = computed(() => {
     this.i18n.lang();
     const error = this.historyResource.error();
-    if (!error) {
-      return null;
-    }
-    const body = error instanceof HttpErrorResponse ? (error.error as { message?: unknown }) : null;
-    return typeof body?.message === 'string' && body.message
-      ? body.message
-      : this.i18n.t('admin.backoffice.parameters.history.loadError');
+    return error ? historyLoadErrorMessage(error, this.i18n) : null;
   });
 
   /**
