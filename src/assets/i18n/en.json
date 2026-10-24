@@ -4811,7 +4811,6 @@
         "template": "Choose a base template to continue.",
         "nameRequired": "The name is required.",
         "nameTooLong": "The name can have up to {{ max }} characters.",
-        "descriptionRequired": "The description is required.",
         "descriptionTooLong": "The description can have up to 500 characters.",
         "priceRequired": "The price is required.",
         "priceRange": "Enter a whole number between 1 and 999,999 coins, with up to 6 digits and no periods, commas or spaces.",
