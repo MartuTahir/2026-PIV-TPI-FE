@@ -9,9 +9,10 @@
   <!-- Whoever edits the course sees the resources as the reading nodes of the roadmap. -->
   <app-roadmap-section-nodes
     [sectionTitle]="sectionTitle()"
+    [courseSectionId]="courseSectionId()"
+    [ancestors]="ancestors()"
     [resources]="resources()"
     [canLeaveToCreate]="true"
-    [courseSectionId]="courseSectionId()"
     [aiEnabled]="aiEnabled()"
     (addResource)="openSectionResources($event)"
     (openResource)="openFileById($event)"

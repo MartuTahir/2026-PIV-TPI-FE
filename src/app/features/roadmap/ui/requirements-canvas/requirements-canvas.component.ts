@@ -28,6 +28,8 @@ export interface RequirementPick {
   readonly name: string;
   /** State the target should have after the pick. */
   readonly selected: boolean;
+  /** Ctrl/Cmd+click: it only adds, never removes what was already marked. */
+  readonly additive?: boolean;
 }
 
 /**
@@ -73,7 +75,7 @@ export interface RequirementPick {
             [variant]="isPicked(unit) ? 'primary' : 'secondary'"
             [attr.aria-pressed]="isBlocked(unit) ? null : isPicked(unit)"
             [attr.aria-disabled]="isBlocked(unit) ? 'true' : null"
-            (click)="pickUnit(unit)"
+            (click)="pickUnit(unit, $event)"
           >
             @if (isPicked(unit)) {
               <span class="pick-check" aria-hidden="true">✓</span>
@@ -95,7 +97,7 @@ export interface RequirementPick {
                 [variant]="isPicked(item) ? 'primary' : 'secondary'"
                 [attr.aria-pressed]="isBlocked(item) ? null : isPicked(item)"
                 [attr.aria-disabled]="isBlocked(item) ? 'true' : null"
-                (click)="pickItem(item)"
+                (click)="pickItem(item, $event)"
               >
                 @if (isPicked(item)) {
                   <span class="pick-check" aria-hidden="true">✓</span>
@@ -271,12 +273,12 @@ export class RequirementsCanvasComponent {
     );
   }
 
-  protected pickItem(item: RequirementItem): void {
-    this.pick(item);
+  protected pickItem(item: RequirementItem, event: Event): void {
+    this.pick(item, event);
   }
 
-  protected pickUnit(unit: RequirementUnit): void {
-    this.pick(unit);
+  protected pickUnit(unit: RequirementUnit, event: Event): void {
+    this.pick(unit, event);
   }
 
   private note(
@@ -288,6 +290,8 @@ export class RequirementsCanvasComponent {
   ): string {
     if (reason === 'self') return this.i18n.t(selfKey);
     if (reason === 'ownUnit') return this.i18n.t(ownUnitKey);
+    if (reason === 'ancestor') return this.i18n.t('requirementsPicker.canvas.ancestor');
+    if (reason === 'descendant') return this.i18n.t('requirementsPicker.canvas.descendant');
     if (reason === 'optional') return this.i18n.t(optionalKey);
     if (reason === 'cycle') return this.i18n.t(cycleKey);
     return '';
@@ -296,13 +300,23 @@ export class RequirementsCanvasComponent {
   /**
    * A blocked target does nothing at all: clicking it or pressing `Enter` / `Space` on it changes
    * no rule and is not announced, because the note next to its name already says why.
+   *
+   * A plain click marks or unmarks the target. Ctrl/Cmd+click is the multi-select gesture: it only
+   * adds, so a teacher can mark several elements without unmarking the ones already chosen.
    */
-  private pick(target: RequirementTarget & { readonly id: string; readonly name: string }): void {
+  private pick(
+    target: RequirementTarget & { readonly id: string; readonly name: string },
+    event: Event,
+  ): void {
     if (!isRequirementSelectable(target)) return;
+    const picked = this.pickedIds().has(target.id);
+    const additive = event instanceof MouseEvent && (event.ctrlKey || event.metaKey);
+    if (additive && picked) return;
     this.toggled.emit({
       id: target.id,
       name: target.name,
-      selected: !this.pickedIds().has(target.id),
+      selected: !picked,
+      ...(additive ? { additive: true } : {}),
     });
   }
 

@@ -372,6 +372,12 @@ export interface NewActivity {
 export interface Section {
   id: string;
   name: string;
+  /**
+   * Courses section this unit or zone mirrors, when the backend reports the anchor
+   * (`course_section_id`). Optional: the roadmap response does not send it yet, so the
+   * pairing falls back to the name, which the Courses sync keeps in place.
+   */
+  courseSectionId?: string;
   xpThreshold: number;
   order: number;
   activities: Activity[];

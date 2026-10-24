@@ -352,6 +352,11 @@ export class Archipelago3dService {
   private autoPilotPath: THREE.Vector3[] = [];
   private autoPilotIndex = 0;
   private currentDockedId: string | null = null;
+  /**
+   * Island the page picked (a unit or one of its zones): its blue halo stays on while it is the
+   * selection, even before the boat docks there. Null falls back to the docked island.
+   */
+  private selectedId: string | null = null;
   private onDockCallback: (() => void) | null = null;
   private isSailing = false;
   // Autopilot watchdog (see updateBoatNavigation): seconds sailing, closest the boat got to the
@@ -864,6 +869,11 @@ export class Archipelago3dService {
     // 3. Rebuild the mini-islands with the new list of sections
     this.buildHexClusterIslands(newSections);
 
+    // The selection is an island id: if this update dropped it, the halo goes back to the boat.
+    if (this.selectedId && !this.islands.some(island => island.id === this.selectedId)) {
+      this.selectedId = null;
+    }
+
     // A running unlock celebration follows its island; if the unit is gone, the celebration ends
     // (the page takes its sign down and moves on to the next one).
     if (this.unlockCelebration) {
@@ -911,6 +921,9 @@ export class Archipelago3dService {
         }
       }
     }
+
+    // The islands are new: the halo of the selection (or of the docked island) is drawn again.
+    this.updateQuestBeaconPosition();
   }
 
   // -------------------------------------------------------------
@@ -2580,7 +2593,8 @@ export class Archipelago3dService {
   }
 
   private updateQuestBeaconPosition(): void {
-    const active = this.islands.find(isl => isl.id === this.currentDockedId) ?? this.islands[0];
+    const selected = this.selectedId ?? this.currentDockedId;
+    const active = this.islands.find(isl => isl.id === selected) ?? this.islands[0];
     for (const isl of this.islands) {
       if (isl.selectionGroup) {
         isl.selectionGroup.visible = isl.id === active?.id;
@@ -2592,6 +2606,17 @@ export class Archipelago3dService {
     } else if (this.questBeaconLight) {
       this.questBeaconLight.visible = false;
     }
+  }
+
+  /**
+   * Marks the island the page has selected: its blue halo stays on until another one is picked,
+   * while the green ring only pulses once when something unlocks. Null goes back to the docked
+   * island, so the halo never disappears while the boat is somewhere.
+   */
+  setSelectedSection(sectionId: string | null): void {
+    if (this.selectedId === sectionId) return;
+    this.selectedId = sectionId;
+    this.updateQuestBeaconPosition();
   }
 
   // -------------------------------------------------------------

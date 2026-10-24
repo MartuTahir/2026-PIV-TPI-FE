@@ -128,6 +128,11 @@ export interface BackendSectionResponse {
   subsections?: BackendSectionResponse[] | null;
   /** Unit that holds this subsection (HU-58); null or absent on a unit. */
   parentSectionId?: string | null;
+  /**
+   * Courses section this unit or zone mirrors (`course_section_id` on the wire), when the backend
+   * sends the anchor. Optional: absent today, so the front falls back to the section name.
+   */
+  courseSectionId?: string | null;
 }
 
 /**

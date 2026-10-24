@@ -13,9 +13,8 @@ import {
   nodesBefore,
   nodeRuleCandidates,
   nodesThatWouldCloseCycle,
-  prerequisitesBrokenByMove,
-  prerequisitesOf,
   previousInUnit,
+  prerequisitesOf,
   sectionLockState,
   unitLockReasonKey,
   unitLockMessage,
@@ -644,18 +643,6 @@ describe('unitLockReasonKey (message of a locked unit)', () => {
       'roadmapLabels.blockReason.node_unavailable',
     );
     expect(unitLockReasonKey('course_archived')).toBe('roadmapLabels.blockReason.course_archived');
-  });
-});
-
-describe('prerequisitesBrokenByMove', () => {
-  const unit = section('u', ['a', 'b', 'c']).activities;
-
-  it('never breaks a rule: order is not a prerequisite condition anymore', () => {
-    expect(
-      prerequisitesBrokenByMove(unit, [edge('a', 'b'), edge('b', 'c')], 'a', 'c', false).size,
-    ).toBe(0);
-    expect(prerequisitesBrokenByMove(unit, [edge('c', 'a')], 'c', 'a', true).size).toBe(0);
-    expect(prerequisitesBrokenByMove([], [], 'a', 'b', false).size).toBe(0);
   });
 });
 

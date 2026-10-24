@@ -1651,6 +1651,7 @@ describe('PlayComponent', () => {
     const seedUnitSize = roadmapSeed().sections[0].activities.length;
 
     const goToNode = vi.fn().mockReturnValue('walking');
+    const setSelectedNode = vi.fn();
 
     async function openSection(
       sectionId: string,
@@ -1694,6 +1695,7 @@ describe('PlayComponent', () => {
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
                   goToNode,
+                  setSelectedNode,
                   destroy: vi.fn(),
                   dispose: vi.fn(),
                 },
@@ -1910,7 +1912,7 @@ describe('PlayComponent', () => {
       expect(goToNode).toHaveBeenLastCalledWith('u1-a1');
     });
 
-    it('leaves a tap on a different node to the URL change, so it does not walk twice', async () => {
+    it('walks as soon as a different node is tapped, without waiting for the URL (M-03)', async () => {
       const fixture = await openSection('u1');
       vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
       fixture.componentRef.setInput('node', 'u1-a3');
@@ -1922,7 +1924,19 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       await settle();
 
-      expect(goToNode).not.toHaveBeenCalled();
+      // The link still keeps ?node= for a reload, but the character starts walking on the click.
+      expect(goToNode).toHaveBeenCalledTimes(1);
+      expect(goToNode).toHaveBeenLastCalledWith('u1-a1');
+    });
+
+    it('keeps the blue selection ring of the picked node on the world (M-01)', async () => {
+      const fixture = await openSection('u1');
+
+      fixture.componentRef.setInput('node', 'u1-a1');
+      fixture.detectChanges();
+      await settle();
+
+      expect(setSelectedNode).toHaveBeenLastCalledWith('u1-a1');
     });
 
     it('says nothing while the world or the character are still loading', async () => {

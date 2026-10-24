@@ -151,6 +151,19 @@ describe('BadgesCatalogPageComponent', () => {
     expect(compiled.textContent).toContain('1 en total');
   });
 
+  it('leaves the way back to the course on the right of the header', async () => {
+    await setup();
+    await harness.navigateByUrl(`/badges/${COURSE_ID}`);
+    harness.detectChanges();
+    const header = harness.routeNativeElement!.querySelector('.catalog-header');
+    const back = header?.querySelector('a');
+
+    expect(back).not.toBeNull();
+    expect(Array.from(header?.children ?? []).at(-1)).toBe(back);
+    expect(back?.getAttribute('href')).toBe(`/courses/${COURSE_ID}/general`);
+    expect(back?.textContent).toContain('Volver al curso');
+  });
+
   it('shows error state and does NOT call store fallback when route has no id', async () => {
     await setup();
     component = await harness.navigateByUrl('/badges', BadgesCatalogPageComponent);
