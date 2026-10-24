@@ -222,6 +222,16 @@ export class HelpMascotStage {
     return fitted;
   }
 
+  /**
+   * The browser took the WebGL context away: the canvas would stay blank. The mascot goes (the help
+   * keeps working) and everything is dropped, so the next help starts again with a new canvas.
+   */
+  private onContextLost(lost: MascotRenderer): void {
+    if (this.ready !== lost) return;
+    this.logger.warn('HelpMascotStage: the WebGL context was lost, showing no mascot');
+    this.dispose();
+  }
+
   /** Releases the renderer, the WebGL context and the canvas. */
   private dispose(): void {
     this.stopLoop();
@@ -257,14 +267,19 @@ export class HelpMascotStage {
   private ensureRenderer(): Promise<MascotRenderer | null> {
     if (!this.renderer) {
       const canvas = this.ensureCanvas();
-      this.renderer = this.createRenderer(canvas).catch((error: unknown) => {
-        this.logger.warn(
-          'HelpMascotStage: could not start the 3D renderer, showing no mascot',
-          error,
-        );
-        this.renderer = null;
-        return null;
-      });
+      this.renderer = this.createRenderer(canvas)
+        .then(renderer => {
+          renderer.onContextLost(() => this.onContextLost(renderer));
+          return renderer;
+        })
+        .catch((error: unknown) => {
+          this.logger.warn(
+            'HelpMascotStage: could not start the 3D renderer, showing no mascot',
+            error,
+          );
+          this.renderer = null;
+          return null;
+        });
     }
     return this.renderer;
   }

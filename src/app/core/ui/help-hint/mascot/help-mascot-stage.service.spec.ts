@@ -19,6 +19,8 @@ interface FakeRenderer {
   readonly draw: Mock<MascotRenderer['draw']>;
   readonly clear: Mock<MascotRenderer['clear']>;
   readonly dispose: Mock<MascotRenderer['dispose']>;
+  /** Makes the renderer report that the browser took its WebGL context away. */
+  readonly loseContext: () => void;
 }
 
 /** A renderer that records what it is asked to do, so the stage logic runs without WebGL. */
@@ -29,14 +31,19 @@ function fakeRenderer(
   const draw = vi.fn<MascotRenderer['draw']>();
   const clear = vi.fn<MascotRenderer['clear']>();
   const dispose = vi.fn<MascotRenderer['dispose']>();
+  const lostListeners: (() => void)[] = [];
   const renderer: MascotRenderer = {
     setPet,
     unitsPerPixel: (height: number): number => 1.6 / height,
     draw,
     clear,
+    onContextLost: (listener: () => void): void => {
+      lostListeners.push(listener);
+    },
     dispose,
   };
-  return { renderer, setPet, draw, clear, dispose };
+  const loseContext = (): void => lostListeners.forEach(listener => listener());
+  return { renderer, setPet, draw, clear, dispose, loseContext };
 }
 
 const AREA = { left: 100, top: 100, width: 112, height: 160 };
@@ -420,6 +427,55 @@ describe('HelpMascotStage', () => {
       expect(setLeft).toHaveBeenCalledTimes(1);
       expect(box(canvas).left).toBe(before.left);
       expect(box(canvas).width).toBe('488px');
+    });
+  });
+
+  describe('when the browser takes the WebGL context away', () => {
+    it('drops the mascot and the canvas, says so in the log, and keeps the stage usable', async () => {
+      configure(fakeRenderer());
+      const warn = vi.spyOn(TestBed.inject(LoggerService), 'warn');
+      const stage = TestBed.inject(HelpMascotStage);
+      await stage.show(request('fox'));
+      clock = 10.2;
+      stage.advance(clock);
+      expect(stage.active).toBe(true);
+
+      fake.loseContext();
+
+      expect(stage.active).toBe(false);
+      expect(stageCanvas()).toBeNull();
+      expect(fake.dispose).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toContain('context was lost');
+      // No frame is drawn on a dead context.
+      fake.draw.mockClear();
+      stage.advance(10.4);
+      expect(fake.draw).not.toHaveBeenCalled();
+    });
+
+    it('starts again with a new renderer and canvas the next time a help opens', async () => {
+      configure(fakeRenderer());
+      const stage = TestBed.inject(HelpMascotStage);
+      await stage.show(request('fox'));
+      fake.loseContext();
+      // The help of that moment closes: the stage has nothing to take down.
+      await stage.hide();
+      expect(stage.active).toBe(false);
+
+      await stage.show(request('fox'));
+
+      expect(factory).toHaveBeenCalledTimes(2);
+      expect(stage.active).toBe(true);
+      expect(stageCanvas()).not.toBeNull();
+    });
+
+    it('ignores a report from a renderer that is not the one in use any more', async () => {
+      configure(fakeRenderer());
+      const stage = TestBed.inject(HelpMascotStage);
+      await stage.show(request('fox'));
+      const late = fake.loseContext;
+      TestBed.resetTestingModule();
+      // A late report after the stage was released must not throw.
+      expect(() => late()).not.toThrow();
     });
   });
 

@@ -37,6 +37,8 @@ export interface MascotRenderer {
   ): void;
   /** Empties the canvas (nothing is on stage). */
   clear(): void;
+  /** Calls `listener` when the browser takes the WebGL context away (the GPU reset, tab memory). */
+  onContextLost(listener: () => void): void;
   dispose(): void;
 }
 
@@ -62,6 +64,13 @@ export async function createThreeRenderer(canvas: HTMLCanvasElement): Promise<Ma
   ]);
 
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  // A lost context leaves the canvas blank for good: the stage is told, so it can drop the mascot.
+  const lostListeners: (() => void)[] = [];
+  const onLost = (event: Event): void => {
+    event.preventDefault();
+    for (const listener of lostListeners) listener();
+  };
+  canvas.addEventListener('webglcontextlost', onLost);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setClearColor(0x000000, 0);
 
@@ -291,7 +300,13 @@ export async function createThreeRenderer(canvas: HTMLCanvasElement): Promise<Ma
       renderer.clear();
     },
 
+    onContextLost(listener): void {
+      lostListeners.push(listener);
+    },
+
     dispose(): void {
+      canvas.removeEventListener('webglcontextlost', onLost);
+      lostListeners.length = 0;
       token++;
       clearStage();
       cache.clear();
