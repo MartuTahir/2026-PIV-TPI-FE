@@ -18659,6 +18659,24 @@
           "not_member": "No sos docente con permiso de edición en el curso de este desafío",
           "mismatch": "Este desafío ya está publicado en otro curso"
         }
+      },
+      "item_import": {
+        "type": {
+          "unknown": "El tipo no existe: tiene que ser exactamente uno de los cinco de la plantilla",
+          "not_supported": "Ese tipo de pregunta no se puede importar desde un archivo"
+        },
+        "correct_option": {
+          "invalid": "La opción correcta tiene que ser un número"
+        },
+        "correct_value": {
+          "invalid": "Tiene que ser true o false"
+        },
+        "number": {
+          "invalid": "No es un número escrito como en tu planilla: con «;» el decimal es la coma (1.234,5) y con «,» es el punto (1,234.5)"
+        },
+        "row": {
+          "rejected": "La fila no se pudo importar"
+        }
       }
     },
     "type": {

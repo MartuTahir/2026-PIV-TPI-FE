@@ -18659,6 +18659,24 @@
           "not_member": "You are not a teacher with edit permission in the course of this challenge",
           "mismatch": "This challenge is already published in another course"
         }
+      },
+      "item_import": {
+        "type": {
+          "unknown": "The type does not exist: it must be exactly one of the five in the template",
+          "not_supported": "That question type cannot be imported from a file"
+        },
+        "correct_option": {
+          "invalid": "The correct option must be a number"
+        },
+        "correct_value": {
+          "invalid": "It must be true or false"
+        },
+        "number": {
+          "invalid": "It is not a number written as in your spreadsheet: with \";\" the decimal separator is the comma (1.234,5) and with \",\" it is the dot (1,234.5)"
+        },
+        "row": {
+          "rejected": "The row could not be imported"
+        }
       }
     },
     "type": {
