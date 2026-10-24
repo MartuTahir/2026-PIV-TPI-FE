@@ -711,7 +711,7 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
     expect(facade.authoringAvailable()).toBe(false);
     expect(page.calibrationRequirement()).toBe('unmet');
     expect(page.aiCalibrationHint()).toBe(
-      'Para activar el curso, la calibración de la IA debe estar aprobada.',
+      'Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.',
     );
     expect(page.saveSuccess()).toBe(true);
     expect(page.saveError()).toBe('');
