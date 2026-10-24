@@ -131,6 +131,17 @@ describe('TheoryItemFormComponent authoring operations', () => {
     expect(form.isComplete()).toBe(false);
   });
 
+  it('HU122: a distractor left blank does not stop the question from saving, and is not sent', () => {
+    const form = matching();
+    form.addMatchingDistractor();
+    form.addMatchingDistractor();
+    form.updateMatchingDistractor(1, 'Encrypted');
+
+    expect(form.problems()).toEqual([]);
+    const payload = form.buildRequest().payload as { right: string[] };
+    expect([...payload.right].sort()).toEqual(['Datagrams', 'Encrypted', 'Reliable']);
+  });
+
   it('trims the matching payload and correction together when saving', () => {
     const form = render('MATCHING');
     form.matchingLeft.set([' TCP ']);

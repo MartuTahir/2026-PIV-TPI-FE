@@ -17,6 +17,8 @@ import {
  */
 @Component({
   selector: 'app-question-workspace',
+  // OverlayFocusDirective is not named in the template: its selector takes the <generic-drawer>
+  // below by itself, and check-overlay-focus-coverage fails the build when the import is missing.
   imports: [GenericDrawer, GenericPagination, OverlayFocusDirective, QuestionTypePickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -71,7 +73,12 @@ import {
     </generic-drawer>
   `,
   styles: `
-    /* ui-kit#223: the drawer has no size that leaves room for a form beside its panel. */
+    /*
+     * ui-kit#223: the drawer has no size that leaves room for a form beside its panel.
+     * TODO(ui-kit#223): these ::ng-deep rules lean on the kit's inner classes (.panel,
+     * .tpi-drawer-body, .tpi-pager-summary); drop them when the kit ships a full-width drawer
+     * and a pager without summary, and check them on every kit upgrade.
+     */
     .workspace ::ng-deep .panel.side-right.size-xl {
       width: 100vw;
       background: transparent;

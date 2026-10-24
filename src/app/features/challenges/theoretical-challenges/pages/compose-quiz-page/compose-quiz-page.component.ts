@@ -418,8 +418,6 @@ export class ComposeQuizPageComponent {
     this.step.set(target);
   }
 
-  /** Whether the type cards of a new question show, instead of the one line with its type. */
-
   /** Whether the student can go back to answered questions, in every mode (HU74). */
   readonly navigation = signal<NavigationMode>('FREE');
   /** Whether each attempt draws its own question order (HU100); off keeps the professor's order. */

@@ -16234,7 +16234,6 @@
       "calcTolerance": "The tolerance must be a number greater than or equal to 0.",
       "missingStatement": "The statement is missing.",
       "needTwoOptions": "It needs at least 2 options.",
-      "unpaired": "Choose the match for {{ names }}.",
       "needTwoItems": "It needs at least 2 items.",
       "saNeedAnswer": "Enter at least one valid answer.",
       "numExpected": "Enter a valid expected numeric value.",

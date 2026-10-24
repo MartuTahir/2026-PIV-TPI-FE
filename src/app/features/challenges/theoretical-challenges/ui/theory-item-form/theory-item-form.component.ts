@@ -7,7 +7,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { shuffledCopy } from '../../data-access/question-import';
+import { shuffledCopy } from '../../data-access/shuffled-copy';
 import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
 import { TheoryOrderingEditorComponent } from './theory-ordering-editor.component';
 import { TheoryMatchingEditorComponent } from './theory-matching-editor.component';
@@ -37,6 +37,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import {
+  alignRowsToTypedBlanks,
   CALCULATED_DISTRACTOR_DEFAULT,
   CALCULATED_DISTRACTOR_MAX,
   CALCULATED_DISTRACTOR_MIN,
@@ -228,15 +229,15 @@ export const newClozeBlank = (): ClozeBlankDraft => ({
   tolerance: '0',
 });
 
+/** A copy of the list with one item replaced. */
+const replaceAt = (items: readonly string[], index: number, value: string): string[] =>
+  items.map((item, i) => (i === index ? value : item));
+
 /**
  * Reads a number the form holds as text.
  * @param text the value as typed
  * @returns the number, or null when it is blank or not a number
  */
-/** A copy of the list with one item replaced. */
-const replaceAt = (items: readonly string[], index: number, value: string): string[] =>
-  items.map((item, i) => (i === index ? value : item));
-
 const parseNumber = (text: string): number | null =>
   text.trim() === '' || !Number.isFinite(Number(text)) ? null : Number(text);
 
@@ -280,16 +281,6 @@ const clozeDraftFrom = (
   }
   return draft;
 };
-
-/**
- * Makes the blanks match the blank markers of the text: the first ones are kept, the
- * new ones start blank and the extra ones go.
- * @param rows  the blanks the form holds
- * @param count how many blank markers the text has (see `countTypedBlanks`)
- * @returns one draft per blank
- */
-const resizeClozeBlanks = (rows: ClozeBlankDraft[], count: number): ClozeBlankDraft[] =>
-  Array.from({ length: count }, (_, i) => rows[i] ?? newClozeBlank());
 
 /**
  * Tells whether the form can author a question type.
@@ -469,7 +460,6 @@ interface FormSeed {
   tfCorrectValue: boolean;
   matchingLeft: string[];
   matchingRight: string[];
-  matchingPairs: MatchingPair[];
   orderingItems: string[];
   saAnswers: string[];
   numExpectedValue: string;
@@ -503,10 +493,6 @@ const BLANK_SEED: FormSeed = {
   tfCorrectValue: true,
   matchingLeft: ['', ''],
   matchingRight: ['', ''],
-  matchingPairs: [
-    { left: '', right: '' },
-    { left: '', right: '' },
-  ],
   orderingItems: ['', ''],
   saAnswers: [''],
   numExpectedValue: '',
@@ -590,7 +576,6 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
         }
         seed.matchingLeft = [...payload.left];
         seed.matchingRight = [...answers, ...extras];
-        seed.matchingPairs = payload.left.map((left, i) => ({ left, right: answers[i] }));
       }
       break;
     }
@@ -1001,7 +986,6 @@ export class TheoryItemFormComponent {
       tfCorrectValue: this.tfCorrectValue(),
       matchingLeft: this.matchingLeft(),
       matchingRight: this.matchingRight(),
-      matchingPairs: this.matchingPairs(),
       orderingItems: this.orderingItems(),
       saAnswers: this.saAnswers(),
       numExpectedValue: this.numExpectedValue(),
@@ -1044,22 +1028,18 @@ export class TheoryItemFormComponent {
         found.push(...blankMessages(i18n, this.mcOptions(), 'option'));
         found.push(...this.scoringProblems());
         break;
-      case 'MATCHING': {
+      case 'MATCHING':
+        // Every concept has its own row, so it always has its answer; only a distractor is
+        // optional, and a blank one is dropped when the question is sent.
         found.push(...blankMessages(i18n, this.matchingLeft(), 'concept'));
-        found.push(...blankMessages(i18n, this.matchingRight(), 'definition'));
-        const paired = new Set(this.matchingPairs().map(pair => pair.left));
-        const unpaired = this.matchingLeft().filter(
-          left => left.trim() !== '' && !paired.has(left),
+        found.push(
+          ...blankMessages(
+            i18n,
+            this.matchingRight().slice(0, this.matchingLeft().length),
+            'definition',
+          ),
         );
-        if (unpaired.length > 0) {
-          found.push(
-            i18n.t('theoryForm.problem.unpaired', {
-              names: unpaired.map(left => `«${left}»`).join(', '),
-            }),
-          );
-        }
         break;
-      }
       case 'ORDERING':
         if (this.orderingItems().length < 2) {
           found.push(i18n.t('theoryForm.problem.needTwoItems'));
@@ -1363,6 +1343,18 @@ export class TheoryItemFormComponent {
   }
 
   /**
+   * The answers that go to the service: the one of each concept and the distractors that have
+   * text. A distractor left blank was never meant to be sent, so it is not an error.
+   * @returns the answers, trimmed
+   */
+  private matchingSentAnswers(): string[] {
+    const rows = this.matchingLeft().length;
+    return this.matchingRight()
+      .map(answer => answer.trim())
+      .filter((answer, i) => i < rows || answer !== '');
+  }
+
+  /**
    * The answers in the order the student sees them. They are kept as they were saved while
    * the professor does not change them, so saving only the statement creates no new order;
    * otherwise they are shuffled, because the order of the rows would give the pairs away.
@@ -1418,13 +1410,14 @@ export class TheoryItemFormComponent {
 
   // --- Handlers for CLOZE (HU40) ---
   /**
-   * Sets the text and makes one blank per `___` in it, keeping the blanks
-   * the professor already set for the first ones.
+   * Sets the text and makes one blank per `___` in it. Each blank keeps what the professor
+   * set for it, wherever in the text a marker is typed or deleted.
    * @param text the text as typed
    */
   setClozeText(text: string): void {
+    const before = this.clozeText();
     this.clozeText.set(text);
-    this.clozeBlanks.update(rows => resizeClozeBlanks(rows, countTypedBlanks(text)));
+    this.clozeBlanks.update(rows => alignRowsToTypedBlanks(before, text, rows, newClozeBlank));
   }
 
   /**
@@ -1596,15 +1589,16 @@ export class TheoryItemFormComponent {
 
   // --- Handlers for MISSING_WORD ---
   /**
-   * HU122: sets the paragraph and makes one gap per marker in it, like the cloze: the first
-   * gaps keep their options, a new marker brings an empty gap and a removed one takes its gap.
+   * HU122: sets the paragraph and makes one gap per marker in it, like the cloze: each gap
+   * keeps its options with its own marker, a new marker brings an empty gap and a removed one
+   * takes its gap, wherever in the paragraph it is typed or deleted.
    * @param text the paragraph as typed
    */
   setMwText(text: string): void {
+    const before = this.mwText();
     this.mwText.set(text);
-    const count = countTypedBlanks(text);
     this.mwGaps.update(gaps =>
-      Array.from({ length: count }, (_, i) => gaps[i] ?? { options: ['', ''], correctIndex: 0 }),
+      alignRowsToTypedBlanks(before, text, gaps, () => ({ options: ['', ''], correctIndex: 0 })),
     );
   }
 
@@ -1710,7 +1704,7 @@ export class TheoryItemFormComponent {
       case 'MATCHING':
         payload = {
           left: this.matchingLeft().map(i => i.trim()),
-          right: this.matchingShownRight(this.matchingRight().map(i => i.trim())),
+          right: this.matchingShownRight(this.matchingSentAnswers()),
         };
         criterion = {
           pairs: this.matchingPairs().map(p => ({

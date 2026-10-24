@@ -16234,7 +16234,6 @@
       "calcTolerance": "La tolerancia tiene que ser un número mayor o igual que 0.",
       "missingStatement": "Falta el enunciado.",
       "needTwoOptions": "Necesita al menos 2 opciones.",
-      "unpaired": "Falta elegir la pareja de {{ names }}.",
       "needTwoItems": "Necesita al menos 2 elementos.",
       "saNeedAnswer": "Ingrese al menos una respuesta válida.",
       "numExpected": "Ingrese un valor numérico esperado válido.",

@@ -237,7 +237,11 @@
           <generic-spinner [label]="'myQuiz.preview.loading' | t" />
         }
       }
-      <!-- A new opening builds the forms again from their seed; a type kept stays as it was. -->
+      <!--
+        A new opening builds the forms again from their seed; a type kept stays as it was. The
+        one-item @for is not an alias (@let would not do): tracking by session is what throws the
+        forms away when a new opening replaces an editor that was still open.
+      -->
       @for (session of [state.session]; track session) {
         @for (type of editorTypes(); track type) {
           <app-theory-item-form

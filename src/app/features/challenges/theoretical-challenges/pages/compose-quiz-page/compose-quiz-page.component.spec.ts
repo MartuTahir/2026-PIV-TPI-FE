@@ -588,6 +588,37 @@ describe('ComposeQuizPageComponent', () => {
       expect(element.querySelector('generic-modal')).toBeNull();
     });
 
+    it('HU122: gives the focus back to "Nueva pregunta" when the editor closes', async () => {
+      await start();
+      page.bankOpen.set(false);
+      fixture.detectChanges();
+      const trigger = Array.from(element.querySelectorAll('generic-button'))
+        .find(button => button.textContent?.includes('Nueva pregunta'))
+        ?.querySelector('button');
+      expect(trigger).toBeTruthy();
+      const settle = async (): Promise<void> => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        await new Promise<void>(resolve => setTimeout(resolve));
+        fixture.detectChanges();
+      };
+
+      trigger!.focus();
+      trigger!.click();
+      await settle();
+      expect(
+        element
+          .querySelector('app-question-workspace [role="dialog"]')
+          ?.contains(document.activeElement),
+      ).toBe(true);
+
+      page.closeEditor();
+      await settle();
+
+      expect(element.querySelector('app-question-workspace')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
+
     it('closes an untouched editor at once', async () => {
       await start();
       page.openNewQuestion();
@@ -656,7 +687,7 @@ describe('ComposeQuizPageComponent', () => {
       page.chooseNewType('SHORT_ANSWER');
       fixture.detectChanges();
 
-      const chosen = element.querySelector('app-question-type-picker [aria-checked="true"]');
+      const chosen = element.querySelector('app-question-type-picker [aria-pressed="true"]');
       expect(chosen?.textContent).toContain('Respuesta corta');
       expect(editorForm().type()).toBe('SHORT_ANSWER');
     });

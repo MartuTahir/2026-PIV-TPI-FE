@@ -55,15 +55,15 @@ const priorityOf = (type: TheoryItemType): number => {
   imports: [QuestionTypeIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="type-list" role="radiogroup" [attr.aria-label]="label()">
+    <div class="type-list" role="group" [attr.aria-label]="label()">
       @for (choice of shown(); track choice.type) {
+        <!-- Plain buttons with aria-pressed: a radio group would need the arrow keys and one tab stop. -->
         <!-- ui-kit#223: GenericListItem has no slot for our own icons nor a selected state yet. -->
         <button
           type="button"
           class="type-row"
-          role="radio"
           [class.selected]="choice.type === value()"
-          [attr.aria-checked]="choice.type === value()"
+          [attr.aria-pressed]="choice.type === value()"
           [disabled]="locked() && choice.type !== value()"
           (click)="picked.emit(choice.type)"
         >

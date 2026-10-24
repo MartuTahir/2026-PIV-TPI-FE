@@ -281,20 +281,18 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       const request = sentRequest(createItem);
-      expect(request).toEqual({
-        statement: 'Match each protocol with its port',
-        type: 'MATCHING',
-        // The answers are shuffled on save; the line below checks they are the right ones.
-        payload: { left: ['HTTP', 'SSH'], right: expect.any(Array) as unknown },
-        criterion: {
-          pairs: [
-            { left: 'HTTP', right: '80' },
-            { left: 'SSH', right: '22' },
-          ],
-        },
+      const payload = request.payload as { left: string[]; right: string[] };
+      expect(request.statement).toBe('Match each protocol with its port');
+      expect(request.type).toBe('MATCHING');
+      expect(request.criterion).toEqual({
+        pairs: [
+          { left: 'HTTP', right: '80' },
+          { left: 'SSH', right: '22' },
+        ],
       });
+      expect(payload.left).toEqual(['HTTP', 'SSH']);
       // The answers go out shuffled, so the check is on which answers are sent, not their order.
-      expect([...(request.payload as { right: string[] }).right].sort()).toEqual(['22', '80']);
+      expect([...payload.right].sort()).toEqual(['22', '80']);
     });
 
     it('keeps a pair in sync when its left element is renamed', () => {

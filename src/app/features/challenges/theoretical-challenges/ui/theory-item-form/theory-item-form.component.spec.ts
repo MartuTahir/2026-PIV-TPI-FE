@@ -161,6 +161,47 @@ describe('TheoryItemFormComponent', () => {
     expect(component.clozeBlanks()).toEqual([]);
   });
 
+  it('HU122: keeps the points of each blank with its own ___ when one is typed before them', () => {
+    const { component } = render('CLOZE');
+    component.setClozeText('a ___ b ___');
+    component.updateClozeBlank(0, { points: '30' });
+    component.updateClozeBlank(1, { points: '70' });
+
+    component.setClozeText('___ a ___ b ___');
+
+    expect(component.clozeBlanks().map(blank => blank.points)).toEqual(['', '30', '70']);
+  });
+
+  it('HU122: keeps the options and the correct one of each gap with its own ___', () => {
+    const { component } = render('MISSING_WORD');
+    component.setMwText('La ___ corre sobre la ___.');
+    component.updateMwGapOption(0, 0, 'JVM');
+    component.updateMwGapOption(0, 1, 'CLR');
+    component.setMwGapCorrectIndex(0, 1);
+    component.updateMwGapOption(1, 0, 'nube');
+    component.updateMwGapOption(1, 1, 'red');
+
+    component.setMwText('___ La ___ corre sobre la ___.');
+
+    expect(component.mwGaps()).toEqual([
+      { options: ['', ''], correctIndex: 0 },
+      { options: ['JVM', 'CLR'], correctIndex: 1 },
+      { options: ['nube', 'red'], correctIndex: 0 },
+    ]);
+  });
+
+  it('HU122: a gap deleted from the middle of the paragraph takes its own options, not the last gap', () => {
+    const { component } = render('MISSING_WORD');
+    component.setMwText('a ___ b ___ c ___');
+    component.updateMwGapOption(0, 0, 'uno');
+    component.updateMwGapOption(1, 0, 'dos');
+    component.updateMwGapOption(2, 0, 'tres');
+
+    component.setMwText('a ___ b c ___');
+
+    expect(component.mwGaps().map(gap => gap.options[0])).toEqual(['uno', 'tres']);
+  });
+
   it('starts from a saved CLOZE and sends it back unchanged', () => {
     const item = clozeItem('Uno ___ dos ___', 2, [70, 30]);
     const { component } = render('CLOZE', item);
