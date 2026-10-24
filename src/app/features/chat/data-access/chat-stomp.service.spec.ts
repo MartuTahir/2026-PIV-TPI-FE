@@ -190,5 +190,38 @@ describe('ChatStompService', () => {
 
       expect(service.status()).toBe('ERROR');
     });
+
+    it('keeps reconnecting after the ERROR threshold instead of giving up', () => {
+      vi.useFakeTimers();
+      try {
+        const internals = service as unknown as {
+          handleSocketClose: () => void;
+          reconnectAttempts: number;
+          reconnectTimer: ReturnType<typeof setTimeout> | null;
+        };
+
+        // Past the threshold the status reads ERROR, but a retry is still scheduled.
+        for (let i = 0; i < 8; i++) {
+          internals.handleSocketClose();
+        }
+
+        expect(service.status()).toBe('ERROR');
+        expect(internals.reconnectTimer).not.toBeNull();
+      } finally {
+        vi.clearAllTimers();
+        vi.useRealTimers();
+      }
+    });
+
+    it('reconnectNow does nothing while already connected', () => {
+      (
+        service as unknown as { handleIncomingRawData: (raw: string) => void }
+      ).handleIncomingRawData('CONNECTED\nversion:1.2\n\n\0');
+      expect(service.status()).toBe('CONNECTED');
+
+      service.reconnectNow();
+
+      expect(service.status()).toBe('CONNECTED');
+    });
   });
 });
