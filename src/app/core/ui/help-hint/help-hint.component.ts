@@ -150,6 +150,8 @@ export class HelpHintComponent {
   protected readonly isLast = computed(() => this.index() === this.total() - 1);
 
   constructor() {
+    // Asked as soon as the "i" is drawn, so the pet is there when the help opens. The source asks
+    // the server once per user however many helps do this.
     this.mascotSource.load?.();
 
     // The mascot stands beside the open pop while there is a pet and room for it. It goes back
@@ -160,6 +162,7 @@ export class HelpHintComponent {
       const hasRoot = !!this.root();
       const isWide = this.wide();
       if (isOpen && hasRoot && isWide) {
+        // Does not ask the server again: it only picks up a pet the student changed in the dock.
         untracked(() => this.mascotSource.load?.());
       }
       const pet = this.pet();
