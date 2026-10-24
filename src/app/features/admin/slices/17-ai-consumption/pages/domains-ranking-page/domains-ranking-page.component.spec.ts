@@ -108,7 +108,7 @@ describe('DomainsRankingPageComponent', () => {
     i18n.t = (key, params): string => untracked(() => translate(key, params));
   });
 
-  it('renders ranking title, help-hint, search, table and chart in order by default', async () => {
+  it('renders ranking title, help-hint, search and table by default', async () => {
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/admin/ai-consumption/domains', DomainsRankingPageComponent);
 
@@ -123,10 +123,9 @@ describe('DomainsRankingPageComponent', () => {
     expect(host.querySelector('generic-search-field')).not.toBeNull();
 
     const table = host.querySelector('app-domains-ranking-table');
-    const chart = host.querySelector('app-domain-cost-share-chart');
     expect(table).not.toBeNull();
-    expect(chart).not.toBeNull();
-    expect(table!.compareDocumentPosition(chart!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The share chart lives in the month summary, not here.
+    expect(host.querySelector('app-domain-cost-share-chart')).toBeNull();
     expect(host.querySelector('app-domains-ranking-cards')).toBeNull();
   });
 

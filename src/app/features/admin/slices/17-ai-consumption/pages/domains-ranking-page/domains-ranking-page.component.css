@@ -44,9 +44,3 @@
   align-items: flex-end;
   margin-inline-start: auto;
 }
-
-.chart-section {
-  margin-top: var(--space-6);
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--tpi-border);
-}

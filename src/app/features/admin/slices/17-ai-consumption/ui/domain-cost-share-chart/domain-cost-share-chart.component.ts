@@ -1,39 +1,28 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import {
-  GenericChart,
-  GenericChartPoint,
-  GenericTable,
-  GenericTableCell,
-  GenericTableColumn,
-  GenericTableRow,
-} from '@2026-p4-fe/ui';
+import { GenericChart, GenericChartPoint } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { DomainConsumption } from '../../data-access/ai-consumption.models';
 import { domainLabelKey } from '../../data-access/ai-domain-labels';
-import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
+import { formatPercent } from '../../data-access/decimal-usd';
 
-interface DomainShareItem extends GenericTableRow {
-  [key: string]: string | number | boolean | null;
-  readonly domain: string;
+interface DomainShareItem {
   readonly label: string;
-  readonly costUsd: string;
-  readonly costFormatted: string;
   /** Unrounded share, so the donut total adds up to exactly 100 instead of 99.99… or 100.01. */
   readonly percentExact: number;
-  readonly percentFormatted: string;
 }
 
 /**
- * Presentational donut chart displaying the cost share of each domain, along with an
- * accessible breakdown table to guarantee WCAG 2.2 AA compliance (no color-only conveyance).
+ * Presentational donut chart displaying the cost share of each domain. The legend names every
+ * slice with its percentage and the SVG carries the same list as its label, so color is never the
+ * only way to read it (WCAG 2.2 AA). The costs themselves are in the ranking table.
  */
 @Component({
   selector: 'app-domain-cost-share-chart',
   standalone: true,
-  imports: [GenericChart, GenericTable, GenericTableCell, TPipe],
+  imports: [GenericChart, TPipe],
   template: `
     <section class="share-chart-section" aria-labelledby="share-chart-heading">
       <h2 id="share-chart-heading" class="tpi-sr-only">
@@ -41,39 +30,13 @@ interface DomainShareItem extends GenericTableRow {
       </h2>
 
       @if (hasCost()) {
-        <div class="chart-layout">
-          <div class="chart-container">
-            <generic-chart
-              type="donut"
-              [caption]="'admin.aiConsumption.domainsRanking.shareChartCaption' | t"
-              [data]="chartPoints()"
-              [valueFormat]="formatShare"
-            />
-          </div>
-
-          <div
-            class="table-container"
-            role="region"
-            [attr.aria-label]="'admin.aiConsumption.domainsRanking.shareList' | t"
-          >
-            <generic-table
-              [columns]="columns()"
-              [rows]="shares()"
-              [searchable]="false"
-              [pageSize]="shares().length"
-              [caption]="'admin.aiConsumption.domainsRanking.shareList' | t"
-            >
-              <ng-template genericTableCell="domain" let-row>
-                <span>{{ row.label }}</span>
-              </ng-template>
-              <ng-template genericTableCell="cost" let-row>
-                <span class="num-cell">{{ row.costFormatted }}</span>
-              </ng-template>
-              <ng-template genericTableCell="share" let-row>
-                <span class="num-cell share-pct">{{ row.percentFormatted }}</span>
-              </ng-template>
-            </generic-table>
-          </div>
+        <div class="chart-container">
+          <generic-chart
+            type="donut"
+            [caption]="'admin.aiConsumption.domainsRanking.shareChartCaption' | t"
+            [data]="chartPoints()"
+            [valueFormat]="formatShare"
+          />
         </div>
       } @else {
         <p class="empty-notice">
@@ -90,36 +53,14 @@ export class DomainCostShareChartComponent {
 
   private readonly i18n = inject(I18nPort);
 
-  protected readonly columns = computed<GenericTableColumn[]>(() => [
-    { key: 'domain', header: this.i18n.t('admin.aiConsumption.domainsRanking.domain') },
-    {
-      key: 'cost',
-      header: this.i18n.t('admin.aiConsumption.domainsRanking.cost'),
-      align: 'right',
-    },
-    {
-      key: 'share',
-      header: this.i18n.t('admin.aiConsumption.domainsRanking.shareChart'),
-      align: 'right',
-    },
-  ]);
-
   protected readonly shares = computed<DomainShareItem[]>(() => {
     const list = this.items();
-    const locale = this.i18n.locale();
     const total = list.reduce((sum, item) => sum + (Number(item.costUsd) || 0), 0);
 
     return list.map(item => {
       const numericCost = Number(item.costUsd) || 0;
       const pct = total > 0 ? (numericCost / total) * 100 : 0;
-      return {
-        domain: item.domain,
-        label: this.i18n.t(domainLabelKey(item.domain)),
-        costUsd: item.costUsd,
-        costFormatted: formatUsd(item.costUsd, locale),
-        percentExact: pct,
-        percentFormatted: formatPercent(pct, locale),
-      };
+      return { label: this.i18n.t(domainLabelKey(item.domain)), percentExact: pct };
     });
   });
 

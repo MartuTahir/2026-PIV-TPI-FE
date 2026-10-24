@@ -55,7 +55,7 @@ describe('DomainCostShareChartComponent', () => {
     fixture = TestBed.createComponent(DomainCostShareChartComponent);
   });
 
-  it('renders donut chart and accessible table with calculated percentages', () => {
+  it('renders the donut with the percentage of each domain in its legend and no repeated table', () => {
     fixture.componentRef.setInput('items', SAMPLE_ITEMS);
     fixture.detectChanges();
 
@@ -63,8 +63,7 @@ describe('DomainCostShareChartComponent', () => {
     const chart = host.querySelector('generic-chart');
     expect(chart).not.toBeNull();
 
-    const table = host.querySelector('generic-table');
-    expect(table).not.toBeNull();
+    expect(host.querySelector('generic-table')).toBeNull();
 
     const text = host.textContent ?? '';
     expect(text).toContain('Tutor');
@@ -120,7 +119,6 @@ describe('DomainCostShareChartComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('generic-chart')).toBeNull();
-    expect(host.querySelector('generic-table')).toBeNull();
     expect(host.textContent).toContain('Sin costo en el período');
   });
 });

@@ -17,9 +17,9 @@ const DOMAIN_KEYS: Readonly<Record<AiDomain, string>> = {
 /**
  * Translation key of the name of a domain.
  *
- * @param domain domain as the service sends it.
+ * @param domain domain as the service sends it; one the closed list does not know reads as unattributed.
  * @returns the key under `admin.aiConsumption.domains`.
  */
 export function domainLabelKey(domain: AiDomain): string {
-  return `admin.aiConsumption.domains.${DOMAIN_KEYS[domain]}`;
+  return `admin.aiConsumption.domains.${DOMAIN_KEYS[domain] ?? DOMAIN_KEYS.unattributed}`;
 }
