@@ -37,14 +37,14 @@ interface ProvisioningDetail {
 export class ChallengeProvisioningPoller {
   private readonly service = inject(ChallengeAuthoringService);
 
-  private readonly stateStatus = signal<ChallengeProvisioningStatus>('READY');
+  private readonly stateStatus = signal<ChallengeProvisioningStatus | null>(null);
   private readonly stateErrorCode = signal<string | null>(null);
   private readonly stateRetryable = signal(true);
   private readonly stateBaselineMatches = signal<boolean | null>(null);
   private readonly stateRetrying = signal(false);
   private readonly stateRetryFailed = signal(false);
 
-  /** Current repository state; READY when nothing says otherwise. */
+  /** Current repository state; null until an authoring source provides a status. */
   readonly status = this.stateStatus.asReadonly();
   /** Error code reported with FAILED. */
   readonly errorCode = this.stateErrorCode.asReadonly();
@@ -74,9 +74,9 @@ export class ChallengeProvisioningPoller {
   /**
    * Feeds what some other source (create response, challenge detail, template
    * headers) says about the repository. PROVISIONING starts the polling,
-   * FAILED shows the failure, READY is ignored: only the status endpoint ends
-   * a provisioning phase, and a READY already observed is never undone by a
-   * stale read.
+   * FAILED shows the failure, and READY initializes an unverified challenge
+   * without overriding an active provisioning phase. A READY already observed
+   * from the status endpoint is never undone by a stale read.
    * @param challengeId challenge the information is about
    * @param status reported provisioning status
    * @param errorCode reported error code, if any
@@ -87,7 +87,13 @@ export class ChallengeProvisioningPoller {
     errorCode: string | null = null,
   ): void {
     this.bind(challengeId);
-    if (this.settledReady || status === 'READY') {
+    if (this.settledReady) {
+      return;
+    }
+    if (status === 'READY') {
+      if (this.stateStatus() === null) {
+        this.stateStatus.set('READY');
+      }
       return;
     }
     if (status === 'FAILED') {
@@ -166,7 +172,7 @@ export class ChallengeProvisioningPoller {
     this.stop();
     this.challengeId = challengeId;
     this.settledReady = false;
-    this.stateStatus.set('READY');
+    this.stateStatus.set(null);
     this.stateErrorCode.set(null);
     this.stateRetryable.set(true);
     this.stateBaselineMatches.set(null);
@@ -217,8 +223,7 @@ export class ChallengeProvisioningPoller {
         }
         const status = httpStatus(error);
         if (status === 404 || status === 403) {
-          // The challenge is gone or not ours: polling cannot help.
-          this.stateStatus.set('READY');
+          this.fail(status === 404 ? 'not-found' : 'access-denied', false);
           return;
         }
         this.scheduleNext();
