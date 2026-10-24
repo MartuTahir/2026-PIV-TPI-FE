@@ -260,7 +260,9 @@ export function approvalRateLabel(rate: number | null, i18n?: I18nPort): string 
   if (rate === null) {
     return translatedOr(i18n, 'admin.teacherPanel.noData', NO_DATA_LABEL);
   }
-  return `${new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(rate)} %`;
+  return `${new Intl.NumberFormat(i18n?.locale() ?? 'es-AR', {
+    maximumFractionDigits: 2,
+  }).format(rate)} %`;
 }
 
 /**
