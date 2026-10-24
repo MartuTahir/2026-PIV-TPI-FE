@@ -14296,7 +14296,6 @@
       },
       "personal": {
         "title": "Tu key en este curso",
-        "add": "Cargar una key",
         "fallbackTitle": "Si tu key falla, el curso sigue con:",
         "noKeys": "Todavía no cargaste una key personal. Cargala en la pestaña Proveedores. Queda en tu cuenta y vale para todos tus cursos, pero se usa solo donde la actives.",
         "noModels": "Tus keys todavía no ofrecen modelos de chat.",
@@ -14360,9 +14359,7 @@
         "keysLoadError": "No se pudieron cargar tus keys personales",
         "keysLoadErrorBody": "No pudimos verificar las keys guardadas en tu cuenta. Reintentá para volver a usarlas en este curso.",
         "activated": "Tu key quedó activada",
-        "stopped": "Volvió a la IA de la plataforma",
-        "keyAdded": "Tu key quedó guardada en tu cuenta",
-        "loadError": "No se pudo cargar tu key en este curso."
+        "stopped": "Volvió a la IA de la plataforma"
       },
       "tabs": {
         "providers": "Proveedores LLM",

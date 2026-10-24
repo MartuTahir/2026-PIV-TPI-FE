@@ -14296,7 +14296,6 @@
       },
       "personal": {
         "title": "Your key in this course",
-        "add": "Add a key",
         "fallbackTitle": "If your key fails, the course continues with:",
         "noKeys": "You have not added a personal key yet. Add it in the Providers tab. It stays in your account and works for all your courses, but it is used only where you turn it on.",
         "noModels": "Your keys do not offer chat models yet.",
@@ -14360,9 +14359,7 @@
         "keysLoadError": "Your personal keys could not be loaded",
         "keysLoadErrorBody": "We could not check the keys saved in your account. Try again to use them in this course.",
         "activated": "Your key is on",
-        "stopped": "Back to the platform AI",
-        "keyAdded": "Your key is saved in your account",
-        "loadError": "Your key in this course could not be loaded."
+        "stopped": "Back to the platform AI"
       },
       "tabs": {
         "providers": "LLM providers",
