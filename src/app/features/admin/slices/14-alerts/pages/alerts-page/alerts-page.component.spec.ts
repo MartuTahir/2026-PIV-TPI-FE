@@ -585,7 +585,15 @@ describe('AlertsPageComponent', () => {
   it('handles notification failure, shows error feedback and keeps modal accessible', () => {
     // GIVEN
     const service = TestBed.inject(AlertsService);
-    vi.spyOn(service, 'notifyAlert').mockReturnValue(throwError(() => new Error('Server error')));
+    vi.spyOn(service, 'notifyAlert').mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { detail: 'SQL failure: notification_worker_password=secret' },
+          }),
+      ),
+    );
     const targetAlert: Alert = {
       id: 'al-test',
       thresholdId: 'th-1',
@@ -605,8 +613,9 @@ describe('AlertsPageComponent', () => {
     // THEN
     expect(component.isNotifying()).toBe(false);
     expect(component.feedbackError()).toBe(
-      'Error al enviar la notificación a los alumnos afectados.',
+      'No se pudieron enviar los mensajes a los alumnos afectados. Comprobá el estado del servicio de notificaciones y probá de nuevo.',
     );
+    expect(component.feedbackError()).not.toContain('notification_worker_password=secret');
   });
 
   it('shows Nuevo umbral button on thresholds tab and hides it on alerts tab', () => {
