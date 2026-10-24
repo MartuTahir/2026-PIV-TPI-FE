@@ -249,7 +249,7 @@ describe('HarborPageComponent with ?editor=true', () => {
 
 describe('HarborPageComponent avatar HUD', () => {
   it('keeps the harbor view open when the avatar edit is marked ready', async () => {
-    const { fixture, harbor3d, avatars, root } = await createPage();
+    const { fixture, harbor3d, avatars, root } = await createPage('true');
     const router = TestBed.inject(Router);
     const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     const hud = fixture.debugElement.query(By.directive(HarborAvatarHudComponent))
