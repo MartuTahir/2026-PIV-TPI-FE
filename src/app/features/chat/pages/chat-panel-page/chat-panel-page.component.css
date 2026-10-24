@@ -401,22 +401,10 @@
   background: var(--tpi-border);
 }
 
+/* The kit checkbox carries the name as its label: it takes the row, the course stays on the right. */
 .expanded-difusion-recipient-checkbox {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  accent-color: var(--tpi-primary);
-  cursor: pointer;
-}
-
-.expanded-difusion-recipient-name {
-  font-size: var(--fs-ui);
-  color: var(--tpi-text);
+  flex: 1 1 auto;
   min-width: 0;
-  flex: 1 1 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .expanded-difusion-recipient-course {
