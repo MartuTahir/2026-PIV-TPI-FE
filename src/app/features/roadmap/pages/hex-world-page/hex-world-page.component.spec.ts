@@ -1295,6 +1295,29 @@ describe('PlayComponent', () => {
       expect(html.querySelector('.hud-panel-reading')).toBeNull();
     });
 
+    /** A port that records every reading-progress read. */
+    const countingReads = (reads: ReturnType<typeof vi.fn>): Type<RoadmapDataPort> =>
+      class Counting extends InMemoryRoadmapAdapter {
+        override getSectionReadingProgress(
+          ...args: Parameters<InMemoryRoadmapAdapter['getSectionReadingProgress']>
+        ): ReturnType<InMemoryRoadmapAdapter['getSectionReadingProgress']> {
+          reads(...args);
+          return super.getSectionReadingProgress(...args);
+        }
+      };
+
+    it('asks Roadmap for the reading progress of the unit a student plays', async () => {
+      const reads = vi.fn();
+      await openSection('u1', countingReads(reads));
+      expect(reads).toHaveBeenCalled();
+    });
+
+    it('does not ask Roadmap for a reading progress in a teacher preview, which only a student has', async () => {
+      const reads = vi.fn();
+      await openSection('u1', countingReads(reads), 'teacher');
+      expect(reads).not.toHaveBeenCalled();
+    });
+
     it('falls back to the roadmap data for a teacher when the backend refuses the detail', async () => {
       class Refusing extends InMemoryRoadmapAdapter {
         override getNodeDetail(): Observable<NodeDetail> {

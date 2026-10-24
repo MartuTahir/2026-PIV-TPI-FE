@@ -842,11 +842,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 
-  /** Mandatory reading of this unit (HU: reading progress), for the HUD pill. */
+  /**
+   * Mandatory reading of this unit (HU: reading progress), for the HUD pill. Only a student has
+   * one: Roadmap answers 403 to the staff preview of the same unit.
+   */
   protected readonly readingProgress = rxResource({
     params: () => {
       const studentId = this.auth.currentUser()?.id;
-      return this.aid() && this.activeUnitId()
+      return this.isStudentSession() && this.aid() && this.activeUnitId()
         ? { courseCohortId: this.aid(), sectionId: this.activeUnitId(), studentId }
         : undefined;
     },
