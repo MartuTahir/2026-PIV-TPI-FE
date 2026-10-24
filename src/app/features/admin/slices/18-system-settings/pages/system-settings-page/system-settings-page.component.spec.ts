@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { environment } from '../../../../../../../environments/environment';
 import {
@@ -37,13 +37,9 @@ import {
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
 
 describe('SystemSettingsPageComponent', () => {
-  // The logo field reads its flag when the form is created, so the flag is on for the whole page.
-  beforeAll(() => {
-    environment.organizationLogoEnabled = true;
-  });
-
+  // The logo field reads its flag when the form is created, and it is enabled by default.
   afterAll(() => {
-    environment.organizationLogoEnabled = false;
+    environment.organizationLogoEnabled = true;
   });
 
   let fixture: ComponentFixture<SystemSettingsPageComponent>;

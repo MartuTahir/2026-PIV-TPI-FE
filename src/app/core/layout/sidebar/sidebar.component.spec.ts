@@ -70,32 +70,33 @@ describe('SidebarComponent', () => {
     expect(courses?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('labels the landmark and links the text brand to the role home while the logo is off', () => {
+  it('labels the landmark and shows the organization logo brand linked to the role home', () => {
     fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.ADMIN);
     fixture.detectChanges();
 
     expect(host().querySelector('nav')?.getAttribute('aria-label')).toBe('Navegación principal');
-    expect(host().querySelector('app-organization-brand')).toBeNull();
-    expect(host().querySelector('a.brand')?.getAttribute('href')).toBe('/admin');
-    expect(host().querySelector('a.brand')?.textContent?.trim()).toBe('TUP');
+    expect(host().querySelector('app-organization-brand a')?.getAttribute('href')).toBe('/admin');
+    expect(host().querySelector('a.brand')).toBeNull();
   });
 
-  describe('with the organization logo enabled', () => {
+  describe('with the organization logo disabled', () => {
     // The flag is read when the component is created, so it is set before the outer beforeEach.
     beforeAll(() => {
-      environment.organizationLogoEnabled = true;
-    });
-
-    afterAll(() => {
       environment.organizationLogoEnabled = false;
     });
 
-    it('shows the organization logo brand and links it to the role home', () => {
+    afterAll(() => {
+      environment.organizationLogoEnabled = true;
+    });
+
+    it('labels the landmark and links the text brand to the role home while the logo is off', () => {
       fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.ADMIN);
       fixture.detectChanges();
 
-      expect(host().querySelector('app-organization-brand a')?.getAttribute('href')).toBe('/admin');
-      expect(host().querySelector('a.brand')).toBeNull();
+      expect(host().querySelector('nav')?.getAttribute('aria-label')).toBe('Navegación principal');
+      expect(host().querySelector('app-organization-brand')).toBeNull();
+      expect(host().querySelector('a.brand')?.getAttribute('href')).toBe('/admin');
+      expect(host().querySelector('a.brand')?.textContent?.trim()).toBe('TUP');
     });
   });
 
