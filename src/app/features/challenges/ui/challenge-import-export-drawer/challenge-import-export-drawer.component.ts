@@ -1,3 +1,4 @@
+import { ChallengeImportAssetsService } from '../../data-access/challenge-import-assets.service';
 import {
   GenericBadge,
   GenericButton,
@@ -11,7 +12,6 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 import { DOCUMENT } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -87,7 +87,7 @@ const SAMPLE = {
 })
 export class ChallengeImportExportDrawerComponent {
   private readonly i18n = inject(I18nPort);
-  private readonly http = inject(HttpClient);
+  private readonly assets = inject(ChallengeImportAssetsService);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly importBtn = viewChild<GenericImportButton>('importBtn');
@@ -309,11 +309,7 @@ export class ChallengeImportExportDrawerComponent {
   }
 
   async downloadTemplate(target?: EventTarget | null): Promise<void> {
-    const template = await firstValueFrom(
-      this.http.get('/assets/challenge-create/plantilla-desafio-practico.json', {
-        responseType: 'text',
-      }),
-    );
+    const template = await firstValueFrom(this.assets.template());
     this.download('plantilla-desafio.json', template, 'application/json');
     this.flashTarget(
       target ?? this.document.querySelector<HTMLElement>('#dlTemplate button'),
@@ -350,11 +346,7 @@ export class ChallengeImportExportDrawerComponent {
   }
 
   private promptText(): Promise<string> {
-    return firstValueFrom(
-      this.http.get('/assets/challenge-create/prompt-desafio-practico.md', {
-        responseType: 'text',
-      }),
-    );
+    return firstValueFrom(this.assets.prompt());
   }
 
   private flashTarget(target: EventTarget | null | undefined, text: string): void {
