@@ -114,7 +114,7 @@ const SESSION_FAMILIES: Readonly<Record<string, StatusFamily>> = {
         var(--evidence-sky) 0 25%,
         var(--evidence-pink) 25% 50%,
         var(--evidence-lime) 50% 75%,
-        var(--evidence-amber) 75% 100%
+        var(--evidence-orange) 75% 100%
       );
     }
     .summary__meta {

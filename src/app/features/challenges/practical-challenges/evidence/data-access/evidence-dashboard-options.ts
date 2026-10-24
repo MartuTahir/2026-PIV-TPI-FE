@@ -10,7 +10,7 @@ import { EvidenceGroup, evidenceEventGroup } from '../evidence-catalog';
  * lime. The tutor is not an error, so no group wears the danger tone.
  */
 export const EVIDENCE_GROUP_COLORS: Readonly<Record<EvidenceGroup, string>> = {
-  connection: 'var(--evidence-amber)',
+  connection: 'var(--evidence-orange)',
   workspace: 'var(--evidence-sky)',
   execution: 'var(--evidence-lime)',
   ai: 'var(--evidence-pink)',

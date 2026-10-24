@@ -233,7 +233,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 />
                 @if (signalTarget(); as target) {
                   <generic-stat
-                    class="stat stat--amber"
+                    class="stat stat--orange"
                     icon="alert"
                     tone="gold"
                     [pressable]="true"
@@ -380,12 +380,13 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
   styles: `
     :host {
       /* Identity palette of the process screen: one color per kind of event, shared by the
-         trail, the chronology and the distribution. Marks and tints only, never text.
-         TODO(ui-kit): replace with kit categorical tokens once the kit provides them. */
-      --evidence-sky: #38bdf8;
-      --evidence-pink: #f472b6;
-      --evidence-amber: #fbbf24;
-      --evidence-lime: #a3e635;
+         trail, the chronology and the distribution. Marks and tints only, never text. It reads
+         the kit's categorical tokens; the fallbacks cover the installed kit until a release
+         ships them. TODO(ui-kit#222): drop the fallbacks once that release is installed. */
+      --evidence-sky: var(--category-1, #38bdf8);
+      --evidence-pink: var(--category-2, #f472b6);
+      --evidence-lime: var(--category-3, #a3e635);
+      --evidence-orange: var(--category-4, #f97316);
       display: block;
       min-width: 0;
       color: var(--tpi-text);
@@ -422,7 +423,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
       gap: var(--space-4);
     }
     /* Each figure is framed and tinted in one palette color through the kit's own tokens:
-       files keep their sky, signals their amber. */
+       files keep their sky, signals their orange. */
     .stat--sky {
       --stat-color: var(--evidence-sky);
     }
@@ -432,8 +433,8 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
     .stat--lime {
       --stat-color: var(--evidence-lime);
     }
-    .stat--amber {
-      --stat-color: var(--evidence-amber);
+    .stat--orange {
+      --stat-color: var(--evidence-orange);
     }
     .stat[class*='stat--'] {
       --border-subtle: color-mix(in srgb, var(--stat-color) 70%, var(--tpi-text));
@@ -451,7 +452,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
         var(--evidence-sky) 0 25%,
         var(--evidence-pink) 25% 50%,
         var(--evidence-lime) 50% 75%,
-        var(--evidence-amber) 75% 100%
+        var(--evidence-orange) 75% 100%
       );
     }
     .trail {

@@ -653,7 +653,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       --category: var(--evidence-lime, var(--tpi-success));
     }
     [data-category='other'] {
-      --category: var(--evidence-amber, var(--tpi-warning));
+      --category: var(--evidence-orange, var(--tpi-warning));
     }
     .timeline__legend {
       display: flex;
