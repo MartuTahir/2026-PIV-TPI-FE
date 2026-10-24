@@ -360,7 +360,7 @@ app-authoring-worktree {
 
 .statement-preview {
   overflow: auto;
-  padding: 1rem;
+  padding: var(--space-4);
 }
 
 .statement-preview-hint {

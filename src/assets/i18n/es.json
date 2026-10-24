@@ -16362,6 +16362,9 @@
     "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta."
   },
   "contentPage": {
+    "statementPreviewLabel": "Vista previa de la consigna",
+    "statementPreviewTitle": "Vista previa",
+    "statementPreviewEmpty": "Escribí el enunciado para ver la vista previa.",
     "back": "← Volver al catálogo",
     "courseQuestion": "¿En qué curso se dicta este desafío?",
     "courseHint": "Elegí el curso y, si ya lo sabés, la comisión en la que se va a resolver, así preparamos la plantilla de trabajo del desafío.",

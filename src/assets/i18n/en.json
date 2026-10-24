@@ -16362,6 +16362,9 @@
     "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question."
   },
   "contentPage": {
+    "statementPreviewLabel": "Statement preview",
+    "statementPreviewTitle": "Preview",
+    "statementPreviewEmpty": "Write the statement to see the preview.",
     "back": "← Back to the catalog",
     "courseQuestion": "Which course is this challenge taught in?",
     "courseHint": "Choose the course and, if you already know it, the cohort where it will be solved, so we can prepare the challenge's working template.",

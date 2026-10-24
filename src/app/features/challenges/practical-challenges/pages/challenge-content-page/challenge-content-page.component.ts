@@ -441,12 +441,12 @@ const writeEditorHeight = (key: string, height: number): void => {
             (valueChange)="onStatementChange($event)"
           />
           @if (showStatementPreview()) {
-            <section class="preview" aria-label="Vista previa de la consigna">
-              <h3>Vista previa</h3>
+            <section class="preview" [attr.aria-label]="'contentPage.statementPreviewLabel' | t">
+              <h3>{{ 'contentPage.statementPreviewTitle' | t }}</h3>
               @if (previewSource().trim()) {
                 <app-markdown-viewer [source]="previewSource()" />
               } @else {
-                <p class="add__hint">Escribí el enunciado para ver la vista previa.</p>
+                <p class="add__hint">{{ 'contentPage.statementPreviewEmpty' | t }}</p>
               }
             </section>
           }
