@@ -118,4 +118,20 @@ describe('GroupRoadmapAssignmentComponent', () => {
     expect(service.create).toHaveBeenCalledTimes(1);
     expect(service.update).toHaveBeenCalledTimes(1);
   });
+
+  it('does not restrict the new roadmap when the retried list already holds it', async () => {
+    const roadmaps = [allRoadmap];
+    const { component, service, calls } = await setup(roadmaps, { assign: true });
+    component.mode.set('new');
+    await component.save();
+    roadmaps.push({ ...allRoadmap, roadmapId: 'new-r', isPrimary: false });
+    service.assignGroups.mockImplementation((id: string, _all: boolean, ids: readonly string[]) => {
+      calls.push(`assign:${id}:${ids.join(',')}`);
+      return of({});
+    });
+    await component.save();
+    expect(calls).toContain('assign:new-r:g3');
+    expect(calls).toContain('assign:r1:g1,g2');
+    expect(calls).not.toContain('assign:new-r:g1,g2');
+  });
 });

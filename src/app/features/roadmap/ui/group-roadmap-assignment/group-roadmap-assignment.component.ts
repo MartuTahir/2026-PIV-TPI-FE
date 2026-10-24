@@ -209,7 +209,12 @@ export class GroupRoadmapAssignmentComponent {
           this.markCompleted('assignment');
         }
         for (const roadmap of roadmaps) {
-          if (roadmap.visibleToAll !== false && !this.restrictionsDone.has(roadmap.roadmapId)) {
+          // The reloaded list of a retry may hold the new roadmap before its assignment shows.
+          if (
+            roadmap.roadmapId !== this.created.roadmapId &&
+            roadmap.visibleToAll !== false &&
+            !this.restrictionsDone.has(roadmap.roadmapId)
+          ) {
             await firstValueFrom(
               this.service.assignGroups(
                 roadmap.roadmapId,
