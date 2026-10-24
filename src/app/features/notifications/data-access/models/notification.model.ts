@@ -31,20 +31,6 @@ export interface UserNotification {
   readonly isActionExecuted?: boolean;
 }
 
-/** Helper to determine if an actionable notification has already been executed. */
-export function isActionExecuted(notification: UserNotification): boolean {
-  return notification.isActionExecuted === true || notification.actionExecutedAt != null;
-}
-
-/** Response returned by `POST /api/notifications/{id}/execute-action`. */
-export interface ExecuteActionResponse {
-  readonly success: boolean;
-  readonly message: string;
-  readonly notifiedCount?: number;
-  readonly executedAt: string;
-  readonly notification?: UserNotification;
-}
-
 /** One page of the notification history. */
 export interface UserNotificationsPage {
   items: UserNotification[];

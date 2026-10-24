@@ -2834,18 +2834,25 @@ describe('TeacherPanelPageComponent', () => {
       comp.confirmRemindNotice('Por favor completar la entrega');
 
       // THEN
-      const req = http.expectOne('/api/backoffice/reports/notices');
+      const req = http.expectOne('/api/backoffice/reports/alerts/manual');
       expect(req.request.method).toBe('POST');
       expect(req.request.headers.get('Idempotency-Key')).toBe(keyBeforeSend);
       expect(req.request.body).toEqual({
         courseId: 'CURS-1',
-        studentId: 'stu-1',
-        reason: 'Por favor completar la entrega',
+        title: 'Aviso del docente',
+        message: 'Por favor completar la entrega',
+        recipients: 'SELECTED',
+        studentIds: ['stu-1'],
       });
 
       req.flush({
-        noticeId: 'not-1',
-        eventId: 'evt-1',
+        id: 'not-1',
+        courseId: 'CURS-1',
+        title: 'Aviso del docente',
+        message: 'Aviso',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'prof-1',
         createdAt: '2026-10-16T20:00:00Z',
         replayed: false,
       });
@@ -2869,7 +2876,7 @@ describe('TeacherPanelPageComponent', () => {
 
       // WHEN - first try fails
       comp.confirmRemindNotice('Error test');
-      const req1 = http.expectOne('/api/backoffice/reports/notices');
+      const req1 = http.expectOne('/api/backoffice/reports/alerts/manual');
       req1.flush({ message: 'Internal Server Error' }, { status: 500, statusText: 'Error' });
 
       // THEN
@@ -2880,13 +2887,18 @@ describe('TeacherPanelPageComponent', () => {
 
       // WHEN - retry within the same modal session
       comp.confirmRemindNotice('Error test');
-      const req2 = http.expectOne('/api/backoffice/reports/notices');
+      const req2 = http.expectOne('/api/backoffice/reports/alerts/manual');
 
       // THEN
       expect(req2.request.headers.get('Idempotency-Key')).toBe(initialKey);
       req2.flush({
-        noticeId: 'not-1',
-        eventId: 'evt-1',
+        id: 'not-1',
+        courseId: 'CURS-1',
+        title: 'Aviso del docente',
+        message: 'Aviso',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'prof-1',
         createdAt: '2026-10-16T20:00:00Z',
         replayed: false,
       });
@@ -3112,7 +3124,7 @@ describe('TeacherPanelPageComponent', () => {
 
       // WHEN - First attempt fails
       comp.onInlineSendNotice({ student: testStudent, reason: 'Inline notice retry test' });
-      const req1 = http.expectOne('/api/backoffice/reports/notices');
+      const req1 = http.expectOne('/api/backoffice/reports/alerts/manual');
       const key1 = req1.request.headers.get('Idempotency-Key');
       expect(key1).toBeTruthy();
       req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
@@ -3127,14 +3139,19 @@ describe('TeacherPanelPageComponent', () => {
 
       // WHEN - Retry with the same call
       comp.onInlineSendNotice({ student: testStudent, reason: 'Inline notice retry test' });
-      const req2 = http.expectOne('/api/backoffice/reports/notices');
+      const req2 = http.expectOne('/api/backoffice/reports/alerts/manual');
       const key2 = req2.request.headers.get('Idempotency-Key');
 
       // THEN - Reuses exact same idempotency key
       expect(key2).toBe(key1);
       req2.flush({
-        noticeId: 'notice-retry-123',
-        eventId: 'evt-retry-123',
+        id: 'notice-retry-123',
+        courseId: 'CURS-1',
+        title: 'Aviso del docente',
+        message: 'Aviso',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'prof-1',
         createdAt: '2026-10-20T12:00:00Z',
         replayed: false,
       });
@@ -3151,7 +3168,7 @@ describe('TeacherPanelPageComponent', () => {
 
       // WHEN - First attempt fails with reason A
       comp.onInlineSendNotice({ student: testStudent, reason: 'First reason' });
-      const req1 = http.expectOne('/api/backoffice/reports/notices');
+      const req1 = http.expectOne('/api/backoffice/reports/alerts/manual');
       const key1 = req1.request.headers.get('Idempotency-Key');
       expect(key1).toBeTruthy();
       req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
@@ -3160,15 +3177,20 @@ describe('TeacherPanelPageComponent', () => {
 
       // WHEN - Retry with changed reason B (different payload)
       comp.onInlineSendNotice({ student: testStudent, reason: 'Modified reason' });
-      const req2 = http.expectOne('/api/backoffice/reports/notices');
+      const req2 = http.expectOne('/api/backoffice/reports/alerts/manual');
       const key2 = req2.request.headers.get('Idempotency-Key');
 
       // THEN - Generates a new idempotency key
       expect(key2).toBeTruthy();
       expect(key2).not.toBe(key1);
       req2.flush({
-        noticeId: 'notice-diff-123',
-        eventId: 'evt-diff-123',
+        id: 'notice-diff-123',
+        courseId: 'CURS-1',
+        title: 'Aviso del docente',
+        message: 'Aviso',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'prof-1',
         createdAt: '2026-10-20T12:00:00Z',
         replayed: false,
       });
@@ -3186,16 +3208,23 @@ describe('TeacherPanelPageComponent', () => {
 
       // WHEN
       comp.onInlineSendNotice({ student: testStudent, reason: 'Inline notice reason' });
-      const req = http.expectOne('/api/backoffice/reports/notices');
+      const req = http.expectOne('/api/backoffice/reports/alerts/manual');
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual({
         courseId: 'CURS-1',
-        studentId: testStudent.studentId,
-        reason: 'Inline notice reason',
+        title: 'Aviso del docente',
+        message: 'Inline notice reason',
+        recipients: 'SELECTED',
+        studentIds: [testStudent.studentId],
       });
       req.flush({
-        noticeId: 'notice-123',
-        eventId: 'evt-123',
+        id: 'notice-123',
+        courseId: 'CURS-1',
+        title: 'Aviso del docente',
+        message: 'Aviso',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'prof-1',
         createdAt: '2026-10-20T12:00:00Z',
         replayed: false,
       });

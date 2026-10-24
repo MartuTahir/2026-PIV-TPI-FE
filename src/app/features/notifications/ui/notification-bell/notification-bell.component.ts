@@ -1,5 +1,4 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -25,7 +24,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ToastService } from '../../../../core/services/toast.service';
 import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
@@ -36,10 +34,7 @@ import {
   chatNotificationTitle,
   visibleNoticeBody,
 } from '../../data-access/chat-bell-title';
-import {
-  isActionExecuted,
-  type UserNotification,
-} from '../../data-access/models/notification.model';
+import { type UserNotification } from '../../data-access/models/notification.model';
 import { categoryLabel } from '../../data-access/notification-category-label';
 import {
   EMPTY_NOTIFICATION_FILTERS,
@@ -126,7 +121,6 @@ export class NotificationBellComponent {
   private readonly names = inject(UserLookupService);
   private readonly router = inject(Router);
   private readonly chatPanel = inject(ChatPanelStateService);
-  private readonly toast = inject(ToastService);
 
   /**
    * Chat notices stay in the list only for a role that has the panel. Anyone else
@@ -136,9 +130,6 @@ export class NotificationBellComponent {
     const items = this.service.notifications();
     return this.chatPanel.available() ? items : items.filter(item => !isChatUrl(item.targetUrl));
   });
-
-  /** ID of the notification currently executing a direct action, or null if none. */
-  protected readonly executingActionId = signal<string | null>(null);
 
   /**
    * Full card of a clamped item, shown over the list while the pointer is on the item or the
@@ -289,38 +280,6 @@ export class NotificationBellComponent {
       return;
     }
     void this.router.navigateByUrl(item.targetUrl);
-  }
-
-  protected isActionDisabled(item: UserNotification): boolean {
-    return this.executingActionId() === item.id || isActionExecuted(item);
-  }
-
-  protected getActionLabel(item: UserNotification): string {
-    if (isActionExecuted(item)) {
-      return this.i18n.t('notifications.actionExecuted');
-    }
-    return item.actionLabel ?? this.i18n.t('notifications.executeAction');
-  }
-
-  protected onExecuteAction(event: MouseEvent, item: UserNotification): void {
-    event.stopPropagation();
-    if (this.isActionDisabled(item)) {
-      return;
-    }
-
-    this.executingActionId.set(item.id);
-    this.service.executeAction(item.id).subscribe({
-      next: response => {
-        this.executingActionId.set(null);
-        this.toast.success(response.message ?? this.i18n.t('notifications.actionSuccess'));
-        this.service.markAsRead(item.id);
-        this.service.fetchNotifications(0, PANEL_PAGE_SIZE);
-      },
-      error: (_err: HttpErrorResponse) => {
-        this.executingActionId.set(null);
-        this.toast.error(this.i18n.t('notifications.actionError'));
-      },
-    });
   }
 
   /** Leaves the panel for the channel settings tab of the history page. */

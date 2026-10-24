@@ -580,4 +580,13 @@ describe('admin route guards (05-N3)', () => {
       expect((result as UrlTree).toString()).toBe('/dashboard');
     });
   }
+
+  it('redirects even an organization ADMIN from the notification triggers without the grant', () => {
+    const route = findAnyRoute('notification-triggers');
+    expect(route.canMatch?.length).toBe(1);
+    setup(true, ['ADMIN']);
+    const result = runGuard(route);
+    expect(result).toBeInstanceOf(UrlTree);
+    expect((result as UrlTree).toString()).toBe('/dashboard');
+  });
 });

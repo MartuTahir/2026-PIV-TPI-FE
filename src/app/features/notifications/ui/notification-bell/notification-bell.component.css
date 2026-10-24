@@ -173,12 +173,6 @@
   font-size: var(--fs-micro);
 }
 
-.bell-item-actions {
-  display: flex;
-  justify-content: flex-end;
-  padding: var(--space-2) 0 0;
-}
-
 /* Full card of a clamped notice, over the list while the pointer or the keyboard focus is on it.
    It lets the pointer through, so hovering it keeps the notice underneath hovered. */
 .bell-peek {

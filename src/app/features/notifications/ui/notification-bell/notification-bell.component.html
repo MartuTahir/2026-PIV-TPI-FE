@@ -122,22 +122,6 @@
                 *ngTemplateOutlet="itemContent; context: { $implicit: item, clamped: true }"
               />
             </button>
-            @if (item.isActionable) {
-              <div class="bell-item-actions">
-                <generic-button
-                  variant="primary"
-                  size="sm"
-                  type="button"
-                  [disabled]="isActionDisabled(item)"
-                  (click)="onExecuteAction($event, item)"
-                >
-                  @if (executingActionId() === item.id) {
-                    <generic-spinner size="sm" />
-                  }
-                  {{ getActionLabel(item) }}
-                </generic-button>
-              </div>
-            }
             @if (peek()?.id === item.id) {
               <!-- Visual only: the button above already carries the full text for screen readers. -->
               <div class="bell-peek" [class.bell-peek-above]="peek()?.above" aria-hidden="true">

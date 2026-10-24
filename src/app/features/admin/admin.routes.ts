@@ -19,6 +19,9 @@ export const ADMIN_ROUTES: Routes = [
   {
     path: 'notification-triggers',
     title: () => inject(I18nPort).t('breadcrumb.notificationTriggers'),
+    // notifications-service asks notifications.triggers.write, which only the platform pack holds:
+    // an organization account would open the screen and get 403 on every call.
+    canMatch: [permissionGuard('manageNotificationTriggers')],
     loadComponent: () =>
       import('./pages/trigger-catalog-page/trigger-catalog-page.component').then(
         m => m.TriggerCatalogPageComponent,
