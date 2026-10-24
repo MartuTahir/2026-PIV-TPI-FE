@@ -31,7 +31,7 @@ const MAX_VISIBLE_TOASTS = 2;
 @Injectable({ providedIn: 'root' })
 export class ToastService {
   private readonly uiToast = inject(UiToastService);
-  private readonly i18n = inject(I18nPort);
+  private readonly i18n = inject(I18nPort, { optional: true });
 
   readonly toasts = this.uiToast.toasts.asReadonly();
 
@@ -42,7 +42,7 @@ export class ToastService {
       ? normalizedTitle
         ? `${normalizedTitle}: ${normalizedDetail}`
         : normalizedDetail
-      : normalizedTitle || this.i18n.t('errors.unexpected');
+      : normalizedTitle || (this.i18n?.t('errors.unexpected') ?? 'Error inesperado');
     const tone = KIND_TO_TONE[kind];
 
     // The same message still visible: one click, one toast, however many paths announce it.

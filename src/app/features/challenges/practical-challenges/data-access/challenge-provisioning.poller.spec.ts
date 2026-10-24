@@ -3,13 +3,37 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { ChallengeProvisioningStatusResponse } from './challenge-authoring.models';
 import { ChallengeAuthoringService } from './challenge-authoring.service';
 import {
   ChallengeProvisioningPoller,
   PROVISIONING_POLL_INITIAL_MS,
   PROVISIONING_POLL_MAX_MS,
+  isChallengeProvisioningConflict,
 } from './challenge-provisioning.poller';
+
+describe('isChallengeProvisioningConflict', () => {
+  const PROVISIONING_TYPE = 'https://tpi.utn.frc/errors/challenge-provisioning';
+
+  it('recognizes the refusal of a repository still being created, as response or ApiError', () => {
+    expect(
+      isChallengeProvisioningConflict({ status: 409, error: { type: PROVISIONING_TYPE } }),
+    ).toBe(true);
+    const problem = { type: PROVISIONING_TYPE, status: 409 } as ProblemDetails;
+    expect(isChallengeProvisioningConflict(new ApiError(problem, null))).toBe(true);
+  });
+
+  it('leaves every other failure to the page', () => {
+    expect(
+      isChallengeProvisioningConflict({ status: 409, error: { type: 'https://x/stale-template' } }),
+    ).toBe(false);
+    expect(
+      isChallengeProvisioningConflict({ status: 404, error: { type: PROVISIONING_TYPE } }),
+    ).toBe(false);
+    expect(isChallengeProvisioningConflict(undefined)).toBe(false);
+  });
+});
 
 describe('ChallengeProvisioningPoller', () => {
   const reply = (

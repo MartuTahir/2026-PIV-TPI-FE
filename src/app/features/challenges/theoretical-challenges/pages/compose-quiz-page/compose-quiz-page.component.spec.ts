@@ -731,6 +731,26 @@ describe('ComposeQuizPageComponent', () => {
       expect(editorForm().statement()).toBe('Java compila a bytecode.');
     });
 
+    it('HU122: hides the wrapper of the type left out of sight, and shows the one being written', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('TRUE_FALSE');
+      page.chooseNewType('SHORT_ANSWER');
+
+      // Each form sits in its own wrapper: the [hidden] lives there, not on the form (its
+      // :host display rules would win over the attribute).
+      const wrapperOf = (type: string): HTMLElement => {
+        fixture.detectChanges();
+        const form = fixture.debugElement
+          .queryAll(By.directive(TheoryItemFormComponent))
+          .find(debug => (debug.componentInstance as TheoryItemFormComponent).type() === type)!;
+        return (form.nativeElement as HTMLElement).parentElement!;
+      };
+
+      expect(wrapperOf('TRUE_FALSE').hasAttribute('hidden')).toBe(true);
+      expect(wrapperOf('SHORT_ANSWER').hasAttribute('hidden')).toBe(false);
+    });
+
     it('HU122: starts every new question without a type and without the drafts of the last one', async () => {
       await start();
       page.openNewQuestion();

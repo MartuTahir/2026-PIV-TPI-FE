@@ -244,15 +244,16 @@
       -->
       @for (session of [state.session]; track session) {
         @for (type of editorTypes(); track type) {
-          <app-theory-item-form
-            class="editor-form"
-            [hidden]="type !== state.type"
-            [type]="type"
-            [item]="state.key === null ? null : editorItem()"
-            [fieldErrors]="type === state.type ? state.fieldErrors : {}"
-            [key]="'editor-' + session + '-' + type"
-            [columns]="true"
-          />
+          <div class="editor-slot" [hidden]="type !== state.type">
+            <app-theory-item-form
+              class="editor-form"
+              [type]="type"
+              [item]="state.key === null ? null : editorItem()"
+              [fieldErrors]="type === state.type ? state.fieldErrors : {}"
+              [key]="'editor-' + session + '-' + type"
+              [columns]="true"
+            />
+          </div>
         }
       }
       @if (editorProblems().length) {

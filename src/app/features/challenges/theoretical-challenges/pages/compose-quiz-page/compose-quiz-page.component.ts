@@ -115,6 +115,7 @@ import { QuizScoreFooterComponent } from '../../ui/quiz-composer/quiz-score-foot
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { QuestionWorkspaceComponent } from '../../ui/question-workspace/question-workspace.component';
 import { QuestionTypeChoice } from '../../ui/question-type-picker/question-type-picker.component';
+import { questionTypeChoicesOf } from '../../ui/question-type-picker/question-type-choices';
 import { RecalculationConfirmComponent } from '../../ui/recalculation-confirm/recalculation-confirm.component';
 import {
   ChallengeAuthoringContext,
@@ -474,11 +475,10 @@ export class ComposeQuizPageComponent {
   readonly questionTypeChoices = computed<QuestionTypeChoice[]>(() => {
     this.i18n.lang();
     // The types not written by hand yet are left out, not disabled: they return with the sprint.
-    return QUIZ_QUESTION_TYPES.filter(type => !NOT_AUTHORED_TYPES.has(type)).map(type => ({
-      type,
-      title: this.typeLabel(type),
-      description: this.i18n.t(`myQuiz.composer.typeHints.${type}`),
-    }));
+    return questionTypeChoicesOf(
+      this.i18n,
+      QUIZ_QUESTION_TYPES.filter(type => !NOT_AUTHORED_TYPES.has(type)),
+    );
   });
 
   readonly bank = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
