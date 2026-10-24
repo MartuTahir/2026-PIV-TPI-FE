@@ -16,9 +16,12 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
+  type GenericTabItem,
+  GenericTabs,
   GenericTextarea,
   ToastService,
 } from '@2026-p4-fe/ui';
+import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -121,6 +124,8 @@ function safeResourceContent<T>(
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
+    GenericTabs,
+    CourseTabHeaderComponent,
     GenericConfirmModal,
     GenericModal,
     GenericSearchField,
@@ -1085,6 +1090,19 @@ export class CohortParticipantsPageComponent {
 
   selectViewTab(tab: ParticipantsViewTab): void {
     this.activeViewTab.set(tab);
+  }
+
+  /** The two views of the tab, switched by the tabs under the header. */
+  readonly viewTabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'participants', label: this.i18n.t('courses.participants.participantsTab') },
+      { id: 'invitations', label: this.i18n.t('courses.participants.invitationsTab') },
+    ];
+  });
+
+  onViewTabChange(id: string): void {
+    if (id === 'participants' || id === 'invitations') this.selectViewTab(id);
   }
 
   regenerateInvitationCode(): void {

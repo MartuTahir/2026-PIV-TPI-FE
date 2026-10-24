@@ -161,8 +161,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** What the chosen type asks of the professor beyond the general flow; empty when nothing. */
   readonly practicalTypeHint = computed(() => {
     this.i18n.lang();
-    return this.practicalType() === String(PracticalChallengeType.BugFixing)
-      ? this.i18n.t('challengeForm.practical.bugFixingHint')
+    const type = this.practicalType();
+    if (type === String(PracticalChallengeType.BugFixing)) {
+      return this.i18n.t('challengeForm.practical.bugFixingHint');
+    }
+    return type === String(PracticalChallengeType.SqlQuery)
+      ? this.i18n.t('challengeForm.practical.sqlHint')
       : '';
   });
   readonly selectedDestination = signal<TeachingDestination | undefined>(undefined);
@@ -702,7 +706,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     effect(() => {
       const offered = creatableTypesFor(this.programmingLanguage());
       if (!offered.some(type => String(type) === this.practicalType())) {
-        this.practicalType.set(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+        this.practicalType.set(offered[0] ?? PracticalChallengeType.AlgorithmsWithAutomaticTests);
       }
     });
     effect(() => {

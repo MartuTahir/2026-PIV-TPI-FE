@@ -23,7 +23,6 @@ import {
   GenericDrawer,
   GenericInput,
   GenericPagination,
-  GenericTitle,
   GenericSkeleton,
   GenericStat,
   GenericTable,
@@ -36,6 +35,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import { CourseAiTopUpRunStore } from '../../data-access/course-ai-top-up-run.store';
 import {
@@ -78,6 +78,7 @@ const RANK_TO_AMOUNT = {
   selector: 'app-cohort-ai-consumption-page',
   standalone: true,
   imports: [
+    CourseTabHeaderComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -85,7 +86,6 @@ const RANK_TO_AMOUNT = {
     GenericDrawer,
     GenericInput,
     GenericPagination,
-    GenericTitle,
     GenericSkeleton,
     GenericStat,
     GenericTable,
