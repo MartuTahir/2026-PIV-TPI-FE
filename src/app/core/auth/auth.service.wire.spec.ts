@@ -320,6 +320,35 @@ describe('AuthService (users-service wire contract)', () => {
     req.flush(null);
   });
 
+  it('uses the platform recovery endpoints in the platform namespace', () => {
+    router.url = '/platform/forgot-password';
+    service.requestPasswordReset({ email: 'admin@example.com' }).subscribe();
+    service.requestSecondaryPasswordReset({ email: 'admin@example.com' }).subscribe();
+    service.confirmPasswordReset({ token: 'reset-token', newPassword: 'new' }).subscribe();
+
+    const reset = http.expectOne(API.platformPasswordReset);
+    expect(reset.request.body).toEqual({ email: 'admin@example.com' });
+    reset.flush(null);
+    http.expectOne(API.platformPasswordResetSecondary).flush({});
+    const confirm = http.expectOne(API.platformPasswordResetConfirm);
+    expect(confirm.request.body).toEqual({ token: 'reset-token', new_password: 'new' });
+    confirm.flush(null);
+  });
+
+  it('uses the platform second-factor and Google endpoints in the platform namespace', () => {
+    router.url = '/platform/verify-code';
+    service
+      .sendAlternateCode({ challengeId: 'platform-challenge', channel: 'SECONDARY' })
+      .subscribe();
+    http.expectOne(API.platformAlternateCode).flush({});
+
+    router.url = '/platform/login';
+    service.loginWithGoogle('google-credential').subscribe({ error: () => undefined });
+    const google = http.expectOne(API.platformGoogleLogin);
+    expect(google.request.body).toEqual({ credential: 'google-credential' });
+    google.flush('', { status: 401, statusText: 'Unauthorized' });
+  });
+
   it('sends the password change in snake_case', () => {
     service.changePassword({ currentPassword: 'old', newPassword: 'new' }).subscribe();
 

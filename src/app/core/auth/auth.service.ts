@@ -152,7 +152,8 @@ export class AuthService {
    * session is the same one a correct second-factor code opens.
    */
   loginWithGoogle(credential: string): Observable<SessionResponse> {
-    return this.http.post<SessionResponse>(API.googleLogin, { credential }).pipe(
+    const url = isPlatformNamespace(this.router) ? API.platformGoogleLogin : API.googleLogin;
+    return this.http.post<SessionResponse>(url, { credential }).pipe(
       tap(session => this.scheduleSilentRefresh(session.expiresIn)),
       switchMap(session => this.populateClaims(session)),
     );
@@ -358,19 +359,22 @@ export class AuthService {
   }
 
   requestPasswordReset(body: PasswordResetRequest): Observable<void> {
-    return this.http.post<void>(API.passwordReset, this.withOrganizationSlug(body));
+    const url = isPlatformNamespace(this.router) ? API.platformPasswordReset : API.passwordReset;
+    return this.http.post<void>(url, this.withOrganizationSlug(body));
   }
 
   requestSecondaryPasswordReset(body: PasswordResetRequest): Observable<SecondaryResetResponse> {
     return this.http.post<SecondaryResetResponse>(
-      API.passwordResetSecondary,
+      isPlatformNamespace(this.router)
+        ? API.platformPasswordResetSecondary
+        : API.passwordResetSecondary,
       this.withOrganizationSlug(body),
     );
   }
 
   sendAlternateCode(body: AlternateCodeRequest): Observable<AlternateCodeResponse> {
     return this.http.post<AlternateCodeResponse>(
-      API.alternateCode,
+      isPlatformNamespace(this.router) ? API.platformAlternateCode : API.alternateCode,
       this.withOrganizationSlug(body),
     );
   }
@@ -380,7 +384,10 @@ export class AuthService {
   }
 
   confirmPasswordReset(body: PasswordResetConfirmRequest): Observable<void> {
-    return this.http.post<void>(API.passwordResetConfirm, this.withOrganizationSlug(body));
+    const url = isPlatformNamespace(this.router)
+      ? API.platformPasswordResetConfirm
+      : API.passwordResetConfirm;
+    return this.http.post<void>(url, this.withOrganizationSlug(body));
   }
 
   changePassword(body: PasswordChangeRequest): Observable<void> {

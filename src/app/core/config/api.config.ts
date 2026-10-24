@@ -28,6 +28,12 @@ export const API = {
   platformVerify2fa: `${API_BASE}/api/users/public/platform/2fa/verify`,
   refresh: `${API_BASE}/api/users/public/auth/refresh`,
   platformRefresh: `${API_BASE}/api/users/public/platform/refresh`,
+  // Platform twins of the public recovery and sign-in flows; the organization ones need a slug.
+  platformGoogleLogin: `${API_BASE}/api/users/public/platform/google`,
+  platformAlternateCode: `${API_BASE}/api/users/public/platform/2fa/alternate`,
+  platformPasswordReset: `${API_BASE}/api/users/public/platform/password/reset`,
+  platformPasswordResetSecondary: `${API_BASE}/api/users/public/platform/password/reset/secondary`,
+  platformPasswordResetConfirm: `${API_BASE}/api/users/public/platform/password/reset/confirm`,
   logout: `${API_BASE}/api/users/auth/logout`,
   sessions: `${API_BASE}/api/users/auth/sessions`,
   session: (id: string) => `${API_BASE}/api/users/auth/sessions/${id}`,
