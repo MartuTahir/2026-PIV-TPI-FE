@@ -21,9 +21,8 @@ import {
   GenericIcon,
   GenericModal,
   GenericPagination,
-  GenericRadioGroup,
-  GenericRadioOption,
   GenericSearchField,
+  GenericFilterChipOption,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
@@ -65,8 +64,11 @@ import {
 } from '../../ui/auction-card/auction-card.component';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+import { ManageMarketFilterComponent } from '../../ui/manage-market-filter/manage-market-filter.component';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
+
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 const PAGE_SIZE = 12;
 /** Staff lists are read whole (bounded per course) and filtered on the page. */
@@ -105,13 +107,13 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
     GenericIcon,
     GenericModal,
     GenericPagination,
-    GenericRadioGroup,
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
     GenericTable,
     GenericViewToggle,
     ManageForbiddenStateComponent,
+    ManageMarketFilterComponent,
     ManageMarketFrameComponent,
     ManageMarketNavComponent,
     OverlayFocusDirective,
@@ -162,41 +164,33 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
           <app-manage-market-frame
             [filtersLabel]="'marketplace.professor.nav.filters' | t"
             [resultsLabel]="'marketplace.professor.nav.results' | t"
+            [activeFilters]="activeFiltersCount()"
+            (filtersCleared)="clearPanelFilters()"
           >
+            <generic-search-field
+              search
+              [label]="'marketplace.professor.auctions.searchLabel' | t"
+              [clearLabel]="'marketplace.manage.clearSearch' | t"
+              [placeholder]="'marketplace.professor.auctions.searchPlaceholder' | t"
+              [(value)]="searchQuery"
+            />
+
             <ng-container filters>
-              <generic-radio-group
-                name="auction-status"
+              <app-manage-market-filter
                 [label]="'marketplace.professor.auctions.statusLabel' | t"
                 [options]="statusOptions()"
                 [value]="statusFilter()"
-                (valueChange)="statusFilter.set($event ?? 'ALL')"
+                (valueChange)="statusFilter.set($event)"
               />
-              <generic-radio-group
-                name="auction-mode"
+              <app-manage-market-filter
                 [label]="'marketplace.professor.auctions.modeLabel' | t"
                 [options]="modeOptions()"
                 [value]="modeFilter()"
-                (valueChange)="modeFilter.set($event ?? 'ALL')"
+                (valueChange)="modeFilter.set($event)"
               />
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="!hasFilters()"
-                (click)="clearFilters()"
-              >
-                {{ 'common.actions.clearFilters' | t }}
-              </generic-button>
             </ng-container>
 
             <ng-container toolbar>
-              <generic-search-field
-                class="search"
-                size="lg"
-                [label]="'marketplace.professor.auctions.searchLabel' | t"
-                [clearLabel]="'marketplace.manage.clearSearch' | t"
-                [placeholder]="'marketplace.professor.auctions.searchPlaceholder' | t"
-                [(value)]="searchQuery"
-              />
               <p class="count" role="status">{{ countLabel() }}</p>
               <generic-select
                 [ariaLabel]="'marketplace.professor.auctions.sortLabel' | t"
@@ -380,6 +374,8 @@ export class AuctionsManagePageComponent {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
 
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
@@ -451,31 +447,27 @@ export class AuctionsManagePageComponent {
       : this.auctions().filter(auction => auction.mode === mode);
   });
 
-  readonly statusOptions = computed((): GenericRadioOption[] => {
+  readonly statusOptions = computed((): GenericFilterChipOption[] => {
     this.i18n.lang();
     return (['ALL', ...AUCTION_STATUS_GROUPS] as const).map(value => ({
       value,
-      label: this.i18n.t('marketplace.professor.filterOption', {
-        label: this.i18n.t(`marketplace.professor.auctions.group.${value}`),
-        count:
-          value === 'ALL'
-            ? this.ofMode().length
-            : this.ofMode().filter(auction => auctionStatusGroup(auction.status) === value).length,
-      }),
+      label: this.i18n.t(`marketplace.professor.auctions.group.${value}`),
+      count:
+        value === 'ALL'
+          ? this.ofMode().length
+          : this.ofMode().filter(auction => auctionStatusGroup(auction.status) === value).length,
     }));
   });
 
-  readonly modeOptions = computed((): GenericRadioOption[] => {
+  readonly modeOptions = computed((): GenericFilterChipOption[] => {
     this.i18n.lang();
     return MODES.map(value => ({
       value,
-      label: this.i18n.t('marketplace.professor.filterOption', {
-        label: this.i18n.t(`marketplace.professor.auctions.modeFilter.${value}`),
-        count:
-          value === 'ALL'
-            ? this.auctions().length
-            : this.auctions().filter(auction => auction.mode === value).length,
-      }),
+      label: this.i18n.t(`marketplace.professor.auctions.modeFilter.${value}`),
+      count:
+        value === 'ALL'
+          ? this.auctions().length
+          : this.auctions().filter(auction => auction.mode === value).length,
     }));
   });
 
@@ -492,6 +484,11 @@ export class AuctionsManagePageComponent {
       this.statusFilter() !== 'ALL' ||
       this.modeFilter() !== 'ALL' ||
       this.searchQuery().trim() !== '',
+  );
+
+  /** How many filters of the filters popover (not the search) are away from "all". */
+  readonly activeFiltersCount = computed(
+    () => Number(this.statusFilter() !== 'ALL') + Number(this.modeFilter() !== 'ALL'),
   );
 
   readonly displayed = computed((): AuctionCardView[] => {
@@ -565,7 +562,7 @@ export class AuctionsManagePageComponent {
     return [{ id: 'detail', label: this.i18n.t('marketplace.professor.auctions.actions.detail') }];
   });
 
-  readonly createLink = computed(() => ['/marketplace/manage', this.courseId(), 'auctions', 'new']);
+  readonly createLink = computed(() => this.link(this.courseId(), 'auctions', 'new'));
 
   // Actions --------------------------------------------------------------------------------------
 
@@ -594,7 +591,7 @@ export class AuctionsManagePageComponent {
   });
 
   detailLink(id: string): readonly unknown[] {
-    return ['/marketplace/manage', this.courseId(), 'auctions', id];
+    return this.link(this.courseId(), 'auctions', id);
   }
 
   openDetail(row: GenericTableRow): void {
@@ -607,9 +604,14 @@ export class AuctionsManagePageComponent {
   }
 
   clearFilters(): void {
+    this.clearPanelFilters();
+    this.searchQuery.set('');
+  }
+
+  /** Resets the filters of the popover and leaves the search as it is. */
+  clearPanelFilters(): void {
     this.statusFilter.set('ALL');
     this.modeFilter.set('ALL');
-    this.searchQuery.set('');
   }
 
   reloadAll(): void {

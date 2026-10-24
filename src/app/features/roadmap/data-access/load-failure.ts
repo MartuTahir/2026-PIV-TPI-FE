@@ -4,7 +4,21 @@
  * asking them to check their connection. Only the status is read, by shape, like the adapters do.
  * @param error error received from the port
  */
+export function roadmapFailureStatus(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  if ('status' in error && typeof error.status === 'number') return error.status;
+  if (
+    'problem' in error &&
+    typeof error.problem === 'object' &&
+    error.problem !== null &&
+    'status' in error.problem &&
+    typeof error.problem.status === 'number'
+  )
+    return error.problem.status;
+  return undefined;
+}
+
 export function isSessionFailure(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null || !('status' in error)) return false;
-  return error.status === 401 || error.status === 403;
+  const status = roadmapFailureStatus(error);
+  return status === 401 || status === 403;
 }

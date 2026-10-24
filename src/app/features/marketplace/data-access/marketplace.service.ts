@@ -1,8 +1,7 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, Signal, inject } from '@angular/core';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 import { MarketplaceItemType, MarketplaceOffer } from './marketplace.models';
 
@@ -26,10 +25,7 @@ export class MarketplaceService {
 
       const currentItemType = itemType?.();
       const query = currentItemType ? `?itemType=${encodeURIComponent(currentItemType)}` : '';
-      return {
-        url: `/market/courses/${encodeURIComponent(currentCourseId)}/catalog${query}`,
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-      };
+      return `/market/courses/${encodeURIComponent(currentCourseId)}/catalog${query}`;
     });
   }
 }

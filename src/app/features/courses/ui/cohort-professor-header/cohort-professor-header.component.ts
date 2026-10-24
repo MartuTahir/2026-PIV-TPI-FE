@@ -94,8 +94,6 @@ export class CohortProfessorHeaderComponent {
 
   /** Asks the host to open the professor assignment modal. */
   readonly assignProfessors = output<void>();
-  /** Asks the host to open the marketplace storefront manager. */
-  readonly manageVitrina = output<void>();
   /** Asks the host to navigate to the course settings screen. */
   readonly openSettings = output<void>();
   /** Asks the host to navigate to the course groups screen. */
@@ -179,9 +177,6 @@ export class CohortProfessorHeaderComponent {
     if (this.isGestor() && !this.isArchived()) {
       items.push({ id: 'assign-professors', label: this.i18n.t('courses.header.assign') });
     }
-    if (this.canWrite() && !this.isArchived()) {
-      items.push({ id: 'manage-vitrina', label: this.i18n.t('courses.header.vitrina') });
-    }
     if (!this.isStudent()) {
       items.push({ id: 'settings', label: this.i18n.t('courses.nav.settings') });
       items.push({ id: 'groups', label: this.i18n.t('courses.nav.groups') });
@@ -199,10 +194,6 @@ export class CohortProfessorHeaderComponent {
   onAdminAction(item: GenericMenuItem): void {
     if (item.id === 'assign-professors') {
       this.assignProfessors.emit();
-      return;
-    }
-    if (item.id === 'manage-vitrina') {
-      this.manageVitrina.emit();
       return;
     }
     if (item.id === 'settings') {

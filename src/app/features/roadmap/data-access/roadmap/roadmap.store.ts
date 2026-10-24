@@ -311,11 +311,15 @@ export class RoadmapStore {
     studentId: this.studentId,
     tick: this._progressTick(),
     opened: this._hasOpened(),
-    // The same group the roadmap is read with (the chosen one or the backend's), and only once the
-    // roadmap says which one it is: the progress never goes out with a different group (T-33.1).
+    // The same group the roadmap is read with (the chosen one or the backend's).
+    // Dispatched in parallel with getRoadmap without waiting for roadmap resolution unless a group is required.
     groupId: this.selectedGroupId(),
-    // While the backend still asks for a group, the progress would only answer the same 400.
-    groupKnown: this._roadmapStatus() !== 'loading' && this._roadmapStatus() !== 'group-required',
+    // With no selected group, wait for the roadmap response: the server may require one and
+    // progress without it is an invalid request. A selected group is already safe to query while
+    // that group's roadmap reloads.
+    groupKnown:
+      !['idle', 'loading', 'group-required'].includes(this._roadmapStatus()) ||
+      this.selectedGroupId() !== null,
   }));
   private readonly _progressFailed = signal(false);
   /** The student's progress could not be read (not a missing enrollment): the HUD offers a retry. */
@@ -485,23 +489,26 @@ export class RoadmapStore {
    */
   open(courseCohortId: string, roadmapId: string | null = null): void {
     this._hasOpened.set(true);
-    // The chosen group belongs to its course: reopening the same course (the unit page does it)
-    // keeps it, another course starts without one (T-33.1).
-    if (courseCohortId !== this._courseCohortId()) {
+    // Reopening the same course keeps previous data (stale-while-revalidate) to prevent blank flashes
+    const sameCourse = this._courseCohortId() === courseCohortId && this._roadmapId() === roadmapId;
+    if (!sameCourse) {
       this._chosenGroupId.set(null);
       this._groupSelection.set(null);
+      this._roadmap.set(null);
+      this._roadmapMissing.set(false);
+      this._materials.set({});
+      this._materialsStatus.set('idle');
+      this._sectionSync.set({ status: 'idle' });
+      this._retiredUnits.set([]);
+    }
+    // Set the gate before publishing the new course id: progressQuery observes both signals and
+    // must never see a new course paired with the previous roadmap's `ready` status.
+    if (!sameCourse || !this._roadmap()) {
+      this._roadmapStatus.set('loading');
     }
     this._courseCohortId.set(courseCohortId);
     this._roadmapId.set(roadmapId);
-    // Always overwritten, so a roadmap picked before never leaks into another course or page.
     this.selection?.select(courseCohortId, roadmapId);
-    this._roadmap.set(null);
-    this._roadmapMissing.set(false);
-    this._roadmapStatus.set('loading');
-    this._materials.set({});
-    this._materialsStatus.set('idle');
-    this._sectionSync.set({ status: 'idle' });
-    this._retiredUnits.set([]);
     this.reload();
   }
 

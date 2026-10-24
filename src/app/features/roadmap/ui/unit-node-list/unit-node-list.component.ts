@@ -206,7 +206,6 @@ function missingIdsOf(missing: MissingRule): string[] {
               <div
                 class="node-card"
                 [class.node-card-locked]="row.locked"
-                [class.node-card-next]="row.next"
                 (mouseenter)="highlighted.emit(row.id)"
                 (mouseleave)="highlighted.emit(null)"
                 (focusin)="highlighted.emit(row.id)"
