@@ -824,7 +824,57 @@
       "PRACTICAL_FEEDBACK_PERFORMANCE": "Rendimiento: puntaje {{ score }} con un tiempo promedio de {{ averageMs }} ms. Revisá si hay bucles o cálculos repetidos que se puedan evitar.",
       "PRACTICAL_FEEDBACK_BUG_FIXED": "Arreglaste el bug: ahora pasan los {{ required }} tests que fallaban con el código original.",
       "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "Todavía no arreglaste el bug: de los {{ required }} tests que fallaban con el código original, pasan {{ fixed }}.",
-      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) que pasaban con el código original ahora fallan: revisá que el arreglo no rompa lo que ya funcionaba."
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) que pasaban con el código original ahora fallan: revisá que el arreglo no rompa lo que ya funcionaba.",
+      "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_PRESERVED": "Comportamiento preservado: pasan {{ passed }} de {{ total }} tests de regresión ocultos.",
+      "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_BROKEN": "Comportamiento no preservado: solo pasan {{ passed }} de {{ total }} tests de regresión ocultos.",
+      "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_IMPROVED": "La mantenibilidad cumple la política (mejora mínima de complejidad {{ minImprovement }} %).",
+      "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_NOT_IMPROVED": "La mantenibilidad no cumple la política (mejora mínima de complejidad {{ minImprovement }} %)."
+    },
+    "refactoring": {
+      "title": "Corrección de refactoring",
+      "scope": "Comportamiento y mantenibilidad de la solución, comparados con la línea base congelada del desafío.",
+      "behavior": {
+        "title": "Comportamiento",
+        "preserved": "Preservado",
+        "broken": "No preservado",
+        "tests": "{{ passed }} de {{ total }} tests de regresión ocultos.",
+        "unavailable": "La corrección no informó el comportamiento."
+      },
+      "maintainability": {
+        "title": "Mantenibilidad",
+        "improved": "Cumple la política",
+        "notImproved": "No cumple la política",
+        "unknown": "Sin evaluar",
+        "unavailable": "La corrección no informó la mantenibilidad."
+      },
+      "metrics": {
+        "title": "Métricas de mantenibilidad",
+        "baseline": "Línea base",
+        "submitted": "Entregado",
+        "delta": "Diferencia y umbrales",
+        "complexityScore": "Complejidad (0-100)",
+        "styleScore": "Estilo (0-100)",
+        "cyclomaticComplexity": "Complejidad ciclomática",
+        "maxNestingDepth": "Profundidad de anidamiento",
+        "complexityImprovement": "Mejora de complejidad",
+        "styleRegression": "Regresión de estilo",
+        "minimum": "mínimo {{ value }} %",
+        "maximum": "máximo {{ value }} %",
+        "met": "cumple",
+        "notMet": "no cumple",
+        "unavailable": "—",
+        "empty": "No hay métricas de mantenibilidad disponibles para esta corrección."
+      },
+      "audit": {
+        "title": "Datos de auditoría",
+        "policyVersion": "Versión de la política",
+        "testsSha": "Commit de los tests"
+      },
+      "error": {
+        "title": "No pudimos cargar la corrección de refactoring",
+        "body": "La nota y el resto de la revisión siguen disponibles. Probá de nuevo."
+      },
+      "noEvidence": "Esta corrección no incluye la comparación de refactoring."
     },
     "aiEvaluation": {
       "title": "Evaluación del uso de IA",

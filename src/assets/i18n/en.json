@@ -824,7 +824,57 @@
       "PRACTICAL_FEEDBACK_PERFORMANCE": "Performance: score {{ score }} with an average time of {{ averageMs }} ms. Check for loops or repeated calculations that could be avoided.",
       "PRACTICAL_FEEDBACK_BUG_FIXED": "You fixed the bug: the {{ required }} tests that failed with the original code pass now.",
       "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "The bug is not fixed yet: of the {{ required }} tests that failed with the original code, {{ fixed }} pass.",
-      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) that passed with the original code fail now: check that the fix does not break what already worked."
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) that passed with the original code fail now: check that the fix does not break what already worked.",
+      "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_PRESERVED": "Behavior preserved: {{ passed }} of {{ total }} hidden regression tests pass.",
+      "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_BROKEN": "Behavior not preserved: only {{ passed }} of {{ total }} hidden regression tests pass.",
+      "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_IMPROVED": "Maintainability met the policy (minimum complexity improvement {{ minImprovement }} %).",
+      "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_NOT_IMPROVED": "Maintainability did not meet the policy (minimum complexity improvement {{ minImprovement }} %)."
+    },
+    "refactoring": {
+      "title": "Refactoring correction",
+      "scope": "Behavior and maintainability of the solution, compared with the challenge's frozen baseline.",
+      "behavior": {
+        "title": "Behavior",
+        "preserved": "Preserved",
+        "broken": "Not preserved",
+        "tests": "{{ passed }} of {{ total }} hidden regression tests.",
+        "unavailable": "The correction did not report behavior."
+      },
+      "maintainability": {
+        "title": "Maintainability",
+        "improved": "Meets the policy",
+        "notImproved": "Does not meet the policy",
+        "unknown": "Not evaluated",
+        "unavailable": "The correction did not report maintainability."
+      },
+      "metrics": {
+        "title": "Maintainability metrics",
+        "baseline": "Baseline",
+        "submitted": "Submitted",
+        "delta": "Difference and thresholds",
+        "complexityScore": "Complexity (0-100)",
+        "styleScore": "Style (0-100)",
+        "cyclomaticComplexity": "Cyclomatic complexity",
+        "maxNestingDepth": "Nesting depth",
+        "complexityImprovement": "Complexity improvement",
+        "styleRegression": "Style regression",
+        "minimum": "minimum {{ value }} %",
+        "maximum": "maximum {{ value }} %",
+        "met": "meets",
+        "notMet": "does not meet",
+        "unavailable": "—",
+        "empty": "No maintainability metrics are available for this correction."
+      },
+      "audit": {
+        "title": "Audit data",
+        "policyVersion": "Policy version",
+        "testsSha": "Tests commit"
+      },
+      "error": {
+        "title": "We could not load the refactoring correction",
+        "body": "The grade and the rest of the review are still available. Try again."
+      },
+      "noEvidence": "This correction does not include the refactoring comparison."
     },
     "aiEvaluation": {
       "title": "AI-use evaluation",

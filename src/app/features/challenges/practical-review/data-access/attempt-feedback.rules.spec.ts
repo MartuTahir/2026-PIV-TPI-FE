@@ -9,6 +9,7 @@ import {
   MotorAttemptResult,
   MotorAttemptReview,
   NodeCountedAttempt,
+  RefactoringEvidence,
 } from './attempt-feedback.models';
 import {
   attemptsOfChallenge,
@@ -20,6 +21,7 @@ import {
   groupFindings,
   qualityOf,
   readFailure,
+  refactoringEvidenceView,
   resultGate,
   rubricView,
   technicalFailureOf,
@@ -297,6 +299,30 @@ const review = (patch: Partial<MotorAttemptReview> = {}): MotorAttemptReview => 
   ...patch,
 });
 
+const refactoringEvidence = (patch: Partial<RefactoringEvidence> = {}): RefactoringEvidence => ({
+  behavior: { preserved: true, testsPassed: 8, testsTotal: 8 },
+  maintainability: {
+    baseline: {
+      complexityScore: 40,
+      styleScore: 60,
+      cyclomaticComplexity: 12,
+      maxNestingDepth: 4,
+    },
+    submitted: {
+      complexityScore: 50,
+      styleScore: 58,
+      cyclomaticComplexity: 9,
+      maxNestingDepth: 3,
+    },
+    delta: { complexityImprovementPct: 25, styleRegressionPct: 3.33 },
+    thresholds: { minComplexityImprovementPct: 10, maxStyleRegressionPct: 5 },
+    improved: true,
+  },
+  policyVersion: 1,
+  testsSha: 'abcdef1234567890',
+  ...patch,
+});
+
 const counted = (patch: Partial<NodeCountedAttempt> = {}): NodeCountedAttempt => ({
   state: 'COUNTED',
   countedAttemptId: 'a1',
@@ -306,6 +332,63 @@ const counted = (patch: Partial<NodeCountedAttempt> = {}): NodeCountedAttempt =>
   attemptsUsed: 2,
   attemptsLeft: 1,
   ...patch,
+});
+
+describe('refactoringEvidenceView', () => {
+  it('keeps the gates and the measurements of the correction', () => {
+    const view = refactoringEvidenceView(refactoringEvidence());
+    expect(view).not.toBeNull();
+    expect(view?.behavior).toEqual({ preserved: true, testsPassed: 8, testsTotal: 8 });
+    expect(view?.maintainability?.improved).toBe(true);
+    expect(view?.maintainability?.rows).toEqual([
+      { key: 'complexityScore', baseline: 40, submitted: 50 },
+      { key: 'styleScore', baseline: 60, submitted: 58 },
+      { key: 'cyclomaticComplexity', baseline: 12, submitted: 9 },
+      { key: 'maxNestingDepth', baseline: 4, submitted: 3 },
+    ]);
+    expect(view?.maintainability?.complexityImprovementPct).toBe(25);
+    expect(view?.maintainability?.styleRegressionPct).toBe(3.33);
+    expect(view?.maintainability?.minComplexityImprovementPct).toBe(10);
+    expect(view?.maintainability?.maxStyleRegressionPct).toBe(5);
+    expect(view?.hasMetrics).toBe(true);
+    expect(view?.policyVersion).toBe(1);
+    expect(view?.testsSha).toBe('abcdef1234567890');
+  });
+
+  it('reads numbers sent as decimal strings', () => {
+    const view = refactoringEvidenceView(
+      refactoringEvidence({
+        maintainability: {
+          ...refactoringEvidence().maintainability,
+          delta: { complexityImprovementPct: '25.00', styleRegressionPct: '6.00' },
+        },
+      }),
+    );
+    expect(view?.maintainability?.complexityImprovementPct).toBe(25);
+    expect(view?.maintainability?.styleRegressionPct).toBe(6);
+  });
+
+  it('does not invent metrics when the correction sends none', () => {
+    const view = refactoringEvidenceView(
+      refactoringEvidence({
+        maintainability: {
+          baseline: {},
+          submitted: {},
+          delta: {},
+          thresholds: {},
+          improved: false,
+        },
+      }),
+    );
+    expect(view?.hasMetrics).toBe(false);
+    expect(view?.maintainability?.rows).toEqual([]);
+    expect(view?.maintainability?.complexityImprovementPct).toBeNull();
+    expect(view?.maintainability?.styleRegressionPct).toBeNull();
+  });
+
+  it('returns null without evidence', () => {
+    expect(refactoringEvidenceView(null)).toBeNull();
+  });
 });
 
 describe('correctionOfReview', () => {

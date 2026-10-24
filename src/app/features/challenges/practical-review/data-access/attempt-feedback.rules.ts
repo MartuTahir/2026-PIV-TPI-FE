@@ -16,6 +16,7 @@ import {
   MotorAttemptResult,
   MotorAttemptReview,
   NodeCountedAttempt,
+  RefactoringEvidence,
 } from './attempt-feedback.models';
 
 /** The only place the back button goes to: never a URL taken from the address bar. */
@@ -225,6 +226,111 @@ export function telemetryOf(correction: Correction): Telemetry | null {
     telemetry.avgRamKb === null &&
     telemetry.timedOutCount === null;
   return empty ? null : telemetry;
+}
+
+/** Metrics shown for a refactoring solution, in the order the panel reads them. */
+export const REFACTORING_METRIC_KEYS = [
+  'complexityScore',
+  'styleScore',
+  'cyclomaticComplexity',
+  'maxNestingDepth',
+] as const;
+export type RefactoringMetricKey = (typeof REFACTORING_METRIC_KEYS)[number];
+
+/** One refactoring metric with its frozen baseline and submitted values. */
+export interface RefactoringMetricRow {
+  readonly key: RefactoringMetricKey;
+  readonly baseline: number | null;
+  readonly submitted: number | null;
+}
+
+/** Behavior gate of a refactoring correction. */
+export interface RefactoringBehaviorView {
+  readonly preserved: boolean;
+  readonly testsPassed: number | null;
+  readonly testsTotal: number | null;
+}
+
+/** Maintainability gate of a refactoring correction. */
+export interface RefactoringMaintainabilityView {
+  readonly improved: boolean | null;
+  readonly rows: readonly RefactoringMetricRow[];
+  readonly complexityImprovementPct: number | null;
+  readonly styleRegressionPct: number | null;
+  readonly minComplexityImprovementPct: number | null;
+  readonly maxStyleRegressionPct: number | null;
+}
+
+/** Refactoring evidence ready for the review panel. */
+export interface RefactoringEvidenceView {
+  readonly behavior: RefactoringBehaviorView | null;
+  readonly maintainability: RefactoringMaintainabilityView | null;
+  readonly hasMetrics: boolean;
+  readonly policyVersion: number | null;
+  readonly testsSha: string | null;
+}
+
+/**
+ * Normalizes the refactoring evidence the correction carries. The gates come from the backend as
+ * booleans and are never recomputed: the screen only presents them with their measurements.
+ * @param evidence the wire block, absent for other modalities and for older corrections
+ * @returns the view, or null when there is nothing to present
+ */
+export function refactoringEvidenceView(
+  evidence: RefactoringEvidence | null | undefined,
+): RefactoringEvidenceView | null {
+  if (!evidence) return null;
+  const behavior: RefactoringBehaviorView | null = evidence.behavior
+    ? {
+        preserved: evidence.behavior.preserved === true,
+        testsPassed: toNumber(evidence.behavior.testsPassed),
+        testsTotal: toNumber(evidence.behavior.testsTotal),
+      }
+    : null;
+  const maintainability = evidence.maintainability ?? null;
+  const baseline = maintainability?.baseline ?? null;
+  const submitted = maintainability?.submitted ?? null;
+  const hasMetrics =
+    !!baseline &&
+    !!submitted &&
+    REFACTORING_METRIC_KEYS.some(
+      key => toNumber(baseline[key]) !== null || toNumber(submitted[key]) !== null,
+    );
+  const rows: readonly RefactoringMetricRow[] = hasMetrics
+    ? REFACTORING_METRIC_KEYS.map(key => ({
+        key,
+        baseline: baseline ? toNumber(baseline[key]) : null,
+        submitted: submitted ? toNumber(submitted[key]) : null,
+      }))
+    : [];
+  const complexityImprovementPct = toNumber(maintainability?.delta?.complexityImprovementPct);
+  const styleRegressionPct = toNumber(maintainability?.delta?.styleRegressionPct);
+  const minComplexityImprovementPct = toNumber(
+    maintainability?.thresholds?.minComplexityImprovementPct,
+  );
+  const maxStyleRegressionPct = toNumber(maintainability?.thresholds?.maxStyleRegressionPct);
+  const maintainabilityView: RefactoringMaintainabilityView | null = maintainability
+    ? {
+        improved:
+          maintainability.improved === true
+            ? true
+            : maintainability.improved === false
+              ? false
+              : null,
+        rows,
+        complexityImprovementPct,
+        styleRegressionPct,
+        minComplexityImprovementPct,
+        maxStyleRegressionPct,
+      }
+    : null;
+  return {
+    behavior,
+    maintainability: maintainabilityView,
+    hasMetrics,
+    policyVersion: toNumber(evidence.policyVersion),
+    testsSha: evidence.testsSha ?? null,
+  };
 }
 
 export interface RubricView {
