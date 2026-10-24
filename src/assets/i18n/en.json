@@ -7306,7 +7306,7 @@
         },
         "domainUsage": {
           "title": "Usage by feature",
-          "step1": "The domain is the function that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
+          "step1": "A feature is the part of the platform that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
           "step2": "From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
           "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges."
         }

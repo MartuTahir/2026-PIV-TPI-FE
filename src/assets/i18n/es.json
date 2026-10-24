@@ -7306,7 +7306,7 @@
         },
         "domainUsage": {
           "title": "Consumo por funcionalidad",
-          "step1": "El dominio es la función que usó la IA, como el tutor o el evaluador. Plataforma es el uso sin curso, como la calibración.",
+          "step1": "Una funcionalidad es la parte de la plataforma que usó la IA, como el tutor o el evaluador. Plataforma es el uso sin curso, como la calibración.",
           "step2": "Desde y Hasta son días completos en UTC; por defecto, desde hace 7 días hasta hoy. No se cuentan los cursos con la IA desactivada.",
           "step3": "Errores son las llamadas que no terminaron bien; Tasa de error, Errores ÷ Llamadas. Los costos son estimados y pueden diferir de lo que cobra el proveedor."
         }
