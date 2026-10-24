@@ -19623,10 +19623,24 @@
       "dataProtected": "Your data is protected",
       "telegramShort": "Telegram",
       "discordShort": "Discord",
+      "webShort": "Bell",
       "linkToChoose": "Link a channel to choose which categories it gets.",
       "unsaved": "You have unsaved changes",
       "discard": "Discard",
       "loadError": "Your channels could not be loaded."
+    },
+    "preferences": {
+      "savedSuccess": "Preferences saved successfully.",
+      "savedError": "Could not save preferences.",
+      "soundSavedSuccess": "Sound preference saved.",
+      "soundSavedError": "Could not update sound preference.",
+      "sound": {
+        "eyebrow": "In-app audio",
+        "title": "Sound Alerts",
+        "enabled": "Sounds enabled",
+        "disabled": "Sounds muted",
+        "switchLabel": "Toggle notification sound alerts"
+      }
     },
     "invitations": {
       "lead": "Invitations to the Telegram groups and Discord servers of your courses. Each group is accepted or declined on its own.",

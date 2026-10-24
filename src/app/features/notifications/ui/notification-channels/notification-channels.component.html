@@ -136,6 +136,35 @@
           }
         </div>
       </article>
+
+      <!-- Sound Alerts Toggle (HU2/29 CA1, CA4) -->
+      <article class="integration-card" [class.is-linked]="isSoundEnabled()">
+        <span class="integration-icon integration-icon-sound" aria-hidden="true">
+          <generic-icon name="bell" [size]="24" />
+        </span>
+        <div class="integration-info">
+          <p class="integration-eyebrow">
+            {{ 'notifications.preferences.sound.eyebrow' | t }}
+          </p>
+          <h3 class="integration-name">{{ 'notifications.preferences.sound.title' | t }}</h3>
+          <p class="integration-status" [class.is-on]="isSoundEnabled()">
+            <span class="status-dot" aria-hidden="true"></span>
+            {{
+              (isSoundEnabled()
+                ? 'notifications.preferences.sound.enabled'
+                : 'notifications.preferences.sound.disabled'
+              ) | t
+            }}
+          </p>
+        </div>
+        <div class="integration-action">
+          <generic-switch
+            [attr.aria-label]="'notifications.preferences.sound.switchLabel' | t"
+            [checked]="isSoundEnabled()"
+            (checkedChange)="setSoundEnabled($event)"
+          />
+        </div>
+      </article>
     </section>
 
     <section class="prefs" aria-labelledby="prefs-title">
@@ -186,9 +215,12 @@
                 <span class="category-hint">{{ categoryHint(category) }}</span>
               </span>
             </span>
-            <span class="prefs-cell prefs-always" role="cell">
-              <span class="status-dot is-on" aria-hidden="true"></span>
-              {{ 'notifications.personalPreferences.matrix.webAlwaysActive' | t }}
+            <span class="prefs-cell" role="cell">
+              <generic-switch
+                [label]="'notifications.channels.webShort' | t"
+                [checked]="isWebCategoryEnabled(category)"
+                (checkedChange)="setWebCategory(category, $event)"
+              />
             </span>
             <span class="prefs-cell" role="cell">
               <generic-switch

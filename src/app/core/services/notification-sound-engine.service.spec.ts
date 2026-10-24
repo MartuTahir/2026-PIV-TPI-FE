@@ -109,6 +109,18 @@ describe('NotificationSoundEngineService', () => {
     expect(() => playFallbackSynthChime()).not.toThrow();
   });
 
+  it('suppresses audio when user sound preference is disabled (HU2/29 CA4 / BR-02)', () => {
+    service.setUserSoundEnabled(false);
+    expect(service.userSoundEnabled()).toBe(false);
+
+    const priv = service as unknown as PrivateSoundEngine;
+    const playSpy = vi.spyOn(priv, 'playCustomAudio');
+
+    const result = service.playSound('CHAT_INDIVIDUAL', 'msg-user-1');
+    expect(result).toBe(false);
+    expect(playSpy).not.toHaveBeenCalled();
+  });
+
   describe('resolveSoundKindFromCategory', () => {
     it('resolves CHALLENGES', () => {
       expect(resolveSoundKindFromCategory('CHALLENGES')).toBe('CHALLENGES');

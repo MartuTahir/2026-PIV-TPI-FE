@@ -28,6 +28,7 @@ import {
   type NotificationCategory,
   type UpdatePersonalPreferencesRequest,
 } from '../../data-access/models/personal-preferences.model';
+import { NotificationPreferencesService } from '../../data-access/services/notification-preferences.service';
 import { PersonalPreferencesService } from '../../data-access/services/personal-preferences.service';
 import { DiscordMarkComponent } from '../discord-mark/discord-mark.component';
 import { DiscordReturnDrawerComponent } from '../discord-return-drawer/discord-return-drawer.component';
@@ -35,6 +36,15 @@ import { NotificationGuideDrawerComponent } from '../notification-guide-drawer/n
 import { TelegramMarkComponent } from '../telegram-mark/telegram-mark.component';
 
 type Channel = 'telegram' | 'discord';
+
+function toBackendCategory(category: string): string {
+  const cat = category.toUpperCase().trim();
+  if (cat === 'CHAT' || cat === 'MESSAGES') return 'MENSAJES';
+  if (cat === 'CHALLENGES') return 'DESAFIOS';
+  if (cat === 'GRADES' || cat === 'COURSES' || cat === 'ALERTS') return 'NOTAS';
+  if (cat === 'MARKET' || cat === 'AUCTIONS') return 'SUBASTAS';
+  return 'SISTEMA';
+}
 
 function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
   return a.size === b.length && b.every(code => a.has(code));
@@ -67,6 +77,7 @@ function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
 })
 export class NotificationChannelsComponent {
   private readonly preferencesService = inject(PersonalPreferencesService);
+  protected readonly webPreferencesService = inject(NotificationPreferencesService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
 
@@ -128,6 +139,9 @@ export class NotificationChannelsComponent {
   );
 
   constructor() {
+    this.webPreferencesService.loadPreferences().subscribe({
+      error: () => undefined,
+    });
     effect(() => {
       const data = this.preferencesResource.value();
       if (!data) return;
@@ -141,6 +155,39 @@ export class NotificationChannelsComponent {
 
   categoryHint(category: NotificationCategory): string {
     return this.i18n.t(`notifications.personalPreferences.matrix.categoryHints.${category}`);
+  }
+
+  isWebCategoryEnabled(category: NotificationCategory): boolean {
+    return this.webPreferencesService.isCategoryEnabled(toBackendCategory(category));
+  }
+
+  setWebCategory(category: NotificationCategory, on: boolean): void {
+    const backendKey = toBackendCategory(category);
+    const prev = this.webPreferencesService.isCategoryEnabled(backendKey);
+    this.webPreferencesService.setCategoryEnabled(backendKey, on);
+    this.webPreferencesService.updatePreferences({ categories: { [backendKey]: on } }).subscribe({
+      next: () => this.toast.success(this.i18n.t('notifications.preferences.savedSuccess')),
+      error: () => {
+        this.webPreferencesService.setCategoryEnabled(backendKey, prev);
+        this.toast.error(this.i18n.t('notifications.preferences.savedError'));
+      },
+    });
+  }
+
+  isSoundEnabled(): boolean {
+    return this.webPreferencesService.soundEnabled();
+  }
+
+  setSoundEnabled(on: boolean): void {
+    const prev = this.isSoundEnabled();
+    this.webPreferencesService.setSoundEnabled(on);
+    this.webPreferencesService.updatePreferences({ sound_enabled: on }).subscribe({
+      next: () => this.toast.success(this.i18n.t('notifications.preferences.soundSavedSuccess')),
+      error: () => {
+        this.webPreferencesService.setSoundEnabled(prev);
+        this.toast.error(this.i18n.t('notifications.preferences.soundSavedError'));
+      },
+    });
   }
 
   isSelected(channel: Channel, category: NotificationCategory): boolean {

@@ -118,9 +118,13 @@ export function playFallbackSynthChime(): void {
 @Injectable({ providedIn: 'root' })
 export class NotificationSoundEngineService {
   private readonly customSoundsEnabledState = signal<boolean>(this.loadFeatureFlagInitial());
+  private readonly userSoundEnabledState = signal<boolean>(true);
 
   /** Readonly signal exposing the feature flag status. */
   readonly customSoundsEnabled = this.customSoundsEnabledState.asReadonly();
+
+  /** Readonly signal exposing whether user notification sounds are enabled. */
+  readonly userSoundEnabled = this.userSoundEnabledState.asReadonly();
 
   /** Cache of decoded audio buffers for zero-latency Web Audio API playback. */
   private readonly bufferCache = new Map<NotificationSoundKind, AudioBuffer>();
@@ -142,6 +146,13 @@ export class NotificationSoundEngineService {
   }
 
   /**
+   * Sets whether user notification sound is enabled globally (HU2/29 CA4).
+   */
+  setUserSoundEnabled(enabled: boolean): void {
+    this.userSoundEnabledState.set(enabled);
+  }
+
+  /**
    * Triggers a notification sound of the given kind.
    *
    * @param kind Category or chat type to play.
@@ -149,6 +160,11 @@ export class NotificationSoundEngineService {
    * @returns true if the sound was played, false if suppressed (cooldown, flag, duplicate, error).
    */
   playSound(kind: NotificationSoundKind, eventId?: string | null): boolean {
+    // 0. User Sound Preference check: if sound is disabled, suppress audio (HU2/29 CA4).
+    if (!this.userSoundEnabledState()) {
+      return false;
+    }
+
     const now = Date.now();
 
     // 1. Idempotency check: duplicate event IDs must not trigger audio.
