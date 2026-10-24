@@ -60,8 +60,6 @@ export interface CourseRoadmapPatch {
   /** Only `true`: the primary roadmap changes by picking another one. */
   readonly isPrimary?: true;
   readonly progressScope?: ProgressScope;
-  /** Whether its sections follow Courses or belong only to this roadmap. */
-  readonly sectionSource?: 'COURSE' | 'OWN';
 }
 
 /**
@@ -93,10 +91,8 @@ const KNOWN_ERRORS: Readonly<Record<string, string>> = {
   ROADMAP_NAME_TAKEN: 'nameTaken',
   'roadmap.name-required': 'nameRequired',
   ROADMAP_NAME_REQUIRED: 'nameRequired',
-  'roadmap.primary-archive': 'primaryArchive',
   'roadmap.primary-own': 'primaryOwn',
   ROADMAP_PRIMARY_OWN: 'primaryOwn',
-  ROADMAP_PRIMARY_ARCHIVE: 'primaryArchive',
   'roadmap.primary-unset': 'primaryUnset',
   ROADMAP_PRIMARY_UNSET: 'primaryUnset',
   'course.archived': 'courseArchived',

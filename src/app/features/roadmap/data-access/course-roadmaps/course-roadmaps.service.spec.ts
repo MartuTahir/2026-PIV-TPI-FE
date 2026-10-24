@@ -35,7 +35,7 @@ describe('CourseRoadmapsService', () => {
   let service: CourseRoadmapsService;
   let http: HttpTestingController;
 
-  it.each(['settings', 'create', 'update', 'clone', 'archive'] as const)(
+  it.each(['settings', 'create', 'update', 'clone'] as const)(
     'does not expose transport or backend text when %s fails',
     operation => {
       const request: () => Observable<unknown> = {
@@ -43,7 +43,6 @@ describe('CourseRoadmapsService', () => {
         create: () => service.create('c-1', 'Roadmap'),
         update: () => service.update('r-1', { name: 'Roadmap' }),
         clone: () => service.clone('r-1', 'c-2', 'Copy'),
-        archive: () => service.archive('r-1'),
       }[operation];
       let failure: RoadmapApiError | undefined;
       request().subscribe({ error: (error: RoadmapApiError) => (failure = error) });
@@ -244,21 +243,9 @@ describe('CourseRoadmapsService', () => {
     expect(failure?.status).toBe(status);
   });
 
-  it('archives a roadmap with POST /roadmaps/{id}/archive (204, no body)', () => {
-    let done = false;
-    service.archive('r-2').subscribe(() => (done = true));
-
-    const request = http.expectOne('/api/roadmap/roadmaps/r-2/archive');
-    expect(request.request.method).toBe('POST');
-    request.flush(null, { status: 204, statusText: 'No Content' });
-
-    expect(done).toBe(true);
-  });
-
   it.each([
     ['roadmap.multiple-not-allowed', 409],
     ['roadmap.name-taken', 409],
-    ['roadmap.primary-archive', 409],
     ['course.archived', 409],
     ['roadmap.conflict', 409],
     ['course.not-owner', 403],
@@ -284,7 +271,6 @@ describe('roadmap management error messages', () => {
     ['roadmap.multiple-not-allowed', 'courseRoadmaps.errors.multipleNotAllowed'],
     ['roadmap.name-taken', 'courseRoadmaps.errors.nameTaken'],
     ['roadmap.name-required', 'courseRoadmaps.errors.nameRequired'],
-    ['roadmap.primary-archive', 'courseRoadmaps.errors.primaryArchive'],
     ['roadmap.primary-unset', 'courseRoadmaps.errors.primaryUnset'],
     ['course.archived', 'courseRoadmaps.errors.courseArchived'],
     ['course.not-owner', 'courseRoadmaps.errors.notOwner'],

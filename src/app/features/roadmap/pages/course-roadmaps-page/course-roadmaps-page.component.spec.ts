@@ -160,7 +160,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     await settle();
   }
 
-  it('lists the roadmaps with the primary badge, the XP mode and only the actions that apply', async () => {
+  it('lists the roadmaps with the primary badge, the XP mode and available actions', async () => {
     await open([PRIMARY, PRACTICE]);
     const text = page().textContent ?? '';
 
@@ -170,10 +170,8 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(text).toContain('Suma al curso');
     expect(text).toContain('XP propio');
     expect(control('Hacer principal Práctico')).toBeDefined();
-    expect(control('Archivar Práctico')).toBeDefined();
-    // The primary roadmap is neither made primary nor archived.
+    // Only the primary roadmap has the primary badge or hides the make-primary action.
     expect(control('Hacer principal Roadmap principal')).toBeUndefined();
-    expect(control('Archivar Roadmap principal')).toBeUndefined();
     expect(control('Editar Roadmap principal')).toBeDefined();
   });
 
@@ -350,22 +348,6 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     ]);
 
     expect(control('Hacer principal Roadmap principal')).toBeDefined();
-  });
-
-  it('confirms section source changes for non-primary roadmaps before PATCHing', async () => {
-    await open([PRIMARY, { ...PRACTICE, sectionSource: 'COURSE' }]);
-
-    expect(control('Cambiar el origen de las unidades de Roadmap principal')).toBeUndefined();
-    click('Cambiar el origen de las unidades de Práctico');
-    expect(page().textContent).toContain('¿Cambiar el origen de las unidades?');
-    click('Cambiar');
-
-    const request = http.expectOne('/api/roadmap/roadmaps/r-2');
-    expect(request.request.method).toBe('PATCH');
-    expect(request.request.body).toEqual({ sectionSource: 'OWN' });
-    request.flush(envelope({ ...PRACTICE, sectionSource: 'OWN' }));
-    await expectReload([PRIMARY, { ...PRACTICE, sectionSource: 'OWN' }]);
-    expect(page().textContent).toContain('Independiente');
   });
 
   it('renames and changes the XP mode in one PATCH, sending only what changed', async () => {
@@ -669,75 +651,6 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     });
   });
 
-  it('archives after a confirmation that keeps the progress and has no undo', async () => {
-    await open([PRIMARY, PRACTICE]);
-
-    click('Archivar Práctico');
-    const modalText = page().querySelector('generic-modal')?.textContent ?? '';
-    expect(modalText).toContain('se conservan');
-    expect(modalText).toContain('No se puede deshacer.');
-    click('Archivar');
-    const request = http.expectOne('/api/roadmap/roadmaps/r-2/archive');
-    expect(request.request.method).toBe('POST');
-    request.flush(null, { status: 204, statusText: 'No Content' });
-    await expectReload([PRIMARY]);
-
-    expect(page().textContent).not.toContain('Práctico');
-  });
-
-  it('keeps a failed archive open and checks the list before allowing another attempt', async () => {
-    await open([PRIMARY, PRACTICE]);
-    click('Archivar Práctico');
-    click('Archivar');
-    http
-      .expectOne('/api/roadmap/roadmaps/r-2/archive')
-      .flush({ detail: 'PRIVATE DATABASE DETAIL' }, { status: 503, statusText: 'Unavailable' });
-    harness.detectChanges();
-    expect(component().archiveOpen()).toBe(true);
-    expect(component().canArchive()).toBe(false);
-    component().confirmArchive();
-    http.expectNone('/api/roadmap/roadmaps/r-2/archive');
-    await expectReload([PRIMARY, PRACTICE]);
-    expect(component().canArchive()).toBe(true);
-    expect(page().querySelector('generic-modal')?.textContent).toContain('archivado del roadmap');
-    expect(page().textContent).not.toContain('PRIVATE DATABASE DETAIL');
-    expect(toast.error).not.toHaveBeenCalled();
-    click('Archivar');
-    http
-      .expectOne('/api/roadmap/roadmaps/r-2/archive')
-      .flush(null, { status: 204, statusText: 'No Content' });
-    await expectReload([PRIMARY]);
-    expect(component().archiveOpen()).toBe(false);
-  });
-
-  it('never repeats an archive when reconciliation shows it already disappeared', async () => {
-    await open([PRIMARY, PRACTICE]);
-    click('Archivar Práctico');
-    click('Archivar');
-    http.expectOne('/api/roadmap/roadmaps/r-2/archive').error(new ProgressEvent('error'));
-    await expectReload([PRIMARY]);
-    expect(component().canArchive()).toBe(false);
-    component().confirmArchive();
-    http.expectNone('/api/roadmap/roadmaps/r-2/archive');
-  });
-
-  it('keeps archive retry disabled if reconciliation fails, and offers a read-only refresh', async () => {
-    await open([PRIMARY, PRACTICE]);
-    click('Archivar Práctico');
-    click('Archivar');
-    http
-      .expectOne('/api/roadmap/roadmaps/r-2/archive')
-      .flush({}, { status: 500, statusText: 'Error' });
-    harness.detectChanges();
-    http.expectOne(LIST_URL).flush({}, { status: 503, statusText: 'Unavailable' });
-    await settle();
-    expect(component().canArchive()).toBe(false);
-    click('Actualizar lista');
-    http.expectOne(LIST_URL).flush(envelope([PRIMARY, PRACTICE]));
-    await settle();
-    expect(component().canArchive()).toBe(true);
-  });
-
   it('includes the failed primary operation and safe HTTP reason in an unknown error', async () => {
     await open([PRIMARY, PRACTICE]);
     click('Hacer principal Práctico');
@@ -767,17 +680,6 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       .flush({ code: 'ROADMAP_COURSE_ARCHIVED' }, { status: 409, statusText: 'Conflict' });
     await expectReload([PRIMARY, PRACTICE]);
     expect(component().readOnly()).toBe(true);
-  });
-
-  it('cancels the archive without calling the backend', async () => {
-    await open([PRIMARY, PRACTICE]);
-
-    click('Archivar Práctico');
-    await settle();
-    expect(document.activeElement).toBe(control('Cancelar'));
-    click('Cancelar');
-
-    expect(component().archiveOpen()).toBe(false);
   });
 
   it('becomes read-only when a change answers course.archived', async () => {

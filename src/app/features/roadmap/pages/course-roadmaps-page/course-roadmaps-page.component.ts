@@ -22,11 +22,9 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
-  GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericInput,
-  GenericModal,
   GenericRadioGroup,
   type GenericRadioOption,
   GenericSelect,
@@ -84,13 +82,12 @@ const GROUP_ERRORS = new Set([
 
 /**
  * Roadmaps of a course for the teacher (`teacher/course/:id/roadmaps`, HU-57, T-57.3): allow
- * several roadmaps, create, rename, pick the primary one, choose the XP mode and archive, all
+ * several roadmaps, create, rename, pick the primary one and choose the XP mode, all
  * without leaving the screen. One list read (`httpResource`) reloaded after each change, never a
  * call per row.
  *
  * Default view: `list` (short, dense management data); the teacher can switch to cards and the
- * choice is remembered. Create is an inline panel and edit a drawer (overlays-and-disclosure);
- * only the archive confirmation, which cannot be undone, is a modal.
+ * choice is remembered. Create is an inline panel and edit is a drawer (overlays-and-disclosure).
  */
 @Component({
   selector: 'app-course-roadmaps-page',
@@ -103,11 +100,9 @@ const GROUP_ERRORS = new Set([
     GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
-    GenericConfirmModal,
     GenericDrawer,
     GenericEmptyState,
     GenericInput,
-    GenericModal,
     GenericRadioGroup,
     GenericSelect,
     GenericSpinner,
@@ -214,25 +209,6 @@ export class CourseRoadmapsPageComponent {
   readonly editAudience = signal<string | undefined>(AUDIENCE_ALL);
   readonly editGroupIds = signal<readonly string[]>([]);
   readonly editGroupsError = signal('');
-
-  readonly archiveOpen = signal(false);
-  readonly archiveError = signal('');
-  readonly sectionSourceConfirmOpen = signal(false);
-  readonly sectionSourceRoadmap = signal<CourseRoadmap | null>(null);
-  readonly sectionSourceTarget = signal<'COURSE' | 'OWN'>('OWN');
-  /** Reconcile a failed write before another attempt; never retry an absent or primary row. */
-  readonly canArchive = computed(() => {
-    const selected = this.archiving();
-    const current = this.roadmaps().find(row => row.roadmapId === selected?.roadmapId);
-    return (
-      !this.saving() &&
-      !this.readOnly() &&
-      this.list.status() === 'resolved' &&
-      !!current &&
-      !current.isPrimary
-    );
-  });
-  readonly archiving = signal<CourseRoadmap | null>(null);
 
   readonly cloneOpen = signal(false);
   readonly cloning = signal<CourseRoadmap | null>(null);
@@ -452,39 +428,6 @@ export class CourseRoadmapsPageComponent {
     this.fail(error, 'update', this.editError);
   }
 
-  /** Ask before changing whether a non-primary roadmap follows the course sections. */
-  askSectionSourceChange(roadmap: CourseRoadmap): void {
-    if (this.saving() || this.readOnly() || roadmap.isPrimary) return;
-    this.sectionSourceRoadmap.set(roadmap);
-    this.sectionSourceTarget.set(roadmap.sectionSource === 'OWN' ? 'COURSE' : 'OWN');
-    this.sectionSourceConfirmOpen.set(true);
-  }
-
-  confirmSectionSourceChange(): void {
-    const roadmap = this.sectionSourceRoadmap();
-    if (this.saving() || this.readOnly() || !roadmap || roadmap.isPrimary) return;
-    const sectionSource = this.sectionSourceTarget();
-    this.saving.set(true);
-    this.service.update(roadmap.roadmapId, { sectionSource }).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.toast.success(
-          this.i18n.t(
-            sectionSource === 'OWN'
-              ? 'courseRoadmaps.feedback.sectionSourceOwn'
-              : 'courseRoadmaps.feedback.sectionSourceCourse',
-            { name: roadmap.name },
-          ),
-        );
-        this.list.reload();
-      },
-      error: (error: unknown) => {
-        this.saving.set(false);
-        this.fail(error, 'update');
-      },
-    });
-  }
-
   // ── Primary ────────────────────────────────────────────────────────────────
 
   makePrimary(roadmap: CourseRoadmap): void {
@@ -501,42 +444,6 @@ export class CourseRoadmapsPageComponent {
       error: (error: unknown) => {
         this.saving.set(false);
         this.fail(error, 'primary');
-      },
-    });
-  }
-
-  // ── Archive ────────────────────────────────────────────────────────────────
-
-  askArchive(roadmap: CourseRoadmap): void {
-    if (this.saving() || this.readOnly() || roadmap.isPrimary) return;
-    this.archiveError.set('');
-    this.archiving.set(roadmap);
-    this.archiveOpen.set(true);
-  }
-
-  cancelArchive(): void {
-    if (this.saving()) return;
-    this.archiveOpen.set(false);
-  }
-
-  confirmArchive(): void {
-    const roadmap = this.archiving();
-    if (!this.canArchive() || !roadmap) return;
-    this.archiveError.set('');
-    this.saving.set(true);
-    this.service.archive(roadmap.roadmapId).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.archiveOpen.set(false);
-        this.toast.success(this.i18n.t('courseRoadmaps.feedback.archived', { name: roadmap.name }));
-        this.list.reload();
-        this.focusHeading();
-      },
-      error: (error: unknown) => {
-        this.saving.set(false);
-        this.archiveError.set(this.failureMessage(error, 'archive'));
-        // The response may have been lost after a successful write. Read before retrying.
-        this.list.reload();
       },
     });
   }

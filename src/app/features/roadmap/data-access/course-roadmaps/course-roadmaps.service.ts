@@ -139,16 +139,4 @@ export class CourseRoadmapsService {
         catchError((error: unknown) => throwError(() => toRoadmapApiError('cloneRoadmap', error))),
       );
   }
-
-  /** Archives it: it stops being visible and the progress of the students is kept. No undo. */
-  archive(roadmapId: string): Observable<void> {
-    return this.http
-      .post<unknown>(`${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/archive`, {})
-      .pipe(
-        map(() => undefined),
-        catchError((error: unknown) =>
-          throwError(() => toRoadmapApiError('archiveRoadmap', error)),
-        ),
-      );
-  }
 }

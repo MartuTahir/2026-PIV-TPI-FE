@@ -177,7 +177,6 @@
       "ROADMAP_MULTIPLE_NOT_ALLOWED": "Este curso no admite varios roadmaps. Activá «Permitir varios roadmaps» y probá de nuevo.",
       "ROADMAP_NAME_TAKEN": "Ya hay un roadmap con ese nombre en el curso. Elegí otro.",
       "ROADMAP_NAME_REQUIRED": "Escribí un nombre para el roadmap.",
-      "ROADMAP_PRIMARY_ARCHIVE": "El roadmap principal no se puede archivar. Primero elegí otro como principal.",
       "ROADMAP_PRIMARY_UNSET": "El principal se cambia eligiendo otro roadmap como principal.",
       "ROADMAP_NOT_FOUND_BY_ID": "Ese roadmap ya no existe o fue archivado. Actualizá la lista.",
       "ROADMAP_CONFLICT": "Otro cambio en los roadmaps del curso se hizo al mismo tiempo. Revisá la lista y probá de nuevo.",
@@ -17769,7 +17768,6 @@
         "create": "No pudimos confirmar la creación del roadmap",
         "update": "No pudimos confirmar los cambios del roadmap",
         "primary": "No pudimos confirmar el cambio de roadmap principal",
-        "archive": "No pudimos confirmar el archivado del roadmap",
         "clone": "No pudimos confirmar la copia del roadmap en el curso destino",
         "courses": "No pudimos cargar los cursos destino"
       },
@@ -17782,11 +17780,10 @@
       "limited": "Se hicieron demasiadas solicitudes. Esperá unos minutos y actualizá la lista antes de volver a intentarlo.",
       "server": "El servicio no está disponible por ahora. Actualizá la lista para comprobar si el cambio se aplicó antes de volver a intentarlo. Si continúa, contactá al administrador.",
       "unknown": "Actualizá la lista para comprobar el estado antes de volver a intentarlo. Si continúa, contactá al administrador.",
-      "archiveCheck": "Revisá la lista actualizada. Solo podés volver a archivar si el roadmap sigue disponible y no es el principal.",
       "refresh": "Actualizar lista"
     },
     "title": "Roadmaps del curso",
-    "lead": "El principal es el que ven los alumnos por defecto. Podés sumar otros roadmaps, elegir cómo cuentan su XP y archivar los que ya no uses.",
+    "lead": "El principal es el que ven los alumnos por defecto. Podés sumar otros roadmaps y elegir cómo cuentan su XP.",
     "retry": "Reintentar",
     "cancel": "Cancelar",
     "close": "Cerrar",
@@ -17816,9 +17813,7 @@
       "edit": "Editar",
       "editOf": "Editar {{ name }}",
       "makePrimary": "Hacer principal",
-      "makePrimaryOf": "Hacer principal {{ name }}",
-      "archive": "Archivar",
-      "archiveOf": "Archivar {{ name }}"
+      "makePrimaryOf": "Hacer principal {{ name }}"
     },
     "view": {
       "group": "Vista de los roadmaps",
@@ -17849,13 +17844,6 @@
     "edit": {
       "title": "Editar roadmap"
     },
-    "archive": {
-      "title": "¿Archivar «{{ name }}»?",
-      "body": "Deja de verse en el curso y en este listado, junto con sus unidades y nodos. El progreso y el XP de los alumnos se conservan.",
-      "noUndo": "No se puede deshacer.",
-      "confirm": "Archivar",
-      "saving": "Archivando…"
-    },
     "columns": {
       "name": "Nombre",
       "primary": "Principal",
@@ -17871,28 +17859,13 @@
       "COURSE": "El XP que se gana en este roadmap suma al total del curso.",
       "ROADMAP": "El XP se acumula aparte, solo para este roadmap."
     },
-    "sectionSource": {
-      "label": "Origen de las unidades",
-      "course": "Sigue el contenido del curso",
-      "own": "Independiente",
-      "makeIndependent": "Hacer independiente",
-      "followCourse": "Seguir el contenido del curso",
-      "changeOf": "Cambiar el origen de las unidades de {{ name }}",
-      "confirmTitle": "¿Cambiar el origen de las unidades?",
-      "confirmOwn": "«{{ name }}» va a tener unidades independientes del contenido del curso.",
-      "confirmCourse": "«{{ name }}» va a seguir las unidades del contenido del curso.",
-      "confirm": "Cambiar"
-    },
     "feedback": {
       "cloned": "Se clonó el roadmap como «{{ name }}».",
       "multipleOn": "Ahora el curso admite varios roadmaps.",
       "multipleOff": "El curso ya no admite crear más roadmaps. Los que existen siguen igual.",
       "created": "Se creó «{{ name }}».",
       "saved": "Se guardó «{{ name }}».",
-      "sectionSourceOwn": "«{{ name }}» ahora es independiente del contenido del curso.",
-      "sectionSourceCourse": "«{{ name }}» ahora sigue el contenido del curso.",
-      "primary": "«{{ name }}» es ahora el roadmap principal.",
-      "archived": "Se archivó «{{ name }}». El progreso de los alumnos se conserva."
+      "primary": "«{{ name }}» es ahora el roadmap principal."
     },
     "clone": {
       "title": "Clonar «{{ name }}»",
@@ -17926,7 +17899,6 @@
       "nameTaken": "Ya hay un roadmap con ese nombre en el curso. Elegí otro.",
       "nameRequired": "Escribí un nombre para el roadmap.",
       "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
-      "primaryArchive": "El roadmap principal no se puede archivar. Primero elegí otro como principal.",
       "primaryOwn": "El roadmap principal debe seguir el contenido del curso. Elegí otro roadmap para hacerlo independiente.",
       "primaryUnset": "El principal se cambia eligiendo otro roadmap como principal.",
       "courseArchived": "El curso está archivado: sus roadmaps son de solo lectura.",

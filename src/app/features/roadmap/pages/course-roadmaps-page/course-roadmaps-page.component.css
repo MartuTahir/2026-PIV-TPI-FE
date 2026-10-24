@@ -174,15 +174,6 @@
   color: var(--tpi-danger);
 }
 
-.archive-body {
-  margin: 0 0 var(--space-3);
-  color: var(--tpi-text);
-}
-
-.archive-warning {
-  font-weight: 600;
-}
-
 .list-loading {
   display: flex;
   justify-content: center;
