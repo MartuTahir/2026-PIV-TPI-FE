@@ -124,6 +124,8 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericDataList,
+  GenericDisclosure,
+  GenericDropdown,
   GenericEmptyState,
   GenericInput,
   GenericIcon,
@@ -135,6 +137,7 @@ import {
   GenericTitle,
   type GenericDataItem,
   type GenericIconName,
+  type GenericMenuItem,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
@@ -365,6 +368,8 @@ function linesFor(s: string, untitled: string): string[] {
     GenericCallout,
     GenericConfirmModal,
     GenericDataList,
+    GenericDisclosure,
+    GenericDropdown,
     GenericEmptyState,
     GenericInput,
     GenericIcon,
@@ -1354,6 +1359,44 @@ export class CourseMapPageComponent {
     this.sections().map(section => ({ value: section.id, label: section.name })),
   );
   readonly selectedUnitId = computed(() => this.selected()?.sectionId ?? '');
+
+  /** Folded sections of the selected node's panel: closed until the teacher asks for them (M-11). */
+  readonly requirementsSectionOpen = signal(false);
+  readonly locationSectionOpen = signal(false);
+
+  /**
+   * The less frequent actions of the selected node, behind one menu so the panel keeps a single
+   * primary action. The destructive one goes last (M-11).
+   */
+  readonly nodeMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const items: GenericMenuItem[] = [];
+    if (this.hasMaterial()) {
+      items.push({ id: 'material', label: this.i18n.t('courseMap.viewMaterial') });
+    }
+    items.push({ id: 'connect', label: `${this.i18n.t('courseMap.connect')} (C)` });
+    items.push({ id: 'delete', label: this.i18n.t('courseMap.delete'), danger: true });
+    return items;
+  });
+
+  onNodeMenuSelect(item: GenericMenuItem): void {
+    switch (item.id) {
+      case 'material':
+        this.openMaterial();
+        break;
+      case 'connect':
+        this.startConnectMode();
+        break;
+      case 'delete':
+        this.requestRemoveSelected();
+        break;
+    }
+  }
+
+  /** Name of the unit the selected node lives in, shown while the location section is folded. */
+  readonly selectedUnitName = computed(
+    () => this.unitOptions().find(option => option.value === this.selectedUnitId())?.label ?? '',
+  );
 
   /** Moves the selected node to the unit picked in the panel: the keyboard path of the drag. */
   onMoveUnitChange(sectionId: string): void {
