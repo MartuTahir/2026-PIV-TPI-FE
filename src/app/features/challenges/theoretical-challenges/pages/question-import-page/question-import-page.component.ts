@@ -119,17 +119,24 @@ export class QuestionImportPageComponent {
   /** Why the backend rejected the whole file. */
   readonly failure = signal<ImportFailure | undefined>(undefined);
 
+  /*
+   * Every computed that translates reads `i18n.lang()` first: `t()` reads the active dictionary once and is not
+   * reactive, so without it the result would stay in the previous language after switching (as compose-quiz-page).
+   */
+
   /** The title of the summary: everything in, or some rows to fix. */
-  readonly summaryTitle = computed(() =>
-    this.i18n.t(
+  readonly summaryTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
       (this.result()?.rejectedCount ?? 0) > 0
         ? 'theoryBankUi.import.result.partialTitle'
         : 'theoryBankUi.import.result.doneTitle',
-    ),
-  );
+    );
+  });
 
   /** One sentence with the four counters, the one the live region announces. */
   readonly summaryText = computed(() => {
+    this.i18n.lang();
     const result = this.result();
     return result
       ? this.i18n.t('theoryBankUi.import.result.summary', {
@@ -142,39 +149,48 @@ export class QuestionImportPageComponent {
   });
 
   /** Columns of the table of rows whose question was already in the bank. */
-  readonly duplicateColumns = computed<GenericTableColumn[]>(() => [
-    { key: 'row', header: this.i18n.t('theoryBankUi.import.result.row') },
-    { key: 'item', header: this.i18n.t('theoryBankUi.import.result.question') },
-  ]);
+  readonly duplicateColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      { key: 'row', header: this.i18n.t('theoryBankUi.import.result.row') },
+      { key: 'item', header: this.i18n.t('theoryBankUi.import.result.question') },
+    ];
+  });
 
   /** Rows of the table of questions that were already in the bank. */
-  readonly duplicateRows = computed<GenericTableRow[]>(() =>
-    (this.result()?.duplicates ?? []).map(row => ({
+  readonly duplicateRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return (this.result()?.duplicates ?? []).map(row => ({
       key: `${row.rowNumber}-${row.itemId}`,
       row: row.rowNumber,
       item: this.i18n.t('theoryBankUi.import.result.questionNumber', { id: row.itemId }),
       itemId: row.itemId,
-    })),
-  );
+    }));
+  });
 
   /** The action that opens an existing question in the editor. */
-  readonly duplicateActions = computed<GenericTableAction[]>(() => [
-    { id: OPEN_EXISTING_ACTION, label: this.i18n.t('theoryBankUi.import.result.open') },
-  ]);
+  readonly duplicateActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [{ id: OPEN_EXISTING_ACTION, label: this.i18n.t('theoryBankUi.import.result.open') }];
+  });
 
   /** Columns of the table of rows that were not imported. */
-  readonly errorColumns = computed<GenericTableColumn[]>(() => [
-    { key: 'row', header: this.i18n.t('theoryBankUi.import.result.row') },
-    { key: 'column', header: this.i18n.t('theoryBankUi.import.result.column') },
-    { key: 'reason', header: this.i18n.t('theoryBankUi.import.result.reason') },
-  ]);
+  readonly errorColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      { key: 'row', header: this.i18n.t('theoryBankUi.import.result.row') },
+      { key: 'column', header: this.i18n.t('theoryBankUi.import.result.column') },
+      { key: 'reason', header: this.i18n.t('theoryBankUi.import.result.reason') },
+    ];
+  });
 
   /**
    * One row per problem. The column is the one of the professor's spreadsheet
    * (`correct_option`), and the reason reuses the texts of the question editor.
    */
-  readonly errorRows = computed<GenericTableRow[]>(() =>
-    (this.result()?.errors ?? []).map((error, index) => ({
+  readonly errorRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return (this.result()?.errors ?? []).map((error, index) => ({
       key: `${error.rowNumber}-${index}`,
       row: error.rowNumber,
       column:
@@ -182,8 +198,8 @@ export class QuestionImportPageComponent {
           ? this.i18n.t('theoryBankUi.import.result.wholeRow')
           : error.field,
       reason: this.i18n.t(rowReasonKey(error.rule, key => this.i18n.has(key))),
-    })),
-  );
+    }));
+  });
 
   /**
    * Keeps the picked file if it can be sent, or says why not.

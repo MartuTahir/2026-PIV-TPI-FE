@@ -1,4 +1,5 @@
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../core/i18n';
+import { provideSpanishI18n, provideSwitchableI18n } from '../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -246,6 +247,24 @@ describe('QuestionImportPageComponent (HU108)', () => {
 
     page.backToBank();
     expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank']);
+  });
+
+  it('switches the summary and the tables to the new language with a result on screen', async () => {
+    const switchable = provideSwitchableI18n() as { useValue: I18nPort };
+    TestBed.overrideProvider(I18nPort, { useValue: switchable.useValue });
+    importFile.mockReturnValue(of(result()));
+    const page = render();
+    page.onFilesSelected([csv()]);
+    page.submit();
+    expect(page.summaryTitle()).toBe('Importación terminada, con filas para revisar');
+
+    await TestBed.inject(I18nPort).setLang('en');
+
+    expect(page.summaryTitle()).toBe('Import finished, with rows to review');
+    expect(page.summaryText()).toBe(
+      '2 of 4 questions were imported. 1 were already in your bank and 1 were not imported.',
+    );
+    expect(page.errorColumns().map(column => column.header)).toEqual(['Row', 'Column', 'Reason']);
   });
 
   it('clears the result to import another file', () => {
