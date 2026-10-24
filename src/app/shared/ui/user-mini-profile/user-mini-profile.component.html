@@ -7,15 +7,7 @@
   [width]="320"
   (opened)="load()"
 >
-  <!-- The focusable, keyboard-operable element is the popover's own trigger button; this span only projects the content. -->
-  <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
-  <span
-    popoverTrigger
-    class="trigger"
-    (mouseenter)="onTriggerEnter()"
-    (mouseleave)="onHoverLeave()"
-    (click)="onTriggerClick($event)"
-  >
+  <span popoverTrigger class="trigger">
     <ng-content />
   </span>
 

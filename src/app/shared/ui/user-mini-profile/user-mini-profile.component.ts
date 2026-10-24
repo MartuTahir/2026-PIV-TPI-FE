@@ -1,8 +1,10 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   booleanAttribute,
   computed,
   effect,
@@ -39,11 +41,17 @@ function isNotFound(error: unknown): boolean {
 
 /** Pause before a hovered name opens its card, so sweeping the pointer across a table opens nothing. */
 const HOVER_OPEN_DELAY_MS = 200;
-/** Grace period to cross from the name to the card without it closing. */
-const HOVER_CLOSE_DELAY_MS = 150;
+/** Grace period to cross from the name to the card (it sits offset from the name) without it closing. */
+const HOVER_CLOSE_DELAY_MS = 300;
 
 /** How often the other person's local time is refreshed while the card is open. */
 const CLOCK_INTERVAL_MS = 60_000;
+
+/** Whether the click came from a mouse: keyboard and screen reader clicks have no detail, touch and pen say so. */
+function isMouseClick(event: MouseEvent): boolean {
+  const pointerType = (event as PointerEvent).pointerType;
+  return event.detail > 0 && pointerType !== 'touch' && pointerType !== 'pen';
+}
 
 /** What the open card shows. */
 type CardState = 'idle' | 'loading' | 'ready' | 'missing' | 'error';
@@ -72,14 +80,24 @@ type CardState = 'idle' | 'loading' | 'ready' | 'missing' | 'error';
   ],
   templateUrl: './user-mini-profile.component.html',
   styleUrl: './user-mini-profile.component.css',
+  // On the host so the projected trigger stays a plain slot: the popover's own button is the only
+  // focusable element, and these listeners add the pointer behavior without touching its semantics.
+  host: {
+    '(mouseenter)': 'onTriggerEnter()',
+    '(mouseleave)': 'onHoverLeave()',
+    '(auxclick)': 'onAuxClick($event)',
+  },
 })
 export class UserMiniProfileComponent {
   private readonly miniProfiles = inject(MiniProfileService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private hoverTimer: ReturnType<typeof setTimeout> | null = null;
   private request: Subscription | null = null;
+  /** Whether the open card was opened by the pointer resting on the name, so only then does leaving close it. */
+  private openedByHover = false;
 
   /** Account whose card opens. */
   readonly userId = input.required<string>();
@@ -138,9 +156,26 @@ export class UserMiniProfileComponent {
   );
 
   constructor() {
+    // Listens while the click is still going down, so a mouse click that goes to the profile is
+    // stopped before it reaches the popover's button and the card never opens for it.
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const onClick = (event: MouseEvent): void => this.onClick(event);
+    host.addEventListener('click', onClick, { capture: true });
+
     this.destroyRef.onDestroy(() => {
+      host.removeEventListener('click', onClick, { capture: true });
       this.request?.unsubscribe();
       this.clearHoverTimer();
+    });
+
+    // Whatever closes the card (Escape, a click outside, the trigger) also drops the hover state, so a
+    // pending open can never bring back a card the person just dismissed.
+    effect(() => {
+      if (this.open()) return;
+      untracked(() => {
+        this.clearHoverTimer();
+        this.openedByHover = false;
+      });
     });
 
     // Ticks only while the card is open and stops when it closes or the component is destroyed.
@@ -188,10 +223,14 @@ export class UserMiniProfileComponent {
     this.scheduleHover(true, HOVER_OPEN_DELAY_MS);
   }
 
-  /** The pointer left the name or the card: closes it unless it comes back right away. */
+  /**
+   * The pointer left the name or the card. It closes a card the pointer opened, unless it comes back
+   * right away; a card opened with the keyboard or a click stays until that same way closes it.
+   */
   protected onHoverLeave(): void {
     if (!this.hoverEnabled()) return;
-    this.scheduleHover(false, HOVER_CLOSE_DELAY_MS);
+    if (this.open() && this.openedByHover) this.scheduleHover(false, HOVER_CLOSE_DELAY_MS);
+    else this.clearHoverTimer();
   }
 
   /** The pointer is on the card: keeps it open. */
@@ -200,28 +239,48 @@ export class UserMiniProfileComponent {
   }
 
   /**
-   * A click on the name goes to the profile instead of toggling the card. It stops here so the
-   * popover trigger around it never sees it; the keyboard still toggles the card from the trigger.
+   * A mouse click on the name goes to the profile (what "Ver perfil" does); with Ctrl, Cmd or Shift
+   * it opens the profile in a new tab instead. Keyboard and screen reader activations, and taps,
+   * are left to the popover so they open the card, which has the "Ver perfil" link.
    */
-  protected onTriggerClick(event: Event): void {
-    if (!this.hoverEnabled()) return;
+  protected onClick(event: MouseEvent): void {
+    if (!this.hoverEnabled() || !isMouseClick(event)) return;
     event.stopPropagation();
     this.clearHoverTimer();
     this.open.set(false);
-    void this.router.navigate([
-      '/profile/public',
-      this.profile()?.publicRef ?? this.publicRef() ?? this.userId(),
-    ]);
+    if (event.ctrlKey || event.metaKey || event.shiftKey) this.openProfileInNewTab();
+    else void this.router.navigate(this.profileCommands());
+  }
+
+  /** Middle click on the name opens the profile in a new tab, like it does on a link. */
+  protected onAuxClick(event: MouseEvent): void {
+    if (!this.hoverEnabled() || event.button !== 1) return;
+    event.preventDefault();
+    this.openProfileInNewTab();
   }
 
   private hoverEnabled(): boolean {
     return this.openOnHover() && globalThis.matchMedia?.('(hover: hover)').matches !== false;
   }
 
+  private profileCommands(): string[] {
+    return ['/profile/public', this.profile()?.publicRef ?? this.publicRef() ?? this.userId()];
+  }
+
+  private openProfileInNewTab(): void {
+    const url = this.router.serializeUrl(this.router.createUrlTree(this.profileCommands()));
+    globalThis.open(this.location.prepareExternalUrl(url), '_blank', 'noopener');
+  }
+
   private scheduleHover(open: boolean, delay: number): void {
     this.clearHoverTimer();
     this.hoverTimer = setTimeout(() => {
       this.hoverTimer = null;
+      if (open) {
+        // Already open (keyboard, click): leave it as it is, the pointer does not own it.
+        if (this.open()) return;
+        this.openedByHover = true;
+      }
       this.open.set(open);
     }, delay);
   }
