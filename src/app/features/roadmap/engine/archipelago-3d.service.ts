@@ -254,6 +254,8 @@ export class Archipelago3dService {
   // Cached textures and shapes
   private static parchmentTex: THREE.CanvasTexture | null = null;
   private static cachedFogTex: THREE.Texture | null = null;
+  private static cachedColormapTex: THREE.Texture | null = null;
+  private static cachedShipScene: THREE.Group | null = null;
 
   // Wide ocean circuits for dolphins patrolling the 4 corners of the map
   private static dolphinCurve1 = new THREE.CatmullRomCurve3(
@@ -569,7 +571,14 @@ export class Archipelago3dService {
             : [];
         for (const m of mats) {
           const withMap = m as THREE.Material & { map?: THREE.Texture | null };
-          withMap.map?.dispose();
+          if (
+            withMap.map &&
+            withMap.map !== Archipelago3dService.parchmentTex &&
+            withMap.map !== Archipelago3dService.cachedFogTex &&
+            withMap.map !== Archipelago3dService.cachedColormapTex
+          ) {
+            withMap.map.dispose();
+          }
           m.dispose();
         }
       }
@@ -3084,29 +3093,42 @@ export class Archipelago3dService {
 
   private async loadShipModel(): Promise<void> {
     try {
-      // Load the pirate fleet's specific colormap texture (Kenney pirate kit)
-      const textureLoader = new THREE.TextureLoader();
-      const colormapTex = await new Promise<THREE.Texture | null>(resolve => {
-        textureLoader.load(
-          '/assets/roadmap/world-3d/Assets/Vehicles/Textures/colormap.png',
-          tex => {
-            tex.colorSpace = THREE.SRGBColorSpace;
-            tex.flipY = false;
-            resolve(tex);
-          },
-          undefined,
-          () => resolve(null),
+      // Load or reuse the pirate fleet's specific colormap texture
+      let colormapTex = Archipelago3dService.cachedColormapTex;
+      if (!colormapTex) {
+        const textureLoader = new THREE.TextureLoader();
+        colormapTex = await new Promise<THREE.Texture | null>(resolve => {
+          textureLoader.load(
+            '/assets/roadmap/world-3d/Assets/Vehicles/Textures/colormap.png',
+            tex => {
+              tex.colorSpace = THREE.SRGBColorSpace;
+              tex.flipY = false;
+              resolve(tex);
+            },
+            undefined,
+            () => resolve(null),
+          );
+        });
+        if (colormapTex) {
+          Archipelago3dService.cachedColormapTex = colormapTex;
+        }
+      }
+
+      // Load or reuse the parsed 3D ship scene
+      let rawScene = Archipelago3dService.cachedShipScene;
+      if (!rawScene) {
+        const gltf = await this.loadGltfSafe(
+          '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
+          '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
         );
-      });
+        if (gltf.scene) {
+          Archipelago3dService.cachedShipScene = gltf.scene;
+          rawScene = gltf.scene;
+        }
+      }
+      if (!this.running || !this.scene || !rawScene) return;
 
-      const gltf = await this.loadGltfSafe(
-        '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
-        '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
-      );
-      if (!this.running || !this.scene) return;
-
-      const shipScene = gltf.scene;
-      if (!shipScene) return;
+      const shipScene = rawScene.clone(true);
 
       // Scale and position to align the waterline with the ocean
       shipScene.scale.setScalar(0.28);
