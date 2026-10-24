@@ -6464,14 +6464,11 @@
         "label": "Quiz questions",
         "title": "Questions",
         "progress": "{{ answered }} of {{ total }} answered",
-        "legendCurrent": "Current",
-        "legendAnswered": "Answered",
-        "legendPending": "Not answered",
         "current": "Question {{ position }}, the one on screen",
         "answered": "Question {{ position }}, answered",
         "pending": "Question {{ position }}, not answered",
         "fixed": "Question {{ position }}, answer fixed",
-        "sequentialHint": "You move in order with “Continue”."
+        "sequentialHint": "You move in order with “Next”."
       },
       "errors": {
         "forwardOnly": "This quiz is forward only: an answer that is already fixed cannot be changed or cleared.",
@@ -6485,7 +6482,6 @@
       "header": {
         "title": "Theoretical challenge",
         "subtitle": "Answer the questions.",
-        "forwardOnly": "This quiz is forward only: each answer is fixed once you move on to the next one.",
         "backToRoadmap": "Back to roadmap"
       },
       "modeChoice": {
@@ -6500,12 +6496,12 @@
         "classic": "Classic",
         "arcade": "Arcade",
         "help": "What changes between Classic and Arcade?",
-        "helpText": "Classic shows the questions on screen, one at a time or in lines. Arcade turns them into a game walkway. Your answers, what is saved and the grade are the same in both: you can switch whenever you want."
+        "helpText": "Classic shows the questions on screen, one at a time. Arcade turns them into a game walkway. Your answers, what is saved and the grade are the same in both: you can switch whenever you want."
       },
       "stepper": {
         "progress": "Question {{ current }} of {{ total }}",
-        "back": "Back",
-        "next": "Continue",
+        "back": "Previous",
+        "next": "Next",
         "submit": "Submit"
       },
       "confirm": {
@@ -6600,20 +6596,6 @@
       },
       "walkway": {
         "outcomeLabel": "Question {{ number }}: {{ outcome }}"
-      },
-      "side": {
-        "foldShort": "Hide",
-        "unfoldShort": "Show",
-        "label": "Questions",
-        "fold": "Hide the questions",
-        "unfold": "Show the questions"
-      },
-      "layout": {
-        "label": "How to see the questions",
-        "cards": "Card",
-        "cardsTitle": "See one question at a time",
-        "list": "Lines",
-        "listTitle": "See every question, one under the other"
       },
       "engineWait": {
         "timeoutTitle": "The result has not arrived yet",
@@ -19069,7 +19051,7 @@
   "presentationMode": {
     "legend": "Play mode",
     "classicLabel": "Classic",
-    "classicDescription": "All the questions on a single page.",
+    "classicDescription": "The questions one at a time, on a simple screen.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "A 2D walkway: your pet walks and the characters ask you the questions.",
     "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?"
