@@ -1,11 +1,10 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Router, UrlTree } from '@angular/router';
 
 import { Observable, catchError, map, of } from 'rxjs';
 
 import { LoggerService } from '../../../core/logger/logger.service';
-import { ApiError } from '../../../core/models/problem-details.model';
+import { isForbiddenError } from './community.errors';
 import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
 
@@ -45,10 +44,7 @@ export class CommunityContextLoader {
       }),
       catchError((error: unknown): Observable<true | UrlTree> => {
         this.store.setLoading(false);
-        if (
-          (error instanceof HttpErrorResponse && error.status === 403) ||
-          (error instanceof ApiError && error.problem.status === 403)
-        ) {
+        if (isForbiddenError(error)) {
           this.logger.info('Access denied to community for cohort', cohortId);
           return of(this.router.parseUrl(`/courses/${cohortId}/community/access-denied`));
         }

@@ -7,6 +7,7 @@ import { LaunchState } from '../../data-access/launch-state';
 import { RunCommandResult, RunCommandShell } from '../../data-access/run-command';
 
 import { LaunchFlowComponent, LaunchShellOption } from './launch-flow.component';
+import { isDisclosureOpen } from '../../../../../testing/disclosure.testing';
 
 const SHELLS: readonly LaunchShellOption[] = [
   { id: 'powershell', label: 'PowerShell' },
@@ -97,10 +98,9 @@ describe('LaunchFlowComponent', () => {
     fixture.componentRef.setInput('code', CODE);
     fixture.componentRef.setInput('runCommand', RUN);
     fixture.detectChanges();
-    const manualPair = host(fixture).querySelector<HTMLDetailsElement>(
-      '[data-testid="pair-code"] details',
-    );
-    expect(manualPair?.open).toBe(false);
+    const manualPair = host(fixture).querySelector('[data-testid="pair-code"]');
+    expect(manualPair).not.toBeNull();
+    expect(isDisclosureOpen(manualPair)).toBe(false);
     expect(text(fixture)).toContain(i18n.t('attemptLaunch.runHint'));
   });
 
