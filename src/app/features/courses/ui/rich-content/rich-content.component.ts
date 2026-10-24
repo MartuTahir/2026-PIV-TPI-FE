@@ -22,6 +22,82 @@ const BLOCKED_TAGS = [
 
 const DANGEROUS_PROTOCOLS = ['javascript:', 'vbscript:', 'data:'];
 
+const EXACT_ALLOWED_STYLE_PROPERTIES = new Set([
+  'color',
+  'background-color',
+  'font-size',
+  'font-weight',
+  'font-style',
+  'font-family',
+  'text-align',
+  'text-decoration',
+  'line-height',
+  'letter-spacing',
+  'width',
+  'max-width',
+]);
+
+const FORBIDDEN_STYLE_VALUE_PATTERNS = [
+  /url\s*\(/i,
+  /expression\s*\(/i,
+  /@import/i,
+  /javascript\s*:/i,
+  /behavior/i,
+  /-moz-binding/i,
+];
+
+function isAllowedStyleProperty(property: string): boolean {
+  if (EXACT_ALLOWED_STYLE_PROPERTIES.has(property)) {
+    return true;
+  }
+  return (
+    property === 'margin' ||
+    property.startsWith('margin-') ||
+    property === 'padding' ||
+    property.startsWith('padding-') ||
+    property === 'border' ||
+    property.startsWith('border-')
+  );
+}
+
+function isSafeStyleValue(value: string): boolean {
+  if (!value || value.includes('\\')) {
+    return false;
+  }
+  return !FORBIDDEN_STYLE_VALUE_PATTERNS.some(pattern => pattern.test(value));
+}
+
+/**
+ * Filters inline styles to allow only whitelisted CSS properties and safe values.
+ * Removes forbidden patterns (url, expression, @import, javascript, behavior, -moz-binding, backslash)
+ * and unwhitelisted properties. Returns an empty string if no valid declarations remain.
+ */
+export function sanitizeInlineStyle(styleValue: string): string {
+  if (!styleValue?.trim()) {
+    return '';
+  }
+  const declarations = styleValue.split(';');
+  const safeDeclarations: string[] = [];
+
+  for (const decl of declarations) {
+    const trimmed = decl.trim();
+    if (!trimmed) continue;
+    const colonIndex = trimmed.indexOf(':');
+    if (colonIndex === -1) continue;
+
+    const property = trimmed.slice(0, colonIndex).trim().toLowerCase();
+    const value = trimmed.slice(colonIndex + 1).trim();
+
+    if (!property || !value) continue;
+
+    if (isAllowedStyleProperty(property) && isSafeStyleValue(value)) {
+      safeDeclarations.push(`${property}: ${value}`);
+    }
+  }
+
+  return safeDeclarations.join('; ');
+}
+
 /**
  * Removes the parts of authored HTML that can run code or break page integrity
  * (script, style, form, embed-like tags, `on*` event handlers, `srcdoc`, and
@@ -53,6 +129,17 @@ export function cleanRichHtml(html: string): string {
       // Block srcdoc attributes which allow arbitrary HTML/script execution
       if (name === 'srcdoc') {
         element.removeAttribute(attr.name);
+        continue;
+      }
+
+      // Filter inline styles to keep only whitelisted properties and safe values
+      if (name === 'style') {
+        const sanitized = sanitizeInlineStyle(attr.value);
+        if (sanitized) {
+          element.setAttribute('style', sanitized);
+        } else {
+          element.removeAttribute(attr.name);
+        }
         continue;
       }
 
