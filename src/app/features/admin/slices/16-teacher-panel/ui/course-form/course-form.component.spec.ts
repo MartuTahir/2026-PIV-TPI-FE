@@ -3,7 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
-import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
+import {
+  AdminCourseCatalogService,
+  CourseCatalogState,
+} from '../../../../data-access/admin-course-catalog.service';
 import { COURSE_PICKED_HINT, TeacherPanelCourseFormComponent } from './course-form.component';
 
 const COURSES = [
@@ -27,16 +30,18 @@ describe('TeacherPanelCourseFormComponent', () => {
   let fixture: ComponentFixture<TeacherPanelCourseFormComponent>;
   let selected: string[];
   let catalogCourses: ReturnType<typeof signal<typeof COURSES>>;
+  let catalogState: ReturnType<typeof signal<CourseCatalogState>>;
 
   beforeEach(async () => {
     catalogCourses = signal(COURSES);
+    catalogState = signal<CourseCatalogState>('ready');
     await TestBed.configureTestingModule({
       imports: [TeacherPanelCourseFormComponent],
       providers: [
         provideSpanishI18n(),
         {
           provide: AdminCourseCatalogService,
-          useValue: { entries: catalogCourses, ensureLoaded: vi.fn() },
+          useValue: { entries: catalogCourses, state: catalogState, ensureLoaded: vi.fn() },
         },
       ],
     }).compileComponents();
@@ -75,25 +80,44 @@ describe('TeacherPanelCourseFormComponent', () => {
     ).toEqual(['Programación IV', 'Redes']);
   });
 
-  it('render_course_canSearchByCourseCodeWithoutShowingItInTheList', () => {
+  it('typing_aPieceOfACourseId_findsNoCourse', () => {
+    // GIVEN: ids are UUIDs, so matching them would let any hex fragment ("de", "ba") list a course
     input().value = 'c-prog';
+
+    // WHEN
     input().dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    expect(
-      Array.from(host().querySelectorAll<HTMLElement>('[role="option"]')).map(option =>
-        option.textContent?.trim(),
-      ),
-    ).toEqual(['Programación IV']);
-    expect(host().textContent).not.toContain('c-prog');
+    // THEN
+    expect(host().querySelectorAll('[role="option"]').length).toBe(0);
   });
 
-  it('render_course_keepsTheInputEnabledWhileTheCatalogIsEmpty', () => {
+  it('render_course_keepsTheInputEnabledWhileTheCatalogIsLoading', () => {
+    // GIVEN
     catalogCourses.set([]);
+    catalogState.set('loading');
+
+    // WHEN
     fixture.detectChanges();
 
+    // THEN
     expect(input().disabled).toBe(false);
     expect(input().placeholder).toBe('Buscar curso…');
+  });
+
+  it('render_course_saysThereAreNoCoursesOnceTheCatalogAnswersEmpty', () => {
+    // GIVEN
+    catalogCourses.set([]);
+    catalogState.set('ready');
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect(input().disabled).toBe(true);
+    expect(host().querySelector('.control')?.getAttribute('title')).toBe(
+      'Todavía no hay cursos para elegir.',
+    );
   });
 
   it('render_course_chevronOpensTheFullCourseList', () => {

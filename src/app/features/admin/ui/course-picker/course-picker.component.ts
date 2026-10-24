@@ -83,7 +83,10 @@ export class CoursePickerComponent {
   readonly value = input('');
   /** Offers "whole platform" first, for a field where no course is a valid answer. */
   readonly allowAll = input(false);
-  /** Keeps the field searchable while the course catalog is empty or still loading. */
+  /**
+   * Keeps the field searchable while the course catalog is still loading, instead of reading as
+   * "no courses yet"; once the catalog answers with no course, the field says so.
+   */
   readonly allowEmptyOptions = input(false);
   /** Text of that option; the whole platform when empty. */
   readonly allLabel = input('');
@@ -115,9 +118,7 @@ export class CoursePickerComponent {
     this.i18n.lang();
     return {
       placeholder: this.i18n.t(
-        this.courses().length === 0 && !this.allowAll() && !this.allowEmptyOptions()
-          ? 'admin.courseCatalog.none'
-          : 'admin.courseCatalog.search',
+        this.hasNothingToPick() ? 'admin.courseCatalog.none' : 'admin.courseCatalog.search',
       ),
       noResults: this.i18n.t('admin.courseCatalog.noResults'),
       noneHint: this.i18n.t('admin.courseCatalog.noneHint'),
@@ -176,15 +177,15 @@ export class CoursePickerComponent {
     const options = this.courses().map((course, index) => {
       const key = labels[index].toLowerCase();
       if (!repeated.has(key)) {
-        return { value: course.id, label: labels[index], searchTerms: [course.id] };
+        return { value: course.id, label: labels[index] };
       }
       if (course.entry) {
         const dates = cohortStatusAndDates(course.entry, this.locale);
-        return { value: course.id, label: `${labels[index]} · ${dates}`, searchTerms: [course.id] };
+        return { value: course.id, label: `${labels[index]} · ${dates}` };
       }
       const place = (places.get(key) ?? 0) + 1;
       places.set(key, place);
-      return { value: course.id, label: `${labels[index]} (${place})`, searchTerms: [course.id] };
+      return { value: course.id, label: `${labels[index]} (${place})` };
     });
     const special = [...this.specialOptions()];
     return this.allowAll()
@@ -199,18 +200,23 @@ export class CoursePickerComponent {
       : [...special, ...options];
   });
 
-  protected readonly isDisabled = computed(
+  /** No course to offer, and the catalog is not on its way with some (see `allowEmptyOptions`). */
+  private readonly hasNothingToPick = computed(
     () =>
-      this.disabled() ||
-      (this.courses().length === 0 && !this.allowAll() && !this.allowEmptyOptions()),
+      this.courses().length === 0 &&
+      !this.allowAll() &&
+      !(this.allowEmptyOptions() && this.catalogPending()),
   );
 
+  private readonly catalogPending = computed(() => {
+    const state = this.catalog.state();
+    return state === 'idle' || state === 'loading';
+  });
+
+  protected readonly isDisabled = computed(() => this.disabled() || this.hasNothingToPick());
+
   protected readonly effectiveDisabledHint = computed(
-    () =>
-      this.disabledHint() ||
-      (this.courses().length === 0 && !this.allowAll() && !this.allowEmptyOptions()
-        ? this.texts().noneHint
-        : ''),
+    () => this.disabledHint() || (this.hasNothingToPick() ? this.texts().noneHint : ''),
   );
 
   constructor() {
