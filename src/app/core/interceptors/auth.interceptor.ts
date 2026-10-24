@@ -21,7 +21,6 @@ import {
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { AuthService } from '../auth/auth.service';
-import { announceGate } from '../guards/gates.guard';
 import { organizationLoginTree } from '../organization/organization-route.util';
 import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST } from './auth-context.tokens';
 
@@ -194,7 +193,6 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
       case 'pending-account':
         if (!router.url.endsWith('/account-pending')) {
-          announceGate('/account-pending', toast, i18n);
           void router.navigateByUrl(
             activeOrganizationSlug() || isPlatformNamespace(router)
               ? gateTree('account-pending')
@@ -205,7 +203,6 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
       case 'password-change-required':
         if (!router.url.endsWith('/change-password')) {
-          announceGate('/change-password', toast, i18n);
           void router.navigateByUrl(
             activeOrganizationSlug() || isPlatformNamespace(router)
               ? gateTree('change-password')
@@ -222,7 +219,6 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           !currentPath.includes('/onboarding') &&
           !currentPath.endsWith('/vinculacion/callback')
         ) {
-          announceGate('/onboarding', toast, i18n);
           void router.navigateByUrl(
             activeOrganizationSlug() || isPlatformNamespace(router)
               ? gateTree('onboarding')
@@ -239,7 +235,6 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // link leave /accept-terms and the next request would bounce the user right back.
         tokenStore.patchClaims({ termsReacceptanceRequired: true });
         if (!router.url.endsWith('/accept-terms')) {
-          announceGate('/accept-terms', toast, i18n);
           void router.navigateByUrl(
             activeOrganizationSlug() || isPlatformNamespace(router)
               ? gateTree('accept-terms')

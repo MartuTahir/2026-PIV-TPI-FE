@@ -15,26 +15,19 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
-  GenericDateTimeField,
   GenericDrawer,
   GenericIcon,
   GenericTooltip,
   GenericInput,
   type GenericIconName,
   GenericSearchField,
-  GenericSegmented,
-  type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
-  GenericSwitch,
-  type GenericTabItem,
-  GenericTabs,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import {
   challengePoolTypeOf,
@@ -49,8 +42,6 @@ import {
   XP_BY_DIFFICULTY,
   type Difficulty,
   type IconKey,
-  type ItemEffect,
-  ITEM_EFFECTS,
   type LivesPolicy,
   type MaterialChoices,
   type NodeType,
@@ -58,16 +49,13 @@ import {
 } from '../../data-access/roadmap/roadmap.models';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
-import { ATTACHMENT_TYPE_LABEL, ICON_KEY_LABEL, NODE_TYPE_LABEL } from '../labels';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import {
-  countIsInvalid,
-  countOf,
-  isChallengeType,
-  isoToLocalDateTime,
-  localDateTimeToIso,
-  windowClosesBeforeItOpens,
-} from './editor-mappers';
+  ATTACHMENT_TYPE_LABEL,
+  ICON_KEY_LABEL,
+  LIVES_POLICY_LABEL,
+  NODE_TYPE_LABEL,
+} from '../labels';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** Value of the "no material" option of the selector (HU-04). */
 const NO_MATERIAL = '';
@@ -99,15 +87,6 @@ function normalizeBiome(value: string): Biome {
 
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
-/** Tabs the node editor shows: identity, availability, rules (when it has any) and appearance. */
-export type NodeEditorTab = 'identity' | 'availability' | 'rules';
-
-/**
- * Prefix of the tab and panel ids the dialog renders. It must match what `GenericTabs`
- * generates from `idPrefix` (`<prefix>-tab-<id>` and `<prefix>-panel-<id>`).
- */
-const TAB_PREFIX = 'node-editor';
-
 type ChallengeTypeFilter = 'ALL' | ChallengePoolType;
 
 export interface EditorResult {
@@ -135,26 +114,6 @@ export interface EditorResult {
   ruleMode?: PrerequisiteMode;
   // Difficulty of a challenge node, saved by the backend (XP by difficulty). Absent for the rest.
   difficulty?: Difficulty;
-  /** Effects of the items the node allows; absent means no override, [] means none. */
-  allowedItemEffects?: ItemEffect[];
-  /**
-   * Availability window of the node, as ISO-8601 instants. Absent means no bound: the node is
-   * always open on that side.
-   */
-  availableFrom?: string;
-  availableUntil?: string;
-  /**
-   * Attempts a challenge node allows, overriding the Motor's own (P-23). Absent is not zero: it
-   * leaves the Motor deciding.
-   */
-  allowedRetries?: number | null;
-  /** Time limit of a challenge node in minutes. Absent means the challenge has no time limit. */
-  timeLimitMinutes?: number | null;
-  /**
-   * Whether the node uses the platform AI. Saved by its own endpoint, not by the node body, so the
-   * host writes it once the rest of the node is stored.
-   */
-  usesAi?: boolean;
 }
 
 /**
@@ -189,17 +148,13 @@ interface MaterialSourceOption {
     GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
-    GenericDateTimeField,
     GenericDrawer,
     GenericIcon,
     GenericTooltip,
     GenericInput,
     GenericSearchField,
-    GenericSegmented,
     GenericSelect,
     GenericSpinner,
-    GenericSwitch,
-    GenericTabs,
     GenericTextarea,
     Icon3dComponent,
     TPipe,
@@ -234,17 +189,6 @@ export class EntityEditorDialogComponent {
   readonly challengePool = input<ChallengePoolCatalog>(emptyChallengePoolCatalog());
   /** Retries reported by the Motor (P-23): shown read-only, never edited here. */
   readonly retriesFromMotor = input<number | null>(null);
-  /** Whether the course has the platform AI on. A course with it off turns the node's AI off. */
-  readonly aiEnabled = input(true);
-  /** Whether the saved node already uses the AI (backend `uses_ai`); absent means off. */
-  readonly initialUsesAi = input(false);
-  /** Availability window of the node, as ISO-8601 instants; absent means no bound. */
-  readonly initialAvailableFrom = input<string | undefined>(undefined);
-  readonly initialAvailableUntil = input<string | undefined>(undefined);
-  /** Attempts override and time limit of a challenge node; absent leaves them unset. */
-  readonly initialAllowedRetries = input<number | undefined>(undefined);
-  readonly initialTimeLimitMinutes = input<number | undefined>(undefined);
-  readonly initialItemEffects = input<readonly ItemEffect[] | undefined>(undefined);
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
   readonly isNew = input(false);
   /** Whether the current role can complete the authoring flow this button starts. */
@@ -289,12 +233,9 @@ export class EntityEditorDialogComponent {
   readonly retryChallengePool = output<void>();
   /**
    * The teacher asks to author a new challenge for this node, starting from what the dialog
-   * already holds (title, description and node type); the entry URL locks that modality. The node
-   * name is not required here: it is only asked for when the node is saved.
+   * already holds (title, description and node type); the entry URL locks that modality.
    */
   readonly createChallenge = output<EditorResult>();
-  /** Another challenge was picked (or the type cleared it): the host reads its Motor retries. */
-  readonly challengeSelected = output<string>();
 
   private readonly i18n = inject(I18nPort);
 
@@ -308,8 +249,6 @@ export class EntityEditorDialogComponent {
   readonly challengeId = signal('');
   readonly isMandatory = signal(true);
   readonly livesPolicy = signal<LivesPolicy>('STANDARD');
-  /** Whether the node uses the platform AI; forced off while the course has the AI disabled. */
-  readonly usesAi = signal(false);
   readonly available = signal(true);
   readonly iconKey = signal<IconKey | undefined>(undefined);
   readonly contentId = signal(NO_MATERIAL);
@@ -320,21 +259,6 @@ export class EntityEditorDialogComponent {
   readonly ruleMode = signal<PrerequisiteMode>('AND');
 
   readonly difficulty = signal<Difficulty>('MEDIUM');
-
-  // Window and challenge limits: the fields keep the `datetime-local` text the teacher types, and
-  // the counters their raw text, so an empty field stays empty instead of turning into a zero.
-  readonly availableFromField = signal('');
-  readonly availableUntilField = signal('');
-  readonly allowedRetriesField = signal('');
-  readonly timeLimitField = signal('');
-  /** Effects of the items the node allows, as the editor keeps them. */
-  readonly itemEffects = signal<ItemEffect[]>([]);
-  readonly itemOffers = input<readonly CourseCatalogManageOffer[]>([]);
-
-  /** Open tab of the node editor; the other kinds show their whole form at once. */
-  readonly activeTab = signal<NodeEditorTab>('identity');
-  /** Prefix `GenericTabs` derives the tab and panel ids from; the panels below repeat them. */
-  protected readonly tabPrefix = TAB_PREFIX;
 
   // Filters of the challenge list: name, modality and difficulty.
   readonly challengeSearch = signal('');
@@ -617,35 +541,10 @@ export class EntityEditorDialogComponent {
   types: AttachmentType[] = ['document', 'video', 'link', 'image', 'exercise'];
   nodeTypeLabel = NODE_TYPE_LABEL;
   nodeTypes: NodeType[] = ['theory', 'theoretical-challenge', 'practical-challenge', 'boss'];
+  livesPolicyLabel = LIVES_POLICY_LABEL;
+  livesPolicies: LivesPolicy[] = ['STANDARD', 'RECOVERY', 'LLM'];
   iconKeys = ICON_KEYS;
   iconKeyLabel = ICON_KEY_LABEL;
-
-  /** The node editor is split in tabs; the other kinds keep their short form in one column. */
-  readonly showTabs = computed(() => this.kind() === 'node');
-
-  /**
-   * Tabs of the node editor. Rules only exist once the node has something it can require; the
-   * icon, the lives policy and the difficulty live with the rest of the node configuration.
-   */
-  readonly tabs = computed<GenericTabItem[]>(() => {
-    this.i18n.lang();
-    const tabs: GenericTabItem[] = [
-      { id: 'identity', label: this.i18n.t('entityEditor.tabs.identity') },
-      { id: 'availability', label: this.i18n.t('entityEditor.tabs.availability') },
-    ];
-    if (this.showRules()) tabs.push({ id: 'rules', label: this.i18n.t('entityEditor.tabs.rules') });
-    return tabs;
-  });
-
-  /** `id` of the panel a tab controls; `GenericTabs` derives the tab's own id the same way. */
-  tabPanelId(tab: NodeEditorTab): string {
-    return `${TAB_PREFIX}-panel-${tab}`;
-  }
-
-  /** `id` of the tab controlling a panel, for the panel's `aria-labelledby`. */
-  tabTabId(tab: NodeEditorTab): string {
-    return `${TAB_PREFIX}-tab-${tab}`;
-  }
 
   constructor() {
     queueMicrotask(() => {
@@ -658,10 +557,7 @@ export class EntityEditorDialogComponent {
       this.nodeType.set(this.initialNodeType());
       this.challengeId.set(this.initialChallengeId());
       this.isMandatory.set(this.initialIsMandatory());
-      // The editor never shows nor saves the LLM policy: a node saved with it falls back to
-      // consuming a life, which is the explicit choice the teacher sees here.
-      this.livesPolicy.set(this.initialLivesPolicy() === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
-      this.usesAi.set(this.aiEnabled() && this.initialUsesAi());
+      this.livesPolicy.set(this.initialLivesPolicy());
       this.available.set(this.initialAvailable());
       this.iconKey.set(this.initialIconKey());
       this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
@@ -670,11 +566,6 @@ export class EntityEditorDialogComponent {
       this.ruleMode.set(this.initialRuleMode());
 
       this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
-      this.availableFromField.set(isoToLocalDateTime(this.initialAvailableFrom()));
-      this.availableUntilField.set(isoToLocalDateTime(this.initialAvailableUntil()));
-      this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
-      this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
-      this.itemEffects.set([...(this.initialItemEffects() ?? [])]);
       this.initialized.set(true);
     });
     // The parent can select a challenge authored elsewhere on a dialog that is already open
@@ -685,8 +576,6 @@ export class EntityEditorDialogComponent {
       const nodeType = this.initialNodeType();
       const available = this.initialAvailable();
       const difficulty = this.initialDifficulty();
-      const aiEnabled = this.aiEnabled();
-      const initialUsesAi = this.initialUsesAi();
       if (!this.initialized()) return;
       untracked(() => {
         if (this.challengeId() !== challengeId) this.challengeId.set(challengeId);
@@ -695,11 +584,16 @@ export class EntityEditorDialogComponent {
         if (difficulty !== undefined && this.difficulty() !== difficulty) {
           this.difficulty.set(difficulty);
         }
-        // A course that turns the AI off turns it off on the node too: it can never be saved on.
-        const allowed = aiEnabled ? initialUsesAi : false;
-        if (this.usesAi() !== allowed) this.usesAi.set(allowed);
       });
     });
+    // The difficulty is the chosen challenge's, as the Motor has it (also once a late catalog
+    // arrives); a challenge out of the catalog keeps the one the node was saved with.
+    effect(() => {
+      const id = this.challengeId();
+      const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
+      if (match) untracked(() => this.difficulty.set(match.difficulty));
+    });
+
     // Coming back from uploading the resource: link it as soon as the unit's files show it. Only
     // when exactly one is new (two would be a guess) and the teacher chose nothing yet.
     effect(() => {
@@ -751,7 +645,7 @@ export class EntityEditorDialogComponent {
 
   /** Theoretical/practical challenges need a challengeId; the backend validates it (Motor). */
   isChallengeType(): boolean {
-    return isChallengeType(this.nodeType());
+    return this.nodeType() === 'theoretical-challenge' || this.nodeType() === 'practical-challenge';
   }
 
   /** Picks a challenge of the list; its modality becomes the node type. */
@@ -760,13 +654,6 @@ export class EntityEditorDialogComponent {
       challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
     );
     this.challengeId.set(challenge.challengeId);
-    // The chosen challenge proposes its difficulty; the teacher can change it in the dialog.
-    const match = this.challengeCatalog().challenges.find(
-      entry => entry.challengeId === challenge.challengeId,
-    );
-    if (match) this.difficulty.set(match.difficulty);
-    // Its own attempts are what an empty field inherits: the host reads them from the Motor.
-    this.challengeSelected.emit(challenge.challengeId);
   }
 
   /**
@@ -777,7 +664,6 @@ export class EntityEditorDialogComponent {
    */
   readonly canSave = computed(() => {
     if (!this.title().trim() || this.titleError()) return false;
-    if (this.windowError() || this.retriesError() || this.timeLimitError()) return false;
     if (this.kind() !== 'node') return true;
     if (this.isChallengeType()) return !!this.challengeId();
     return this.nodeType() !== 'theory' || this.hasMaterial();
@@ -831,41 +717,6 @@ export class EntityEditorDialogComponent {
       : '';
   });
 
-  /** Availability window as ISO-8601 instants, ready to save; absent when the field is empty. */
-  readonly availableFromIso = computed(() => localDateTimeToIso(this.availableFromField()));
-  readonly availableUntilIso = computed(() => localDateTimeToIso(this.availableUntilField()));
-
-  /** The node cannot open after it closes: said next to the field, never saved (T-01.1). */
-  readonly windowError = computed(() => {
-    if (!windowClosesBeforeItOpens(this.availableFromIso(), this.availableUntilIso())) return '';
-    this.i18n.lang();
-    return this.i18n.t('entityEditor.windowOrder');
-  });
-
-  /** Attempts override typed by the teacher: a whole number of 0 or more, or nothing. */
-  readonly retriesError = computed(() => this.countError(this.allowedRetriesField()));
-
-  /** Time limit typed by the teacher: a whole number of 0 or more, or nothing. */
-  readonly timeLimitError = computed(() => this.countError(this.timeLimitField()));
-
-  /**
-   * Why the form still cannot be saved, for the footer: a field of any tab says it right next to
-   * itself, but the teacher may be looking at another tab when saving.
-   */
-  readonly blockingError = computed(() => {
-    this.i18n.lang();
-    if (this.titleError()) return this.titleError();
-    if (this.kind() !== 'node') return '';
-    if (this.materialError()) return this.materialError();
-    if (this.windowError()) return this.windowError();
-    if (this.retriesError()) return this.retriesError();
-    if (this.timeLimitError()) return this.timeLimitError();
-    if (this.isChallengeType() && !this.challengeId()) {
-      return this.i18n.t('challengePool.required');
-    }
-    return '';
-  });
-
   /**
    * Switches the node type. A challenge belongs to one modality, so changing it drops the chosen
    * challenge; going back to the saved type restores the saved one.
@@ -874,8 +725,6 @@ export class EntityEditorDialogComponent {
     this.nodeType.set(type);
     const restoredId = type === this.initialNodeType() ? this.initialChallengeId() : '';
     this.challengeId.set(restoredId);
-    // Another challenge (or none) now decides the retries the node can inherit.
-    this.challengeSelected.emit(restoredId);
   }
 
   /** Only theoretical/practical challenges accept a non-STANDARD lives policy (backend rule). */
@@ -910,58 +759,14 @@ export class EntityEditorDialogComponent {
     }));
   });
 
-  /** Lives of a challenge node: consuming one per attempt, or recovering one. Never the LLM. */
-  readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
+  /** Lives policies of a challenge node. */
+  readonly livesPolicyOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return [
-      { value: 'STANDARD', label: this.i18n.t('entityEditor.lives.consume') },
-      { value: 'RECOVERY', label: this.i18n.t('entityEditor.lives.recovery') },
-    ];
-  });
-
-  /** Whether the course allows the AI on this node: the switch is off and locked when it does not. */
-  readonly aiAllowed = computed(() => this.aiEnabled());
-
-  /** Why the AI switch is where it is: the course forbids it, or what it does for the node. */
-  readonly usesAiHint = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(
-      this.aiAllowed() ? 'entityEditor.usesAiHint' : 'entityEditor.usesAiDisabledHint',
-    );
-  });
-
-  /**
-   * Retries of the challenge the node has chosen right now, with the precedence the teacher needs:
-   * leaving the node's attempts empty uses the challenge's own. Hidden without a challenge.
-   */
-  readonly retriesHint = computed(() => {
-    this.i18n.lang();
-    const retries = this.retriesFromMotor();
-    if (!this.isChallengeType() || !this.challengeId() || retries === null) return '';
-    return this.i18n.t('entityEditor.retries', { n: retries });
-  });
-
-  setLivesPolicy(policy: string): void {
-    // LLM is not a choice here: lives are consumed or recovered, never decided by the AI.
-    if (policy !== 'STANDARD' && policy !== 'RECOVERY') return;
-    this.livesPolicy.set(policy);
-  }
-
-  /** Difficulty the teacher can change: it decides the XP the node awards. */
-  readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return (['BASIC', 'MEDIUM', 'ADVANCED'] as const).map(value => ({
-      value,
-      label: this.i18n.t(`entityEditor.difficulties.${value}`),
+    return this.livesPolicies.map(policy => ({
+      value: policy,
+      label: this.i18n.t(this.livesPolicyLabel[policy]),
     }));
   });
-
-  get difficultyValue(): string {
-    return this.difficulty();
-  }
-  set difficultyValue(value: string) {
-    if (value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') this.difficulty.set(value);
-  }
 
   // `GenericSelect` binds a string; these bridges keep the unions in the signals and validate.
   get biomeValue(): string {
@@ -988,41 +793,14 @@ export class EntityEditorDialogComponent {
     if (type !== this.nodeType()) this.changeNodeType(type);
   }
 
-  /**
-   * Motor effect an offer enables. A life item has none: it is a consumable the student uses at
-   * any moment, so it is not offered as an item the challenge allows.
-   */
-  itemEffectOf(offer: CourseCatalogManageOffer): ItemEffect | undefined {
-    if (offer.itemType === 'SHIELD') return 'ABSORB_FAILURE';
-    if (offer.itemType === 'BOOST_XP') return 'XP_MULTIPLIER';
-    if (offer.itemType === 'BOOST_COINS') return 'COIN_MULTIPLIER';
-    return undefined;
+  get livesPolicyValue(): string {
+    return this.livesPolicy();
   }
-
-  hasItemOfferEffect(offer: CourseCatalogManageOffer): boolean {
-    const effect = this.itemEffectOf(offer);
-    return effect !== undefined && this.itemEffects().includes(effect);
-  }
-
-  toggleItemOffer(offer: CourseCatalogManageOffer): void {
-    const effect = this.itemEffectOf(offer);
-    if (effect) this.toggleItemEffect(effect);
-  }
-
-  hasItemEffect(effect: ItemEffect): boolean {
-    return this.itemEffects().includes(effect);
-  }
-
-  toggleItemEffect(effect: ItemEffect): void {
-    this.itemEffects.update(current =>
-      current.includes(effect) ? current.filter(item => item !== effect) : [...current, effect],
+  set livesPolicyValue(value: string) {
+    this.livesPolicy.set(
+      this.livesPolicies.includes(value as LivesPolicy) ? (value as LivesPolicy) : 'STANDARD',
     );
   }
-
-  /** Catalog shown when the course has no offers yet: the effects the Motor understands. */
-  readonly itemEffectOptions = computed<{ effect: ItemEffect; labelKey: string }[]>(() =>
-    ITEM_EFFECTS.map(effect => ({ effect, labelKey: `entityEditor.itemEffects.${effect}` })),
-  );
 
   /** Value of the native color input (no `Generic*` colour picker exists yet). */
   inputValue(e: Event): string {
@@ -1084,11 +862,7 @@ export class EntityEditorDialogComponent {
   /** XP the node gives by the difficulty of its challenge (`XP_BY_DIFFICULTY`). */
   readonly difficultyXp = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
 
-  /**
-   * Hands the current choices to the challenge creation form; nothing is saved here. The node name
-   * is deliberately not checked: it is asked for when the node is saved, so a teacher can author
-   * the challenge first and name the node afterwards.
-   */
+  /** Hands the current choices to the challenge creation form; nothing is saved here. */
   requestNewChallenge(): void {
     if (!this.isChallengeType() || !this.canCreateChallenge()) return;
     this.createChallenge.emit(this.snapshot());
@@ -1097,18 +871,6 @@ export class EntityEditorDialogComponent {
   save(): void {
     if (!this.canSave()) return;
     this.saveResult.emit(this.snapshot());
-  }
-
-  /** What a count field says of a saved value: the number as text, or nothing when unset. */
-  private textOfCount(value: number | undefined): string {
-    return typeof value === 'number' ? String(value) : '';
-  }
-
-  /** Error of a count field that holds something other than a whole number of 0 or more. */
-  private countError(value: string): string {
-    if (!countIsInvalid(value)) return '';
-    this.i18n.lang();
-    return this.i18n.t('entityEditor.countInvalid');
   }
 
   /** What the form holds right now, as the host saves it. */
@@ -1136,13 +898,6 @@ export class EntityEditorDialogComponent {
             : 'AND'
           : undefined,
       difficulty: this.isChallengeType() ? this.difficulty() : undefined,
-      availableFrom: this.availableFromIso(),
-      availableUntil: this.availableUntilIso(),
-      allowedRetries: this.isChallengeType() ? countOf(this.allowedRetriesField()) : undefined,
-      timeLimitMinutes: this.isChallengeType() ? countOf(this.timeLimitField()) : undefined,
-      allowedItemEffects: [...this.itemEffects()],
-      // A course with the AI off never gets it on: the switch is locked off in that case.
-      usesAi: this.aiAllowed() ? this.usesAi() : false,
     };
   }
 }

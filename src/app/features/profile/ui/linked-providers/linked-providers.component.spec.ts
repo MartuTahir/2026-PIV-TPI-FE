@@ -193,9 +193,7 @@ describe('LinkedProvidersComponent', () => {
     row('GitLab').querySelector('button')?.click();
     fixture.detectChanges();
 
-    expect(toastError).toHaveBeenCalledWith(
-      'No pudimos completar la acción con GitLab. Probá de nuevo más tarde.',
-    );
+    expect(toastError).toHaveBeenCalledWith('No pudimos completar la acción. Probá de nuevo.');
   });
 
   it('does not read an inherited property as a message for a slug like "constructor"', () => {
@@ -204,9 +202,7 @@ describe('LinkedProvidersComponent', () => {
     row('GitLab').querySelector('button')?.click();
     fixture.detectChanges();
 
-    expect(toastError).toHaveBeenCalledWith(
-      'No pudimos completar la acción con GitLab. Probá de nuevo más tarde.',
-    );
+    expect(toastError).toHaveBeenCalledWith('No pudimos completar la acción. Probá de nuevo.');
   });
 
   describe('with a GitLab account linked', () => {
@@ -298,42 +294,5 @@ describe('LinkedProvidersComponent', () => {
       expect(host.querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
       expect(document.activeElement).toBe(trigger);
     });
-  });
-});
-
-describe('LinkedProvidersComponent when the list cannot be read', () => {
-  it('says so and retries, instead of showing every provider as not linked', () => {
-    let fail = true;
-    const list = vi.fn((_options?: { quiet?: boolean }): Observable<GitProviderLinkView[]> =>
-      fail ? throwError(() => new Error('down')) : of([]),
-    );
-    TestBed.configureTestingModule({
-      imports: [LinkedProvidersComponent],
-      providers: [
-        provideSpanishI18n(),
-        {
-          provide: GitLinkService,
-          useValue: {
-            list,
-            takeNotice: (): null => null,
-          },
-        },
-        { provide: ToastService, useValue: { error: vi.fn(), success: vi.fn() } },
-      ],
-    });
-    const fixture = TestBed.createComponent(LinkedProvidersComponent);
-    const host = fixture.nativeElement as HTMLElement;
-    fixture.detectChanges();
-
-    expect(host.textContent).toContain('No pudimos consultar tus proveedores vinculados');
-    expect(host.querySelector('.provider-list')).toBeNull();
-    // The card explains the failure, so the interceptor must not toast it too.
-    expect(list).toHaveBeenCalledWith({ quiet: true });
-
-    fail = false;
-    host.querySelector<HTMLElement>('generic-button')?.click();
-    fixture.detectChanges();
-
-    expect(host.querySelector('.provider-list')).not.toBeNull();
   });
 });

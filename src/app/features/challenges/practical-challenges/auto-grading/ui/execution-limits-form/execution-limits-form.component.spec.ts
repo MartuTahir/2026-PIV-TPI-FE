@@ -54,8 +54,6 @@ describe('ExecutionLimitsFormComponent', () => {
           'autoGrading.memoryUnit': '{{ n }} MB',
           'autoGrading.validation.profileRequired': 'Debe seleccionar un perfil',
           'autoGrading.target.label': 'Destino de ejecución',
-          'autoGrading.target.lockedLabel': 'Destino bloqueado',
-          'autoGrading.target.errorTitle': 'No se pudo asignar el destino',
         }),
       ],
     });
@@ -461,38 +459,6 @@ describe('ExecutionLimitsFormComponent', () => {
         (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-locked"]')
           ?.textContent,
       ).toContain('Ya hay entregas de alumnos.');
-    });
-
-    it('showsTheLockedReasonAsAStatusLabelWithItsOwnTitle', () => {
-      fixture.componentRef.setInput('targetOptions', KINDS);
-      fixture.componentRef.setInput('targetLockedReason', 'Ya hay entregas de alumnos.');
-      fixture.detectChanges();
-
-      const locked = (fixture.nativeElement as HTMLElement).querySelector(
-        '[data-testid="target-locked"]',
-      );
-
-      expect(locked?.tagName.toLowerCase()).toBe('generic-status-label');
-      expect(locked?.textContent).toContain('Destino bloqueado');
-      expect(locked?.textContent).toContain('Ya hay entregas de alumnos.');
-    });
-
-    it('showsTheRefusalAsATitledCalloutInItsOwnRowAfterTheFields', () => {
-      fixture.componentRef.setInput('targetOptions', KINDS);
-      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
-      fixture.componentRef.setInput('timeoutOptions', [30, 60]);
-      fixture.componentRef.setInput('memoryOptions', [256, 512]);
-      fixture.componentRef.setInput('targetError', 'El destino elegido ya no está disponible.');
-      fixture.detectChanges();
-
-      const form = (fixture.nativeElement as HTMLElement).querySelector('form');
-      const callout = form?.querySelector('[data-testid="target-error"]');
-
-      expect(callout?.tagName.toLowerCase()).toBe('generic-callout');
-      expect(callout?.parentElement).toBe(form);
-      expect(form?.lastElementChild).toBe(callout);
-      expect(callout?.textContent).toContain('No se pudo asignar el destino');
-      expect(callout?.textContent).toContain('El destino elegido ya no está disponible.');
     });
 
     it('showsTheErrorOfAFailedAssignment', () => {

@@ -3,7 +3,6 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 import { GOLDEN_SET_API_BASE } from '../../../data-access/calibration-facade';
 import { toRunDetail } from './calibration-run.models';
@@ -23,10 +22,8 @@ export const CALIBRATION_RUNS_ENDPOINT = `${GOLDEN_SET_API_BASE}/runs`;
 export class CalibrationRunsService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** Fresh context for a request handled by this page; it preserves the wire and hides global errors. */
-  private requestContext(): HttpContext {
-    return new HttpContext().set(SKIP_CASE_CONVERSION, true).set(SKIP_ERROR_TOAST, true);
-  }
+  /** Context that keeps the T07 answer exactly as the facade forwards it. */
+  private readonly keepWireCase = new HttpContext().set(SKIP_CASE_CONVERSION, true);
 
   /**
    * Reactive query of the calibration runs. The answer is a free object, so it is
@@ -37,7 +34,7 @@ export class CalibrationRunsService {
   runsResource(): HttpResourceRef<unknown> {
     return this.httpService.resource<unknown>(() => ({
       url: CALIBRATION_RUNS_ENDPOINT,
-      context: this.requestContext(),
+      context: this.keepWireCase,
     }));
   }
 
@@ -50,7 +47,7 @@ export class CalibrationRunsService {
    */
   startRun(): Observable<unknown> {
     return this.httpService.post<unknown, void>(CALIBRATION_RUNS_ENDPOINT, undefined, {
-      context: this.requestContext(),
+      context: this.keepWireCase,
       headers: { 'Idempotency-Key': crypto.randomUUID() },
     });
   }
@@ -64,7 +61,7 @@ export class CalibrationRunsService {
   getRun(runId: string): Observable<unknown> {
     return this.httpService
       .get<unknown>(`${CALIBRATION_RUNS_ENDPOINT}/${encodeURIComponent(runId)}`, {
-        context: this.requestContext(),
+        context: this.keepWireCase,
       })
       .pipe(map(toRunDetail));
   }

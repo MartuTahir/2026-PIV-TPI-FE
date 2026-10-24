@@ -144,18 +144,3 @@ function statusOf(post: FeedPost): FeedCardStatus {
   if (post.hasAcceptedAnswer) return 'resolved';
   return post.answersCount > 0 ? 'answered' : 'unanswered';
 }
-
-/**
- * Query parameters that carry the forum and the tab of the feed to the question editor and back, so
- * leaving the editor lands on the same view. A missing forum or the default tab is left out (`null`
- * drops it from the URL).
- * @param forumId the selected forum, if any
- * @param tab the active tab of the feed
- * @returns the parameters to put on the link or navigation
- */
-export function toFeedReturnParams(
-  forumId: string | null | undefined,
-  tab: FeedTab,
-): Record<string, string | null> {
-  return { foro: forumId ?? null, tab: tab === DEFAULT_FEED_TAB ? null : tab };
-}

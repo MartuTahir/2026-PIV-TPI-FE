@@ -12,18 +12,12 @@ import { firstValueFrom } from 'rxjs';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import {
-  GLOBAL_SCOPE,
-  LlmScope,
-  MINE_SCOPE,
-} from '../../09-llm-providers/data-access/llm-provider.models';
 import { AiDomain, ConsumptionFilters, TimeseriesQuery } from './ai-consumption.models';
 import {
   AiConsumptionService,
   IDEMPOTENCY_KEY_HEADER,
   toFilterParams,
 } from './ai-consumption.service';
-import { it } from 'vitest';
 
 const BASE = '/api/llm/admin/consumption';
 
@@ -99,25 +93,16 @@ describe('AiConsumptionService', () => {
     controller.expectNone(() => true);
   });
 
-  it('asks for the providers with the period and include_non_ai', () => {
-    start(() =>
-      service.providersResource(() => ({
-        from: '2026-10-01',
-        to: '2026-10-23',
-        includeNonAi: true,
-      })),
-    );
+  it('asks for the providers with include_non_ai', () => {
+    start(() => service.providersResource(() => true));
 
-    const params = expectGet('/providers').request.params;
-    expect(params.get('include_non_ai')).toBe('true');
-    expect(params.get('from')).toBe('2026-10-01');
-    expect(params.get('to')).toBe('2026-10-23');
+    expect(expectGet('/providers').request.params.get('include_non_ai')).toBe('true');
   });
 
-  it('asks for the providers without filters when omitted, so the backend uses the month', () => {
+  it('asks for the providers without include_non_ai when omitted', () => {
     start(() => service.providersResource());
 
-    expect(expectGet('/providers').request.params.keys()).toEqual([]);
+    expect(expectGet('/providers').request.params.has('include_non_ai')).toBe(false);
   });
 
   it('asks for the domain ranking with the filters', () => {
@@ -242,73 +227,19 @@ describe('AiConsumptionService', () => {
     });
   });
 
-  it('credentialsResource_readsTheBalanceOfEveryGlobalAndCourseKey', async () => {
-    const keys = start(() => service.credentialsResource());
-
-    expectGet('/credentials').flush({
-      items: [{ credential_id: 'k-1', funded_usd: '20.0000', last_movement: null }],
-    });
-    await TestBed.inject(ApplicationRef).whenStable();
-
-    expect(keys.value()?.items[0] as unknown).toEqual({
-      credentialId: 'k-1',
-      fundedUsd: '20.0000',
-      lastMovement: null,
-    });
-  });
-
-  it('credentialsResource_withAPeriod_asksForTheSpendingOfEachKeyInIt', async () => {
-    const keys = start(() =>
-      service.credentialsResource(() => ({
-        from: '2026-10-01',
-        to: '2026-10-23',
-        includeNonAi: false,
-      })),
-    );
-
-    const request = expectGet('/credentials');
-    expect(request.request.params.get('from')).toBe('2026-10-01');
-    expect(request.request.params.get('to')).toBe('2026-10-23');
-    request.flush({
-      period: { from: '2026-10-01', to: '2026-10-23' },
-      items: [{ credential_id: 'k-1', period_spent_usd: '1.2500' }],
-    });
-    await TestBed.inject(ApplicationRef).whenStable();
-
-    expect(keys.value()?.period).toEqual({ from: '2026-10-01', to: '2026-10-23' });
-    expect(keys.value()?.items[0]?.periodSpentUsd).toBe('1.2500');
-  });
-
-  it.each<[string, LlmScope, 'SET' | 'TOP_UP', string, string]>([
-    ['admin correction', GLOBAL_SCOPE, 'SET', 'PUT', `${BASE}/credentials/k-1/funds`],
-    ['admin top-up', GLOBAL_SCOPE, 'TOP_UP', 'POST', `${BASE}/credentials/k-1/funds/top-ups`],
-    [
-      'own top-up',
-      MINE_SCOPE,
-      'TOP_UP',
-      'POST',
-      '/api/llm/me/provider-credentials/k-1/funds/top-ups',
-    ],
-    [
-      'course correction',
-      { kind: 'course', courseId: 'c 1' },
-      'SET',
-      'PUT',
-      '/api/llm/courses/c%201/provider-credentials/k-1/funds',
-    ],
-  ])('changeKeyFunds_%s_goesToTheApiOfThatScope', async (_case, scope, kind, method, url) => {
+  it('declares the funds of a provider with its key, the amount as text and the idempotency key', async () => {
     const result = firstValueFrom(
-      service.changeKeyFunds(scope, 'k-1', kind, { amountUsd: '5', reason: 'Recarga' }, 'key-1'),
+      service.updateProviderFunds('groq', { amountUsd: '20.0000', reason: 'Recarga' }, 'key-1'),
     );
 
-    const request = controller.expectOne(url);
-    expect(request.request.method).toBe(method);
+    const request = controller.expectOne(`${BASE}/providers/groq/funds`);
+    expect(request.request.method).toBe('PUT');
     expect(request.request.headers.get(IDEMPOTENCY_KEY_HEADER)).toBe('key-1');
-    expect(request.request.body).toEqual({ amount_usd: '5', reason: 'Recarga' });
+    expect(request.request.body).toEqual({ amount_usd: '20.0000', reason: 'Recarga' });
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    request.flush({ credential_id: 'k-1', remaining_usd: '5.0000' });
+    request.flush({ provider_key: 'groq', funded_usd: '20.0000' });
 
-    expect((await result).remainingUsd).toBe('5.0000');
+    expect((await result).fundedUsd).toBe('20.0000');
   });
 
   it('sets the total of a course with the amount as text', async () => {

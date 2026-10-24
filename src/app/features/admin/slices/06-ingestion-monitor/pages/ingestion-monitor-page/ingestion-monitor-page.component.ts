@@ -10,7 +10,6 @@ import {
   linkedSignal,
   LOCALE_ID,
   signal,
-  untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -21,12 +20,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
-import { CourseLookupService } from '../../../../data-access/course-lookup.service';
-import {
-  eventScope,
-  IngestedEvent,
-  SourceIngestionStats,
-} from '../../data-access/ingestion-event.model';
+import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
 import { IngestionEventsTableComponent } from '../../ui/ingestion-events-table/ingestion-events-table.component';
 import { sourceLabel } from '../../data-access/ingestion-labels';
@@ -68,7 +62,6 @@ function readFine(resource: {
     IngestionEventsTableComponent,
     SourceHealthBadgeComponent,
   ],
-  providers: [CourseLookupService],
   template: `
     <section class="ingestion-monitor-page">
       <header class="page-head">
@@ -133,11 +126,7 @@ function readFine(resource: {
             </generic-button>
           </generic-callout>
         } @else {
-          <app-ingestion-events-table
-            [events]="events()"
-            [sourceTeam]="team"
-            [courseNames]="courses.names()"
-          />
+          <app-ingestion-events-table [events]="events()" [sourceTeam]="team" />
         }
       } @else {
         <!-- Overview: only the state of each source; the events are one click away. -->
@@ -187,7 +176,6 @@ export class IngestionMonitorPageComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
-  protected readonly courses = inject(CourseLookupService);
   private timer: ReturnType<typeof setInterval> | undefined;
   /** True when a minute was skipped with the tab hidden: coming back reads everything at once. */
   private missedWhileHidden = false;
@@ -283,20 +271,6 @@ export class IngestionMonitorPageComponent {
     inject(BreadcrumbService).bindPageCrumbs(() => {
       const team = this.team();
       return team ? [{ label: sourceLabel(team) }] : [];
-    });
-    // A course is shown by its name: ask for the course of each event that has one. Without any,
-    // nothing is asked, so a backend that does not send the scope yet costs no extra request.
-    effect(() => {
-      const ids = new Set<string>();
-      for (const event of this.events()) {
-        const courseId = (event.courseId ?? '').trim();
-        if (eventScope(event) === 'COURSE' && courseId !== '') {
-          ids.add(courseId);
-        }
-      }
-      if (ids.size > 0) {
-        untracked(() => this.courses.request(ids));
-      }
     });
     this.startPolling();
     const onVisibilityChange = (): void => {

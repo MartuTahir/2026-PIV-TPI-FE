@@ -5,23 +5,23 @@
 .notify-modal-content {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 1.25rem;
 }
 
 .alert-context-box {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-card);
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
   border: 1px solid var(--tpi-border);
 }
 
 .context-item {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 0.5rem;
   font-size: var(--fs-small);
 }
 
@@ -36,7 +36,7 @@
 .students-section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 0.5rem;
 }
 
 .students-section-title {
@@ -51,7 +51,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 0.5rem;
   max-height: 12rem;
   overflow-y: auto;
 }
@@ -60,8 +60,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
   border: 1px solid var(--tpi-border);
   font-size: var(--fs-small);
 }
@@ -73,21 +73,21 @@
 .students-loading {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 0.75rem;
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
-  padding: var(--space-2) 0;
+  padding: 0.5rem 0;
 }
 
 .notice-form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 1rem;
 }
 
 .modal-actions {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: var(--space-3);
+  gap: 0.75rem;
 }

@@ -73,7 +73,7 @@ describe('EvidenceTimelineComponent', () => {
     Object.defineProperty(viewport.elementRef.nativeElement, 'clientHeight', { value: 500 });
     viewport.checkViewportSize();
     viewport.setRenderedRange({ start: 0, end: count });
-    await Promise.resolve();
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     await fixture.whenStable();
     fixture.detectChanges();
   };
@@ -279,7 +279,7 @@ describe('EvidenceTimelineComponent', () => {
     Object.defineProperty(viewport.elementRef.nativeElement, 'clientHeight', { value: 500 });
     viewport.checkViewportSize();
     viewport.setRenderedRange({ start: 0, end: 1 });
-    await Promise.resolve();
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     await fixture.whenStable();
     fixture.detectChanges();
     const help = root.querySelector('app-evidence-event-help');

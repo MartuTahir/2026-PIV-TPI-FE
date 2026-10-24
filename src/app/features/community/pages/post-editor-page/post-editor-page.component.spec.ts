@@ -530,44 +530,7 @@ describe('PostEditorPageComponent', () => {
 
   it('navigates back to community feed upon cancellation', () => {
     component.onCancel();
-    expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community'], {
-      queryParams: { foro: 'f-1', tab: null },
-    });
-  });
-
-  it('shows a back link to the community above the editor', () => {
-    const backLink = (fixture.nativeElement as HTMLElement).querySelector('app-back-link');
-
-    expect(backLink?.textContent).toContain('Volver a la comunidad');
-  });
-
-  it('goes back to the forum and feed tab the editor was opened from', () => {
-    activatedRouteMock.snapshot.queryParamMap.get = vi.fn().mockImplementation((key: string) => {
-      if (key === 'foro') return 'f-2';
-      if (key === 'tab') return 'unanswered';
-      return null;
-    });
-
-    const queryFixture = TestBed.createComponent(PostEditorPageComponent);
-    const queryComponent = queryFixture.componentInstance;
-    queryFixture.detectChanges();
-
-    expect(queryComponent.returnParams()).toEqual({ foro: 'f-2', tab: 'unanswered' });
-    queryComponent.onCancel();
-    expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community'], {
-      queryParams: { foro: 'f-2', tab: 'unanswered' },
-    });
-  });
-
-  it('ignores an unknown tab when going back', () => {
-    activatedRouteMock.snapshot.queryParamMap.get = vi
-      .fn()
-      .mockImplementation((key: string) => (key === 'tab' ? 'nope' : null));
-
-    const queryFixture = TestBed.createComponent(PostEditorPageComponent);
-    queryFixture.detectChanges();
-
-    expect(queryFixture.componentInstance.returnParams()['tab']).toBeNull();
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community']);
   });
 
   it('loads available challenges using MyAttemptsService, filters by cohort and COMPLETED status, and adds route challenge if present', () => {

@@ -284,21 +284,6 @@ export const SKY_PRESETS: Record<'day' | 'sunset' | 'night', SkyPreset> = {
   },
 };
 
-type SkyAtmosphere = keyof typeof SKY_PRESETS;
-
-const blendValue = (from: number, to: number, progress: number): number =>
-  from + (to - from) * progress;
-
-function blendColor(from: string, to: string, progress: number): string {
-  const a = parseColor(from, [0, 0, 0, 1]);
-  const b = parseColor(to, [0, 0, 0, 1]);
-  const r = Math.round(blendValue(a[0], b[0], progress) * 255);
-  const g = Math.round(blendValue(a[1], b[1], progress) * 255);
-  const blue = Math.round(blendValue(a[2], b[2], progress) * 255);
-  const alpha = blendValue(a[3], b[3], progress);
-  return `rgba(${r}, ${g}, ${blue}, ${alpha})`;
-}
-
 export interface CloudSkyOptions {
   background?: string;
   baseColor?: string;
@@ -318,7 +303,6 @@ export interface CloudSkyInstance {
   setAltitude(val: number): void;
   update(opts: CloudSkyOptions): void;
   applyPreset(name: 'day' | 'sunset' | 'night'): void;
-  applyBlend(from: SkyAtmosphere, to: SkyAtmosphere, progress: number): void;
 }
 
 export function createCloudSky(
@@ -370,7 +354,6 @@ export function createCloudSky(
       setAltitude: () => undefined,
       update: () => undefined,
       applyPreset: () => undefined,
-      applyBlend: () => undefined,
     };
   }
 
@@ -383,7 +366,6 @@ export function createCloudSky(
       setAltitude: () => undefined,
       update: () => undefined,
       applyPreset: () => undefined,
-      applyBlend: () => undefined,
     };
   }
 
@@ -395,7 +377,6 @@ export function createCloudSky(
       setAltitude: () => undefined,
       update: () => undefined,
       applyPreset: () => undefined,
-      applyBlend: () => undefined,
     };
   }
   gl.attachShader(prog, vs);
@@ -408,7 +389,6 @@ export function createCloudSky(
       setAltitude: () => undefined,
       update: () => undefined,
       applyPreset: () => undefined,
-      applyBlend: () => undefined,
     };
   }
   gl.useProgram(prog);
@@ -525,25 +505,6 @@ export function createCloudSky(
     applyPreset(name: 'day' | 'sunset' | 'night'): void {
       const preset = SKY_PRESETS[name];
       if (preset) this.update(preset);
-    },
-    applyBlend(from: SkyAtmosphere, to: SkyAtmosphere, progress: number): void {
-      const fromPreset = SKY_PRESETS[from];
-      const toPreset = SKY_PRESETS[to];
-      this.update({
-        background: blendColor(fromPreset.background, toPreset.background, progress),
-        baseColor: blendColor(fromPreset.baseColor, toPreset.baseColor, progress),
-        accentColor: blendColor(fromPreset.accentColor, toPreset.accentColor, progress),
-        density: blendValue(fromPreset.density, toPreset.density, progress),
-        speed: blendValue(fromPreset.speed, toPreset.speed, progress),
-        size: blendValue(fromPreset.size, toPreset.size, progress),
-        altitude: blendValue(fromPreset.altitude, toPreset.altitude, progress),
-        night: blendValue(fromPreset.night, toPreset.night, progress),
-        sun: {
-          x: blendValue(fromPreset.sun.x, toPreset.sun.x, progress),
-          y: blendValue(fromPreset.sun.y, toPreset.sun.y, progress),
-          glow: blendColor(fromPreset.sun.glow, toPreset.sun.glow, progress),
-        },
-      });
     },
   };
 }

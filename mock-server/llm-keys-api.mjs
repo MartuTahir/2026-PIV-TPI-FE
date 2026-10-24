@@ -271,36 +271,6 @@ export function registerLlmKeysMock(app, { requireSession }) {
     return rows;
   }
 
-  /**
-   * Approximate balance of a key (4.17.0): the last correction plus the top-ups after it, minus a
-   * fixed usage, since this mock does not record calls.
-   */
-  const MOCK_CONSUMED_UNITS = 12500n;
-  const units = amount => {
-    const [whole, fraction = ''] = String(amount).split('.');
-    return BigInt(whole) * 10000n + BigInt((fraction + '0000').slice(0, 4));
-  };
-  const usd = value => {
-    const sign = value < 0n ? '-' : '';
-    const abs = value < 0n ? -value : value;
-    return `${sign}${abs / 10000n}.${String(abs % 10000n).padStart(4, '0')}`;
-  };
-  const fundsOf = c => {
-    const movements = c.funds_movements ?? [];
-    const lastSet = movements.map(m => m.kind).lastIndexOf('SET');
-    const funded = movements
-      .slice(Math.max(lastSet, 0))
-      .reduce((total, m) => total + units(m.amount_usd), 0n);
-    const consumed = movements.length ? MOCK_CONSUMED_UNITS : 0n;
-    return {
-      funded_usd: usd(funded),
-      consumed_usd: usd(consumed),
-      remaining_usd: usd(funded - consumed),
-      since: lastSet >= 0 ? movements[lastSet].at : null,
-      last_movement: movements.at(-1) ?? null,
-    };
-  };
-
   const card = c => ({
     id: c.id,
     provider_key: c.provider_key,
@@ -312,40 +282,7 @@ export function registerLlmKeysMock(app, { requireSession }) {
     rotated_at: c.rotated_at,
     models: c.models,
     usage: usagesOf(c),
-    funds: fundsOf(c),
   });
-
-  /** Loads the balance of a key and answers it as the consumption API does. */
-  const loadFunds = (kind, findKey) => (req, res) => {
-    const user = authorized(req, res);
-    if (!user) return undefined;
-    const credential = findKey(req);
-    if (!credential) return problem(res, 404, 'not_found', 'La key no existe.');
-    const amount = String(req.body?.amount_usd ?? '');
-    if (!/^\d{1,8}(\.\d{1,4})?$/.test(amount)) {
-      return problem(res, 422, 'invalid_amount', 'Monto inválido.');
-    }
-    if (kind === 'TOP_UP' && units(amount) === 0n) {
-      return problem(res, 422, 'invalid_parameter', 'Una recarga tiene que ser mayor que cero.', {
-        parameter: 'amount_usd',
-      });
-    }
-    if (!String(req.body?.reason ?? '').trim()) {
-      return problem(res, 422, 'invalid_parameter', 'Falta el motivo.', { parameter: 'reason' });
-    }
-    credential.funds_movements = [
-      ...(credential.funds_movements ?? []),
-      { kind, amount_usd: usd(units(amount)), by: user.id, at: new Date().toISOString() },
-    ];
-    return send(res, kind === 'TOP_UP' ? 201 : 200, {
-      credential_id: credential.id,
-      provider_key: credential.provider_key,
-      display_name: credential.display_name,
-      scope: credential.course ? 'COURSE' : 'GLOBAL',
-      course_cohort_id: credential.course ?? null,
-      ...fundsOf(credential),
-    });
-  };
 
   const authorized = (req, res) => {
     const user = requireSession(req, res);
@@ -395,16 +332,6 @@ export function registerLlmKeysMock(app, { requireSession }) {
       return true;
     }
     return false;
-  }
-
-  // The admin loads a global key through the consumption API; a course and a teacher, through
-  // their own providers API.
-  const byId = req => state.credentials.find(c => c.id === req.params.id && !c.course);
-  app.put('/api/llm/admin/consumption/credentials/:id/funds', loadFunds('SET', byId));
-  app.post('/api/llm/admin/consumption/credentials/:id/funds/top-ups', loadFunds('TOP_UP', byId));
-  for (const base of ['/api/llm/courses/:courseId', '/api/llm/me']) {
-    app.put(`${base}/provider-credentials/:id/funds`, loadFunds('SET', find));
-    app.post(`${base}/provider-credentials/:id/funds/top-ups`, loadFunds('TOP_UP', find));
   }
 
   const scopes = ['/api/llm/admin', '/api/llm/courses/:courseId', '/api/llm/me'];

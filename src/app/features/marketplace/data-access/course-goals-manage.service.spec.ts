@@ -11,7 +11,6 @@ import {
   problemTypeSlug,
 } from '../../../core/models/problem-details.model';
 import { I18nPort } from '../../../core/i18n/i18n.port';
-import { englishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import {
   CourseGoalsManageService,
   goalErrorMessage,
@@ -26,7 +25,7 @@ import {
 describe('mapGoalApiError', () => {
   function createApiError(
     detail: string,
-    errors?: { field: string; message: string; code?: string }[],
+    errors?: { field: string; message: string }[],
     slug = 'goal-invalid-parameters',
   ): ApiError {
     const problem = {
@@ -112,81 +111,6 @@ describe('mapGoalApiError', () => {
 
     const message = goalErrorMessage(i18n, error);
     expect(message).toBe('La meta ya fue completada.');
-  });
-
-  describe('closing time errors (#11165)', () => {
-    const MUST_BE_FUTURE = 'La fecha de cierre debe ser posterior a la fecha actual.';
-    const DURATION_KEY = 'marketplace.goals.validation.closesAtDurationExceeded';
-
-    it('explains the @Future rejection in the field instead of the raw Bean Validation text', () => {
-      const error = createApiError('La solicitud contiene campos inválidos.', [
-        {
-          field: 'closesAt',
-          message: 'debe ser una fecha futura',
-          code: 'VALIDATION_INVALID_VALUE',
-        },
-      ]);
-
-      const { fieldErrors } = mapGoalApiError(error, spanishI18n());
-
-      expect(fieldErrors['closesAt']).toBe(MUST_BE_FUTURE);
-      expect(fieldErrors['closes_at']).toBe(MUST_BE_FUTURE);
-    });
-
-    it('explains the 2-month limit in the field', () => {
-      const error = createApiError('Duración excedida', [
-        { field: 'closes_at', message: 'max 2 months', code: 'MARKET_GOAL_DURATION_EXCEEDED' },
-      ]);
-
-      // The form adds the max date to this text, so the key is handed over as is.
-      expect(mapGoalApiError(error, spanishI18n()).fieldErrors['closesAt']).toBe(DURATION_KEY);
-    });
-
-    it('keeps the backend message for another code or no code', () => {
-      const error = createApiError('Inválido', [
-        { field: 'closes_at', message: 'formato inválido', code: 'VALIDATION_INVALID_FORMAT' },
-      ]);
-      const noCode = createApiError('Inválido', [{ field: 'closes_at', message: 'sin código' }]);
-
-      expect(mapGoalApiError(error, spanishI18n()).fieldErrors['closesAt']).toBe(
-        'formato inválido',
-      );
-      expect(mapGoalApiError(noCode, spanishI18n()).fieldErrors['closesAt']).toBe('sin código');
-    });
-
-    it('does not translate the same code on other fields', () => {
-      const error = createApiError('Inválido', [
-        { field: 'title', message: 'título inválido', code: 'VALIDATION_INVALID_VALUE' },
-      ]);
-
-      expect(mapGoalApiError(error, spanishI18n()).fieldErrors['title']).toBe('título inválido');
-    });
-
-    it('keeps the backend message when no translator is given', () => {
-      const error = createApiError('Inválido', [
-        {
-          field: 'closesAt',
-          message: 'debe ser una fecha futura',
-          code: 'VALIDATION_INVALID_VALUE',
-        },
-      ]);
-
-      expect(mapGoalApiError(error).fieldErrors['closesAt']).toBe('debe ser una fecha futura');
-    });
-
-    it('uses the active language', () => {
-      const error = createApiError('Invalid', [
-        {
-          field: 'closesAt',
-          message: 'debe ser una fecha futura',
-          code: 'VALIDATION_INVALID_VALUE',
-        },
-      ]);
-
-      expect(mapGoalApiError(error, englishI18n()).fieldErrors['closesAt']).toBe(
-        'Closing date must be in the future.',
-      );
-    });
   });
 });
 

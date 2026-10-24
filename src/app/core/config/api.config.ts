@@ -172,24 +172,4 @@ export const API = {
   gitLinkStart: (provider: string) => `${API_BASE}/api/users/me/git-links/${provider}/start`,
   gitLinkCallback: (provider: string) => `${API_BASE}/api/users/me/git-links/${provider}/callback`,
   gitLinkByProvider: (provider: string) => `${API_BASE}/api/users/me/git-links/${provider}`,
-  // Market auctions of one course (tpi-market). Staff reads drafts and scheduled ones on
-  // `/drafts`, open ones on the collection, and any one with its version on `/{id}`.
-  marketAuctions: (courseId: string) =>
-    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions`,
-  marketAuctionDrafts: (courseId: string) =>
-    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/drafts`,
-  // TODO(backend): GET /auctions/history (ended and cancelled auctions) is not in tpi-market yet.
-  marketAuctionHistory: (courseId: string) =>
-    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/history`,
-  marketAuction: (courseId: string, auctionId: string) =>
-    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}`,
-  marketAuctionDetail: (courseId: string, auctionId: string) =>
-    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/detail`,
-  marketAuctionSchedule: (courseId: string, auctionId: string) =>
-    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/schedule`,
-  marketAuctionCancel: (courseId: string, auctionId: string) =>
-    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/cancel`,
-  // TODO(backend): POST /auctions/{id}/open (open a draft now) is not in tpi-market yet.
-  marketAuctionOpen: (courseId: string, auctionId: string) =>
-    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/open`,
 } as const;

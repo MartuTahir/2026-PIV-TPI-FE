@@ -103,16 +103,8 @@ export class AlertsPageComponent {
     // t() does not read the language signal: reading it here re-labels the tabs on a switch.
     this.i18n.lang();
     const tabs: GenericTabItem[] = [
-      {
-        id: 'thresholds',
-        label: this.i18n.t('admin.alerts.tabs.thresholds'),
-        count: this.thresholds().length,
-      },
-      {
-        id: 'alerts',
-        label: this.i18n.t('admin.alerts.tabs.alerts'),
-        count: this.activeAlertsCount(),
-      },
+      { id: 'thresholds', label: 'Umbrales configurados', count: this.thresholds().length },
+      { id: 'alerts', label: 'Alertas', count: this.activeAlertsCount() },
       {
         id: 'manual',
         label: this.i18n.t('admin.alerts.manual.list.tab'),
@@ -303,9 +295,7 @@ export class AlertsPageComponent {
         this.isMutating.set(false);
         this.closeModal();
         this.feedbackSuccess.set(
-          this.i18n.t(
-            `admin.alerts.feedback.${threshold ? 'thresholdUpdated' : 'thresholdCreated'}`,
-          ),
+          threshold ? 'Umbral actualizado correctamente.' : 'Umbral creado correctamente.',
         );
         this.thresholdsResource.reload();
       },
@@ -313,12 +303,10 @@ export class AlertsPageComponent {
         this.isMutating.set(false);
         // The auth interceptor hands an ApiError, so the status is read from either shape.
         if (backofficeErrorStatus(err) === 409) {
-          this.feedbackError.set(this.i18n.t('admin.alerts.feedback.duplicate'));
+          this.feedbackError.set('Ya existe un umbral configurado para ese indicador y curso.');
         } else {
           this.feedbackError.set(
-            this.i18n.t('admin.alerts.feedback.saveFailed', {
-              reason: backofficeErrorText(err, this.i18n).message,
-            }),
+            `No se pudo guardar el umbral de alerta. ${backofficeErrorText(err, this.i18n).message}`,
           );
         }
       },
@@ -349,15 +337,13 @@ export class AlertsPageComponent {
       next: () => {
         this.isMutating.set(false);
         this.cancelDeleteThreshold();
-        this.feedbackSuccess.set(this.i18n.t('admin.alerts.feedback.thresholdDeleted'));
+        this.feedbackSuccess.set('Umbral eliminado correctamente.');
         this.thresholdsResource.reload();
       },
       error: (err: unknown) => {
         this.isMutating.set(false);
         this.feedbackError.set(
-          this.i18n.t('admin.alerts.feedback.deleteFailed', {
-            reason: backofficeErrorText(err, this.i18n).message,
-          }),
+          `No se pudo eliminar el umbral. ${backofficeErrorText(err, this.i18n).message}`,
         );
       },
     });
@@ -389,12 +375,12 @@ export class AlertsPageComponent {
       next: () => {
         this.isNotifying.set(false);
         this.closeNotifyModal();
-        this.feedbackSuccess.set(this.i18n.t('admin.alerts.feedback.notifySent'));
+        this.feedbackSuccess.set('Notificación enviada a los alumnos afectados.');
         this.alertsResource.reload();
       },
       error: () => {
         this.isNotifying.set(false);
-        this.feedbackError.set(this.i18n.t('admin.alerts.feedback.notifyFailed'));
+        this.feedbackError.set('Error al enviar la notificación a los alumnos afectados.');
       },
     });
   }

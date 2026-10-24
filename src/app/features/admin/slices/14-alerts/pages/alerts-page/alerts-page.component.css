@@ -6,7 +6,7 @@
 .alerts-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--page-gap);
+  gap: 1.25rem;
 }
 
 .page-head {
@@ -14,7 +14,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4) var(--space-5);
+  gap: 1rem 1.5rem;
 }
 
 /* The title may wrap at narrow widths, so the help never falls off the screen. */
@@ -28,12 +28,12 @@
 .header-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: 0.75rem;
 }
 
 .tab-panel {
   display: grid;
-  gap: var(--space-4);
+  gap: 1rem;
 }
 
 .loading-state {

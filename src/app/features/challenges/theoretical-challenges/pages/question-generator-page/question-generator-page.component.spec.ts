@@ -16,7 +16,6 @@ import {
   GenerationRequestParameters,
 } from '../../data-access/question-generator.models';
 import {
-  EMPTY_TYPE_PERCENT,
   DEFAULT_GENERATION_FORM,
   GenerationFormValue,
 } from '../../data-access/question-generator.rules';
@@ -227,13 +226,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     fillAndSubmit(
       fixture,
       validForm({
-        typePercent: {
-          ...EMPTY_TYPE_PERCENT,
-          multipleChoice: 50,
-          trueFalse: 20,
-          shortAnswer: 10,
-          openAnswer: 10,
-        },
+        typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 10 },
       }),
     );
 
@@ -1203,7 +1196,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
       expect(form(fixture).value()).toEqual({
         totalQuestions: 5,
-        typePercent: { ...EMPTY_TYPE_PERCENT, ...PARAMS.typePercent },
+        typePercent: PARAMS.typePercent,
         difficultyPercent: PARAMS.difficultyPercent,
         documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }],
         focusTopic: 'normalización',

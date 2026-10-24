@@ -6,8 +6,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--space-4);
-  margin-bottom: var(--space-5);
+  gap: 1rem;
+  margin-bottom: 1.5rem;
 }
 
 .filter-search {
@@ -26,7 +26,7 @@
 .alerts-container {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
-  gap: var(--space-4);
+  gap: 1.25rem;
   align-items: stretch;
   margin: 0;
   padding: 0;
@@ -50,14 +50,11 @@
     box-shadow 0.15s ease;
 }
 
-/* TODO(ui-kit#205): drop these ::ng-deep rules once GenericCard fills its cell and takes an
-   outline color. ui-review: UI-004; the kit card draws its box in an inner div. */
 .alert-card ::ng-deep .tpi-card {
   flex: 1 1 auto;
   border-left: 4px solid var(--tpi-success);
 }
 
-/* ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#205. */
 .alert-card.alert-inactive ::ng-deep .tpi-card {
   border-left-color: var(--tpi-text-secondary);
 }
@@ -80,7 +77,7 @@
 
 .indicator-title {
   margin: 0;
-  font-size: var(--fs-body);
+  font-size: 1rem;
   font-weight: 600;
   line-height: 1.25;
 }
@@ -89,8 +86,8 @@
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
+  gap: 0.5rem;
+  margin-top: 0.75rem;
 }
 
 .metric-row,
@@ -98,8 +95,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-2);
-  font-size: var(--fs-ui);
+  gap: 0.5rem;
+  font-size: 0.875rem;
 }
 
 .metric-label {
@@ -108,13 +105,13 @@
 
 .metric-value,
 .duration-value {
-  font-family: var(--font-mono);
+  font-family: ui-monospace, monospace;
   font-weight: 600;
 }
 
 .alert-details {
-  margin: var(--space-1) 0;
-  font-size: var(--fs-ui);
+  margin: 0.25rem 0;
+  font-size: 0.875rem;
   color: var(--tpi-text-secondary);
   line-height: 1.4;
   overflow-wrap: break-word;
@@ -123,10 +120,10 @@
 .timestamps-row {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 0.25rem;
   margin-top: auto;
-  padding-top: var(--space-2);
-  font-size: var(--fs-small);
+  padding-top: 0.5rem;
+  font-size: 0.8125rem;
   color: var(--tpi-text-secondary);
 }
 
@@ -140,9 +137,9 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--tpi-border);
   min-height: 2.5rem;
 }

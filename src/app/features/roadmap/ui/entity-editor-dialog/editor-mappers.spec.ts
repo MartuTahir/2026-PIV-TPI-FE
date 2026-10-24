@@ -5,14 +5,14 @@ import {
   toEditorBiome,
   toRoadmapBiome,
 } from './editor-mappers';
-import type { EditableActivity } from '../../data-access/roadmap/roadmap.models';
+import type { Activity } from '../../data-access/roadmap/roadmap.models';
 import type { EditorResult } from './entity-editor-dialog.component';
 
 function result(overrides: Partial<EditorResult> = {}): EditorResult {
   return { title: 'Título', description: '', ...overrides };
 }
 
-function activity(overrides: Partial<EditableActivity> = {}): EditableActivity {
+function activity(overrides: Partial<Activity> = {}): Activity {
   return {
     id: 'n-1',
     name: 'Nodo',
@@ -26,15 +26,6 @@ function activity(overrides: Partial<EditableActivity> = {}): EditableActivity {
 }
 
 describe('newNodeFromEditor', () => {
-  it('passes selected item effects to the post-creation save', () => {
-    const dto = newNodeFromEditor(
-      result({
-        nodeType: 'practical-challenge',
-        allowedItemEffects: ['ABSORB_FAILURE'],
-      }),
-    );
-    expect(dto.allowedItemEffects).toEqual(['ABSORB_FAILURE']);
-  });
   it('reads isMandatory from the dialog for a content node', () => {
     const dto = newNodeFromEditor(result({ nodeType: 'theory', isMandatory: false }));
     expect(dto.isMandatory).toBe(false);
@@ -95,15 +86,7 @@ describe('newNodeFromEditor', () => {
   });
 
   it('never takes the retries from the dialog: they belong to the Motor (P-23)', () => {
-    // Sending 1 here would override the Motor's default for every new node; absent means no override.
-    expect(newNodeFromEditor(result({ nodeType: 'practical-challenge' })).allowedRetries).toBe(
-      undefined,
-    );
-  });
-
-  it('carries whether the new node uses the AI, off when the dialog does not say', () => {
-    expect(newNodeFromEditor(result({ usesAi: true })).usesAi).toBe(true);
-    expect(newNodeFromEditor(result({})).usesAi).toBe(false);
+    expect(newNodeFromEditor(result({ nodeType: 'practical-challenge' })).allowedRetries).toBe(1);
   });
 });
 
@@ -256,37 +239,5 @@ describe('biome round trip (editor <-> roadmap)', () => {
   it('maps the pirate biome to the roadmap pirate name', () => {
     expect(toRoadmapBiome('pirate')).toBe('pirate');
     expect(toEditorBiome('pirate')).toBe('pirate');
-  });
-});
-
-describe('editedNodeFromEditor limits', () => {
-  it('clears saved challenge limits when their seeded fields are empty', () => {
-    const current = activity({
-      type: 'practical-challenge',
-      allowedRetries: 4,
-      timeLimitMinutes: 35,
-    });
-    const dto = editedNodeFromEditor(
-      result({ nodeType: 'practical-challenge', allowedRetries: null, timeLimitMinutes: null }),
-      current,
-    );
-
-    expect(dto.allowedRetries).toBeNull();
-    expect(dto.timeLimitMinutes).toBeNull();
-  });
-
-  it('keeps saved challenge limits when their seeded values are unchanged', () => {
-    const current = activity({
-      type: 'practical-challenge',
-      allowedRetries: 4,
-      timeLimitMinutes: 35,
-    });
-    const dto = editedNodeFromEditor(
-      result({ nodeType: 'practical-challenge', allowedRetries: 4, timeLimitMinutes: 35 }),
-      current,
-    );
-
-    expect(dto.allowedRetries).toBe(4);
-    expect(dto.timeLimitMinutes).toBe(35);
   });
 });

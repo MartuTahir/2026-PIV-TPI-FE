@@ -18,7 +18,6 @@ const DRAFT: NodeDraft = {
     livesPolicy: 'RECOVERY',
     available: false,
     iconKey: 'generic_star',
-    usesAi: true,
   },
 };
 
@@ -61,14 +60,5 @@ describe('NodeDraftStorage', () => {
     );
 
     expect(storage.take(DRAFT.unitId)).toBeNull();
-  });
-
-  it('keeps whether the node uses the AI, and accepts a draft saved before that field', () => {
-    storage.save(DRAFT);
-    expect(storage.take(DRAFT.unitId)?.form.usesAi).toBe(true);
-
-    const { usesAi: _dropped, ...withoutAi } = DRAFT.form;
-    storage.save({ ...DRAFT, form: withoutAi });
-    expect(storage.take(DRAFT.unitId)?.form.usesAi).toBeUndefined();
   });
 });

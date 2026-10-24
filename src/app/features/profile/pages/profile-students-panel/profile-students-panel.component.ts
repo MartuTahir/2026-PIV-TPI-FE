@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import {
-  GenericButton,
   GenericCard,
   GenericEmptyState,
   GenericPagination,
@@ -40,7 +39,6 @@ const PAGE_SIZES = [10, 25, 50];
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
-    GenericButton,
     GenericCard,
     GenericEmptyState,
     GenericPagination,
@@ -65,11 +63,7 @@ const PAGE_SIZES = [10, 25, 50];
             role="status"
             [title]="'profile.students.errorTitle' | t"
             [description]="'profile.students.errorDescription' | t"
-          >
-            <generic-button action variant="ghost" size="sm" (click)="retryCohorts()">
-              {{ 'profile.students.retry' | t }}
-            </generic-button>
-          </generic-empty-state>
+          />
         } @else if (cohortOptions().length === 0) {
           <generic-empty-state
             [title]="'profile.students.noCourses' | t"
@@ -112,11 +106,7 @@ const PAGE_SIZES = [10, 25, 50];
               role="status"
               [title]="'profile.students.errorTitle' | t"
               [description]="'profile.students.errorDescription' | t"
-            >
-              <generic-button action variant="ghost" size="sm" (click)="retryRoster()">
-                {{ 'profile.students.retry' | t }}
-              </generic-button>
-            </generic-empty-state>
+            />
           } @else if (students().length === 0) {
             <div role="status">
               <generic-empty-state
@@ -227,14 +217,6 @@ export class ProfileStudentsPanelComponent {
     () => this.rosterResource.isLoading() && !this.rosterResource.value(),
   );
   protected readonly rosterFailed = computed(() => !!this.rosterResource.error());
-
-  protected retryCohorts(): void {
-    this.cohortsResource.reload();
-  }
-
-  protected retryRoster(): void {
-    this.rosterResource.reload();
-  }
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();

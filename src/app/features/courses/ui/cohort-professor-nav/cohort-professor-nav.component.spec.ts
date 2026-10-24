@@ -141,12 +141,10 @@ describe('CohortProfessorNavComponent', () => {
 
     expect(hrefs).toEqual([
       '/courses/test-cohort-123/general',
-      '/courses/test-cohort-123/progress',
       '/courses/test-cohort-123/my-attempts',
       '/courses/test-cohort-123/my-attendance',
     ]);
     expect(compiled.textContent).toContain('Asistencias');
-    expect(compiled.textContent).toContain('Mi progreso');
     expect(compiled.textContent).toContain('Mis intentos');
     expect(hrefs.some(href => href?.endsWith('/ai-consumption'))).toBe(false);
   });

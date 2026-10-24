@@ -25,6 +25,13 @@
   color: var(--tpi-text-secondary);
 }
 
+.notice-detail {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  overflow-wrap: anywhere;
+}
+
 .page-links {
   display: flex;
   flex-wrap: wrap;

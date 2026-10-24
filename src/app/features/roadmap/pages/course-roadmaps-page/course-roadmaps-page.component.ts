@@ -30,7 +30,7 @@ import {
   type GenericRadioOption,
   GenericSelect,
   type GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericSwitch,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
@@ -41,7 +41,6 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
-import { isSessionFailure } from '../../data-access/load-failure';
 import {
   cloneErrorKey,
   type ClonedRoadmap,
@@ -98,7 +97,7 @@ const GROUP_ERRORS = new Set(['roadmap.groups-required', 'roadmap.group-unknown'
     GenericModal,
     GenericRadioGroup,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     GenericSwitch,
     GenericViewToggle,
     OverlayFocusDirective,
@@ -214,8 +213,6 @@ export class CourseRoadmapsPageComponent {
   /** Failure that is not about a field (not the owner, archived course...), shown in the dialog. */
   readonly cloneError = signal('');
   readonly cloneCoursesState = signal<'loading' | 'ready' | 'error'>('loading');
-  /** The courses failed to load because the session is gone, so the message says to sign in. */
-  readonly cloneSessionFailed = signal(false);
   /** Filled when something of the copy lost its anchor to Courses: replaces the form. */
   readonly cloneResult = signal<ClonedRoadmap | null>(null);
   private readonly cloneCourses = signal<readonly { id: string; label: string }[]>([]);
@@ -501,10 +498,7 @@ export class CourseRoadmapsPageComponent {
         );
         this.cloneCoursesState.set('ready');
       },
-      error: (error: unknown) => {
-        this.cloneSessionFailed.set(isSessionFailure(error));
-        this.cloneCoursesState.set('error');
-      },
+      error: () => this.cloneCoursesState.set('error'),
     });
   }
 

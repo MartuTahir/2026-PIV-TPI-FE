@@ -6,14 +6,12 @@ import { TheoryTranslate } from './theory-translate';
 
 import {
   DifficultyPercent,
-  FullTypePercent,
   GenerationDocumentReference,
   GenerationMaterialDocument,
   GenerationRequest,
   GenerationRequestParameters,
   GenerationRequestPayload,
   GeneratorProblem,
-  OPTIONAL_TYPE_PERCENT_FIELDS,
   TypePercent,
 } from './question-generator.models';
 
@@ -47,7 +45,7 @@ export interface GenerationFormDocument {
 /** Everything the professor fills in before asking for a generation. */
 export interface GenerationFormValue {
   totalQuestions: number;
-  typePercent: FullTypePercent;
+  typePercent: TypePercent;
   difficultyPercent: DifficultyPercent;
   documents: GenerationFormDocument[];
   focusTopic: string;
@@ -66,45 +64,10 @@ export type GenerationFormField =
 /** Messages of the invalid fields; an empty object means the form can be sent. */
 export type GenerationFormErrors = Partial<Record<GenerationFormField, string>>;
 
-/** A split by type with every type at 0, under the one a request returns. */
-export const EMPTY_TYPE_PERCENT: FullTypePercent = {
-  multipleChoice: 0,
-  trueFalse: 0,
-  shortAnswer: 0,
-  openAnswer: 0,
-  matching: 0,
-  ordering: 0,
-  missingWord: 0,
-  numeric: 0,
-  cloze: 0,
-};
-
-/**
- * The split by type that E1 carries: the types added later go only when they are asked for, so a
- * llm-service that does not know them yet still takes a request that does not use them.
- * @param split the split of the form
- * @returns the split to send
- */
-const toTypePercentPayload = (split: FullTypePercent): TypePercent => {
-  const payload: TypePercent = { ...split };
-  for (const field of OPTIONAL_TYPE_PERCENT_FIELDS) {
-    if (payload[field] === 0) {
-      delete payload[field];
-    }
-  }
-  return payload;
-};
-
 /** The split the form starts with: a mix most professors keep. */
 export const DEFAULT_GENERATION_FORM: GenerationFormValue = {
   totalQuestions: 10,
-  typePercent: {
-    ...EMPTY_TYPE_PERCENT,
-    multipleChoice: 50,
-    trueFalse: 20,
-    shortAnswer: 10,
-    openAnswer: 20,
-  },
+  typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 20 },
   difficultyPercent: { easy: 30, medium: 50, hard: 20 },
   documents: [],
   focusTopic: '',
@@ -242,7 +205,7 @@ export const toGenerationPayload = (value: GenerationFormValue): GenerationReque
   const payload: GenerationRequestPayload = {
     kind: 'THEORY',
     totalQuestions: value.totalQuestions,
-    typePercent: toTypePercentPayload(value.typePercent),
+    typePercent: { ...value.typePercent },
     difficultyPercent: { ...value.difficultyPercent },
     documents,
   };
@@ -450,8 +413,7 @@ export const toAdjustedForm = (
   return {
     value: {
       totalQuestions: request.totalQuestions,
-      // A request from before the new types returns only four of them: the rest start at 0.
-      typePercent: { ...EMPTY_TYPE_PERCENT, ...parameters.typePercent },
+      typePercent: { ...parameters.typePercent },
       difficultyPercent: { ...parameters.difficultyPercent },
       documents,
       focusTopic: parameters.focusTopic ?? '',

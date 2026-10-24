@@ -1,13 +1,6 @@
 import { forkJoin, map, of, switchMap, throwError, type Observable } from 'rxjs';
 
 import { RoadmapDataPort } from './roadmap-data.port';
-import {
-  activitiesOf,
-  isBoundaryNode,
-  isEditableActivity,
-  withSubsections,
-} from './roadmap.models';
-import { blocksOnlyTheAttempt } from '../../domain/unlock-rules';
 import type {
   NodeBlockReason,
   NodeDetail,
@@ -64,8 +57,7 @@ export function loadUnitContent(
   // Read by the student's unit page, which explains a failure itself: no global toast.
   return port.getRoadmap(courseCohortId, groupId, { quiet: true }).pipe(
     switchMap(roadmap => {
-      // A zone (HU-58) has its own island and its own contents, like a unit
-      const section = withSubsections(roadmap.sections).find(({ id }) => id === sectionId);
+      const section = roadmap.sections.find(({ id }) => id === sectionId);
       if (!section) {
         return throwError(() => new UnitNotFoundError(sectionId));
       }
@@ -81,21 +73,13 @@ export function loadUnitContent(
 }
 
 /**
- * A unit is locked for the student when it has nodes and none of them can be started: every one
- * only reveals it exists. It reads the merged entries, so it covers every node type — units without
- * content nodes included, which the old content-only check missed.
- *
- * A single startable node opens the whole unit: another node still locked by its own prerequisite
- * is not a reason to keep the student out. A lock that only blocks the attempt — no lives, or the
- * unit's mandatory reading still pending — is not a reason either, because the student can walk in
- * and read or look around. The entry lock derived from the unit's own rules lives in
- * `sectionLockState`.
+ * A unit is locked for the student when it has nodes and every one of them only reveals it exists:
+ * no node to enter. It reads the merged entries, so it covers every node type — units without
+ * content nodes included, which the old content-only check missed. The entry lock derived from the
+ * unit's own rules lives in `sectionLockState`.
  */
 export function isUnitLocked(entries: readonly UnitNodeEntry[]): boolean {
-  return (
-    entries.length > 0 &&
-    !entries.some(entry => entry.status !== 'locked' || blocksOnlyTheAttempt(entry.blockReason))
-  );
+  return entries.length > 0 && entries.every(entry => entry.status === 'locked');
 }
 
 /** Read vs visible content nodes, for the summary line above the list. */
@@ -124,7 +108,10 @@ export interface UnitNodeEntry {
   blockReason?: NodeBlockReason;
   /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
   availableAt?: string;
-  /** The full rule, when supplied by the roadmap, and the missing requirements from progress. */
+  /**
+   * Present when locked by `prerequisite_pending`: the node's whole rule and what is left of it, so
+   * the list can say what to complete (T-59.3). Absent on an older backend: the generic reason stays.
+   */
   rule?: RuleGroup;
   missing?: MissingRule;
 }
@@ -140,9 +127,7 @@ export function visibleNodeNamesOf(
 ): Map<string, string> {
   const progressById = new Map((progress?.nodes ?? []).map(node => [node.nodeId, node]));
   const names = new Map<string, string>();
-  for (const activity of activitiesOf(sections)) {
-    // A boundary is not a node a rule can name (HU-64): it is system bookkeeping.
-    if (isBoundaryNode(activity)) continue;
+  for (const activity of sections.flatMap(section => section.activities)) {
     const row = progressById.get(activity.id);
     if (row && row.status !== 'locked' && !row.hidden && activity.name) {
       names.set(activity.id, activity.name);
@@ -160,9 +145,6 @@ export function visibleNodeNamesOf(
  * missing row — the progress resource reloading, or the detail not yet loaded — must not hide it.
  * Only an explicit lock (the detail or the progress row) locks it. Non-content nodes keep the old
  * rule: a node with no progress row is locked.
- *
- * The start/end boundaries of a unit (HU-64) are not listed: they are not something the student can
- * enter, so they are neither a pending node nor a reason to call the whole unit locked.
  */
 export function unitNodeEntriesOf(
   section: Section,
@@ -172,7 +154,6 @@ export function unitNodeEntriesOf(
   const progressById = new Map((progress?.nodes ?? []).map(node => [node.nodeId, node]));
   const detailById = new Map(contentDetails.map(detail => [detail.id, detail]));
   return section.activities
-    .filter(isEditableActivity)
     .filter(activity => {
       const nodeProgress = progressById.get(activity.id);
       return !nodeProgress?.hidden;
@@ -181,14 +162,10 @@ export function unitNodeEntriesOf(
       const nodeProgress = progressById.get(activity.id);
       const detail = detailById.get(activity.id);
       const base = { id: activity.id, type: activity.type, isMandatory: activity.isMandatory };
-      // What the student already completed is never locked again: the detail may still say so while
-      // it reloads, and one stale node must not hide a way into the unit.
-      const completed = nodeProgress?.status === 'completed';
       const locked =
-        !completed &&
-        (activity.type === 'theory'
+        activity.type === 'theory'
           ? detail?.status === 'locked' || nodeProgress?.status === 'locked'
-          : (nodeProgress?.status ?? 'locked') === 'locked' || detail?.status === 'locked');
+          : (nodeProgress?.status ?? 'locked') === 'locked' || detail?.status === 'locked';
       if (locked) {
         return {
           ...base,
@@ -196,8 +173,9 @@ export function unitNodeEntriesOf(
           blockReason:
             nodeProgress?.status === 'locked' ? (nodeProgress.blockReason ?? 'unknown') : 'unknown',
           availableAt: nodeProgress?.availableAt,
-          ...(activity.rule ? { rule: activity.rule } : {}),
-          ...(nodeProgress?.missing ? { missing: nodeProgress.missing } : {}),
+          ...(activity.rule && nodeProgress?.missing
+            ? { rule: activity.rule, missing: nodeProgress.missing }
+            : {}),
         };
       }
       return {

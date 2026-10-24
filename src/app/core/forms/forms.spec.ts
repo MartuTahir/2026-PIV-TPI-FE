@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { errorOf, focusFirstInvalid } from './index';
 
@@ -68,7 +68,7 @@ describe('focusFirstInvalid', () => {
     root.remove();
   });
 
-  it('focuses the first aria-invalid element via fallback when called without injector', () => {
+  it('focuses the first aria-invalid element via fallback when called without injector', async () => {
     const host = document.createElement('div');
     host.innerHTML = `
       <input id="ok" />
@@ -76,31 +76,21 @@ describe('focusFirstInvalid', () => {
       <input id="second" aria-invalid="true" />`;
     document.body.appendChild(host);
 
-    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
-    try {
-      focusFirstInvalid(host);
-      vi.advanceTimersToNextFrame();
-    } finally {
-      vi.useRealTimers();
-    }
+    focusFirstInvalid(host);
+    await new Promise(resolve => setTimeout(resolve, 50));
 
     expect(document.activeElement?.id).toBe('first');
     host.remove();
   });
 
-  it('does nothing when no field is invalid', () => {
+  it('does nothing when no field is invalid', async () => {
     const host = document.createElement('div');
     host.innerHTML = '<input id="ok" />';
     document.body.appendChild(host);
 
     const previousActive = document.activeElement;
-    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
-    try {
-      focusFirstInvalid(host);
-      vi.advanceTimersToNextFrame();
-    } finally {
-      vi.useRealTimers();
-    }
+    focusFirstInvalid(host);
+    await new Promise(resolve => setTimeout(resolve, 50));
 
     expect(document.activeElement).toBe(previousActive);
     host.remove();

@@ -26,7 +26,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ActiveSession } from '../../data-access/active-sessions.models';
 import { ActiveSessionsService } from '../../data-access/active-sessions.service';
@@ -224,18 +223,13 @@ export class ActiveSessionsPageComponent {
             : this.i18n.t('profile.sessions.closedAllDescription'),
         );
       },
-      error: (error: unknown) => {
+      error: () => {
         this.selectedSession.set(null);
         this.closeAllRequested.set(false);
         this.closing.set(false);
-        // A 404 means the session was already closed (from another device or by expiring).
-        const gone = error instanceof ApiError && error.problem.status === 404;
-        if (gone) this.sessionsResource.reload();
         this.toast.error(
           this.i18n.t('profile.sessions.closeErrorTitle'),
-          this.i18n.t(
-            gone ? 'profile.sessions.closeErrorGone' : 'profile.sessions.closeErrorDescription',
-          ),
+          this.i18n.t('profile.sessions.closeErrorDescription'),
         );
       },
     });

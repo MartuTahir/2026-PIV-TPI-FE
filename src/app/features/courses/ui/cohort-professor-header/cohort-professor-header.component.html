@@ -1,12 +1,34 @@
 <header class="cohort-header" role="banner">
-  <!-- Row 1: course identity on the left, main actions on the right. -->
-  <div class="header-top">
-    <div class="titles-row">
-      @if (settings().color) {
-        <span class="color-mark" [style.background]="settings().color" aria-hidden="true"></span>
-      }
-      <h1 class="course-title">{{ displayName() }}</h1>
-      <app-help-hint [topic]="help.cohortStatus" />
+  <div class="top-nav-bar" [class.top-nav-bar-student]="isStudent()">
+    <generic-button
+      variant="gold"
+      size="sm"
+      type="button"
+      [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
+      (click)="openRoadmap.emit()"
+    >
+      <generic-icon name="star" [size]="14" />
+      {{ 'courses.card.roadmap' | t }}
+    </generic-button>
+    @if (showAdminMenu()) {
+      <generic-dropdown
+        [label]="'courses.header.adminMenu' | t"
+        align="right"
+        [items]="adminItems()"
+        (itemSelect)="onAdminAction($event)"
+      />
+    }
+  </div>
+
+  <div class="header-main">
+    <div class="header-identity">
+      <div class="titles-row">
+        @if (settings().color) {
+          <span class="color-mark" [style.background]="settings().color" aria-hidden="true"></span>
+        }
+        <h1 class="course-title">{{ displayName() }}</h1>
+        <app-help-hint [topic]="help.cohortStatus" />
+      </div>
 
       <div class="badges-row" role="group" [attr.aria-label]="'courses.header.badgesAria' | t">
         <generic-badge
@@ -36,39 +58,13 @@
           </span>
         </generic-badge>
       </div>
-    </div>
 
-    <div class="top-nav-bar" [class.top-nav-bar-student]="isStudent()">
-      <generic-button
-        variant="gold"
-        size="sm"
-        type="button"
-        [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
-        (click)="openRoadmap.emit()"
-      >
-        <generic-icon name="star" [size]="14" />
-        {{ 'courses.card.roadmap' | t }}
-      </generic-button>
-      @if (showAdminMenu()) {
-        <generic-dropdown
-          [label]="'courses.header.adminMenu' | t"
-          align="right"
-          [items]="adminItems()"
-          (itemSelect)="onAdminAction($event)"
-        />
-      }
-    </div>
-  </div>
-
-  <div class="header-main">
-    <div class="header-identity">
       @if (longDescription()) {
         <p class="course-description">{{ longDescription() }}</p>
       }
 
-      <!-- Row 2: plain metadata separated by middle dots, no pills. -->
-      <div class="meta-row" [attr.aria-label]="'courses.header.infoAria' | t">
-        <span class="meta-item">
+      <div class="meta-chips-row" [attr.aria-label]="'courses.header.infoAria' | t">
+        <span class="meta-chip date-chip">
           <generic-icon name="clock" [size]="14" />
           <span>
             {{
@@ -77,13 +73,13 @@
           </span>
         </span>
         @if (settings().modality) {
-          <span class="meta-item">
+          <span class="meta-chip">
             <generic-icon name="book" [size]="14" />
             <span>{{ 'courses.header.modality' | t: { value: modalityLabel() } }}</span>
           </span>
         }
         @if (settings().startTime && settings().endTime) {
-          <span class="meta-item">
+          <span class="meta-chip">
             <generic-icon name="clock" [size]="14" />
             <span>
               {{
@@ -94,18 +90,24 @@
           </span>
         }
         @if (settings().classroom) {
-          <span class="meta-item">
+          <span class="meta-chip">
             <generic-icon name="folder" [size]="14" />
             <span>{{ 'courses.header.classroom' | t: { value: settings().classroom } }}</span>
           </span>
         }
-        @if (tutorsList().length > 0) {
-          <span class="meta-item team-summary">
+        @for (tag of settings().tags; track tag) {
+          <span class="meta-chip tag-chip">#{{ tag }}</span>
+        }
+      </div>
+
+      @if (tutorsList().length > 0) {
+        <div class="team-block">
+          <div class="team-summary">
             <generic-icon name="users" [size]="14" />
             <span class="team-summary-text">{{ teamSummary() }}</span>
             @if (tutorsList().length > 1) {
               <generic-button
-                variant="link"
+                variant="quiet"
                 size="sm"
                 [attr.aria-expanded]="teamExpanded()"
                 (click)="toggleTeam()"
@@ -115,15 +117,11 @@
                 }}
               </generic-button>
             }
-          </span>
-        }
-        @for (tag of settings().tags; track tag) {
-          <span class="meta-item tag-item">#{{ tag }}</span>
-        }
-      </div>
-
-      @if (teamExpanded()) {
-        <app-course-team-chips [members]="tutorsList()" [showLabel]="false" size="sm" />
+          </div>
+          @if (teamExpanded()) {
+            <app-course-team-chips [members]="tutorsList()" [showLabel]="false" size="sm" />
+          }
+        </div>
       }
     </div>
 

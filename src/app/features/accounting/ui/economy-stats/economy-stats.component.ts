@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import {
   GenericButton,
   GenericCard,
-  GenericEmptyState,
   GenericIcon,
   GenericItemIcon,
   GenericProgress,
@@ -34,7 +33,6 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
     TPipe,
     GenericButton,
     GenericCard,
-    GenericEmptyState,
     GenericIcon,
     GenericItemIcon,
     GenericProgress,
@@ -68,12 +66,7 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
           <div class="xp-recent">
             <h3 class="xp-recent-title">{{ 'accounting.stats.xpRecentTitle' | t }}</h3>
             <!-- Roadmap only reports the XP total of the course, not what added up to it. -->
-            <generic-empty-state
-              [title]="'accounting.stats.xpRecentEmptyTitle' | t"
-              [description]="'accounting.stats.xpRecentUnavailable' | t"
-            >
-              <generic-icon icon name="folder" [size]="28" />
-            </generic-empty-state>
+            <p class="res-sub">{{ 'accounting.stats.xpRecentUnavailable' | t }}</p>
           </div>
         </div>
       </generic-card>

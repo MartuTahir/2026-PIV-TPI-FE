@@ -4,13 +4,20 @@ import { Observable, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
 import type { ApiResponse } from '../../../../core/models/api-response.model';
-import { ApiError } from '../../../../core/models/problem-details.model';
 import { InventoryDataPort } from './inventory-data.port';
 import { InventoryApiError, inventoryErrorKindFor } from './inventory-error';
 import type { InventoryItemView, InventoryView } from './inventory.models';
 
 // Re-exported so the adapter's consumers keep a single import site for its failures.
 export { InventoryApiError, type InventoryErrorKind } from './inventory-error';
+
+/** Problem/error details returned by the backend (RFC 9457-like). */
+interface Problem {
+  type?: string;
+  title?: string;
+  status?: number;
+  detail?: string | null;
+}
 
 /**
  * Classifies a failure by HTTP status alone.
@@ -26,6 +33,15 @@ function isApiResponse(value: unknown): value is ApiResponse<unknown> {
   if (typeof value !== 'object' || value === null) return false;
   const obj = value as Record<string, unknown>;
   return 'data' in obj && 'success' in obj && 'timestamp' in obj;
+}
+
+function extractProblem(error: unknown): Problem | null {
+  if (typeof error !== 'object' || error === null) return null;
+  const obj = error as Record<string, unknown>;
+  if (typeof obj['type'] === 'string' || typeof obj['title'] === 'string') {
+    return obj;
+  }
+  return null;
 }
 
 /**
@@ -79,14 +95,12 @@ function mapToInventoryView(body: unknown, courseId: string): InventoryView {
 }
 
 function toInventoryApiError(error: unknown): Observable<never> {
-  const status =
-    error instanceof HttpErrorResponse
-      ? error.status
-      : error instanceof ApiError
-        ? error.problem.status
-        : 0;
-  return throwError(
-    () =>
-      new InventoryApiError('Inventory could not be loaded', status, inventoryErrorKindFor(status)),
-  );
+  if (error instanceof HttpErrorResponse) {
+    const problem = extractProblem(error.error);
+    const message = problem?.detail ?? problem?.title ?? error.message;
+    return throwError(
+      () => new InventoryApiError(message, error.status, inventoryErrorKindFor(error.status)),
+    );
+  }
+  return throwError(() => new InventoryApiError('Unknown inventory failure', 0, 'unknown'));
 }

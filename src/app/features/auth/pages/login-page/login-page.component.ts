@@ -22,7 +22,6 @@ import {
   isPlatformNamespace,
   safeAuthReturnUrl,
 } from '../../../../core/auth/auth-navigation.util';
-import { SessionNoticeService } from '../../../../core/auth/session-notice.service';
 import { TPipe } from '../../../../core/i18n';
 import { isLoginChallenge } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -38,8 +37,6 @@ const REASON_KEYS: Record<string, string> = {
   'not-authenticated': 'auth.login.reasons.notAuthenticated',
   'password-changed': 'auth.login.reasons.passwordChanged',
   onboarded: 'auth.login.reasons.onboarded',
-  'session-expired': 'auth.session.expired',
-  'session-restore-failed': 'auth.session.restoreFailed',
 };
 
 /** How long the mascot looks startled after a failed attempt. */
@@ -66,7 +63,6 @@ const OOPS_MS = 700;
 export class LoginPageComponent {
   private readonly formBuilder = inject(FormBuilder);
   private readonly authService = inject(AuthService);
-  private readonly sessionNotice = inject(SessionNoticeService);
   private readonly loginFlowState = inject(LoginFlowState);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -87,8 +83,7 @@ export class LoginPageComponent {
   protected readonly forgotPasswordUrl = authScopedPath(this.router, 'forgot-password');
   private readonly queryParams = toSignal(this.route.queryParamMap);
   protected readonly banner = computed(() => {
-    // Without a reason in the URL (the login was opened directly), a session lost at boot still shows.
-    const reason = this.queryParams()?.get('reason') ?? this.sessionNotice.lossReason();
+    const reason = this.queryParams()?.get('reason');
     return reason ? (REASON_KEYS[reason] ?? null) : null;
   });
 

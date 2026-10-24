@@ -50,10 +50,5 @@
     />
   </div>
 
-  <div class="usage">
-    <p class="usage-line">{{ usageText() }}</p>
-    @if (balance(); as line) {
-      <p class="balance" [class.spent]="line.spent">{{ line.text }}</p>
-    }
-  </div>
+  <p class="usage">{{ usageText() }}</p>
 </article>

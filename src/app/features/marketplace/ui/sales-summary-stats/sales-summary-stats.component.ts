@@ -29,11 +29,6 @@ import { salesNumberFormat } from '../../data-access/sales-summary.format';
         [label]="'salesSummary.stats.failedOrders' | t"
         [value]="format().format(failedOrders())"
       />
-      <generic-stat
-        icon="coin"
-        [label]="'marketplace.professor.analysis.averagePerOrder' | t"
-        [value]="averagePerOrder() === null ? '—' : format().format(averagePerOrder()!)"
-      />
     </div>
   `,
   styleUrl: './sales-summary-stats.component.css',
@@ -48,6 +43,4 @@ export class SalesSummaryStatsComponent {
   readonly totalCoinsSpent = input.required<number>();
   readonly confirmedOrders = input.required<number>();
   readonly failedOrders = input.required<number>();
-  /** Coins per confirmed order, rounded; `null` without confirmed orders. */
-  readonly averagePerOrder = input<number | null>(null);
 }

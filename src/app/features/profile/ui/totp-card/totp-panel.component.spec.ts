@@ -118,7 +118,7 @@ describe('TotpPanelComponent', () => {
     ['invalid-password', 'La contraseña no es correcta'],
     ['too-many-attempts', 'demasiados intentos'],
     ['totp-setup-conflict', 'al mismo tiempo'],
-    ['something-new', 'No pudimos actualizar la verificación en dos pasos'],
+    ['something-new', 'No pudimos completar la acción'],
   ])('shows %s inside the open panel, not as a toast', (slug, expected) => {
     api.confirm.mockReturnValue(throwError(() => problem(slug)));
 
@@ -193,7 +193,7 @@ describe('TotpPanelComponent', () => {
       fixture = TestBed.createComponent(TotpPanelComponent);
       fixture.detectChanges();
 
-      expect(text()).toContain('No pudimos leer el estado');
+      expect(text()).toContain('No pudimos cargar esta sección');
       expect(text()).not.toContain('Cargando');
       expect(toast.error).not.toHaveBeenCalled();
 
@@ -205,7 +205,7 @@ describe('TotpPanelComponent', () => {
       fixture.detectChanges();
 
       expect(text()).toContain('Activada');
-      expect(text()).not.toContain('No pudimos leer el estado');
+      expect(text()).not.toContain('No pudimos cargar esta sección');
     });
 
     it('still knows it is off after turning it off, so the confirmation can close', () => {

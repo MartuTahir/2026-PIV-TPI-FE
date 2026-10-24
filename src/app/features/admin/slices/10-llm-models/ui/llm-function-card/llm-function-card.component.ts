@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
   linkedSignal,
@@ -11,45 +10,26 @@ import {
 } from '@angular/core';
 
 import {
-  type ButtonVariant,
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericCard,
-  GenericDrawer,
-  GenericPopover,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
-  GenericStatusIcon,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import type { HelpTopic } from '../../../../../../core/ui/help-hint/help-hint.models';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
-import { LLM_MODELS_HELP_TOPICS } from '../../help-topics';
 import {
   FunctionDraft,
   FunctionSpec,
   fitsKind,
-  LlmFunction,
   MAX_BACKUPS,
   ModelChoice,
   sameDraft,
   tutorProblem,
 } from '../../data-access/function-models.models';
-
-const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TOPICS> = {
-  TUTOR: 'tutor',
-  MODERATOR: 'moderator',
-  EVALUATOR: 'evaluator',
-  PRACTICAL_GRADER: 'practicalGrader',
-  GENERATOR: 'generator',
-  AUTHORING: 'authoring',
-  EMBEDDING: 'embedding',
-};
 
 /** How a course stands on a function, for the course variant of the card. */
 export interface CourseFunctionState {
@@ -57,41 +37,32 @@ export interface CourseFunctionState {
   readonly pending: boolean;
   /** What the course uses today, readable ("Groq · llama-3.3-70b-versatile"). */
   readonly currentLabel: string;
-  readonly currentModel?: string | null;
-  readonly currentProvider?: string | null;
-  readonly currentRef?: string | null;
   /** Who assigned it and when ("Asignado por vos el 16/10/2026"), or empty when GLOBAL. */
   readonly assignedLabel?: string;
 }
 
 /** The platform evaluator: the one in use and the candidate waiting for calibration. */
 export interface EvaluatorState {
-  readonly activeModel?: string | null;
-  readonly activeProvider?: string | null;
-  readonly activeRef?: string | null;
   readonly activeLabel: string | null;
   readonly candidateId: string | null;
   readonly candidateLabel: string | null;
 }
 
 /**
- * One AI function card: concise overview on the card, opening a GenericDrawer on click
- * where the user can pick models, test them, and manage backups.
+ * One AI function as the approved mockup shows it: what it does, one selector per slot (Tutor:
+ * principal and up to 2 backups), "Probar" per model, and Descartar / Guardar while there are
+ * unsaved changes. The course variant adds "Usa la configuración global" / "Personalizado" with
+ * "Personalizar para este curso" and "Volver a la configuración global".
  */
 @Component({
   selector: 'app-llm-function-card',
   imports: [
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericCard,
-    GenericDrawer,
-    GenericPopover,
     GenericSelect,
     GenericSpinner,
-    GenericStatusIcon,
-    OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './llm-function-card.component.html',
@@ -128,11 +99,6 @@ export class LlmFunctionCardComponent {
   readonly draft = linkedSignal<FunctionDraft>(() => this.savedValue());
   /** Course variant: the teacher opened the selectors of an inherited function. */
   readonly customizing = signal(false);
-  readonly drawerOpen = signal(false);
-  readonly helpOpen = signal(false);
-  readonly drawerHelpOpen = signal(false);
-  readonly pipelineHelpOpen = signal(false);
-  readonly saving = signal(false);
 
   readonly key = computed(() => this.spec().key);
   readonly isTutor = computed(() => this.key() === 'TUTOR');
@@ -143,44 +109,6 @@ export class LlmFunctionCardComponent {
   readonly description = computed(() =>
     this.i18n.t(`admin.llm.functions.${this.key()}.description`),
   );
-
-  readonly helpTopic = computed<HelpTopic>(() => {
-    const helpKey = FUNCTION_HELP_KEY_MAP[this.key()];
-    return LLM_MODELS_HELP_TOPICS[helpKey];
-  });
-
-  readonly principalModelInfo = computed(() => {
-    const ref = this.draft().principal;
-    if (!ref) {
-      return null;
-    }
-    const choice = this.choices().find(c => c.ref === ref);
-    if (choice) {
-      return { provider: choice.providerName, model: choice.modelId };
-    }
-    const [provider, model] = ref.split('|');
-    return { provider: provider ?? '', model: model ?? ref };
-  });
-
-  readonly evaluatorModelInfo = computed(() => {
-    const ev = this.evaluator();
-    if (!ev?.activeModel) {
-      return null;
-    }
-    return { model: ev.activeModel, provider: ev.activeProvider ?? '' };
-  });
-
-  readonly courseModelInfo = computed(() => {
-    const c = this.course();
-    if (!c?.currentModel) {
-      return null;
-    }
-    return { model: c.currentModel, provider: c.currentProvider ?? '' };
-  });
-
-  readonly backupCount = computed(() => {
-    return this.draft().backups.filter((b): b is string => !!b).length;
-  });
 
   /** Platform evaluator with a candidate: no selector until it is calibrated or dropped. */
   readonly hasCandidate = computed(() => this.isEvaluator() && !!this.evaluator()?.candidateId);
@@ -202,24 +130,6 @@ export class LlmFunctionCardComponent {
     }
     return this.isTutor() ? tutorProblem(draft, this.choices()) : null;
   });
-
-  readonly principalDisplayLabel = computed(() => {
-    const ref = this.draft().principal;
-    if (!ref) {
-      return this.i18n.t('admin.llm.functions.noModelAssigned');
-    }
-    const choice = this.choices().find(c => c.ref === ref);
-    return choice ? this.label(choice) : ref;
-  });
-
-  backupDisplayLabel(index: number): string {
-    const ref = this.draft().backups[index];
-    if (!ref) {
-      return this.i18n.t('admin.llm.functions.noBackupAssigned');
-    }
-    const choice = this.choices().find(c => c.ref === ref);
-    return choice ? this.label(choice) : ref;
-  }
 
   readonly options = computed<GenericSelectOption[]>(() => {
     const kind = this.spec().kind;
@@ -279,12 +189,6 @@ export class LlmFunctionCardComponent {
     );
   });
 
-  optionsFor(picked: string | null): GenericSelectOption[] {
-    return this.options().map(option =>
-      option.value === picked ? { ...option, badge: undefined } : option,
-    );
-  }
-
   /** Labels of the selectors: principal, then "Respaldo N". */
   readonly slots = computed(() => {
     const draft = this.draft();
@@ -293,74 +197,27 @@ export class LlmFunctionCardComponent {
       : this.isEvaluator() && !this.isCourse()
         ? 'admin.llm.functions.changeTo'
         : 'admin.llm.functions.model';
+    const options = this.options();
+    // The picked row already carries the listbox check: its badge would sit out of line with the rest.
+    const optionsFor = (ref: string | null): GenericSelectOption[] =>
+      options.map(option => (option.value === ref ? { ...option, badge: undefined } : option));
     return [
       {
         index: 0,
         label: this.i18n.t(first),
         ref: draft.principal,
         removable: false,
-        options: this.optionsFor(draft.principal),
+        options: optionsFor(draft.principal),
       },
       ...draft.backups.map((ref, i) => ({
         index: i + 1,
         label: this.i18n.t('admin.llm.functions.backup', { n: i + 1 }),
         ref,
         removable: true,
-        options: this.optionsFor(ref),
+        options: optionsFor(ref),
       })),
     ];
   });
-
-  readonly pickedRef = computed(() => this.draft().principal);
-
-  readonly activeModelLabel = computed(() => {
-    if (this.isCourse()) {
-      const current = this.course()?.currentLabel;
-      if (current) {
-        return current;
-      }
-      return this.i18n.t('admin.llm.functions.none');
-    }
-    if (this.isEvaluator()) {
-      const active = this.evaluator()?.activeLabel;
-      if (active) {
-        return active;
-      }
-      return this.i18n.t('admin.llm.functions.none');
-    }
-    const ref = this.saved().principal;
-    if (!ref) {
-      return this.i18n.t('admin.llm.functions.noModelAssigned');
-    }
-    const choice = this.choices().find(c => c.ref === ref);
-    return choice ? this.label(choice) : ref;
-  });
-
-  readonly activeModelRef = computed(() => {
-    if (this.isCourse()) {
-      return this.course()?.currentRef ?? null;
-    }
-    if (this.isEvaluator()) {
-      return this.evaluator()?.activeRef ?? null;
-    }
-    return this.saved().principal ?? null;
-  });
-
-  constructor() {
-    effect(() => {
-      const saved = this.savedValue();
-      if (this.saving() && sameDraft(this.draft(), saved)) {
-        this.saving.set(false);
-        this.drawerOpen.set(false);
-      }
-    });
-
-    effect(() => {
-      if (this.saving() && !this.busy() && this.dirty()) {
-        this.saving.set(false);
-      }
-    });
-  }
 
   /**
    * @param choice a model
@@ -396,20 +253,6 @@ export class LlmFunctionCardComponent {
     return result.status === 'error' ? result.message : '';
   }
 
-  testButtonVariant(ref: string | null): ButtonVariant {
-    const result = this.testOf(ref);
-    if (!result) {
-      return 'secondary';
-    }
-    if (result.status === 'ok') {
-      return 'success';
-    }
-    if (result.status === 'error') {
-      return 'danger';
-    }
-    return 'secondary';
-  }
-
   /**
    * @param index 0 for the principal, N for backup N
    * @param ref picked model, or empty
@@ -440,25 +283,13 @@ export class LlmFunctionCardComponent {
     }));
   }
 
-  openDrawer(): void {
-    this.drawerOpen.set(true);
-  }
-
-  closeDrawer(): void {
-    if (!this.busy() && !this.saving()) {
-      this.discard();
-    }
-    this.drawerOpen.set(false);
-  }
-
   discard(): void {
     this.draft.set(this.savedValue());
     this.customizing.set(false);
   }
 
   save(): void {
-    if (!this.problem() && !this.busy()) {
-      this.saving.set(true);
+    if (!this.problem()) {
       this.saveRequested.emit(this.draft());
     }
   }

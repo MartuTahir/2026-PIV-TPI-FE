@@ -4,7 +4,6 @@ import { ApplicationRef, Injector, runInInjectionContext, signal } from '@angula
 import { TestBed } from '@angular/core/testing';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Observable } from 'rxjs';
 
 import { RoadmapApiError } from '../roadmap-http/http-roadmap.adapter';
 import type { ClonedRoadmap, CourseRoadmap } from './course-roadmaps.models';
@@ -34,31 +33,6 @@ function problem(code: string): { type: string; title: string; detail: string } 
 describe('CourseRoadmapsService', () => {
   let service: CourseRoadmapsService;
   let http: HttpTestingController;
-
-  it.each(['settings', 'create', 'update', 'clone', 'archive'] as const)(
-    'does not expose transport or backend text when %s fails',
-    operation => {
-      const request: () => Observable<unknown> = {
-        settings: () => service.updateSettings('c-1', true),
-        create: () => service.create('c-1', 'Roadmap'),
-        update: () => service.update('r-1', { name: 'Roadmap' }),
-        clone: () => service.clone('r-1', 'c-2', 'Copy'),
-        archive: () => service.archive('r-1'),
-      }[operation];
-      let failure: RoadmapApiError | undefined;
-      request().subscribe({ error: (error: RoadmapApiError) => (failure = error) });
-      http
-        .expectOne(() => true)
-        .flush(
-          { status: 503, code: 'ROADMAP_UNAVAILABLE', detail: 'SQL exception at /api/private' },
-          { status: 503, statusText: 'Unavailable' },
-        );
-      expect(failure?.status).toBe(503);
-      expect(failure?.code).toBe('ROADMAP_UNAVAILABLE');
-      expect(failure?.message).not.toContain('SQL');
-      expect(failure?.detail).toBeUndefined();
-    },
-  );
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -259,8 +233,6 @@ describe('CourseRoadmapsService', () => {
 
 describe('roadmap management error messages', () => {
   it.each([
-    ['ROADMAP_NAME_TAKEN', 'courseRoadmaps.errors.nameTaken'],
-    ['ROADMAP_COURSE_ARCHIVED', 'courseRoadmaps.errors.courseArchived'],
     ['roadmap.multiple-not-allowed', 'courseRoadmaps.errors.multipleNotAllowed'],
     ['roadmap.name-taken', 'courseRoadmaps.errors.nameTaken'],
     ['roadmap.name-required', 'courseRoadmaps.errors.nameRequired'],
@@ -278,8 +250,6 @@ describe('roadmap management error messages', () => {
   });
 
   it.each([
-    ['ROADMAP_MULTIPLE_NOT_ALLOWED', 'courseRoadmaps.clone.errors.multipleNotAllowed'],
-    ['ROADMAP_COURSE_ARCHIVED', 'courseRoadmaps.clone.errors.courseArchived'],
     ['roadmap.multiple-not-allowed', 'courseRoadmaps.clone.errors.multipleNotAllowed'],
     ['course.archived', 'courseRoadmaps.clone.errors.courseArchived'],
     ['course.not-owner', 'courseRoadmaps.clone.errors.notOwner'],
@@ -292,8 +262,6 @@ describe('roadmap management error messages', () => {
   it('shows only the name errors at the name field', () => {
     expect(isNameError('roadmap.name-taken')).toBe(true);
     expect(isNameError('roadmap.name-required')).toBe(true);
-    expect(isNameError('ROADMAP_NAME_TAKEN')).toBe(true);
-    expect(isNameError('ROADMAP_NAME_REQUIRED')).toBe(true);
     expect(isNameError('roadmap.conflict')).toBe(false);
   });
 });

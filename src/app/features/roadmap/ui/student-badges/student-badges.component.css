@@ -4,12 +4,6 @@
   gap: var(--space-5);
 }
 
-.badges-loading {
-  display: flex;
-  justify-content: center;
-  padding: var(--space-6) 0;
-}
-
 .mine-section {
   display: flex;
   flex-direction: column;

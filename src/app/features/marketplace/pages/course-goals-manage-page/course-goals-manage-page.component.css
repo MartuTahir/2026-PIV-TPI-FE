@@ -1,45 +1,74 @@
 :host {
   display: block;
+  box-sizing: border-box;
   min-width: 0;
 }
 
-.page {
+.goals-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--page-gap);
 }
 
-.search {
-  flex: 1 1 16rem;
-  min-width: 0;
+.icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.count {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-ui);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.view-toggle {
-  padding-left: var(--space-3);
-  border-left: var(--border-width) solid var(--tpi-border);
-}
-
-.goals-results {
+.head-block {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.head-text {
   min-width: 0;
 }
 
-.goals-results:focus {
-  outline: none;
+.head-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.goals-results:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 3px;
+h1 {
+  margin: 0;
+  color: var(--text-primary);
+  font-family: var(--font-retro);
+  font-size: var(--fs-h1-px);
+  line-height: 1.55;
+  letter-spacing: 0.02em;
+}
+
+:host-context([data-appearance='sober']) h1 {
+  font-size: var(--fs-h1);
+  line-height: 1.15;
+}
+
+.subtitle {
+  max-width: 64ch;
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+}
+
+.loading-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-4);
 }
 
 .goals-grid {
@@ -56,7 +85,16 @@
   min-width: 0;
 }
 
-/* Same list as the offers list view: one row per line. */
+.results:focus {
+  outline: none;
+}
+
+.results:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 3px;
+}
+
+/* Same list as the offers grid view: one row per line. */
 .goals-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -70,8 +108,32 @@
   min-width: 0;
 }
 
-.pager {
+.toolbar-row {
   display: flex;
-  justify-content: center;
-  padding-block: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The tabs scroll inside their own box instead of stretching the page. */
+.toolbar-row generic-segmented {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Stays at the end of the toolbar even when the tabs wrap. */
+.view-toggle {
+  margin-left: auto;
+}
+
+/* generic-pagination is size-contained: it needs the full row width to lay out on one line. */
+.pagination-wrapper {
+  display: block;
+  margin-top: var(--space-4);
+}
+
+.pagination-wrapper generic-pagination {
+  width: 100%;
 }

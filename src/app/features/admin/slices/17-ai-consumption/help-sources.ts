@@ -30,13 +30,6 @@ const CURRENT_QUERIES =
 const CURRENT_FUNDS_SERVICE =
   'tpi-llm@81dedd07:app/src/main/java/ar/edu/utn/frc/tup/piv/llm/application/service/AiProviderFundsService.java';
 
-/**
- * Balance per key (4.17.0): a key carries its balance, a correction fixes it and a top-up adds to
- * it, and a provider is the sum of its keys. Asked by the Backoffice on 2026-10-23.
- */
-const KEY_FUNDS_CONTRACT =
-  'tpi-llm@42dab3dc5:docs/contracts/llm-service.openapi.yaml (Cambios de la 4.17.0)';
-
 /** Screens of providers and domains, at the commit the definitions were checked against. */
 const CURRENT_SLICE = '2026-PIV-TPI-FE@76a79545a:src/app/features/admin';
 
@@ -89,8 +82,6 @@ export const AI_CONSUMPTION_HELP_SOURCES: Readonly<
   Record<keyof typeof AI_CONSUMPTION_HELP_TOPICS, HelpSources>
 > = {
   balanceByProvider: [
-    KEY_FUNDS_CONTRACT,
-    'tpi-llm@42dab3dc5:app/src/main/java/ar/edu/utn/frc/tup/piv/llm/application/service/AiCredentialFundsService.java',
     `${CURRENT_CONTRACT} (L184-190, L2497-2504, L6172-6179)`,
     `${CURRENT_SLICE}/slices/17-ai-consumption/pages/consumption-providers-page/consumption-providers-page.component.ts (L93-94, L460)`,
     `${CURRENT_FUNDS_SERVICE} (L97-102, L126-128)`,

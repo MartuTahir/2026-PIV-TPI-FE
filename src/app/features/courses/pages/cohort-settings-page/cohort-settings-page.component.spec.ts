@@ -297,9 +297,7 @@ describe('CohortSettingsPageComponent', () => {
     const section = (id: string): Element =>
       compiled.querySelector(`app-cohort-settings-section[data-section="${id}"]`)!;
 
-    // The external groups moved to the invitation centre of the notifications page.
-    expect(section('integrations').querySelector('app-external-groups-panel')).toBeNull();
-    expect(section('integrations').querySelector('app-course-alert-rules')).toBeTruthy();
+    expect(section('integrations').querySelector('app-external-groups-panel')).toBeTruthy();
     expect(
       section('ai').querySelector('a[routerLink="calibration"], a[href$="calibration"]'),
     ).toBeTruthy();

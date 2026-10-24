@@ -2,9 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LoggerService } from '../../../../core/logger/logger.service';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import { CourseMentorService, DEFAULT_COURSE_MENTOR } from './course-mentor.service';
@@ -29,9 +27,7 @@ describe('CourseMentorService (T-69.2)', () => {
 
     it('reads the name and a sanitized look', async () => {
       const result = service.mentorOf(COURSE);
-      const request = http.expectOne(URL);
-      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-      request.flush({
+      http.expectOne(URL).flush({
         success: true,
         data: { name: 'Marta', look: { hair: 'long', hairColor: 'not-a-color' } },
       });
@@ -50,14 +46,10 @@ describe('CourseMentorService (T-69.2)', () => {
     });
 
     it('keeps Hernán when the backend does not answer', async () => {
-      const log = vi.spyOn(TestBed.inject(LoggerService), 'error');
       const result = service.mentorOf(COURSE);
       http.expectOne(URL).flush('down', { status: 503, statusText: 'Unavailable' });
 
       expect(await result).toEqual(DEFAULT_COURSE_MENTOR);
-      expect(log).toHaveBeenCalledWith('Course mentor unavailable; using the default guide', {
-        status: 503,
-      });
     });
 
     it('saves the cleaned name and the look with PUT', async () => {

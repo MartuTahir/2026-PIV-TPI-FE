@@ -1,4 +1,4 @@
-import { eventScope, INGESTION_EVENTS_LIMIT, IngestedEvent } from './ingestion-event.model';
+import { INGESTION_EVENTS_LIMIT, IngestedEvent } from './ingestion-event.model';
 
 describe('ingestion-event.model', () => {
   const baseEvent: IngestedEvent = {
@@ -18,16 +18,5 @@ describe('ingestion-event.model', () => {
     expect(baseEvent.topic).toBe('challenges.events');
     expect(baseEvent.eventType).toBe('CHALLENGE_COMPLETED');
     expect(INGESTION_EVENTS_LIMIT).toBe(50);
-  });
-
-  it('eventScope_knownUnknownOrMissingValue_returnsTheScopeOrNull', () => {
-    // GIVEN
-    const odd = { ...baseEvent, scope: 'TENANT' } as unknown as IngestedEvent;
-
-    // WHEN / THEN
-    expect(eventScope({ ...baseEvent, scope: 'PLATFORM', courseId: null })).toBe('PLATFORM');
-    expect(eventScope({ ...baseEvent, scope: 'COURSE', courseId: 'C-1' })).toBe('COURSE');
-    expect(eventScope(baseEvent)).toBeNull();
-    expect(eventScope(odd)).toBeNull();
   });
 });

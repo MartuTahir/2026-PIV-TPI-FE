@@ -334,9 +334,7 @@ describe('ProfilePageComponent (extended profile)', () => {
       submit(root);
 
       expect(root.querySelector('form')).toBeTruthy();
-      expect(root.textContent).toContain(
-        'Puede ser un problema de conexión o del servicio. Revisá los campos y probá de nuevo en unos minutos.',
-      );
+      expect(root.textContent).toContain('No pudimos guardar los cambios. Probá de nuevo.');
     });
 
     it('locks every field, selects included, while the save is in flight', () => {

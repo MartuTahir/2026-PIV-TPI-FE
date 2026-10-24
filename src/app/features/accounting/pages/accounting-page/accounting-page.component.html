@@ -38,7 +38,7 @@
   </header>
 
   @if (enrollments.isLoading()) {
-    <generic-page-loading [title]="'accounting.page.loadingCourses' | t" [level]="2" />
+    <generic-spinner [label]="'accounting.page.loadingCourses' | t" />
   } @else if (coursesError(); as failure) {
     <app-accounting-load-error [error]="failure" (retry)="enrollments.reload()" />
   } @else if (selected(); as current) {
@@ -77,13 +77,8 @@
         <app-economy-stats parts="balance" [course]="loaded" (filter)="filterBy($event)" />
         <!-- Two rows that share their height: latest auctions with the equipment, latest
              movements with the XP. -->
-        <div class="wallet" (focusin)="endMoreBelow()">
-          <ng-template
-            #recentList
-            let-rows
-            let-emptyTitleKey="emptyTitleKey"
-            let-emptyKey="emptyKey"
-          >
+        <div class="wallet">
+          <ng-template #recentList let-rows let-emptyKey="emptyKey">
             @if (movementsLoading()) {
               <div
                 class="recent-state"
@@ -104,13 +99,7 @@
                 </generic-button>
               </generic-empty-state>
             } @else if (rows.length === 0) {
-              <generic-empty-state
-                class="recent-empty"
-                [title]="emptyTitleKey | t"
-                [description]="emptyKey | t"
-              >
-                <generic-icon icon name="folder" [size]="28" />
-              </generic-empty-state>
+              <p class="recent-empty">{{ emptyKey | t }}</p>
             } @else {
               <!-- Same row as the full list of movements: the item art of the resource,
                      which generic-list-item cannot lead with (it only takes a generic-icon). -->
@@ -147,7 +136,6 @@
               [ngTemplateOutlet]="recentList"
               [ngTemplateOutletContext]="{
                 $implicit: recentAuctions(),
-                emptyTitleKey: 'accounting.recent.auctionsEmptyTitle',
                 emptyKey: 'accounting.recent.auctionsEmpty',
               }"
             />
@@ -170,9 +158,6 @@
           />
 
           <generic-section-card
-            #lowerRow
-            tabindex="-1"
-            class="lower-row"
             icon="coin"
             [headingLevel]="2"
             [title]="'accounting.recent.movementsTitle' | t"
@@ -181,7 +166,6 @@
               [ngTemplateOutlet]="recentList"
               [ngTemplateOutletContext]="{
                 $implicit: recentMovements(),
-                emptyTitleKey: 'accounting.recent.movementsEmptyTitle',
                 emptyKey: 'accounting.recent.movementsEmpty',
               }"
             />
@@ -200,18 +184,9 @@
 
           <app-economy-stats parts="xp" [course]="loaded" />
         </div>
-        <!-- Only the first row fits on many screens: this tells there is more below. -->
-        @if (showMoreBelow()) {
-          <div class="more-below">
-            <generic-button variant="primary" size="sm" (click)="showLowerRow()">
-              <generic-icon name="arrow-down" [size]="16" />
-              {{ 'accounting.recent.moreBelow' | t }}
-            </generic-button>
-          </div>
-        }
       }
     } @else {
-      <generic-page-loading [title]="'accounting.page.loadingEconomy' | t" [level]="2" />
+      <generic-spinner [label]="'accounting.page.loadingEconomy' | t" />
     }
   } @else {
     <generic-empty-state

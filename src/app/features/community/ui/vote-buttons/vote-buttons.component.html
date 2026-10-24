@@ -1,7 +1,4 @@
-<div
-  class="community-vote-pill"
-  [attr.title]="ownContent() ? ('community.votes.ownContent' | t) : null"
->
+<div class="community-vote-pill">
   <button
     type="button"
     genericButton
@@ -12,7 +9,7 @@
     [class.is-active-up]="myVote() === 1"
     [attr.aria-pressed]="myVote() === 1"
     [attr.aria-label]="'community.votes.upvote' | t"
-    [disabled]="isBlocked()"
+    [disabled]="disabled() || isVoting()"
     (click)="onUpvote()"
   >
     <generic-icon name="arrow-up" [size]="16" />
@@ -39,7 +36,7 @@
     [class.is-active-down]="myVote() === -1"
     [attr.aria-pressed]="myVote() === -1"
     [attr.aria-label]="'community.votes.downvote' | t"
-    [disabled]="isBlocked()"
+    [disabled]="disabled() || isVoting()"
     (click)="onDownvote()"
   >
     <generic-icon name="arrow-down" [size]="16" />

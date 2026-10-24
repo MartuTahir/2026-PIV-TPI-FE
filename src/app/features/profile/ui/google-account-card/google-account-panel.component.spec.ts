@@ -95,7 +95,7 @@ describe('GoogleAccountPanelComponent', () => {
     create({ secondaryEmail: null, googleLinked: false });
     pick('ada@gmail.com');
     expect(api.request).toHaveBeenCalledWith(expect.any(String), false);
-    expect(text()).toContain('Código');
+    expect(text()).toContain('código al correo institucional');
     expect(profile.me).toHaveBeenCalledTimes(1);
     expect(toast.success).not.toHaveBeenCalled();
   });
@@ -129,7 +129,7 @@ describe('GoogleAccountPanelComponent', () => {
     card().replacementAccept.emit();
     fixture.detectChanges();
     expect(api.request).toHaveBeenCalledWith(expect.any(String), true);
-    expect(text()).toContain('Código');
+    expect(text()).toContain('código al correo institucional');
     expect(text()).not.toContain('Ya tenés otro correo secundario');
   });
 
@@ -169,7 +169,7 @@ describe('GoogleAccountPanelComponent', () => {
     card().codeSubmit.emit('000000');
     fixture.detectChanges();
     expect(toast.error).toHaveBeenCalledWith('El código no es válido');
-    expect(text()).toContain('Código');
+    expect(text()).toContain('código al correo institucional');
     expect(toast.success).not.toHaveBeenCalled();
   });
 

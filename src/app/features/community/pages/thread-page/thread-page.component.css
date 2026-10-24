@@ -127,7 +127,7 @@
 }
 
 .markdown-content {
-  display: block;
+  white-space: pre-wrap;
   overflow-wrap: break-word;
 }
 
@@ -362,13 +362,6 @@
 .form-actions {
   display: flex;
   justify-content: flex-end;
-  gap: var(--space-3);
-}
-
-@media (width <= 40rem) {
-  .form-actions {
-    flex-direction: column;
-  }
 }
 
 .thread-agent-note,

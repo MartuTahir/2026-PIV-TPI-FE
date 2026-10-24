@@ -4,7 +4,6 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   FakeResource,
@@ -257,64 +256,6 @@ describe('PersonalKeysPanelComponent', () => {
     expect(panel.busy().tutor).toBe(false);
   });
 
-  it('mapsUnknownRFC7807FailuresToSafeTranslatedCopy', () => {
-    render();
-    const secret = 'SECRET: worker stack trace and SQL detail';
-    models['activatePersonalKey'].mockReturnValue(
-      throwError(
-        () =>
-          new ApiError(
-            {
-              type: 'about:blank',
-              title: 'Unprocessable Entity',
-              status: 422,
-              detail: secret,
-              instance: '',
-              requestId: '',
-            },
-            null,
-          ),
-      ),
-    );
-    panel.pick('tutor', 'k1|llama-3.3-70b-versatile');
-    panel.activate('tutor');
-
-    expect(toast.error.mock.calls.at(-1)).toEqual([
-      'No se pudo completar la operación',
-      'Ocurrió un error inesperado. Probá de nuevo.',
-    ]);
-    expect(JSON.stringify(toast.error.mock.calls)).not.toContain(secret);
-  });
-
-  it('keepsTheSafeUnavailableCopyForServerFailures', () => {
-    render();
-    models['deactivatePersonalKey'].mockReturnValue(
-      throwError(
-        () =>
-          new ApiError(
-            {
-              type: 'about:blank',
-              title: 'Internal Server Error',
-              status: 503,
-              detail: 'SECRET: internal evaluator diagnostics',
-              instance: '',
-              requestId: '',
-            },
-            null,
-          ),
-      ),
-    );
-    panel.deactivate('tutor');
-
-    expect(toast.error.mock.calls.at(-1)).toEqual([
-      'No se pudo completar la operación',
-      'El servicio de IA no está disponible en este momento. Probá de nuevo en unos minutos.',
-    ]);
-    expect(JSON.stringify(toast.error.mock.calls)).not.toContain(
-      'SECRET: internal evaluator diagnostics',
-    );
-  });
-
   it('withoutKeysOffersToAddOne_andDoesNothingWithoutAModel', () => {
     const host = render([]);
 
@@ -322,24 +263,6 @@ describe('PersonalKeysPanelComponent', () => {
     expect(host.querySelector('a[href="/profile/ai-keys"]')).not.toBeNull();
     panel.activate('generator');
     expect(models['activatePersonalKey']).not.toHaveBeenCalled();
-  });
-
-  it('showsASafeRetryableFailureInsteadOfTheEmptyKeysState', () => {
-    const host = render([]);
-    cards.error.set({ detail: 'SECRET: provider database diagnostics' });
-    fixture.detectChanges();
-
-    expect(host.textContent).toContain('No se pudieron cargar tus keys personales');
-    expect(host.textContent).not.toContain('Todavía no cargaste una key personal');
-    expect(host.textContent).not.toContain('SECRET: provider database diagnostics');
-    expect(host.querySelector('[role="alert"]')).not.toBeNull();
-
-    const retry = Array.from(host.querySelectorAll('button')).find(button =>
-      button.textContent?.includes('Reintentar'),
-    );
-    expect(retry).toBeDefined();
-    retry?.click();
-    expect(cards.reload).toHaveBeenCalled();
   });
 
   it('asksForTheModelsOfMyKeysAgainWhenTheyChange_andRetriesAFailedLoad', () => {

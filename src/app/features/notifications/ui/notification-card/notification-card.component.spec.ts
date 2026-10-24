@@ -239,65 +239,12 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
       expect(compiled.querySelector('.unread-dot')).toBeNull();
     });
 
-    it('shows how long ago it arrived, with the full date for screen readers', () => {
-      fixture.componentRef.setInput('item', { ...normalItem, createdAt: '2026-10-23T14:56:00Z' });
-      fixture.componentRef.setInput('now', new Date('2026-10-23T15:00:00Z'));
+    it('keeps the time in a secondary line and the detail link visible', () => {
+      fixture.componentRef.setInput('item', { ...normalItem, targetUrl: '/challenges' });
       fixture.detectChanges();
 
-      expect(compiled.querySelector('.card-meta time')?.textContent).toContain('Hace 4 minutos');
-      expect(compiled.querySelector('.card-meta .tpi-sr-only')?.textContent?.trim()).not.toBe('');
-    });
-
-    it('shows the icon of its category', () => {
-      fixture.componentRef.setInput('item', { ...normalItem, category: 'CHALLENGES' });
-      fixture.detectChanges();
-
-      expect(compiled.querySelector('app-notification-icon .tile')?.getAttribute('data-tone')).toBe(
-        'accent',
-      );
-    });
-  });
-
-  describe('Card menu', () => {
-    it('offers to mark an unread notice as read and to open it', () => {
-      fixture.componentRef.setInput('item', { ...normalItem, isRead: false, targetUrl: '/x' });
-      fixture.detectChanges();
-
-      expect(component.menuItems().map(entry => entry.label)).toEqual([
-        'Marcar como leída',
-        'Abrir',
-      ]);
-    });
-
-    it('has no menu for a read notice without a target', () => {
-      fixture.componentRef.setInput('item', normalItem);
-      fixture.detectChanges();
-
-      expect(compiled.querySelector('generic-dropdown')).toBeNull();
-    });
-
-    it('marks it read from the menu without opening it', () => {
-      const unread = { ...normalItem, isRead: false, targetUrl: '/x' };
-      fixture.componentRef.setInput('item', unread);
-      fixture.detectChanges();
-      const emitSpy = vi.fn();
-      component.actionSelected.subscribe(emitSpy);
-
-      component.onMenuSelect({ id: 'mark-read', label: 'Marcar como leída' });
-
-      expect(mockNotificationsService.markAsRead).toHaveBeenCalledWith(unread.id);
-      expect(emitSpy).not.toHaveBeenCalled();
-    });
-
-    it('does not open the notice when its menu button is clicked', () => {
-      fixture.componentRef.setInput('item', { ...normalItem, isRead: false, targetUrl: '/x' });
-      fixture.detectChanges();
-      const emitSpy = vi.fn();
-      component.actionSelected.subscribe(emitSpy);
-
-      compiled.querySelector<HTMLElement>('.card-menu button')?.click();
-
-      expect(emitSpy).not.toHaveBeenCalled();
+      expect(compiled.querySelector('.card-meta time')).not.toBeNull();
+      expect(compiled.querySelector('.card-footer')?.textContent).toContain('Ver detalle');
     });
   });
 

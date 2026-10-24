@@ -69,8 +69,12 @@ describe('SecondaryEmailPanelComponent', () => {
     api.request.mockReturnValue(of({ result: 'unchanged' }));
     fixture.componentInstance.request('ada@gmail.com');
     fixture.detectChanges();
-    const view = fixture.componentInstance as unknown as { outcome: () => string | null };
+    const view = fixture.componentInstance as unknown as {
+      outcome: () => string | null;
+      sentNotice: () => unknown;
+    };
     expect(view.outcome()).toBe('unchanged');
+    expect(view.sentNotice()).toBeNull();
     expect(profile.me).toHaveBeenCalledTimes(1);
     expect(toast.success).not.toHaveBeenCalled();
   });
@@ -92,13 +96,8 @@ describe('SecondaryEmailPanelComponent', () => {
     fixture.detectChanges();
     expect(text()).toContain('ada@gmail.com');
     expect(text()).toContain('Pendiente');
-    // The notice is a toast, so the card keeps its size at every step.
-    expect(text()).not.toContain('Enviamos un enlace de verificación');
-    expect(toast.success).toHaveBeenCalledTimes(1);
-    expect(toast.success).toHaveBeenCalledWith(
-      'Revisá tu correo',
-      'Enviamos un enlace de verificación a ada@gmail.com.',
-    );
+    expect(text()).toContain('Enviamos un enlace de verificación a ada@gmail.com');
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('does not draw an action error on the card', () => {

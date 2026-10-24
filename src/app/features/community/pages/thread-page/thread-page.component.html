@@ -238,7 +238,9 @@
             </div>
           </div>
         } @else {
-          <app-community-markdown class="markdown-content" [source]="p.contentMarkdown" />
+          <div class="markdown-content">
+            {{ p.contentMarkdown }}
+          </div>
 
           @if (p.tags && p.tags.length > 0) {
             <div class="tags-row" [attr.aria-label]="'community.thread.tagsAria' | t">
@@ -282,7 +284,6 @@
             [score]="p.score"
             [myVote]="p.myVote"
             [disabled]="!canVote() || p.isDeleted"
-            [ownContent]="isAuthor()"
             [isVoting]="isVotingPost()"
             (vote)="onVotePost($event)"
           />
@@ -391,7 +392,6 @@
                     [score]="answer.score"
                     [myVote]="answer.myVote"
                     [disabled]="!canVote() || answer.isDeleted"
-                    [ownContent]="answer.authorUserId === currentUserId()"
                     [isVoting]="isVotingAnswer(answer.id)"
                     (vote)="onVoteAnswer(answer.id, $event)"
                   />
@@ -539,11 +539,9 @@
                         </div>
                       </div>
                     } @else {
-                      <app-community-markdown
-                        class="markdown-content"
-                        [source]="answer.contentMarkdown"
-                        [topHeadingLevel]="3"
-                      />
+                      <div class="markdown-content">
+                        {{ answer.contentMarkdown }}
+                      </div>
                     }
                     @for (note of agentNotesOf(answer.id); track note.id) {
                       <app-agent-note class="answer-agent-note" [note]="note" />

@@ -26,7 +26,6 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { contentPreviewKindOf } from '../../data-access/content-preview';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
-import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
 import {
@@ -69,11 +68,6 @@ export class SectionResourcesContainerComponent {
   private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
-  /** Cohort of the page: its AI switch decides whether a node may use the platform AI. */
-  private readonly cohortFacade = inject(CohortContextFacade, { optional: true });
-
-  /** Whether the course has the AI on; absent context keeps it on (the cohort never said no). */
-  readonly aiEnabled = computed(() => this.cohortFacade?.cohort()?.aiEnabled !== false);
 
   readonly courseCohortId = input.required<string>();
   readonly courseSectionId = input.required<string>();
@@ -161,7 +155,7 @@ export class SectionResourcesContainerComponent {
   /** Line under the challenge name: only its kind of challenge, never its difficulty or XP. */
   challengeDetails(node: Activity): string {
     this.i18n.lang();
-    return node.type ? this.i18n.t(NODE_TYPE_LABEL[node.type]) : '';
+    return this.i18n.t(NODE_TYPE_LABEL[node.type]);
   }
   readonly contentsResource = this.contentService.listSectionContents(
     () => this.courseCohortId(),

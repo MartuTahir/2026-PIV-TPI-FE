@@ -169,7 +169,7 @@ describe('CohortSettingsFormComponent', () => {
     const count = general.querySelector('.name-foot .count')?.textContent ?? '';
 
     expect(input.maxLength).toBe(100);
-    expect(input.placeholder).toBe('Ej. PROGRAMACION');
+    expect(input.placeholder).toBe('Ej. PROGRAMACION-IV-2026');
     expect(count).toContain('10/100');
     expect(count).toContain('10 de 100 caracteres');
   });
@@ -435,7 +435,7 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.openSection()).toBeNull();
   });
 
-  it('renders the nine sections in order', () => {
+  it('renders the eight sections in order', () => {
     render();
     const sections = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('app-cohort-settings-section'),
@@ -446,7 +446,6 @@ describe('CohortSettingsFormComponent', () => {
       'appearance',
       'schedule',
       'enrollment',
-      'links',
       'integrations',
       'ai',
       'advanced',
@@ -466,7 +465,6 @@ describe('CohortSettingsFormComponent', () => {
       'Modalidad: Presencial · Fechas: 01/04/26–31/07/26 · Horario: 18:30–22:30',
     );
     expect(component.summaries().enrollment).toContain('Cupo: 40');
-    expect(component.summaries().links).toBe('Sin enlaces configurados');
     expect(component.summaries().integrations).toBe('2 servicios conectados');
     expect(component.summaries().ai).toBe('IA: habilitada');
 

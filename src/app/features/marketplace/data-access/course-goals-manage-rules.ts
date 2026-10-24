@@ -4,7 +4,6 @@ import {
   GoalProfessorView,
   GoalUpdateRequest,
 } from './course-goals-manage.models';
-import { parseMarketDateTime } from './offer-publication';
 
 export const MAX_TITLE_LENGTH = 150;
 export const MAX_DESCRIPTION_LENGTH = 500;
@@ -69,25 +68,15 @@ export function isValidMultiplier(multiplier: number | undefined | null): boolea
 /**
  * Adds calendar months to a date, clipping day overflow to the last valid day of the month
  * (matching Java LocalDateTime.plus(Period.ofMonths(n))).
- *
- * The months are added to the UTC date, because tpi-market adds them to a
- * `LocalDateTime` in UTC: on the browser's local date the limit would land on
- * another day near a month end (Nov 30 22:00 in Argentina is Dec 1 in UTC).
  */
 export function addCalendarMonths(date: Date, months: number): Date {
   const result = new Date(date.getTime());
-  const targetMonth = (result.getUTCMonth() + months) % 12;
-  result.setUTCMonth(result.getUTCMonth() + months);
-  if (result.getUTCMonth() !== targetMonth) {
-    result.setUTCDate(0);
+  const targetMonth = (result.getMonth() + months) % 12;
+  result.setMonth(result.getMonth() + months);
+  if (result.getMonth() !== targetMonth) {
+    result.setDate(0);
   }
   return result;
-}
-
-/** Reads a goal date-time sent to or received from tpi-market (UTC without offset). */
-function marketTime(value: Date | string | null | undefined): number {
-  if (value instanceof Date) return value.getTime();
-  return parseMarketDateTime(value)?.getTime() ?? Number.NaN;
 }
 
 /**
@@ -111,7 +100,7 @@ export function goalMaxClosesAt(
   publishedAt: Date | string | null | undefined,
   now: Date = new Date(),
 ): Date {
-  return calculateMaxClosesAt(publishedAt ? new Date(marketTime(publishedAt)) : now);
+  return calculateMaxClosesAt(publishedAt ? new Date(publishedAt) : now);
 }
 
 /**
@@ -311,14 +300,14 @@ export function validateGoalCreate(
   if (!payload.closesAt) {
     errors['closesAt'] = 'marketplace.goals.validation.closesAtRequired';
   } else {
-    const closesTime = marketTime(payload.closesAt);
-    if (isNaN(closesTime)) {
+    const closesDate = new Date(payload.closesAt);
+    if (isNaN(closesDate.getTime())) {
       errors['closesAt'] = 'marketplace.goals.validation.closesAtInvalid';
-    } else if (closesTime <= now.getTime()) {
+    } else if (closesDate.getTime() <= now.getTime()) {
       errors['closesAt'] = 'marketplace.goals.validation.closesAtMustBeFuture';
     } else {
       const maxClosesAt = goalMaxClosesAt(publishedAt, now);
-      if (closesTime > maxClosesAt.getTime()) {
+      if (closesDate.getTime() > maxClosesAt.getTime()) {
         errors['closesAt'] = CLOSES_AT_DURATION_EXCEEDED_KEY;
       }
     }
@@ -371,8 +360,8 @@ export function validateRestrictedUpdate(
     update.closesAt !== null &&
     update.closesAt !== original.closesAt
   ) {
-    const origTime = marketTime(original.closesAt);
-    const updateTime = marketTime(update.closesAt);
+    const origTime = new Date(original.closesAt).getTime();
+    const updateTime = new Date(update.closesAt).getTime();
     if (isNaN(origTime) || isNaN(updateTime) || origTime !== updateTime) {
       errors['closesAt'] = 'marketplace.goals.validation.immutableClosesAtWithContributions';
     }
@@ -511,14 +500,14 @@ export function validateGoalUpdate(
   }
 
   if (update.closesAt !== undefined && update.closesAt !== null) {
-    const closesTime = marketTime(update.closesAt);
-    if (isNaN(closesTime)) {
+    const closesDate = new Date(update.closesAt);
+    if (isNaN(closesDate.getTime())) {
       errors['closesAt'] = 'marketplace.goals.validation.closesAtInvalid';
-    } else if (closesTime <= now.getTime()) {
+    } else if (closesDate.getTime() <= now.getTime()) {
       errors['closesAt'] = 'marketplace.goals.validation.closesAtMustBeFuture';
     } else {
       const maxClosesAt = goalMaxClosesAt(original.publishedAt, now);
-      if (closesTime > maxClosesAt.getTime()) {
+      if (closesDate.getTime() > maxClosesAt.getTime()) {
         errors['closesAt'] = CLOSES_AT_DURATION_EXCEEDED_KEY;
       }
     }

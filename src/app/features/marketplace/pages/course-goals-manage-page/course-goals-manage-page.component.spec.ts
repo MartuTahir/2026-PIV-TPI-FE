@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { expect, vi } from 'vitest';
 
@@ -14,7 +14,6 @@ import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { GoalSummary } from '../../data-access/course-goals-manage.models';
-import { marketHeaderDataDouble } from '../../data-access/market-header-data.testing';
 import { CourseGoalsManagePageComponent } from './course-goals-manage-page.component';
 
 const GOALS_BASE_URL = '/api/market/courses/C1/goals';
@@ -55,7 +54,6 @@ describe('CourseGoalsManagePageComponent', () => {
           readOnly: readOnlyProfessor,
           resolved: contextResolved,
         }),
-        marketHeaderDataDouble(),
       ],
     }).compileComponents();
 
@@ -90,26 +88,6 @@ describe('CourseGoalsManagePageComponent', () => {
     return Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b =>
       b.textContent?.trim().includes(label),
     );
-  }
-
-  function linkNamed(label: string, root: ParentNode = element()): HTMLAnchorElement | undefined {
-    return Array.from(root.querySelectorAll<HTMLAnchorElement>('a')).find(link =>
-      link.textContent?.trim().startsWith(label),
-    );
-  }
-
-  function pickRadio(legend: string, label: string): void {
-    const group = Array.from(element().querySelectorAll('generic-radio-group')).find(
-      candidate => candidate.querySelector('legend')?.textContent?.trim() === legend,
-    );
-    const option = Array.from(group?.querySelectorAll('label.tpi-radio') ?? []).find(candidate =>
-      candidate.textContent?.trim().startsWith(label),
-    );
-    const input = option?.querySelector<HTMLInputElement>('input');
-    if (!input) throw new Error(`No ${label} option in ${legend}`);
-    input.checked = true;
-    input.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
   }
 
   const sampleGoals: GoalSummary[] = [
@@ -158,14 +136,7 @@ describe('CourseGoalsManagePageComponent', () => {
     });
     await settle();
 
-    expect(element().querySelector('h1')?.textContent?.trim()).toContain('Metas colaborativas ·');
-    expect(
-      element().querySelector('app-manage-market-header a[aria-current="page"]')?.textContent,
-    ).toContain('Metas colaborativas');
-    expect(element().querySelector('p.count[role="status"]')?.textContent?.trim()).toBe('2 metas');
-    expect(linkNamed('Nueva meta')?.getAttribute('href')).toBe(
-      '/marketplace/manage/C1/goals/publish',
-    );
+    expect(text()).toContain('Metas colectivas');
     expect(text()).toContain('Meta de parcial');
     expect(text()).toContain('Borrador de meta');
   });
@@ -208,128 +179,9 @@ describe('CourseGoalsManagePageComponent', () => {
     await settle();
 
     expect(text()).toContain('Todavía no hay metas colectivas');
-    expect(linkNamed('Crear la primera meta')?.getAttribute('href')).toBe(
-      '/marketplace/manage/C1/goals/publish',
-    );
-  });
-
-  /**
-   * Answers the request a filter change leaves pending. The server takes neither a benefit nor a
-   * title filter, so the list asks for its biggest page (100) from the first page and filters it.
-   */
-  async function answerBiggestPage(content: GoalSummary[]): Promise<void> {
-    const pending = http.match(r => r.url === GOALS_BASE_URL).filter(request => !request.cancelled);
-    expect(pending.length).toBe(1);
-    expect(pending[0].request.params.get('size')).toBe('100');
-    expect(pending[0].request.params.get('page')).toBe('0');
-    pending[0].flush({
-      content,
-      page: { size: 100, number: 0, totalElements: content.length, totalPages: 1 },
-    });
-    await settle();
-  }
-
-  it('filters the goals by benefit and by title from the side filters and the search', async () => {
-    await renderAs('PROFESSOR');
-    http
-      .expectOne(r => r.url === GOALS_BASE_URL)
-      .flush({
-        content: sampleGoals,
-        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
-      });
-    await settle();
-    const count = (): string | undefined =>
-      element().querySelector('p.count[role="status"]')?.textContent?.trim();
-
-    pickRadio('Beneficio', 'Beneficio externo');
-    await answerBiggestPage(sampleGoals);
-    expect(text()).toContain('Borrador de meta');
-    expect(text()).not.toContain('Meta de parcial');
-    expect(count()).toBe('1 meta');
-
-    // Still filtered, so the whole set stays loaded and nothing is asked again.
-    fixture.componentInstance.benefitFilter.set('ALL');
-    fixture.componentInstance.searchQuery.set('  PARCIAL ');
-    fixture.detectChanges();
-    expect(text()).toContain('Meta de parcial');
-    expect(text()).not.toContain('Borrador de meta');
-
-    fixture.componentInstance.searchQuery.set('nada');
-    fixture.detectChanges();
-    expect(text()).toContain('No hay metas con esos filtros');
-    buttonNamed('Limpiar filtros')?.click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.searchQuery()).toBe('');
-    http
-      .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('size') === '12')
-      .flush({
-        content: sampleGoals,
-        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
-      });
-    await settle();
-    expect(text()).toContain('Meta de parcial');
-  });
-
-  it('counts and pages the filtered result, not the server total, while a filter is on', async () => {
-    await renderAs('PROFESSOR');
-    const many: GoalSummary[] = Array.from({ length: 30 }, (_, index) => ({
-      ...sampleGoals[0],
-      goalId: 100 + index,
-      title: `Meta ${index + 1}`,
-    }));
-    http
-      .expectOne(r => r.url === GOALS_BASE_URL)
-      .flush({
-        content: many.slice(0, 12),
-        page: { size: 12, number: 0, totalElements: 30, totalPages: 3 },
-      });
-    await settle();
-    const count = (): string | undefined =>
-      element().querySelector('p.count[role="status"]')?.textContent?.trim();
-    expect(count()).toBe('30 metas');
-
-    fixture.componentInstance.searchQuery.set('meta');
-    fixture.detectChanges();
-    await answerBiggestPage(many);
-    const page = fixture.componentInstance;
-    expect(count()).toBe('30 metas');
-    expect(page.displayedGoals().length).toBe(12);
-    expect(element().querySelector('generic-pagination')).not.toBeNull();
-
-    // The filtered result is paged here: no request, and the last page holds the rest.
-    page.onPageChange(2);
-    fixture.detectChanges();
-    expect(page.shownPage()).toBe(2);
-    expect(page.displayedGoals().map(goal => goal.title)).toEqual(
-      many.slice(24).map(goal => goal.title),
-    );
-
-    // A narrower search shrinks the count, drops the pager and goes back to the first page.
-    page.searchQuery.set('meta 13');
-    fixture.detectChanges();
-    expect(count()).toBe('1 meta');
-    expect(page.shownPage()).toBe(0);
-    expect(element().querySelector('generic-pagination')).toBeNull();
-    expect(text()).toContain('Meta 13');
-    http.expectNone(r => r.url === GOALS_BASE_URL);
-  });
-
-  it('filters by status from the side filters on the server', async () => {
-    await renderAs('PROFESSOR');
-    http
-      .expectOne(r => r.url === GOALS_BASE_URL)
-      .flush({
-        content: sampleGoals,
-        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
-      });
-    await settle();
-
-    pickRadio('Estado', 'Borradores');
-    http
-      .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('status') === 'DRAFT')
-      .flush({ content: [], page: { size: 12, number: 0, totalElements: 0, totalPages: 0 } });
-    await settle();
-    expect(fixture.componentInstance.selectedStatus()).toBe('DRAFT');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    buttonNamed('Crear la primera meta')?.click();
+    expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals', 'publish']);
   });
 
   it('filters by status when tab is changed', async () => {
@@ -500,7 +352,7 @@ describe('CourseGoalsManagePageComponent', () => {
     await settle();
 
     expect(fixture.componentInstance.readOnly()).toBe(true);
-    expect(linkNamed('Nueva meta')).toBeUndefined();
+    expect(buttonNamed('Nueva meta')).toBeUndefined();
   });
 
   it('shows error callout when load fails and allows retry', async () => {
@@ -699,7 +551,7 @@ describe('CourseGoalsManagePageComponent', () => {
     expect(element().querySelectorAll('ul.goals-grid > li app-goal-card').length).toBe(2);
   });
 
-  it('moves focus to the results on page change and leaves the range to the pager', async () => {
+  it('moves focus to the results and announces the loaded range on page change', async () => {
     localStorage.removeItem('tpi.view.marketplace.goals');
     await renderAs('PROFESSOR');
     http
@@ -710,17 +562,14 @@ describe('CourseGoalsManagePageComponent', () => {
       });
     await settle();
 
-    // The pager announces the range itself; a second live region would read it twice.
-    const rangeRegions = (): Element[] =>
-      Array.from(element().querySelectorAll('[role="status"], [aria-live]')).filter(region =>
-        region.textContent?.includes('Mostrando'),
-      );
-    expect(rangeRegions()).toEqual([]);
+    expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      'Mostrando 1–2 de 14 metas',
+    );
 
     fixture.componentInstance.onPageChange(1);
     fixture.detectChanges();
 
-    expect(document.activeElement).toBe(element().querySelector('.goals-results'));
+    expect(document.activeElement).toBe(element().querySelector('.results'));
     http
       .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('page') === '1')
       .flush({
@@ -729,7 +578,9 @@ describe('CourseGoalsManagePageComponent', () => {
       });
     await settle();
 
-    expect(rangeRegions()).toEqual([]);
+    expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      'Mostrando 13–14 de 14 metas',
+    );
   });
 
   it('moves back to the last existing page when cancelling the only goal of a filtered page', async () => {
@@ -1118,7 +969,7 @@ describe('CourseGoalsManagePageComponent', () => {
         });
       await settle();
 
-      expect(document.activeElement).toBe(element().querySelector('.goals-results'));
+      expect(document.activeElement).toBe(element().querySelector('.results'));
     });
     it('does not touch focus nor skip the toast when the response arrives after leaving the page', async () => {
       await loadList();
@@ -1202,7 +1053,7 @@ describe('CourseGoalsManagePageComponent', () => {
 
       buttonIn('generic-confirm-modal', 'Publicar meta').click();
       await settle();
-      const results = element().querySelector('.goals-results');
+      const results = element().querySelector('.results');
       expect(trigger.disabled).toBe(true);
       expect(document.activeElement).toBe(results);
 
@@ -1218,7 +1069,7 @@ describe('CourseGoalsManagePageComponent', () => {
       openPublishFromCard();
       buttonIn('generic-confirm-modal', 'Publicar meta').click();
       await settle();
-      expect(document.activeElement).toBe(element().querySelector('.goals-results'));
+      expect(document.activeElement).toBe(element().querySelector('.results'));
 
       http.expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`).flush({});
       fixture.detectChanges();
@@ -1229,7 +1080,7 @@ describe('CourseGoalsManagePageComponent', () => {
           page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
         });
       await settle();
-      expect(document.activeElement).toBe(element().querySelector('.goals-results'));
+      expect(document.activeElement).toBe(element().querySelector('.results'));
     });
   });
 });

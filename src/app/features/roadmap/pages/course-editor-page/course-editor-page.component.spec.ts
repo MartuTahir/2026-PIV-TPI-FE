@@ -92,19 +92,6 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(page.textContent).toContain('map view');
   });
 
-  it('says the name is unavailable instead of "new course" when Courses does not answer', async () => {
-    TestBed.overrideProvider(CoursesService, {
-      useValue: { getCohortById: (): Observable<object> => throwError(() => new Error('down')) },
-    });
-    const page = await open(COURSE_SEED_ID);
-
-    expect(page.querySelector('.editor-title')?.textContent).toContain(
-      'Nombre de la materia no disponible',
-    );
-    expect(page.querySelector('.editor-title')?.textContent).not.toContain('Curso nuevo');
-    expect(page.querySelector('.name-note')?.textContent).toContain('Recargá la página');
-  });
-
   it('opens on the nodes view, with the guide character tab next to it (T-69.2)', async () => {
     const page = await open(COURSE_SEED_ID);
     const links = harness.fixture.debugElement

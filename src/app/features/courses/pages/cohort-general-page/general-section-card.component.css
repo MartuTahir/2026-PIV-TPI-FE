@@ -153,47 +153,15 @@
   flex: 1;
 }
 
-/* Right column of the header: stats and biome on the title line, the unlock rule under them. */
-.section-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-1);
-  flex-shrink: 0;
-}
-
-.section-side-top {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-/* An open section has room to spare: the stats go on top and the biome under them. */
-.section-disclosure[open] .section-side-top {
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-2);
-}
-
-.section-unit-settings {
-  flex-shrink: 0;
-  cursor: default;
-  user-select: auto;
-}
-
 .section-stats {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   flex-shrink: 0;
+  align-self: center;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
   white-space: nowrap;
-}
-
-/* The locked header has no right column: its stats stay centered on their own. */
-.locked-node .section-stats {
-  align-self: center;
 }
 
 .stat-separator {
@@ -275,21 +243,9 @@
   font-size: var(--fs-small);
 }
 
-/* A collapsed header shows one line of the description; opening the section shows it whole. */
-.section-disclosure:not([open]) .section-summary .section-description {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
-}
-
 .section-content {
   margin: 0;
   color: var(--tpi-text);
-
-  /* Break at any character so long unspaced runs fill the row instead of leaving a gap. */
-  word-break: break-all;
 }
 
 .section-content.plain-text {
@@ -327,10 +283,9 @@
   gap: 0.75rem;
 }
 
-/* Centered on the header row: lines up with the biome picker, also when the unit is expanded. */
 .section-menu-slot {
   position: absolute;
-  top: 1.25rem;
+  top: 0.5rem;
   right: 0.5rem;
   z-index: 5;
 }

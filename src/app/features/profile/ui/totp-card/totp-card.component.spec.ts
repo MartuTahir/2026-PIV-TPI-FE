@@ -65,7 +65,7 @@ describe('TotpCardComponent', () => {
 
     expect(host.textContent).toContain('Desactivada');
     expect(button('Activar')).toBeDefined();
-    expect(button('Códigos nuevos')).toBeUndefined();
+    expect(button('Generar códigos nuevos')).toBeUndefined();
   });
 
   it('shows the state and the codes left when it is on', () => {
@@ -73,17 +73,15 @@ describe('TotpCardComponent', () => {
 
     expect(host.textContent).toContain('Activada');
     expect(host.textContent).toContain('Códigos de recuperación disponibles: 8');
-    expect(host.textContent).not.toContain('Pocos códigos');
-    expect(button('Códigos nuevos')).toBeDefined();
+    expect(host.textContent).not.toContain('pocos códigos');
+    expect(button('Generar códigos nuevos')).toBeDefined();
     expect(button('Desactivar')).toBeDefined();
   });
 
   it('warns when only a few recovery codes are left', () => {
     create({ ...ON, recoveryCodesRemaining: 2 });
 
-    // A short badge, not a callout: the explanation lives in the (i) help, so the card keeps its size.
-    expect(host.textContent).toContain('Pocos códigos');
-    expect(host.textContent).not.toContain('Generá códigos nuevos antes de quedarte');
+    expect(host.textContent).toContain('pocos códigos de recuperación');
   });
 
   it('asks for the password first and emits it, then forgets it', () => {
@@ -199,7 +197,7 @@ describe('TotpCardComponent', () => {
     fixture.componentInstance.regenerateSubmit.subscribe(regenerate);
     fixture.componentInstance.setupSubmit.subscribe(setup);
 
-    click('Códigos nuevos');
+    click('Generar códigos nuevos');
     expect(host.textContent).toContain('dejan de funcionar');
     expect(host.textContent).not.toContain('confirmá tu contraseña');
 
@@ -270,7 +268,7 @@ describe('TotpCardComponent', () => {
 
       set('loadFailed', true);
 
-      expect(host.textContent).toContain('No pudimos leer el estado');
+      expect(host.textContent).toContain('No pudimos cargar esta sección');
       expect(host.textContent).not.toContain('Cargando');
       click('Reintentar');
       expect(retried).toHaveBeenCalledOnce();
@@ -282,7 +280,7 @@ describe('TotpCardComponent', () => {
       set('loadFailed', true);
 
       expect(host.textContent).toContain('Activada');
-      expect(host.textContent).not.toContain('No pudimos leer el estado');
+      expect(host.textContent).not.toContain('No pudimos cargar esta sección');
     });
 
     it('does not close on Esc, the backdrop or the X while the recovery codes are not saved', () => {
@@ -356,7 +354,7 @@ describe('TotpCardComponent', () => {
     it('does not offer to go back to the key when only the recovery codes are replaced', () => {
       create(ON);
 
-      click('Códigos nuevos');
+      click('Generar códigos nuevos');
 
       expect(button('Volver a ver la clave')).toBeUndefined();
     });

@@ -8,13 +8,6 @@
   gap: var(--page-gap);
 }
 
-/* First load of the page: the kit's loading sits in the middle of the content area, not on top. */
-generic-page-loading {
-  display: grid;
-  align-content: center;
-  min-block-size: 50vh;
-}
-
 .page-header {
   display: flex;
   flex-direction: column;
@@ -132,21 +125,15 @@ generic-page-loading {
 }
 
 .recent-empty {
-  margin-top: var(--space-3);
+  margin: var(--space-3) 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
 }
 
 .see-more {
   display: flex;
   width: fit-content;
   margin: var(--space-2) 0 0 auto;
-}
-
-/* Held at the bottom of the screen, centered on the page, while the second row is below it. */
-.more-below {
-  position: sticky;
-  bottom: var(--space-4);
-  z-index: var(--z-sticky);
-  align-self: center;
 }
 
 @media (width < 1100px) {

@@ -213,7 +213,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
     const req = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001/estado');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ status: 'ARCHIVED' });
-    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
     req.flush({
       id: 'chal-001',

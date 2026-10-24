@@ -69,14 +69,9 @@ function formatDate(isoDate: string): string {
         </generic-table>
       } @else {
         <generic-empty-state
-          role="status"
           [title]="'profile.student.errorTitle' | t"
           [description]="'profile.student.errorDescription' | t"
-        >
-          <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
-            {{ 'profile.student.retry' | t }}
-          </generic-button>
-        </generic-empty-state>
+        />
       }
     </generic-disclosure>
   `,
@@ -91,9 +86,6 @@ export class ProfileCoursesPanelComponent {
 
   /** Emits the cohort id of the course to open. */
   readonly enter = output<string>();
-
-  /** Asks to read the courses again after a failure. */
-  readonly retry = output<void>();
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();

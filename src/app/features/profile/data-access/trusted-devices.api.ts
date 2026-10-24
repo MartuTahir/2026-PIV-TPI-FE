@@ -1,9 +1,8 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 /** A browser the person chose to remember after the second factor. */
 export interface TrustedDevice {
@@ -35,11 +34,8 @@ export interface TrustedDevicesList {
 export class TrustedDevicesApi {
   private readonly http = inject(HttpClient);
 
-  /** Carries `SKIP_ERROR_TOAST`: the card explains a failed read itself (retry, or a stale-list warning). */
   list(): Observable<TrustedDevicesList> {
-    return this.http.get<TrustedDevicesList>(API.trustedDevices, {
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-    });
+    return this.http.get<TrustedDevicesList>(API.trustedDevices);
   }
 
   /** Names a device; a blank or null name clears it. Answers with the updated item. */

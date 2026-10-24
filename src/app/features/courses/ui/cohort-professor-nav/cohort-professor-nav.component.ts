@@ -275,15 +275,9 @@ export class CohortProfessorNavComponent {
     },
   ];
 
-  /** Tabs a student sees: course content, their progress, attempts and attendance. */
+  /** Tabs a student sees: course content, their attempts and their attendance. */
   private readonly studentNavTabs: NavTab[] = [
     this.allNavTabs[0],
-    {
-      id: 'progress',
-      label: 'courses.nav.myProgress',
-      path: 'progress',
-      icon: 'map',
-    },
     {
       id: 'my-attempts',
       label: 'courses.nav.myAttempts',

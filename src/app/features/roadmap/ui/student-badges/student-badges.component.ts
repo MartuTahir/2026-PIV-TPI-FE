@@ -4,7 +4,7 @@ import {
   GenericBadgeShowcase,
   GenericButton,
   GenericEmptyState,
-  GenericSpinner,
+  GenericSkeleton,
   GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
@@ -24,7 +24,7 @@ import { badgeShowcaseItem } from '../../data-access/badges/badge-showcase';
     GenericBadgeShowcase,
     GenericButton,
     GenericEmptyState,
-    GenericSpinner,
+    GenericSkeleton,
     GenericSubtitle,
     TPipe,
   ],

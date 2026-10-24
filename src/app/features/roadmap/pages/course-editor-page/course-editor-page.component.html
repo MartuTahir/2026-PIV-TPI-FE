@@ -5,16 +5,11 @@
       🗺️
       @if (courseName() === undefined) {
         <!-- The name comes from Courses: a placeholder until it arrives, never a fallback. -->
-        <generic-spinner class="title-loading" size="sm" [label]="'common.states.loading' | t" />
-      } @else if (courseName() === null) {
-        {{ 'courseEditor.nameUnavailable' | t }}
+        <generic-skeleton class="title-skeleton" variant="title" />
       } @else {
         {{ courseName() || ('courseEditor.newCourse' | t) }}
       }
     </generic-title>
-    @if (courseName() === null) {
-      <p class="name-note" role="status">{{ 'courseEditor.nameUnavailableHint' | t }}</p>
-    }
     @if (store.roadmap()) {
       <div class="editor-counts">
         <generic-badge tone="primary">
@@ -91,9 +86,7 @@
           (save)="saveMentor($event)"
         />
       } @else {
-        <div class="guide-loading" aria-busy="true">
-          <generic-spinner size="lg" [label]="'common.states.loading' | t" />
-        </div>
+        <generic-skeleton variant="card" />
       }
     </section>
   }

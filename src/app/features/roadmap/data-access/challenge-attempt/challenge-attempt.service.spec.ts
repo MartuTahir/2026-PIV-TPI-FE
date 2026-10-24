@@ -755,7 +755,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
 
       expect(handoff.progress()?.failure).toBe(
-        'Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.',
+        'No pudimos abrir el intento. Probá de nuevo en unos segundos.',
       );
       expect(handoff.progress()?.gitLinkRequired).toBe(false);
     });
@@ -893,7 +893,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         );
 
       expect(toastError).toHaveBeenCalledWith(
-        'Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.',
+        'No pudimos abrir el intento. Probá de nuevo en unos segundos.',
       );
     });
 

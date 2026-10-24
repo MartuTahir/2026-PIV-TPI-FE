@@ -36,6 +36,8 @@ const ERROR_KEYS: Record<string, string> = {
       [googleLinked]="state.googleLinked()"
       [googleEmail]="state.googleEmail()"
       [unlinkRequired]="unlinkRequired()"
+      [sentNotice]="sentNotice()"
+      (noticeClosed)="sentNotice.set(null)"
       (opened)="outcome.set(null)"
       (emailSubmit)="request($event)"
       (unlinkAccepted)="request($event, true)"
@@ -54,7 +56,9 @@ export class SecondaryEmailPanelComponent {
   protected readonly busy = signal(false);
   protected readonly unlinkRequired = signal(false);
   protected readonly outcome = signal<SecondaryEmailResult | null>(null);
+  protected readonly sentNotice = signal<{ email: string; id: number } | null>(null);
   private pendingEmail = '';
+  private noticeSeq = 0;
 
   constructor() {
     this.reload();
@@ -144,13 +148,10 @@ export class SecondaryEmailPanelComponent {
     return this.state.googleLinked() && !!google && email.trim().toLowerCase() === google;
   }
 
-  /** The link went out: say so in a toast, so the card keeps its size at every step. */
   private showSentNotice(email: string): void {
     if (!email) return;
-    this.toast.success(
-      this.i18n.t('profile.secondaryEmail.sentNoticeTitle'),
-      this.i18n.t('profile.secondaryEmail.sentNoticeText', { email }),
-    );
+    this.noticeSeq += 1;
+    this.sentNotice.set({ email, id: this.noticeSeq });
   }
 
   private reload(): void {

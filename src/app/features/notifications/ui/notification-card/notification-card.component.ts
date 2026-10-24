@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -14,10 +15,8 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericDropdown,
   GenericIcon,
   GenericSpinner,
-  type GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -29,31 +28,23 @@ import {
   isRetentionAlert,
   UserNotificationItem,
 } from '../../data-access/notifications.models';
-import { absoluteTime, relativeTime } from '../../data-access/notification-time';
 import { NotificationsService } from '../../data-access/services/notifications.service';
-import { NotificationIconComponent } from '../notification-icon/notification-icon.component';
-
-/** Ids of the entries of the card menu. */
-const MENU_MARK_READ = 'mark-read';
-const MENU_OPEN = 'open';
 
 /**
- * Notification card of the history page, as the design draws it: category icon, title, text,
- * category tag and relative time, the unread dot and edge, and a menu of actions.
- * Keeps the urgent styling of the data retention alerts (FE-01, FE-02), WCAG keyboard
- * activation and the mobile warning of those alerts.
+ * Accessible notification card component supporting urgent data retention alerts (FE-01, FE-02).
+ * Implements WCAG 2.1 keyboard navigation, ARIA semantics, mobile layout warnings,
+ * and prominent urgent styling for academic retention events.
  */
 @Component({
   selector: 'app-notification-card',
   standalone: true,
   imports: [
+    DatePipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericDropdown,
     GenericIcon,
     GenericSpinner,
-    NotificationIconComponent,
     TPipe,
   ],
   template: `
@@ -64,21 +55,26 @@ const MENU_OPEN = 'open';
       tabindex="0"
       role="article"
       [attr.aria-label]="ariaLabel()"
-      (click)="onClick($event)"
+      (click)="onClick()"
       (keydown.enter)="onKeyAction($event)"
       (keydown.space)="onKeyAction($event)"
     >
-      @if (isUrgent()) {
-        <span class="card-icon urgent-icon-wrapper" aria-hidden="true">
-          <generic-icon [name]="isFinalExpiration() ? 'fire' : 'clock'" [size]="20" />
-        </span>
-      } @else {
-        <app-notification-icon class="card-icon" size="md" [category]="item().category" />
-      }
-
-      <div class="card-content">
-        <h3 class="card-title">{{ visibleTitle() }}</h3>
-        <p class="card-body">{{ visibleBody() }}</p>
+      <header class="card-header">
+        <div class="header-main">
+          @if (!item().isRead) {
+            <span class="unread-dot" aria-hidden="true"></span>
+          }
+          @if (isUrgent()) {
+            <span class="urgent-icon-wrapper" aria-hidden="true">
+              <generic-icon [name]="isFinalExpiration() ? 'fire' : 'clock'" />
+            </span>
+          } @else {
+            <span class="normal-icon-wrapper" aria-hidden="true">
+              <generic-icon name="bell" />
+            </span>
+          }
+          <h3 class="card-title">{{ visibleTitle() }}</h3>
+        </div>
 
         <div class="card-meta">
           @if (isUrgent()) {
@@ -86,67 +82,61 @@ const MENU_OPEN = 'open';
               {{ alertLabel() }}
             </generic-badge>
           }
+
           @if (category(); as categoryName) {
-            <generic-badge class="category-badge" tone="primary" size="sm">
+            <generic-badge class="category-badge" tone="neutral" appearance="outline" size="sm">
               {{ categoryName }}
             </generic-badge>
           }
-          <time class="timestamp" [attr.datetime]="item().createdAt">{{ relativeTime() }}</time>
-          <span class="tpi-sr-only">{{ absoluteTime() }}</span>
+
+          <time
+            class="timestamp"
+            [attr.datetime]="item().createdAt"
+            [title]="item().createdAt | date: 'medium'"
+          >
+            {{ item().createdAt | date: 'short' }}
+          </time>
         </div>
+      </header>
 
-        @if (isUrgent() && isMobile() && item().targetUrl) {
-          <div class="mobile-warning-wrapper">
-            <generic-callout tone="gold" [title]="'notifications.card.desktopTitle' | t">
-              <p>{{ 'notifications.card.desktopBody' | t }}</p>
-            </generic-callout>
-          </div>
-        }
+      <p class="card-body">{{ visibleBody() }}</p>
 
-        @if (item().isActionable || (isUrgent() && item().targetUrl)) {
-          <footer class="card-footer">
-            @if (item().isActionable) {
-              <generic-button
-                variant="primary"
-                size="sm"
-                type="button"
-                [disabled]="isActionDisabled()"
-                (click)="onExecuteAction($event)"
-              >
-                @if (executingActionId() === item().id) {
-                  <generic-spinner size="sm" />
-                }
-                {{ getActionLabel() }}
-              </generic-button>
-            }
-            @if (isUrgent() && item().targetUrl) {
-              <generic-button
-                variant="ghost"
-                size="sm"
-                type="button"
-                (click)="onActionClick($event)"
-              >
-                {{ 'notifications.card.manageRetention' | t }}
-              </generic-button>
-            }
-          </footer>
-        }
-      </div>
-
-      @if (!item().isRead) {
-        <span class="unread-dot" aria-hidden="true"></span>
+      @if (isUrgent() && isMobile() && item().targetUrl) {
+        <div class="mobile-warning-wrapper">
+          <generic-callout tone="gold" [title]="'notifications.card.desktopTitle' | t">
+            <p>{{ 'notifications.card.desktopBody' | t }}</p>
+          </generic-callout>
+        </div>
       }
 
-      @if (menuItems().length > 0) {
-        <div class="card-menu">
-          <generic-dropdown
-            iconOnly
-            align="right"
-            [label]="'notifications.card.menu' | t"
-            [items]="menuItems()"
-            (itemSelect)="onMenuSelect($event)"
-          />
-        </div>
+      @if (item().targetUrl || item().isActionable) {
+        <footer class="card-footer">
+          @if (item().isActionable) {
+            <generic-button
+              variant="primary"
+              size="sm"
+              type="button"
+              [disabled]="isActionDisabled()"
+              (click)="onExecuteAction($event)"
+            >
+              @if (executingActionId() === item().id) {
+                <generic-spinner size="sm" />
+              }
+              {{ getActionLabel() }}
+            </generic-button>
+          }
+          @if (item().targetUrl) {
+            <generic-button
+              variant="ghost"
+              size="sm"
+              type="button"
+              [disabled]="false"
+              (click)="onActionClick($event)"
+            >
+              {{ actionButtonLabel() }}
+            </generic-button>
+          }
+        </footer>
       }
     </article>
   `,
@@ -154,19 +144,21 @@ const MENU_OPEN = 'open';
     `
       :host {
         display: block;
+        height: 100%;
+        container-type: inline-size;
       }
 
       .notification-card {
         position: relative;
         display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto auto;
-        align-items: start;
-        column-gap: var(--space-4);
+        grid-template-columns: minmax(0, 1fr);
         box-sizing: border-box;
-        padding: var(--space-4) var(--space-5);
+        height: 100%;
+        align-content: start;
+        row-gap: var(--space-1);
+        padding: var(--space-3) var(--space-4);
         border: 1px solid var(--border-subtle);
-        border-inline-start-width: 3px;
-        border-radius: var(--radius-card);
+        border-radius: var(--tpi-radius-md);
         background: var(--bg-surface);
         color: var(--tpi-text);
         cursor: pointer;
@@ -177,7 +169,7 @@ const MENU_OPEN = 'open';
       }
 
       .notification-card:hover {
-        border-color: var(--tpi-border);
+        border-color: var(--accent-primary);
       }
 
       .notification-card:focus-visible {
@@ -185,10 +177,8 @@ const MENU_OPEN = 'open';
         outline-offset: 2px;
       }
 
-      /* Unread notices carry the primary edge on the left, as in the design. */
       .notification-card.unread {
-        border-inline-start-color: var(--accent-primary);
-        background: color-mix(in srgb, var(--accent-primary) 5%, var(--bg-surface));
+        background: color-mix(in srgb, var(--accent-primary) 8%, var(--bg-surface));
       }
 
       .notification-card.urgent {
@@ -200,40 +190,61 @@ const MENU_OPEN = 'open';
         );
       }
 
+      .notification-card.urgent:hover {
+        border-color: color-mix(in srgb, var(--tpi-danger) 75%, white);
+      }
+
       .notification-card.urgent:focus-visible {
         outline: 2px solid var(--tpi-danger);
         outline-offset: 2px;
       }
 
-      .urgent-icon-wrapper {
-        display: inline-grid;
-        place-items: center;
-        width: 3rem;
-        height: 3rem;
-        border-radius: var(--radius-control);
-        background: color-mix(in srgb, var(--tpi-danger) 14%, transparent);
-        color: var(--tpi-danger);
+      .card-header,
+      .mobile-warning-wrapper {
+        grid-column: 1 / -1;
       }
 
-      .card-content {
-        display: grid;
-        gap: var(--space-1);
+      .card-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+        margin-bottom: var(--space-1);
+      }
+
+      .header-main {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
         min-width: 0;
+      }
+
+      .unread-dot {
+        flex: none;
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 50%;
+        background: var(--accent-primary);
+      }
+
+      .urgent-icon-wrapper {
+        color: var(--tpi-danger);
+        display: flex;
+        align-items: center;
+      }
+
+      .normal-icon-wrapper {
+        color: var(--tpi-text-secondary);
+        display: flex;
+        align-items: center;
       }
 
       .card-title {
         margin: 0;
-        font-size: var(--fs-ui);
-        font-weight: 700;
+        font-size: var(--fs-h3);
+        font-weight: 600;
         color: var(--tpi-text);
-        overflow-wrap: anywhere;
-      }
-
-      .card-body {
-        margin: 0;
-        font-size: var(--fs-small);
-        line-height: 1.4;
-        color: var(--tpi-text-secondary);
         overflow-wrap: anywhere;
       }
 
@@ -241,26 +252,20 @@ const MENU_OPEN = 'open';
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: var(--space-3);
-        margin-top: var(--space-1);
+        gap: var(--space-2);
       }
 
       .timestamp {
-        font-size: var(--fs-micro);
+        font-size: var(--fs-small);
         color: var(--tpi-text-secondary);
       }
 
-      .unread-dot {
-        width: 0.5rem;
-        height: 0.5rem;
-        margin-top: var(--space-2);
-        border-radius: 50%;
-        background: var(--accent-primary);
-      }
-
-      .card-menu {
-        grid-column: 4;
-        align-self: center;
+      .card-body {
+        margin: 0;
+        font-size: var(--fs-body);
+        line-height: 1.4;
+        color: var(--tpi-text);
+        overflow-wrap: anywhere;
       }
 
       .mobile-warning-wrapper {
@@ -271,14 +276,17 @@ const MENU_OPEN = 'open';
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: var(--space-2);
-        margin-top: var(--space-2);
+        justify-content: flex-end;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
       }
 
-      @media (width <= 30rem) {
+      /* A wide card (the list view) puts the action next to the text; a narrow one stacks it. */
+      @container (min-width: 32rem) {
         .notification-card {
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: center;
           column-gap: var(--space-3);
-          padding: var(--space-3);
         }
       }
     `,
@@ -309,9 +317,6 @@ export class NotificationCardComponent {
     typeof window !== 'undefined' ? window.innerWidth < 768 : false,
   );
 
-  /** Moment the relative time is counted from; the page passes one for the whole list. */
-  readonly now = input<Date>(new Date());
-
   /** Resolved person name for a chat title, when the page already looked it up. */
   readonly senderName = input<string | null>(null);
 
@@ -323,27 +328,6 @@ export class NotificationCardComponent {
   );
 
   readonly visibleBody = computed(() => visibleNoticeBody(this.item().body));
-
-  /** How long ago it arrived: "Hace 4 minutos". */
-  readonly relativeTime = computed(() =>
-    relativeTime(this.item().createdAt, this.now(), this.i18n.locale()),
-  );
-
-  /** Full date and time, read after the relative one by screen readers. */
-  readonly absoluteTime = computed(() => absoluteTime(this.item().createdAt, this.i18n.locale()));
-
-  /** Entries of the card menu: mark as read while unread, and open when it has a target. */
-  readonly menuItems = computed<GenericMenuItem[]>(() => {
-    const item = this.item();
-    const entries: GenericMenuItem[] = [];
-    if (!item.isRead) {
-      entries.push({ id: MENU_MARK_READ, label: this.i18n.t('notifications.card.markRead') });
-    }
-    if (item.targetUrl) {
-      entries.push({ id: MENU_OPEN, label: this.i18n.t('notifications.card.open') });
-    }
-    return entries;
-  });
 
   /** Whether the notification is an urgent data retention alert. */
   readonly isUrgent = computed(() => isRetentionAlert(this.item()));
@@ -382,6 +366,13 @@ export class NotificationCardComponent {
     return this.isUrgent() ? `${this.i18n.t('notifications.card.urgentPrefix')} ${label}` : label;
   });
 
+  /** Label for the action button. */
+  readonly actionButtonLabel = computed(() => {
+    return this.i18n.t(
+      this.isUrgent() ? 'notifications.card.manageRetention' : 'notifications.card.viewDetail',
+    );
+  });
+
   @HostListener('window:resize')
   onWindowResize(): void {
     if (typeof window !== 'undefined') {
@@ -390,31 +381,18 @@ export class NotificationCardComponent {
   }
 
   /**
-   * Click handler on the notification card. Clicks on its menu stay in the menu.
+   * Click handler on the notification card.
    */
-  onClick(event?: Event): void {
-    if (isInsideMenu(event)) return;
+  onClick(): void {
     this.handleAction();
   }
 
   /**
-   * Keyboard accessibility: Enter or Space triggers the action, except on the menu button.
+   * Keyboard accessibility: Enter or Space triggers the action.
    */
   onKeyAction(event: Event): void {
-    if (isInsideMenu(event)) return;
     event.preventDefault();
     this.handleAction();
-  }
-
-  /** Runs the entry picked in the card menu. */
-  onMenuSelect(entry: GenericMenuItem): void {
-    if (entry.id === MENU_MARK_READ) {
-      this.notificationsService.markAsRead(this.item().id);
-      return;
-    }
-    if (entry.id === MENU_OPEN) {
-      this.handleAction();
-    }
   }
 
   /**
@@ -467,10 +445,4 @@ export class NotificationCardComponent {
       },
     });
   }
-}
-
-/** Whether an event started on the card menu, which handles its own clicks and keys. */
-function isInsideMenu(event: Event | undefined): boolean {
-  const target = event?.target;
-  return target instanceof Element && target.closest('.card-menu') !== null;
 }

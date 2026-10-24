@@ -29,9 +29,6 @@ import { GoalDetailManagePageComponent } from './pages/goal-detail-manage-page/g
 import { EditGoalPageComponent } from './pages/edit-goal-page/edit-goal-page.component';
 import { CourseGoalsStudentPageComponent } from './pages/course-goals-student-page/course-goals-student-page.component';
 import { GoalDetailStudentPageComponent } from './pages/goal-detail-student-page/goal-detail-student-page.component';
-import { AuctionsManagePageComponent } from './pages/auctions-manage-page/auctions-manage-page.component';
-import { AuctionDetailManagePageComponent } from './pages/auction-detail-manage-page/auction-detail-manage-page.component';
-import { AuctionFormPageComponent } from './pages/auction-form-page/auction-form-page.component';
 
 /**
  * Lets `/marketplace` fall through to the next route instead of redirecting:
@@ -136,36 +133,8 @@ export const MARKETPLACE_ROUTES: Routes = [
           },
           {
             path: 'sales',
-            title: () => inject(I18nPort).t('marketplace.professor.nav.analysis'),
+            title: () => inject(I18nPort).t('salesSummary.title'),
             component: SalesSummaryPageComponent,
-          },
-          {
-            path: 'auctions',
-            title: () => inject(I18nPort).t('marketplace.professor.nav.auctions'),
-            children: [
-              { path: '', pathMatch: 'full', component: AuctionsManagePageComponent },
-              {
-                path: 'new',
-                title: () => inject(I18nPort).t('marketplace.professor.auctions.form.createTitle'),
-                canDeactivate: [unsavedChangesGuard],
-                component: AuctionFormPageComponent,
-              },
-              {
-                path: ':auctionId',
-                title: () =>
-                  inject(I18nPort).t('marketplace.professor.auctions.detail.titleFallback'),
-                children: [
-                  { path: '', pathMatch: 'full', component: AuctionDetailManagePageComponent },
-                  {
-                    path: 'edit',
-                    title: () =>
-                      inject(I18nPort).t('marketplace.professor.auctions.form.editTitle'),
-                    canDeactivate: [unsavedChangesGuard],
-                    component: AuctionFormPageComponent,
-                  },
-                ],
-              },
-            ],
           },
           {
             path: 'goals',

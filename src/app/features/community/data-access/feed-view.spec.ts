@@ -7,7 +7,6 @@ import {
   relativeTime,
   toFeedCard,
   toFeedQueryParams,
-  toFeedReturnParams,
 } from './feed-view';
 
 const params = (values: Record<string, string>): { get(name: string): string | null } => ({
@@ -83,17 +82,6 @@ describe('toFeedQueryParams', () => {
       page: 2,
       size: 10,
     });
-  });
-});
-
-describe('toFeedReturnParams', () => {
-  it('carries the forum and a non-default tab', () => {
-    expect(toFeedReturnParams('f1', 'unanswered')).toEqual({ foro: 'f1', tab: 'unanswered' });
-  });
-
-  it('leaves out the default tab and a missing forum', () => {
-    expect(toFeedReturnParams(null, 'recent')).toEqual({ foro: null, tab: null });
-    expect(toFeedReturnParams(undefined, 'recent')).toEqual({ foro: null, tab: null });
   });
 });
 

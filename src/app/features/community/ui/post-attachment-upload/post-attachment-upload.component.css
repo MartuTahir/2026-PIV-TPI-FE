@@ -39,12 +39,6 @@
 
 .upload-copy h3 {
   color: var(--text-primary);
-  font-size: var(--fs-ui);
-  font-weight: 600;
-}
-
-.upload-copy p {
-  font-size: var(--fs-small);
 }
 
 .upload-list {

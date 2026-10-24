@@ -3,7 +3,6 @@ import {
   Component,
   computed,
   effect,
-  inject,
   input,
   output,
   signal,
@@ -20,6 +19,7 @@ import {
 
 import {
   ALERT_INDICATORS,
+  ALERT_INDICATOR_LABELS,
   ALERT_INDICATOR_UNITS,
   AlertIndicator,
   AlertThreshold,
@@ -28,8 +28,6 @@ import {
 } from '../../data-access/alerts.models';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
-import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { indicatorName, unitText } from '../../data-access/alert-labels';
 
 /**
  * Presentational form to create or edit an alert threshold, shown in a drawer over the page
@@ -47,15 +45,12 @@ import { indicatorName, unitText } from '../../data-access/alert-labels';
     GenericInput,
     GenericSelect,
     GenericSwitch,
-    TPipe,
   ],
   templateUrl: './alert-threshold-modal.component.html',
   styleUrl: './alert-threshold-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AlertThresholdModalComponent {
-  private readonly i18n = inject(I18nPort);
-
   /** Whether the modal is open. */
   readonly isOpen = input<boolean>(false);
 
@@ -85,6 +80,7 @@ export class AlertThresholdModalComponent {
   readonly modalClosed = output<void>();
 
   readonly indicators = ALERT_INDICATORS;
+  readonly indicatorLabels = ALERT_INDICATOR_LABELS;
 
   readonly isEditing = computed(() => this.initialThreshold() !== null);
 
@@ -94,11 +90,10 @@ export class AlertThresholdModalComponent {
    * are excluded. In edit mode, all indicators are kept so historical thresholds remain viewable.
    */
   readonly indicatorOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
     const allowed = this.isEditing() ? this.indicators : OPERATIONAL_ALERT_INDICATORS;
     return allowed.map(item => ({
       value: item,
-      label: indicatorName(this.i18n, item),
+      label: ALERT_INDICATOR_LABELS[item],
     }));
   });
 
@@ -205,17 +200,10 @@ export class AlertThresholdModalComponent {
     this.maxValue.set(Number(normalized));
   }
 
-  readonly currentUnit = computed(() => ALERT_INDICATOR_UNITS[this.indicator()] ?? null);
-
-  /** The unit of the indicator as the user reads it, for the labels of the limits. */
-  readonly currentUnitText = computed(() => {
-    this.i18n.lang();
-    return unitText(this.i18n, this.currentUnit());
-  });
+  readonly currentUnit = computed(() => ALERT_INDICATOR_UNITS[this.indicator()] ?? '');
 
   /** Error text when a duplicate threshold exists for the indicator and scope. */
   readonly duplicateError = computed<string>(() => {
-    this.i18n.lang();
     if (this.isEditing()) {
       return '';
     }
@@ -234,29 +222,25 @@ export class AlertThresholdModalComponent {
     if (duplicate) {
       // The course is named, never shown by its identifier.
       const courseName = this.courseNames().get(duplicate.courseId ?? '');
-      const indicator = indicatorName(this.i18n, this.indicator());
-      if (!targetCourseNormalized) {
-        return this.t('duplicateGlobal', { indicator });
-      }
-      return courseName
-        ? this.t('duplicateCourse', { indicator, course: courseName })
-        : this.t('duplicatePickedCourse', { indicator });
+      const course = courseName ? ` "${courseName}"` : ' elegido';
+      return targetCourseNormalized
+        ? `Ya existe un umbral para el indicador "${this.indicatorLabels[this.indicator()]}" en el curso${course}.`
+        : `Ya existe un umbral global para el indicador "${this.indicatorLabels[this.indicator()]}".`;
     }
     return '';
   });
 
   /** Error text for the minimum boundary input. */
   readonly minError = computed<string>(() => {
-    this.i18n.lang();
     const min = this.minValue();
     if (min !== null && !Number.isFinite(min)) {
-      return this.t('invalidNumber');
+      return 'Ingresá un número válido.';
     }
     if (min !== null && min < 0) {
-      return this.t('minNegative');
+      return 'El valor mínimo no puede ser negativo.';
     }
-    if (this.currentUnit() === 'percent' && min !== null && min > 100) {
-      return this.t('minPercent');
+    if (this.currentUnit() === '%' && min !== null && min > 100) {
+      return 'El porcentaje mínimo no puede superar el 100%.';
     }
     const max = this.maxValue();
     if (
@@ -268,23 +252,22 @@ export class AlertThresholdModalComponent {
       max >= 0 &&
       min > max
     ) {
-      return this.t('minAboveMax');
+      return 'El valor mínimo no puede ser mayor que el valor máximo.';
     }
     return '';
   });
 
   /** Error text for the maximum boundary input. */
   readonly maxError = computed<string>(() => {
-    this.i18n.lang();
     const max = this.maxValue();
     if (max !== null && !Number.isFinite(max)) {
-      return this.t('invalidNumber');
+      return 'Ingresá un número válido.';
     }
     if (max !== null && max < 0) {
-      return this.t('maxNegative');
+      return 'El valor máximo no puede ser negativo.';
     }
-    if (this.currentUnit() === 'percent' && max !== null && max > 100) {
-      return this.t('maxPercent');
+    if (this.currentUnit() === '%' && max !== null && max > 100) {
+      return 'El porcentaje máximo no puede superar el 100%.';
     }
     return '';
   });
@@ -298,7 +281,7 @@ export class AlertThresholdModalComponent {
       return this.duplicateError();
     }
     if (this.minValue() === null && this.maxValue() === null) {
-      return this.t('noLimit');
+      return 'Debés especificar al menos un límite (mínimo o máximo).';
     }
     return null;
   });
@@ -312,13 +295,10 @@ export class AlertThresholdModalComponent {
     if (first) {
       return first;
     }
-    return this.minValue() === null && this.maxValue() === null ? this.t('noLimit') : null;
+    return this.minValue() === null && this.maxValue() === null
+      ? 'Debés especificar al menos un límite (mínimo o máximo).'
+      : null;
   });
-
-  /** A validation message of the form, in the user's language. */
-  private t(key: string, params?: Record<string, string>): string {
-    return this.i18n.t(`admin.alerts.thresholdModal.errors.${key}`, params);
-  }
 
   onSave(): void {
     // Enter in a field submits the form even while the save button is disabled.

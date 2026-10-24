@@ -10,7 +10,7 @@
   </header>
 
   @if (errorMessage(); as message) {
-    <generic-callout [tone]="errorTone()" [title]="'admin.calibration.runs.operationFailed' | t">
+    <generic-callout tone="danger" [title]="'admin.calibration.runs.operationFailed' | t">
       <p>{{ message }}</p>
     </generic-callout>
   }

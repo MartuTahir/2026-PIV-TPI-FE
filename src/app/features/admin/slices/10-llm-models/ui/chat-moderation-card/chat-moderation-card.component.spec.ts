@@ -49,24 +49,22 @@ describe('ChatModerationCardComponent', () => {
 
   it('showsItsNameAndTheTwoSelectors', () => {
     const host = render({ choices: CHOICES });
-    card.drawerOpen.set(true);
-    fixture.detectChanges();
 
     expect(text(host)).toContain('Moderador del chat');
-    expect(text(host)).toContain('Principal');
-    expect(text(host)).toContain('Respaldo');
+    expect(text(host)).toContain('Principal (decide)');
+    expect(text(host)).toContain('Respaldo (opcional)');
     expect(host.querySelectorAll('generic-select').length).toBe(2);
   });
 
   it('failedToLoad_saysSoAndOffersRetry_withoutSelectorsThatWouldReplaceTheAssignment', () => {
     const host = render({ choices: CHOICES, failed: true });
-    card.drawerOpen.set(true);
-    fixture.detectChanges();
     let retried = 0;
     card.retry.subscribe(() => retried++);
 
     expect(text(host)).toContain('No se pudo cargar el moderador del chat');
     expect(host.querySelectorAll('generic-select').length).toBe(0);
+    expect(text(host)).not.toContain('Activo');
+    expect(text(host)).not.toContain('Sin una asignación');
 
     const retry = Array.from(host.querySelectorAll('button')).find(
       button => button.textContent?.trim() === 'Reintentar',
@@ -76,20 +74,35 @@ describe('ChatModerationCardComponent', () => {
   });
 
   it('isActive_andSaysUnsavedWhileTheSelectorsHaveChanges', () => {
-    render({ choices: CHOICES });
+    const host = render({ choices: CHOICES });
+    const badge = (): string => host.querySelector('generic-badge')?.textContent?.trim() ?? '';
 
-    expect(card.status().text).toBe('Activo');
+    expect(badge()).toBe('Activo');
     expect(card.status().tone).toBe('success');
 
     card.pickPrincipal('p1|openai/gpt-oss-safeguard-20b');
     fixture.detectChanges();
 
-    expect(card.status().text).toBe('Sin guardar');
+    expect(badge()).toBe('Sin guardar');
     expect(card.status().tone).toBe('primary');
 
     card.discard();
     fixture.detectChanges();
-    expect(card.status().text).toBe('Activo');
+    expect(badge()).toBe('Activo');
+  });
+
+  it('explainsTheConfigurationRules_onlyWhileNothingIsAssigned', () => {
+    const host = render({ choices: CHOICES });
+    expect(text(host)).toContain('Sin una asignación, rige la configuración de llm-service.');
+
+    fixture.componentRef.setInput('saved', {
+      principal: 'p1|openai/gpt-oss-safeguard-20b',
+      backups: [],
+    });
+    fixture.detectChanges();
+
+    expect(card.assigned()).toBe(true);
+    expect(text(host)).not.toContain('rige la configuración de llm-service');
   });
 
   it('showsASkeletonWhileTheAssignmentLoads', () => {
@@ -108,8 +121,6 @@ describe('ChatModerationCardComponent', () => {
 
     it('offersOnlyModerationClassifiers_withTheRecommendedFirstAndBadged', () => {
       const host = render({ choices: CHOICES });
-      card.drawerOpen.set(true);
-      fixture.detectChanges();
 
       expect(selects(host).length).toBe(2);
       expect(card.principalOptions().map(option => option.value)).toEqual([
@@ -132,8 +143,6 @@ describe('ChatModerationCardComponent', () => {
 
     it('savesThePrincipalAndTheBackup_afterAChange', () => {
       const host = render({ choices: CHOICES });
-      card.drawerOpen.set(true);
-      fixture.detectChanges();
       const saved: unknown[] = [];
       card.saveRequested.subscribe(draft => saved.push(draft));
 
@@ -169,8 +178,6 @@ describe('ChatModerationCardComponent', () => {
 
     it('doesNotSaveWithoutAPrincipalOrWithTheSameModelTwice', () => {
       const host = render({ choices: CHOICES });
-      card.drawerOpen.set(true);
-      fixture.detectChanges();
       const saved: unknown[] = [];
       card.saveRequested.subscribe(draft => saved.push(draft));
 
@@ -193,8 +200,6 @@ describe('ChatModerationCardComponent', () => {
           backups: ['p2|omni-moderation-latest'],
         },
       });
-      card.drawerOpen.set(true);
-      fixture.detectChanges();
       const tested: string[] = [];
       card.testRequested.subscribe(ref => tested.push(ref));
       const probar = (): HTMLButtonElement[] =>
@@ -224,10 +229,9 @@ describe('ChatModerationCardComponent', () => {
 
     it('hasNothingToTest_untilAModelIsPicked', () => {
       const host = render({ choices: CHOICES });
-      card.drawerOpen.set(true);
-      fixture.detectChanges();
 
       expect(text(host)).not.toContain('Probar');
+      expect(host.querySelectorAll('.slot-meta').length).toBe(0);
     });
 
     it('discardsTheDraft', () => {
@@ -245,8 +249,6 @@ describe('ChatModerationCardComponent', () => {
 
     it('sendsToLoadAKey_whenThereAreNoClassifiers', () => {
       const host = render({ choices: [CHOICES[2]] });
-      card.drawerOpen.set(true);
-      fixture.detectChanges();
 
       expect(selects(host).length).toBe(0);
       expect(text(host)).toContain('Sin clasificadores para elegir');

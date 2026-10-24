@@ -27,7 +27,6 @@ import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-d
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
-import { RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -52,7 +51,6 @@ export interface SectionCardAction {
     GenericIcon,
     RichContentComponent,
     GeneralSubsectionCardComponent,
-    RoadmapUnitSettingsComponent,
     SectionResourcesContainerComponent,
     TPipe,
     VisionColorPipe,

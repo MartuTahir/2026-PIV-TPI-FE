@@ -25,7 +25,7 @@ import {
   GenericInput,
   GenericSelect,
   type GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericSubtitle,
   GenericText,
   GenericTextarea,
@@ -37,7 +37,6 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
-import { isSessionFailure } from '../../data-access/load-failure';
 import {
   BADGE_DESCRIPTION_MAX_LENGTH,
   CRITERION_LABEL,
@@ -99,7 +98,7 @@ function createErrorKey(err: unknown, editing = false): string {
 
 /**
  * Badge catalog (PROFESOR — the student sees the ones earned from their row in the
- * ranking or their inventory, not this full catalog). Creating ("ï¼‹ Nueva insignia") is PROFESOR only
+ * ranking or their inventory, not this full catalog). Creating ("＋ Nueva insignia") is PROFESOR only
  * (roadmap-requerimientos.md §9).
  */
 @Component({
@@ -117,7 +116,7 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericEmptyState,
     GenericInput,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     GenericSubtitle,
     GenericText,
     GenericTextarea,
@@ -151,8 +150,6 @@ export class BadgesCatalogPageComponent {
   private readonly _badges = signal<BadgeCatalog[]>([]);
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
-  /** The catalog failed to load because the session is gone, so the message says to sign in. */
-  protected readonly loadSessionFailed = signal(false);
   protected readonly badges = this._badges.asReadonly();
 
   constructor() {
@@ -178,7 +175,6 @@ export class BadgesCatalogPageComponent {
       return;
     }
     this.loadError.set(false);
-    this.loadSessionFailed.set(false);
     this.loading.set(true);
     this.store.open(id);
     this.data.getCatalog(id).subscribe({
@@ -186,10 +182,8 @@ export class BadgesCatalogPageComponent {
         this._badges.set(list);
         this.loading.set(false);
         this.loadError.set(false);
-        this.loadSessionFailed.set(false);
       },
-      error: (error: unknown) => {
-        this.loadSessionFailed.set(isSessionFailure(error));
+      error: () => {
         this._badges.set([]);
         this.loading.set(false);
         this.loadError.set(true);
@@ -201,7 +195,7 @@ export class BadgesCatalogPageComponent {
     this.load();
   }
 
-  // â”€â”€ creation ("ï¼‹ New badge") â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── creation ("＋ New badge") ──────────────────────────────
   protected readonly showForm = signal(false);
   /** Badge being edited (HU-20, T-30.1); null while creating a new one. */
   protected readonly editing = signal<BadgeCatalog | null>(null);
@@ -368,7 +362,7 @@ export class BadgesCatalogPageComponent {
     });
   }
 
-  // â”€â”€ removal ("Dar de baja", HU-20, T-30.2) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── removal ("Dar de baja", HU-20, T-30.2) ─────────────────
   /** Badge the teacher asked to remove; null when the confirmation is closed. */
   protected readonly removing = signal<BadgeCatalog | null>(null);
   /** Two-way `open` of the confirmation modal, derived from `removing`; closing it clears the badge. */

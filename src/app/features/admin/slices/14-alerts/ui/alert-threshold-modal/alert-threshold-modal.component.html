@@ -7,21 +7,13 @@
     [dismissable]="!isSaving()"
     side="right"
     size="sm"
-    [title]="
-      initialThreshold()
-        ? ('admin.alerts.thresholdModal.editTitle' | t)
-        : ('admin.alerts.thresholdModal.createTitle' | t)
-    "
+    [title]="initialThreshold() ? 'Editar umbral de alerta' : 'Nuevo umbral de alerta'"
     [subtitle]="
       initialThreshold()
-        ? ('admin.alerts.thresholdModal.editSubtitle' | t)
-        : ('admin.alerts.thresholdModal.createSubtitle' | t)
+        ? 'Modificá los límites del umbral existente.'
+        : 'Definí un rango aceptable para activar alertas automáticas.'
     "
-    [closeLabel]="
-      initialThreshold()
-        ? ('admin.alerts.thresholdModal.editCloseLabel' | t)
-        : ('admin.alerts.thresholdModal.createCloseLabel' | t)
-    "
+    [closeLabel]="initialThreshold() ? 'Cerrar edición del umbral' : 'Cerrar nuevo umbral'"
     (closed)="modalClosed.emit()"
   >
     <form class="threshold-form" (submit)="$event.preventDefault(); onSave()">
@@ -36,7 +28,7 @@
       }
 
       <generic-select
-        [label]="'admin.alerts.thresholdModal.indicatorLabel' | t"
+        label="Indicador a monitorear"
         [options]="indicatorOptions()"
         [disabled]="isEditing()"
         [value]="indicator()"
@@ -44,8 +36,8 @@
       />
 
       <app-course-picker
-        [label]="'admin.alerts.thresholdModal.courseLabel' | t"
-        [hint]="'admin.alerts.thresholdModal.courseHint' | t"
+        label="Curso"
+        hint="Elegí «Toda la plataforma» para que el umbral valga para todos los cursos."
         [allowAll]="true"
         [disabled]="isEditing()"
         [value]="courseId()"
@@ -56,13 +48,9 @@
         <generic-input
           type="number"
           inputmode="decimal"
-          [label]="'admin.alerts.thresholdModal.minLimit' | t: { unit: currentUnitText() }"
-          [placeholder]="'admin.alerts.thresholdModal.noMin' | t"
-          [hint]="
-            currentUnit() === 'percent'
-              ? ('admin.alerts.thresholdModal.percentHint' | t)
-              : ('admin.alerts.thresholdModal.daysMinHint' | t)
-          "
+          [label]="'Límite mínimo (' + currentUnit() + ')'"
+          placeholder="Sin mínimo"
+          [hint]="currentUnit() === '%' ? 'Porcentaje entre 0 y 100' : 'Mínimo de días'"
           [error]="minError()"
           [value]="minText()"
           (valueChange)="onMinChange($event)"
@@ -71,13 +59,9 @@
         <generic-input
           type="number"
           inputmode="decimal"
-          [label]="'admin.alerts.thresholdModal.maxLimit' | t: { unit: currentUnitText() }"
-          [placeholder]="'admin.alerts.thresholdModal.noMax' | t"
-          [hint]="
-            currentUnit() === 'percent'
-              ? ('admin.alerts.thresholdModal.percentHint' | t)
-              : ('admin.alerts.thresholdModal.daysMaxHint' | t)
-          "
+          [label]="'Límite máximo (' + currentUnit() + ')'"
+          placeholder="Sin máximo"
+          [hint]="currentUnit() === '%' ? 'Porcentaje entre 0 y 100' : 'Máximo de días'"
           [error]="maxError()"
           [value]="maxText()"
           (valueChange)="onMaxChange($event)"
@@ -85,7 +69,7 @@
       </div>
 
       <generic-switch
-        [label]="'admin.alerts.thresholdModal.enabledLabel' | t"
+        label="Umbral habilitado"
         [checked]="enabled()"
         (checkedChange)="enabled.set($event)"
       />
@@ -98,7 +82,7 @@
         [disabled]="isSaving()"
         (click)="modalClosed.emit()"
       >
-        {{ 'common.actions.cancel' | t }}
+        Cancelar
       </generic-button>
       <generic-button
         variant="primary"
@@ -107,17 +91,9 @@
         (click)="onSave()"
       >
         @if (isSaving()) {
-          {{
-            isEditing()
-              ? ('admin.alerts.thresholdModal.saving' | t)
-              : ('admin.alerts.thresholdModal.creating' | t)
-          }}
+          {{ isEditing() ? 'Guardando…' : 'Creando…' }}
         } @else {
-          {{
-            isEditing()
-              ? ('admin.alerts.thresholdModal.save' | t)
-              : ('admin.alerts.thresholdModal.create' | t)
-          }}
+          {{ isEditing() ? 'Guardar' : 'Crear umbral' }}
         }
       </generic-button>
     </div>

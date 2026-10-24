@@ -255,6 +255,6 @@ describe('CourseGoalsStudentPageComponent', () => {
   });
 
   it('has no back link of its own: the breadcrumb goes up to the course market', () => {
-    expect(native().querySelector('app-back-link')).toBeNull();
+    expect(native().querySelector('generic-back-link')).toBeNull();
   });
 });

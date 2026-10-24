@@ -1,7 +1,7 @@
 @if (thresholds().length === 0) {
   <generic-empty-state
-    [title]="'admin.alerts.thresholdTable.emptyTitle' | t"
-    [description]="'admin.alerts.thresholdTable.emptyDescription' | t"
+    [title]="'No hay umbrales configurados'"
+    description="Creá un nuevo umbral para comenzar a monitorear los indicadores del sistema."
   >
     <div action>
       <generic-button variant="primary" size="sm" (click)="create.emit()">
@@ -13,16 +13,16 @@
   <generic-table
     class="thresholds-table"
     rowKey="id"
-    [columns]="columns()"
+    [columns]="columns"
     [rows]="rows()"
     [searchable]="false"
     [pageSize]="10"
-    [emptyMessage]="'admin.alerts.thresholdTable.emptyTitle' | t"
+    emptyMessage="No hay umbrales configurados."
     [caption]="'admin.alerts.thresholdsCaption' | t"
-    [actionsHeader]="'admin.alerts.thresholdTable.actions' | t"
+    actionsHeader="Acciones"
     actionsMode="menu"
     actionsLabelKey="name"
-    [actions]="rowActions()"
+    [actions]="rowActions"
     (actionClick)="onAction($event.row, $event.action)"
   >
     <ng-template genericTableCell="indicator" let-row>
@@ -33,21 +33,15 @@
       @if (row.course) {
         <generic-badge tone="primary" size="sm">{{ row.course }}</generic-badge>
       } @else {
-        <generic-badge tone="neutral" size="sm">
-          {{ 'admin.alerts.thresholdTable.scopeGlobal' | t }}
-        </generic-badge>
+        <generic-badge tone="neutral" size="sm">Global (plataforma)</generic-badge>
       }
     </ng-template>
 
     <ng-template genericTableCell="status" let-row>
       @if (row.enabled) {
-        <generic-badge tone="success" size="sm">
-          {{ 'admin.alerts.thresholdTable.statusActive' | t }}
-        </generic-badge>
+        <generic-badge tone="success" size="sm">Activo</generic-badge>
       } @else {
-        <generic-badge tone="neutral" size="sm">
-          {{ 'admin.alerts.thresholdTable.statusDisabled' | t }}
-        </generic-badge>
+        <generic-badge tone="neutral" size="sm">Deshabilitado</generic-badge>
       }
     </ng-template>
   </generic-table>

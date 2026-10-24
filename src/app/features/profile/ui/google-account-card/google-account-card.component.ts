@@ -8,6 +8,7 @@ import {
   GenericCard,
   GenericConfirmModal,
   GenericInput,
+  GenericText,
   GenericIcon,
 } from '@2026-p4-fe/ui';
 
@@ -26,6 +27,7 @@ import { GoogleButtonComponent } from '../../../../core/google/google-button.com
     GenericCard,
     GenericConfirmModal,
     GenericInput,
+    GenericText,
     GoogleButtonComponent,
     TPipe,
   ],

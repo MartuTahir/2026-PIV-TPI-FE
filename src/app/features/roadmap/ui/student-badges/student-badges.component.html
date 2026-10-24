@@ -1,7 +1,5 @@
 @if (badges.isLoading()) {
-  <div class="badges-loading" aria-busy="true">
-    <generic-spinner size="lg" [label]="'badges.mine.loading' | t" />
-  </div>
+  <generic-skeleton variant="card" />
 } @else if (badges.error()) {
   <generic-empty-state
     role="status"

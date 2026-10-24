@@ -2,7 +2,7 @@ import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 
 import { httpStatusOf } from '../../../core/interceptors/auth.interceptor';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
-import { ApiError } from '../../../core/models/problem-details.model';
+import { redactTechnicalIds } from '../utils/redact-technical-ids.util';
 
 /**
  * Base of the institutional calibration of llm-service (T07), through the Gateway: the
@@ -57,14 +57,6 @@ export interface CalibrationTranslator {
   t(key: string, params?: Record<string, string | number>): string;
 }
 
-/** Operation that failed, which the fallback names when the status says nothing more specific. */
-export type CalibrationErrorContext = 'load' | 'start';
-
-const CALIBRATION_ERROR_KEYS: Record<CalibrationErrorContext, string> = {
-  load: 'admin.calibration.errors.loadFailed',
-  start: 'admin.calibration.runs.startFailed',
-};
-
 /**
  * Whether the profile query failed only because there is no profile yet: llm-service
  * answers 409 (`LLM_INSTITUTIONAL_PROFILE_NOT_CONFIGURED`) for it, and the page shows it
@@ -83,6 +75,9 @@ export interface CalibrationNotice {
   /** Short text that says what happened. */
   message: string;
 
+  /** Text llm-service sent with the failure, when it adds something; null otherwise. */
+  detail: string | null;
+
   /**
    * True when the failure is a state the ADMIN can expect (llm-service answers 503 while the
    * evaluator budget policy is missing or the provider does not respond): it is shown as a
@@ -92,34 +87,65 @@ export interface CalibrationNotice {
 }
 
 /**
- * Turns a failure of a calibration operation into safe localized text. Backend problem details
- * and exception messages are never shown directly: a 503 says the calibration cannot run now
- * (budget policy or provider), a request with no answer says there is no connection, and any
- * other failure names the operation that failed.
+ * Turns a failure of the calibration calls into the text the screens show, so the profile
+ * and the runs say the same thing. llm-service answers RFC 7807 problems: their `detail`
+ * is shown when it adds something.
  *
  * @param error the thrown value of the request.
  * @param i18n translation port.
- * @param context operation that failed.
  * @returns the text to show.
  */
 export function describeCalibrationError(
   error: unknown,
   i18n: CalibrationTranslator,
-  context: CalibrationErrorContext,
 ): CalibrationNotice {
-  const status =
-    error instanceof ApiError
-      ? error.problem.status
-      : error instanceof HttpErrorResponse
-        ? error.status
-        : null;
-  const key =
-    status === STATUS_UNAVAILABLE
-      ? 'admin.calibration.errors.unavailable'
-      : status === STATUS_NO_ANSWER
-        ? 'admin.calibration.errors.noConnection'
-        : CALIBRATION_ERROR_KEYS[context];
-  return { message: i18n.t(key), expected: status === STATUS_UNAVAILABLE };
+  if (error instanceof HttpErrorResponse) {
+    return describeHttpError(error, i18n);
+  }
+  if (error instanceof Error) {
+    return {
+      message: redactTechnicalIds(error.message, i18n.t('admin.calibration.errors.generic')),
+      detail: null,
+      expected: false,
+    };
+  }
+  return { message: i18n.t('admin.calibration.errors.generic'), detail: null, expected: false };
+}
+
+/**
+ * Describes a failure that came with an HTTP status.
+ *
+ * @param error the failed response.
+ * @param i18n translation port.
+ * @returns the text to show.
+ */
+function describeHttpError(
+  error: HttpErrorResponse,
+  i18n: CalibrationTranslator,
+): CalibrationNotice {
+  const body = isPlainObject(error.error) ? error.error : {};
+  // What llm-service sent is written for developers: it may name an id, which never reaches the ADMIN.
+  const sentText = textOf(body['detail']) ?? textOf(body['message']);
+  const sent = sentText === null ? null : redactTechnicalIds(sentText) || null;
+  if (error.status === STATUS_UNAVAILABLE) {
+    return {
+      message: i18n.t('admin.calibration.errors.unavailable'),
+      detail: sent,
+      expected: true,
+    };
+  }
+  if (error.status === STATUS_NO_ANSWER) {
+    return {
+      message: i18n.t('admin.calibration.errors.noConnection'),
+      detail: null,
+      expected: false,
+    };
+  }
+  return {
+    message: sent ?? i18n.t('admin.calibration.errors.failed', { status: error.status }),
+    detail: null,
+    expected: false,
+  };
 }
 
 /**
@@ -163,6 +189,16 @@ function renderList(list: unknown[]): string {
     return EMPTY_VALUE;
   }
   return list.every(isScalar) ? list.join(', ') : JSON.stringify(list);
+}
+
+/**
+ * Reads a text llm-service sent, ignoring a blank one.
+ *
+ * @param value the value of the body.
+ * @returns the trimmed text, or null when it is not a text or is blank.
+ */
+function textOf(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
 /**

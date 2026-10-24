@@ -12,10 +12,10 @@ import {
 import {
   GenericButton,
   GenericCheckbox,
-  GenericFilterChips,
   GenericInput,
   GenericSearchField,
-  type GenericFilterChipOption,
+  GenericSelect,
+  type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -30,28 +30,25 @@ import {
 /** Wait after the last keystroke before searching, so each letter is not a request. */
 export const SEARCH_DEBOUNCE_MS = 300;
 
-/** Value of the "all categories" chip. */
+/** Value of the "all categories" option of the compact selector. */
 export const ALL_CATEGORIES = 'ALL';
 
+/** One category as the filters show it. */
+interface CategoryChoice {
+  readonly code: string;
+  readonly label: string;
+}
+
 /**
- * Filters of the notification history. Both versions pick one category at a time with chips,
- * as the design shows them.
+ * Filters of the notification history.
  *
- * `compact` is the bell's version: category chips and unread-only.
- * `full` is the history page's version: search and chips on top, then unread-only, the date
- * range and a clear button.
+ * `compact` is the bell's version: one category at a time, unread-only and search.
+ * `full` is the history page's version: several categories, dates and a clear button.
  * It only emits the new filters; the owner decides what to load.
  */
 @Component({
   selector: 'app-notification-filters',
-  imports: [
-    GenericButton,
-    GenericCheckbox,
-    GenericFilterChips,
-    GenericInput,
-    GenericSearchField,
-    TPipe,
-  ],
+  imports: [GenericButton, GenericCheckbox, GenericInput, GenericSearchField, GenericSelect, TPipe],
   templateUrl: './notification-filters.component.html',
   styleUrl: './notification-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -74,19 +71,22 @@ export class NotificationFiltersComponent {
   /** Search box text, ahead of the debounced filter it turns into. */
   protected readonly query = linkedSignal(() => this.filters().q);
 
-  /** "All" followed by the categories the user has notices in, in their configured order. */
-  protected readonly chipOptions = computed<GenericFilterChipOption[]>(() => [
-    { value: ALL_CATEGORIES, label: this.i18n.t('notifications.filters.allCategories') },
-    ...this.categories().map(category => ({
-      value: category.code,
-      label: categoryLabel(this.i18n, category.code, category.defaultLabel),
+  protected readonly choices = computed<CategoryChoice[]>(() =>
+    this.categories().map(category => ({
+      code: category.code,
+      label: this.choiceLabel(category),
     })),
+  );
+
+  protected readonly categoryOptions = computed<GenericSelectOption[]>(() => [
+    { value: ALL_CATEGORIES, label: this.i18n.t('notifications.filters.allCategories') },
+    ...this.choices().map(choice => ({ value: choice.code, label: choice.label })),
   ]);
 
-  /** The chips show one category; none, or several picked through a shared link, read as "all". */
-  protected readonly chipValue = computed(() => {
+  /** The compact selector shows one category; several picked on the page read as "all". */
+  protected readonly selectedCategory = computed(() => {
     const selected = this.filters().categories;
-    return [selected.length === 1 ? selected[0] : ALL_CATEGORIES];
+    return selected.length === 1 ? selected[0] : ALL_CATEGORIES;
   });
 
   protected readonly hasFilters = computed(() => hasActiveFilters(this.filters()));
@@ -100,9 +100,17 @@ export class NotificationFiltersComponent {
     inject(DestroyRef).onDestroy(() => this.cancelSearch());
   }
 
-  protected selectChip(values: string[]): void {
-    const value = values[0] ?? ALL_CATEGORIES;
+  protected isSelected(code: string): boolean {
+    return this.filters().categories.includes(code);
+  }
+
+  protected selectCategory(value: string): void {
     this.emit({ categories: value === ALL_CATEGORIES ? [] : [value] });
+  }
+
+  protected toggleCategory(code: string, checked: boolean): void {
+    const current = this.filters().categories.filter(selected => selected !== code);
+    this.emit({ categories: checked ? [...current, code] : current });
   }
 
   protected setUnreadOnly(unreadOnly: boolean): void {
@@ -135,6 +143,17 @@ export class NotificationFiltersComponent {
     this.cancelSearch();
     this.query.set('');
     this.filtersChange.emit(EMPTY_NOTIFICATION_FILTERS);
+  }
+
+  private choiceLabel(category: NotificationCategorySummary): string {
+    const name = categoryLabel(this.i18n, category.code, category.defaultLabel);
+    if (category.unread === 0) {
+      return name;
+    }
+    return this.i18n.t('notifications.filters.categoryWithUnread', {
+      name,
+      count: category.unread,
+    });
   }
 
   private emit(change: Partial<NotificationFilters>): void {

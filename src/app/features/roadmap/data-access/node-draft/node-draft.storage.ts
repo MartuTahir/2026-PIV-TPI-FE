@@ -27,8 +27,6 @@ export interface NodeDraftForm {
   readonly livesPolicy?: LivesPolicy;
   readonly available?: boolean;
   readonly iconKey?: IconKey;
-  /** Whether the node uses the platform AI; absent means off (a draft saved before this field). */
-  readonly usesAi?: boolean;
 }
 
 /**
@@ -148,8 +146,7 @@ function isNodeDraft(value: unknown): value is NodeDraft {
     (form['difficulty'] === undefined || isDifficulty(form['difficulty'])) &&
     (form['livesPolicy'] === undefined || isLivesPolicy(form['livesPolicy'])) &&
     (form['iconKey'] === undefined || isIconKey(form['iconKey'])) &&
-    (form['available'] === undefined || typeof form['available'] === 'boolean') &&
-    (form['usesAi'] === undefined || typeof form['usesAi'] === 'boolean')
+    (form['available'] === undefined || typeof form['available'] === 'boolean')
   );
 }
 

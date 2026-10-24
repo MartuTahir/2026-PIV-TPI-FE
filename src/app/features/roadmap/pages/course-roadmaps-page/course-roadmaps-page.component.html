@@ -29,7 +29,7 @@
         </generic-button>
       </generic-callout>
     } @else {
-      <generic-spinner size="sm" [label]="'common.states.loading' | t" />
+      <generic-skeleton class="settings-skeleton" variant="text" [lines]="1" aria-hidden="true" />
     }
   </div>
 
@@ -129,8 +129,9 @@
         </generic-button>
       </generic-empty-state>
     } @else {
-      <div class="list-loading" aria-busy="true">
-        <generic-spinner size="lg" [label]="'courseRoadmaps.loading' | t" />
+      <p class="visually-hidden" role="status">{{ 'courseRoadmaps.loading' | t }}</p>
+      <div class="list-skeleton" aria-hidden="true">
+        <generic-skeleton variant="text" [lines]="3" />
       </div>
     }
   </div>
@@ -199,9 +200,8 @@
               </generic-button>
             </generic-callout>
           } @else {
-            <div aria-busy="true">
-              <generic-spinner size="sm" [label]="'courseRoadmaps.audience.loading' | t" />
-            </div>
+            <p class="visually-hidden" role="status">{{ 'courseRoadmaps.audience.loading' | t }}</p>
+            <div aria-hidden="true"><generic-skeleton variant="text" [lines]="2" /></div>
           }
           @if (editGroupsError()) {
             <p id="groups-error" class="groups-error" role="alert">{{ editGroupsError() }}</p>
@@ -265,20 +265,13 @@
       <p class="clone-body">{{ 'courseRoadmaps.clone.lead' | t }}</p>
       @switch (cloneCoursesState()) {
         @case ('loading') {
-          <div aria-busy="true">
-            <generic-spinner size="sm" [label]="'courseRoadmaps.clone.loadingCourses' | t" />
-          </div>
+          <p class="visually-hidden" role="status">
+            {{ 'courseRoadmaps.clone.loadingCourses' | t }}
+          </p>
+          <div aria-hidden="true"><generic-skeleton variant="text" [lines]="2" /></div>
         }
         @case ('error') {
-          <generic-callout
-            tone="danger"
-            [title]="
-              (cloneSessionFailed()
-                ? 'courseRoadmaps.clone.coursesErrorSession'
-                : 'courseRoadmaps.clone.coursesError'
-              ) | t
-            "
-          >
+          <generic-callout tone="danger" [title]="'courseRoadmaps.clone.coursesError' | t">
             <generic-button variant="ghost" size="sm" (click)="loadCloneCourses()">
               {{ 'courseRoadmaps.retry' | t }}
             </generic-button>

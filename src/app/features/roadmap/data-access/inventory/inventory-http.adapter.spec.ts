@@ -1,9 +1,6 @@
-import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { throwError } from 'rxjs';
-import { it, vi } from 'vitest';
-import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { HttpInventoryAdapter, InventoryApiError } from './inventory-http.adapter';
 import type { InventoryItemView, InventoryView } from './inventory.models';
@@ -52,35 +49,6 @@ describe('HttpInventoryAdapter', () => {
   afterEach(() => {
     httpMock.verify();
   });
-
-  it.each([
-    [403, 'not-enrolled'],
-    [503, 'unavailable'],
-  ] as const)(
-    'preserves status %s when the shared interceptor wraps the failure',
-    (status, kind) => {
-      const wrapped = new ApiError(
-        {
-          type: 'about:blank',
-          title: '',
-          status,
-          detail: 'SQL secret',
-          instance: '',
-          requestId: '',
-          code: 'SERVICE_UNAVAILABLE',
-        },
-        null,
-      );
-      vi.spyOn(TestBed.inject(HttpClient), 'get').mockReturnValue(throwError(() => wrapped));
-      let failure: InventoryApiError | undefined;
-      adapter
-        .getInventory('c1')
-        .subscribe({ error: (error: InventoryApiError) => (failure = error) });
-      expect(failure?.status).toBe(status);
-      expect(failure?.kind).toBe(kind);
-      expect(failure?.message).not.toContain('SQL');
-    },
-  );
 
   it('maps the response to InventoryView (bare record)', () => {
     const payload = view();
@@ -148,7 +116,7 @@ describe('HttpInventoryAdapter', () => {
     expect(error).toBeInstanceOf(InventoryApiError);
     expect(error?.status).toBe(403);
     expect(error?.kind).toBe('not-enrolled');
-    expect(error?.message).toBe('Inventory could not be loaded');
+    expect(error?.message).toBe('Student not enrolled in course');
   });
 
   it('classifies 503 as unavailable even though the backend sends type=about:blank', () => {
@@ -169,7 +137,7 @@ describe('HttpInventoryAdapter', () => {
     expect(error).toBeInstanceOf(InventoryApiError);
     expect(error?.status).toBe(503);
     expect(error?.kind).toBe('unavailable');
-    expect(error?.message).toBe('Inventory could not be loaded');
+    expect(error?.message).toBe('El proveedor de inventario no respondió');
   });
 
   it('falls back to unknown for any other status', () => {

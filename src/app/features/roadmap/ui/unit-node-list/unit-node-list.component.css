@@ -113,17 +113,10 @@
 }
 
 .node-meta,
-.node-reason,
-.node-pending,
-.node-fog {
+.node-reason {
   margin: 0;
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
-}
-
-.node-pending {
-  font-weight: 600;
-  color: var(--tpi-text);
 }
 
 /* Text cue for the current and the next node: color alone would not tell them apart. */

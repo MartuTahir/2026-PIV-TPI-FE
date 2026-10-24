@@ -2,17 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import type { Activity, Connection, Section } from './roadmap.models';
 import {
-  CATALOG_TO_WIRE_RELATION,
   type CatalogEdgeMetadata,
-  catalogRelationTypeOf,
-  closesRequiresCycle,
-  CREATEABLE_RELATION_TYPES,
-  DEFAULT_RELATION_TYPE,
-  isCatalogRelationType,
   mapActivitiesToGraphNodes,
   mapConnectionsToGraphEdges,
   mapSectionsToGraphGroups,
-  RELATION_LINE_STYLE,
   resolveNodeVariant,
   validateGraphConnection,
 } from './generic-graph.models';
@@ -250,78 +243,6 @@ describe('generic-graph.models', () => {
       expect(validateGraphConnection('n3', 'n1', nodes, existing)).toBe(false);
       // But connecting n1 -> n3 is a transitive shortcut, not a cycle
       expect(validateGraphConnection('n1', 'n3', nodes, existing)).toBe(true);
-    });
-
-    it('rejects a second relation of the same type but allows another type on the same pair', () => {
-      const existing = [
-        { nodeOriginId: 'n1', nodeDestinationId: 'n2', relationType: 'RECOMMENDS' as const },
-      ];
-
-      expect(validateGraphConnection('n1', 'n2', nodes, existing, 'RECOMMENDS')).toBe(false);
-      expect(validateGraphConnection('n1', 'n2', nodes, existing, 'RELATED_TO')).toBe(true);
-    });
-
-    it('keeps the requires cycle rule: an informative type may close a loop', () => {
-      const chain = [
-        { nodeOriginId: 'n1', nodeDestinationId: 'n2', relationType: 'REQUIRES' as const },
-        { nodeOriginId: 'n2', nodeDestinationId: 'n3', relationType: 'REQUIRES' as const },
-      ];
-
-      expect(validateGraphConnection('n3', 'n1', nodes, chain, 'REQUIRES')).toBe(false);
-      // A `recommends` back to the start does not block anything, so the backend stores it.
-      expect(validateGraphConnection('n3', 'n1', nodes, chain, 'RECOMMENDS')).toBe(true);
-    });
-
-    it('ignores informative links when it checks a requires cycle', () => {
-      const links = [
-        { nodeOriginId: 'n1', nodeDestinationId: 'n2', relationType: 'RECOMMENDS' as const },
-      ];
-
-      expect(validateGraphConnection('n2', 'n1', nodes, links, 'REQUIRES')).toBe(true);
-      expect(closesRequiresCycle('n2', 'n1', links)).toBe(false);
-    });
-
-    it('detects a requires cycle through closesRequiresCycle', () => {
-      const links = [{ nodeOriginId: 'n1', nodeDestinationId: 'n2' }];
-
-      expect(closesRequiresCycle('n2', 'n1', links)).toBe(true);
-      expect(closesRequiresCycle('n1', 'n2', links)).toBe(false);
-    });
-  });
-
-  describe('relation catalog', () => {
-    it('offers exactly the five closed types, requires first', () => {
-      expect(CREATEABLE_RELATION_TYPES).toEqual([
-        'REQUIRES',
-        'RECOMMENDS',
-        'BELONGS_TO',
-        'PART_OF',
-        'RELATED_TO',
-      ]);
-      expect(DEFAULT_RELATION_TYPE).toBe('REQUIRES');
-    });
-
-    it('maps every catalog type to its wire value and back', () => {
-      for (const type of CREATEABLE_RELATION_TYPES) {
-        const wireValue = CATALOG_TO_WIRE_RELATION[type];
-
-        expect(catalogRelationTypeOf(wireValue)).toBe(type);
-        expect(isCatalogRelationType(wireValue)).toBe(true);
-      }
-    });
-
-    it('rejects a type outside the catalog', () => {
-      expect(catalogRelationTypeOf('depends_on')).toBeUndefined();
-      expect(isCatalogRelationType('depends_on')).toBe(false);
-      expect(isCatalogRelationType('')).toBe(false);
-    });
-
-    it('draws only requires as a solid line', () => {
-      expect(RELATION_LINE_STYLE.REQUIRES).toBe('solid');
-      expect(RELATION_LINE_STYLE.RECOMMENDS).toBe('dashed');
-      expect(RELATION_LINE_STYLE.BELONGS_TO).toBe('dotted');
-      expect(RELATION_LINE_STYLE.PART_OF).toBe('dotted');
-      expect(RELATION_LINE_STYLE.RELATED_TO).toBe('dotted');
     });
   });
 });

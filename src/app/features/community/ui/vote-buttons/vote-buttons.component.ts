@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  booleanAttribute,
-  computed,
-  input,
-  output,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, input, output } from '@angular/core';
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
@@ -32,28 +25,21 @@ export class VoteButtonsComponent {
   /** Disables voting (e.g. author's own content, locked post, or read-only mode). */
   readonly disabled = input(false, { transform: booleanAttribute });
 
-  /** The viewer wrote this content: the buttons stay disabled and a tooltip says why. */
-  readonly ownContent = input(false, { transform: booleanAttribute });
-
   /** Indicates an in-flight voting request (disables buttons). */
   readonly isVoting = input(false, { transform: booleanAttribute });
 
   /** Emitted when the user clicks upvote (+1) or downvote (-1). */
   readonly vote = output<VoteValue>();
 
-  protected readonly isBlocked = computed(
-    () => this.disabled() || this.ownContent() || this.isVoting(),
-  );
-
   onUpvote(): void {
-    if (this.isBlocked()) {
+    if (this.disabled() || this.isVoting()) {
       return;
     }
     this.vote.emit(1);
   }
 
   onDownvote(): void {
-    if (this.isBlocked()) {
+    if (this.disabled() || this.isVoting()) {
       return;
     }
     this.vote.emit(-1);

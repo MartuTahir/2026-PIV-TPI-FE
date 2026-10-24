@@ -253,9 +253,3 @@ generic-tabs .tpi-tabs {
   font-family: var(--font-dyslexic);
   font-size-adjust: var(--font-dyslexic-adjust);
 }
-
-/* GenericSelect: move selection checkmark to the left and tone it green */
-.tpi-select-option .tpi-select-check {
-  order: -1;
-  color: var(--accent-success);
-}

@@ -272,7 +272,7 @@ describe('AccountingPageComponent', () => {
         startDate,
         endDate,
       });
-      const { harness, host } = await open(`/accounting?course=${first.courseId}`, {
+      const { harness } = await open(`/accounting?course=${first.courseId}`, {
         courses: [
           twin(first, '2026-10-14', '2026-11-14'),
           twin(second, '2026-10-13', '2026-12-11'),
@@ -285,7 +285,6 @@ describe('AccountingPageComponent', () => {
       expect(picker.items().map(item => item.label)).toEqual([
         'Gestión de Desarrollo de Software · 13/10 – 11/12',
       ]);
-      expect(crumb(host)).toContain('Gestión de Desarrollo de Software · 14/10 – 14/11');
     });
 
     it('shows the only course as text, without a menu to open', async () => {
@@ -467,26 +466,6 @@ describe('AccountingPageComponent', () => {
       // The backend description is free text that may carry ids: the row is named by its kind.
       expect(auctions.textContent).toContain('Subasta ganada en Mercado');
       expect(auctions.textContent).not.toContain('Espada');
-    });
-
-    it('shows the kit empty state, with its icon, title and description, when there is nothing to list', async () => {
-      const { host } = await open('/accounting', { coins: movementsPage([coin('c1')], 1) });
-      const [auctions, latest] = Array.from(host.querySelectorAll('generic-section-card'));
-      const empty = auctions.querySelector('generic-empty-state.recent-empty');
-
-      expect(empty?.querySelector('generic-icon')).not.toBeNull();
-      expect(empty?.textContent).toContain('Sin subastas ganadas');
-      expect(empty?.textContent).toContain(
-        'Todavía no ganaste ninguna subasta en los últimos 3 meses.',
-      );
-      expect(latest.querySelector('.recent-empty')).toBeNull();
-    });
-
-    it('shows the same empty state for the movements when the period has none', async () => {
-      const { host } = await open('/accounting', { coins: movementsPage([], 0) });
-      const [, latest] = Array.from(host.querySelectorAll('generic-section-card'));
-
-      expect(latest.querySelector('.recent-empty')?.textContent).toContain('Sin movimientos');
     });
 
     it('links "Ver más" to the full list of movements and of auctions, keeping the course', async () => {
@@ -685,134 +664,10 @@ describe('AccountingPageComponent', () => {
       expect(host.textContent).not.toContain('No pudimos guardar tu equipamiento');
     });
 
-    it('points to the second row of the wallet while it is below the screen', async () => {
-      let report: IntersectionObserverCallback | undefined;
-      vi.stubGlobal(
-        'IntersectionObserver',
-        class {
-          constructor(callback: IntersectionObserverCallback) {
-            report = callback;
-          }
-          observe = vi.fn();
-          disconnect = vi.fn();
-        },
-      );
-      const seen = (isIntersecting: boolean, top: number): void =>
-        report?.(
-          [{ isIntersecting, boundingClientRect: { top } } as IntersectionObserverEntry],
-          {} as IntersectionObserver,
-        );
-      localStorage.removeItem('tpi-accounting-more-below-seen');
-      try {
-        const { host, harness } = await open('/accounting');
-        const row = host.querySelector<HTMLElement>('.lower-row');
-        const scrollIntoView = vi.fn();
-        if (row) row.scrollIntoView = scrollIntoView;
-
-        seen(false, 900);
-        harness.detectChanges();
-        expect(host.querySelector('.more-below')?.textContent).toContain(
-          'Más abajo: movimientos y XP',
-        );
-        expect(host.querySelector('.more-below generic-button')?.getAttribute('variant')).toBe(
-          'primary',
-        );
-
-        host.querySelector<HTMLButtonElement>('.more-below button')?.click();
-        expect(scrollIntoView).toHaveBeenCalledTimes(1);
-        expect(document.activeElement).toBe(row);
-
-        seen(true, 400);
-        harness.detectChanges();
-        expect(host.querySelector('.more-below')).toBeNull();
-
-        // Back at the top, the row is below again, but the hint already did its job.
-        seen(false, 900);
-        harness.detectChanges();
-        expect(host.querySelector('.more-below')).toBeNull();
-      } finally {
-        vi.unstubAllGlobals();
-        localStorage.removeItem('tpi-accounting-more-below-seen');
-      }
-    });
-
-    it('drops the hint once the focus goes into the cards, so it never covers what has it', async () => {
-      let report: IntersectionObserverCallback | undefined;
-      vi.stubGlobal(
-        'IntersectionObserver',
-        class {
-          constructor(callback: IntersectionObserverCallback) {
-            report = callback;
-          }
-          observe = vi.fn();
-          disconnect = vi.fn();
-        },
-      );
-      localStorage.removeItem('tpi-accounting-more-below-seen');
-      try {
-        const { host, harness } = await open('/accounting');
-        report?.(
-          [
-            {
-              isIntersecting: false,
-              boundingClientRect: { top: 900 },
-            } as IntersectionObserverEntry,
-          ],
-          {} as IntersectionObserver,
-        );
-        harness.detectChanges();
-        expect(host.querySelector('.more-below')).not.toBeNull();
-
-        host.querySelector<HTMLElement>('.wallet a.see-more')?.focus();
-        harness.detectChanges();
-
-        expect(host.querySelector('.more-below')).toBeNull();
-      } finally {
-        vi.unstubAllGlobals();
-        localStorage.removeItem('tpi-accounting-more-below-seen');
-      }
-    });
-
-    it('does not point to the second row again on a later visit', async () => {
-      let report: IntersectionObserverCallback | undefined;
-      vi.stubGlobal(
-        'IntersectionObserver',
-        class {
-          constructor(callback: IntersectionObserverCallback) {
-            report = callback;
-          }
-          observe = vi.fn();
-          disconnect = vi.fn();
-        },
-      );
-      localStorage.setItem('tpi-accounting-more-below-seen', '1');
-      try {
-        const { host, harness } = await open('/accounting');
-
-        report?.(
-          [
-            {
-              isIntersecting: false,
-              boundingClientRect: { top: 900 },
-            } as IntersectionObserverEntry,
-          ],
-          {} as IntersectionObserver,
-        );
-        harness.detectChanges();
-
-        expect(host.querySelector('.more-below')).toBeNull();
-      } finally {
-        vi.unstubAllGlobals();
-        localStorage.removeItem('tpi-accounting-more-below-seen');
-      }
-    });
-
-    it('shows the kit page loading, with its text, while the courses load', async () => {
+    it('shows a spinner while the courses load', async () => {
       const { host } = await open('/accounting', { enrollments: { loading: true } });
 
-      expect(host.querySelector('generic-page-loading')?.textContent).toContain(
-        'Cargando tus cursos...',
-      );
+      expect(host.querySelector('generic-spinner')).not.toBeNull();
       expect(host.querySelector('app-economy-nav')).toBeNull();
     });
 
@@ -844,9 +699,7 @@ describe('AccountingPageComponent', () => {
       const { host } = await open('/accounting', { accounting: { loading: true } });
 
       expect(host.querySelector('app-course-switcher')).not.toBeNull();
-      expect(host.querySelector('generic-page-loading')?.textContent).toContain(
-        'Cargando tu economía...',
-      );
+      expect(host.querySelector('generic-spinner')).not.toBeNull();
       expect(host.querySelector('app-economy-stats')).toBeNull();
     });
 

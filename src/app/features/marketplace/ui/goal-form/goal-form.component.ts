@@ -57,7 +57,6 @@ import {
   validateGoalUpdate,
 } from '../../data-access/course-goals-manage-rules';
 import { GoalApiFieldErrors } from '../../data-access/course-goals-manage.service';
-import { toLocalDateTimeInput, toMarketDateTime } from '../../data-access/goal-closes-at';
 import { publicationState } from '../../data-access/offer-publication';
 
 let nextGoalFormId = 0;
@@ -619,7 +618,6 @@ export class GoalFormComponent {
   readonly maxPerStudentStr = signal('');
   readonly fixedAmountStr = signal('');
   readonly onFailure = signal<string>('REFUND');
-  /** Closing time as the `datetime-local` input holds it: the browser's local time. */
   readonly closesAt = signal('');
 
   // Initial bounds for restricted edit (D12)
@@ -809,7 +807,7 @@ export class GoalFormComponent {
             : '',
         );
         this.onFailure.set(goal.onFailure);
-        this.closesAt.set(toLocalDateTimeInput(goal.closesAt));
+        this.closesAt.set(goal.closesAt ? goal.closesAt.slice(0, 16) : '');
 
         if (goal.benefitType === 'ITEM' && goal.rewardItem) {
           if (goal.rewardItem.sourceOfferId) {
@@ -1102,25 +1100,6 @@ export class GoalFormComponent {
     return false;
   }
 
-  /** The closing time the goal had when the form opened, as the input shows it. */
-  readonly initialClosesAtInput = computed(() =>
-    toLocalDateTimeInput(this.initialGoal()?.closesAt),
-  );
-
-  /**
-   * The closing time to send: tpi-market reads `closes_at` as UTC without offset,
-   * so the local time of the input is converted. An untouched field resends the
-   * original value as is, keeping the seconds the input does not show. An
-   * unreadable value goes out empty, so the validation says it is required.
-   */
-  readonly closesAtForRequest = computed((): string => {
-    const goal = this.initialGoal();
-    if (goal?.closesAt && this.closesAt() === this.initialClosesAtInput()) {
-      return goal.closesAt;
-    }
-    return toMarketDateTime(this.closesAt()) ?? '';
-  });
-
   readonly currentCreatePayload = computed((): Partial<GoalCreateRequest> => {
     // The raw text is validated, never coerced: Number() would read "1e3" as 1000.
     const target = parseGoalAmountText(this.targetAmountStr());
@@ -1147,7 +1126,7 @@ export class GoalFormComponent {
       maxPerStudent: mode === 'FREE' ? maxP : undefined,
       fixedAmount: mode === 'FIXED' ? fixed : undefined,
       onFailure: this.onFailure() as GoalFailurePolicy,
-      closesAt: this.closesAtForRequest(),
+      closesAt: this.closesAt(),
     };
   });
 
@@ -1289,10 +1268,6 @@ export class GoalFormComponent {
           serverErrors['reward_item.item_type'])
         : undefined);
 
-    // mapGoalApiError leaves tpi-market's 2-month rejection as its key: the text names the max date.
-    if (serverMsg === CLOSES_AT_DURATION_EXCEEDED_KEY) {
-      return this.i18n.t(serverMsg, { date: this.formattedMaxClosesAt() });
-    }
     if (serverMsg) return serverMsg;
 
     const validation = this.validationErrors();

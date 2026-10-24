@@ -41,21 +41,10 @@ import {
 } from '../../ui/section-reorder-list/section-reorder-list.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
-/** Known section failures by HTTP status; any other status uses the action's own fallback. */
-const SECTION_ERROR_KEYS: Readonly<Record<number, string>> = {
-  403: 'courses.sectionErrors.forbidden',
-  404: 'courses.sectionErrors.notFound',
-  409: 'courses.sectionErrors.conflict',
-  428: 'courses.sectionErrors.missingVersion',
-};
-
-/** Picks a translated message by status; never reads the server's response body. */
-function sectionErrorMessage(
-  error: HttpErrorResponse,
-  i18n: I18nPort,
-  fallbackKey: string,
-): string {
-  return i18n.t(SECTION_ERROR_KEYS[error.status] ?? fallbackKey);
+function backendErrorMessage(error: HttpErrorResponse, fallback: string): string {
+  const body: unknown = error.error;
+  if (typeof body !== 'object' || body === null || !('message' in body)) return fallback;
+  return typeof body.message === 'string' ? body.message : fallback;
 }
 
 /**
@@ -468,7 +457,7 @@ export class CohortSectionsPageComponent {
       },
       error: (error: HttpErrorResponse) => {
         this.requestError.set(
-          sectionErrorMessage(error, this.i18n, 'courses.sectionsPage.saveError'),
+          backendErrorMessage(error, this.i18n.t('courses.sectionsPage.saveError')),
         );
       },
     });
@@ -525,7 +514,7 @@ export class CohortSectionsPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.actionError.set(
-            sectionErrorMessage(error, this.i18n, 'courses.general.visibilityError'),
+            backendErrorMessage(error, this.i18n.t('courses.general.visibilityError')),
           );
         },
       });
@@ -572,7 +561,7 @@ export class CohortSectionsPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.deleteError.set(
-            sectionErrorMessage(error, this.i18n, 'courses.sectionsPage.deleteError'),
+            backendErrorMessage(error, this.i18n.t('courses.sectionsPage.deleteError')),
           );
         },
       });
@@ -595,7 +584,7 @@ export class CohortSectionsPageComponent {
         next: sections => this.orderedSections.set(sections),
         error: (error: HttpErrorResponse) => {
           this.orderLoadError.set(
-            sectionErrorMessage(error, this.i18n, 'courses.general.loadOrderError'),
+            backendErrorMessage(error, this.i18n.t('courses.general.loadOrderError')),
           );
         },
       });
@@ -636,7 +625,7 @@ export class CohortSectionsPageComponent {
           // Revert to the previous (server-consistent) order; no partial writes.
           this.orderedSections.set(previous);
           this.reorderError.set(
-            sectionErrorMessage(error, this.i18n, 'courses.sectionsPage.saveOrderError'),
+            backendErrorMessage(error, this.i18n.t('courses.sectionsPage.saveOrderError')),
           );
         },
       });

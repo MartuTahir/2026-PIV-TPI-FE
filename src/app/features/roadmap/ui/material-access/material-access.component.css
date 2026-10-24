@@ -1,9 +1,3 @@
-.material-loading {
-  display: flex;
-  justify-content: center;
-  padding: var(--space-6) 0;
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;

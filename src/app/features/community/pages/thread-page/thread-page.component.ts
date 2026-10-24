@@ -70,7 +70,6 @@ import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
 import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { CommunityAuthorComponent } from '../../ui/community-author/community-author.component';
-import { CommunityMarkdownComponent } from '../../ui/community-markdown/community-markdown.component';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
 import {
   PostModerationPanelComponent,
@@ -119,7 +118,6 @@ const DUPLICATE_ITEM_ID = 'duplicate';
     CommentButtonComponent,
     CommentThreadComponent,
     CommunityAuthorComponent,
-    CommunityMarkdownComponent,
     HelpHintComponent,
     PostAttachmentsComponent,
     PostModerationPanelComponent,

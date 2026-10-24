@@ -88,7 +88,7 @@ import {
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
-import { isKeyAuthoredType } from '../../data-access/inline-attempt.models';
+import { isInlineType } from '../../data-access/inline-attempt.models';
 import {
   BUG_FIX_BASELINE_POLL_MS,
   BUG_FIX_BASELINE_TIMEOUT_MS,
@@ -1417,7 +1417,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.awaitingBaseline.set(false);
       this.showBugFixNotice(notice);
     });
-    // An inline challenge (bug hunting, code completion) or an SQL query is authored with its
+    // An inline challenge (bug hunting, code completion) is authored with its
     // answer key editor, which lives on the setup page, not as loose files.
     effect(() => {
       const id = this.challengeId();
@@ -1426,7 +1426,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         : undefined;
       if (
         challenge?.id !== id ||
-        !isKeyAuthoredType(challenge.type) ||
+        !isInlineType(challenge.type) ||
         this.redirectedChallengeId === id
       ) {
         return;

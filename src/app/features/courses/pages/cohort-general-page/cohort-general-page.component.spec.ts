@@ -786,6 +786,78 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.querySelector('.assistant-fab-container')).toBeTruthy();
   });
 
+  it('renders course links including general links from cohort settings and join URLs', () => {
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    facade.setCohort({
+      ...mockCohort,
+      settings: {
+        generalLinks: [
+          {
+            id: 'link-1',
+            name: 'Drive de la cátedra',
+            description: 'Apuntes y presentaciones',
+            url: 'https://drive.google.com/test',
+          },
+        ],
+      },
+    });
+    const externalGroupsService = TestBed.inject(
+      ExternalGroupsService,
+    ) as unknown as ExternalGroupsServiceStub;
+    const viewSignal = signal({
+      telegram_ready: true,
+      telegram_join_url: 'https://t.me/joinchat/test',
+      discord_ready: true,
+      discord_join_url: 'https://discord.gg/test',
+    });
+    vi.spyOn(externalGroupsService, 'watch').mockReturnValue({
+      isLoading: signal(false),
+      error: signal(null),
+      value: viewSignal,
+      status: signal('resolved'),
+      reload: vi.fn(),
+    } as unknown as HttpResourceRef<ExternalGroupView | undefined>);
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(CohortGeneralPageComponent);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.course-links-card')).toBeTruthy();
+    expect(compiled.textContent).toContain('Drive de la cátedra');
+    expect(compiled.textContent).toContain('Apuntes y presentaciones');
+    expect(compiled.textContent).toContain('Grupo oficial de Telegram');
+    expect(compiled.textContent).toContain('Servidor oficial de Discord');
+  });
+
+  it('still shows the sections when the external groups of Notifications cannot be loaded', () => {
+    const externalGroupsService = TestBed.inject(
+      ExternalGroupsService,
+    ) as unknown as ExternalGroupsServiceStub;
+    vi.spyOn(externalGroupsService, 'watch').mockReturnValue({
+      isLoading: signal(false),
+      error: signal(new Error('502 Bad Gateway')),
+      value: () => {
+        throw new Error('Resource is currently in an error state');
+      },
+      status: signal('error'),
+      reload: vi.fn(),
+    } as unknown as HttpResourceRef<ExternalGroupView | undefined>);
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(CohortGeneralPageComponent);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Unidad 1');
+    expect(compiled.textContent).not.toContain('Grupo oficial de Telegram');
+  });
+
   it('does not display professor assignment actions on the general page', () => {
     facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
     fixture.detectChanges();

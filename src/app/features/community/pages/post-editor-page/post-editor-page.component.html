@@ -1,14 +1,4 @@
 <div class="page-container">
-  @if (cohortId()) {
-    <div class="editor-top-nav">
-      <app-back-link
-        [to]="['/courses', cohortId(), 'community']"
-        [queryParams]="returnParams()"
-        [label]="'community.questionEditor.back' | t"
-      />
-    </div>
-  }
-
   <generic-page-loading
     [loading]="store.isLoading()"
     [title]="'community.questionEditor.loading' | t"

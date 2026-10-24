@@ -67,15 +67,15 @@ describe('SecondaryEmailCardComponent with Google', () => {
 
   afterEach(() => fixture?.destroy());
 
-  it('draws no sentence about where the address comes from, and no resend when verified', () => {
+  it('says where the address comes from when it is the one Google reported', () => {
     create({
       email: 'ada@gmail.com',
       verified: true,
       googleLinked: true,
       googleEmail: 'ada@gmail.com',
     });
-    expect(host.textContent).not.toContain('viene de tu cuenta de Google');
-    expect(host.textContent).not.toContain('Reenviar');
+    expect(host.textContent).toContain('viene de tu cuenta de Google');
+    expect(host.textContent).not.toContain('Reenviar verificación');
   });
 
   it('does not say it without Google, or when the address is not Google', () => {

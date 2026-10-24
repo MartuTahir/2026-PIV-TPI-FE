@@ -4,7 +4,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
-import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -104,7 +103,6 @@ describe('CohortSectionsPageComponent', () => {
   let compiled: HTMLElement;
   let service: SectionsServiceStub;
   let facade: FacadeStub;
-  let i18n: I18nPort;
 
   beforeEach(async () => {
     service = new SectionsServiceStub();
@@ -122,12 +120,8 @@ describe('CohortSectionsPageComponent', () => {
     fixture = TestBed.createComponent(CohortSectionsPageComponent);
     component = fixture.componentInstance;
     compiled = fixture.nativeElement as HTMLElement;
-    i18n = TestBed.inject(I18nPort);
     fixture.detectChanges();
   });
-
-  const serverError = (status: number): HttpErrorResponse =>
-    new HttpErrorResponse({ error: { message: 'Internal Server Error' }, status });
 
   it('renders a card per section on success', () => {
     expect(compiled.querySelectorAll('app-section-card').length).toBe(2);
@@ -230,32 +224,7 @@ describe('CohortSectionsPageComponent', () => {
     component.onFormSubmitted({ title: 'Nueva', description: '', isVisible: false });
 
     expect(component.isFormOpen()).toBe(true);
-    expect(component.requestError()).toBe(i18n.t('courses.sectionErrors.forbidden'));
-  });
-
-  it('shows the save fallback and never the server text when saving fails with a 500', () => {
-    service.updateResponse = throwError(() => serverError(500));
-    component.openEdit(makeSection('a'));
-    component.onFormSubmitted({ title: 'Nueva', description: '', isVisible: false });
-
-    expect(component.requestError()).toBe(i18n.t('courses.sectionsPage.saveError'));
-    expect(component.requestError()).not.toContain('Internal Server Error');
-  });
-
-  it('asks to reload when saving fails because the section version is missing (428)', () => {
-    service.updateResponse = throwError(() => serverError(428));
-    component.openEdit(makeSection('a'));
-    component.onFormSubmitted({ title: 'Nueva', description: '', isVisible: false });
-
-    expect(component.requestError()).toBe(i18n.t('courses.sectionErrors.missingVersion'));
-  });
-
-  it('shows the save fallback when the network is down (status 0)', () => {
-    service.createResponse = throwError(() => serverError(0));
-    component.openCreate();
-    component.onFormSubmitted({ title: 'Nueva', description: '', isVisible: false });
-
-    expect(component.requestError()).toBe(i18n.t('courses.sectionsPage.saveError'));
+    expect(component.requestError()).toBe('Prohibido');
   });
 
   it('edits the targeted section via updateSection', () => {
@@ -284,15 +253,7 @@ describe('CohortSectionsPageComponent', () => {
       () => new HttpErrorResponse({ error: { message: 'No permitido' }, status: 403 }),
     );
     component.onToggleVisibility(makeSection('a', { isVisible: true }));
-    expect(component.actionError()).toBe(i18n.t('courses.sectionErrors.forbidden'));
-  });
-
-  it('shows the visibility fallback and never the server text on a 500', () => {
-    service.updateResponse = throwError(() => serverError(500));
-    component.onToggleVisibility(makeSection('a', { isVisible: true }));
-
-    expect(component.actionError()).toBe(i18n.t('courses.general.visibilityError'));
-    expect(component.actionError()).not.toContain('Internal Server Error');
+    expect(component.actionError()).toBe('No permitido');
   });
 
   it('confirms baja, reloads and announces; cancel makes no changes', () => {
@@ -328,33 +289,8 @@ describe('CohortSectionsPageComponent', () => {
     component.requestDelete(makeSection('a'));
     component.confirmDelete();
 
-    expect(component.deleteError()).toBe(i18n.t('courses.sectionErrors.conflict'));
+    expect(component.deleteError()).toBe('No se puede');
     expect(component.deleteTarget()?.id).toBe('a');
-  });
-
-  it('explains that the section no longer exists when baja fails with a 404', () => {
-    service.deleteResponse = throwError(() => serverError(404));
-    component.requestDelete(makeSection('a'));
-    component.confirmDelete();
-
-    expect(component.deleteError()).toBe(i18n.t('courses.sectionErrors.notFound'));
-  });
-
-  it('shows the delete fallback and never the server text on a 500', () => {
-    service.deleteResponse = throwError(() => serverError(500));
-    component.requestDelete(makeSection('a'));
-    component.confirmDelete();
-
-    expect(component.deleteError()).toBe(i18n.t('courses.sectionsPage.deleteError'));
-    expect(component.deleteError()).not.toContain('Internal Server Error');
-  });
-
-  it('shows the load-order fallback and never the server text on a 500', () => {
-    service.allSections = throwError(() => serverError(500));
-    component.enterReorder();
-
-    expect(component.orderLoadError()).toBe(i18n.t('courses.general.loadOrderError'));
-    expect(component.orderLoadError()).not.toContain('Internal Server Error');
   });
 
   it('enters reorder mode loading every active section', () => {
@@ -385,17 +321,7 @@ describe('CohortSectionsPageComponent', () => {
     component.onReorder({ orderedIds: ['b', 'a'], movedId: 'b', message: 'movida' });
 
     expect(component.orderedSections().map(s => s.id)).toEqual(original);
-    expect(component.reorderError()).toBe(i18n.t('courses.sectionsPage.saveOrderError'));
-  });
-
-  it('shows the reorder fallback and never the server text on a 500', () => {
-    component.enterReorder();
-    service.reorderResponse = throwError(() => serverError(500));
-
-    component.onReorder({ orderedIds: ['b', 'a'], movedId: 'b', message: 'movida' });
-
-    expect(component.reorderError()).toBe(i18n.t('courses.sectionsPage.saveOrderError'));
-    expect(component.reorderError()).not.toContain('Internal Server Error');
+    expect(component.reorderError()).toBe('IDs inválidos');
   });
 
   it('exits reorder mode and refreshes the list', () => {

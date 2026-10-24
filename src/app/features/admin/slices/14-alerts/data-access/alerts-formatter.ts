@@ -1,13 +1,7 @@
-import { I18nPort } from '../../../../../core/i18n';
-import { unitText, valueWithUnit } from './alert-labels';
 import { ALERT_INDICATOR_UNITS, Alert } from './alerts.models';
-
-/** i18n prefix of the descriptions of an alert. */
-const KEYS = 'admin.alerts.alertDescription';
 
 const MANUAL_RESOLUTION_SPLIT = /\s*\|\s*Alert resolved manually by administrator/i;
 const MANUAL_RESOLUTION_STANDALONE = /^Alert resolved manually by administrator$/i;
-const KNOWN_SPANISH_BREACH_DETAILS = new Set(['la tasa de reprobación superó el límite fijado.']);
 const RESTORED_PATTERN =
   /restored to acceptable boundaries\s*\(\s*min:\s*([^,]+),\s*max:\s*([^)]+)\)/i;
 const BREACH_PATTERN = /boundaries:\s*min[=:]\s*([^,]+),\s*max[=:]\s*([^)]+)/i;
@@ -28,16 +22,15 @@ function formatBoundary(valStr: string, unit: string): string | null {
 }
 
 /**
- * Translates and formats the technical alert details from the backend into a description in the
- * user's language, presenting current values and acceptable ranges.
+ * Translates and formats the technical alert details from the backend into a
+ * user-friendly Spanish description, presenting current values and acceptable ranges.
  *
  * @param alert The evaluated alert entity.
- * @param i18n The translation layer.
- * @returns User-facing text.
+ * @returns Spanish user-facing text.
  */
-export function formatAlertDescription(alert: Alert, i18n: I18nPort): string {
+export function formatAlertDescription(alert: Alert): string {
   if (!alert.details?.trim()) {
-    return i18n.t(`${KEYS}.none`);
+    return 'Sin detalles adicionales registrados.';
   }
 
   let text = alert.details.trim();
@@ -47,22 +40,23 @@ export function formatAlertDescription(alert: Alert, i18n: I18nPort): string {
   const manualSplit = text.split(MANUAL_RESOLUTION_SPLIT);
   if (manualSplit.length > 1) {
     text = manualSplit[0].trim();
-    manualResolutionSuffix = ` ${i18n.t(`${KEYS}.manualSuffix`)}`;
+    manualResolutionSuffix = ' (Resuelta manualmente por el administrador)';
   } else if (MANUAL_RESOLUTION_STANDALONE.test(text)) {
-    return i18n.t(`${KEYS}.manualOnly`);
+    return 'Alerta resuelta manualmente por el administrador.';
   }
 
-  const unit = unitText(i18n, ALERT_INDICATOR_UNITS[alert.indicator]);
-  const value = valueWithUnit(i18n, alert.indicator, alert.currentValue);
-  const say = (key: string, params: Record<string, string> = {}): string =>
-    i18n.t(`${KEYS}.${key}`, { value, ...params }) + manualResolutionSuffix;
+  const unit = ALERT_INDICATOR_UNITS[alert.indicator] ?? '';
+  const formattedVal = unit ? `${alert.currentValue} ${unit}` : `${alert.currentValue}`;
 
   // Check restoration to acceptable boundaries
   const restoredMatch = RESTORED_PATTERN.exec(text);
   if (restoredMatch) {
-    const min = formatBoundary(restoredMatch[1], unit) ?? i18n.t(`${KEYS}.noMin`);
-    const max = formatBoundary(restoredMatch[2], unit) ?? i18n.t(`${KEYS}.noMax`);
-    return say('restored', { min, max });
+    const min = formatBoundary(restoredMatch[1], unit) ?? 'sin mín.';
+    const max = formatBoundary(restoredMatch[2], unit) ?? 'sin máx.';
+    return (
+      `El valor registrado (${formattedVal}) se restableció dentro del rango aceptable (${min} — ${max}).` +
+      manualResolutionSuffix
+    );
   }
 
   // Check threshold breach: "boundaries: min=..., max=..." or "boundaries: min: ..., max: ..."
@@ -72,27 +66,37 @@ export function formatAlertDescription(alert: Alert, i18n: I18nPort): string {
     const max = formatBoundary(breachMatch[2], unit);
 
     if (max && !min) {
-      return say('aboveMax', { max });
+      return (
+        `El valor registrado (${formattedVal}) superó el límite máximo tolerado de ${max}.` +
+        manualResolutionSuffix
+      );
     }
     if (min && !max) {
-      return say('belowMin', { min });
+      return (
+        `El valor registrado (${formattedVal}) cayó por debajo del límite mínimo tolerado de ${min}.` +
+        manualResolutionSuffix
+      );
     }
     if (min && max) {
-      return say('outOfRange', { min, max });
+      return (
+        `El valor registrado (${formattedVal}) transgredió el rango aceptable (${min} — ${max}).` +
+        manualResolutionSuffix
+      );
     }
-    return say('breached');
+    return (
+      `El valor registrado (${formattedVal}) transgredió el umbral configurado.` +
+      manualResolutionSuffix
+    );
   }
 
   // Generic breach message without boundary details
   if (GENERIC_BREACH_PATTERN.test(text)) {
-    return say('breached');
+    return (
+      `El valor registrado (${formattedVal}) transgredió el umbral configurado.` +
+      manualResolutionSuffix
+    );
   }
 
-  // This legacy backend sentence is known and can be translated; arbitrary custom details cannot.
-  if (KNOWN_SPANISH_BREACH_DETAILS.has(text.toLocaleLowerCase())) {
-    return say('breached');
-  }
-
-  // Preserve arbitrary custom text because there is no translation contract for it.
+  // Already friendly Spanish or custom message
   return text + manualResolutionSuffix;
 }

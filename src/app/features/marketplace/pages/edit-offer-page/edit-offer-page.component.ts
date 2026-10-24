@@ -75,8 +75,6 @@ import {
         <app-offer-editor-head
           [title]="'marketplace.manage.editTitle' | t"
           [subtitle]="subtitle()"
-          [backLink]="['/marketplace/manage', courseId()]"
-          [backLabel]="'marketplace.professor.store.backToSection' | t"
         />
 
         @if (errorDetail(); as message) {
