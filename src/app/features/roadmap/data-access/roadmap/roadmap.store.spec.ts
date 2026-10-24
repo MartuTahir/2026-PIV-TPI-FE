@@ -1652,6 +1652,42 @@ describe('RoadmapStore', () => {
       expect(origins(third.id)).toEqual(expect.arrayContaining([first.id, second.id]));
     });
 
+    it('shows the new activity order immediately while the server request is pending', () => {
+      const { section, first, second, third } = openUnit();
+      const request = new Subject<void>();
+      vi.spyOn(port, 'reorderActivity').mockReturnValue(request);
+
+      store.moveActivityTo(section.id, first.id, third.id, false);
+
+      expect(store.sectionById(section.id)?.activities.map(activity => activity.id)).toEqual([
+        second.id,
+        third.id,
+        first.id,
+      ]);
+      request.complete();
+    });
+
+    it('restores the original activity order when the reorder request fails', () => {
+      const { section, first, second, third } = openUnit();
+      const request = new Subject<void>();
+      vi.spyOn(port, 'reorderActivity').mockReturnValue(request);
+
+      store.moveActivityTo(section.id, first.id, third.id, false);
+      expect(store.sectionById(section.id)?.activities.map(activity => activity.id)).toEqual([
+        second.id,
+        third.id,
+        first.id,
+      ]);
+
+      request.error(new Error('down'));
+
+      expect(store.sectionById(section.id)?.activities.map(activity => activity.id)).toEqual([
+        first.id,
+        second.id,
+        third.id,
+      ]);
+    });
+
     it('leaves a rule with groups untouched, groups included', () => {
       const { section, first, second, third } = openUnit();
       const rule: RuleGroup = {

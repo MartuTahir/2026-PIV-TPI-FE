@@ -717,6 +717,19 @@ describe('CohortGeneralPageComponent', () => {
       'section-2',
       sectionsService.section.id,
     ]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const renderedTitles = Array.from(
+      host.querySelectorAll('.section-item .section-title'),
+      (title: Element) => title.textContent?.trim(),
+    );
+    expect(renderedTitles).toEqual(['Unidad 2', 'Unidad 1']);
+  });
+
+  it('starts section dragging from the visible handle, leaving the disclosure summary clickable', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.section-item[cdkDragHandle]')).toBeNull();
+    expect(compiled.querySelector('.section-item .drag-handle[cdkDragHandle]')).toBeTruthy();
   });
 
   it('sends the whole section tree when a section with subsections is dropped (M-08)', () => {

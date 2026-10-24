@@ -1,6 +1,7 @@
 import {
   CdkDrag,
   CdkDragDrop,
+  CdkDragHandle,
   CdkDragPlaceholder,
   CdkDropList,
   moveItemInArray,
@@ -88,6 +89,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
   imports: [
     CdkDropList,
     CdkDrag,
+    CdkDragHandle,
     CdkDragPlaceholder,
     RouterLink,
     GenericButton,
@@ -374,6 +376,8 @@ export class CohortGeneralPageComponent {
   );
   /** Keeps the visible tree mounted while a silent list refresh is in flight. */
   private readonly lastLoadedSections = signal<SectionResponse[]>([]);
+  /** Optimistic root order while a section move is being persisted. */
+  private readonly optimisticSectionIds = signal<readonly string[] | null>(null);
   readonly allSections = computed<SectionResponse[]>(() => {
     if (this.sectionsResource.error()) return [];
     return this.sectionsResource.value()?.content ?? this.lastLoadedSections();
@@ -389,11 +393,18 @@ export class CohortGeneralPageComponent {
           .map(section => section.id),
       ),
   );
-  readonly sections = computed<SectionResponse[]>(() =>
-    this.allSections()
-      .filter(section => !section.parentSectionId)
-      .sort((left, right) => left.orderIndex - right.orderIndex),
-  );
+  readonly sections = computed<SectionResponse[]>(() => {
+    const roots = this.allSections().filter(section => !section.parentSectionId);
+    const optimisticIds = this.optimisticSectionIds();
+    if (!optimisticIds) return roots.sort((left, right) => left.orderIndex - right.orderIndex);
+
+    const byId = new Map(roots.map(section => [section.id, section]));
+    const optimisticRoots = optimisticIds
+      .map(id => byId.get(id))
+      .filter((section): section is SectionResponse => section !== undefined);
+    const includedIds = new Set(optimisticRoots.map(section => section.id));
+    return [...optimisticRoots, ...roots.filter(section => !includedIds.has(section.id))];
+  });
 
   /**
    * Compact "N units · M activities" summary shown under the content heading. The activities are
@@ -454,6 +465,7 @@ export class CohortGeneralPageComponent {
     effect(() => {
       this.cohortId();
       this.lastLoadedSections.set([]);
+      this.optimisticSectionIds.set(null);
     });
 
     effect(() => {
@@ -883,7 +895,9 @@ export class CohortGeneralPageComponent {
     const currentSections = [...this.sections()];
     moveItemInArray(currentSections, event.previousIndex, event.currentIndex);
     const orderedIds = this.orderedSectionIds(currentSections);
+    const previousRootIds = this.sections().map(section => section.id);
 
+    this.optimisticSectionIds.set(currentSections.map(section => section.id));
     this.isReordering.set(true);
     this.reorderError.set('');
 
@@ -896,9 +910,11 @@ export class CohortGeneralPageComponent {
           this.reloadSections();
         },
         error: (error: HttpErrorResponse) => {
+          this.optimisticSectionIds.set(previousRootIds);
           this.reorderError.set(
             requestErrorMessage(error, 'courses.general.saveOrderError', this.i18n),
           );
+          this.sectionsResource.reload();
         },
       });
   }

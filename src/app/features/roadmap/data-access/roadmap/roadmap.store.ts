@@ -1118,6 +1118,24 @@ export class RoadmapStore {
       onError();
       return;
     }
+
+    const previousSection = this.sectionById(sectionId);
+    if (!previousSection) {
+      onError();
+      return;
+    }
+    const reorderedActivities = [...activities];
+    const [movedActivity] = reorderedActivities.splice(from, 1);
+    reorderedActivities.splice(before ? to : to + 1, 0, movedActivity);
+    const reorderedSection: Section = {
+      ...previousSection,
+      activities: reorderedActivities.map((activity, index) => ({
+        ...activity,
+        sortOrder: index + 1,
+      })),
+    };
+    this.replaceRoadmapSection(reorderedSection);
+
     this.port
       .reorderActivity(courseCohortId, sectionId, activityId, targetActivityId, before)
       .subscribe({
@@ -1127,10 +1145,24 @@ export class RoadmapStore {
           onOk();
         },
         error: err => {
+          this.replaceRoadmapSection(previousSection);
           this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed')));
           onError();
         },
       });
+  }
+
+  /** Replaces one unit/zone without disturbing its siblings or the rest of the roadmap. */
+  private replaceRoadmapSection(updated: Section): void {
+    const roadmap = this._roadmap();
+    if (!roadmap) return;
+    const replace = (sections: readonly Section[]): Section[] =>
+      sections.map(section =>
+        section.id === updated.id
+          ? updated
+          : { ...section, subsections: replace(section.subsections ?? []) },
+      );
+    this._roadmap.set({ ...roadmap, sections: replace(roadmap.sections) });
   }
 
   /**

@@ -12,6 +12,8 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { CdkDragHandle } from '@angular/cdk/drag-drop';
+
 import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -48,6 +50,7 @@ export interface SectionCardAction {
   selector: 'app-general-section-card',
   standalone: true,
   imports: [
+    CdkDragHandle,
     GenericBadge,
     GenericDropdown,
     GenericIcon,
@@ -282,6 +285,12 @@ export class GeneralSectionCardComponent {
         this.wasDragged = true;
       }
     }
+  }
+
+  onSummaryPointerUp(): void {
+    // CDK emits pointerup before the browser's synthesized click. Keep the movement
+    // flag until that click is handled, then clear the gesture state there.
+    this.pointerDownTime = 0;
   }
 
   onSummaryClick(event: MouseEvent): void {
