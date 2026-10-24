@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 
 import { I18nPort } from '../../../../core/i18n';
+import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { ChatReportsService } from '../../data-access/chat-reports.service';
@@ -87,7 +88,12 @@ export class ChatReportDockComponent {
       },
       error: (err: unknown) => {
         const isConflict =
-          typeof err === 'object' && err !== null && 'status' in err && err.status === 409;
+          httpStatusOf(err) === 409 ||
+          (typeof err === 'object' &&
+            err !== null &&
+            'status' in err &&
+            (err as { status: number }).status === 409) ||
+          (err instanceof ApiError && err.problem?.status === 409);
         if (isConflict) {
           this.reportedIds.update(ids =>
             ids.includes(submitPayload.messageId) ? ids : [...ids, submitPayload.messageId],

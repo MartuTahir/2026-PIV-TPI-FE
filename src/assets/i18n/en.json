@@ -6234,6 +6234,7 @@
       "saveAndResend": "Save and resend",
       "genericSendError": "Could not send message.",
       "blockedNotice": "Your message was not sent because it breaks the community rules.",
+      "blockedNoticeThem": "This message was removed by moderation.",
       "pendingReviewTooltip": "Your message is being reviewed by the moderation system.",
       "statusDelivered": "Delivered",
       "statusFailed": "Delivery error",

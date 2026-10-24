@@ -6234,6 +6234,7 @@
       "saveAndResend": "Guardar y reenviar",
       "genericSendError": "No se pudo enviar el mensaje.",
       "blockedNotice": "Tu mensaje no fue enviado porque incumple las normas.",
+      "blockedNoticeThem": "Este mensaje fue eliminado por moderación.",
       "pendingReviewTooltip": "Tu mensaje está siendo revisado por el sistema de moderación.",
       "statusDelivered": "Entregado",
       "statusFailed": "Error de envío",

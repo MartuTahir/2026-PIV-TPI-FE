@@ -134,7 +134,15 @@ export interface CourseChannelMessage {
         }
       </div>
       @if (isBlocked()) {
-        <p class="message__text">{{ 'chat.channel.blockedNotice' | t }}</p>
+        <p class="message__text">
+          {{
+            message().displayMessage ||
+              ((message().from === 'me'
+                ? 'chat.channel.blockedNotice'
+                : 'chat.channel.blockedNoticeThem'
+              ) | t)
+          }}
+        </p>
       } @else {
         @if (message().replyTo; as quote) {
           <div class="message__quote" [class.message__quote--unavailable]="!quote.available">
