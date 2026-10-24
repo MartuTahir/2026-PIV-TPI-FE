@@ -10,12 +10,13 @@ import {
   Router,
   RouterStateSnapshot,
 } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { EditableContent, TeacherContent } from '../../data-access/content-catalog.models';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import {
@@ -89,6 +90,8 @@ describe('ComposeQuizPageComponent', () => {
   let router: Router;
   let compose: ReturnType<typeof vi.fn>;
   let reload: ReturnType<typeof vi.fn>;
+  let loadForEdit: ReturnType<typeof vi.fn>;
+  let update: ReturnType<typeof vi.fn>;
   let getItem: ReturnType<typeof vi.fn>;
   let createItem: ReturnType<typeof vi.fn>;
   let updateItem: ReturnType<typeof vi.fn>;
@@ -109,6 +112,10 @@ describe('ComposeQuizPageComponent', () => {
       .fn()
       .mockReturnValue(of({ contentId: 'content-1', totalPoints: 100, correction: 'IMMEDIATE' }));
     reload = vi.fn();
+    loadForEdit = vi.fn();
+    update = vi
+      .fn()
+      .mockReturnValue(of({ contentId: 'content-2', totalPoints: 100, correction: 'IMMEDIATE' }));
     getItem = vi.fn().mockReturnValue(of(firstDetail));
     createItem = vi.fn().mockReturnValue(of(savedDetail));
     updateItem = vi.fn().mockReturnValue(of({ ...firstDetail, itemVersionId: 11 }));
@@ -123,7 +130,7 @@ describe('ComposeQuizPageComponent', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideSpanishI18n(),
-        { provide: ContentCatalogService, useValue: { compose, reload } },
+        { provide: ContentCatalogService, useValue: { compose, reload, loadForEdit, update } },
         {
           provide: TheoryBankService,
           useValue: { getItem, createItem, updateItem, fetchAll, previewImpact },
@@ -1674,6 +1681,178 @@ describe('ComposeQuizPageComponent', () => {
       const field = element.querySelector('app-quiz-score-footer .random-order-field');
       expect(field?.textContent).toContain('Cada intento ve su propio orden');
       expect(field?.querySelector('generic-badge')?.textContent?.trim()).toBe('ON');
+    });
+  });
+
+  describe('editing a saved quiz', () => {
+    const savedQuiz: TeacherContent = {
+      contentId: 'content-1',
+      questions: [
+        {
+          itemVersionId: 71,
+          itemId: 7,
+          statement: '¿Qué es un puerto?',
+          type: 'MULTIPLE_CHOICE',
+          points: 60,
+          payload: { options: ['a', 'b'] },
+          criterion: { correctIndex: 0 },
+        },
+        {
+          itemVersionId: 82,
+          itemId: 8,
+          statement: 'Un socket es un extremo de comunicación.',
+          type: 'TRUE_FALSE',
+          points: 40,
+          payload: {},
+          criterion: { correctValue: true },
+        },
+      ],
+      navigation: 'FORWARD_ONLY',
+      shuffleQuestions: true,
+      presentationMode: 'ARCADE',
+      levelKind: 'TOWER',
+      gradeScale: 10,
+      quizMode: 'WIZARD',
+    };
+    const loaded = (editable: boolean): Observable<EditableContent> =>
+      of({ challengeId, editable, content: savedQuiz });
+
+    async function startEditing(): Promise<void> {
+      fixture.componentRef.setInput('challengeId', challengeId);
+      fixture.componentRef.setInput('edit', '1');
+      fixture.detectChanges();
+      TestBed.tick();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    it('does not ask for a saved quiz when it is composing a new one', async () => {
+      await start();
+
+      expect(loadForEdit).not.toHaveBeenCalled();
+      expect(page.editLoad()).toBe('idle');
+    });
+
+    it('opens the saved questions with their points, navigation and random order', async () => {
+      loadForEdit.mockReturnValue(loaded(true));
+
+      await startEditing();
+
+      expect(loadForEdit).toHaveBeenCalledWith(challengeId);
+      expect(page.editLoad()).toBe('ready');
+      expect(page.selected().map(selection => selection.key)).toEqual(['bank-71', 'bank-82']);
+      expect(points()).toEqual(['60,00', '40,00']);
+      expect(page.navigation()).toBe('FORWARD_ONLY');
+      expect(page.randomOrder()).toBe(true);
+      expect(element.textContent).toContain('Editar cuestionario');
+      expect(element.textContent).toContain('¿Qué es un puerto?');
+    });
+
+    it('closes the composer with the reason when a student already started the quiz', async () => {
+      loadForEdit.mockReturnValue(loaded(false));
+
+      await startEditing();
+
+      expect(page.editLoad()).toBe('blocked');
+      expect(page.selected()).toEqual([]);
+      expect(element.querySelector('.workspace')).toBeNull();
+      expect(element.textContent).toContain('Algún alumno ya empezó');
+    });
+
+    it('offers to try again when the quiz cannot be loaded', async () => {
+      loadForEdit.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+      await startEditing();
+      expect(page.editLoad()).toBe('failed');
+      expect(element.querySelector('.workspace')).toBeNull();
+
+      loadForEdit.mockReturnValue(loaded(true));
+      page.retryEdit();
+      expect(page.editLoad()).toBe('ready');
+      expect(page.selected().length).toBe(2);
+    });
+
+    it('composes a new quiz when the challenge has none yet', async () => {
+      loadForEdit.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+
+      await startEditing();
+
+      expect(page.editLoad()).toBe('ready');
+      expect(page.selected()).toEqual([]);
+    });
+
+    it('saves by replacing the quiz, sending back what the composer cannot change', async () => {
+      loadForEdit.mockReturnValue(loaded(true));
+      route.snapshot = {
+        queryParamMap: convertToParamMap({ courseCohortId, returnUrl: '/challenges' }),
+      };
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      await startEditing();
+
+      page.save();
+
+      // It asks about attempts again right before writing, not only when it opened.
+      expect(loadForEdit).toHaveBeenCalledTimes(2);
+      expect(compose).not.toHaveBeenCalled();
+      expect(update).toHaveBeenCalledWith('content-1', {
+        challengeId,
+        items: [
+          { itemVersionId: 71, order: 1, points: 60 },
+          { itemVersionId: 82, order: 2, points: 40 },
+        ],
+        presentationMode: 'ARCADE',
+        navigation: 'FORWARD_ONLY',
+        levelKind: 'TOWER',
+        shuffleQuestions: true,
+        gradeScale: 10,
+        quizMode: 'WIZARD',
+        courseCohortId,
+      });
+      expect(navigateByUrl).toHaveBeenCalledWith('/challenges');
+    });
+
+    it('writes nothing when a student started the quiz after it was opened', async () => {
+      loadForEdit.mockReturnValue(loaded(true));
+      await startEditing();
+      loadForEdit.mockReturnValue(loaded(false));
+
+      page.save();
+
+      expect(update).not.toHaveBeenCalled();
+      expect(createItem).not.toHaveBeenCalled();
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(page.submitting()).toBe(false);
+      expect(page.submitError()).toContain('Un alumno empezó');
+    });
+
+    it('tells the professor when the backend refuses the replacement for an attempt', async () => {
+      loadForEdit.mockReturnValue(loaded(true));
+      update.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, message: 'content.edit.has_attempts' },
+            }),
+        ),
+      );
+      await startEditing();
+
+      page.save();
+
+      expect(page.submitError()).toContain('Un alumno empezó');
+      expect(page.submitting()).toBe(false);
+    });
+
+    it('lets the professor leave a quiz that was only opened, but asks after a change', async () => {
+      loadForEdit.mockReturnValue(loaded(true));
+      await startEditing();
+
+      expect(page.canLeave('/challenges')).toBe(true);
+
+      page.removeSelection('bank-82');
+
+      expect(page.canLeave('/challenges')).toBe(false);
     });
   });
 });

@@ -4108,6 +4108,16 @@
     },
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",
+    "edit": {
+      "title": "Editar cuestionario",
+      "loading": "Cargando el cuestionario…",
+      "blockedTitle": "Este cuestionario ya no se puede editar",
+      "blocked": "Algún alumno ya empezó este cuestionario: no se puede editar una vez que tiene intentos.",
+      "failedTitle": "No pudimos cargar el cuestionario",
+      "failed": "Reintentá en unos momentos. Si el problema sigue, volvé al listado.",
+      "retry": "Reintentar",
+      "backToCatalog": "Volver a los desafíos"
+    },
     "information": {
       "title": "Información del cuestionario",
       "description": "La información disponible corresponde al contrato actual de desafíos teóricos.",
@@ -4256,7 +4266,8 @@
       "totalMismatch": "Los puntajes tienen que sumar exactamente {{total}}.",
       "backendMissing": "Los puntajes suman {{sum}} de {{total}}: faltan {{amount}}.",
       "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}.",
-      "wizardArcade": "Un cuestionario del mago no se puede componer en modo arcade: el mago se juega por sus propias pantallas. Elegí el modo clásico."
+      "wizardArcade": "Un cuestionario del mago no se puede componer en modo arcade: el mago se juega por sus propias pantallas. Elegí el modo clásico.",
+      "hasAttempts": "Un alumno empezó este cuestionario mientras lo editabas: ya no se puede guardar y tus cambios no se aplicaron."
     },
     "mode": {
       "navigation": "Navegación",
