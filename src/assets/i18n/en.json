@@ -8574,7 +8574,7 @@
           "removed": "{{ name }} removed",
           "removedBody": "Its key was deleted from the vault."
         },
-        "mineTitle": "My keys",
+        "mineTitle": "My providers",
         "mineLede": "Your personal API keys. Only you see and manage them, and they are used only in the courses where you turn them on.",
         "mineNote": "Rotating a key changes it in every course where it is on. What you spend with your keys does not count against the course AI budget.",
         "emptyMineTitle": "You have not added keys yet",
@@ -8680,6 +8680,8 @@
         "originPlatform": "Platform",
         "originCourse": "This course",
         "readOnlyNote": "The platform administration sets this model. For now it cannot be changed from the course.",
+        "readOnlyNoteWithKey": "The platform administration sets the platform model. If you want, you can use your own key in this course.",
+        "keyAction": "Use my key",
         "platformTest": "Tested by the administration",
         "notOffered": "The provider no longer offers this model",
         "notApplied": "Changes do not apply until you save.",
@@ -13247,10 +13249,9 @@
       "loading": "Loading the course…",
       "personal": {
         "title": "Your key in this course",
-        "lede": "Your key is used only for what you generate and, if you turn it on, for your students’ tutor. The material chat and the evaluator keep using the platform AI. What you spend with your key does not count against the course budget.",
         "add": "Add a key",
         "noKeysTitle": "You have not added a personal key yet",
-        "noKeysBody": "Add it further down, under “My keys”. It stays in your account and works for all your courses, but it is used only where you turn it on.",
+        "noKeysBody": "Add it further down, under “My providers”. It stays in your account and works for all your courses, but it is used only where you turn it on.",
         "noModels": "Your keys do not offer chat models yet.",
         "model": "Model of your key",
         "modelPlaceholder": "Pick a model",
@@ -13263,9 +13264,6 @@
         "mineActive": "Uses your key: {{ key }} · {{ model }}",
         "otherActive": "Uses the personal key of another teacher of the course.",
         "unavailable": "Your key or its model is no longer available: the platform AI is used.",
-        "statusPlatform": "Platform",
-        "statusMine": "Your key",
-        "statusOther": "Another teacher",
         "uses": {
           "generator": {
             "title": "Theory generator",
@@ -13283,9 +13281,13 @@
         "keyAdded": "Your key is saved in your account",
         "loadError": "Your key in this course could not be loaded."
       },
+      "tabs": {
+        "providers": "LLM providers",
+        "models": "LLM models"
+      },
       "functions": {
         "title": "Course models",
-        "lede": "Which model each AI function uses in this course. Only the administration changes them.",
+        "lede": "Which model each AI function uses in this course. Only the administration changes them. In Tutor and Theory generator you can use your own key, and what you spend with it does not count against the course budget.",
         "setByAdmin": "Set by the administration",
         "personalMine": "With your personal key",
         "personalOther": "With another teacher's personal key",

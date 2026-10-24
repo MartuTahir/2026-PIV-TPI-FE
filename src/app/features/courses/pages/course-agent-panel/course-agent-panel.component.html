@@ -1,6 +1,37 @@
 <generic-card class="agent-panel" [attr.aria-busy]="setting.isLoading()">
-  <h3 class="agent-panel-title">{{ 'courses.aiSettings.agent.title' | t }}</h3>
-  <p class="agent-panel-lede">{{ 'courses.aiSettings.agent.lede' | t }}</p>
+  <div class="agent-panel-title-row">
+    <h3 class="agent-panel-title">{{ 'courses.aiSettings.agent.title' | t }}</h3>
+    <generic-popover
+      [triggerLabel]="'courses.aiSettings.agent.title' | t"
+      [panelLabel]="'courses.aiSettings.agent.title' | t"
+      placement="bottom"
+      alignment="start"
+      [width]="360"
+      [(open)]="helpOpen"
+      (mouseenter)="helpOpen.set(true)"
+      (mouseleave)="helpOpen.set(false)"
+    >
+      <span
+        popoverTrigger
+        class="glyph"
+        tabindex="0"
+        role="button"
+        [attr.aria-label]="'courses.aiSettings.agent.title' | t"
+        (focusin)="helpOpen.set(true)"
+        (focusout)="helpOpen.set(false)"
+      >
+        <generic-status-icon tone="info" [size]="16" />
+      </span>
+
+      <div
+        class="hint-popover-content"
+        (mouseenter)="helpOpen.set(true)"
+        (mouseleave)="helpOpen.set(false)"
+      >
+        <p class="hint-text">{{ 'courses.aiSettings.agent.lede' | t }}</p>
+      </div>
+    </generic-popover>
+  </div>
   <!-- The resource starts at "off" while it reads: never show that as the course's value. -->
   @if (setting.isLoading()) {
     <generic-skeleton variant="text" [lines]="2" />

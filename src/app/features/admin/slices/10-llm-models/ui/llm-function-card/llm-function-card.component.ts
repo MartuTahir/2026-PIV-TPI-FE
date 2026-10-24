@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,6 +9,7 @@ import {
   linkedSignal,
   output,
   signal,
+  TemplateRef,
 } from '@angular/core';
 
 import {
@@ -91,6 +93,7 @@ export interface EvaluatorState {
     GenericSelect,
     GenericSpinner,
     GenericStatusIcon,
+    NgTemplateOutlet,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -120,6 +123,11 @@ export class LlmFunctionCardComponent {
    * course AI this way, since only an ADMIN changes the models of a course.
    */
   readonly readOnly = input(false);
+  /**
+   * Extra content for the drawer of a read-only card (a teacher's personal key for the tutor and
+   * the theory generator). When it is set the card offers a link to it.
+   */
+  readonly drawerExtra = input<TemplateRef<unknown> | null>(null);
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();

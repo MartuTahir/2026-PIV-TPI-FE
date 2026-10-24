@@ -122,15 +122,28 @@ describe('LlmProvidersPanelComponent', () => {
     expect(text).toContain('Este curso usa las claves de la plataforma');
   });
 
-  it('myKeysExplainTheyAreUsedOnlyWhereITurnThemOn', () => {
+  it('myKeysExplainTheyAreUsedOnlyWhereITurnThemOn_inAnInfoPopoverNotAParagraph', () => {
     const host = render(MINE_SCOPE, []);
-    const text = host.textContent ?? '';
 
-    expect(text).toContain('Mis claves');
-    expect(text).toContain('únicamente en los cursos donde las actives');
-    expect(text).toContain('no cuenta contra el presupuesto');
-    expect(text).toContain('Todavía no cargaste claves');
+    expect(host.textContent).toContain('Mis proveedores');
+    expect(host.textContent).toContain('Todavía no cargaste claves');
     expect(host.querySelector('#providers-title-mine')).not.toBeNull();
+    expect(host.querySelector('.lede')).toBeNull();
+    expect(host.querySelector('.glyph')).not.toBeNull();
+    expect(host.textContent).not.toContain('únicamente en los cursos donde las actives');
+
+    // The popover carries the explanation of the teacher's own keys, with its accessible name.
+    expect(host.querySelector('generic-popover')).not.toBeNull();
+    expect(host.querySelector('.glyph')?.getAttribute('aria-label')).toBe('Mis proveedores');
+    expect(panel.copy().lede).toBe('admin.llm.providers.mineLede');
+    expect(panel.copy().note).toBe('admin.llm.providers.mineNote');
+  });
+
+  it('theOtherScopesKeepTheirParagraph', () => {
+    const host = render();
+
+    expect(host.querySelector('.lede')).not.toBeNull();
+    expect(host.querySelector('.glyph')).toBeNull();
   });
 
   it('withTheVaultDownAddingIsBlocked', () => {

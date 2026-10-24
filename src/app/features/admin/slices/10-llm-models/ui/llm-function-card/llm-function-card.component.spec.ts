@@ -1,3 +1,4 @@
+import { Component, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { GenericSelectOption } from '@2026-p4-fe/ui';
@@ -21,6 +22,13 @@ const CHOICES = choicesOf(
   { p1: [{ modelId: 'llama-3.1-8b-instant', kind: 'chat' }] },
   'platform',
 );
+@Component({
+  template: '<ng-template #extra><p class="extra">Controles de tu key</p></ng-template>',
+})
+class ExtraHostComponent {
+  readonly extra = viewChild.required<TemplateRef<unknown>>('extra');
+}
+
 const spec = (key: FunctionSpec['key']): FunctionSpec => FUNCTIONS.find(fn => fn.key === key)!;
 
 describe('LlmFunctionCardComponent', () => {
@@ -29,7 +37,7 @@ describe('LlmFunctionCardComponent', () => {
 
   function render(key: FunctionSpec['key'], extra: Record<string, unknown> = {}): HTMLElement {
     TestBed.configureTestingModule({
-      imports: [LlmFunctionCardComponent],
+      imports: [LlmFunctionCardComponent, ExtraHostComponent],
       providers: [provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(LlmFunctionCardComponent);
@@ -357,6 +365,29 @@ describe('LlmFunctionCardComponent', () => {
 
       expect(text(host)).toContain('Definido por la administración');
       expect(text(host)).not.toContain('Usa la configuración global');
+    });
+
+    it('aCardWithTheKeyControlsOffersThemInItsDrawer_andSaysTheKeyCanBeUsed', () => {
+      const host = render('TUTOR', { scopeKind: 'course', readOnly: true, course: COURSE });
+      const hostFixture = TestBed.createComponent(ExtraHostComponent);
+      hostFixture.detectChanges();
+      fixture.componentRef.setInput('drawerExtra', hostFixture.componentInstance.extra());
+      fixture.detectChanges();
+
+      expect(text(host)).toContain('Usar mi key');
+      expect(text(host)).not.toContain('Controles de tu key');
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text(host)).toContain('Controles de tu key');
+      expect(text(host)).toContain('podés usar tu propia key en este curso');
+      expect(text(host)).not.toContain('Por ahora no se puede cambiar desde el curso');
+    });
+
+    it('aCardWithoutTheKeyControlsHasNoKeyLink', () => {
+      const host = render('EVALUATOR', { scopeKind: 'course', readOnly: true, course: COURSE });
+
+      expect(text(host)).not.toContain('Usar mi key');
     });
 
     it('theTutorShowsItsModelToo_notThePipelineOfSelectors', () => {

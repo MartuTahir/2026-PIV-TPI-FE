@@ -15,7 +15,7 @@ import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data
 import { PersonalKeyActivation } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { PersonalKeysPanelComponent } from '../personal-keys-panel/personal-keys-panel.component';
+import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.component';
 import { CohortAiSettingsPageComponent } from './cohort-ai-settings-page.component';
 
 describe('CohortAiSettingsPageComponent', () => {
@@ -71,16 +71,15 @@ describe('CohortAiSettingsPageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('aTeacherTurnsOnTheirKeyHereAndSeesTheStudentFunctionsReadOnly', () => {
+  it('aTeacherSeesTheCourseModelsReadOnlyWithTheirKeyInTheTutorAndTheGeneratorCards', () => {
     const host = render();
-    expect(host.querySelector('app-personal-keys-panel')).toBeNull();
+    expect(host.querySelector('app-course-ai-panel')).toBeNull();
 
     cohort.set({ id: 'c1' });
     TestBed.tick();
 
-    expect(host.textContent).toContain('Tu key en este curso');
     expect(host.textContent).toContain('Modelos del curso');
-    expect(host.querySelector('app-personal-keys-panel')).not.toBeNull();
+    expect(host.querySelector('app-course-ai-panel')).not.toBeNull();
     // The models are the same cards as the platform screen, read only, and the keys are managed
     // with the same providers panel as in the account.
     expect(host.querySelector('app-course-ai-models')).not.toBeNull();
@@ -95,29 +94,59 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(scopes.every(scope => JSON.stringify(scope) === '{"kind":"mine"}')).toBe(true);
   });
 
+  it('showsTheProvidersAndModelsTabsLikeTheBackoffice_andOpensOnTheModels', () => {
+    const host = render();
+    cohort.set({ id: 'c1' });
+    TestBed.tick();
+    fixture.detectChanges();
+
+    const tabs = Array.from(host.querySelectorAll('[role="tab"]')).map(tab =>
+      tab.textContent?.trim(),
+    );
+    expect(tabs).toEqual(['Proveedores LLM', 'Modelos LLM']);
+    expect(fixture.componentInstance.activeTab()).toBe('models');
+    expect(host.querySelector<HTMLElement>('#course-ai-panel-models')?.hidden).toBe(false);
+    expect(host.querySelector<HTMLElement>('#course-ai-panel-providers')?.hidden).toBe(true);
+    // The agent switch belongs to the models tab.
+    expect(host.querySelector('#course-ai-panel-models app-course-agent-panel')).not.toBeNull();
+  });
+
+  it('choosingTheProvidersTabShowsItsPanel_andKeepsBothPanelsMounted', () => {
+    const host = render();
+    cohort.set({ id: 'c1' });
+    TestBed.tick();
+    fixture.detectChanges();
+
+    fixture.componentInstance.selectTab('providers');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.activeTab()).toBe('providers');
+    expect(host.querySelector<HTMLElement>('#course-ai-panel-providers')?.hidden).toBe(false);
+    expect(host.querySelector<HTMLElement>('#course-ai-panel-models')?.hidden).toBe(true);
+    expect(host.querySelector('app-llm-providers-panel')).not.toBeNull();
+    expect(host.querySelector('app-course-ai-panel')).not.toBeNull();
+  });
+
   it('anAdminSeesTheEditableFunctionsOfTheCourseAndNoPersonalKey', () => {
     const host = render('ADMIN');
     cohort.set({ id: 'c1' });
     TestBed.tick();
 
     expect(host.querySelector('app-llm-functions-panel')).not.toBeNull();
-    expect(host.querySelector('app-personal-keys-panel')).toBeNull();
+    expect(host.querySelector('app-course-ai-panel')).toBeNull();
     expect(host.querySelector('app-course-agent-panel')).toBeNull();
     expect(host.querySelector('app-course-ai-models')).toBeNull();
+    expect(host.querySelector('generic-tabs')).toBeNull();
   });
 
-  it('turningAKeyOnOrChangingMyKeysRefreshesTheCards', () => {
+  it('changingMyKeysRefreshesTheModelsToTurnOn', () => {
     render();
     cohort.set({ id: 'c1' });
     TestBed.tick();
     fixture.detectChanges();
-    const keysPanel = fixture.debugElement.query(By.directive(PersonalKeysPanelComponent))
-      .componentInstance as PersonalKeysPanelComponent;
+    const keysPanel = fixture.debugElement.query(By.directive(CourseAiPanelComponent))
+      .componentInstance as CourseAiPanelComponent;
     const refreshKeys = vi.spyOn(keysPanel, 'refreshKeys');
-
-    fixture.componentInstance.reloadSummary();
-    expect(activations.reload).toHaveBeenCalledTimes(1);
-    expect(refreshKeys).not.toHaveBeenCalled();
 
     activations.reload.mockClear();
     fixture.componentInstance.refreshPersonalKeys();

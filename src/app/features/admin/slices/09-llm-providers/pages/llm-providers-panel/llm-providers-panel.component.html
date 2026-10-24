@@ -1,13 +1,51 @@
 <section class="panel" [attr.aria-labelledby]="'providers-title-' + scope().kind">
   <div class="head">
     <div class="intro">
-      <h2 class="title" [id]="'providers-title-' + scope().kind">
-        {{ copy().title | t }}
-      </h2>
-      <p class="lede">
-        {{ copy().lede | t }}
-        <span class="note">{{ copy().note | t }}</span>
-      </p>
+      @if (isMine()) {
+        <div class="title-row">
+          <h2 class="title" [id]="'providers-title-' + scope().kind">
+            {{ copy().title | t }}
+          </h2>
+          <generic-popover
+            [triggerLabel]="copy().title | t"
+            [panelLabel]="copy().title | t"
+            placement="bottom"
+            alignment="start"
+            [width]="360"
+            [(open)]="introHelpOpen"
+            (mouseenter)="introHelpOpen.set(true)"
+            (mouseleave)="introHelpOpen.set(false)"
+          >
+            <span
+              popoverTrigger
+              class="glyph"
+              tabindex="0"
+              role="button"
+              [attr.aria-label]="copy().title | t"
+              (focusin)="introHelpOpen.set(true)"
+              (focusout)="introHelpOpen.set(false)"
+            >
+              <generic-status-icon tone="info" [size]="16" />
+            </span>
+
+            <div
+              class="hint-popover-content"
+              (mouseenter)="introHelpOpen.set(true)"
+              (mouseleave)="introHelpOpen.set(false)"
+            >
+              <p class="hint-text">{{ copy().lede | t }} {{ copy().note | t }}</p>
+            </div>
+          </generic-popover>
+        </div>
+      } @else {
+        <h2 class="title" [id]="'providers-title-' + scope().kind">
+          {{ copy().title | t }}
+        </h2>
+        <p class="lede">
+          {{ copy().lede | t }}
+          <span class="note">{{ copy().note | t }}</span>
+        </p>
+      }
     </div>
     <generic-button
       variant="primary"

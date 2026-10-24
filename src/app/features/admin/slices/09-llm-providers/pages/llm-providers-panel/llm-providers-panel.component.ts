@@ -18,7 +18,9 @@ import {
   GenericButton,
   GenericEmptyState,
   GenericPagination,
+  GenericPopover,
   GenericSkeleton,
+  GenericStatusIcon,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -127,7 +129,9 @@ const ONNX_PROTOCOL = 'onnx-local';
     GenericButton,
     GenericEmptyState,
     GenericPagination,
+    GenericPopover,
     GenericSkeleton,
+    GenericStatusIcon,
     GenericViewToggle,
     LlmProviderCardComponent,
     LlmProviderDetailDrawerComponent,
@@ -177,6 +181,9 @@ export class LlmProvidersPanelComponent {
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
 
   readonly isCourse = computed(() => this.scope().kind === 'course');
+  /** The teacher's own keys explain themselves in an info popover instead of a paragraph. */
+  readonly isMine = computed(() => this.scope().kind === 'mine');
+  readonly introHelpOpen = signal(false);
   /** Copy of the panel for each scope: platform, course keys or the teacher's own keys. */
   readonly copy = computed(() => PANEL_COPY[this.scope().kind]);
   readonly vaultDown = computed(() => this.status.value()?.reachable === false);

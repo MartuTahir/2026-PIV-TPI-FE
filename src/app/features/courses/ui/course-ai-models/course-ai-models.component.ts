@@ -1,6 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  TemplateRef,
+} from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericPopover,
+  GenericSkeleton,
+  GenericStatusIcon,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -29,7 +44,15 @@ export interface CourseModelCard {
  */
 @Component({
   selector: 'app-course-ai-models',
-  imports: [GenericButton, GenericCallout, GenericSkeleton, LlmFunctionCardComponent, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericPopover,
+    GenericSkeleton,
+    GenericStatusIcon,
+    LlmFunctionCardComponent,
+    TPipe,
+  ],
   templateUrl: './course-ai-models.component.html',
   styleUrl: './course-ai-models.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,10 +60,15 @@ export interface CourseModelCard {
 export class CourseAiModelsComponent {
   private readonly i18n = inject(I18nPort);
 
+  /** The explanation of the section lives in an info popover next to its title. */
+  readonly helpOpen = signal(false);
+
   readonly assignments = input.required<readonly CourseAssignment[]>();
   readonly deployments = input<readonly CourseDeployment[]>([]);
   /** The personal keys turned on in the course (the teacher's own, or whoever runs the tutor). */
   readonly activations = input<readonly PersonalKeyActivation[]>([]);
+  /** Extra drawer content per function: the personal key controls of the tutor and the generator. */
+  readonly drawerExtras = input<Partial<Record<LlmFunction, TemplateRef<unknown>>>>({});
   readonly loading = input(false);
   readonly failed = input(false);
   readonly retry = output<void>();

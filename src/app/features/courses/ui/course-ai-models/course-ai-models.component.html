@@ -1,9 +1,38 @@
 <section class="models" aria-labelledby="course-ai-models-title">
-  <div class="intro">
+  <div class="title-row">
     <h3 class="title" id="course-ai-models-title">
       {{ 'courses.aiSettings.functions.title' | t }}
     </h3>
-    <p class="lede">{{ 'courses.aiSettings.functions.lede' | t }}</p>
+    <generic-popover
+      [triggerLabel]="'courses.aiSettings.functions.title' | t"
+      [panelLabel]="'courses.aiSettings.functions.title' | t"
+      placement="bottom"
+      alignment="start"
+      [width]="360"
+      [(open)]="helpOpen"
+      (mouseenter)="helpOpen.set(true)"
+      (mouseleave)="helpOpen.set(false)"
+    >
+      <span
+        popoverTrigger
+        class="glyph"
+        tabindex="0"
+        role="button"
+        [attr.aria-label]="'courses.aiSettings.functions.title' | t"
+        (focusin)="helpOpen.set(true)"
+        (focusout)="helpOpen.set(false)"
+      >
+        <generic-status-icon tone="info" [size]="16" />
+      </span>
+
+      <div
+        class="hint-popover-content"
+        (mouseenter)="helpOpen.set(true)"
+        (mouseleave)="helpOpen.set(false)"
+      >
+        <p class="hint-text">{{ 'courses.aiSettings.functions.lede' | t }}</p>
+      </div>
+    </generic-popover>
   </div>
 
   @if (loading()) {
@@ -26,6 +55,7 @@
             [spec]="card.spec"
             [course]="card.state"
             [readOnly]="true"
+            [drawerExtra]="drawerExtras()[card.spec.key] ?? null"
           />
         </li>
       }

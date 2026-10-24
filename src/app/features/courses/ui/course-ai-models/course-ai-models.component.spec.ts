@@ -80,6 +80,15 @@ describe('CourseAiModelsComponent', () => {
     expect(host().querySelector('generic-select')).toBeNull();
   });
 
+  it('explainsTheSectionInAnInfoPopoverNextToItsTitle_notInAParagraph', () => {
+    render();
+
+    expect(host().querySelector('.lede')).toBeNull();
+    expect(host().querySelector('generic-popover')).not.toBeNull();
+    expect(host().querySelector('.glyph')?.getAttribute('aria-label')).toBe('Modelos del curso');
+    expect(host().textContent).not.toContain('Los cambia solo la administración');
+  });
+
   it('saysWhereEachFunctionComesFromAndWithWhichModel', () => {
     const models = render();
     const stateOf = (key: string): CourseFunctionState =>

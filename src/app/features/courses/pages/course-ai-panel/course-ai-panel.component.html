@@ -1,0 +1,35 @@
+<app-course-ai-models
+  [assignments]="assignments.value()"
+  [deployments]="deployments.value()"
+  [activations]="activations.value()"
+  [drawerExtras]="extras()"
+  [loading]="loading()"
+  [failed]="failed()"
+  (retry)="retry()"
+/>
+
+<ng-template #tutorKey>
+  <app-personal-key-use
+    [row]="rowFor('tutor')"
+    [options]="optionsByUse().tutor"
+    [picked]="pickedOf('tutor')"
+    [hasKeys]="hasKeys()"
+    [busy]="busy().tutor ?? false"
+    (pick)="pick('tutor', $event)"
+    (activate)="activate('tutor')"
+    (deactivate)="deactivate('tutor')"
+  />
+</ng-template>
+
+<ng-template #generatorKey>
+  <app-personal-key-use
+    [row]="rowFor('generator')"
+    [options]="optionsByUse().generator"
+    [picked]="pickedOf('generator')"
+    [hasKeys]="hasKeys()"
+    [busy]="busy().generator ?? false"
+    (pick)="pick('generator', $event)"
+    (activate)="activate('generator')"
+    (deactivate)="deactivate('generator')"
+  />
+</ng-template>

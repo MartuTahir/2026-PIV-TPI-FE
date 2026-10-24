@@ -110,6 +110,12 @@
       <div class="foot">
         <span class="hint">{{ 'admin.llm.functions.unsaved' | t }}</span>
       </div>
+    } @else if (readOnly() && drawerExtra()) {
+      <div class="foot foot-key">
+        <generic-button variant="link" size="sm" (click)="openDrawer()">
+          {{ 'admin.llm.functions.keyAction' | t }}
+        </generic-button>
+      </div>
     }
   </section>
 </generic-card>
@@ -237,8 +243,16 @@
 
     @if (readOnly()) {
       <generic-callout tone="info" density="compact">
-        {{ 'admin.llm.functions.readOnlyNote' | t }}
+        {{
+          (drawerExtra()
+            ? 'admin.llm.functions.readOnlyNoteWithKey'
+            : 'admin.llm.functions.readOnlyNote'
+          ) | t
+        }}
       </generic-callout>
+      @if (drawerExtra(); as extra) {
+        <ng-container [ngTemplateOutlet]="extra" />
+      }
     }
 
     @if (showSelectors()) {
