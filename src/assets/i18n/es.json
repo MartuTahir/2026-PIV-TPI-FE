@@ -11466,7 +11466,8 @@
         "ai": {
           "title": "Inteligencia artificial",
           "on": "IA: habilitada",
-          "off": "IA: deshabilitada"
+          "off": "IA: deshabilitada",
+          "pending": "Pedido de IA pendiente"
         },
         "advanced": {
           "title": "Configuración avanzada",
@@ -11487,7 +11488,9 @@
         "message": "Tenés cambios sin guardar en la configuración. Si salís ahora, se pierden.",
         "confirm": "Salir sin guardar",
         "cancel": "Seguir editando"
-      }
+      },
+      "aiRequested": "Pedido de IA registrado. La IA se enciende sola cuando la calibración quede activa.",
+      "aiRequestOnSave": "Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa."
     },
     "settingsForm": {
       "identification": "Identificación",
