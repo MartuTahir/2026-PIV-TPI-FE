@@ -19600,7 +19600,9 @@
     "deleted": "Item deleted: {{ path }}. Pending save.",
     "loadingTitle": "Loading challenge…",
     "untitledChallenge": "Untitled challenge",
-    "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again"
+    "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again",
+    "statementPreviewTab": "Preview",
+    "statementPreviewEmpty": "Write the statement in Content to see the preview."
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",

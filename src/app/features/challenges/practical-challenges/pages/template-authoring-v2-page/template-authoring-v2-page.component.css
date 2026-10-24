@@ -357,3 +357,13 @@ app-authoring-worktree {
   font-size: var(--fs-small);
   max-width: 30rem;
 }
+
+.statement-preview {
+  overflow: auto;
+  padding: 1rem;
+}
+
+.statement-preview-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}

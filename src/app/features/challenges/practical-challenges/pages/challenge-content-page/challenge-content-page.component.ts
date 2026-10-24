@@ -71,6 +71,7 @@ import {
   WorkspaceFileDto,
   creatablePracticalTypes,
 } from '../../data-access/practical-challenges.models';
+import { supportsStatementPreview } from '../../data-access/statement-preview';
 import {
   describeWriteHttpError,
   describeWriteHttpResponseError,
@@ -102,12 +103,18 @@ import {
   nodeHandBackState,
   readChallengeAuthoringContext,
 } from '../../../utils/challenge-authoring-context.util';
+import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { injectHeldNavigation } from '../../../data-access/held-navigation';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 
 const isChallengeType = (value: string | undefined): value is ChallengeType =>
   Object.values(ChallengeType).includes(value as ChallengeType);
+
+/**
+ * Pause in typing, in milliseconds, before the statement preview is refreshed.
+ */
+const PREVIEW_DEBOUNCE_MS = 400;
 
 /**
  * Kind of template file the professor can add. It decides the repository
@@ -257,6 +264,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     SqlKeyEditorComponent,
     GenericPageLoading,
     GenericSpinner,
+    MarkdownViewerComponent,
     MonacoEditorComponent,
     TeachingDestinationPickerComponent,
     TPipe,
@@ -432,6 +440,16 @@ const writeEditorHeight = (key: string, height: number): void => {
             [value]="statement()"
             (valueChange)="onStatementChange($event)"
           />
+          @if (showStatementPreview()) {
+            <section class="preview" aria-label="Vista previa de la consigna">
+              <h3>Vista previa</h3>
+              @if (previewSource().trim()) {
+                <app-markdown-viewer [source]="previewSource()" />
+              } @else {
+                <p class="add__hint">Escribí el enunciado para ver la vista previa.</p>
+              }
+            </section>
+          }
         </section>
 
         @if (isInline() || isSql()) {
@@ -777,6 +795,19 @@ const writeEditorHeight = (key: string, height: number): void => {
         border: 1px solid var(--tpi-border, #ccc);
         border-radius: 4px;
         font: inherit;
+      }
+
+      .preview {
+        display: grid;
+        gap: 0.5rem;
+        padding-top: 0.75rem;
+        border-top: 1px dashed var(--tpi-border);
+      }
+
+      .preview h3 {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
       }
 
       .editor-pane {
@@ -1517,6 +1548,20 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly statement = signal('');
 
   /**
+   * Debounced copy of the statement draft that feeds the live preview, so a
+   * Mermaid diagram is not re-rendered on every keystroke.
+   */
+  readonly previewSource = signal('');
+
+  /**
+   * Whether the live statement preview is enabled for the type of the loaded
+   * challenge.
+   */
+  readonly showStatementPreview = computed(() =>
+    supportsStatementPreview(this.challengeDetail()?.type),
+  );
+
+  /**
    * Whether the edited statement differs from the loaded one.
    */
   readonly statementDirty = computed(
@@ -1644,6 +1689,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.statement.set('');
       this.editedInlineKey.set(undefined);
       this.editedSqlKey.set(undefined);
+      this.previewSource.set('');
       this.statementError.set(undefined);
       // Reads the challenge right away: one practical already has (prepared from the creation
       // screen) skips the hand-off form; a missing one answers 404 and the form asks for it.
@@ -1802,6 +1848,18 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       }
       this.seededStatementId = id;
       this.statement.set(detail.statement ?? '');
+      // The first preview must not wait for the debounce.
+      this.previewSource.set(detail.statement ?? '');
+    });
+
+    // Copies the statement draft into the preview after a short pause in typing.
+    effect(onCleanup => {
+      const draft = this.statement();
+      if (draft === untracked(this.previewSource)) {
+        return;
+      }
+      const timer = setTimeout(() => this.previewSource.set(draft), PREVIEW_DEBOUNCE_MS);
+      onCleanup(() => clearTimeout(timer));
     });
 
     // Seeds the working copy once, per challenge, from the loaded template. A

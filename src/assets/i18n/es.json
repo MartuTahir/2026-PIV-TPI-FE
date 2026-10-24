@@ -19600,7 +19600,9 @@
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar.",
     "loadingTitle": "Cargando desafío…",
     "untitledChallenge": "Desafío sin título",
-    "tabFocusHint": "Tab mueve el foco · Ctrl+M para volver a indentar"
+    "tabFocusHint": "Tab mueve el foco · Ctrl+M para volver a indentar",
+    "statementPreviewTab": "Vista previa",
+    "statementPreviewEmpty": "Escribí la consigna en Contenido para ver la vista previa."
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",
