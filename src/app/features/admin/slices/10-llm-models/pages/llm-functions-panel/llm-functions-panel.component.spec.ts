@@ -518,6 +518,9 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.courseState('TUTOR')).toEqual({
       source: 'COURSE',
       pending: false,
+      currentModel: 'claude-haiku-5-5',
+      currentProvider: 'Anthropic del curso',
+      currentRef: 'c-key|claude-haiku-5-5',
       currentLabel: 'Anthropic del curso · claude-haiku-5-5',
       assignedLabel: '',
     });

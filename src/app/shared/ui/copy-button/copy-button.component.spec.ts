@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../core/services/toast.service';
 import { CopyButtonComponent } from './copy-button.component';
 
@@ -9,6 +10,7 @@ describe('CopyButtonComponent', () => {
     writeText: (text: string) => Promise<void>,
   ): { fixture: ComponentFixture<CopyButtonComponent>; toast: ToastService } => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
     const fixture = TestBed.createComponent(CopyButtonComponent);
     fixture.componentRef.setInput('text', 'ABC-123');
     fixture.detectChanges();
@@ -29,7 +31,9 @@ describe('CopyButtonComponent', () => {
   it('shows an error toast when the clipboard refuses', async () => {
     const { fixture, toast } = setup(vi.fn().mockRejectedValue(new Error('denied')));
     await fixture.componentInstance.copy();
-    expect(toast.error).toHaveBeenCalledWith('No se pudo copiar');
+    expect(toast.error).toHaveBeenCalledWith(
+      'No pudimos copiar al portapapeles. Revisá los permisos de tu navegador o copiá el texto manualmente.',
+    );
     expect(toast.success).not.toHaveBeenCalled();
   });
 

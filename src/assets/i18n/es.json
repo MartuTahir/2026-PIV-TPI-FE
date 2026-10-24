@@ -58,6 +58,11 @@
   },
   "errors": {
     "unexpected": "Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.",
+    "notFound": {
+      "title": "No encontramos la página que buscás",
+      "description": "Verificá el enlace o volvé al inicio.",
+      "action": "Volver al inicio"
+    },
     "byCode": {
       "NOTIFICATIONS_MAIL_NOT_FOUND": "No encontramos un envío de mail registrado para ese evento. Revisá que el evento sea correcto.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "Esa notificación ya no está disponible. Es posible que la hayas eliminado desde otro dispositivo; actualizá la lista.",
@@ -2824,7 +2829,6 @@
   },
   "badges": {
     "catalog": {
-      "loadErrorTitle": "No se pudo cargar el catálogo",
       "loadErrorDescription": "Ocurrió un error al cargar las insignias del curso.",
       "retry": "Reintentar",
       "emptyTitle": "Todavía no hay insignias creadas",
@@ -2981,6 +2985,13 @@
     }
   },
   "auth": {
+    "session": {
+      "alreadySignedIn": "Ya iniciaste sesión en la plataforma.",
+      "expired": "Tu sesión ya no es válida. Iniciá sesión nuevamente para continuar.",
+      "restoreFailed": "No pudimos restaurar tu sesión. Comprobá tu conexión a internet y recargá la página.",
+      "renewFailed": "No pudimos renovar tu sesión. Comprobá tu conexión a internet.",
+      "logoutNotConfirmed": "No pudimos revocar la sesión en el servidor, pero cerramos tu sesión en este dispositivo."
+    },
     "passwordStrength": {
       "label": "Fuerza de la contraseña",
       "veryWeak": "Muy débil",
@@ -3276,11 +3287,9 @@
       "title": "Entrar con Google",
       "link": "Vincular Google",
       "linked": "Vinculada",
-      "linkedHint": "Podés entrar con Continuar con Google. Ese correo también es tu correo secundario.",
       "unlink": "Desvincular",
       "unlinkTitle": "Desvincular Google",
       "unlinkText": "Dejás de poder entrar con Google. El correo secundario sigue como está.",
-      "codeSent": "Te mandamos un código al correo institucional. Ingresalo para terminar de vincular.",
       "codeLabel": "Código",
       "confirm": "Confirmar",
       "cancel": "Cancelar",
@@ -3307,10 +3316,9 @@
       "add": "Agregar correo",
       "replace": "Reemplazar",
       "remove": "Quitar",
-      "resend": "Reenviar verificación",
+      "resend": "Reenviar",
       "pending": "Pendiente",
       "verified": "Verificado",
-      "verifiedHint": "En el inicio de sesión se puede pedir ahí el código y el restablecimiento si no entra al institucional.",
       "modalTitle": "Correo secundario",
       "emailLabel": "Correo personal",
       "codeLabel": "Código",
@@ -3323,10 +3331,8 @@
       "savedFromGoogle": "Guardamos el correo. Quedó verificado con tu cuenta de Google.",
       "sentNoticeTitle": "Revisá tu correo",
       "sentNoticeText": "Enviamos un enlace de verificación a {{ email }}.",
-      "sentNoticeClose": "Entendido",
       "resent": "Reenviamos la verificación.",
       "removed": "Quitamos el correo secundario.",
-      "fromGoogle": "Este correo viene de tu cuenta de Google.",
       "unlinkNoticeTitle": "Esto desvincula Google",
       "unlinkNoticeText": "Si guardás este correo, tu cuenta de Google se desvincula y ya no vas a poder entrar con ella. Podés volver a vincularla después.",
       "unlinkNoticeAccept": "Desvincular y seguir",
@@ -3339,7 +3345,7 @@
         "mismatch": "El correo no coincide con el que pediste",
         "invalidCode": "El código no es válido",
         "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
-        "unknown": "No pudimos completar la acción"
+        "unknown": "No pudimos procesar el pedido para tu correo secundario. Revisá tu conexión o probá más tarde."
       }
     },
     "identity": {
@@ -3460,7 +3466,7 @@
       "unavailable": "{{ provider }} no está disponible ahora.",
       "alreadyLinked": "Ya tenés una cuenta de {{ provider }} vinculada a esta cuenta.",
       "accountTaken": "Este {{ provider }} ya está usado por otra cuenta.",
-      "genericError": "No pudimos completar la acción. Probá de nuevo.",
+      "genericError": "No pudimos completar la acción con {{ provider }}. Probá de nuevo más tarde.",
       "unlinkTitle": "Desvincular proveedor",
       "unlinkText": "¿Estás seguro de que querés desvincular {{ provider }}?",
       "unlink": "Desvincular"
@@ -3524,7 +3530,7 @@
       "loading": "Cargando sesiones activas",
       "closeOthers": "Cerrar todas las demás",
       "loadErrorTitle": "No pudimos cargar tus sesiones",
-      "loadErrorDescription": "Probá nuevamente para ver los dispositivos con acceso a tu cuenta.",
+      "loadErrorDescription": "Puede ser un problema de conexión o del servicio. Revisá tu red y probá de nuevo para ver los dispositivos con acceso a tu cuenta.",
       "retry": "Reintentar",
       "emptyTitle": "No hay sesiones activas",
       "emptyDescription": "Tu cuenta no tiene sesiones disponibles para mostrar.",
@@ -3593,7 +3599,7 @@
       "revokeConfirmTitle": "¿Retirar tu aceptación?",
       "revokeConfirmText": "Vamos a cerrar tu sesión de inmediato. La próxima vez que inicies sesión vas a tener que volver a aceptar los términos vigentes.",
       "revokeCancel": "Cancelar",
-      "revokeFailed": "No pudimos retirar tu aceptación. Probá de nuevo en unos segundos."
+      "revokeFailed": "No pudimos confirmar si se registró el retiro de tu aceptación. Actualizá la página o volvé a iniciar sesión para ver el estado antes de intentarlo de nuevo."
     },
     "signOut": {
       "title": "Cerrar sesión",
@@ -3637,7 +3643,7 @@
         "unavailable": "No pudimos guardar el banner ahora. Probá de nuevo en un rato.",
         "failed": "No pudimos subir el banner. Probá de nuevo.",
         "exportFailed": "No pudimos procesar el recorte de la imagen en tu navegador. Probá con otra imagen o ajustá el zoom.",
-        "removeFailed": "No pudimos quitar el banner. Probá de nuevo."
+        "removeFailed": "No pudimos quitar el banner en este momento. Probá de nuevo en unos minutos."
       },
       "removeConfirmTitle": "¿Quitar tu banner?",
       "removeConfirmText": "Se va a borrar la imagen de portada de tu perfil. Podés subir otra cuando quieras."
@@ -3653,8 +3659,8 @@
         "size": "La imagen pesa más de 5 MB. Elegí una más liviana.",
         "invalid": "El archivo no es una imagen válida. Probá con otra.",
         "unavailable": "No pudimos guardar la foto ahora. Probá de nuevo en un rato.",
-        "failed": "No pudimos subir la foto. Probá de nuevo.",
-        "removeFailed": "No pudimos quitar la foto. Probá de nuevo."
+        "failed": "No pudimos subir la foto. Probá de nuevo; si sigue fallando, revisá tu conexión.",
+        "removeFailed": "No pudimos quitar la foto. Probá de nuevo; si sigue fallando, revisá tu conexión."
       },
       "add": "Agregar foto",
       "hint": "JPG, PNG o WebP · hasta 5 MB",
@@ -3694,7 +3700,7 @@
       "loading": "Cargando historial…",
       "retry": "Reintentar",
       "errorTitle": "No pudimos traer el historial",
-      "errorDescription": "Probá de nuevo en unos segundos.",
+      "errorDescription": "Puede ser un problema de conexión. Revisá tu red y probá de nuevo.",
       "empty": "Todavía no hay accesos registrados.",
       "unknownPlace": "Ubicación desconocida",
       "unknownDate": "Fecha desconocida",
@@ -3792,7 +3798,7 @@
         "github": "Ingresá un perfil de GitHub (github.com/usuario).",
         "instagram": "Ingresá un perfil de Instagram (instagram.com/usuario).",
         "invalid": "Revisá los datos: algún campo no es válido.",
-        "failed": "No pudimos guardar los cambios. Probá de nuevo."
+        "failed": "Puede ser un problema de conexión o del servicio. Revisá los campos y probá de nuevo en unos minutos."
       }
     },
     "trustedDevices": {
@@ -3837,8 +3843,8 @@
       "revokedAll": "Dispositivos revocados",
       "errors": {
         "notFound": "Ese dispositivo ya no estaba en la lista. Actualizamos los datos.",
-        "renameFailed": "No pudimos guardar el nombre. Probá de nuevo.",
-        "unknown": "No pudimos revocar el dispositivo. Probá de nuevo."
+        "renameFailed": "No pudimos guardar el nombre del dispositivo. Revisá tu conexión y probá de nuevo.",
+        "unknown": "No pudimos revocar el dispositivo. Puede que siga teniendo acceso a tu cuenta; probá de nuevo."
       }
     },
     "totp": {
@@ -3846,13 +3852,11 @@
       "loading": "Cargando…",
       "on": "Activada",
       "off": "Desactivada",
-      "onHint": "Al iniciar sesión te pedimos el código de 6 dígitos de tu app, en lugar de enviarlo por correo.",
       "codesLeft": "Códigos de recuperación disponibles: {{ count }}.",
-      "lowTitle": "Te quedan pocos códigos de recuperación",
-      "lowText": "Generá códigos nuevos antes de quedarte sin ninguno.",
       "enable": "Activar",
       "disable": "Desactivar",
-      "regenerate": "Generar códigos nuevos",
+      "regenerate": "Códigos nuevos",
+      "lowBadge": "Pocos códigos",
       "drawerTitle": "Aplicación de autenticación",
       "close": "Cerrar",
       "cancel": "Cancelar",
@@ -3872,7 +3876,7 @@
       "keyAdded": "Ya la agregué",
       "backToKey": "Volver a ver la clave",
       "loadErrorTitle": "No pudimos cargar esta sección",
-      "loadErrorText": "No pudimos leer el estado de la aplicación de autenticación. Probá de nuevo en unos segundos.",
+      "loadErrorText": "No pudimos leer el estado. Probá de nuevo en unos segundos.",
       "retry": "Reintentar",
       "useRecovery": "No tengo mi celular: usar un código de recuperación",
       "useApp": "Usar el código de mi app",
@@ -3909,19 +3913,20 @@
       "google": {
         "title": "Cuenta de Google",
         "step1": "Vinculá tu cuenta de Google para entrar sin contraseña.",
-        "step2": "Para vincularla confirmás un código que enviamos a tu mail institucional."
+        "step2": "Al vincularla te mandamos un código al correo institucional: ingresalo en la tarjeta y confirmá para terminar.",
+        "step3": "Una vez vinculada podés entrar con Continuar con Google. Ese correo también pasa a ser tu correo secundario."
       },
       "secondaryEmail": {
         "title": "Correo secundario",
         "step1": "Agregá un correo personal de respaldo.",
-        "step2": "Es un correo alternativo donde también podés recibir avisos de la plataforma.",
-        "step3": "Tenés que verificarlo con un código antes de que cuente."
+        "step2": "Es un correo alternativo donde también podés recibir avisos de la plataforma. Si vinculás Google, su correo pasa a ser tu correo secundario.",
+        "step3": "Te mandamos un enlace o un código para verificarlo; hasta que lo uses queda Pendiente. Ya verificado, en el inicio de sesión podés pedir ahí el código y el restablecimiento si no entrás al institucional."
       },
       "totp": {
         "title": "Verificación en dos pasos",
         "step1": "Usá una app como Google Authenticator para recibir el código de acceso sin depender del correo.",
-        "step2": "Pide un código de tu app de autenticación además de la contraseña al iniciar sesión.",
-        "step3": "Guardá los códigos de recuperación: sirven si perdés el acceso a la app."
+        "step2": "Pide un código de tu app además de la contraseña al iniciar sesión, en lugar de enviarlo por correo.",
+        "step3": "Guardá los códigos de recuperación: sirven si perdés el acceso a la app. Si te quedan pocos, generá códigos nuevos antes de quedarte sin ninguno."
       },
       "sessions": {
         "title": "Sesiones activas",
@@ -3949,6 +3954,9 @@
     "aiKeys": {
       "title": "Mis keys de IA",
       "intro": "Tus keys de API personales. Solo vos las ves. Se usan únicamente en los cursos donde las actives, para lo que generás vos y para el tutor de tus alumnos."
+    },
+    "publicProfile": {
+      "hint": "Este es el perfil público: solo muestra nombre, apellido, usuario de GitHub y foto."
     }
   },
   "levelHud": {
@@ -6085,7 +6093,22 @@
         "trueFalse": "Indicá si la afirmación es verdadera o falsa.",
         "singleWord": "La respuesta tiene que ser una sola palabra, sin espacios.",
         "answerLength": "La respuesta admite hasta {{ max }} caracteres.",
-        "essay": "La respuesta guía tiene que tener entre {{ min }} y {{ max }} caracteres."
+        "essay": "La respuesta guía tiene que tener entre {{ min }} y {{ max }} caracteres.",
+        "pairCount": "Tiene que haber entre {{ min }} y {{ max }} pares.",
+        "pairBlank": "Completá los dos lados de cada par.",
+        "pairDistinct": "Los elementos de cada lado tienen que ser distintos entre sí.",
+        "itemCount": "Tiene que haber entre {{ min }} y {{ max }} elementos para ordenar.",
+        "itemBlank": "Completá todos los elementos.",
+        "itemDistinct": "Los elementos tienen que ser distintos entre sí.",
+        "itemLength": "Cada elemento admite hasta {{ max }} caracteres.",
+        "text": "El texto tiene que tener entre {{ min }} y {{ max }} caracteres.",
+        "gapCount": "El texto tiene que tener entre {{ min }} y {{ max }} huecos marcados con ___.",
+        "markers": "El texto tiene {{ markers }} huecos marcados con ___ y hay {{ count }} definidos.",
+        "gap": "Hueco {{ number }}: {{ message }}",
+        "gapOptions": "Tiene que tener entre {{ min }} y {{ max }} opciones completas.",
+        "expectedValue": "El valor esperado tiene que ser un número.",
+        "tolerance": "El margen tiene que ser un número mayor o igual a 0.",
+        "points": "Los puntos tienen que ser un número mayor que 0, con hasta 2 decimales."
       },
       "conflicts": {
         "requestNotReady": "El pedido todavía no está listo para revisar.",
@@ -6309,7 +6332,7 @@
         "quantity": "Cantidad de preguntas",
         "quantityLabel": "Preguntas a generar",
         "typeSplit": "Reparto entre los tipos que genera la IA (%)",
-        "typeSplitHint": "La IA genera estos {{ count }} tipos de pregunta. Los demás tipos del banco (por ejemplo, ordenar o unir) no se generan: los creás a mano desde el banco de preguntas.",
+        "typeSplitHint": "La IA genera estos {{ count }} tipos de pregunta. Los demás tipos del banco (las calculadas, las de arrastrar y el emparejamiento aleatorio) no se generan: los creás a mano desde el banco de preguntas.",
         "difficultySplit": "Reparto por dificultad (%)",
         "optional": "Indicaciones opcionales",
         "focus": "Tema de foco",
@@ -6331,7 +6354,12 @@
         "MULTIPLE_CHOICE": "Opción múltiple",
         "TRUE_FALSE": "Verdadero o falso",
         "SHORT_ANSWER": "Respuesta corta",
-        "OPEN_ANSWER": "Respuesta abierta"
+        "OPEN_ANSWER": "Respuesta abierta",
+        "MATCHING": "Emparejamiento",
+        "ORDERING": "Ordenamiento",
+        "MISSING_WORD": "Palabra faltante",
+        "NUMERIC": "Numérica",
+        "CLOZE": "Respuestas anidadas (Cloze)"
       },
       "difficulty": {
         "EASY": "Fácil",
@@ -6383,7 +6411,48 @@
       "optionFallback": "Opción {{ number }}",
       "highlight": "Revisá esta pregunta",
       "sourceTitle": "Fragmento del material",
-      "sourceSummary": "{{ name }}, página {{ page }}"
+      "sourceSummary": "{{ name }}, página {{ page }}",
+      "pairsLabel": "Pares correctos:",
+      "pair": "{{ left }} → {{ right }}",
+      "pairLeft": "Elemento {{ number }}",
+      "pairRight": "Par del elemento {{ number }}",
+      "addPair": "Agregar par",
+      "removePair": "Quitar",
+      "removePairLabel": "Quitar el par {{ number }}",
+      "orderLabel": "Orden correcto:",
+      "position": "Posición {{ number }}",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "moveUpLabel": "Subir el elemento de la posición {{ number }}",
+      "moveDownLabel": "Bajar el elemento de la posición {{ number }}",
+      "removeItem": "Quitar",
+      "removeItemLabel": "Quitar el elemento de la posición {{ number }}",
+      "addItem": "Agregar elemento",
+      "moved": "Elemento movido a la posición {{ number }}.",
+      "text": "Texto con huecos",
+      "textHint": "Marcá cada hueco con ___ (tres guiones bajos).",
+      "textLabel": "Texto:",
+      "gap": "Hueco {{ number }}",
+      "gapOption": "Opción {{ option }} del hueco {{ number }}",
+      "gapCorrect": "Opción correcta del hueco {{ number }}",
+      "addOption": "Agregar opción",
+      "removeOption": "Quitar la última opción",
+      "removeOptionLabel": "Quitar la última opción del hueco {{ number }}",
+      "expectedValue": "Valor esperado",
+      "tolerance": "Margen (±)",
+      "expectedValueLabel": "Valor esperado:",
+      "toleranceLabel": "Margen: ± {{ value }}",
+      "exact": "Valor exacto, sin margen",
+      "blankType": "Tipo del hueco {{ number }}",
+      "points": "Puntos del hueco {{ number }}",
+      "blankSummary": "{{ type }} · Puntos: {{ points }}",
+      "total": "Total de puntos: {{ total }}",
+      "blankOption": "Opción {{ option }} del hueco {{ number }}",
+      "blankCorrect": "Opción correcta del hueco {{ number }}",
+      "blankWord": "Respuesta esperada del hueco {{ number }} (una palabra)",
+      "blankValue": "Valor esperado del hueco {{ number }}",
+      "blankTolerance": "Margen (±) del hueco {{ number }}",
+      "pairTitle": "Par {{ number }}"
     }
   },
   "teachingDestination": {
@@ -6558,6 +6627,84 @@
       }
     },
     "alerts": {
+      "title": "Alertas y umbrales de monitoreo",
+      "loading": "Cargando datos de alertas…",
+      "help": {
+        "alertsAndThresholds": {
+          "title": "Alertas y umbrales de monitoreo",
+          "step1": "Un umbral fija el rango aceptable de un indicador. Si vale para toda la plataforma, se mide en cada curso por separado.",
+          "step2": "Por defecto, los umbrales habilitados se miden cada 15 minutos. Si un valor queda fuera del rango, se dispara una alerta para ese curso.",
+          "step3": "La alerta queda Activa mientras el valor siga fuera del rango y pasa sola a Inactiva cuando vuelve. «Notificar Alumnos» aparece una vez por alerta, en las activas de un curso."
+        }
+      },
+      "thresholdTable": {
+        "emptyTitle": "No hay umbrales configurados",
+        "emptyDescription": "Creá un nuevo umbral para comenzar a monitorear los indicadores del sistema.",
+        "actions": "Acciones",
+        "scopeGlobal": "Global (plataforma)",
+        "statusActive": "Activo",
+        "statusDisabled": "Deshabilitado"
+      },
+      "thresholdModal": {
+        "createTitle": "Nuevo umbral de alerta",
+        "editTitle": "Editar umbral de alerta",
+        "createSubtitle": "Definí un rango aceptable para activar alertas automáticas.",
+        "editSubtitle": "Modificá los límites del umbral existente.",
+        "createCloseLabel": "Cerrar nuevo umbral",
+        "editCloseLabel": "Cerrar edición del umbral",
+        "indicatorLabel": "Indicador a monitorear",
+        "courseLabel": "Curso",
+        "courseHint": "Elegí «Toda la plataforma» para que el umbral valga para todos los cursos.",
+        "minLimit": "Límite mínimo ({{ unit }})",
+        "maxLimit": "Límite máximo ({{ unit }})",
+        "noMin": "Sin mínimo",
+        "noMax": "Sin máximo",
+        "percentHint": "Porcentaje entre 0 y 100",
+        "daysMinHint": "Mínimo de días",
+        "daysMaxHint": "Máximo de días",
+        "enabledLabel": "Umbral habilitado",
+        "create": "Crear umbral",
+        "save": "Guardar",
+        "creating": "Creando…",
+        "saving": "Guardando…",
+        "errors": {
+          "duplicateCourse": "Ya existe un umbral para el indicador \"{{ indicator }}\" en el curso \"{{ course }}\".",
+          "duplicatePickedCourse": "Ya existe un umbral para el indicador \"{{ indicator }}\" en el curso elegido.",
+          "duplicateGlobal": "Ya existe un umbral global para el indicador \"{{ indicator }}\".",
+          "invalidNumber": "Ingresá un número válido.",
+          "minNegative": "El valor mínimo no puede ser negativo.",
+          "minPercent": "El porcentaje mínimo no puede superar el 100%.",
+          "minAboveMax": "El valor mínimo no puede ser mayor que el valor máximo.",
+          "maxNegative": "El valor máximo no puede ser negativo.",
+          "maxPercent": "El porcentaje máximo no puede superar el 100%.",
+          "noLimit": "Debés especificar al menos un límite (mínimo o máximo)."
+        }
+      },
+      "notifyModal": {
+        "title": "Notificar alumnos en riesgo",
+        "closeLabel": "Cerrar modal de notificación",
+        "indicator": "Indicador:",
+        "scope": "Alcance:",
+        "metricValue": "Valor registrado:",
+        "affectedStudents": "Alumnos afectados:",
+        "loadingLabel": "Identificando alumnos afectados…",
+        "loadingDescription": "Identificando alumnos en riesgo en el curso…",
+        "studentsListAria": "Lista de alumnos afectados",
+        "noIndividualStudents": "No se identificaron alumnos individuales con transgresión de umbral. Se notificará a los alumnos activos de la cohorte.",
+        "reasonLabel": "Motivo o mensaje pedagógico (opcional)",
+        "reasonPlaceholder": "Ej.: Te contactamos para recordarte los canales de tutoría y el plazo de entrega...",
+        "sending": "Enviando…",
+        "send": "Enviar notificación",
+        "courseSubtitle": "Curso: {{ course }}",
+        "globalSubtitle": "Alcance: Global",
+        "studentFallback": "Estudiante",
+        "risk": {
+          "active": "Activo",
+          "high": "Alto riesgo",
+          "medium": "Riesgo medio",
+          "failures": "{{ count }} fallos"
+        }
+      },
       "createThreshold": "Nuevo umbral",
       "thresholdsCaption": "Umbrales de alerta configurados",
       "manual": {
@@ -6664,13 +6811,9 @@
           "notification": "Notificación"
         }
       },
-      "help": {
-        "alertsAndThresholds": {
-          "title": "Alertas y umbrales de monitoreo",
-          "step1": "Un umbral fija el rango aceptable de un indicador. Si vale para toda la plataforma, se mide en cada curso por separado.",
-          "step2": "Por defecto, los umbrales habilitados se miden cada 15 minutos. Si un valor queda fuera del rango, se dispara una alerta para ese curso.",
-          "step3": "La alerta queda Activa mientras el valor siga fuera del rango y pasa sola a Inactiva cuando vuelve. «Notificar Alumnos» aparece una vez por alerta, en las activas de un curso."
-        }
+      "scopeGlobal": "Global",
+      "units": {
+        "days": "días"
       }
     },
     "reportBuilder": {
@@ -8259,6 +8402,7 @@
         "back": "Atrás",
         "cancel": "Cancelar",
         "close": "Cerrar",
+        "exit": "Salir",
         "failedTitle": "No se pudo completar la operación",
         "pagination": {
           "nav": "Paginación",
@@ -8500,8 +8644,11 @@
         "pendingCalibration": "Pendiente de calibración del curso",
         "pendingCalibrationBody": "Mientras tanto se sigue usando el evaluador anterior.",
         "overrides": "Cursos que la personalizan: {{ count }}",
+        "configure": "Configurar",
+        "noModelAssigned": "Sin modelo asignado",
+        "noBackupAssigned": "Sin respaldo",
         "principal": "Principal",
-        "backup": "Respaldo {{ n }}",
+        "backup": "Respaldo {{ n }} (opcional)",
         "model": "Modelo",
         "changeTo": "Cambiar a",
         "pickModel": "Elegí un modelo…",
@@ -8511,6 +8658,9 @@
         "test": "Probar",
         "testSlot": "Probar {{ slot }}",
         "removeBackup": "Quitar respaldo {{ n }}",
+        "remove": "Quitar",
+        "pipelineTitle": "Cadena de ejecución",
+        "failoverStep": "si falla o agota cuota",
         "addBackup": "Agregar respaldo",
         "maxBackups": "(máximo 2)",
         "fallbackHint": "Si el principal falla o no responde a tiempo, se usa el siguiente.",
@@ -8523,7 +8673,7 @@
         "none": "ninguno",
         "candidate": "Candidato:",
         "candidateRole": "candidato",
-        "candidateBody": "Sigue evaluando el modelo en uso hasta que el candidato pase la calibración.",
+        "candidateBody": "Este modelo reemplazará al evaluador actual una vez que supere la calibración. Mientras tanto, el evaluador activo sigue corrigiendo los desafíos.",
         "goToCalibration": "Ir a Calibración",
         "dropCandidate": "Descartar candidato",
         "usesGlobal": "Usa la configuración global ·",
@@ -8550,7 +8700,11 @@
           "reset": "{{ name }} vuelve a la configuración global"
         },
         "assignedByMe": "Asignado por vos el {{ date }}",
-        "assignedByOther": "Asignado por otro docente el {{ date }}"
+        "assignedByOther": "Asignado por otro docente el {{ date }}",
+        "primaryModel": "Modelo principal",
+        "noBackups": "Sin respaldos",
+        "backupCountOne": "1 respaldo",
+        "backupCountMany": "{{ count }} respaldos"
       }
     },
     "calibration": {
@@ -10844,7 +10998,7 @@
       "subtitle": "Definí la información común para los futuros cursos.",
       "errorTitle": "No se pudo crear el curso",
       "shortName": "Nombre corto / Sigla (opcional)",
-      "shortNamePlaceholder": "Ej: TPI-2026, PROG4",
+      "shortNamePlaceholder": "Ej.: PIV",
       "name": "Nombre completo *",
       "namePlaceholder": "Ej.: Programación IV",
       "shortDescription": "Descripción corta (opcional)",
@@ -10906,7 +11060,7 @@
       "originEmpty": "No se encontraron cursos.",
       "originItemPeriod": "{{ name }} ({{ start }} a {{ end }})",
       "newName": "Nombre del nuevo curso *",
-      "newNamePlaceholder": "Ej. PROGRAMACION-IV-{{ year }}",
+      "newNamePlaceholder": "Ej. PROGRAMACION",
       "gitOrg": "Organización de GitHub (opcional)",
       "gitOrgPlaceholder": "Ej. organizacion-{{ year }}",
       "cloneQuestion": "¿Qué querés copiar del curso origen?",
@@ -10934,17 +11088,17 @@
       "subjectPlaceholder": "Escribí para buscar o seleccioná una materia...",
       "subjectToggle": "Desplegar opciones de materia",
       "subjectEmpty": "No se encontraron materias coincidentes.",
-      "createSubject": "+ Nueva materia",
+      "createSubject": "Agregar materia",
       "courseName": "Nombre del curso (opcional)",
-      "courseNamePlaceholder": "Ej. PROGRAMACION-IV-{{ year }}",
+      "courseNamePlaceholder": "Ej. PROGRAMACION",
       "description": "Descripción corta (opcional)",
       "descriptionPlaceholder": "Por ejemplo: detalles de cursada, requisitos o modalidad.",
       "color": "Color",
       "aiLabel": "Uso de IA",
       "aiSwitch": "Usar IA en este curso",
       "aiBlocked": "La IA no puede activarse porque la materia no cuenta con calibración aprobada.",
-      "visibleToStudents": "Visible para los alumnos",
-      "visibleToStudentsHint": "Si está apagado, solo lo ven profesores.",
+      "visibility": "Visibilidad",
+      "visibilityStudents": "Alumnos",
       "tags": "Etiquetas / Tags (separados por coma, opcional)",
       "tagsPlaceholder": "Ej. turno-noche, react, utn",
       "staffLabel": "Cuerpo Docente Asignado",
@@ -11419,7 +11573,7 @@
       "identification": "Identificación",
       "displayName": "Nombre del curso",
       "displayNameHint": "Si lo dejás vacío se muestra el nombre de la materia{{ suffix }}.",
-      "displayNamePlaceholder": "Ej. PROGRAMACION-IV-2026",
+      "displayNamePlaceholder": "Ej. PROGRAMACION",
       "displayNameCount": "{{ used }} de {{ max }} caracteres",
       "visibility": "Quién puede ver el curso",
       "shortDescription": "Descripción corta",
@@ -11623,7 +11777,7 @@
       "sectionActions": "Acciones de la sección {{ title }}",
       "menu": {
         "view": "Ver",
-        "settings": "⚙ Configuración",
+        "settings": "Configuración",
         "unitRules": "Reglas de la unidad",
         "hide": "Ocultar",
         "show": "Mostrar",
@@ -11818,6 +11972,9 @@
       "saveErrorTitle": "No se pudo guardar la sección",
       "identification": "Identificación",
       "identificationHint": "Información principal que se muestra en el contenido del curso.",
+      "summary": "Resumen",
+      "summaryHelp": "Texto breve que se muestra en el encabezado de la sección.",
+      "content": "Contenido",
       "descriptionHelp": "Podés aplicar formato, crear listas y tablas, e insertar enlaces y bloques de código.",
       "presentation": "Presentación",
       "presentationHint": "Aspecto y comportamiento del bloque dentro del curso.",
@@ -18243,6 +18400,9 @@
       "previous": "Página anterior",
       "next": "Página siguiente",
       "page": "Página"
+    },
+    "clipboard": {
+      "copyFailed": "No pudimos copiar al portapapeles. Revisá los permisos de tu navegador o copiá el texto manualmente."
     }
   },
   "groupProgress": {
@@ -19365,6 +19525,8 @@
         "GITHUB_ACTIONS": "GitHub Actions"
       },
       "locked": "Ya hay entregas de alumnos: el destino no se puede cambiar.",
+      "lockedLabel": "Destino bloqueado",
+      "errorTitle": "No se pudo asignar el destino",
       "saveFailed": "No se pudo guardar el destino. Probá de nuevo.",
       "unavailable": "El destino elegido ya no está disponible. Elegí otro y probá de nuevo."
     }
@@ -19488,8 +19650,8 @@
     "panel": "Mini perfil de {{ name }}",
     "viewProfile": "Ver perfil",
     "loading": "Cargando el perfil",
-    "missing": "Esta persona ya no está disponible.",
-    "error": "No pudimos cargar el perfil.",
+    "missing": "No encontramos este perfil. Puede que la cuenta ya no esté disponible.",
+    "error": "No pudimos cargar el perfil. Puede ser un problema de conexión; probá de nuevo.",
     "retry": "Reintentar",
     "localTime": "ahora son las {{ time }}",
     "socials": "Redes de {{ name }}",
