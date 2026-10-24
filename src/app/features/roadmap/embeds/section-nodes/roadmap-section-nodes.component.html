@@ -191,6 +191,8 @@
       [initialRuleIds]="e.nodeId ? savedPrerequisitesOf(e.nodeId) : []"
       [initialRuleMode]="e.nodeId ? savedModeOf(e.nodeId) : 'AND'"
       [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
+      [ruleLink]="e.nodeId ? requirementLink(e.nodeId) : undefined"
+      [challengeDefaults]="challengeDefaults()"
       [canAddResource]="canLeaveToCreate()"
       [pendingLink]="e.pendingLink ?? null"
       (cancelled)="cancelEditing()"

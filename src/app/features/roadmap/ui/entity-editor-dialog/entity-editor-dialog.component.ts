@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
@@ -34,6 +35,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import {
@@ -59,8 +61,8 @@ import {
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
 import { ATTACHMENT_TYPE_LABEL, ICON_KEY_LABEL, NODE_TYPE_LABEL } from '../labels';
+import { LIVES_POLICY_HELP } from '../lives-policy-help';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   countIsInvalid,
   countOf,
@@ -207,13 +209,18 @@ interface MaterialSourceOption {
     GenericSwitch,
     GenericTabs,
     GenericTextarea,
+    HelpHintComponent,
     Icon3dComponent,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './entity-editor-dialog.component.html',
   styleUrl: './entity-editor-dialog.component.css',
 })
 export class EntityEditorDialogComponent {
+  /** Help of the lives policy, shared with the creation wizard (K-06). */
+  protected readonly livesHelp = LIVES_POLICY_HELP;
+
   readonly kind = input<EditorKind>('section');
   readonly heading = input('');
   readonly initialTitle = input('');
@@ -269,6 +276,11 @@ export class EntityEditorDialogComponent {
 
   /** What the rule of the node can require: the nodes above it in its unit (HU-06). */
   readonly ruleCandidates = input<readonly RuleCandidate[]>([]);
+  /**
+   * Where «Agregar regla» goes: the requirements picker of this node. Absent hides the action, for
+   * a host that cannot build the link (a new node has no rule yet).
+   */
+  readonly ruleLink = input<string | undefined>(undefined);
   /** Saved prerequisites of the node, the starting point of the rule section. */
   readonly initialRuleIds = input<readonly string[]>([]);
   /** Saved mode of the rule, the starting point of the rule section. */
@@ -1097,9 +1109,12 @@ export class EntityEditorDialogComponent {
     }
   }
 
-  /** Whether the rule section applies: an existing node with something it can require. */
+  /** Whether the rule section applies: an existing node with candidates or the picker action. */
   readonly showRules = computed(
-    () => this.kind() === 'node' && !this.isNew() && this.ruleCandidates().length > 0,
+    () =>
+      this.kind() === 'node' &&
+      !this.isNew() &&
+      (this.ruleCandidates().length > 0 || !!this.ruleLink()),
   );
 
   /** All/any only means something with two or more prerequisites. */

@@ -719,6 +719,39 @@ describe('CohortGeneralPageComponent', () => {
     ]);
   });
 
+  it('sends the whole section tree when a section with subsections is dropped (M-08)', () => {
+    const section1 = sectionsService.section;
+    const section2: SectionResponse = {
+      ...sectionsService.section,
+      id: 'section-2',
+      title: 'Unidad 2',
+      orderIndex: 1,
+    };
+    const subsection: SectionResponse = {
+      ...sectionsService.section,
+      id: 'section-1-1',
+      title: 'Subunidad 1.1',
+      parentSectionId: section1.id,
+      orderIndex: 1,
+    };
+    sectionsService.sectionItems.set([section1, section2, subsection]);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component.onSectionDrop({
+      previousIndex: 0,
+      currentIndex: 1,
+    } as unknown as Parameters<typeof component.onSectionDrop>[0]);
+
+    // The backend rejects the order when one section of the cohort is missing: the subsection
+    // travels with its unit, right below it.
+    expect(sectionsService.reorderSections).toHaveBeenCalledWith('cohort-200', [
+      'section-2',
+      section1.id,
+      subsection.id,
+    ]);
+  });
+
   describe('roadmap synchronization on section mutations', () => {
     it('syncs sections quietly with roadmapStore after creating a section', () => {
       const roadmapStore = TestBed.inject(RoadmapStore);
@@ -868,8 +901,6 @@ describe('CohortGeneralPageComponent empty sections', () => {
     expect(compiled.querySelector('app-section-form-modal')).toBeTruthy();
 
     // The roadmap of the cohort is edited from here: its map, its badges and the sync of its units.
-    const component = emptyFixture.componentInstance;
-    expect(component.workspaceItems().map(item => item.label)).toEqual(['Insignias del curso']);
     expect(compiled.textContent).toContain('Más acciones');
     expect(compiled.querySelector('app-roadmap-course-status')).toBeTruthy();
   });

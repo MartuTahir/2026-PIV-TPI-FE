@@ -94,7 +94,8 @@ export function nodeRuleCandidates(
   const editableConnections = connectionsWithoutBoundary(sections, connections);
   const saved = new Set(prerequisitesOf(editableConnections, nodeId));
   const cyclic = nodesThatWouldCloseCycle(editableConnections, nodeId);
-  return withSubsections(sections).flatMap(section =>
+  // `unitsAndZones` also removes the zones a caller may have already flattened in (HU-58).
+  return unitsAndZones(sections).flatMap(section =>
     section.activities
       .filter(isEditableActivity)
       .filter(node => node.id !== nodeId)
@@ -167,23 +168,6 @@ export function previousInUnit(section: Section, nodeId: string): Activity | und
 /** Current prerequisites of a node: the origins of the edges that point to it. */
 export function prerequisitesOf(connections: readonly Connection[], nodeId: string): string[] {
   return connections.filter(c => c.nodeDestinationId === nodeId).map(c => c.nodeOriginId);
-}
-
-/**
- * Prerequisites a move breaks: none. Since a prerequisite may come before or after its dependent,
- * reordering a unit no longer invalidates an edge; the backend still rejects cycles when a rule is
- * saved, and moving a node does not change the dependency graph. Kept as an empty result so callers
- * do not unlink rules the teacher did not touch.
- * @returns always an empty map
- */
-export function prerequisitesBrokenByMove(
-  _activities: readonly Activity[],
-  _connections: readonly Connection[],
-  _movedId: string,
-  _targetId: string,
-  _before: boolean,
-): Map<string, string[]> {
-  return new Map();
 }
 
 /**

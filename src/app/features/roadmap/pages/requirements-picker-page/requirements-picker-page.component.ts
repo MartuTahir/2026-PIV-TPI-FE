@@ -21,6 +21,8 @@ import {
   GenericCallout,
   GenericInput,
   GenericPageLoading,
+  GenericSelect,
+  type GenericSelectOption,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -71,6 +73,9 @@ import {
 /** Id of the root group: it is the rule itself, not one of its groups. */
 const ROOT_GROUP = 0;
 
+/** Option of the canvas filters that means "no filter": every section, or every zone. */
+const ALL_OPTION = 'all';
+
 /**
  * Screen that picks the prerequisites of a node or a unit over a simplified canvas
  * (`teacher/course/:id/requirements?owner=node|section&id=…&returnUrl=…`).
@@ -99,6 +104,7 @@ const ROOT_GROUP = 0;
     GenericCallout,
     GenericInput,
     GenericPageLoading,
+    GenericSelect,
     GenericTitle,
     RequirementsCanvasComponent,
     RouterLink,
@@ -150,7 +156,7 @@ export class RequirementsPickerPageComponent {
       this.owner() === 'section'
         ? 'requirementsPicker.headingUnit'
         : 'requirementsPicker.headingNode',
-      { name: this.canvas()?.ownerName ?? '' },
+      { name: this.nameOrUnnamed(this.canvas()?.ownerName) },
     ),
   );
 
@@ -274,9 +280,21 @@ export class RequirementsPickerPageComponent {
   readonly pickedRows = computed(() =>
     this.leafIds().map(id => {
       const detail = this.details().get(id);
-      return { id, name: detail?.name ?? id, unitName: detail?.unitName ?? '' };
+      return { id, name: this.nameOf(id), unitName: detail?.unitName ?? '' };
     }),
   );
+
+  /** Name of a picked element; an unknown or unnamed one never shows its id (K-05). */
+  private nameOf(id: string): string {
+    return this.nameOrUnnamed(this.details().get(id)?.name);
+  }
+
+  /** A trimmed name, or the shared "unnamed element" text when there is none (K-05). */
+  private nameOrUnnamed(name: string | undefined): string {
+    const trimmed = name?.trim();
+    if (trimmed) return trimmed;
+    return this.i18n.t('common.unnamedElement');
+  }
 
   /** Position and type of each element, so the saved rule keeps course order and its wire types. */
   private readonly positions = computed(() => {
@@ -314,7 +332,7 @@ export class RequirementsPickerPageComponent {
     const showRoot = this.draft().operands.length > 0 || this.owner() === 'section';
     return requirementGroupViews(
       this.draft(),
-      id => this.details().get(id)?.name ?? id,
+      id => this.nameOf(id),
       id => this.i18n.t('requirementsPicker.groupLabel', { n: id }),
     ).filter(group => group.id !== ROOT_GROUP || showRoot);
   });
@@ -332,7 +350,7 @@ export class RequirementsPickerPageComponent {
 
   readonly summary = computed(() => {
     const draft = this.draft();
-    return requirementSummary(draft, id => this.details().get(id)?.name ?? id, {
+    return requirementSummary(draft, id => this.nameOf(id), {
       and: this.i18n.t('rulesWizard.group.and'),
       or: this.i18n.t('rulesWizard.group.or'),
       xp: minXp => this.i18n.t('requirementsPicker.xpValue', { xp: minXp }),
@@ -348,6 +366,93 @@ export class RequirementsPickerPageComponent {
       requirementItemsOf(canvas).some(item => isRequirementSelectable(item))
     );
   });
+
+  /** Section the canvas is narrowed to; the `ALL` sentinel shows every section of the course. */
+  readonly sectionFilter = linkedSignal({
+    source: this.ownerKey,
+    computation: () => ALL_OPTION,
+  });
+
+  /** Zone of the chosen section the canvas is narrowed to; `ALL` shows the whole section. */
+  readonly subsectionFilter = linkedSignal({
+    source: this.sectionFilter,
+    computation: () => ALL_OPTION,
+  });
+
+  /** First filter: the top-level units, in course order. */
+  readonly sectionOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const units = this.canvas()?.units ?? [];
+    return [
+      { value: ALL_OPTION, label: this.i18n.t('requirementsPicker.filterSectionAll') },
+      ...units
+        .filter(unit => (unit.pathIds?.length ?? 1) === 1)
+        .map(unit => ({ value: unit.id, label: unit.name })),
+    ];
+  });
+
+  /** Second filter: the zones of the chosen section, only when it has some. */
+  readonly subsectionOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const section = this.sectionFilter();
+    const units = this.canvas()?.units ?? [];
+    const zones =
+      section === ALL_OPTION
+        ? []
+        : units.filter(unit => {
+            const path = unit.pathIds ?? [unit.id];
+            return path.length > 1 && path[path.length - 2] === section;
+          });
+    if (zones.length === 0) return [];
+    return [
+      { value: ALL_OPTION, label: this.i18n.t('requirementsPicker.filterSubsectionAll') },
+      ...zones.map(unit => ({ value: unit.id, label: unit.name })),
+    ];
+  });
+
+  /** The zone filter only exists once there is a section with subsections to narrow down. */
+  readonly hasSubsectionFilter = computed(() => this.subsectionOptions().length > 1);
+
+  /**
+   * Units the canvas draws after the filters: a section and its zones, or one zone and its own
+   * zones. Filtering only hides candidates; whatever is already marked stays in the rule.
+   */
+  readonly visibleUnits = computed(() => {
+    const units = this.canvas()?.units ?? [];
+    const section = this.sectionFilter();
+    if (section === ALL_OPTION) return units;
+    const zone = this.subsectionFilter();
+    const chosen = zone === ALL_OPTION ? section : zone;
+    return units.filter(unit => (unit.pathIds ?? [unit.id]).includes(chosen));
+  });
+
+  /** How the marked elements combine at the root of the rule, in words. */
+  readonly relationText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.draft().op === 'OR'
+        ? 'requirementsPicker.relationAny'
+        : 'requirementsPicker.relationAll',
+    );
+  });
+
+  /** Narrows the canvas to a section and says how many elements are left. */
+  setSectionFilter(value: string): void {
+    this.sectionFilter.set(value);
+    this.announceFilter();
+  }
+
+  /** Narrows the canvas to one zone of the chosen section. */
+  setSubsectionFilter(value: string): void {
+    this.subsectionFilter.set(value);
+    this.announceFilter();
+  }
+
+  private announceFilter(): void {
+    this.announcement.set(
+      this.i18n.t('requirementsPicker.announce.filtered', { n: this.visibleUnits().length }),
+    );
+  }
 
   protected groupTitle(groupId: number): string {
     return groupId === ROOT_GROUP
@@ -399,6 +504,8 @@ export class RequirementsPickerPageComponent {
       this.announcement.set(this.i18n.t('requirementsPicker.canvas.blocked', { name: pick.name }));
       return;
     }
+    // Ctrl/Cmd+click is the multi-select gesture: it only adds, so the earlier picks stay marked.
+    if (pick.additive && !pick.selected) return;
     this.commit(toggleDraftLeaf(this.draft(), pick.id));
     this.announcement.set(
       this.i18n.t(
@@ -412,7 +519,7 @@ export class RequirementsPickerPageComponent {
 
   /** Takes an element out of the rule from the picked list or from a group. */
   removeLeaf(id: string): void {
-    const name = this.details().get(id)?.name ?? id;
+    const name = this.nameOf(id);
     this.commit(removeDraftLeaf(this.draft(), id));
     this.announcement.set(this.i18n.t('requirementsPicker.announce.unpicked', { name }));
     // The button that removed it is gone: the focus goes to the list instead of being lost.

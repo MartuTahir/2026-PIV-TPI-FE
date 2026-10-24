@@ -22,7 +22,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericDropdown,
   GenericEmptyState,
   GenericIcon,
   GenericMenuItem,
@@ -94,7 +93,6 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericDropdown,
     GenericEmptyState,
     GenericIcon,
     GenericSpinner,
@@ -132,6 +130,8 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
               <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                 {{ 'courses.general.newSection' | t }}
               </generic-button>
+              <!-- One yellow Roadmap button (M-09): the editor behind it holds the map, the
+                   character, the course maps and the badges. -->
               <a
                 genericButton
                 variant="gold"
@@ -140,12 +140,6 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
               >
                 {{ 'courses.general.roadmapShort' | t }}
               </a>
-              <generic-dropdown
-                [label]="'courses.general.moreActions' | t"
-                align="right"
-                [items]="workspaceItems()"
-                (itemSelect)="onWorkspaceAction($event)"
-              />
             </ng-container>
           }
         </app-course-tab-header>
@@ -416,11 +410,6 @@ export class CohortGeneralPageComponent {
     return this.i18n.t('courses.general.contentSummary', { units, activities });
   });
 
-  /** Secondary actions grouped under "More actions" so the primary CTA stays alone. */
-  readonly workspaceItems = computed<GenericMenuItem[]>(() => {
-    this.i18n.lang();
-    return [{ id: 'roadmap-badges', label: this.i18n.t('courses.general.roadmapBadges') }];
-  });
   private readonly subsectionsByParent = computed(() => {
     const grouped = new Map<string, SectionResponse[]>();
     for (const section of this.allSections()) {
@@ -681,19 +670,7 @@ export class CohortGeneralPageComponent {
     this.isCreateSectionOpen.set(true);
   }
 
-  /** Runs a "More actions" entry: the roadmap map or the badge catalog of the cohort. */
-  onWorkspaceAction(item: GenericMenuItem): void {
-    const cohortId = this.cohortId();
-    if (!cohortId) return;
-    if (item.id === 'roadmap-map') {
-      void this.router.navigate(['/roadmap/teacher/course', cohortId]);
-      return;
-    }
-    if (item.id === 'roadmap-badges') {
-      void this.router.navigate(['/roadmap/badges', cohortId]);
-    }
-  }
-
+  /** Opens the subsection form under `parent`; only up to the fifth level. */
   openCreateSubsection(parent: SectionResponse): void {
     if (!this.canWrite() || this.getSectionDepth(parent) >= 5) return;
     this.sectionCreateError.set('');
@@ -905,7 +882,7 @@ export class CohortGeneralPageComponent {
 
     const currentSections = [...this.sections()];
     moveItemInArray(currentSections, event.previousIndex, event.currentIndex);
-    const orderedIds = currentSections.map(s => s.id);
+    const orderedIds = this.orderedSectionIds(currentSections);
 
     this.isReordering.set(true);
     this.reorderError.set('');
@@ -929,5 +906,19 @@ export class CohortGeneralPageComponent {
   private reloadSections(): void {
     this.sectionsResource.reload();
     this.roadmapStore.syncSections({ quiet: true });
+  }
+
+  /**
+   * Ids of the whole section tree in the new order: the backend takes every section of the cohort,
+   * subsections included, and rejects the request when one is missing. The dropped root goes where
+   * the teacher put it and each root keeps its own descendants right below it.
+   */
+  private orderedSectionIds(roots: readonly SectionResponse[]): string[] {
+    const byParent = this.subsectionsByParent();
+    const collect = (section: SectionResponse): string[] => [
+      section.id,
+      ...(byParent.get(section.id) ?? []).flatMap(collect),
+    ];
+    return roots.flatMap(collect);
   }
 }

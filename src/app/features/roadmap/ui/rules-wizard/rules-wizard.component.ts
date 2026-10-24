@@ -679,7 +679,7 @@ export class RulesWizardComponent {
     const names = new Map(this.candidates().map(candidate => [candidate.id, candidate.name]));
     return describeRuleTree(
       rule,
-      id => names.get(id) ?? id,
+      id => names.get(id) ?? this.i18n.t('common.unnamedElement'),
       (key, params) => this.i18n.t(key, params),
       this.kind(),
     );

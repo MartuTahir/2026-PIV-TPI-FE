@@ -29,6 +29,7 @@ import {
   type RequirementDraft,
   type RequirementGroupDraft,
   type RequirementRef,
+  type RequirementUnit,
   type RequirementWords,
 } from './requirement-picker';
 
@@ -130,6 +131,78 @@ describe('requirementCanvasOf', () => {
     expect(requirementCanvasOf(sections, 'node', 'missing')).toBeNull();
     expect(requirementCanvasOf(sections, 'section', 'missing')).toBeNull();
   });
+
+  it('records the path of every unit, so the screen can filter by section and subsection', () => {
+    const tree: Section[] = [
+      {
+        ...unit('p', [node('p1')]),
+        subsections: [
+          {
+            ...unit('z1', [node('a')]),
+            parentSectionId: 'p',
+            subsections: [{ ...unit('z2', [node('b')]), parentSectionId: 'z1' }],
+          },
+        ],
+      },
+      unit('other', [node('c')]),
+    ];
+
+    const canvas = requirementCanvasOf(tree, 'node', 'a');
+
+    expect(canvas?.units.map(item => [item.id, item.pathIds])).toEqual([
+      ['p', ['p']],
+      ['z1', ['p', 'z1']],
+      ['z2', ['p', 'z1', 'z2']],
+      ['other', ['other']],
+    ]);
+  });
+
+  it('refuses the units that hold the owner and the elements inside it', () => {
+    const tree: Section[] = [
+      {
+        ...unit('p', [node('p1')]),
+        subsections: [
+          {
+            ...unit('z1', [node('a')]),
+            parentSectionId: 'p',
+            subsections: [{ ...unit('z2', [node('b')]), parentSectionId: 'z1' }],
+          },
+        ],
+      },
+      unit('other', [node('c')]),
+    ];
+
+    const nodeCanvas = requirementCanvasOf(tree, 'node', 'b');
+    const nodeUnit = (id: string): RequirementUnit | undefined =>
+      nodeCanvas?.units.find(item => item.id === id);
+
+    // Its own zone and the units that hold it are out; a node of the parent unit is still a way.
+    expect([nodeUnit('z2')?.self, nodeUnit('z1')?.ancestor, nodeUnit('p')?.ancestor]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(nodeUnit('other')?.eligible).toBe(true);
+    expect(nodeUnit('p')?.items[0].eligible).toBe(true);
+
+    const zoneCanvas = requirementCanvasOf(tree, 'section', 'z1');
+    const zoneUnit = (id: string): RequirementUnit | undefined =>
+      zoneCanvas?.units.find(item => item.id === id);
+
+    // A zone cannot require what it holds (its own zones and their nodes) nor what holds it.
+    expect([zoneUnit('z2')?.descendant, zoneUnit('z2')?.items[0].eligible]).toEqual([true, false]);
+    expect([zoneUnit('p')?.ancestor, zoneUnit('p')?.eligible]).toEqual([true, false]);
+    expect(zoneUnit('z1')?.items[0].eligible).toBe(false);
+    expect(zoneUnit('other')?.eligible).toBe(true);
+  });
+
+  it('keeps a sibling of the same unit selectable', () => {
+    const canvas = requirementCanvasOf(sections, 'node', 'b');
+    const sibling = canvas?.units[0].items.find(item => item.id === 'a');
+
+    expect(sibling).toBeDefined();
+    expect(isRequirementSelectable(sibling!)).toBe(true);
+  });
 });
 
 describe('whether the rule may name a target', () => {
@@ -153,6 +226,16 @@ describe('whether the rule may name a target', () => {
   it('refuses a node inside the unit being configured', () => {
     expect(requirementBlockReason({ eligible: false, self: false, ownUnit: true })).toBe('ownUnit');
     expect(isRequirementSelectable({ eligible: false, self: false, ownUnit: true })).toBe(false);
+  });
+
+  it('refuses the container of the owner and what lives inside it, and says why', () => {
+    expect(requirementBlockReason({ eligible: false, self: false, ancestor: true })).toBe(
+      'ancestor',
+    );
+    expect(requirementBlockReason({ eligible: false, self: false, descendant: true })).toBe(
+      'descendant',
+    );
+    expect(isRequirementSelectable({ eligible: false, self: false, ancestor: true })).toBe(false);
   });
 
   it('agrees with the canvas it was read from', () => {

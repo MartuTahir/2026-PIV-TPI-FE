@@ -110,6 +110,15 @@ describe('RequirementsPickerPageComponent route reuse', () => {
     expect(page.saving()).toBe(false);
   });
 
+  it('announces an unknown picked element as unnamed, never with its id (K-05)', () => {
+    const { page } = mount();
+    const uuid = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
+
+    page.removeLeaf(uuid);
+
+    expect(page.announcement()).not.toContain(uuid);
+  });
+
   it('keeps the owner out of the rule when a pick still arrives', () => {
     const { page } = mount();
 
@@ -125,5 +134,121 @@ describe('RequirementsPickerPageComponent route reuse', () => {
     page.onToggled({ id: 'd', name: 'd', selected: true });
 
     expect(page.leafIds()).toEqual(['a', 'd']);
+  });
+
+  it('adds with Ctrl+click and never removes an element in that gesture', () => {
+    const { page } = mount();
+
+    page.onToggled({ id: 'd', name: 'd', selected: true, additive: true });
+
+    expect(page.leafIds()).toEqual(['a', 'd']);
+
+    // The canvas says it stays picked: an additive click is not a removal.
+    page.onToggled({ id: 'a', name: 'a', selected: false, additive: true });
+
+    expect(page.leafIds()).toEqual(['a', 'd']);
+  });
+});
+
+describe('RequirementsPickerPageComponent filters', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  function mountTree(): RequirementsPickerPageComponent {
+    const activitiesOf = (ids: string[]): Activity[] =>
+      ids.map(id => ({
+        id,
+        name: id,
+        type: 'theory',
+        isMandatory: true,
+        positionX: 0,
+        positionY: 0,
+      }));
+    const sections: Section[] = [
+      {
+        id: 'p',
+        name: 'Unit P',
+        order: 0,
+        xpThreshold: 0,
+        activities: activitiesOf(['p1']),
+        subsections: [
+          {
+            id: 'z1',
+            name: 'Zone 1',
+            order: 0,
+            xpThreshold: 0,
+            parentSectionId: 'p',
+            activities: activitiesOf(['a']),
+            subsections: [
+              {
+                id: 'z2',
+                name: 'Zone 2',
+                order: 0,
+                xpThreshold: 0,
+                parentSectionId: 'z1',
+                activities: activitiesOf(['b']),
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'other',
+        name: 'Unit Other',
+        order: 1,
+        xpThreshold: 0,
+        activities: activitiesOf(['c']),
+      },
+    ];
+    TestBed.configureTestingModule({
+      imports: [RequirementsPickerPageComponent],
+      providers: [
+        provideRouter([]),
+        provideFakeI18n(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: new BehaviorSubject(convertToParamMap({ id: 'course-1' })),
+            queryParamMap: new BehaviorSubject(convertToParamMap({ owner: 'node', id: 'b' })),
+            snapshot: {
+              paramMap: convertToParamMap({ id: 'course-1' }),
+              queryParamMap: convertToParamMap({ owner: 'node', id: 'b' }),
+            },
+          },
+        },
+        {
+          provide: RoadmapStore,
+          useValue: {
+            sections: signal(sections),
+            connections: signal([]),
+            ensureOpen: vi.fn(),
+            saveRules: vi.fn(),
+            saveUnitRules: vi.fn(),
+          },
+        },
+      ],
+    });
+    return TestBed.createComponent(RequirementsPickerPageComponent).componentInstance;
+  }
+
+  it('offers the top-level sections and the zones of the chosen one', () => {
+    const page = mountTree();
+
+    expect(page.sectionOptions().map(option => option.value)).toEqual(['all', 'p', 'other']);
+    expect(page.hasSubsectionFilter()).toBe(false);
+
+    page.setSectionFilter('p');
+
+    expect(page.hasSubsectionFilter()).toBe(true);
+    expect(page.subsectionOptions().map(option => option.value)).toEqual(['all', 'z1']);
+  });
+
+  it('narrows the canvas to a section and then to one of its zones', () => {
+    const page = mountTree();
+
+    page.setSectionFilter('p');
+    expect(page.visibleUnits().map(unit => unit.id)).toEqual(['p', 'z1', 'z2']);
+
+    page.setSubsectionFilter('z1');
+    expect(page.visibleUnits().map(unit => unit.id)).toEqual(['z1', 'z2']);
   });
 });

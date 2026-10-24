@@ -306,6 +306,7 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     biome: fromBackendBiome(section.biome),
     visible: section.visible ?? true,
     ...(section.parentSectionId ? { parentSectionId: section.parentSectionId } : {}),
+    ...(section.courseSectionId ? { courseSectionId: section.courseSectionId } : {}),
     ...(mode ? { prerequisiteMode: mode } : {}),
     ...(unitIds.length ? { prerequisiteSectionIds: [...unitIds] } : {}),
     ...(tree ? { rule: tree } : {}),

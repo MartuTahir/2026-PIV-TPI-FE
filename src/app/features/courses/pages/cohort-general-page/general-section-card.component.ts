@@ -27,7 +27,7 @@ import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-d
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
-import { RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
+import { type CourseSectionAncestor, RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -156,6 +156,11 @@ export class GeneralSectionCardComponent {
     return section.accessState === 'LOCKED';
   }
 
+  /** This root section as the first ancestor of its subsections, whose zones hang from its unit. */
+  readonly subsectionAncestors = computed<readonly CourseSectionAncestor[]>(() => [
+    { courseSectionId: this.section().id, title: this.section().title },
+  ]);
+
   private readonly store = inject(RoadmapStore, { optional: true });
 
   /** Number of active activities of a unit, shown in its summary row. */
@@ -180,7 +185,7 @@ export class GeneralSectionCardComponent {
       );
     }
 
-    const unit = this.store?.unitOfCourseSection(this.section().title);
+    const unit = this.store?.unitOfCourseSection(this.section().title, this.section().id);
     if (unit) {
       const theoryNodes = unit.activities.filter(a => a.type === 'theory');
       const linkedContentIds = new Set(theoryNodes.map(n => n.contentId).filter(Boolean));

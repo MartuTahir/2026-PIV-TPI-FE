@@ -5,6 +5,7 @@ import {
   afterNextRender,
   computed,
   inject,
+  input,
   linkedSignal,
   signal,
   viewChild,
@@ -129,6 +130,8 @@ function createErrorKey(err: unknown, editing = false): string {
   styleUrl: './badges-catalog-page.component.css',
 })
 export class BadgesCatalogPageComponent {
+  /** Shown as a tab of the course editor (M-09): the page drops its own way back, which is the editor's. */
+  readonly embedded = input(false);
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   protected readonly roles = inject(RoadmapRoleService);

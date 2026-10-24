@@ -29,6 +29,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   countIsInvalid,
   countOf,
@@ -58,8 +59,8 @@ import type { Biome } from '../../data-access/roadmap/biomes';
 import { newNodeRuleCandidates, type RuleCandidate } from '../../domain/unlock-rules';
 import { ruleGroup, ruleLeaf } from '../../domain/rule-tree';
 import { BIOME_LABEL } from '../labels';
+import { LIVES_POLICY_HELP } from '../lives-policy-help';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   CREATABLE_NODE_TYPES,
   insertionNodesOf,
@@ -186,6 +187,7 @@ const NODE_NAME_MIN = 2;
     GenericStepper,
     GenericSwitch,
     GenericTextarea,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
@@ -704,6 +706,8 @@ const NODE_NAME_MIN = 2;
 })
 export class NodeCreationWizardComponent implements OnInit {
   private readonly i18n = inject(I18nPort);
+  /** Help of the lives policy, shared with the node editor (K-06). */
+  protected readonly livesHelp = LIVES_POLICY_HELP;
   protected readonly TYPE_LABEL = TYPE_LABEL;
   protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
   protected readonly TYPE_DESCRIPTION = TYPE_DESCRIPTION;

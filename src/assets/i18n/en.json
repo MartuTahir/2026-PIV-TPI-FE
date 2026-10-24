@@ -10395,6 +10395,12 @@
         "description": "Try changing your search query or status filter.",
         "clear": "Clear filters"
       },
+      "summary": {
+        "label": "Course summary by zone",
+        "promo": "promoted",
+        "regular": "regular",
+        "free": "free"
+      },
       "topThree": {
         "title": "Honor podium",
         "place": "Place {{ position }} · {{ medal }}",
@@ -11057,9 +11063,9 @@
       },
       "lives": {
         "title": "Lives",
-        "step1": "Lives are the chances you have left to play challenges in this course. The maximum depends on the platform settings.",
-        "step2": "When you start a challenge with a life at stake, that life is reserved until it ends.",
-        "step3": "If you pass, you get the life back. If you fail, you lose it, unless a shield protects it."
+        "step1": "Lives are the chances you have left to play challenges in this course. The maximum depends on the course settings.",
+        "step2": "When you start a challenge with a life at stake, that life is reserved until it ends: if you pass you get it back, and if you fail you lose it, unless a shield protects it.",
+        "step3": "With no lives you cannot start challenges that put a life at stake: recover them with a recovery challenge or with a life item from the Market."
       },
       "movements": {
         "title": "Movements",
@@ -11450,6 +11456,7 @@
       "save": "Save",
       "saving": "Saving...",
       "backendDown": "Check that the backend is running.",
+      "unnamedElement": "Unnamed element",
       "home": "Home",
       "breadcrumb": "Breadcrumb",
       "yes": "Yes",
@@ -12388,7 +12395,6 @@
       "saveOrderError": "Couldn't save the order. The previous one was restored.",
       "saveOrderSuccess": "Unit order updated.",
       "roadmapShort": "Roadmap",
-      "roadmapBadges": "Course badges",
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront",
       "dragHint": "Drag a unit to change its order in the course."
@@ -16747,17 +16753,11 @@
     "unitLockedTitle": "This unit is still locked",
     "backToArchipelago": "Back to the archipelago",
     "pageHeading": "Roadmap unit",
-    "cameraModesShort": {
-      "third": "3rd",
-      "first": "1st",
-      "free": "Free"
-    },
     "cameraModes": {
       "third": "3rd Person",
       "first": "1st Person",
       "free": "Free"
     },
-    "cameraLabel": "Camera",
     "castleBackWorlds": "Back to Archipelago",
     "castleBackCourses": "Back to My Courses"
   },
@@ -17097,6 +17097,18 @@
     "newNode": "New node",
     "editNode": "Edit node",
     "unitInCourses": "Units are managed in Subjects: from here only their nodes are edited.",
+    "factNodes": "Nodes",
+    "factDone": "Completed",
+    "factZones": "Subsections",
+    "factVisibility": "Visibility",
+    "visibleShort": "Visible to students",
+    "hiddenUnitShort": "Hidden from students",
+    "unitNodesTitle": "Unit nodes ({{ n }})",
+    "unitNodesAria": "Nodes of {{ name }}",
+    "unitNodesEmpty": "This unit has no nodes yet.",
+    "nodeStateDone": "Completed",
+    "nodeStateLocked": "Locked",
+    "nodeStateAvailable": "Available",
     "legendUnits": "Unit → node (containment)",
     "legendPrereq": "Prerequisite between nodes",
     "legendNode": "Node",
@@ -17236,7 +17248,13 @@
       "consume": "Consume a life",
       "recovery": "Life recovery"
     },
-    "livesHint": "Consume a life: every attempt spends one of the student's lives. Life recovery: the challenge gives lives back instead of spending them.",
+    "livesHint": "Standard: the life at stake is lost on failure. Recovery: a life is earned on success.",
+    "livesHelp": {
+      "title": "Lives policy",
+      "step1": "Standard (requires lives): when the attempt starts, one life is at stake; if the student passes it comes back, and if not, it is lost.",
+      "step2": "Life recovery: on success the challenge gives one life back, up to the course maximum; on failure it does not take one.",
+      "step3": "With no lives, the student cannot start challenges that put a life at stake: they recover them with recovery challenges or with a life item from the Market."
+    },
     "usesAi": "Uses AI",
     "usesAiHint": "The course AI assists the student in this node. It is saved per node, not per challenge.",
     "usesAiDisabledHint": "The course has AI disabled: enable it in the cohort settings to use it on the node.",
@@ -17317,9 +17335,10 @@
     "nodeMany": "{{ n }} nodes",
     "understood": "Got it",
     "editInCourse": "↗ Edit the nodes in the subject",
-    "tabNodes": "Nodes view",
-    "tabGuide": "Guide character",
-    "tabRoadmaps": "Roadmaps",
+    "tabMap": "Map",
+    "tabGuide": "Character",
+    "tabRoadmaps": "Course maps",
+    "tabBadges": "Badges",
     "otherRoadmap": {
       "title": "You are editing a roadmap that is not the primary one",
       "body": "Changes to units and nodes go to this roadmap. Units are not synced with Courses: that only happens on the primary one.",
@@ -17676,11 +17695,6 @@
     "sectionRemoved": "Unit removed",
     "sectionRemoveFailed": "The unit could not be deleted. Refresh the roadmap and check its nodes and dependencies before trying again.",
     "orderSaved": "Order saved",
-    "orderSavedUnlinked": {
-      "one": "Order saved. 1 prerequisite that pointed forward was removed.",
-      "many": "Order saved. {{ count }} prerequisites that pointed forward were removed."
-    },
-    "unlinkAfterMoveFailed": "The new order was saved, but some rules still require nodes that now come later. In the unit editor, open Rules for the moved nodes and remove those prerequisites.",
     "nameLength": "The name must be between {{ min }} and {{ max }} characters long.",
     "sectionMoveFailed": "The unit could not be reordered. Refresh the roadmap and move it again.",
     "nodeAdded": "Content added",
@@ -17810,7 +17824,17 @@
     "subtitleNode": "Pick the nodes or units the student has to complete. Any of the course, before or after; not the node itself and not an optional node.",
     "subtitleUnit": "Pick the nodes or units the student has to complete. Any of the course, before or after; not the unit itself.",
     "back": "Back",
-    "open": "Pick prerequisites",
+    "addRule": "Add rule",
+    "addRuleFor": "Add a rule to “{{ name }}”",
+    "filterSection": "Filter by section",
+    "filterSectionAll": "All sections",
+    "filterSubsection": "Filter by subsection",
+    "filterSubsectionAll": "All subsections",
+    "filterEmpty": "No elements match those filters. Try another section.",
+    "multiHint": "Ctrl-click (or ⌘-click on a Mac) adds elements without unmarking the ones you already chose.",
+    "relation": "Relation of the marked ones: {{ relation }}",
+    "relationAll": "all (AND)",
+    "relationAny": "any (OR)",
     "loading": "Loading the course map…",
     "loadErrorTitle": "The course could not be opened",
     "loadErrorBody": "Try again in a moment. If it keeps failing, check your session.",
@@ -17862,6 +17886,8 @@
       "optional": "It is optional: it may have rules, but it cannot block another element",
       "optionalUnit": "It is optional: it cannot be a prerequisite",
       "ownUnit": "It belongs to this unit: it cannot be its own prerequisite",
+      "ancestor": "It holds this element: it cannot be its prerequisite",
+      "descendant": "It is inside this element: it cannot be its prerequisite",
       "cycle": "It already depends on this element: marking it would close a cycle",
       "cycleUnit": "It already depends on this element: marking it would close a cycle",
       "blocked": "“{{ name }}” cannot be a prerequisite of this element.",
@@ -17873,7 +17899,8 @@
       "grouped": "Group {{ n }} created with {{ count }} elements.",
       "groupRemoved": "Group {{ n }} removed; its elements stay in the rule.",
       "groupMarked": "Group {{ n }} marked to be grouped.",
-      "groupUnmarked": "Group {{ n }} unmarked."
+      "groupUnmarked": "Group {{ n }} unmarked.",
+      "filtered": "{{ n }} elements shown with the filter."
     }
   },
   "inventoryRm": {
