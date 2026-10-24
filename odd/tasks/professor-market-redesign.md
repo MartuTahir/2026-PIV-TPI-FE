@@ -152,7 +152,7 @@ about 8k lines) went to one read-only auditor; its P2 findings were spot-checked
 fixing. The CSS sweep (theming, motion, reflow) was done inline.
 
 - [x] **PM-11 Run `/impeccable audit`** — `npx impeccable install --user --providers=claude-code
-  --no-hooks -y` installed Impeccable 4.7.0 (engine 0.1.16) into `~/.claude` (user level, so the
+--no-hooks -y` installed Impeccable 4.7.0 (engine 0.1.16) into `~/.claude` (user level, so the
       repo stays untouched). `impeccable context` reported `NO_PRODUCT_MD`: there is no `PRODUCT.md`
       at the repo root (the accessibility skill already calls it "pending, not yet versioned"), so the
       audit ran as a scoped refinement on the incumbent code. `impeccable detect --json` over the
