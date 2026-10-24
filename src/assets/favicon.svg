@@ -1,4 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect x="1" y="1" width="30" height="30" rx="4" fill="#1c1e20" stroke="#d9af48" stroke-width="2"/>
-  <path d="M8 8h16v4h-6v12h-4V12H8z" fill="#d9af48"/>
+  <defs>
+    <style>
+      .bg { fill: #0f172a; stroke: #334155; stroke-width: 1.5; }
+      .text { fill: #ffffff; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-weight: 800; font-size: 9.5px; }
+      .accent { fill: #38bdf8; }
+      @media (prefers-color-scheme: light) {
+        .bg { fill: #1e293b; stroke: #475569; }
+        .accent { fill: #0284c7; }
+      }
+    </style>
+  </defs>
+  <rect class="bg" x="1" y="1" width="30" height="30" rx="6"/>
+  <text class="text" x="16" y="18.5" text-anchor="middle" letter-spacing="-0.3">TUP</text>
+  <rect class="accent" x="6" y="22" width="20" height="2.5" rx="1.25"/>
 </svg>
