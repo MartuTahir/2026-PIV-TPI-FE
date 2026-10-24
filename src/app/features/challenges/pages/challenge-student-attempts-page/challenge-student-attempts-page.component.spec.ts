@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -12,7 +12,7 @@ import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
@@ -134,10 +134,18 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
       courseBaseName: 'Algoritmos y Estructuras de Datos',
     });
 
+    await configureTestBed(provideSpanishI18n());
+
+    fixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  async function configureTestBed(i18nProvider: Provider): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [ChallengeStudentAttemptsPageComponent],
       providers: [
-        provideSpanishI18n(),
+        i18nProvider,
         provideRouter([]),
         {
           provide: ActivatedRoute,
@@ -159,11 +167,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
         { provide: CoursesService, useValue: mockCoursesService },
       ],
     }).compileComponents();
-
-    fixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
+  }
 
   it('renders challenge title and course identifier', () => {
     expect(component.challengeTitle()).toBe('Desafío Algoritmos');
@@ -438,7 +442,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     mockAttemptsError.set(new HttpErrorResponse({ status: 403 }));
     fixture.detectChanges();
     expect(component.errorMessage()).toContain('No tenés permisos');
-    expect(component.errorMessage()).toContain('Solicitá acceso');
+    expect(component.errorMessage()).toContain('Pedí acceso al titular del curso');
 
     mockAttemptsError.set(new HttpErrorResponse({ status: 404 }));
     fixture.detectChanges();
@@ -446,7 +450,27 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
 
     mockAttemptsError.set(new HttpErrorResponse({ status: 503 }));
     fixture.detectChanges();
-    expect(component.errorMessage()).toContain('Volvé a intentarlo en unos minutos');
+    expect(component.errorMessage()).toContain('Volvé a intentarlo en unos momentos');
+  });
+
+  it('shows the English texts for 403 and 503 when the language is English', async () => {
+    TestBed.resetTestingModule();
+    await configureTestBed(provideEnglishI18n());
+    const englishFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    englishFixture.detectChanges();
+
+    mockAttemptsError.set(new HttpErrorResponse({ status: 403 }));
+    englishFixture.detectChanges();
+    expect(englishFixture.componentInstance.errorMessage()).toBe(
+      'You do not have permission to view the attempts of this course. Ask the course owner or an administrator for access.',
+    );
+
+    mockAttemptsError.set(new HttpErrorResponse({ status: 503 }));
+    englishFixture.detectChanges();
+    expect(englishFixture.componentInstance.errorMessage()).toBe(
+      "We could not load the students' attempts right now. Try again in a few moments.",
+    );
+    englishFixture.destroy();
   });
 
   it('recognizes wrapped API failures without exposing technical details', () => {
@@ -458,7 +482,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     );
     fixture.detectChanges();
     expect(component.errorMessage()).toBe(
-      'No tenés permisos para consultar los intentos de este curso. Solicitá acceso al equipo docente.',
+      'No tenés permisos para consultar los intentos de este curso. Pedí acceso al titular del curso o a un administrador.',
     );
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
       'private backend detail',
@@ -493,7 +517,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     const failedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     failedFixture.detectChanges();
     expect(failedFixture.componentInstance.errorMessage()).toContain(
-      'Volvé a intentarlo en unos minutos',
+      'Volvé a intentarlo en unos momentos',
     );
     assignedCourses$ = of([{ courseId: 'course-1', courseName: 'Algorithms' }]);
     failedFixture.componentInstance.retryLoad();
