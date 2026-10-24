@@ -357,6 +357,15 @@ export const COURSES_ROUTES: Routes = [
                 m => m.QuestionEditorPageComponent,
               ),
           },
+          {
+            // HU108: import questions into this course's bank from a file.
+            path: 'import',
+            title: () => inject(I18nPort).t('theoryBankUi.import.title'),
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/question-import-page/question-import-page.component').then(
+                m => m.QuestionImportPageComponent,
+              ),
+          },
         ],
       },
       {
