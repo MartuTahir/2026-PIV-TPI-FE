@@ -17252,8 +17252,6 @@
     "removeResourceConfirmLead": "El material se borra del curso: los estudiantes dejan de verlo y no se puede recuperar desde acá.",
     "removeResourceConfirmAria": "Confirmar la eliminación del material {{ name }}",
     "removeResourceConfirm": "Eliminar material",
-    "hiddenUnit": "Oculta para estudiantes",
-    "hiddenUnitHint": "La unidad está oculta en Materias: conserva sus nodos, pero ningún estudiante la recibe.",
     "heading": "Nodos",
     "aria": "Nodos de {{ title }}",
     "notInRoadmap": "Esta sección todavía no es una unidad del roadmap: se suma sola al sincronizar con el roadmap.",
