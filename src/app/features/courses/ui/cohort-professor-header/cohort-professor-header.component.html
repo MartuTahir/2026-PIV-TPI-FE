@@ -20,6 +20,11 @@
             <span>{{ statusInfo().label | t }}</span>
           </span>
         </generic-badge>
+        @if (roleLabel()) {
+          <generic-badge tone="neutral" appearance="soft" size="sm">
+            {{ roleLabel() }}
+          </generic-badge>
+        }
       </div>
     </div>
 

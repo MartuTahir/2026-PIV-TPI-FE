@@ -92,7 +92,6 @@
                 [completionEligibleSectionIds]="completionEligibleSectionIds()"
                 [restrictions]="restrictions()"
                 [mutatingId]="mutatingId()"
-                [expandAll]="expandAll()"
                 (action)="action.emit($event)"
                 (completionRequested)="completionRequested.emit($event)"
               />
@@ -296,7 +295,6 @@
                       [completionEligibleSectionIds]="completionEligibleSectionIds()"
                       [restrictions]="restrictions()"
                       [mutatingId]="mutatingId()"
-                      [expandAll]="expandAll()"
                       (action)="action.emit($event)"
                       (completionRequested)="completionRequested.emit($event)"
                     />
