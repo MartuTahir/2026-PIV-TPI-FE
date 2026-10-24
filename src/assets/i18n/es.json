@@ -21102,12 +21102,12 @@
     },
     "errors": {
       "title": "No pudimos cargar los intentos",
-      "forbidden": "No tienes permisos para consultar los intentos de este curso.",
-      "notFound": "No encontramos el desafío o el curso. Regresa al catálogo de desafíos para continuar.",
-      "serviceUnavailable": "No pudimos cargar los intentos de los estudiantes en este momento. Vuelve a intentarlo más tarde.",
-      "network": "No pudimos cargar los intentos de los estudiantes. Revisa tu conexión a internet y vuelve a intentarlo.",
-      "generic": "No pudimos cargar los intentos de los estudiantes. Vuelve a intentarlo en unos momentos.",
-      "sessionExpired": "Tu sesión ha vencido. Inicia sesión nuevamente para consultar los intentos de los estudiantes."
+      "forbidden": "No tenés permisos para consultar los intentos de este curso. Pedí acceso al titular del curso o a un administrador.",
+      "notFound": "No encontramos el desafío o el curso. Volvé al catálogo de desafíos para continuar.",
+      "serviceUnavailable": "No pudimos cargar los intentos de los estudiantes en este momento. Volvé a intentarlo en unos momentos.",
+      "network": "No pudimos cargar los intentos de los estudiantes. Revisá tu conexión a internet y volvé a intentarlo.",
+      "generic": "No pudimos cargar los intentos de los estudiantes. Volvé a intentarlo en unos momentos.",
+      "sessionExpired": "Tu sesión ha vencido. Iniciá sesión nuevamente para consultar los intentos de los estudiantes."
     }
   },
   "courseSwitcher": {
