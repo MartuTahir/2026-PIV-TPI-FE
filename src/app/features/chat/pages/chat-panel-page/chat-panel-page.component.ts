@@ -28,9 +28,8 @@ import {
   GenericIconButton,
   GenericInput,
   GenericSearchField,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSelect,
+  GenericSegmentedOption,
   GenericSelectOption,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -64,6 +63,7 @@ import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list
 import { ChatPanelSearchResultsComponent } from '../../ui/chat-panel-search-results/chat-panel-search-results.component';
 import { ChatPanelComponent } from '../../ui/chat-panel/chat-panel.component';
 import { ChatPanelRequestsComponent } from '../../ui/chat-panel-requests/chat-panel-requests.component';
+import { ChatBroadcastIconComponent } from '../../ui/chat-broadcast-icon/chat-broadcast-icon.component';
 import { ChatNewGroupComponent } from '../../ui/chat-new-group/chat-new-group.component';
 import { PickablePerson } from '../../ui/chat-people-picker/chat-people-picker.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
@@ -119,7 +119,7 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     GenericIconButton,
     GenericInput,
     GenericSearchField,
-    GenericSegmented,
+    ChatBroadcastIconComponent,
     GenericSelect,
     GenericTextarea,
     TPipe,
@@ -220,8 +220,8 @@ export class ChatPanelPageComponent {
     this.i18n.lang();
     const tab = (value: ChatPanelTab, count: number): GenericSegmentedOption => ({
       value,
-      label: this.i18n.t(`chat.panel.tabs.${value}`),
-      count: count > 0 ? count : undefined,
+      // The count rides in the label ("Grupales 3"), as in the team mock.
+      label: [this.i18n.t(`chat.panel.tabs.${value}`), count > 0 ? count : ''].join(' ').trim(),
     });
     if (this.isAdmin()) {
       return [tab('individual', this.individualUnread())];
@@ -425,7 +425,9 @@ export class ChatPanelPageComponent {
   /** Value picked in the tabs; only the tabs the role has are accepted. */
   selectTab(value: string): void {
     const tab = this.tabOptions().find(option => option.value === value);
-    if (tab) this.state.selectTab(tab.value as ChatPanelTab);
+    if (!tab) return;
+    if (tab.value !== this.state.tab()) this.closeNewGroup();
+    this.state.selectTab(tab.value as ChatPanelTab);
   }
 
   goBack(): void {
@@ -663,6 +665,7 @@ export class ChatPanelPageComponent {
   selectExpandedTab(value: string): void {
     const valid = ['individual', 'group', 'requests', 'difusion'] as const;
     if ((valid as readonly string[]).includes(value)) {
+      if (value !== this.expandedTab()) this.closeNewGroup();
       this.expandedTab.set(value as 'individual' | 'group' | 'requests' | 'difusion');
     }
   }

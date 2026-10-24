@@ -589,9 +589,7 @@ describe('Chat panel (student, end to end)', () => {
     it('exposes the three tabs as toggle buttons with exactly one pressed', async () => {
       await openAndLoad();
 
-      const tabs = Array.from(
-        element.querySelectorAll<HTMLButtonElement>('generic-segmented.panel-tabs button'),
-      );
+      const tabs = Array.from(element.querySelectorAll<HTMLButtonElement>('.panel-tabs button'));
       expect(tabs).toHaveLength(3);
       expect(tabs.filter(tab => tab.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
     });

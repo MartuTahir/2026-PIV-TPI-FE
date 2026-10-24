@@ -524,9 +524,7 @@ describe('ChatPanelPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const tabs = Array.from(
-      element.querySelectorAll<HTMLButtonElement>('generic-segmented.panel-tabs button'),
-    );
+    const tabs = Array.from(element.querySelectorAll<HTMLButtonElement>('.panel-tabs button'));
     tabs[1].click();
     fixture.detectChanges();
 
@@ -634,12 +632,12 @@ describe('ChatPanelPageComponent', () => {
     const body = element.querySelector('.panel-body');
 
     expect(tools?.querySelector('generic-search-field')).not.toBeNull();
-    expect(tools?.querySelector('generic-segmented.panel-tabs')).not.toBeNull();
+    expect(tools?.querySelector('.panel-tabs')).not.toBeNull();
     expect(tools?.querySelector('app-chat-panel-list')).toBeNull();
     expect(body?.querySelector('app-chat-panel-list')).not.toBeNull();
   });
 
-  it('offers Individuales, Grupales and Solicitudes as a labelled segmented control', async () => {
+  it('offers Individuales, Grupales and Solicitudes as labelled toggle chips', async () => {
     data.courses.set(COURSES);
     data.status.set('ready');
     invitations.invitations.set([
@@ -655,9 +653,7 @@ describe('ChatPanelPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const options = Array.from(
-      element.querySelectorAll<HTMLButtonElement>('generic-segmented.panel-tabs button'),
-    );
+    const options = Array.from(element.querySelectorAll<HTMLButtonElement>('.panel-tabs button'));
     expect(options.map(option => option.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'Individuales',
       'Grupales',
@@ -911,7 +907,7 @@ describe('ChatPanelPageComponent', () => {
     it('offers "Nuevo grupo" in the group tab and opens the form', async () => {
       await openGroupTab();
 
-      element.querySelector<HTMLButtonElement>('.panel-new-group-button button')?.click();
+      element.querySelector<HTMLButtonElement>('button.panel-new-group-button')?.click();
       fixture.detectChanges();
 
       expect(element.querySelector('app-chat-new-group')).not.toBeNull();
@@ -990,7 +986,7 @@ describe('ChatPanelPageComponent', () => {
       professor.detectChanges();
 
       const button = (professor.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-        '.panel-difusion button',
+        'button.panel-difusion',
       );
       expect(button).not.toBeNull();
       button?.click();

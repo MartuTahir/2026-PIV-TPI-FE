@@ -28,30 +28,44 @@
   gap: var(--space-2);
 }
 
-.panel-search {
-  display: block;
+/* The search takes the row; teachers get the broadcast megaphone at its end. */
+.panel-search-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-/*
- * Individuales, Grupales and Solicitudes sit centred under the search, so no gap is left on the
- * right. The kit control keeps its own width; it is not stretched from outside.
- */
-.panel-tabs {
-  display: flex;
-  justify-content: center;
+.panel-search {
+  display: block;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
-/* Teachers reach the broadcast from the small panel too, full width under the tabs. */
-.panel-difusion {
-  display: block;
+/* Individuales, Grupales and Solicitudes on the left; "Nuevo grupo" (+) at the far right. */
+.panel-tabs-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-/* "Nuevo grupo" sits above the group rows. */
-.panel-new-group {
+.panel-tabs {
   display: flex;
-  justify-content: flex-end;
-  padding: var(--space-2) var(--space-2) 0;
+  flex: 1 1 auto;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Unselected tabs and the tool buttons keep a border, as in the team mock. */
+.panel-outlined[aria-pressed='false'],
+.panel-outlined:not([aria-pressed]) {
+  border: var(--border-width) solid var(--border-subtle);
+}
+
+/* Compact, so the three tabs and the + fit the small panel on one line. */
+.panel-tab {
+  padding-inline: var(--space-2);
+  font-size: var(--fs-small);
+  white-space: nowrap;
 }
 
 .panel-unread {
@@ -158,38 +172,6 @@
   justify-content: center;
   height: 100%;
   padding: 2rem;
-}
-
-/* Difusión nav button (below segmented, above list) */
-.expanded-difusion-nav-btn {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-ui);
-  font-weight: 500;
-  font-family: inherit;
-  color: var(--tpi-text-secondary);
-  background: none;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
-  cursor: pointer;
-  transition:
-    background 120ms ease,
-    color 120ms ease,
-    border-color 120ms ease;
-}
-
-.expanded-difusion-nav-btn:hover {
-  background: var(--tpi-border);
-  color: var(--tpi-text);
-}
-
-.expanded-difusion-nav-btn-active {
-  color: var(--tpi-primary);
-  border-color: var(--tpi-primary);
-  background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
 }
 
 /* Difusión history sidebar */
