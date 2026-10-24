@@ -267,7 +267,8 @@ describe('AlertsPageComponent', () => {
   });
 
   describe('course names', () => {
-    const course = 'CURS-9';
+    // Only a cohort UUID is looked up in T02; a course code keeps the unnamed-course label.
+    const course = '5a1c9e7b-3d2f-4b6a-8c0e-9f4d2b7a1c3e';
     const aThresholdOf = (courseId: string): AlertThreshold => ({
       id: 'th-9',
       indicator: 'INACTIVITY_DAYS',
@@ -870,6 +871,13 @@ describe('AlertsPageComponent in English', () => {
         provideHttpClientTesting(),
         provideEnglishI18n(),
         provideSystemSettingsTesting(),
+        // An ADMIN with backoffice.alerts.write: the thresholds tab is offered.
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean => capability === 'manageAlertThresholds',
+          },
+        },
         {
           provide: AdminCourseCatalogService,
           useValue: {
