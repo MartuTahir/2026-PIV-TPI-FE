@@ -76,7 +76,7 @@ static markup with non-kit controls: it is a reference for arrangement only, nev
       Recientes/Populares sort in the centre for «Todas» (route: delegated writer, run D)
 - [x] T10 — Hero above the feed: «Comunidad» label, forum title and description, forum actions for teachers
       (route: delegated writer, run D)
-- [ ] T11 — Right column blocks: popular tags (filter), «Ayudá a un compañero» (3 unanswered), Destacadas (3 featured)
+- [x] T11 — Right column blocks: popular tags (filter), «Ayudá a un compañero» (3 unanswered), Destacadas (3 featured)
       (route: delegated writer, run D)
 - [ ] T12 — Left «Gestión» links for teachers: Moderación and Moderadores (route: delegated writer, run D)
 
@@ -263,6 +263,24 @@ diff. `npm run verify` by a teammate before merge (this machine lacks RAM).
   only the ⋮ menu (edit/archive/restore; disabled with its hint in read only). The old `forum-header` above
   the feed and its CSS are gone. Commit T9: 696cc1248. RED: 9 failing (3 forum-actions `part`, 6 page
   hero); GREEN: forum-actions + page (+ integration) specs 3 files, 104 tests.
+
+- 2026-10-24 T11 (run D): `CommunityService.popularTags(cohortId)` (`GET /cohorts/{id}/tags` without `q`: the
+  most used, at most 20) and `postsPreview({cohortId, tab, size})` (`GET /cohorts/{id}/posts?tab&size`, no
+  `forum_id`), both `HttpGenericService.resource` with `SKIP_ERROR_TOAST` (the block hides, no toast). The
+  posts preview types the feed `FeedPage` (it carries `forumId`; `community.models` has an older
+  `FeedPage` without it). New `data-access/community-side.store.ts`, provided by the page and keyed by
+  `CommunityStore.currentCohortId`: `tags` (10 names), `unanswered` and `featured` (3 each) as
+  `SidePost {id, title, meta}` where `meta` is «forum · hace X» (forum left out when unknown). A failed or
+  idle resource reads as empty. Not reloaded after publish/vote/feature (documented in the store; not
+  required). New `ui/community-side-blocks`: three `GenericSectionCard`s (h2) under «Acerca de», each left
+  out when empty — tags as `role="list"` of `quiet sm` buttons wrapping the card's `tagTone` badge (same
+  accessible name as a card tag) that the page sends to `CommunityFeedStore.setTag`; posts as
+  `role="list"` of `GenericListItem [link]` to `/courses/:cohortId/community/posts/:id` (title = link
+  name, meta = second line). No skeletons (blocks appear when ready; the feed never waits). Keys:
+  `community.side.tags|unanswered|featured.title`. Commit T10: 9295ab5bb. RED: compile failures (no
+  `popularTags`/`postsPreview`, no side store, no side blocks); GREEN: service + side store + side blocks
+  - page (+ integration) specs 5 files, 122 tests (three older page specs now scope their selectors to
+    the «Acerca de» body and the hero, since the aside holds more buttons and badges).
 
 ## Next step
 

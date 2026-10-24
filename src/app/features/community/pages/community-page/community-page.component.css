@@ -54,6 +54,8 @@
 
 .community-aside {
   grid-area: aside;
+  display: grid;
+  gap: var(--space-4);
   min-width: 0;
 }
 

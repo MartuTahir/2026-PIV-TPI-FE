@@ -44,6 +44,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
+import { CommunitySideStore } from '../../data-access/community-side.store';
 import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-forum-form.models';
 import { Forum, UpdateForumRequest } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
@@ -56,6 +57,7 @@ import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.c
 import { CommunityForumActionsComponent } from '../../ui/community-forum-actions/community-forum-actions.component';
 import { CommunityForumFormComponent } from '../../ui/community-forum-form/community-forum-form.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
+import { CommunitySideBlocksComponent } from '../../ui/community-side-blocks/community-side-blocks.component';
 import { CommunityViewsNavComponent } from '../../ui/community-views-nav/community-views-nav.component';
 import {
   ModerationSubmission,
@@ -101,14 +103,15 @@ const FORUM_QUERY_PARAM = 'foro';
     CommunityForumActionsComponent,
     CommunityForumFormComponent,
     CommunityForumSelectorComponent,
+    CommunitySideBlocksComponent,
     CommunityViewsNavComponent,
     PostEditorPageComponent,
     PostModerationPanelComponent,
     TPipe,
     VisionColorPipe,
   ],
-  // The feed state lives and dies with this page (HU-C2.3-T3).
-  providers: [CommunityFeedStore],
+  // The feed and side column state live and die with this page (HU-C2.3-T3).
+  providers: [CommunityFeedStore, CommunitySideStore],
   templateUrl: './community-page.component.html',
   styleUrl: './community-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -116,6 +119,7 @@ const FORUM_QUERY_PARAM = 'foro';
 export class CommunityPageComponent {
   readonly store = inject(CommunityStore);
   readonly feed = inject(CommunityFeedStore);
+  readonly side = inject(CommunitySideStore);
   private readonly communityService = inject(CommunityService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

@@ -21282,6 +21282,17 @@
     },
     "hero": {
       "label": "Comunidad"
+    },
+    "side": {
+      "tags": {
+        "title": "Etiquetas populares"
+      },
+      "unanswered": {
+        "title": "Ayudá a un compañero"
+      },
+      "featured": {
+        "title": "Destacadas"
+      }
     }
   },
   "homeSummary": {

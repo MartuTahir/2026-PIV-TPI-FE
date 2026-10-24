@@ -21282,6 +21282,17 @@
     },
     "hero": {
       "label": "Community"
+    },
+    "side": {
+      "tags": {
+        "title": "Popular tags"
+      },
+      "unanswered": {
+        "title": "Help a classmate"
+      },
+      "featured": {
+        "title": "Featured"
+      }
     }
   },
   "homeSummary": {

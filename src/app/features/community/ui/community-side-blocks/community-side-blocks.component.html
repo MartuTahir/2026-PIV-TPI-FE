@@ -1,0 +1,41 @@
+@if (tags().length > 0) {
+  <generic-section-card [title]="'community.side.tags.title' | t" [headingLevel]="2">
+    <ul class="tags" role="list">
+      @for (tag of tags(); track tag) {
+        <li>
+          <button
+            genericButton
+            class="tag-button"
+            variant="quiet"
+            size="sm"
+            type="button"
+            [attr.aria-label]="'community.feed.card.filterByTag' | t: { tag }"
+            (click)="tagSelected.emit(tag)"
+          >
+            <generic-badge [tone]="tagTone(tag)" size="sm">{{ tag }}</generic-badge>
+          </button>
+        </li>
+      }
+    </ul>
+  </generic-section-card>
+}
+
+@if (unanswered().length > 0) {
+  <generic-section-card [title]="'community.side.unanswered.title' | t" [headingLevel]="2">
+    <div role="list">
+      @for (post of unanswered(); track post.id) {
+        <generic-list-item [title]="post.title" [meta]="post.meta" [link]="threadLink(post.id)" />
+      }
+    </div>
+  </generic-section-card>
+}
+
+@if (featured().length > 0) {
+  <generic-section-card [title]="'community.side.featured.title' | t" [headingLevel]="2">
+    <div role="list">
+      @for (post of featured(); track post.id) {
+        <generic-list-item [title]="post.title" [meta]="post.meta" [link]="threadLink(post.id)" />
+      }
+    </div>
+  </generic-section-card>
+}

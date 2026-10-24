@@ -39,6 +39,8 @@ import {
   VoteResponse,
   VoteValue,
 } from './community.models';
+// Two `FeedPage` models exist; the feed one carries `forumId`, which the side column needs.
+import { FeedPage as FeedPostsPage, FeedTab, FeedTag } from './feed.models';
 
 const COMMUNITY_BASE = '/community';
 
@@ -148,6 +150,46 @@ export class CommunityService {
         url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/reports`,
         params,
         // The tray renders its own message for every failure; no global toast on top.
+        context: INLINE_FAILURE.context,
+      };
+    });
+  }
+
+  /**
+   * The most used tags of a cohort (the backend sends at most 20, by usage). The side column hides
+   * the block when it fails, so there is no global toast.
+   *
+   * @param cohortId Signal with the cohort, or `undefined` to keep it idle.
+   * @returns Resource with the tags.
+   */
+  popularTags(cohortId: () => string | undefined): HttpResourceRef<FeedTag[] | undefined> {
+    return this.http.resource<FeedTag[]>(() => {
+      const current = cohortId();
+      if (!current) return undefined;
+      return {
+        url: `${COMMUNITY_BASE}/cohorts/${current}/tags`,
+        params: new HttpParams(),
+        context: INLINE_FAILURE.context,
+      };
+    });
+  }
+
+  /**
+   * A few posts of the whole community (no forum) for one tab, for the side column. It hides the
+   * block when it fails, so there is no global toast.
+   *
+   * @param query Signal with the cohort, tab and size, or `undefined` to keep it idle.
+   * @returns Resource with the first page of that tab.
+   */
+  postsPreview(
+    query: () => { cohortId: string; tab: FeedTab; size: number } | undefined,
+  ): HttpResourceRef<FeedPostsPage | undefined> {
+    return this.http.resource<FeedPostsPage>(() => {
+      const current = query();
+      if (!current) return undefined;
+      return {
+        url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/posts`,
+        params: new HttpParams().set('tab', current.tab).set('size', current.size),
         context: INLINE_FAILURE.context,
       };
     });

@@ -26,6 +26,7 @@ import { FeedCard } from '../../data-access/feed-view';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { PostModerationPanelComponent } from '../../ui/post-moderation-panel/post-moderation-panel.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
+import { CommunitySideBlocksComponent } from '../../ui/community-side-blocks/community-side-blocks.component';
 import { CommunityViewsNavComponent } from '../../ui/community-views-nav/community-views-nav.component';
 import { PostEditorComponent } from '../../ui/post-editor/post-editor.component';
 import { PostEditorPageComponent } from '../post-editor-page/post-editor-page.component';
@@ -45,7 +46,15 @@ describe('CommunityPageComponent', () => {
     updateForum: ReturnType<typeof vi.fn>;
     createPost: ReturnType<typeof vi.fn>;
     moderate: ReturnType<typeof vi.fn>;
+    popularTags: ReturnType<typeof vi.fn>;
+    postsPreview: ReturnType<typeof vi.fn>;
   };
+
+  /** Stands in for an `HttpResourceRef` that already answered. */
+  const answered = <T>(value: T): { value: () => T; hasValue: () => boolean } => ({
+    value: () => value,
+    hasValue: () => true,
+  });
 
   const mockCohortId = 'c-100';
 
@@ -135,6 +144,8 @@ describe('CommunityPageComponent', () => {
       updateForum: vi.fn(),
       createPost: vi.fn(),
       moderate: vi.fn(),
+      popularTags: vi.fn(() => answered([{ id: 't1', name: 'java', normalizedName: 'java' }])),
+      postsPreview: vi.fn(() => answered({ items: [], page: 0, size: 3, total: 0 })),
     };
 
     await TestBed.configureTestingModule({
@@ -217,7 +228,7 @@ describe('CommunityPageComponent', () => {
   describe('three-column layout', () => {
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const asideCreate = (): HTMLButtonElement | null =>
-      root().querySelector<HTMLButtonElement>('aside.community-aside button');
+      root().querySelector<HTMLButtonElement>('aside.community-aside .about-body button');
 
     it('lays out the forums, the feed and the aside in that DOM order', () => {
       const forums = root().querySelector('.community-forums');
@@ -428,6 +439,35 @@ describe('CommunityPageComponent', () => {
     });
   });
 
+  describe('side blocks', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const sideBlocks = (): CommunitySideBlocksComponent =>
+      fixture.debugElement.query(By.directive(CommunitySideBlocksComponent))
+        .componentInstance as CommunitySideBlocksComponent;
+
+    it('fills the aside below «Acerca de» with the community-wide blocks', () => {
+      const about = root().querySelector('aside.community-aside generic-section-card');
+      const blocks = root().querySelector('aside.community-aside app-community-side-blocks');
+
+      expect(blocks).not.toBeNull();
+      expect(about!.compareDocumentPosition(blocks!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(sideBlocks().cohortId()).toBe(mockCohortId);
+      expect(sideBlocks().tags()).toEqual(['java']);
+      expect(sideBlocks().unanswered()).toEqual([]);
+    });
+
+    it('filters the feed by a popular tag, keeping the forum', async () => {
+      sideBlocks().tagSelected.emit('java');
+      await fixture.whenStable();
+
+      const params = new URLSearchParams(router.url.split('?')[1] ?? '');
+      expect(params.get('tag')).toBe('java');
+      expect(params.get('foro')).toBe('f-1');
+    });
+  });
+
   describe('feed views', () => {
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const viewsNav = (): CommunityViewsNavComponent =>
@@ -569,7 +609,7 @@ describe('CommunityPageComponent', () => {
       fixture.detectChanges();
 
       const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelector('generic-badge')?.textContent).toContain(
+      expect(root.querySelector('.forum-hero generic-badge')?.textContent).toContain(
         'community.forums.archivedBadge',
       );
       expect(root.textContent).toContain('community.forums.archivedNotice');
@@ -578,7 +618,7 @@ describe('CommunityPageComponent', () => {
     it('shows no archived notice for an active forum', () => {
       const root = fixture.nativeElement as HTMLElement;
 
-      expect(root.querySelector('generic-badge')).toBeNull();
+      expect(root.querySelector('.forum-hero generic-badge')).toBeNull();
       expect(root.textContent).not.toContain('community.forums.archivedNotice');
     });
   });
@@ -757,7 +797,7 @@ describe('CommunityPageComponent', () => {
       );
 
     function openFromHeader(): void {
-      root().querySelector<HTMLButtonElement>('aside.community-aside button')?.click();
+      root().querySelector<HTMLButtonElement>('aside.community-aside .about-body button')?.click();
       fixture.detectChanges();
     }
 
@@ -981,7 +1021,7 @@ describe('CommunityPageComponent', () => {
 
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('.composer')).toBeNull();
-      expect(root.querySelector('aside.community-aside button')).toBeNull();
+      expect(root.querySelector('aside.community-aside .about-body button')).toBeNull();
     });
 
     it('invokes loadCohortData and clears the error on retry', () => {

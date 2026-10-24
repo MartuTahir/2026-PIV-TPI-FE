@@ -224,6 +224,13 @@
             }
           </div>
         </generic-section-card>
+        <app-community-side-blocks
+          [cohortId]="cohortId()"
+          [tags]="side.tags()"
+          [unanswered]="side.unanswered()"
+          [featured]="side.featured()"
+          (tagSelected)="feed.setTag($event)"
+        />
       </aside>
     </div>
   }
