@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output, signal } from '@angu
 
 import { GenericButton, GenericDrawer, GenericInput, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../core/i18n';
 
 /**
@@ -11,7 +12,14 @@ import { TPipe } from '../../../../core/i18n';
 @Component({
   selector: 'app-discord-return-drawer',
   standalone: true,
-  imports: [GenericButton, GenericDrawer, GenericInput, GenericSpinner, TPipe],
+  imports: [
+    GenericButton,
+    GenericDrawer,
+    GenericInput,
+    GenericSpinner,
+    OverlayFocusDirective,
+    TPipe,
+  ],
   template: `
     <generic-drawer
       [open]="open()"
