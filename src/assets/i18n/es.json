@@ -16684,6 +16684,7 @@
     "openedLateBody": "Se creó mientras salías de la pantalla anterior. Abrilo cuando quieras para seguir con el desafío.",
     "openedLateAction": "Abrir el intento",
     "openedLateDismiss": "Cerrar aviso",
+    "linkGitAccount": "Vincular mi cuenta",
     "failures": {
       "exhausted": "No te quedan intentos disponibles para este desafío.",
       "cooldown": "Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.",

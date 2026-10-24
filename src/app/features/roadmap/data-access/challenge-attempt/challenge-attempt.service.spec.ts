@@ -737,6 +737,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
       expect(handoff.progress()?.phase).toBe('failed');
       expect(handoff.progress()?.failure).toBe('Debés configurar tu cuenta de GitHub primero.');
+      expect(handoff.progress()?.gitLinkRequired).toBe(true);
       expect(toastError).not.toHaveBeenCalled();
     });
 
@@ -756,6 +757,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(handoff.progress()?.failure).toBe(
         'No pudimos abrir el intento. Probá de nuevo en unos segundos.',
       );
+      expect(handoff.progress()?.gitLinkRequired).toBe(false);
     });
 
     it('explains a student-not-eligible refusal with the gate reason on the screen', () => {

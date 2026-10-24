@@ -16684,6 +16684,7 @@
     "openedLateBody": "It was created while you were leaving the previous screen. Open it whenever you want to continue with the challenge.",
     "openedLateAction": "Open the attempt",
     "openedLateDismiss": "Dismiss notice",
+    "linkGitAccount": "Link my account",
     "failures": {
       "exhausted": "You have no attempts left for this challenge.",
       "cooldown": "You cannot open another attempt yet. Wait a few minutes and try again.",

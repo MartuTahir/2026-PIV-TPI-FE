@@ -7,6 +7,8 @@ export interface PracticalLaunchProgress {
   readonly phase: 'preparing' | 'failed';
   /** Why it failed, in words for the student; null while preparing. */
   readonly failure: string | null;
+  /** The refusal is fixed by linking a Git account in the profile, not by retrying alone. */
+  readonly gitLinkRequired?: boolean;
 }
 
 /** What the starter of the attempt lets the screen do. */
@@ -169,15 +171,21 @@ export class PracticalLaunchHandoff {
 
   /** Goes back to preparing after the student retried. */
   resume(): void {
-    this.updateProgress(current => ({ ...current, phase: 'preparing', failure: null }));
+    this.updateProgress(current => ({
+      ...current,
+      phase: 'preparing',
+      failure: null,
+      gitLinkRequired: false,
+    }));
   }
 
   /**
    * The request was refused.
    * @param failure the reason, in words
+   * @param gitLinkRequired whether the student must link a Git account before trying again
    */
-  fail(failure: string): void {
-    this.updateProgress(current => ({ ...current, phase: 'failed', failure }));
+  fail(failure: string, gitLinkRequired = false): void {
+    this.updateProgress(current => ({ ...current, phase: 'failed', failure, gitLinkRequired }));
   }
 
   /**

@@ -18,10 +18,22 @@ describe('PracticalLaunchHandoff', () => {
       challengeId: 'c-1',
       phase: 'failed',
       failure: 'No se pudo',
+      gitLinkRequired: false,
     });
 
     handoff.resume();
     expect(handoff.progress()?.phase).toBe('preparing');
+  });
+
+  it('remembers that the refusal asks to link a Git account until the student retries', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.begin('c-1', handlers());
+
+    handoff.fail('Falta la cuenta de Git', true);
+    expect(handoff.progress()?.gitLinkRequired).toBe(true);
+
+    handoff.resume();
+    expect(handoff.progress()?.gitLinkRequired).toBe(false);
   });
 
   it('retries only after a failure', () => {
