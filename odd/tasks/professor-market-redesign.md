@@ -145,6 +145,65 @@ passes in a real browser were not run (jsdom only).
 Final check: marketplace specs 111 files, 1885 tests passed; `npm run check:fast` on the branch diff
 printed `[check:fast] OK`.
 
+## Impeccable audit and remaining fixes (third worker, 2026-10-23)
+
+Route: inline, single writer (dispatched Orca worker). The template sweep (21 inline templates,
+about 8k lines) went to one read-only auditor; its P2 findings were spot-checked in code before
+fixing. The CSS sweep (theming, motion, reflow) was done inline.
+
+- [x] **PM-11 Run `/impeccable audit`** — `npx impeccable install --user --providers=claude-code
+  --no-hooks -y` installed Impeccable 4.7.0 (engine 0.1.16) into `~/.claude` (user level, so the
+      repo stays untouched). `impeccable context` reported `NO_PRODUCT_MD`: there is no `PRODUCT.md`
+      at the repo root (the accessibility skill already calls it "pending, not yet versioned"), so the
+      audit ran as a scoped refinement on the incumbent code. `impeccable detect --json` over the
+      changed `pages/` and `ui/` folders returned `[]`, but in regex-only mode: the templates are
+      inline in `.ts`, and the element rules (contrast, tiny text) need a rendered page, which the
+      brief does not allow. So 0 detector findings is an undercount, not a clean bill.
+- [x] **PM-12 Fix the audit findings** within the kit and tokens.
+- [x] **PM-13 Static a11y checks** (headings, names, `tabindex`, color-only status, 320px).
+
+Audit health score (code level, no rendered page): Accessibility 3, Performance 3, Theming 4,
+Responsive 3, Implementation integrity 4. Total 17/20 (Good). 0 P1, 5 P2, 7 P3, plus 1 reflow
+finding from the CSS sweep.
+
+| #   | Sev | Finding                                                                                                  | Outcome                                                                                      |
+| --- | --- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 1   | P2  | Goal detail: "Beneficio" is an `h3` right under the `h1` (skipped level)                                 | fixed: `h2`                                                                                  |
+| 2   | P2  | No `h1` on the forbidden state (all 13 manage pages) or on the auction detail 404/error branches         | fixed: sr-only `h1` (`marketplace.errors.forbidden.heading`; auction `detail.titleFallback`) |
+| 3   | P2  | Goal detail load error titled "No pudimos cargar el catálogo del curso."                                 | fixed: `marketplace.goals.manage.detail.loadFailedTitle`                                     |
+| 4   | P2  | Auction detail: a draft shows "Cancelar subasta" and the refund confirmation                             | fixed: "Descartar borrador" with the `modals.discard*` copy, as in the list                  |
+| 5   | P2  | Auction form: required fields marked only by the kit asterisk                                            | fixed: `form.requiredNote` on the info, rules and scheduled-launch panes                     |
+| 6   | P3  | Análisis: invalid period announced twice (field error + live callout); "Período" named twice             | fixed: callout `[live]="false"`; the wrapping group lost its duplicate name                  |
+| 7   | P3  | "Editar" navigates from a `<generic-button>`                                                             | goal detail fixed (`a[genericButton]`); Tienda row deferred (below)                          |
+| 8   | P3  | Subastas table: every row button is named only "Ver detalle"                                             | deferred: kit gap, `TODO(ui-kit#pending)` in `auctions-manage-page`                          |
+| 9   | P3  | Offer editor head and auction detail use a raw `<h1>`, the goal pages `GenericTitle`                     | deferred: their `h1` carries local retro type styles; a swap needs a rendered check          |
+| 10  | P3  | Metas and sales pagers use feature keys instead of `common.pagination.*`                                 | fixed (same text; unused `salesSummary.offers.pager.*` keys removed, `pageSizeLabel` bound)  |
+| 11  | P3  | Auction card name truncated behind a native `title` (mouse-only)                                         | fixed: the name wraps, no `title`                                                            |
+| 12  | P3  | Goal detail contributors skeleton has no status text                                                     | fixed: `role="status"` line                                                                  |
+| 13  | —   | Tienda manage list row: the two buttons do not wrap and the row clips them at 320px (`overflow: hidden`) | fixed (scoped to the manage row; the student shop row is untouched)                          |
+
+Deferred with reason: the Tienda row "Editar" stays a button because `CatalogOfferComponent` is
+shared with the student shop and the link needs a new input on it (P3, kept out of this pass); the
+schedule modal's single required date field relies on its own label and error line (no note).
+
+Static checks (PM-13), clean after the fixes: one `h1` per page and no skipped levels (kit
+`GenericTitle` is `role="heading"`, `GenericPageLoading` only renders its title while loading,
+`GenericEmptyState`/`ErrorStateComponent`/`GenericCallout` titles are not headings, modal titles are
+`h2` inside the dialog); every radio group, search field, select, view toggle, pagination, table and
+dropdown is named; no `tabindex` > 0 (only `-1` on focus targets); no color-only status; tokens only,
+`prefers-reduced-motion` honoured; grids use `minmax(0, 1fr)`/`min(100%, …)` and the frame collapses
+at 40rem.
+
+| Task  | Status | Commit    | Evidence                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----- | ------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PM-11 | done   | —         | install log above; `detect --json` returned `[]` (regex-only)                                                                                                                                                                                                                                                                                                                            |
+| PM-12 | done   | b13ccf686 | Specs first, 11 RED then GREEN: forbidden `h1`, draft discard, auction 404/500 `h1`, Beneficio `h2`, Editar link, goal load title, contributors status, sales callout not live, period named once, required note. The contributors status RED was a timeout, so it was mutation-checked (removing the line fails it). The card `title` assertion was written with the fix, not seen RED. |
+| PM-13 | done   | 5f75d1eac | Layout only (no runnable RED in jsdom); checked structurally                                                                                                                                                                                                                                                                                                                             |
+
+Final check: marketplace specs 111 files, 1895 tests passed; `npm run check:fast` on the branch
+diff printed `[check:fast] OK`. Not done: rendered detector run, contrast check, manual keyboard,
+screen reader and 320px passes in a browser (the brief allows no dev server or browser).
+
 ## Gaps (reported)
 
 ### TODO(backend)
@@ -169,8 +228,11 @@ printed `[check:fast] OK`.
   local error line.
 - `GenericOfferCard` names the offer with a fixed `<h3>` and has no heading level input, so the
   Tienda card view skips `h2` under the page `h1`.
+- `GenericTable` in `actionsMode="buttons"` names each row button only with the action label; it
+  needs the row name, as `actionsLabelKey` does in the menu mode.
 
 ## Next step
 
-Human review; the backend endpoints listed under Gaps; `/impeccable audit` and manual keyboard,
-screen reader and 320px passes once Impeccable and a browser session are available.
+Human review; the backend endpoints listed under Gaps; a rendered `impeccable detect` run plus
+manual keyboard, screen reader, contrast and 320px passes once a browser session is allowed; a
+`PRODUCT.md` (`/impeccable init`) so later audits load the product context.

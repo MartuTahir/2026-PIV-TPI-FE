@@ -263,6 +263,8 @@ function searchable(text: string | null | undefined): string {
                 }
               </ul>
             } @else {
+              <!-- TODO(ui-kit#pending): GenericTable in actionsMode="buttons" names each row button
+                   only with the action label ("Ver detalle"); it needs the row name (actionsLabelKey). -->
               <generic-table
                 rowKey="id"
                 actionsMode="buttons"
