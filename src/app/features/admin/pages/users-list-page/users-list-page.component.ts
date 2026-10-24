@@ -11,7 +11,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import {
   GenericAvatar,
@@ -34,6 +34,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
+import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { AdminUser } from '../../data-access/admin-users.model';
 import { UserCreatePageComponent } from '../user-create-page/user-create-page.component';
 import {
@@ -131,7 +132,6 @@ function statusValues(raw: string | undefined): string[] {
     AnnouncePaginationDirective,
     DatePipe,
     NgTemplateOutlet,
-    RouterLink,
     RoleLabelPipe,
     GenericAvatar,
     GenericBadge,
@@ -139,6 +139,7 @@ function statusValues(raw: string | undefined): string[] {
     GenericCallout,
     GenericDropdown,
     UserDeleteDialogComponent,
+    UserMiniProfileComponent,
     UserRolePageComponent,
     UserCreatePageComponent,
     GenericEmptyState,

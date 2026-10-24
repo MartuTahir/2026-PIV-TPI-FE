@@ -172,18 +172,22 @@
                 @let meta = statusMeta(user.accountStatus);
                 <tr [class.is-editing]="user.id === roleUser()?.id">
                   <td>
-                    <a
-                      class="user-link"
-                      [routerLink]="['/profile/public', user.publicRef ?? user.id]"
+                    <app-user-mini-profile
+                      [userId]="user.id"
+                      [publicRef]="user.publicRef ?? null"
+                      [openOnHover]="true"
+                      [name]="user.firstNames + ' ' + user.lastNames"
                     >
-                      <generic-avatar
-                        size="xs"
-                        ring="none"
-                        aria-hidden="true"
-                        [name]="user.firstNames + ' ' + user.lastNames"
-                      />
-                      <span class="user-name">{{ user.firstNames }} {{ user.lastNames }}</span>
-                    </a>
+                      <span class="user-link">
+                        <generic-avatar
+                          size="xs"
+                          ring="none"
+                          aria-hidden="true"
+                          [name]="user.firstNames + ' ' + user.lastNames"
+                        />
+                        <span class="user-name">{{ user.firstNames }} {{ user.lastNames }}</span>
+                      </span>
+                    </app-user-mini-profile>
                   </td>
                   <td>
                     <span class="email" [title]="user.email">{{ user.email }}</span>

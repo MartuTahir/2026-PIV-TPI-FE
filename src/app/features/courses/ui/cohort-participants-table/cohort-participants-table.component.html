@@ -88,6 +88,7 @@
                 @if (participant.userId) {
                   <app-user-mini-profile
                     [userId]="participant.userId"
+                    [openOnHover]="true"
                     [name]="getDisplayName(participant)"
                   >
                     <span class="user-fullname">{{ getDisplayName(participant) }}</span>

@@ -192,10 +192,11 @@ describe('UsersListPageComponent', () => {
     expect(text).toContain('Reintentar');
   });
 
-  it('links the name of each user to their profile', async () => {
+  it('opens the mini profile from the name of each user', async () => {
     await load(buildUsers(25));
-    const link = rows()[0].querySelector<HTMLAnchorElement>('a.user-link');
-    expect(link?.getAttribute('href')).toBe('/profile/public/ref-24');
+    const card = rows()[0].querySelector('app-user-mini-profile');
+    expect(card?.querySelector('.user-name')?.textContent?.trim()).toBe('Nombre24 Apellido');
+    expect(rows()[0].querySelector('a.user-link')).toBeNull();
   });
 
   it('puts the email in its own cell, with the full address as a tooltip', async () => {

@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  booleanAttribute,
   computed,
   effect,
   inject,
@@ -10,7 +11,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import {
@@ -35,6 +36,11 @@ function isNotFound(error: unknown): boolean {
   if (error instanceof ApiError) return error.problem.status === 404;
   return error instanceof HttpErrorResponse && error.status === 404;
 }
+
+/** Pause before a hovered name opens its card, so sweeping the pointer across a table opens nothing. */
+const HOVER_OPEN_DELAY_MS = 200;
+/** Grace period to cross from the name to the card without it closing. */
+const HOVER_CLOSE_DELAY_MS = 150;
 
 /** How often the other person's local time is refreshed while the card is open. */
 const CLOCK_INTERVAL_MS = 60_000;
@@ -71,12 +77,22 @@ export class UserMiniProfileComponent {
   private readonly miniProfiles = inject(MiniProfileService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+  private hoverTimer: ReturnType<typeof setTimeout> | null = null;
   private request: Subscription | null = null;
 
   /** Account whose card opens. */
   readonly userId = input.required<string>();
   /** Name the person is known by on this screen; it names the trigger and the card for assistive tech. */
   readonly name = input.required<string>();
+  /**
+   * Opens the card when the pointer rests on the name and closes it when the pointer leaves, and
+   * makes a click on the name go to the full profile (what "Ver perfil" does). Without a pointer
+   * that hovers (touch) the name keeps opening the card on press, so the card stays reachable.
+   */
+  readonly openOnHover = input(false, { transform: booleanAttribute });
+  /** Public reference of the account, used to go to its profile before the card has loaded. */
+  readonly publicRef = input<string | null>(null);
 
   /** Whether the popover is open; the clock only runs while it is. */
   protected readonly open = signal(false);
@@ -122,7 +138,10 @@ export class UserMiniProfileComponent {
   );
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.request?.unsubscribe());
+    this.destroyRef.onDestroy(() => {
+      this.request?.unsubscribe();
+      this.clearHoverTimer();
+    });
 
     // Ticks only while the card is open and stops when it closes or the component is destroyed.
     effect(onCleanup => {
@@ -161,5 +180,54 @@ export class UserMiniProfileComponent {
         this.state.set(isNotFound(error) ? 'missing' : 'error');
       },
     });
+  }
+
+  /** The pointer rests on the name: opens the card after a short pause. */
+  protected onTriggerEnter(): void {
+    if (!this.hoverEnabled()) return;
+    this.scheduleHover(true, HOVER_OPEN_DELAY_MS);
+  }
+
+  /** The pointer left the name or the card: closes it unless it comes back right away. */
+  protected onHoverLeave(): void {
+    if (!this.hoverEnabled()) return;
+    this.scheduleHover(false, HOVER_CLOSE_DELAY_MS);
+  }
+
+  /** The pointer is on the card: keeps it open. */
+  protected onCardEnter(): void {
+    if (this.hoverEnabled()) this.clearHoverTimer();
+  }
+
+  /**
+   * A click on the name goes to the profile instead of toggling the card. It stops here so the
+   * popover trigger around it never sees it; the keyboard still toggles the card from the trigger.
+   */
+  protected onTriggerClick(event: Event): void {
+    if (!this.hoverEnabled()) return;
+    event.stopPropagation();
+    this.clearHoverTimer();
+    this.open.set(false);
+    void this.router.navigate([
+      '/profile/public',
+      this.profile()?.publicRef ?? this.publicRef() ?? this.userId(),
+    ]);
+  }
+
+  private hoverEnabled(): boolean {
+    return this.openOnHover() && globalThis.matchMedia?.('(hover: hover)').matches !== false;
+  }
+
+  private scheduleHover(open: boolean, delay: number): void {
+    this.clearHoverTimer();
+    this.hoverTimer = setTimeout(() => {
+      this.hoverTimer = null;
+      this.open.set(open);
+    }, delay);
+  }
+
+  private clearHoverTimer(): void {
+    if (this.hoverTimer !== null) clearTimeout(this.hoverTimer);
+    this.hoverTimer = null;
   }
 }
