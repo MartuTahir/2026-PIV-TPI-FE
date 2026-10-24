@@ -11253,8 +11253,8 @@
       "roleAria": "Role: {{ role }}",
       "permissionAria": "Teaching permission: {{ role }}",
       "infoAria": "Course information",
-      "period": "Period: {{ start }} — {{ end }}",
-      "modality": "Modality: {{ value }}",
+      "period": "{{ start }} — {{ end }}",
+      "modality": "{{ value }}",
       "schedule": "Schedule: {{ start }} to {{ end }}",
       "classroom": "Classroom: {{ value }}",
       "studentStatsAria": "Your stats in this subject",
@@ -16077,6 +16077,11 @@
     "unitLockedTitle": "This unit is still locked",
     "backToArchipelago": "Back to the archipelago",
     "pageHeading": "Roadmap unit",
+    "cameraModesShort": {
+      "third": "3rd",
+      "first": "1st",
+      "free": "Free"
+    },
     "cameraModes": {
       "third": "3rd Person",
       "first": "1st Person",
@@ -16849,7 +16854,8 @@
     "contentOne": "content",
     "contentMany": "contents",
     "locked": "🔒 Locked",
-    "lockedTitle": "Complete the required units to enter"
+    "lockedTitle": "Complete the required units to enter",
+    "nextStepLabel": "Next step:"
   },
   "worldsPage": {
     "groupLabel": "Group",
@@ -16861,6 +16867,11 @@
     "title": "{{ name }} Archipelago",
     "hint": "⛵ Click or drag on the water to sail · Click on an island to dock",
     "no3d": "Your browser cannot show the 3D archipelago map.",
+    "routeStart": "Start",
+    "routeGoal": "Goal",
+    "routePosition": "Unit {{ position }} of {{ total }}",
+    "routeHint": "The path joins the units in order: leave from the first one and reach the goal.",
+    "routeAria": "Unit path",
     "loading": "Loading…",
     "loadError": "We could not load the archipelago",
     "retry": "Try again",
@@ -16882,7 +16893,41 @@
       "oneXp": "To enter, complete the unit {{ name }} and earn {{ xp }} more XP",
       "allXp": "To enter, complete the units {{ names }} and earn {{ xp }} more XP",
       "anyXp": "To enter, complete one of these units ({{ names }}) and earn {{ xp }} more XP",
-      "generic": "This unit is still locked: first complete what its nodes require in other units."
+      "generic": "This unit is still locked: first complete what its nodes require in other units.",
+      "nextStep": {
+        "one": "Complete the unit {{ name }} and try again.",
+        "all": "Complete the units {{ names }} and try again.",
+        "any": "Complete any of these units ({{ names }}) and try again.",
+        "xp": "Earn {{ xp }} more XP and try again.",
+        "oneXp": "Complete the unit {{ name }} and earn {{ xp }} more XP.",
+        "allXp": "Complete the units {{ names }} and earn {{ xp }} more XP.",
+        "anyXp": "Complete any of these units ({{ names }}) and earn {{ xp }} more XP.",
+        "archived": "The course is archived: ask your teacher to reactivate it.",
+        "noLives": "Recover lives and try again.",
+        "dateRestricted": "Come back when the unit is available.",
+        "nodeUnavailable": "Your teacher has not enabled the nodes of this unit yet.",
+        "groupRestricted": "Ask your teacher to enable the unit for your group.",
+        "notEnrolled": "Ask your teacher to enroll you in the course.",
+        "generic": "Open the previous units and complete their mandatory nodes, then come back."
+      }
+    },
+    "unitOrder": {
+      "title": "Unit order",
+      "summary": "{{ count }} units in order",
+      "intro": "Units are played in this order. The course defines it: it is edited in the course unit list.",
+      "position": "Unit {{ position }}",
+      "positionOf": "It is unit {{ position }} of {{ total }}.",
+      "whereEdited": "The course defines this order and edits it in the course unit list (Courses).",
+      "reasonLabel": "Reason:",
+      "nextStepLabel": "Next step:",
+      "fogNote": "Fog: you cannot enter this unit yet.",
+      "viewOnMap": "View on the map",
+      "viewOnMapOf": "View {{ name }} on the map",
+      "state": {
+        "open": "Open",
+        "locked": "Locked",
+        "complete": "Completed"
+      }
     },
     "resetZoom": "100%",
     "resetZoomTitle": "Reset camera zoom",
@@ -16892,6 +16937,12 @@
       "completed": "★ ★ ★ COMPLETED",
       "inProgress": "⚔️ IN PROGRESS"
     }
+  },
+  "unlockCelebration": {
+    "nodeTitle": "Node unlocked",
+    "unitTitle": "Unit unlocked",
+    "inUnit": "in {{ unit }}",
+    "close": "Close the notice"
   },
   "roadmapStore": {
     "zoneAdded": "Zone “{{ name }}” created",

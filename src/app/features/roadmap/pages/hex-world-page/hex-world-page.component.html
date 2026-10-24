@@ -5,7 +5,12 @@
     </a>
   </generic-empty-state>
 } @else if (unitRulesLock(); as lockText) {
-  <generic-empty-state [title]="'hexWorld.unitLockedTitle' | t" [description]="'ðŸ”’ ' + lockText">
+  <!-- The unit waits for others: why it is closed, where it sits in the course order
+       (edited in the course list) and what the student has to do next. -->
+  <generic-empty-state
+    [title]="'hexWorld.unitLockedTitle' | t"
+    [description]="unitLockDescription() || lockText"
+  >
     <a genericButton action variant="primary" size="sm" [routerLink]="['/roadmap/play', aid()]">
       {{ 'hexWorld.backToArchipelago' | t }}
     </a>
@@ -85,6 +90,15 @@
       }
 
       <div class="hud-progress hud-progress-secondary">
+        @if (readingProgressLabel(); as label) {
+          <!-- Mandatory reading progress of the unit, next to the level: the pill is read with its
+               full meaning, the icon is decorative. -->
+          <span class="hex-pill hex-pill-violet">
+            <span aria-hidden="true">📖</span>
+            <span class="visually-hidden">{{ 'hexWorld.readingTitle' | t }}:</span>
+            {{ label }}
+          </span>
+        }
         @if (levelFailed()) {
           <generic-callout tone="warning" [title]="'roadmapStore.levelFailed' | t">
             <generic-button variant="secondary" size="sm" (click)="retryLevel()">
@@ -100,6 +114,38 @@
       </div>
 
       <div class="hud-actions">
+        <div class="camera-btn-group" role="group" [attr.aria-label]="'hexWorld.cameraLabel' | t">
+          <button
+            genericButton
+            [variant]="view() === 'third' ? 'secondary' : 'ghost'"
+            size="sm"
+            [title]="'hexWorld.cameraModes.third' | t"
+            [attr.aria-pressed]="view() === 'third'"
+            (click)="setCameraView('third')"
+          >
+            {{ 'hexWorld.cameraModesShort.third' | t }}
+          </button>
+          <button
+            genericButton
+            [variant]="view() === 'first' ? 'secondary' : 'ghost'"
+            size="sm"
+            [title]="'hexWorld.cameraModes.first' | t"
+            [attr.aria-pressed]="view() === 'first'"
+            (click)="setCameraView('first')"
+          >
+            {{ 'hexWorld.cameraModesShort.first' | t }}
+          </button>
+          <button
+            genericButton
+            [variant]="view() === 'free' ? 'secondary' : 'ghost'"
+            size="sm"
+            [title]="'hexWorld.cameraModes.free' | t"
+            [attr.aria-pressed]="view() === 'free'"
+            (click)="setCameraView('free')"
+          >
+            {{ 'hexWorld.cameraModesShort.free' | t }}
+          </button>
+        </div>
         @if (isStudentSession()) {
           <generic-button
             #inventoryToggle
@@ -274,10 +320,17 @@
         } @else if (unitContent.hasValue()) {
           @if (unitLocked()) {
             <generic-callout tone="warning" [title]="'hexWorld.lockedTitle' | t">
-              {{
-                (unitOutOfLives() ? 'roadmapLabels.blockReason.no_lives' : 'hexWorld.lockedBody')
-                  | t
-              }}
+              <p>
+                {{
+                  (unitOutOfLives() ? 'roadmapLabels.blockReason.no_lives' : 'hexWorld.lockedBody')
+                    | t
+                }}
+              </p>
+              @if (unitLockedNextStep(); as nextStepText) {
+                <p class="hud-text">
+                  {{ 'worldsPage.unitOrder.nextStepLabel' | t }} {{ nextStepText }}
+                </p>
+              }
             </generic-callout>
           } @else if (readingSummary().available > 0) {
             <p class="hud-text">
@@ -321,7 +374,7 @@
     } @else if (atCastle()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         @if (allComplete()) {
-          <p class="hud-icon hud-icon-bounce">ðŸ†</p>
+          <p class="hud-icon hud-icon-bounce">🏆</p>
           <generic-title [level]="2" class="hud-title">
             {{ 'hexWorld.completed' | t }}
           </generic-title>
@@ -509,7 +562,7 @@
                 {{ NODE_TYPE_LABEL[a.type] | t }}
               }
               @if (a.difficulty) {
-                Â· {{ DIFFICULTY_LABEL[a.difficulty] | t }}
+                · {{ DIFFICULTY_LABEL[a.difficulty] | t }}
               }
             </p>
           }
@@ -817,6 +870,18 @@
           {{ 'hexWorld.retry' | t }}
         </generic-button>
       </div>
+    }
+
+    <!-- Unlock celebration: the readable sign of the camera trip and the gold ring. -->
+    @if (celebrationBanner(); as banner) {
+      <app-unlock-banner
+        [kind]="banner.kind"
+        [name]="banner.name"
+        [unitName]="banner.unitName"
+        [x]="banner.x"
+        [y]="banner.y"
+        (closed)="closeCelebration()"
+      />
     }
   </div>
 }

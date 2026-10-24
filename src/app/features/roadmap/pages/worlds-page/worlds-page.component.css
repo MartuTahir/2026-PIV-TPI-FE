@@ -177,6 +177,141 @@
   pointer-events: none;
 }
 
+/* Route without WebGL: the same islands in the same order, joined by one drawn line, so the
+   student still reads a path instead of a list. */
+.worlds-route-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-5) var(--space-3);
+  overflow: hidden;
+}
+
+.worlds-route-hint {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.worlds-route-scroll {
+  overflow-x: auto;
+}
+
+.worlds-route {
+  position: relative;
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-5) 0;
+}
+
+/* The path itself: one dashed line behind the stops, from the start to the goal. */
+.worlds-route::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--space-5) + 1.25rem);
+  right: 0;
+  left: 0;
+  height: 3px;
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--accent-gold) 0 10px,
+    transparent 10px 18px
+  );
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.route-stop {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  justify-items: center;
+  gap: var(--space-1);
+  min-width: 5.5rem;
+  padding: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--tpi-bg) 70%, transparent);
+  color: var(--tpi-text);
+  font-family: var(--font-ui);
+  text-align: center;
+}
+
+.route-stop:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.route-marker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid var(--accent-gold);
+  border-radius: 9999px;
+  background: var(--tpi-bg);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.route-stop-complete .route-marker {
+  border-color: var(--accent-success);
+}
+
+/* A locked stop keeps its number and its state in words: the dashed ring is not the only signal. */
+.route-stop-locked .route-marker {
+  border-style: dashed;
+}
+
+.route-name {
+  max-width: 7rem;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.route-state {
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
+/* Start and goal say it in words, not only with an icon or a colour. */
+.route-end {
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  color: var(--accent-gold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.route-end-icon {
+  position: absolute;
+  top: calc(var(--space-2) * -1);
+  right: calc(var(--space-2) * -1);
+  color: var(--accent-gold);
+}
+
+@media (width <= 30rem) {
+  .worlds-route {
+    gap: var(--space-2);
+  }
+
+  .route-stop {
+    min-width: 4.5rem;
+  }
+
+  .route-name {
+    max-width: 5.5rem;
+  }
+}
+
 .toast {
   position: fixed;
   top: 4rem;
@@ -269,4 +404,15 @@
     min-width: 0;
     max-width: none;
   }
+}
+
+.worlds-route-compact {
+  flex: none;
+  height: auto;
+  max-height: 12rem;
+  padding: var(--space-2) var(--space-3);
+}
+
+.worlds-route-compact .worlds-route {
+  padding-block: var(--space-2);
 }
