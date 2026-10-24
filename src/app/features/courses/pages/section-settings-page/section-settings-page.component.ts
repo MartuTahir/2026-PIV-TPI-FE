@@ -30,6 +30,7 @@ import { CourseContentService } from '../../data-access/course-content.service';
 import {
   CONTENT_URL_MAX_LENGTH,
   validateExternalUrl,
+  validateGithubRepositoryUrl,
 } from '../../data-access/course-content.models';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
@@ -523,7 +524,10 @@ export class SectionSettingsPageComponent {
     const section = this.section();
     if (!section || !this.canWrite() || this.isPublishingContent()) return;
     const title = value.title.trim();
-    const urlError = validateExternalUrl(value.externalUrl);
+    const urlError =
+      value.type === 'GITHUB_REPO'
+        ? validateGithubRepositoryUrl(value.externalUrl)
+        : validateExternalUrl(value.externalUrl);
     if (!title) {
       this.contentRequestError.set(this.i18n.t('courses.sectionSettings.titleRequired'));
       return;

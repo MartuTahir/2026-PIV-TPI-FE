@@ -1,13 +1,29 @@
 /**
  * Models and pure helpers for the academic content of a cohort (tpi-course):
- * files, links and external videos, in the cohort itself or in one of its sections.
+ * files, links, external videos and public GitHub repositories, in the cohort itself
+ * or in one of its sections.
  *
  * The backend speaks snake_case; the global case converter interceptor translates
  * the fields to and from the camelCase names used here.
  */
 
-/** Kind of content: a file stored in the object storage, or an external address. */
-export type CourseContentType = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL';
+/**
+ * Kind of content: a file stored in the object storage, an external address, or a public
+ * GitHub repository pinned to one commit.
+ */
+export type CourseContentType = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO';
+
+/** The commit a GITHUB_REPO content is pinned to; what students browse is that commit. */
+export interface CourseContentRepository {
+  owner: string;
+  name: string;
+  /** Branch, tag or commit the teacher published; a refresh follows it. */
+  ref: string;
+  commitSha: string;
+  description: string | null;
+  /** True when GitHub returned the tree cut or the backend kept only part of it. */
+  treeTruncated: boolean;
+}
 
 /** PENDING while the file is being uploaded; READY once it is available. */
 export type CourseContentStatus = 'PENDING' | 'READY';
@@ -20,8 +36,10 @@ export interface CourseContent {
   courseSectionId: string | null;
   type: CourseContentType;
   title: string;
-  /** Only for LINK and VIDEO_EXTERNAL. */
+  /** For LINK and VIDEO_EXTERNAL; for GITHUB_REPO, the repository at its pinned commit. */
   externalUrl: string | null;
+  /** Only for GITHUB_REPO. */
+  repository?: CourseContentRepository | null;
   /** Only for FILE. */
   fileName: string | null;
   /** Only for FILE. */
@@ -37,7 +55,7 @@ export interface CreateCourseContentRequest {
   type: CourseContentType;
   title: string;
   courseSectionId?: string;
-  /** Required for LINK and VIDEO_EXTERNAL. */
+  /** Required for LINK, VIDEO_EXTERNAL and GITHUB_REPO. */
   externalUrl?: string;
   /** Required for FILE. */
   fileName?: string;
@@ -149,6 +167,29 @@ export function validateContentFile(file: File): string {
   return '';
 }
 
+const GITHUB_HOSTS = new Set(['github.com', 'www.github.com']);
+
+/**
+ * Checks the address of a GitHub repository: a web address on github.com with an owner and a
+ * repository (`https://github.com/{owner}/{repo}`, optionally `/tree/{ref}`). This is only for
+ * UX: the backend parses it again, resolves it and rejects private or missing repositories.
+ *
+ * @returns the i18n key of an error message (it takes the `maxLength` param), or an empty
+ * string when the address looks like a repository
+ */
+export function validateGithubRepositoryUrl(raw: string): string {
+  const urlError = validateExternalUrl(raw);
+  if (urlError) {
+    return urlError;
+  }
+  const url = new URL(raw.trim());
+  const [owner, repository] = url.pathname.split('/').filter(Boolean);
+  if (!GITHUB_HOSTS.has(url.host.toLowerCase()) || !owner || !repository) {
+    return 'courses.content.errors.repositoryUrl';
+  }
+  return '';
+}
+
 /**
  * Checks the address of a link or an external video. Only plain web addresses
  * are accepted: anything else (for example `javascript:`) would run in the
@@ -195,6 +236,9 @@ export function contentIconName(item: CourseContent): 'pdf' | 'video' | 'link' |
       return 'video';
     case 'LINK':
       return 'link';
+    // The kit has no repository icon: a repository reads as a folder of files.
+    case 'GITHUB_REPO':
+      return 'folder';
     case 'FILE':
       return item.contentType === 'application/pdf' ? 'pdf' : 'folder';
   }
@@ -209,6 +253,14 @@ export function formatFileSize(bytes: number): string {
   }
   const format = (value: number): string => value.toFixed(1).replace('.', ',');
   return bytes < megabyte ? `${format(bytes / kilobyte)} KB` : `${format(bytes / megabyte)} MB`;
+}
+
+/** `owner/name` of a published repository, or null when the content is not one. */
+export function repositoryName(content: CourseContent): string | null {
+  const repository = content.repository;
+  return content.type === 'GITHUB_REPO' && repository
+    ? `${repository.owner}/${repository.name}`
+    : null;
 }
 
 /** Host of an external address, to show next to its title; the whole value if it is not parseable. */

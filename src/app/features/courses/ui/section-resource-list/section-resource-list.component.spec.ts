@@ -57,6 +57,36 @@ describe('SectionResourceListComponent', () => {
     expect(host.querySelectorAll('a').length).toBe(2);
   });
 
+  it('shows a repository by its owner and name and opens it on GitHub', () => {
+    fixture.componentRef.setInput('contents', [
+      {
+        ...BASE,
+        id: 'repo-1',
+        type: 'GITHUB_REPO',
+        title: 'TP final',
+        externalUrl: 'https://github.com/utn/tp-final/tree/0123abc',
+        fileName: null,
+        contentType: null,
+        size: null,
+        repository: {
+          owner: 'utn',
+          name: 'tp-final',
+          ref: 'main',
+          commitSha: '0123abc',
+          description: null,
+          treeTruncated: false,
+        },
+      },
+    ]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Repositorio de GitHub · utn/tp-final');
+    expect(host.querySelector('a')?.getAttribute('href')).toBe(
+      'https://github.com/utn/tp-final/tree/0123abc',
+    );
+  });
+
   it('emits a file when its open action is activated', () => {
     fixture.componentRef.setInput('contents', [BASE]);
     fixture.detectChanges();

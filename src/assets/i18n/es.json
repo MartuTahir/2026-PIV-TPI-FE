@@ -345,6 +345,14 @@
       "COURSE_BASE_NAME_TAKEN": "Ya existe una materia activa con ese nombre en la institución. Elegí otro nombre.",
       "COURSE_BASE_SHORT_NAME_TAKEN": "Ya existe una materia activa con esa sigla en la institución. Elegí otra sigla.",
       "COURSE_COHORT_NAME_TAKEN": "Ya existe un curso con ese nombre. Elegí otro nombre.",
+      "COURSE_REPOSITORY_URL_INVALID": "Ese link no es de un repositorio de GitHub. Usá la forma https://github.com/usuario/repositorio.",
+      "COURSE_REPOSITORY_NOT_FOUND": "No encontramos ese repositorio en GitHub, o no es público. Revisá el link o hacé público el repositorio.",
+      "COURSE_REPOSITORY_REF_NOT_FOUND": "La rama, etiqueta o commit del link no existe en el repositorio, o el repositorio está vacío.",
+      "COURSE_GITHUB_RATE_LIMITED": "GitHub está limitando los pedidos de la plataforma. Probá de nuevo en unos minutos.",
+      "COURSE_GITHUB_UNAVAILABLE": "No pudimos comunicarnos con GitHub. Probá de nuevo en unos minutos.",
+      "COURSE_REPOSITORY_PATH_NOT_FOUND": "Ese archivo o carpeta no está en la versión publicada del repositorio.",
+      "COURSE_REPOSITORY_SOURCE_GONE": "GitHub ya no tiene este archivo: el repositorio se borró o dejó de ser público. Avisale a tu docente.",
+      "COURSE_REPOSITORY_REFRESH_TOO_SOON": "El repositorio se actualizó hace un momento. Esperá {{ retryAfterSeconds }} segundos y volvé a intentar.",
       "DUPLICATE_LETTER": "Esa letra ya la usa otro estado. Elegí otra.",
       "INVALID_LETTER": "La letra debe ser una sola letra de la A a la Z.",
       "LETTER_USED_AS_NEXT_KEY": "Esa letra es la tecla para pasar al siguiente alumno. Elegí otra.",
@@ -12398,13 +12406,16 @@
       "externalVideo": "Video externo",
       "file": "Archivo · {{ size }}",
       "sizeUnavailable": "Tamaño no disponible",
-      "openVideoAria": "Ver el video {{ title }}"
+      "openVideoAria": "Ver el video {{ title }}",
+      "repository": "Repositorio de GitHub · {{ name }}",
+      "repositoryUnnamed": "Repositorio de GitHub"
     },
     "content": {
       "types": {
         "FILE": "Archivo",
         "LINK": "Enlace",
-        "VIDEO_EXTERNAL": "Video externo"
+        "VIDEO_EXTERNAL": "Video externo",
+        "GITHUB_REPO": "Repositorio de GitHub"
       },
       "errors": {
         "emptyFile": "El archivo está vacío.",
@@ -12415,7 +12426,8 @@
         "urlSpaces": "La URL no puede contener espacios.",
         "urlInvalid": "La URL no es válida.",
         "urlProtocol": "La URL debe empezar con http:// o https://.",
-        "urlCredentials": "La URL no puede incluir usuario ni contraseña."
+        "urlCredentials": "La URL no puede incluir usuario ni contraseña.",
+        "repositoryUrl": "La URL tiene que ser de un repositorio de GitHub, por ejemplo https://github.com/usuario/repositorio."
       }
     },
     "sectionSettings": {
@@ -12552,6 +12564,7 @@
       "open": "Abrir",
       "htmlType": "Código HTML",
       "htmlHint": "Escribí o pegá una página web antes de publicarla. Los alumnos ven la página, nunca el código.",
+      "repositoryHint": "Pegá el link de un repositorio público de GitHub. Se publica el último commit de la rama, y los alumnos ven esa versión hasta que la actualices.",
       "writeHtml": "Escribir código HTML"
     },
     "restrictionEditor": {

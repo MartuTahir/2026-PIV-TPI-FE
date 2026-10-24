@@ -5,7 +5,7 @@ import { GenericButton, GenericCheckbox, GenericIcon, GenericSpinner } from '@20
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
-import { CourseContent } from '../../data-access/course-content.models';
+import { CourseContent, repositoryName } from '../../data-access/course-content.models';
 
 /** Accessible list of ready resources assigned to one course section node. */
 @Component({
@@ -207,6 +207,8 @@ export type ContentIconName = 'pdf' | 'folder' | 'link' | 'video';
 export function contentIconName(content: CourseContent): ContentIconName {
   if (content.type === 'LINK') return 'link';
   if (content.type === 'VIDEO_EXTERNAL') return 'video';
+  // The kit has no repository icon: a repository reads as a folder of files.
+  if (content.type === 'GITHUB_REPO') return 'folder';
   return content.contentType === 'application/pdf' ? 'pdf' : 'folder';
 }
 
@@ -214,6 +216,12 @@ export function contentIconName(content: CourseContent): ContentIconName {
 export function contentDetails(i18n: I18nPort, content: CourseContent): string {
   if (content.type === 'LINK') return i18n.t('courses.resourceList.externalLink');
   if (content.type === 'VIDEO_EXTERNAL') return i18n.t('courses.resourceList.externalVideo');
+  if (content.type === 'GITHUB_REPO') {
+    const name = repositoryName(content);
+    return name
+      ? i18n.t('courses.resourceList.repository', { name })
+      : i18n.t('courses.resourceList.repositoryUnnamed');
+  }
   return i18n.t('courses.resourceList.file', { size: fileSize(i18n, content.size) });
 }
 

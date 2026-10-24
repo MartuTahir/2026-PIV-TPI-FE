@@ -44,6 +44,13 @@ import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.mode
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
 
+/** How a roadmap node reads a resource: a repository opens on GitHub, like a link. */
+function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
+  if (content.type === 'FILE') return 'FILE';
+  if (content.type === 'VIDEO_EXTERNAL') return 'VIDEO';
+  return 'LINK';
+}
+
 /**
  * Smart section-level resource loader used by the cohort overview. For whoever edits the course,
  * the resources are the reading nodes of the section's roadmap unit, listed with its challenges.
@@ -183,7 +190,7 @@ export class SectionResourcesContainerComponent {
     return this.contents().map(content => ({
       id: content.id,
       title: content.title,
-      kind: content.type === 'FILE' ? 'FILE' : content.type === 'LINK' ? 'LINK' : 'VIDEO',
+      kind: roadmapKindOf(content),
       icon: contentIconName(content),
       detail: isHtmlPage(content)
         ? this.i18n.t('courses.htmlPage.kind')

@@ -10,8 +10,10 @@ import {
   externalHost,
   formatFileSize,
   mimeTypeFor,
+  repositoryName,
   validateContentFile,
   validateExternalUrl,
+  validateGithubRepositoryUrl,
 } from './course-content.models';
 
 const es = spanishI18n();
@@ -195,16 +197,54 @@ describe('course-content.models', () => {
     });
   });
 
+  describe('validateGithubRepositoryUrl', () => {
+    const check = (raw: string): string =>
+      es.t(validateGithubRepositoryUrl(raw), { maxLength: CONTENT_URL_MAX_LENGTH });
+
+    it('accepts a repository, with or without a branch', () => {
+      expect(check('https://github.com/utn/tp-final')).toBe('');
+      expect(check('https://github.com/utn/tp-final/tree/develop')).toBe('');
+      expect(check('  https://www.github.com/utn/tp-final.git  ')).toBe('');
+    });
+
+    it('rejects another host or an address without owner and repository', () => {
+      expect(check('https://gitlab.com/utn/tp-final')).toContain('repositorio de GitHub');
+      expect(check('https://github.com/utn')).toContain('repositorio de GitHub');
+      expect(check('https://github.com/')).toContain('repositorio de GitHub');
+    });
+
+    it('applies the checks of any address first', () => {
+      expect(check('')).toContain('obligatoria');
+      expect(check('javascript:alert(1)')).toContain('http');
+    });
+  });
+
   describe('presentation helpers', () => {
     it('labels each content type', () => {
       expect(es.t(contentTypeLabel('FILE'))).toBe('Archivo');
       expect(es.t(contentTypeLabel('LINK'))).toBe('Enlace');
       expect(es.t(contentTypeLabel('VIDEO_EXTERNAL'))).toBe('Video externo');
+      expect(es.t(contentTypeLabel('GITHUB_REPO'))).toBe('Repositorio de GitHub');
+    });
+
+    it('names a repository by its owner and name', () => {
+      const repository = {
+        owner: 'utn',
+        name: 'tp-final',
+        ref: 'main',
+        commitSha: 'abc',
+        description: null,
+        treeTruncated: false,
+      };
+      expect(repositoryName(content({ type: 'GITHUB_REPO', repository }))).toBe('utn/tp-final');
+      expect(repositoryName(content({ type: 'GITHUB_REPO', repository: null }))).toBeNull();
+      expect(repositoryName(content({ type: 'LINK' }))).toBeNull();
     });
 
     it('picks an icon by type, with a PDF icon for PDF files', () => {
       expect(contentIconName(content({ type: 'VIDEO_EXTERNAL' }))).toBe('video');
       expect(contentIconName(content({ type: 'LINK' }))).toBe('link');
+      expect(contentIconName(content({ type: 'GITHUB_REPO' }))).toBe('folder');
       expect(contentIconName(content({ contentType: 'application/pdf' }))).toBe('pdf');
       expect(contentIconName(content({ contentType: 'text/csv' }))).toBe('folder');
     });

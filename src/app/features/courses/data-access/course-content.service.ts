@@ -143,8 +143,8 @@ export class CourseContentService {
   }
 
   /**
-   * Publishes what the form collected: a file in three steps, or a link or an
-   * external video in one. If the upload of a file fails, the pending record is
+   * Publishes what the form collected: a file in three steps, or a link, an
+   * external video or a GitHub repository in one. If the upload of a file fails, the pending record is
    * deleted on a best-effort basis so it does not wait for the server cleanup.
    *
    * @param courseCohortId Identifier of the cohort.

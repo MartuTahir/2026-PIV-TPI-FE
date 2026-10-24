@@ -345,6 +345,14 @@
       "COURSE_BASE_NAME_TAKEN": "An active subject with that name already exists in the institution. Choose another name.",
       "COURSE_BASE_SHORT_NAME_TAKEN": "An active subject with that short name already exists in the institution. Choose another short name.",
       "COURSE_COHORT_NAME_TAKEN": "A course with that name already exists. Choose another name.",
+      "COURSE_REPOSITORY_URL_INVALID": "That link is not a GitHub repository. Use the form https://github.com/user/repository.",
+      "COURSE_REPOSITORY_NOT_FOUND": "We couldn't find that repository on GitHub, or it is not public. Check the link or make the repository public.",
+      "COURSE_REPOSITORY_REF_NOT_FOUND": "The branch, tag or commit in the link doesn't exist in the repository, or the repository is empty.",
+      "COURSE_GITHUB_RATE_LIMITED": "GitHub is limiting the requests of the platform. Try again in a few minutes.",
+      "COURSE_GITHUB_UNAVAILABLE": "We couldn't reach GitHub. Try again in a few minutes.",
+      "COURSE_REPOSITORY_PATH_NOT_FOUND": "That file or folder is not in the published version of the repository.",
+      "COURSE_REPOSITORY_SOURCE_GONE": "GitHub no longer has this file: the repository was deleted or is no longer public. Let your teacher know.",
+      "COURSE_REPOSITORY_REFRESH_TOO_SOON": "The repository was updated a moment ago. Wait {{ retryAfterSeconds }} seconds and try again.",
       "DUPLICATE_LETTER": "Another status already uses that letter. Pick another.",
       "INVALID_LETTER": "The letter must be a single letter from A to Z.",
       "LETTER_USED_AS_NEXT_KEY": "That letter is the key that moves to the next student. Pick another.",
@@ -12398,13 +12406,16 @@
       "externalVideo": "External video",
       "file": "File · {{ size }}",
       "sizeUnavailable": "Size not available",
-      "openVideoAria": "Watch the video {{ title }}"
+      "openVideoAria": "Watch the video {{ title }}",
+      "repository": "GitHub repository · {{ name }}",
+      "repositoryUnnamed": "GitHub repository"
     },
     "content": {
       "types": {
         "FILE": "File",
         "LINK": "Link",
-        "VIDEO_EXTERNAL": "External video"
+        "VIDEO_EXTERNAL": "External video",
+        "GITHUB_REPO": "GitHub repository"
       },
       "errors": {
         "emptyFile": "The file is empty.",
@@ -12415,7 +12426,8 @@
         "urlSpaces": "The URL can't contain spaces.",
         "urlInvalid": "The URL isn't valid.",
         "urlProtocol": "The URL must start with http:// or https://.",
-        "urlCredentials": "The URL can't include a username or password."
+        "urlCredentials": "The URL can't include a username or password.",
+        "repositoryUrl": "The URL must be a GitHub repository, for example https://github.com/user/repository."
       }
     },
     "sectionSettings": {
@@ -12552,6 +12564,7 @@
       "open": "Open",
       "htmlType": "HTML code",
       "htmlHint": "Write or paste a web page before publishing it. Students see the page, never the code.",
+      "repositoryHint": "Paste the link of a public GitHub repository. The latest commit of the branch is published, and students see that version until you update it.",
       "writeHtml": "Write HTML code"
     },
     "restrictionEditor": {
