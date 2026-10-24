@@ -9864,6 +9864,7 @@
         "challengesSection": "Challenges",
         "totalAttempts": "total attempts",
         "livesExhaustedPrefix": "Ran out of lives ",
+        "livesUnavailable": "Lives balance not reported.",
         "riskSection": "Risk and evolution",
         "movedTo": "moved to",
         "comparedPrefix": "Compared to previous measurement. Calculated on ",
