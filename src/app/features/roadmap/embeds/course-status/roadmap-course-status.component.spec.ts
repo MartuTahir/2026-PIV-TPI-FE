@@ -160,7 +160,8 @@ describe('RoadmapCourseStatusComponent (opens and syncs the roadmap of a page)',
       open(COURSE_SEED_ID);
 
       expect(text()).toContain('No se actualizaron las unidades desde Materias');
-      expect(text()).toContain('Materias no responde');
+      expect(text()).toContain('Los contenidos del curso no responden');
+      expect(text()).not.toMatch(/backend/i);
       expect(store().sections().length).toBe(before);
 
       vi.mocked(port().syncSections).mockRestore();
@@ -175,7 +176,7 @@ describe('RoadmapCourseStatusComponent (opens and syncs the roadmap of a page)',
 
       open(COURSE_SEED_ID);
 
-      expect(text()).toContain('La materia está archivada');
+      expect(text()).toContain('El curso está archivado');
       expect(button('Reintentar')).toBeUndefined();
     });
 

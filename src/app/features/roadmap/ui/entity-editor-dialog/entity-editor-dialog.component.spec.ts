@@ -165,6 +165,14 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(saved().contentId).toBeUndefined();
   });
 
+  it('tells the material failure in user terms, without naming internal services (audit ERR-311)', async () => {
+    await open({ status: 'error', materials: [] }, 'mat-1');
+
+    expect(text()).toContain('El servicio de archivos no respondió');
+    expect(text()).toContain('se mantiene sin cambios');
+    expect(text()).not.toMatch(/Materias|Motor|backend/i);
+  });
+
   it('asks to load the materials again from the error message', async () => {
     await open({ status: 'error', materials: [] });
     let retries = 0;
@@ -554,6 +562,8 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     });
     fixture.detectChanges();
     expect(text()).toContain('No se pudieron cargar los desafíos');
+    expect(text()).toContain('No pudimos conectar con el servicio de desafíos');
+    expect(text()).not.toContain('El Motor no respondió');
     expect(live?.textContent).toContain('No se pudieron cargar los desafíos');
     // The callout is not a second live region inside it.
     expect(
@@ -608,14 +618,15 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
     });
   });
 
-  it('says the Motor archived the challenge and how to fix the node', async () => {
+  it('says the challenge was archived, without naming the Motor, and how to fix the node', async () => {
     await openArchived();
 
-    expect(text()).toContain('El Motor dio de baja este desafío');
+    expect(text()).toContain('Este desafío fue dado de baja y ya no está disponible');
+    expect(text()).not.toContain('Motor');
     expect(text()).toContain('Elegí otro desafío y marcá «Disponible»');
     expect(component.challengeOptions()[0]).toEqual({
       value: 'challenge-archived',
-      label: 'Desafío dado de baja por el Motor',
+      label: 'Desafío dado de baja en el catálogo',
     });
   });
 

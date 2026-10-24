@@ -535,6 +535,18 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
       };
     },
 
+    /** PUT /api/llm/admin/consumption/ceiling [not in the contract yet] */
+    setCeiling(body) {
+      const ceiling = String(body?.ceiling_usd ?? '');
+      if (!AMOUNT_PATTERN.test(ceiling) || toUnits(ceiling) <= 0) {
+        throw new LlmProblem(422, 'invalid_amount');
+      }
+      const reason = String(body?.reason ?? '').trim();
+      if (!reason || reason.length > MAX_REASON_LENGTH) throw invalidParameter('reason');
+      state.ceiling_usd = fromUnits(toUnits(ceiling));
+      return { ceiling_usd: state.ceiling_usd };
+    },
+
     /** PUT /api/llm/admin/courses/{course_cohort_id}/ai-budget [3.7.0, not merged yet] */
     setCourseBudget(courseId, body) {
       const total = String(body?.total_usd ?? '');
@@ -688,6 +700,10 @@ export function registerAiConsumptionMock(app, { requireSession }) {
   app.get(
     `${base}/users`,
     handle(req => api.users(req.query)),
+  );
+  app.put(
+    `${base}/ceiling`,
+    handle(req => api.setCeiling(req.body)),
   );
   app.put(
     '/api/llm/admin/courses/:courseCohortId/ai-budget',

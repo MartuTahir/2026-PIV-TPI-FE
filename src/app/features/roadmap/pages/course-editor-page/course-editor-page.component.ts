@@ -5,6 +5,7 @@ import { filter, map } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericSpinner,
@@ -59,6 +60,7 @@ const GUIDE_TAB_PARAM = 'guia';
     RoadmapCourseStatusComponent,
     MentorEditorComponent,
     GenericBadge,
+    GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericSpinner,
@@ -190,9 +192,12 @@ export class CourseEditorPageComponent {
     stream: ({ params }) => this.mentors.fetch(params),
   });
 
-  /** What the course has saved; Hernán's defaults if it cannot be read. */
+  /**
+   * What the course has saved. Null while it loads and when it cannot be read: showing Hernán's
+   * defaults then would let the teacher save over a customised guide they never saw.
+   */
   readonly mentor = computed<CourseMentor | null>(() => {
-    if (this.mentorResource.isLoading()) return null;
+    if (this.mentorResource.isLoading() || this.mentorResource.error()) return null;
     return this.mentorResource.hasValue() ? this.mentorResource.value() : DEFAULT_COURSE_MENTOR;
   });
 

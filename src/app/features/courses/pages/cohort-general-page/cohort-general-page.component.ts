@@ -122,7 +122,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
         >
           <span titleExtra>
             @if (isStudent()) {
-              <app-help-hint [topic]="help.lockedSections" />
+              <app-help-hint [topic]="help.studentCourseContent" />
             } @else {
               <app-help-hint [topic]="help.sectionVisibility" />
             }

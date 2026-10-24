@@ -1616,12 +1616,15 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     fixture.componentInstance.addChallenge();
     (store() as unknown as { _sectionSync: { set: (s: unknown) => void } })._sectionSync.set({
       status: 'error',
-      message: 'Courses no responde',
+      message: spanishI18n().t('roadmapStore.syncDown'),
       retryable: true,
     });
     fixture.detectChanges();
 
-    expect(errorToast).toHaveBeenCalledWith('Courses no responde');
+    const shown = errorToast.mock.calls[0][0];
+    expect(shown).toBe(spanishI18n().t('roadmapStore.syncDown'));
+    expect(shown).not.toMatch(/Materias|Motor|backend/i);
+    expect(shown).toContain('Intentá de nuevo más tarde');
     expect(fixture.componentInstance.editing()).toBeNull();
   });
 
@@ -1732,6 +1735,40 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       available: true,
     });
     expect(location.getState()).not.toHaveProperty('createdChallengeForNode');
+  });
+
+  describe('the authored challenge cannot be found (audit ERR-281)', () => {
+    const CREATED_MISSING = (): string => spanishI18n().t('roadmapNodes.createdChallengeMissing');
+
+    function expectMissingToast(errorToast: { mock: { calls: unknown[][] } }): void {
+      expect(errorToast.mock.calls[0][0]).toBe(CREATED_MISSING());
+      expect(CREATED_MISSING()).not.toMatch(/Motor|backend/i);
+      expect(CREATED_MISSING()).toContain('Asignalo desde la lista');
+    }
+
+    it('tells so when the catalogue does not list it', () => {
+      const section = handBack('PUBLISHED');
+      vi.spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges').mockReturnValue(
+        of({ content: [] }) as unknown as ReturnType<ChallengesService['getOwnChallenges']>,
+      );
+      const errorToast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+
+      mount(section.name);
+
+      expectMissingToast(errorToast);
+    });
+
+    it('tells so when the catalogue read fails', () => {
+      const section = handBack('PUBLISHED');
+      vi.spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges').mockReturnValue(
+        throwError(() => ({ status: 503 })),
+      );
+      const errorToast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+
+      mount(section.name);
+
+      expectMissingToast(errorToast);
+    });
   });
 
   it('turns a new node into a practical challenge node when a practical challenge was authored', async () => {
