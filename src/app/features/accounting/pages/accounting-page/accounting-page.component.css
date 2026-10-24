@@ -131,38 +131,8 @@ generic-page-loading {
   margin-top: var(--space-3);
 }
 
-/* ui-kit#208: a card holding an empty recent list stacks its content, so the empty block below
-   fills the height left under the header and centres its text both ways.
-   ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#208. */
-.wallet ::ng-deep .tpi-card:has(> .recent-empty) {
-  display: flex;
-  flex-direction: column;
-}
-
-/* Same dashed box as the kit's empty state (.tpi-empty), as on the XP card. */
 .recent-empty {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: center;
-  margin: var(--space-3) 0 0;
-  padding: var(--space-5) var(--space-4);
-  border: var(--border-width) dashed var(--border-subtle);
-  border-radius: var(--radius-card);
-  text-align: center;
-  color: var(--text-muted);
-}
-
-.recent-empty-title,
-.recent-empty-text {
-  margin: 0;
-}
-
-.recent-empty-title {
-  font-weight: 600;
-  color: var(--text-primary);
+  margin-top: var(--space-3);
 }
 
 .see-more {
@@ -177,12 +147,6 @@ generic-page-loading {
   bottom: var(--space-4);
   z-index: var(--z-sticky);
   align-self: center;
-}
-
-/* Outlined in the text color (white on the dark themes) so it stands out over the cards.
-   ui-review: UI-004; the kit button draws its box in an inner element. */
-.more-below ::ng-deep .tpi-btn {
-  border: 2px solid var(--text-primary);
 }
 
 @media (width < 1100px) {

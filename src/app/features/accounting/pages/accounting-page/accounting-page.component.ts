@@ -273,6 +273,14 @@ export class AccountingPageComponent {
     () => this.moreBelowPending() && this.lowerRowBelow(),
   );
 
+  /**
+   * Ends the hint once the focus goes into the cards: whoever tabs through them reaches the second
+   * row on their own, and the hint held at the bottom could cover what has the focus.
+   */
+  protected endMoreBelow(): void {
+    this.moreBelowPending.set(false);
+  }
+
   /** Scrolls to the second row of the wallet and moves the focus there, as the hint goes away. */
   protected showLowerRow(): void {
     const row = this.lowerRow()?.nativeElement;

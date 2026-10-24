@@ -468,10 +468,10 @@ describe('AccountingPageComponent', () => {
       expect(auctions.textContent).not.toContain('Espada');
     });
 
-    it('shows the empty block, with its icon, title and description, when there is nothing to list', async () => {
+    it('shows the kit empty state, with its icon, title and description, when there is nothing to list', async () => {
       const { host } = await open('/accounting', { coins: movementsPage([coin('c1')], 1) });
       const [auctions, latest] = Array.from(host.querySelectorAll('generic-section-card'));
-      const empty = auctions.querySelector('.recent-empty');
+      const empty = auctions.querySelector('generic-empty-state.recent-empty');
 
       expect(empty?.querySelector('generic-icon')).not.toBeNull();
       expect(empty?.textContent).toContain('Sin subastas ganadas');
@@ -713,6 +713,9 @@ describe('AccountingPageComponent', () => {
         expect(host.querySelector('.more-below')?.textContent).toContain(
           'Más abajo: movimientos y XP',
         );
+        expect(host.querySelector('.more-below generic-button')?.getAttribute('variant')).toBe(
+          'primary',
+        );
 
         host.querySelector<HTMLButtonElement>('.more-below button')?.click();
         expect(scrollIntoView).toHaveBeenCalledTimes(1);
@@ -725,6 +728,43 @@ describe('AccountingPageComponent', () => {
         // Back at the top, the row is below again, but the hint already did its job.
         seen(false, 900);
         harness.detectChanges();
+        expect(host.querySelector('.more-below')).toBeNull();
+      } finally {
+        vi.unstubAllGlobals();
+        localStorage.removeItem('tpi-accounting-more-below-seen');
+      }
+    });
+
+    it('drops the hint once the focus goes into the cards, so it never covers what has it', async () => {
+      let report: IntersectionObserverCallback | undefined;
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(callback: IntersectionObserverCallback) {
+            report = callback;
+          }
+          observe = vi.fn();
+          disconnect = vi.fn();
+        },
+      );
+      localStorage.removeItem('tpi-accounting-more-below-seen');
+      try {
+        const { host, harness } = await open('/accounting');
+        report?.(
+          [
+            {
+              isIntersecting: false,
+              boundingClientRect: { top: 900 },
+            } as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver,
+        );
+        harness.detectChanges();
+        expect(host.querySelector('.more-below')).not.toBeNull();
+
+        host.querySelector<HTMLElement>('.wallet a.see-more')?.focus();
+        harness.detectChanges();
+
         expect(host.querySelector('.more-below')).toBeNull();
       } finally {
         vi.unstubAllGlobals();

@@ -77,7 +77,7 @@
         <app-economy-stats parts="balance" [course]="loaded" (filter)="filterBy($event)" />
         <!-- Two rows that share their height: latest auctions with the equipment, latest
              movements with the XP. -->
-        <div class="wallet">
+        <div class="wallet" (focusin)="endMoreBelow()">
           <ng-template
             #recentList
             let-rows
@@ -104,13 +104,13 @@
                 </generic-button>
               </generic-empty-state>
             } @else if (rows.length === 0) {
-              <!-- ui-kit#208: GenericEmptyState has no borderless variant that fills its card;
-                   ui-kit#209: GenericIcon has no empty-list icon yet (folder stands in for it). -->
-              <div class="recent-empty">
-                <generic-icon name="folder" [size]="28" />
-                <p class="recent-empty-title">{{ emptyTitleKey | t }}</p>
-                <p class="recent-empty-text">{{ emptyKey | t }}</p>
-              </div>
+              <generic-empty-state
+                class="recent-empty"
+                [title]="emptyTitleKey | t"
+                [description]="emptyKey | t"
+              >
+                <generic-icon icon name="folder" [size]="28" />
+              </generic-empty-state>
             } @else {
               <!-- Same row as the full list of movements: the item art of the resource,
                      which generic-list-item cannot lead with (it only takes a generic-icon). -->
@@ -203,7 +203,7 @@
         <!-- Only the first row fits on many screens: this tells there is more below. -->
         @if (showMoreBelow()) {
           <div class="more-below">
-            <generic-button variant="secondary" size="sm" (click)="showLowerRow()">
+            <generic-button variant="primary" size="sm" (click)="showLowerRow()">
               <generic-icon name="arrow-down" [size]="16" />
               {{ 'accounting.recent.moreBelow' | t }}
             </generic-button>
