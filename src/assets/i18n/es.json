@@ -7940,9 +7940,9 @@
       "help": {
         "monthSummary": {
           "title": "Resumen del mes",
-          "step1": "Elegís el mes en curso o uno de los once anteriores. Los meses se miden en UTC.",
+          "step1": "Cuánto gastó la IA en el mes elegido, cuánto queda del límite mensual y el saldo de los proveedores. Elegís el mes en curso o uno de los once anteriores. Los meses se miden en UTC.",
           "step2": "El mes en curso es parcial: cuenta desde el día 1 hasta hoy. Un mes cerrado cuenta todos sus días.",
-          "step3": "No se cuentan los cursos con la IA desactivada."
+          "step3": "No se cuentan los cursos con la IA desactivada. Los importes son estimados: se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor."
         },
         "monthMetrics": {
           "title": "Datos del mes",
@@ -7951,9 +7951,9 @@
           "step3": "La proyección de cierre es lineal (costo ÷ días transcurridos × días del mes) y solo aparece en el mes en curso."
         },
         "ceilingUsage": {
-          "title": "Uso del techo mensual",
-          "step1": "El techo mensual es el monto contra el que se mide el gasto de IA; llegar a él no corta el uso. El porcentaje puede pasar de 100 %.",
-          "step2": "Uso normal, por debajo de 70 %; Atención, desde 70 %; Crítico, desde 90 %; Techo alcanzado o superado, desde 100 %.",
+          "title": "Uso del límite mensual",
+          "step1": "El límite mensual es el monto contra el que se mide el gasto de IA; llegar a él no corta el uso. El porcentaje puede pasar de 100 %.",
+          "step2": "Uso normal, por debajo de 70 %; Atención, desde 70 %; Crítico, desde 90 %; Límite alcanzado o superado, desde 100 %.",
           "step3": "La barra se llena como máximo hasta 100 %, aunque el uso sea mayor."
         },
         "providersBalance": {
@@ -8017,7 +8017,7 @@
         "evaluator": "Evaluador",
         "rag": "RAG",
         "moderation": "Moderador",
-        "generator": "Generador de desafíos teóricos",
+        "generator": "Generador de teóricos",
         "authoring": "Copiloto de autoría",
         "openAnswerGrader": "Corrector de desafíos teóricos",
         "practicalGrader": "Corrector de desafíos prácticos",
@@ -8026,7 +8026,6 @@
       },
       "summary": {
         "title": "Resumen del mes",
-        "description": "Cuánto gastó la IA en el mes elegido, cuánto queda del techo mensual y el saldo de los proveedores.",
         "filters": {
           "label": "Filtros del resumen",
           "month": "Mes"
@@ -8039,20 +8038,39 @@
           "closed": "Mes cerrado",
           "tokensIn": "Tokens de entrada",
           "tokensOut": "Tokens de salida",
-          "ceiling": "Techo mensual",
           "projected": "Proyección de cierre",
-          "projectedHint": "Estimación lineal hasta el fin de mes."
+          "projectedHint": "Estimación lineal hasta el fin de mes.",
+          "estimatedTag": "est."
         },
         "ceiling": {
-          "title": "Uso del techo mensual",
-          "percent": "{{ percent }} del techo",
-          "barLabel": "Uso del techo mensual: {{ cost }} de {{ ceiling }}",
+          "title": "Uso del límite mensual",
+          "percent": "{{ percent }} del límite de {{ ceiling }} usado",
+          "barLabel": "Uso del límite mensual: {{ cost }} de {{ ceiling }}",
+          "edit": {
+            "button": "Editar límite",
+            "title": "Editar límite mensual",
+            "subtitle": "Rige desde el mes en curso.",
+            "label": "Límite mensual (U$S)",
+            "placeholder": "Ingresá el límite mensual",
+            "help": "Límite actual: {{ current }}. Es el total del mes, no un incremento.",
+            "save": "Guardar límite",
+            "saved": "Límite mensual actualizado.",
+            "saveFailed": "No se pudo guardar el límite. Probá de nuevo.",
+            "rejected": "No se pudo guardar: el servicio rechazó el monto o el motivo. Revisalos y probá de nuevo.",
+            "reasonLabel": "Motivo",
+            "reasonPlaceholder": "Contanos por qué cambiás el límite",
+            "cancel": "Cancelar",
+            "sending": "Guardando…",
+            "invalidAmount": "El monto debe ser un número positivo con hasta 4 decimales.",
+            "maximumUsd": "El límite no puede superar {{ maximum }}.",
+            "reasonRequired": "Contanos el motivo del cambio."
+          },
           "levels": {
             "ok": "Uso normal",
-            "warning": "Atención: se acerca al techo",
-            "critical": "Crítico: el techo está por agotarse",
-            "exceeded": "Techo alcanzado o superado",
-            "unknown": "Sin dato del techo"
+            "warning": "Atención: se acerca al límite",
+            "critical": "Crítico: el límite está por agotarse",
+            "exceeded": "Límite alcanzado o superado",
+            "unknown": "Sin dato del límite"
           }
         },
         "balance": {
@@ -8197,8 +8215,8 @@
         "errors": "Errores",
         "errorRate": "Tasa de error",
         "shareChart": "Participación en el costo",
-        "shareList": "Costo y participación por funcionalidad",
-        "shareChartCaption": "Distribución porcentual del costo por funcionalidad",
+        "shareSource": "Costo registrado por cada funcionalidad de IA en el mes elegido.",
+        "shareSourceLink": "Ver detalle por funcionalidad",
         "otherDomains": "Otras",
         "viewCards": "Tarjetas",
         "viewList": "Lista",
