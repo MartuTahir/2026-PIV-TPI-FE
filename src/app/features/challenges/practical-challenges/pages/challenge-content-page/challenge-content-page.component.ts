@@ -1082,10 +1082,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   /** Answer key of the SQL challenge. */
   readonly sqlKey = computed<SqlAnswerKeyDraft>(() => {
     const file = this.sqlKeyFile();
+    const edited = this.editedSqlKey();
+    // A baseline refresh can replace the draft file under the cache: the file wins then.
+    const pending = edited && file === toSqlAnswerKeyFile(edited) ? edited : undefined;
     return (
-      this.editedSqlKey() ??
-      (file?.trim() ? fromSqlAnswerKeyFile(file) : undefined) ??
-      emptySqlAnswerKey()
+      pending ?? (file?.trim() ? fromSqlAnswerKeyFile(file) : undefined) ?? emptySqlAnswerKey()
     );
   });
 
