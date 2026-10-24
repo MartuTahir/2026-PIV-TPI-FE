@@ -96,6 +96,8 @@ interface ProgressLine {
         @if (comparisonRows().length >= 2) {
           <app-group-comparison-table
             [summaries]="comparisonRows()"
+            [retrying]="cohortProgress.isLoading()"
+            (retryRequested)="cohortProgress.reload()"
             (groupSelected)="selectGroupFromComparison($event)"
           />
         }

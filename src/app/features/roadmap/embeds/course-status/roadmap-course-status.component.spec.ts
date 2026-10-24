@@ -145,14 +145,12 @@ describe('RoadmapCourseStatusComponent (opens and syncs the roadmap of a page)',
       expect(sync).toHaveBeenCalledTimes(1);
     });
 
-    it('says it is updating the units while Courses answers', () => {
+    it('shows nothing while Courses answers', () => {
       vi.spyOn(port(), 'syncSections').mockReturnValue(new Subject<Roadmap>().asObservable());
 
       open(COURSE_SEED_ID);
 
-      expect(root().querySelector('.sync-status')?.textContent).toContain(
-        'Actualizando las unidades desde Materias',
-      );
+      expect(root().textContent?.trim()).toBe('');
     });
 
     it('shows the error with Courses down, keeps the units and syncs on the retry', () => {

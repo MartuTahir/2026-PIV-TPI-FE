@@ -11,6 +11,7 @@ import {
   linkedSignal,
   model,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -27,6 +28,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HTML_LANG } from '../../../../core/i18n/i18n.models';
+import { ToastService } from '../../../../core/services/toast.service';
 import { AccessHistoryEntry, AccessHistoryPage } from '../../data-access/access-history.models';
 import { isRejectedPage } from '../../data-access/access-history.errors';
 import { AccessHistoryService } from '../../data-access/access-history.service';
@@ -120,6 +122,7 @@ const DEFAULT_PAGE_SIZE = 10;
 })
 export class AccessHistoryPanelComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
   private readonly pager = viewChild<unknown, ElementRef<HTMLElement>>('pager', {
@@ -192,8 +195,13 @@ export class AccessHistoryPanelComponent {
 
   constructor() {
     effect(() => {
-      if (this.rejectedPage() || this.pastTheEnd()) {
+      const rejected = this.rejectedPage();
+      if (rejected || this.pastTheEnd()) {
         this.page.set(0);
+        // Said once, so the jump back to the first page does not look like a glitch.
+        if (rejected) {
+          untracked(() => this.toast.info(this.i18n.t('profile.accessHistory.pageGone')));
+        }
       }
     });
   }

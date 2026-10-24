@@ -33,6 +33,7 @@ graphify-out/
 .skill-hub/
 .harness/bypass.log
 .harness/status.log
+.claude/qa-config.md
 
 # ui-review reports are generated per run
 docs/skills/ui-review/reports/
