@@ -4,9 +4,9 @@ import type {
   NodeProgress,
   RuleGroup,
 } from '../data-access/roadmap/roadmap.models';
-import { prerequisitesOf } from './unlock-rules';
 import { missingRuleOf } from './missing-rule';
 import { flatRule } from './rule-tree';
+import { blocksOnlyTheAttempt, prerequisitesOf } from './unlock-rules';
 
 /**
  * What the student's progress tells the 3D world about the fog. The world used to reveal a stretch
@@ -66,20 +66,20 @@ export function prerequisiteRuleMetOf(
 }
 
 /**
- * The fog once the backend reported the unit's nodes. Each locked tower carries its own fog,
- * regardless of why it is locked. An enabled tower stays visible even if the saved rule changed.
- * A tower with no progress row reads as locked.
+ * The fog once the backend reported the unit's nodes. A lock that only prevents an attempt does
+ * not hide a tower whose prerequisites are met: the student can still inspect it and read nearby
+ * content. Other backend locks remain authoritative. A tower with no progress row reads as locked.
  */
 export function worldUnlockWithProgress(
   towerIds: readonly string[],
   rows: ReadonlyMap<string, NodeProgress>,
+  derived: WorldUnlock,
 ): WorldUnlock {
   const open = new Set(
     towerIds.filter(id => {
       const row = rows.get(id);
       if ((row?.status ?? 'locked') !== 'locked') return true;
-      // A local graph evaluation cannot overrule a lock reported by the server.
-      return false;
+      return blocksOnlyTheAttempt(row?.blockReason) && derived.open.has(id);
     }),
   );
   return { open, frontier: towerIds.find(id => !open.has(id)) ?? null };

@@ -1,5 +1,9 @@
 # NPC world: characters instead of chests (moon biome) — and how to bring it to other biomes
 
+> Historical design note. The current roadmap does not use NPCs for challenge access. For the
+> active prerequisite, mandatory reading, and fog rules, see
+> [Roadmap prerequisite and completion policy](./prerequisite-gate-policy.md).
+
 The hexagonal world (`/roadmap/play/:courseId/:sectionId`) renders one section as an island: each
 challenge node is a **tower** and the content nodes before it are its **chests**. The moon biome
 (`space`) is the prototype of a different way to play the same section:
