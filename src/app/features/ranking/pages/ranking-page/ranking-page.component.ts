@@ -728,15 +728,9 @@ export class RankingPageComponent {
               ? this.data.getRoadmapRanking(roadmapId, group)
               : this.data.getRanking(id, group)
             ).pipe(
-              catchError((error: unknown) => {
-                const failure = error instanceof RankingLoadError ? error.kind : 'unknown';
-                // The backend has the last word on who belongs to a course: keep it out of the
-                // picker for the rest of the session (K-03).
-                if (failure === 'forbidden') {
-                  this.refusedCourses.update(set => new Set(set).add(id));
-                }
-                return of({ failure });
-              }),
+              catchError((error: unknown) =>
+                of({ failure: error instanceof RankingLoadError ? error.kind : 'unknown' }),
+              ),
               startWith(undefined),
             )
           : of(undefined),

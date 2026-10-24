@@ -344,8 +344,6 @@ export class GeneralSubsectionCardComponent {
   readonly subsection = input.required<SectionResponse>();
   readonly depth = input<number>(2);
   readonly roadmapOnly = input(false);
-  /** Courses sections above this one, root first: its zone is created inside the closest one. */
-  readonly ancestors = input<readonly CourseSectionAncestor[]>([]);
   readonly subsectionsByParent = input<(parentId: string) => readonly SectionResponse[]>(() => []);
   readonly canWrite = input(false);
   readonly studentView = input(false);

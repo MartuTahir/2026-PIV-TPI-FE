@@ -268,6 +268,7 @@ function errorCode(error: unknown): string | undefined {
           @for (section of cardSections(); track section.id; let position = $index) {
             <div
               class="section-item"
+              [attr.data-section-id]="section.id"
               cdkDrag
               cdkDragLockAxis="y"
               [cdkDragDisabled]="!canWrite() || isReordering()"
@@ -289,6 +290,7 @@ function errorCode(error: unknown): string | undefined {
                 [restrictions]="restrictionSummariesById()"
                 [mutatingId]="mutatingSectionId()"
                 [isDragging]="isDraggingSection()"
+                [bulkExpanded]="bulkExpanded()"
                 (action)="handleSectionAction($event.section, $event.item)"
                 (completionRequested)="toggleSectionCompletion($event)"
               />
@@ -751,6 +753,8 @@ export class CohortGeneralPageComponent {
   /** State for reordering units. */
   readonly isReordering = signal(false);
   readonly isDraggingSection = signal(false);
+  /** Expand or collapse every section card at once; null leaves each card as it is. */
+  readonly bulkExpanded = signal<boolean | null>(null);
   readonly reorderError = signal('');
   private pendingSectionOrder: {
     cohortId: string;
@@ -1040,6 +1044,7 @@ export class CohortGeneralPageComponent {
     }
   }
 
+  /** Opens the subsection form under `parent`; only up to the fifth level. */
   openCreateSubsection(parent: SectionResponse): void {
     if (!this.canWrite() || this.getSectionDepth(parent) >= 5) return;
     this.sectionCreateError.set('');
@@ -1388,12 +1393,12 @@ export class CohortGeneralPageComponent {
 
   private moveSection(from: number, to: number): void {
     const cohortId = this.cohortId();
-    if (!cohortId || !this.canWrite() || this.isReordering()) return;
-    if (event.previousIndex === event.currentIndex) return;
+    if (!cohortId || !this.canWrite()) return;
+    if (from === to || from < 0 || to < 0 || to >= this.sections().length) return;
 
     if (this.isNonPrimaryRoadmap()) {
       const currentSections = [...this.cardSections()];
-      moveItemInArray(currentSections, event.previousIndex, event.currentIndex);
+      moveItemInArray(currentSections, from, to);
       const orderedIds = currentSections.map(s => s.id);
 
       this.isReordering.set(true);

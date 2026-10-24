@@ -345,8 +345,7 @@ export class GeneralSectionCardComponent {
 
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
     this.i18n.lang();
-    // The guided assistant is offered here: its floating button was removed (E-12).
-    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true, true);
+    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
   }
 
   /**

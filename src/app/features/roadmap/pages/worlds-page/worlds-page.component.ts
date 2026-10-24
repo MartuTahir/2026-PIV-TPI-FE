@@ -413,6 +413,9 @@ export class WorldsPageComponent implements OnDestroy {
             ...(groupId ? { group: groupId } : {}),
           }
         : undefined;
+    const cohortFacade = inject(CohortContextFacade, { optional: true });
+    const cachedCohort = cohortFacade?.cohort();
+    const cachedName = cachedCohort?.id === id ? cohortDisplayName(cachedCohort) : null;
     this.courseName = toSignal(
       cachedName !== null
         ? of(cachedName)

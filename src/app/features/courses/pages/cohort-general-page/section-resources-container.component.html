@@ -11,6 +11,7 @@
     [sectionTitle]="sectionTitle()"
     [resources]="resources()"
     [canLeaveToCreate]="true"
+    [courseSectionId]="roadmapOnly() ? '' : courseSectionId()"
     [canAddHtmlPage]="!roadmapOnly()"
     [aiEnabled]="aiEnabled()"
     (addResource)="openSectionResources($event)"
