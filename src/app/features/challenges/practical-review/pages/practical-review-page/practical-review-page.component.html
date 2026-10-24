@@ -361,6 +361,15 @@
         [late]="late()"
         [technicalLoading]="correctionLoading()"
       />
+      @if (isTeacher && isRefactoringChallenge()) {
+        <app-refactoring-evidence
+          [evidence]="refactoringEvidence()"
+          [loading]="refactoringLoading()"
+          [error]="refactoringError()"
+          [showAudit]="true"
+          (retry)="retryRefactoringCorrection()"
+        />
+      }
       @if (correctionData()) {
         @if (dimensions().length > 0) {
           <section aria-labelledby="breakdown-title" class="block">
