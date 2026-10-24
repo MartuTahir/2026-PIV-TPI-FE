@@ -105,8 +105,25 @@ describe('CohortGitIntegrationComponent', () => {
     render();
 
     expect(text()).toContain('No pudimos leer la organización vinculada.');
+    expect(linkButton().disabled).toBe(true);
+    component.link();
+    expect(service.startCohortGithubInstallation).not.toHaveBeenCalled();
     host().querySelector<HTMLButtonElement>('generic-callout generic-button button')!.click();
     expect(service.reload).toHaveBeenCalled();
+  });
+
+  it('blocks installation until the canonical GET finishes loading', () => {
+    service.loading.set(true);
+    render();
+
+    expect(linkButton().disabled).toBe(true);
+    component.link();
+    expect(service.startCohortGithubInstallation).not.toHaveBeenCalled();
+
+    service.loading.set(false);
+    service.error.set(new HttpErrorResponse({ status: 409 }));
+    fixture.detectChanges();
+    expect(linkButton().disabled).toBe(false);
   });
 
   it('disables the action while the cohort is read-only', () => {

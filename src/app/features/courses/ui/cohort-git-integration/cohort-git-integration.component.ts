@@ -103,7 +103,12 @@ export class CohortGitIntegrationComponent {
     return status !== 409 && status !== 404;
   });
   readonly linkDisabled = computed(
-    () => this.readOnly() || this.unsavedChanges() || this.linking(),
+    () =>
+      this.readOnly() ||
+      this.unsavedChanges() ||
+      this.linking() ||
+      this.gitResource.isLoading() ||
+      this.loadFailed(),
   );
   readonly resultErrorKey = computed(() => {
     const result = this.result();

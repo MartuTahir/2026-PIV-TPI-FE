@@ -120,7 +120,7 @@ describe('CohortSettingsPageComponent', () => {
   };
   let requestedCohortId = '';
   let requestedAiEnabled: boolean | undefined;
-  let queryParams: Record<string, string> = {};
+  let queryParams: Record<string, string | string[]> = {};
   const cohortList = { reload: vi.fn<() => void>() };
 
   const cohort: CourseCohortDetail = {
@@ -485,7 +485,7 @@ describe('CohortSettingsPageComponent', () => {
   });
 
   function withQuery(
-    params: Record<string, string>,
+    params: Record<string, string | string[]>,
   ): ComponentFixture<CohortSettingsPageComponent> {
     queryParams = params;
     const created = TestBed.createComponent(CohortSettingsPageComponent);
@@ -494,12 +494,18 @@ describe('CohortSettingsPageComponent', () => {
   }
 
   it('shows the linked result from the callback and removes only the callback params', () => {
-    const created = withQuery({ git: 'linked', utm: 'challenge' });
+    const created = withQuery({
+      git: 'linked',
+      code: 'callback-code',
+      utm: 'challenge',
+      tag: ['a', 'b'],
+    });
 
     expect(created.componentInstance.gitLinkResult()).toEqual({ status: 'linked' });
     const extras = vi.mocked(router.navigate).mock.calls[0]?.[1];
-    expect(extras?.queryParams).toEqual({ utm: 'challenge' });
+    expect(extras?.queryParams).toEqual({ utm: 'challenge', tag: ['a', 'b'] });
     expect(extras?.replaceUrl).toBe(true);
+    expect(extras?.preserveFragment).toBe(true);
   });
 
   it('shows the cancelled and error results from the callback', () => {
@@ -513,6 +519,14 @@ describe('CohortSettingsPageComponent', () => {
 
   it('ignores an unknown callback status', () => {
     expect(withQuery({ git: 'something-else' }).componentInstance.gitLinkResult()).toBeNull();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('leaves an unrelated code parameter untouched without a Git callback', () => {
+    const created = withQuery({ code: 'unrelated-code', tag: ['a', 'b'] });
+
+    expect(created.componentInstance.gitLinkResult()).toBeNull();
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it('feeds the integrations summary from the canonical Git state', async () => {

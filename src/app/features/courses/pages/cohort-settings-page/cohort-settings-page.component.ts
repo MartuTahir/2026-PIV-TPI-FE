@@ -724,17 +724,18 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     }
     const query = this.route.snapshot.queryParamMap;
     this.gitLinkResult.set(gitLinkResultFrom(query));
-    if (query.has('git') || query.has('code')) {
-      const queryParams: Record<string, string> = {};
+    if (this.gitLinkResult()) {
+      const queryParams: Record<string, string | string[]> = {};
       for (const key of query.keys) {
-        const value = query.get(key);
-        if (key !== 'git' && key !== 'code' && value !== null) {
-          queryParams[key] = value;
+        const values = query.getAll(key);
+        if (key !== 'git' && key !== 'code') {
+          queryParams[key] = values.length === 1 ? values[0] : values;
         }
       }
       void this.router.navigate([], {
         relativeTo: this.route,
         queryParams,
+        preserveFragment: true,
         replaceUrl: true,
       });
     }
