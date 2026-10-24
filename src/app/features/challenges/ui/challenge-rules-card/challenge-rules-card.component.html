@@ -175,45 +175,29 @@
         aria-disabled="true"
         [attr.title]="'challengeCreate.rules.aiUnavailable' | t"
       >
-        <button
-          type="button"
-          class="switch"
+        <generic-switch
           id="aiSwitch"
-          role="switch"
-          aria-checked="true"
-          [attr.aria-label]="'challengeCreate.rules.aiLabel' | t"
-          aria-disabled="true"
-          disabled
-        >
-          <span class="track" aria-hidden="true"></span>
-          <b>{{ 'challengeCreate.rules.aiActive' | t }}</b>
-        </button>
+          [label]="'challengeCreate.rules.aiActive' | t"
+          [checked]="true"
+          [disabled]="true"
+        />
         <div
           class="ai-uses"
           role="group"
           [attr.aria-label]="'challengeCreate.rules.aiGroupLabel' | t"
-          aria-disabled="true"
         >
-          <button
-            type="button"
-            class="ai-chip"
+          <generic-checkbox
             id="aiTutor"
-            aria-pressed="true"
-            aria-disabled="true"
-            disabled
-          >
-            {{ 'challengeCreate.rules.aiTutor' | t }}
-          </button>
-          <button
-            type="button"
-            class="ai-chip"
+            [label]="'challengeCreate.rules.aiTutor' | t"
+            [checked]="true"
+            [disabled]="true"
+          />
+          <generic-checkbox
             id="aiEval"
-            aria-pressed="true"
-            aria-disabled="true"
-            disabled
-          >
-            {{ 'challengeCreate.rules.aiEvaluator' | t }}
-          </button>
+            [label]="'challengeCreate.rules.aiEvaluator' | t"
+            [checked]="true"
+            [disabled]="true"
+          />
         </div>
       </div>
       <div class="hint" id="aiHint" role="tooltip">

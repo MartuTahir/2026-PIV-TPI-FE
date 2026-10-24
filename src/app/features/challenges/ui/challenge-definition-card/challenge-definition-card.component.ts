@@ -177,24 +177,6 @@ export class ChallengeDefinitionCardComponent {
     return `${this.i18n.t('challengeCreate.ui.definition.dueDatePrefix')} ${weekdays[date.getDay()]} ${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year} ${this.i18n.t('challengeCreate.ui.definition.dueAt')} ${this.deadlineTime() || '23:59'}.`;
   });
 
-  onModeKeydown(event: KeyboardEvent, editor: ChallengeRichTextFieldComponent): void {
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key))
-      return;
-    event.preventDefault();
-    const mode =
-      event.key === 'Home'
-        ? 'rich'
-        : event.key === 'End'
-          ? 'manual'
-          : this.mode() === 'rich'
-            ? 'manual'
-            : 'rich';
-    editor.setMode(mode);
-    (event.currentTarget as HTMLElement)
-      .querySelector<HTMLButtonElement>(`[data-mode="${mode}"]`)
-      ?.focus();
-  }
-
   onModeChange(mode: string, editor: ChallengeRichTextFieldComponent): void {
     const nextMode = mode as 'rich' | 'manual';
     this.mode.set(nextMode);

@@ -118,15 +118,12 @@ describe('ChallengeRulesCardComponent', () => {
   it('renders the unavailable AI block inert and does not change any settings', () => {
     const before = component.settings();
     const aiBlock = (fixture.nativeElement as HTMLElement).querySelector('.ai-ctl');
-    const switchElement = aiBlock?.querySelector<HTMLButtonElement>('#aiSwitch');
-    const chips = aiBlock?.querySelectorAll<HTMLButtonElement>('.ai-chip');
+    const controls = aiBlock?.querySelectorAll<HTMLInputElement>('input');
 
-    expect(switchElement?.disabled).toBe(true);
-    expect(switchElement?.getAttribute('aria-disabled')).toBe('true');
-    expect(chips?.length).toBe(2);
-    chips?.forEach(chip => {
-      expect(chip.disabled).toBe(true);
-      expect(chip.getAttribute('aria-disabled')).toBe('true');
+    expect(controls?.length).toBe(3);
+    controls?.forEach(control => {
+      expect(control.disabled).toBe(true);
+      expect(control.checked).toBe(true);
     });
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.visually-hidden')?.textContent,

@@ -946,42 +946,6 @@
   display: none;
 }
 
-.create-page .ai-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 9px;
-  border: 1px solid var(--tpi-border);
-  border-radius: 999px;
-  font: inherit;
-  font-size: var(--fs-small);
-  font-weight: 600;
-  white-space: nowrap;
-  background: var(--tpi-surface-3);
-  color: var(--tpi-text-muted);
-  cursor: pointer;
-  transition:
-    background 0.12s,
-    color 0.12s,
-    border-color 0.12s;
-}
-
-.create-page .ai-chip:hover {
-  color: var(--tpi-text);
-}
-
-.create-page .ai-chip[aria-pressed='true'] {
-  background: var(--tpi-primary);
-  border-color: var(--tpi-primary);
-  color: var(--tpi-bg);
-}
-
-.create-page .ai-chip:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
-}
-
 /* ---- title + description as one block. Texto enriquecido: one box, the first line is the title.
    Manual: the same two texts as two plain boxes with their names, without format. Same height in both, as the two rows it replaces. ---- */
 .create-page .rt-top {
@@ -1018,27 +982,6 @@
   border: 1px solid var(--tpi-border);
   border-radius: 7px;
   background: var(--tpi-surface-2);
-}
-
-.create-page .rt-mode button {
-  border: 0;
-  background: none;
-  padding: 2px 10px;
-  border-radius: 5px;
-  font-size: var(--fs-small);
-  line-height: 18px;
-  color: var(--tpi-text-secondary);
-  cursor: pointer;
-}
-
-.create-page .rt-mode button:hover {
-  color: var(--tpi-text);
-}
-
-.create-page .rt-mode button[aria-checked='true'] {
-  background: var(--tpi-primary-soft);
-  color: var(--tpi-text);
-  box-shadow: inset 0 0 0 1px var(--tpi-primary);
 }
 
 .create-page .rt-doc {
@@ -1181,16 +1124,6 @@
   margin-left: auto;
   padding: 2px;
   background: var(--tpi-surface);
-}
-
-.create-page .cardh .rt-mode button {
-  padding: 3px var(--space-3);
-  font-size: var(--fs-small);
-  white-space: nowrap;
-}
-
-.create-page .rt-mode button:focus-visible {
-  outline-offset: -2px;
 }
 
 .create-page .rt-plain {
@@ -1616,164 +1549,6 @@
   outline: none;
 }
 
-/* hour combobox: type it or pick it */
-.create-page .tcombo {
-  position: relative;
-}
-
-.create-page .tcombo input {
-  width: 100%;
-  padding-right: 30px;
-  font-variant-numeric: tabular-nums;
-}
-
-.create-page .tc-btn {
-  position: absolute;
-  right: 2px;
-  top: 2px;
-  bottom: 2px;
-  width: 28px;
-  border: 0;
-  background: none;
-  color: var(--tpi-text-muted);
-  cursor: pointer;
-}
-
-.create-page .tcombo ul {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(100% + 4px);
-  z-index: 45;
-  max-height: 220px;
-  overflow: auto;
-  margin: 0;
-  padding: var(--space-1);
-  list-style: none;
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border-strong);
-  border-radius: 8px;
-  box-shadow: none;
-}
-
-.create-page .tcombo li {
-  padding: 6px 10px;
-  border-radius: 5px;
-  font-size: var(--fs-ui);
-  cursor: pointer;
-  font-variant-numeric: tabular-nums;
-}
-
-.create-page .tcombo li:hover,
-.create-page .tcombo li.act {
-  background: var(--tpi-primary-soft);
-  color: var(--tpi-text);
-}
-
-.create-page .tcombo li[aria-selected='true'] {
-  font-weight: 700;
-}
-
-/* date combobox: the calendar opens upwards so the footer never cuts it */
-.create-page .dcombo {
-  position: relative;
-}
-
-.create-page .dcombo .dc-in {
-  width: 100%;
-  padding-right: 34px;
-  font-variant-numeric: tabular-nums;
-}
-
-.create-page .dc-btn {
-  position: absolute;
-  right: 2px;
-  top: 2px;
-  bottom: 2px;
-  width: 32px;
-  border: 0;
-  background: none;
-  color: var(--tpi-text-muted);
-  cursor: pointer;
-  font-size: var(--fs-ui);
-}
-
-.create-page .cal {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 6px);
-  z-index: 45;
-  width: 264px;
-  padding: 10px;
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border-strong);
-  border-radius: 10px;
-  box-shadow: none;
-}
-
-.create-page .cal-h {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-}
-
-.create-page .cal-h b {
-  font-size: var(--fs-ui);
-  text-transform: capitalize;
-}
-
-.create-page .cal-nav {
-  width: 30px;
-  height: 30px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--tpi-text);
-  font-size: var(--fs-lead);
-  cursor: pointer;
-}
-
-.create-page .cal-nav:hover {
-  background: var(--tpi-surface-2);
-}
-
-.create-page .cal-w,
-.create-page .cal-g {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
-  text-align: center;
-}
-
-.create-page .cal-w i {
-  font-style: normal;
-  font-size: var(--fs-micro);
-  color: var(--tpi-text-muted);
-  padding: var(--space-1) 0;
-}
-
-.create-page .cal-g button {
-  height: 32px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--tpi-text);
-  font-size: var(--fs-small);
-  cursor: pointer;
-  font-variant-numeric: tabular-nums;
-}
-
-.create-page .cal-g button:hover {
-  background: var(--tpi-surface-2);
-}
-
-.create-page .cal-g button:disabled {
-  color: var(--tpi-text-muted);
-  opacity: 0.4;
-  cursor: default;
-}
-
 /* import / export drawer: one section per goal, each with an icon, a sentence on what it is for, and visible feedback */
 .create-page .io {
   gap: 0;
@@ -1979,16 +1754,6 @@
     box-shadow: 0 0 0 2px transparent;
     background: transparent;
   }
-}
-
-.create-page .cal-g button.today {
-  box-shadow: inset 0 0 0 1px var(--tpi-border-strong);
-}
-
-.create-page .cal-g button.sel {
-  background: var(--tpi-primary);
-  color: var(--tpi-bg);
-  font-weight: 700;
 }
 
 .create-page .type-seg {

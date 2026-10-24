@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { GenericInput, GenericSelect, GenericSwitch } from '@2026-p4-fe/ui';
+import { GenericCheckbox, GenericInput, GenericSelect, GenericSwitch } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
@@ -43,7 +43,14 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
 @Component({
   selector: 'app-challenge-rules-card',
   standalone: true,
-  imports: [GenericInput, GenericSelect, GenericSwitch, NumberStepperComponent, TPipe],
+  imports: [
+    GenericCheckbox,
+    GenericInput,
+    GenericSelect,
+    GenericSwitch,
+    NumberStepperComponent,
+    TPipe,
+  ],
   templateUrl: './challenge-rules-card.component.html',
   styleUrl: './challenge-rules-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

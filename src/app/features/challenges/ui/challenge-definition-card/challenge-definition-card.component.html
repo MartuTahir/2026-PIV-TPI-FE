@@ -12,34 +12,14 @@
     >
       {{ 'challengeCreate.richText.hiddenFormat' | t }}
     </span>
-    <div
+    <generic-segmented
       class="rt-mode"
-      role="radiogroup"
-      tabindex="-1"
-      [attr.aria-label]="'challengeCreate.richText.modeLabel' | t"
-      (keydown)="onModeKeydown($event, editor)"
-    >
-      <button
-        type="button"
-        role="radio"
-        data-mode="rich"
-        [attr.aria-checked]="mode() === 'rich'"
-        [tabIndex]="mode() === 'rich' ? 0 : -1"
-        (click)="editor.setMode('rich')"
-      >
-        {{ 'challengeCreate.richText.richMode' | t }}
-      </button>
-      <button
-        type="button"
-        role="radio"
-        data-mode="manual"
-        [attr.aria-checked]="mode() === 'manual'"
-        [tabIndex]="mode() === 'manual' ? 0 : -1"
-        (click)="editor.setMode('manual')"
-      >
-        {{ 'challengeCreate.richText.manualMode' | t }}
-      </button>
-    </div>
+      size="sm"
+      [label]="'challengeCreate.richText.modeLabel' | t"
+      [options]="modeOptions()"
+      [value]="mode()"
+      (valueChange)="onModeChange($event, editor)"
+    />
   </div>
   <div class="grid2">
     <app-challenge-rich-text-field
