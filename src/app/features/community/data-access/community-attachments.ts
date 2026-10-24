@@ -23,6 +23,12 @@ export type AttachmentValidationError =
   | 'community.attachments.errors.tooLarge'
   | 'community.attachments.errors.tooMany';
 
+/** Returns whether a file name uses one of the attachment formats supported by the backend. */
+export function isCommunityAttachmentTypeSupported(file: File): boolean {
+  const normalizedName = file.name.toLowerCase();
+  return COMMUNITY_ATTACHMENT_EXTENSIONS.some(extension => normalizedName.endsWith(extension));
+}
+
 /** Returns the translated error key for a file that violates a client-side upload constraint. */
 export function validateCommunityAttachment(
   file: File,
@@ -34,8 +40,7 @@ export function validateCommunityAttachment(
   if (file.size > COMMUNITY_ATTACHMENT_MAX_BYTES) {
     return 'community.attachments.errors.tooLarge';
   }
-  const normalizedName = file.name.toLowerCase();
-  if (!COMMUNITY_ATTACHMENT_EXTENSIONS.some(extension => normalizedName.endsWith(extension))) {
+  if (!isCommunityAttachmentTypeSupported(file)) {
     return 'community.attachments.errors.unsupportedType';
   }
   return null;

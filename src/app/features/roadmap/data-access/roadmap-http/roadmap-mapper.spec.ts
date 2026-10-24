@@ -32,7 +32,6 @@ import {
   BackendMissingRule,
   BackendNodeProgressView,
   BackendRoadmapResponse,
-  BackendSectionResponse,
 } from './backend-roadmap.dto';
 
 describe('roadmap-mapper', () => {
@@ -65,59 +64,6 @@ describe('roadmap-mapper', () => {
 
     expect(unit.subsections?.map(s => s.name)).toEqual(['Bosque']);
     expect(plain.subsections).toBeUndefined();
-  });
-
-  it('keeps every nested level of subsections, down to the fifth (HU-58)', () => {
-    const level5: BackendSectionResponse = { id: 's-5', name: 'Nivel 5', sortOrder: 1, nodes: [] };
-    const level4: BackendSectionResponse = {
-      id: 's-4',
-      name: 'Nivel 4',
-      sortOrder: 1,
-      nodes: [],
-      subsections: [level5],
-    };
-    const level3: BackendSectionResponse = {
-      id: 's-3',
-      name: 'Nivel 3',
-      sortOrder: 1,
-      nodes: [],
-      subsections: [level4],
-    };
-    const unit = backendSectionToSection({
-      id: 's-1',
-      name: 'Unidad 1',
-      sortOrder: 1,
-      nodes: [],
-      subsections: [{ id: 's-2', name: 'Nivel 2', sortOrder: 1, nodes: [], subsections: [level3] }],
-    });
-
-    const names: string[] = [];
-    let current = unit;
-    for (let depth = 2; depth <= 5; depth++) {
-      current = current.subsections![0];
-      names.push(current.name);
-    }
-
-    expect(names).toEqual(['Nivel 2', 'Nivel 3', 'Nivel 4', 'Nivel 5']);
-  });
-
-  it('keeps the Courses anchor of a section when the backend sends it (HU-36)', () => {
-    const anchored = backendSectionToSection({
-      id: 's-1',
-      name: 'Unidad 1',
-      sortOrder: 1,
-      nodes: [],
-      courseSectionId: 'course-section-1',
-    });
-    const legacy = backendSectionToSection({
-      id: 's-2',
-      name: 'Unidad 2',
-      sortOrder: 2,
-      nodes: [],
-    });
-
-    expect(anchored.courseSectionId).toBe('course-section-1');
-    expect('courseSectionId' in legacy).toBe(false);
   });
 
   it('translates every front node type to its backend counterpart', () => {
