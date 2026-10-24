@@ -234,6 +234,14 @@ describe('SectionResourcesContainerComponent', () => {
       challengeId: 'challenge-passed',
     } as Activity;
 
+    /** The mocked store must be in place before the component first reads it. */
+    function recreateFixture(): void {
+      fixture.destroy();
+      fixture = TestBed.createComponent(SectionResourcesContainerComponent);
+      fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+      fixture.componentRef.setInput('courseSectionId', 'section-1');
+    }
+
     function prepareNode(completed: boolean): void {
       const store = TestBed.inject(RoadmapStore);
       vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
@@ -244,6 +252,7 @@ describe('SectionResourcesContainerComponent', () => {
       Object.defineProperty(store, 'completedNodeIds', {
         value: computed(() => new Set(completed ? [passedNode.id] : [])),
       });
+      recreateFixture();
       fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
       fixture.detectChanges();
     }
@@ -288,6 +297,7 @@ describe('SectionResourcesContainerComponent', () => {
       Object.defineProperty(store, 'completedNodeIds', {
         value: computed(() => new Set(completed() ? [prerequisite.id] : [])),
       });
+      recreateFixture();
       fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
       fixture.detectChanges();
 
@@ -488,11 +498,21 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    vi.spyOn(TestBed.inject(RoadmapStore), 'unitOfCourseSection').mockReturnValue({
+    const store = TestBed.inject(RoadmapStore);
+    vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
       id: 'unit-1',
       name: 'Unidad 1',
       activities: [node('a'), node('b')],
     } as never);
+    // A node without a progress row reads as blocked, so both nodes report one.
+    Object.defineProperty(store, 'progress', {
+      value: signal({
+        nodes: [
+          { nodeId: 'a', status: 'enabled' },
+          { nodeId: 'b', status: 'enabled' },
+        ],
+      }),
+    });
 
     fixture = TestBed.createComponent(SectionResourcesContainerComponent);
     fixture.componentRef.setInput('courseCohortId', 'cohort-1');
