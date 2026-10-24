@@ -1,0 +1,295 @@
+<aside
+  #drawer
+  class="drawer"
+  [class.open]="open()"
+  tabindex="-1"
+  id="ioDrawer"
+  [hidden]="!open()"
+  [attr.aria-label]="'challengeCreate.io.title' | t"
+  (keydown)="onDrawerKeydown($event)"
+>
+  <div class="dh">
+    <h2>{{ 'challengeCreate.io.title' | t }}</h2>
+    <button
+      class="btn btn-ghost"
+      type="button"
+      (click)="close()"
+      [attr.aria-label]="'common.actions.close' | t"
+    >
+      ✕
+    </button>
+  </div>
+  <div class="io-tabs" role="tablist" [attr.aria-label]="'challengeCreate.io.tabsLabel' | t">
+    <button
+      type="button"
+      role="tab"
+      id="tabLoad"
+      aria-controls="secLoad"
+      [attr.aria-selected]="activeTab() === 'load'"
+      [tabIndex]="activeTab() === 'load' ? 0 : -1"
+      (click)="selectTab('load')"
+      (keydown)="onTabKeydown($event, 'load')"
+    >
+      ⤓ {{ 'challengeCreate.io.importTab' | t }}
+    </button>
+    <button
+      type="button"
+      role="tab"
+      id="tabAi"
+      aria-controls="secAi"
+      [attr.aria-selected]="activeTab() === 'ai'"
+      [tabIndex]="activeTab() === 'ai' ? 0 : -1"
+      (click)="selectTab('ai')"
+      (keydown)="onTabKeydown($event, 'ai')"
+    >
+      ✦ {{ 'challengeCreate.io.ai' | t }}
+    </button>
+    <button
+      type="button"
+      role="tab"
+      id="tabSave"
+      aria-controls="secSave"
+      [attr.aria-selected]="activeTab() === 'save'"
+      [tabIndex]="activeTab() === 'save' ? 0 : -1"
+      (click)="selectTab('save')"
+      (keydown)="onTabKeydown($event, 'save')"
+    >
+      ⤒ {{ 'challengeCreate.io.exportTab' | t }}
+    </button>
+  </div>
+  <div class="db io">
+    <section
+      class="io-sec"
+      id="secLoad"
+      role="tabpanel"
+      aria-labelledby="tabLoad"
+      [hidden]="activeTab() !== 'load'"
+    >
+      <p class="io-lead">{{ 'challengeCreate.io.importDescription' | t }}</p>
+      @if (!result()) {
+        <div id="ioPick">
+          <label
+            class="drop io-drop"
+            id="drop"
+            tabindex="0"
+            (keydown)="onDropKeydown($event)"
+            (dragover)="$event.preventDefault()"
+            (drop)="onDrop($event)"
+          >
+            <input
+              id="file"
+              type="file"
+              accept=".json,application/json"
+              hidden
+              (change)="onFilesSelected($any($event.target).files)"
+            />
+            <b>{{ 'challengeCreate.io.dropTitle' | t }}</b>
+            <span>
+              {{ 'challengeCreate.io.dropOrChoosePrefix' | t }}
+              <u>{{ 'challengeCreate.io.dropOrChooseAction' | t }}</u>
+            </span>
+          </label>
+          <div class="io-paste">
+            <textarea
+              #pasteBox
+              id="pasteBox"
+              rows="2"
+              [value]="rawJson()"
+              (input)="onJsonChange($any($event.target).value)"
+              (paste)="onPaste(pasteBox)"
+              [placeholder]="'challengeCreate.io.pastePlaceholder' | t"
+              [attr.aria-label]="'challengeCreate.io.pasteAriaLabel' | t"
+            ></textarea>
+            <button
+              id="pasteGo"
+              type="button"
+              class="btn"
+              [disabled]="!rawJson().trim()"
+              (click)="review()"
+            >
+              {{ 'challengeCreate.io.review' | t }}
+            </button>
+          </div>
+          <button
+            genericButton
+            variant="link"
+            id="sample"
+            type="button"
+            class="btn-link io-sample"
+            (click)="tryExample()"
+          >
+            {{ 'challengeCreate.io.tryExample' | t }}
+          </button>
+        </div>
+      } @else {
+        <div id="reportBox" class="io-report">
+          <div class="io-rh">
+            <b id="repTitle">{{ fileName() }}</b>
+            <span
+              id="repBadge"
+              class="badge"
+              [class.warn]="result()?.ok && !!result()?.warnings?.length"
+              [class.ok]="result()?.ok && !result()?.warnings?.length"
+              [class.danger]="!result()?.ok"
+            >
+              {{
+                result()?.ok
+                  ? result()?.warnings?.length
+                    ? ('challengeCreate.io.report.warnings' | t)
+                    : ('challengeCreate.io.report.ready' | t)
+                  : ('challengeCreate.io.report.invalid' | t)
+              }}
+            </span>
+          </div>
+          <ul id="report" class="report" [attr.aria-label]="'challengeCreate.io.report.label' | t">
+            @for (row of reportRows(); track $index) {
+              <li>
+                <span
+                  [class.ok]="row.kind === 'ok'"
+                  [class.warn]="row.kind === 'warn'"
+                  [class.bad]="row.kind === 'bad'"
+                >
+                  {{ row.icon }}
+                </span>
+                <span>{{ row.text }}</span>
+              </li>
+            }
+          </ul>
+          @if (result()?.ok) {
+            <p class="io-lead">{{ 'challengeCreate.io.changedFieldsNote' | t }}</p>
+            <ul class="io-changes" [attr.aria-label]="'challengeCreate.io.changesHeading' | t">
+              @for (change of changes(); track change.label) {
+                <li>{{ change.label }}: {{ change.current }} → {{ change.next }}</li>
+              }
+            </ul>
+          }
+          <div class="io-actions">
+            <button
+              genericButton
+              variant="ghost"
+              id="impBack"
+              type="button"
+              class="btn btn-ghost"
+              (click)="chooseAnother()"
+            >
+              {{
+                result()?.ok
+                  ? ('challengeCreate.io.chooseAnother' | t)
+                  : ('challengeCreate.io.tryAnother' | t)
+              }}
+            </button>
+            @if (result()?.ok) {
+              <button
+                genericButton
+                variant="primary"
+                id="impApply"
+                type="button"
+                class="btn btn-primary"
+                (click)="applyImport()"
+              >
+                {{ 'challengeCreate.io.apply' | t }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </section>
+    <section
+      class="io-sec"
+      id="secAi"
+      role="tabpanel"
+      aria-labelledby="tabAi"
+      [hidden]="activeTab() !== 'ai'"
+    >
+      <p class="io-lead">{{ 'challengeCreate.io.aiDescription' | t }}</p>
+      <ol class="io-steps">
+        <li>
+          <span class="n">1</span>
+          <div>
+            <b>{{ 'challengeCreate.io.stepOneTitle' | t }}</b>
+            <small>{{ 'challengeCreate.io.stepOneDescription' | t }}</small>
+            <div class="io-row">
+              <button
+                id="copyPrompt"
+                type="button"
+                class="btn"
+                (click)="copyInstructions($any($event.currentTarget))"
+              >
+                {{ 'challengeCreate.io.copyPrompt' | t }}
+              </button>
+              <button
+                id="dlPrompt"
+                type="button"
+                class="btn-link"
+                (click)="downloadPrompt($any($event.currentTarget))"
+              >
+                {{ 'challengeCreate.io.downloadPromptAction' | t }}
+              </button>
+            </div>
+          </div>
+        </li>
+        <li>
+          <span class="n">2</span>
+          <div>
+            <b>{{ 'challengeCreate.io.stepTwoTitle' | t }}</b>
+            <small>{{ 'challengeCreate.io.stepTwoDescription' | t }}</small>
+          </div>
+        </li>
+        <li>
+          <span class="n">3</span>
+          <div>
+            <b>{{ 'challengeCreate.io.stepThreeTitle' | t }}</b>
+            <small>
+              {{ 'challengeCreate.io.stepThreeDescription' | t }}
+              <button
+                genericButton
+                variant="link"
+                id="goPaste"
+                type="button"
+                class="btn-link"
+                (click)="goToPaste()"
+              >
+                {{ 'challengeCreate.io.importTab' | t }}
+              </button>
+              : {{ 'challengeCreate.io.stepThreeDetail' | t }}
+            </small>
+          </div>
+        </li>
+      </ol>
+      <p class="io-foot">
+        {{ 'challengeCreate.io.manualPrompt' | t }}
+        <button
+          id="dlTemplate"
+          type="button"
+          class="btn-link"
+          (click)="downloadTemplate($any($event.currentTarget))"
+        >
+          {{ 'challengeCreate.io.downloadTemplateAction' | t }}
+        </button>
+        .
+      </p>
+    </section>
+    <section
+      class="io-sec"
+      id="secSave"
+      role="tabpanel"
+      aria-labelledby="tabSave"
+      [hidden]="activeTab() !== 'save'"
+    >
+      <p class="io-lead">{{ 'challengeCreate.io.exportDescription' | t }}</p>
+      <div class="io-row">
+        <button
+          genericButton
+          variant="secondary"
+          id="export"
+          class="btn"
+          type="button"
+          (click)="downloadExport()"
+        >
+          {{ 'challengeCreate.io.downloadJsonFile' | t }}
+        </button>
+        <span id="exportName" class="io-file">{{ exported().filename }}</span>
+      </div>
+    </section>
+  </div>
+</aside>
