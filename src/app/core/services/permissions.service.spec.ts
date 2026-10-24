@@ -71,6 +71,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'configureAutoGrading',
     'pickTeacherPanelCourse',
     'readCohortById',
+    'manageBadges',
+    'readGoalContributors',
   ],
   GESTOR: [
     'readCourseContent',
@@ -98,6 +100,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageOrganizationAccess',
     'readOrganizationEmailDomains',
     'manageOrganizationEmailDomains',
+    'viewAlerts',
   ],
   ADMIN: [
     'readUsers',
@@ -117,11 +120,18 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageAlertThresholds',
     'viewPlatformKpis',
     'useReportBuilder',
+    'saveReportTemplates',
     'viewAiProviders',
     'viewAiModels',
     'viewAiConsumption',
     'viewAiCalibration',
     'viewAiRubricTemplates',
+    'manageAiProviders',
+    'manageAiModels',
+    'manageAiFunds',
+    'startInstitutionalCalibration',
+    'manageBadges',
+    'readGoalContributors',
     'governAiCalibration',
     'manageTerms',
     'editCourseCatalog',
@@ -503,14 +513,13 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readParameters', 'backoffice.parameter.read'],
     ['manageParameters', 'backoffice.parameters.write'],
     ['manageSystemSettings', 'backoffice.settings.write'],
-    ['viewAlerts', 'backoffice.alerts.read'],
     ['manageAlertThresholds', 'backoffice.alerts.write'],
-    ['viewPlatformKpis', 'backoffice.csat.read'],
     ['useReportBuilder', 'backoffice.reports.read'],
+    ['saveReportTemplates', 'backoffice.reports.write'],
+    ['manageNotificationTriggers', 'notifications.triggers.write'],
     ['manageCourseCatalog', 'market.catalog-management.read'],
     ['editCourseCatalog', 'market.offer.write'],
     ['requestWhitelist', 'users.whitelist-requests.write'],
-    ['managePersonalAiKeys', 'llm.provider-credential.write'],
     ['correctAttempts', 'engine-challenge.attempt.grade'],
     ['readChallengePool', 'roadmap.challenge.read'],
     ['viewOwnInventory', 'accounting.inventory.read'],
@@ -524,6 +533,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readCohortById', 'course.cohort.read'],
     ['pickTeacherPanelCourse', 'course.cohort.read'],
     ['viewCourseAttempts', 'engine-challenge.course-attempt.read'],
+    ['manageBadges', 'roadmap.badge.read'],
+    ['readGoalContributors', 'market.goal-contributors.read'],
   ];
 
   for (const [capability, code] of MAPPED) {
@@ -543,6 +554,69 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     const admin = permissionsFor('ADMIN', 'ready', []);
     expect(admin.can('governAiCalibration')).toBe(true);
     expect(admin.can('viewAiRubricTemplates')).toBe(true);
+  });
+
+  it('requires the teacher role on top of the code for the personal AI keys', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['llm.provider-credential.write']).can(
+        'managePersonalAiKeys',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['llm.provider-credential.write']).can(
+        'managePersonalAiKeys',
+      ),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('GESTOR', 'ready', []).can('managePersonalAiKeys')).toBe(false);
+  });
+
+  const ADMIN_BOUND: readonly [Capability, string][] = [
+    ['manageAiProviders', 'llm.provider.write'],
+    ['manageAiModels', 'llm.catalog.write'],
+    ['manageAiFunds', 'llm.consumption.write'],
+    ['startInstitutionalCalibration', 'llm.calibration.write'],
+  ];
+
+  for (const [capability, code] of ADMIN_BOUND) {
+    it(`${capability} needs both ${code} and the ADMIN role`, () => {
+      expect(permissionsFor('ADMIN', 'ready', [code]).can(capability)).toBe(true);
+      TestBed.resetTestingModule();
+      expect(permissionsFor('ADMIN', 'ready', ['llm.provider.read']).can(capability)).toBe(false);
+      TestBed.resetTestingModule();
+      expect(permissionsFor('PROFESSOR', 'ready', [code]).can(capability)).toBe(false);
+    });
+  }
+
+  it('opens the organization alerts to ADMIN and GESTOR with the code, never to a PROFESSOR', () => {
+    expect(permissionsFor('GESTOR', 'ready', ['backoffice.alerts.read']).can('viewAlerts')).toBe(
+      true,
+    );
+    TestBed.resetTestingModule();
+    expect(permissionsFor('ADMIN', 'ready', ['backoffice.alerts.read']).can('viewAlerts')).toBe(
+      true,
+    );
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['backoffice.alerts.read']).can('viewAlerts'),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('ADMIN', 'ready', []).can('viewAlerts')).toBe(false);
+  });
+
+  it('keeps the platform KPI board on the ADMIN role on top of backoffice.csat.read', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.csat.read']).can('viewPlatformKpis'),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['backoffice.csat.read']).can('viewPlatformKpis'),
+    ).toBe(false);
+  });
+
+  it('gives the notification triggers to no role while the snapshot is not ready', () => {
+    expect(permissionsFor('ADMIN', 'error').can('manageNotificationTriggers')).toBe(false);
   });
 
   it('keeps the role fallback of the AI monitoring while the snapshot is not ready', () => {

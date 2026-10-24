@@ -65,20 +65,53 @@ const RULES = {
   manageParameters: ['ADMIN'],
   /** System settings: only the write has a code (reads are open to any signed-in account). */
   manageSystemSettings: ['ADMIN'],
-  /** Organization alerts and their thresholds. */
-  viewAlerts: ['ADMIN'],
+  /**
+   * Organization alerts and the manual alerts list. Backoffice reads both with organization-wide
+   * scope (`ReportScopeResolver`), which only ADMIN and GESTOR get: a PROFESSOR holds
+   * `backoffice.alerts.read` for the notices of the courses they teach and gets 403 here.
+   */
+  viewAlerts: ['ADMIN', 'GESTOR'],
   /** Alert thresholds: even reading them needs the write code (`AlertThresholdController`). */
   manageAlertThresholds: ['ADMIN'],
-  /** The platform KPI board (CSAT). */
+  /**
+   * The platform KPI board (CSAT). The export asks the ADMIN role in code (`hasRole('ADMIN')`),
+   * so the PROFESSOR pack that holds `backoffice.csat.read` would only get 403s.
+   */
   viewPlatformKpis: ['ADMIN'],
   /** The dynamic report builder and its exports. */
   useReportBuilder: ['ADMIN'],
+  /**
+   * Saving, editing and deleting report templates (`/reports/templates`,
+   * `backoffice.reports.write`). The builder opens with the read code, which the PROFESSOR pack
+   * holds without the write one.
+   */
+  saveReportTemplates: ['ADMIN'],
+  /**
+   * The notification trigger catalogue (`/notifications/admin/notification-triggers`). Its code,
+   * `notifications.triggers.write`, is only in the platform pack, and a platform account never
+   * enters `/admin`: no role falls back to it, so only an explicit grant opens the screen.
+   */
+  manageNotificationTriggers: [],
   /** AI monitoring: providers/credentials, evaluator models, consumption, calibration, rubrics. */
   viewAiProviders: ['ADMIN'],
   viewAiModels: ['ADMIN'],
   viewAiConsumption: ['ADMIN'],
   viewAiCalibration: ['ADMIN'],
   viewAiRubricTemplates: ['ADMIN'],
+  /**
+   * Writing the global AI providers, the evaluator models and the global key funds. llm-service
+   * asks the human ADMIN role AND `llm.provider.write` / `llm.catalog.write` /
+   * `llm.consumption.write`, which only the platform pack holds today: an organization ADMIN reads
+   * those screens but every write answers 403, so the actions stay hidden without the code.
+   */
+  manageAiProviders: ['ADMIN'],
+  manageAiModels: ['ADMIN'],
+  manageAiFunds: ['ADMIN'],
+  /**
+   * Starting an institutional calibration run: `llm.calibration.write` plus the human ADMIN role
+   * (`requireHumanAdmin`). PROFESSOR holds the code and still gets 403, so both are required.
+   */
+  startInstitutionalCalibration: ['ADMIN'],
   /**
    * The calibration governance (audit trail, drafts, verification policy). llm-service asks the
    * human ADMIN role there (`requireHumanAdmin`), not `llm.calibrations.read` as profile and runs
@@ -92,6 +125,16 @@ const RULES = {
   viewIaGovernanceAlerts: ['PROFESSOR', 'ADMIN'],
   /** The teacher panel; T02 checks course membership for each request. */
   viewTeacherPanel: ['ADMIN'],
+  /**
+   * The badge catalogue of a course (roadmap `/courses/{id}/badges`, `roadmap.badge.read`). The
+   * GESTOR pack holds no badge code, so a GESTOR acting as teacher would only get 403s.
+   */
+  manageBadges: ['PROFESSOR', 'ADMIN'],
+  /**
+   * Who contributed to a course goal (market `/goals/{id}/contributors`,
+   * `market.goal-contributors.read`): PROFESSOR and ADMIN only, the GESTOR pack lacks the code.
+   */
+  readGoalContributors: ['PROFESSOR', 'ADMIN'],
   /** The own item inventory of a course (Accounting `/me/items` answers STUDENT only). */
   viewOwnInventory: ['STUDENT'],
   /** Own attempt history, matching the engine's student-only endpoint. */
@@ -175,6 +218,20 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformOrganizationDomains',
 ];
 
+/**
+ * Capabilities whose backend checks the role in code on top of the permission: the snapshot alone
+ * would open them to a role the service still rejects, so both must hold.
+ */
+const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
+  'managePersonalAiKeys',
+  'manageAiProviders',
+  'manageAiModels',
+  'manageAiFunds',
+  'startInstitutionalCalibration',
+  'viewAlerts',
+  'viewPlatformKpis',
+];
+
 /** Permission codes delivered by the capability snapshot; unmigrated capabilities keep role fallback. */
 const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readUsers: ['users.users.read'],
@@ -235,10 +292,18 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageAlertThresholds: ['backoffice.alerts.write'],
   viewPlatformKpis: ['backoffice.csat.read'],
   useReportBuilder: ['backoffice.reports.read', 'backoffice.reports.write'],
+  saveReportTemplates: ['backoffice.reports.write'],
+  manageNotificationTriggers: ['notifications.triggers.write'],
   viewAiProviders: ['llm.provider.read', 'llm.provider.write'],
   viewAiModels: ['llm.catalog.read', 'llm.catalog.write'],
   viewAiConsumption: ['llm.consumption.read', 'llm.consumption.write'],
   viewAiCalibration: ['llm.calibrations.read'],
+  manageAiProviders: ['llm.provider.write'],
+  manageAiModels: ['llm.catalog.write'],
+  manageAiFunds: ['llm.consumption.write'],
+  startInstitutionalCalibration: ['llm.calibration.write'],
+  manageBadges: ['roadmap.badge.read'],
+  readGoalContributors: ['market.goal-contributors.read'],
 };
 
 /** Permissions that each open a Backoffice screen; holding any one of them opens `/admin`. */
@@ -289,6 +354,12 @@ export class PermissionsService {
         return BACKOFFICE_ENTRY_PERMISSIONS.some(permission => this.capabilities.has(permission));
       }
       return this.tokenStore.hasAnyRole(RULES.openBackoffice);
+    }
+    if (
+      ROLE_BOUND_CAPABILITIES.includes(capability) &&
+      !this.tokenStore.hasAnyRole(RULES[capability])
+    ) {
+      return false;
     }
     if (permissions && this.capabilities.state() === 'ready') {
       return permissions.some(permission => this.capabilities.has(permission));

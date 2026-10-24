@@ -9,6 +9,7 @@ import { GenericCallout } from '@2026-p4-fe/ui';
 import { I18nPort } from '../../../../../../core/i18n';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { CalibrationRun } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
 import { GoldenSetRunsPageComponent } from './golden-set-runs-page.component';
@@ -55,7 +56,7 @@ interface SetupResult {
   runsResource: FakeResource<unknown>;
 }
 
-function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
+function setup(overrides?: { runs?: ResourceState<unknown>; canStart?: boolean }): SetupResult {
   const startSubject = new Subject<unknown>();
   const startMock = vi.fn(() => startSubject.asObservable());
   const getRunMock = vi.fn(() => new Subject<unknown>().asObservable());
@@ -74,6 +75,7 @@ function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
           getRun: getRunMock,
         },
       },
+      { provide: PermissionsService, useValue: { can: () => overrides?.canStart ?? true } },
     ],
   });
 
@@ -95,6 +97,14 @@ function startButton(fixture: ComponentFixture<GoldenSetRunsPageComponent>): HTM
 }
 
 describe('GoldenSetRunsPageComponent', () => {
+  it('offers no start to a reader who may not start a run', () => {
+    // GIVEN
+    const { fixture } = setup({ canStart: false });
+
+    // THEN
+    expect(startButton(fixture)).toBeUndefined();
+  });
+
   it('names the page with its only level 1 heading', () => {
     // GIVEN
     const { fixture } = setup();

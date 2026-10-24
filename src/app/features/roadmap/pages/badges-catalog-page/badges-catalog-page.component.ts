@@ -34,6 +34,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
@@ -137,6 +138,7 @@ export class BadgesCatalogPageComponent {
   protected readonly store = inject(RoadmapStore);
   private readonly data = inject(BadgesDataPort);
   private readonly route = inject(ActivatedRoute);
+  private readonly permissions = inject(PermissionsService);
 
   private readonly paramMap = this.route.paramMap
     ? toSignal(this.route.paramMap, {
@@ -171,7 +173,8 @@ export class BadgesCatalogPageComponent {
       return;
     }
     const id = this.courseCohortId();
-    if (!id) {
+    // Without `roadmap.badge.read` (the GESTOR pack) Roadmap answers 403: no request is sent.
+    if (!id || !this.permissions.can('manageBadges')) {
       this._badges.set([]);
       this.loading.set(false);
       this.loadError.set(true);

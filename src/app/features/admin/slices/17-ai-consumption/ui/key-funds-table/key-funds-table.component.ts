@@ -91,11 +91,16 @@ export class KeyFundsTableComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly items = input.required<readonly CredentialFunds[]>();
+  /** Whether whoever looks may load or correct the balances; otherwise the table only reads. */
+  readonly editable = input(true);
 
   readonly loadRequest = output<KeyFundsRequest>();
 
   readonly menuItems = computed<GenericTableAction[]>(() => {
     this.i18n.lang();
+    if (!this.editable()) {
+      return [];
+    }
     return [
       { id: 'TOP_UP', label: this.i18n.t('admin.aiConsumption.keys.topUp') },
       { id: 'SET', label: this.i18n.t('admin.aiConsumption.keys.correct') },

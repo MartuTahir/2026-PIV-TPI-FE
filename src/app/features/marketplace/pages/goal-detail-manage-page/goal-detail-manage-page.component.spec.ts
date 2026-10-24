@@ -418,6 +418,17 @@ describe('GoalDetailManagePageComponent', () => {
     ).toBeNull();
   });
 
+  it('does not ask a GESTOR for the contributors its pack cannot read', async () => {
+    await renderAs('GESTOR');
+
+    http.expectOne(GOAL_DETAIL_URL).flush(sampleGoal);
+    http.expectNone(CONTRIBUTORS_URL);
+    await settle();
+
+    expect(textOf(fixture)).toContain('Meta grupal de escudos');
+    expect(textOf(fixture)).toContain('No podés ver los aportantes de esta meta');
+  });
+
   describe('time left (issue #11153)', () => {
     /** Five days before `sampleGoal` closes. */
     const FIVE_DAYS_BEFORE = new Date(Date.UTC(2026, 10, 15, 12, 0, 0));

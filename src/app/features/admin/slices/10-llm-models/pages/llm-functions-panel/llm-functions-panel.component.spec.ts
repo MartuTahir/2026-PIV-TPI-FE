@@ -7,6 +7,7 @@ import { expect, vi } from 'vitest';
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   ANTHROPIC_CARD,
@@ -42,6 +43,7 @@ describe('LlmFunctionsPanelComponent', () => {
   let models: Record<string, ReturnType<typeof vi.fn>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let resources: Record<string, FakeResource<unknown>>;
+  let canWriteCatalog = true;
 
   function render(
     scope: LlmScope = GLOBAL_SCOPE,
@@ -104,6 +106,7 @@ describe('LlmFunctionsPanelComponent', () => {
         { provide: FunctionModelsService, useValue: models },
         { provide: ToastService, useValue: toast },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },
+        { provide: PermissionsService, useValue: { can: () => canWriteCatalog } },
       ],
     });
     fixture = TestBed.createComponent(LlmFunctionsPanelComponent);
@@ -113,6 +116,23 @@ describe('LlmFunctionsPanelComponent', () => {
     TestBed.tick();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('thePlatformEvaluatorIsReadOnlyWithoutTheCatalogWriteCode', () => {
+    canWriteCatalog = false;
+    render();
+
+    expect(panel.editable('EVALUATOR')).toBe(false);
+    expect(panel.editable('TUTOR')).toBe(true);
+    canWriteCatalog = true;
+  });
+
+  it('aCourseEvaluatorStaysEditableWithoutTheCatalogWriteCode', () => {
+    canWriteCatalog = false;
+    render(COURSE);
+
+    expect(panel.editable('EVALUATOR')).toBe(true);
+    canWriteCatalog = true;
+  });
 
   function renderCourseWithModel(): void {
     const courseCard: ProviderCard = {

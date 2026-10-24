@@ -32,18 +32,25 @@ const ANTHROPIC: CredentialFunds = { ...GROQ_B, credentialId: 'z', providerKey: 
 describe('KeyFundsTableComponent', () => {
   let fixture: ComponentFixture<KeyFundsTableComponent>;
 
-  function render(items: CredentialFunds[]): HTMLElement {
+  function render(items: CredentialFunds[], editable = true): HTMLElement {
     TestBed.configureTestingModule({
       imports: [KeyFundsTableComponent],
       providers: [provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(KeyFundsTableComponent);
     fixture.componentRef.setInput('items', items);
+    fixture.componentRef.setInput('editable', editable);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
 
   afterEach(() => fixture.destroy());
+
+  it('readOnly_offersNoBalanceActions', () => {
+    render([GROQ_A], false);
+
+    expect(fixture.componentInstance.menuItems()).toEqual([]);
+  });
 
   it('rows_orderedByProviderThenByName', () => {
     render([GROQ_B, ANTHROPIC, GROQ_A]);

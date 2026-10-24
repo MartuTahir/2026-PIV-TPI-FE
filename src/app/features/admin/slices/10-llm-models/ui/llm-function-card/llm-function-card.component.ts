@@ -115,6 +115,8 @@ export class LlmFunctionCardComponent {
   readonly overrides = input(0);
   readonly evaluator = input<EvaluatorState | null>(null);
   readonly course = input<CourseFunctionState | null>(null);
+  /** Whether whoever looks may save the function or drop its candidate; otherwise it only reads. */
+  readonly editable = input(true);
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();

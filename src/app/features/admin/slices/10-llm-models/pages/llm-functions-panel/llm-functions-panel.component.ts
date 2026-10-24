@@ -25,6 +25,7 @@ import {
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   DiscoveredModel,
@@ -108,6 +109,7 @@ export class LlmFunctionsPanelComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
+  private readonly permissions = inject(PermissionsService);
 
   /** Its keys are the ones whose models can be picked: never a personal key (2026-10-21). */
   readonly scope = input.required<LlmScope>();
@@ -255,6 +257,17 @@ export class LlmFunctionsPanelComponent {
     }
     return drafts;
   });
+
+  /**
+   * Whether the card may save. The platform evaluator is proposed and dropped on
+   * `/admin/evaluator-models`, which asks `llm.catalog.write`: a code only the platform pack holds,
+   * so an organization ADMIN reads it only. The other functions keep their assignment rules.
+   *
+   * @param fn the function of the card
+   */
+  editable(fn: LlmFunction): boolean {
+    return fn !== 'EVALUATOR' || this.isCourse() || this.permissions.can('manageAiModels');
+  }
 
   /** Whether the function's card shows in this scope (see `functions`). */
   private visible(fn: LlmFunction): boolean {

@@ -32,6 +32,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
@@ -413,6 +414,7 @@ export class CohortGeneralPageComponent {
   private readonly restrictionsService = inject(SectionRestrictionsService);
   private readonly sectionsService = inject(SectionsService);
   private readonly i18n = inject(I18nPort);
+  private readonly permissions = inject(PermissionsService);
   protected readonly roadmapStore = inject(RoadmapStore);
 
   /** Files and links of a unit, read from Courses: a reading node links to one of them. */
@@ -486,10 +488,14 @@ export class CohortGeneralPageComponent {
   /** Secondary actions grouped under "More actions" so the primary CTA stays alone. */
   readonly workspaceItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
-    return [
+    const items: GenericMenuItem[] = [
       { id: 'roadmap-map', label: this.i18n.t('courses.general.roadmapMap') },
-      { id: 'roadmap-badges', label: this.i18n.t('courses.general.roadmapBadges') },
     ];
+    // The badge catalogue asks `roadmap.badge.read`, which the GESTOR pack does not hold.
+    if (this.permissions.can('manageBadges')) {
+      items.push({ id: 'roadmap-badges', label: this.i18n.t('courses.general.roadmapBadges') });
+    }
+    return items;
   });
   private readonly subsectionsByParent = computed(() => {
     const grouped = new Map<string, SectionResponse[]>();

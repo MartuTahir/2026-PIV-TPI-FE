@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   LlmScope,
@@ -149,6 +150,7 @@ export class LlmProvidersPanelComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly permissions = inject(PermissionsService);
 
   readonly scope = input.required<LlmScope>();
   /** "Ir a Modelos LLM" from the remove confirmation. */
@@ -183,6 +185,17 @@ export class LlmProvidersPanelComponent {
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
 
   readonly isCourse = computed(() => this.scope().kind === 'course');
+  /**
+   * The global providers are written with `llm.provider.write` and their key funds with
+   * `llm.consumption.write`, codes an organization ADMIN does not hold: it reads them only.
+   * Course and personal keys keep their own backend rules.
+   */
+  readonly canEdit = computed(
+    () => this.scope().kind !== 'global' || this.permissions.can('manageAiProviders'),
+  );
+  readonly canEditFunds = computed(
+    () => this.scope().kind !== 'global' || this.permissions.can('manageAiFunds'),
+  );
   /** Copy of the panel for each scope: platform, course keys or the teacher's own keys. */
   readonly copy = computed(() => PANEL_COPY[this.scope().kind]);
   readonly vaultDown = computed(() => this.status.value()?.reachable === false);

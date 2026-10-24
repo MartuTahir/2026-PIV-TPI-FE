@@ -33,6 +33,13 @@ import { SectionRestrictionsService } from '../../data-access/section-restrictio
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+
+/** Every capability granted except the badge catalogue when a test turns it off. */
+let canManageBadges = true;
+const permissionsStub = {
+  can: (capability: string): boolean => capability !== 'manageBadges' || canManageBadges,
+};
 
 class CoursesServiceStub {
   readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
@@ -221,6 +228,7 @@ describe('CohortGeneralPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
+        { provide: PermissionsService, useValue: permissionsStub },
         provideSpanishI18n(),
         provideRoadmapEditorTesting(),
         provideRouter([]),
@@ -247,6 +255,15 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Nueva sección');
     expect(compiled.querySelector('.content-header')).toBeTruthy();
     expect(compiled.querySelector('.content-header-actions generic-button')).toBeTruthy();
+  });
+
+  it('leaves the badge catalogue out of «Más acciones» without its permission (GESTOR)', () => {
+    canManageBadges = false;
+    const withoutBadges = TestBed.createComponent(CohortGeneralPageComponent);
+    const ids = withoutBadges.componentInstance.workspaceItems().map(item => item.id);
+    canManageBadges = true;
+
+    expect(ids).toEqual(['roadmap-map']);
   });
 
   describe('archived cohort write guards (US-06, CA6)', () => {
@@ -820,6 +837,7 @@ describe('CohortGeneralPageComponent empty sections', () => {
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
+        { provide: PermissionsService, useValue: permissionsStub },
         provideSpanishI18n(),
         provideRoadmapEditorTesting(),
         provideRouter([]),

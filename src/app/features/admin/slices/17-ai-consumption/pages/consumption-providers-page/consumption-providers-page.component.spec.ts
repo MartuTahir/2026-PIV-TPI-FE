@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { GLOBAL_SCOPE } from '../../../09-llm-providers/data-access/llm-provider.models';
 import {
   ConsumptionFilters,
@@ -110,6 +111,7 @@ describe('ConsumptionProvidersPageComponent', () => {
   };
   let providersFilters: (() => ConsumptionFilters | undefined) | undefined;
   let keysFilters: (() => ConsumptionFilters | undefined) | undefined;
+  let canEditFunds = true;
 
   const createComponent = async (
     serviceResponse: ProvidersConsumption | null = MOCK_PROVIDERS_DATA,
@@ -138,6 +140,7 @@ describe('ConsumptionProvidersPageComponent', () => {
         ]),
         provideSpanishI18n(),
         { provide: AiConsumptionService, useValue: mockService },
+        { provide: PermissionsService, useValue: { can: () => canEditFunds } },
       ],
     });
 
@@ -146,6 +149,14 @@ describe('ConsumptionProvidersPageComponent', () => {
   };
 
   const host = (): HTMLElement => harness.routeNativeElement!;
+
+  it('globalFunds_readOnlyWithoutTheConsumptionWriteCode', async () => {
+    canEditFunds = false;
+    await createComponent();
+
+    expect(component.canEditFunds()).toBe(false);
+    canEditFunds = true;
+  });
 
   it('renders title, notice, view toggle, and table by default', async () => {
     await createComponent();
