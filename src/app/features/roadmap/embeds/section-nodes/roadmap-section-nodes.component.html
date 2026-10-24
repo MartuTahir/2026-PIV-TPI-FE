@@ -34,6 +34,7 @@
           [draggable]="canWrite() && !isDropping()"
           [attr.tabindex]="canWrite() && node ? 0 : null"
           [attr.aria-keyshortcuts]="canWrite() && node ? 'Alt+ArrowUp Alt+ArrowDown' : null"
+          (keydown)="canWrite() && node && onRowKeydown($event, row)"
           (mousedown)="canWrite() && onRowMouseDown($event)"
           (dragstart)="canWrite() && onRowDragStart($event, row)"
           (dragover)="canWrite() && onRowDragOver($event, row)"

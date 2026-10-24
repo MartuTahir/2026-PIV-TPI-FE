@@ -582,8 +582,6 @@ export class RoadmapSectionNodesComponent {
       this.focusedNodeId.set(null);
       return;
     }
-    const row = this.rowFromEvent(event);
-    if (row) this.onRowKeydown(event, row);
   }
 
   /**
