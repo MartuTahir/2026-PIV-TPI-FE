@@ -8406,6 +8406,7 @@
         "back": "Back",
         "cancel": "Cancel",
         "close": "Close",
+        "exit": "Exit",
         "failedTitle": "The operation could not be completed",
         "pagination": {
           "nav": "Pagination",
@@ -8647,8 +8648,11 @@
         "pendingCalibration": "Pending course calibration",
         "pendingCalibrationBody": "Until then, the previous evaluator keeps being used.",
         "overrides": "Courses that customize it: {{ count }}",
+        "configure": "Configure",
+        "noModelAssigned": "No model assigned",
+        "noBackupAssigned": "No backup",
         "principal": "Principal",
-        "backup": "Backup {{ n }}",
+        "backup": "Backup {{ n }} (optional)",
         "model": "Model",
         "changeTo": "Change to",
         "pickModel": "Pick a model…",
@@ -8658,6 +8662,9 @@
         "test": "Test",
         "testSlot": "Test {{ slot }}",
         "removeBackup": "Remove backup {{ n }}",
+        "remove": "Remove",
+        "pipelineTitle": "Execution chain",
+        "failoverStep": "if fails or quota exhausted",
         "addBackup": "Add backup",
         "maxBackups": "(2 at most)",
         "fallbackHint": "If the principal fails or does not answer in time, the next one is used.",
@@ -8670,7 +8677,7 @@
         "none": "none",
         "candidate": "Candidate:",
         "candidateRole": "candidate",
-        "candidateBody": "The model in use keeps grading until the candidate passes calibration.",
+        "candidateBody": "This model will replace the active evaluator once it passes calibration. Meanwhile, the active evaluator continues grading challenges.",
         "goToCalibration": "Go to Calibration",
         "dropCandidate": "Drop candidate",
         "usesGlobal": "Uses the platform settings ·",
@@ -8697,7 +8704,11 @@
           "reset": "{{ name }} is back to the platform settings"
         },
         "assignedByMe": "Assigned by you on {{ date }}",
-        "assignedByOther": "Assigned by another teacher on {{ date }}"
+        "assignedByOther": "Assigned by another teacher on {{ date }}",
+        "primaryModel": "Primary model",
+        "noBackups": "No backups",
+        "backupCountOne": "1 backup",
+        "backupCountMany": "{{ count }} backups"
       }
     },
     "calibration": {
