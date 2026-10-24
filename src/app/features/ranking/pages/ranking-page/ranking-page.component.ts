@@ -98,12 +98,31 @@ import type { StreakInput } from '../../ui/ranking-detail/ranking-detail.compone
 import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
+import type { CourseRoadmap } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.models';
 
 const PAGE_SIZE = 10;
 /** Courses of the user offered to pick from when `/ranking` arrives without a course. */
 const MY_COURSES_URL = '/course/course-cohorts/me?page=0&size=100';
 
 type Standing = 'promo' | 'regular' | 'risk';
+
+/** Course ranking is the default for staff; students use their eligible roadmap when one exists. */
+export function rankingRoadmapSelection(
+  choices: readonly CourseRoadmap[],
+  isStudent: boolean,
+  selectedRoadmapId: string,
+): string {
+  if (isStudent) {
+    return (
+      choices.find(roadmap => roadmap.roadmapId === selectedRoadmapId)?.roadmapId ??
+      choices.find(roadmap => roadmap.isPrimary)?.roadmapId ??
+      choices[0]?.roadmapId ??
+      ''
+    );
+  }
+  return choices.some(roadmap => roadmap.roadmapId === selectedRoadmapId) ? selectedRoadmapId : '';
+}
 
 /**
  * Message of each failure (T-45.7). Only the ones that may pass on a second try offer to retry;
@@ -378,6 +397,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
 export class RankingPageComponent {
   protected readonly helpTopics = RANKING_HELP_TOPICS;
   private readonly data = inject(RankingDataPort);
+  private readonly courseRoadmaps = inject(CourseRoadmapsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly roadmapData = inject(RoadmapDataPort);
@@ -398,6 +418,28 @@ export class RankingPageComponent {
   /** Course of the URL (`/ranking/:courseId`); null when the sidebar opened `/ranking` alone. */
   protected readonly courseId = toSignal(this.route.paramMap.pipe(map(p => p.get('courseId'))), {
     initialValue: null,
+  });
+  private readonly visibleRoadmapsResource = this.courseRoadmaps.listResource(
+    () => this.courseId() ?? '',
+  );
+  protected readonly roadmapRankingChoices = computed(() => {
+    const roadmaps = this.visibleRoadmapsResource.value();
+    return (Array.isArray(roadmaps) ? roadmaps : []).filter(
+      (roadmap: CourseRoadmap) =>
+        roadmap.visibleToAll === false && roadmap.progressScope === 'ROADMAP',
+    );
+  });
+  protected readonly selectedRoadmapId = signal('');
+  protected readonly roadmapRankOptions = computed<GenericSelectOption[]>(() => [
+    ...(this.isStudent() ? [] : [{ value: '', label: this.i18n.t('ranking.page.roadmap.course') }]),
+    ...this.roadmapRankingChoices().map(roadmap => ({
+      value: roadmap.roadmapId,
+      label: roadmap.name,
+    })),
+  ]);
+  protected readonly rankingRoadmapId = computed(() => {
+    const choices = this.roadmapRankingChoices();
+    return rankingRoadmapSelection(choices, this.isStudent(), this.selectedRoadmapId());
   });
 
   /** Courses of the user, read always so the active course name can be displayed. */
@@ -676,15 +718,25 @@ export class RankingPageComponent {
         distinctUntilChanged(),
       ),
       toObservable(this.reloadCount),
+      toObservable(this.rankingRoadmapId),
     ]).pipe(
       tap(() => this.page.set(0)),
       // Without a course there is no ranking to read: the course picker shows instead.
-      switchMap(([id, group]) =>
+      switchMap(([id, group, _reloadCount, roadmapId]) =>
         id
-          ? this.data.getRanking(id, group).pipe(
-              catchError((error: unknown) =>
-                of({ failure: error instanceof RankingLoadError ? error.kind : 'unknown' }),
-              ),
+          ? (roadmapId
+              ? this.data.getRoadmapRanking(roadmapId, group)
+              : this.data.getRanking(id, group)
+            ).pipe(
+              catchError((error: unknown) => {
+                const failure = error instanceof RankingLoadError ? error.kind : 'unknown';
+                // The backend has the last word on who belongs to a course: keep it out of the
+                // picker for the rest of the session (K-03).
+                if (failure === 'forbidden') {
+                  this.refusedCourses.update(set => new Set(set).add(id));
+                }
+                return of({ failure });
+              }),
               startWith(undefined),
             )
           : of(undefined),
