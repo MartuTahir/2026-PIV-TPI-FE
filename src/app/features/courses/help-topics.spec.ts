@@ -45,6 +45,10 @@ describe('COURSES_HELP_TOPICS', () => {
       'restrictions',
       'sectionVisibility',
       'skippedRows',
+      'studentAttendanceHistory',
+      'studentCohortStatus',
+      'studentCourseContent',
+      'studentCourses',
       'suspicionAlerts',
     ]);
   });
