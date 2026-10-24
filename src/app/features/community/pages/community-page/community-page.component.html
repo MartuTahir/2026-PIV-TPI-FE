@@ -16,21 +16,27 @@
   }
 
   @if (error()) {
-    <generic-card>
-      <generic-empty-state
-        [title]="'community.errorState.title' | t"
-        [description]="'community.errorState.description' | t"
-        iconType="error"
-      >
-        <button genericButton action variant="primary" size="md" type="button" (click)="retry()">
-          {{ 'community.errorState.retry' | t }}
-        </button>
-      </generic-empty-state>
-    </generic-card>
+    <app-error-state
+      [title]="'community.errorState.title' | t"
+      [description]="'community.errorState.description' | t"
+      [retryLabel]="'community.errorState.retry' | t"
+      (retry)="retry()"
+    />
   } @else {
     <!-- Three areas: forums, feed and aside. The columns come from container queries (CSS). -->
     <div class="community-layout">
+      <!-- One column: the forum list folds into «Foros (N)» so the feed is not pushed down. -->
       <div class="community-forums">
+        @if (isNarrow()) {
+          <generic-disclosure [title]="'community.forums.listTitle' | t" [count]="forums().length">
+            <ng-container [ngTemplateOutlet]="forumList" />
+          </generic-disclosure>
+        } @else {
+          <ng-container [ngTemplateOutlet]="forumList" />
+        }
+      </div>
+
+      <ng-template #forumList>
         <app-community-forum-selector
           [forums]="forums()"
           [selectedForumId]="selectedForumId()"
@@ -47,10 +53,10 @@
             (restoreRequested)="restoreForum()"
           />
         </app-community-forum-selector>
-      </div>
+      </ng-template>
 
       <div class="community-main">
-        @if (canCreatePosts()) {
+        @if (canCompose()) {
           <generic-card class="composer" padding="md">
             <div class="composer-row">
               <!-- Decorative: the prompt button carries the name of the action. -->
@@ -89,7 +95,20 @@
                   : 'community.emptyForums.description'
                 ) | t
               "
-            />
+            >
+              @if (canManageForums() && !isReadOnly()) {
+                <button
+                  genericButton
+                  action
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  (click)="openCreateForm()"
+                >
+                  {{ 'community.forums.actions.create' | t }}
+                </button>
+              }
+            </generic-empty-state>
           </generic-card>
         } @else {
           @if (selectedForum(); as forum) {
@@ -153,13 +172,13 @@
         }
       </div>
 
-      <aside class="community-aside">
+      <aside class="community-aside" [attr.aria-label]="'community.about.title' | t">
         <generic-section-card [title]="'community.about.title' | t" [headingLevel]="2">
           <div class="about-body">
             @if (community(); as current) {
               <p class="about-name">{{ current.name }}</p>
             }
-            @if (canCreatePosts()) {
+            @if (canCompose()) {
               <button
                 genericButton
                 variant="primary"

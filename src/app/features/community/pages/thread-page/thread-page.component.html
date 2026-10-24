@@ -426,9 +426,10 @@
       </div>
 
       @if (answers().length === 0) {
-        <generic-card class="empty-answers-card">
-          <p class="empty-text">{{ 'community.thread.noAnswers' | t }}</p>
-        </generic-card>
+        <generic-empty-state
+          [title]="'community.thread.emptyAnswers.title' | t"
+          [description]="'community.thread.emptyAnswers.description' | t"
+        />
       } @else {
         <div class="answers-list" role="list">
           @for (answer of answers(); track answer.id) {

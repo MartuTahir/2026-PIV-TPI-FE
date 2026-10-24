@@ -71,7 +71,6 @@ describe('ThreadPageComponent', () => {
     'community.thread.submitAnswer': 'Publicar respuesta',
     'community.thread.submitting': 'Publicando...',
     'community.thread.answerRequired': 'La respuesta no puede estar vacía',
-    'community.thread.noAnswers': 'Todavía no hay respuestas.',
     'community.thread.acceptedBadge': 'Respuesta aceptada',
     'community.thread.teacherValidatedBadge': 'Validada por el docente',
     'community.thread.acceptAsSolution': 'Aceptar respuesta',
@@ -499,6 +498,14 @@ describe('ThreadPageComponent', () => {
 
       expect(nest?.textContent).toContain('Sobre tu respuesta');
       expect(follows(answer.querySelector('.answer-body'), nest)).toBe(true);
+    });
+
+    it('shows an empty state while nobody answered', async () => {
+      const host = await render({ ...mockPost, answers: [], totalAnswers: 0 });
+      const empty = host.querySelector('.answers-section generic-empty-state');
+
+      expect(empty?.textContent).toContain('community.thread.emptyAnswers.title');
+      expect(empty?.textContent).toContain('community.thread.emptyAnswers.description');
     });
 
     it('invites to join the conversation above the answers', async () => {

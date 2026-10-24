@@ -21021,7 +21021,10 @@
       "submitAnswer": "Post answer",
       "submitting": "Posting...",
       "answerRequired": "Answer cannot be empty",
-      "noAnswers": "No answers yet. Be the first to answer!",
+      "emptyAnswers": {
+        "title": "No answers yet",
+        "description": "When someone in the cohort answers, the answer will show up here."
+      },
       "acceptedBadge": "Accepted answer",
       "teacherValidatedBadge": "Teacher validated",
       "acceptAsSolution": "Accept answer",

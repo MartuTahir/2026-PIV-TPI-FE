@@ -144,6 +144,7 @@
 .actions-left {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-4);
 }
 
@@ -185,17 +186,6 @@
   font-size: var(--fs-h3);
   font-weight: 600;
   color: var(--tpi-text);
-}
-
-.empty-answers-card {
-  padding: var(--space-6);
-  text-align: center;
-}
-
-.empty-text {
-  margin: 0;
-  font-size: var(--fs-body);
-  color: var(--tpi-text-secondary);
 }
 
 .answers-list {

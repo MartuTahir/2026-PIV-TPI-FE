@@ -1,6 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -8,6 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -21,6 +25,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
+  GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
@@ -35,6 +40,7 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-forum-form.models';
@@ -54,6 +60,9 @@ import {
   PostModerationPanelComponent,
 } from '../../ui/post-moderation-panel/post-moderation-panel.component';
 import { PostEditorPageComponent } from '../post-editor-page/post-editor-page.component';
+
+/** Container width (rem) below which the page is one column, as the container query in the CSS. */
+const NARROW_REM = 48;
 
 /** Query param that carries the selected forum, so a forum has a shareable URL. */
 const FORUM_QUERY_PARAM = 'foro';
@@ -75,12 +84,15 @@ const FORUM_QUERY_PARAM = 'foro';
     GenericBadge,
     GenericButtonStyle,
     GenericConfirmModal,
+    GenericDisclosure,
     GenericDrawer,
     GenericIcon,
     GenericModal,
     GenericSearchField,
     GenericSectionCard,
+    ErrorStateComponent,
     HelpHintComponent,
+    NgTemplateOutlet,
     OverlayFocusDirective,
     CommunityFeedComponent,
     CommunityForumActionsComponent,
@@ -137,6 +149,33 @@ export class CommunityPageComponent {
     };
   });
 
+  /**
+   * The composer and «Crear publicación» need an active forum: without one the editor only says
+   * the person may not post, which is not the reason.
+   */
+  readonly canCompose = computed(() => this.canCreatePosts() && this.activeForums().length > 0);
+
+  /** One column (below 48rem of container): the forum list folds into «Foros (N)» above the feed. */
+  readonly isNarrow = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
+
+  constructor() {
+    afterNextRender(() => {
+      // jsdom and old browsers: keep the wide layout.
+      if (typeof ResizeObserver === 'undefined') return;
+      const rem =
+        parseFloat(
+          getComputedStyle(this.host.nativeElement.ownerDocument.documentElement).fontSize,
+        ) || 16;
+      const observer = new ResizeObserver(([entry]) =>
+        this.isNarrow.set(entry.contentRect.width < NARROW_REM * rem),
+      );
+      observer.observe(this.host.nativeElement);
+      this.destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
+
   /** Create/edit drawer state. `editingForum` is null while creating. */
   readonly isFormOpen = signal(false);
   readonly editingForum = signal<Forum | null>(null);
@@ -180,7 +219,6 @@ export class CommunityPageComponent {
     });
   });
 
-  /** Asking needs the permission, a writable community and a forum that is not archived. */
   /** Same gate as the ⋮ of the thread: the permission, and never in read only. */
   readonly canFeature = computed(
     () => (this.store.me()?.permissions.canFeaturePosts ?? false) && !this.isReadOnly(),
@@ -194,6 +232,7 @@ export class CommunityPageComponent {
     this.featureTarget()?.isFeatured ? 'UNFEATURE' : 'FEATURE',
   );
 
+  /** Asking needs the permission, a writable community and a forum that is not archived. */
   readonly canAskInForum = computed(
     () => this.store.canCreatePosts() && !this.selectedForum()?.isArchived,
   );
@@ -318,7 +357,7 @@ export class CommunityPageComponent {
   /** The composer, «Crear publicación» in the aside or the empty feed open the editor in the drawer. */
   openQuestionDrawer(): void {
     // An archived forum is fine here: the editor falls back to the first active one, as `/new` does.
-    if (!this.canCreatePosts()) return;
+    if (!this.canCompose()) return;
     this.isQuestionDrawerOpen.set(true);
   }
 

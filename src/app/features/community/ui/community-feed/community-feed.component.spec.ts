@@ -234,6 +234,20 @@ describe('CommunityFeedComponent', () => {
       expect(asks).toHaveLength(1);
     });
 
+    it('empty and filtered actions follow the standards: primary sm, then ghost sm', () => {
+      const empty = render({ cards: [], total: 0 }).querySelector('.state-action button');
+      expect(empty?.getAttribute('variant')).toBe('primary');
+      expect(empty?.getAttribute('size')).toBe('sm');
+
+      const filtered = render({
+        cards: [],
+        total: 0,
+        query: { ...QUERY, q: 'nada' },
+      }).querySelector('.state-action button');
+      expect(filtered?.getAttribute('variant')).toBe('ghost');
+      expect(filtered?.getAttribute('size')).toBe('sm');
+    });
+
     it('empty without permission to ask: no button', () => {
       const host = render({ cards: [], total: 0, canAskQuestion: false });
 

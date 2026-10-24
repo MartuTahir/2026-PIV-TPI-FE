@@ -268,6 +268,68 @@ describe('CommunityPageComponent', () => {
     });
   });
 
+  describe('mobile layout', () => {
+    let resize: ((entries: { contentRect: { width: number } }[]) => void) | undefined;
+
+    const renderAt = async (width: number): Promise<HTMLElement> => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: typeof resize) {
+            resize = callback;
+          }
+          observe = vi.fn();
+          disconnect = vi.fn();
+        },
+      );
+      fixture = TestBed.createComponent(CommunityPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      resize?.([{ contentRect: { width } }]);
+      fixture.detectChanges();
+      vi.unstubAllGlobals();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('folds the forum list into «Foros (N)» on a narrow container, above the feed', async () => {
+      const root = await renderAt(320);
+      const disclosure = root.querySelector('.community-forums generic-disclosure');
+
+      expect(disclosure?.querySelector('app-community-forum-selector')).not.toBeNull();
+      expect(disclosure?.textContent).toContain('community.forums.listTitle');
+      expect(disclosure?.textContent).toContain(String(mockForums.length));
+    });
+
+    it('keeps the forum list open on a wide container', async () => {
+      const root = await renderAt(1200);
+
+      expect(root.querySelector('generic-disclosure')).toBeNull();
+      expect(root.querySelector('.community-forums app-community-forum-selector')).not.toBeNull();
+    });
+  });
+
+  describe('landmarks and headings', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('names the forums navigation, the feed region and the aside', () => {
+      expect(root().querySelector('.community-forums nav[aria-labelledby]')).not.toBeNull();
+      expect(
+        root().querySelector('.community-main section.forum-feed[aria-labelledby]'),
+      ).not.toBeNull();
+      expect(root().querySelector('aside.community-aside')?.getAttribute('aria-label')).toBe(
+        'community.about.title',
+      );
+    });
+
+    it('has one h1 and an h2 heading each column', () => {
+      const level1 = root().querySelectorAll('h1, [role="heading"][aria-level="1"]');
+      expect(level1).toHaveLength(1);
+      expect(root().querySelector('.community-forums h2')).not.toBeNull();
+      expect(root().querySelector('.community-main h2')).not.toBeNull();
+    });
+  });
+
   describe('composer', () => {
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const composer = (): HTMLButtonElement | null =>
@@ -766,13 +828,50 @@ describe('CommunityPageComponent', () => {
       );
     });
 
-    it('renders the error state with a retry button when the error signal is set', () => {
+    it('renders the shared error state with a retry when the error signal is set', () => {
       store.setError('community.errorState');
       fixture.detectChanges();
 
       const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelector('generic-empty-state button[action]')).toBeTruthy();
+      const error = root.querySelector('app-error-state');
+      expect(error?.textContent).toContain('community.errorState.retry');
       expect(root.querySelector('app-community-forum-selector')).toBeNull();
+
+      error!.querySelector<HTMLButtonElement>('button')!.click();
+      expect(communityService.loadCohortData).toHaveBeenCalledWith(mockCohortId);
+    });
+
+    it('lets a teacher create the first forum from the empty state', () => {
+      store.setMe({ ...mockMe, permissions: { ...mockMe.permissions, canCreateForums: true } });
+      store.setForums([]);
+      fixture.detectChanges();
+
+      const action = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.community-main generic-empty-state button',
+      );
+      expect(action?.textContent).toContain('community.forums.actions.create');
+      action!.click();
+      expect(component.isFormOpen()).toBe(true);
+    });
+
+    it('gives a student only a short text when there are no forums', () => {
+      store.setForums([]);
+      fixture.detectChanges();
+
+      const empty = (fixture.nativeElement as HTMLElement).querySelector(
+        '.community-main generic-empty-state',
+      );
+      expect(empty?.textContent).toContain('community.emptyForums.description');
+      expect(empty?.querySelector('button')).toBeNull();
+    });
+
+    it('hides the composer and «Crear publicación» without an active forum to post in', () => {
+      store.setForums(mockForums.filter(forum => forum.isArchived));
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('.composer')).toBeNull();
+      expect(root.querySelector('aside.community-aside button')).toBeNull();
     });
 
     it('invokes loadCohortData and clears the error on retry', () => {

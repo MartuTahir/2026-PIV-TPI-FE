@@ -107,7 +107,13 @@
         [description]="'community.feed.filteredOut.description' | t"
       >
         <div class="state-action" action>
-          <button genericButton variant="secondary" type="button" (click)="clearFilters.emit()">
+          <button
+            genericButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="clearFilters.emit()"
+          >
             {{ 'community.feed.filteredOut.clear' | t }}
           </button>
         </div>
@@ -133,13 +139,20 @@
               <button
                 genericButton
                 variant="primary"
+                size="sm"
                 type="button"
                 (click)="publishResolution.emit()"
               >
                 {{ 'community.feed.publishResolution' | t }}
               </button>
             } @else {
-              <button genericButton variant="primary" type="button" (click)="askQuestion.emit()">
+              <button
+                genericButton
+                variant="primary"
+                size="sm"
+                type="button"
+                (click)="askQuestion.emit()"
+              >
                 {{ 'community.askQuestion' | t }}
               </button>
             }

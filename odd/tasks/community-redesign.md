@@ -71,7 +71,7 @@ static markup with non-kit controls: it is a reference for arrangement only, nev
       (route: delegated writer, run B)
 - [x] T7 — Thread as conversation: post vertical votes, answers and nested comments, composer, route title instead
       of the back link (route: delegated writer, run C)
-- [ ] T8 — Empty states, mobile layout and accessibility pass (route: delegated writer, run C)
+- [x] T8 — Empty states, mobile layout and accessibility pass (route: delegated writer, run C)
 
 ## Acceptance criteria
 
@@ -194,8 +194,29 @@ diff. `npm run verify` by a teammate before merge (this machine lacks RAM).
   actions are unchanged. RED: 5 failing (back link + crumbs, answer comments nest, composer heading and order,
   report/⋮ in the actions row, comment-thread nest); the «author and time before the body» spec was green from the
   start (the structure already existed). GREEN: thread + comment-thread specs 173/173. Layout CSS is a TDD
-  exception.
+  exception. Commit T7: 02068ab2b.
+- 2026-10-24 T8 (run C): gaps fixed against the standards. Page load error: `app-error-state` (ghost sm retry)
+  instead of a `GenericEmptyState` in a card with a primary md button. No forums: teachers get a primary sm
+  «Nuevo foro» (`community.forums.actions.create`) in the empty state that opens the forum drawer; students keep
+  the short text, no action. Feed: the empty-state actions are `primary sm` and «Limpiar filtros» is `ghost sm`
+  (the error and pageUnavailable branches already followed the standards). Thread: no answers is a
+  `GenericEmptyState` (`community.thread.emptyAnswers.title|description`, replacing `noAnswers` and its hand-made
+  card). Composer and «Crear publicación» use `canCompose` (permission and at least one active forum): with no
+  active forum the embedded editor shows `questionEditor.forbidden` («no tenés permiso»), which is not the reason,
+  so both stay hidden. Mobile call (agent): below 48rem of container the forum list folds into a
+  `GenericDisclosure` «Foros» with the count, closed, above the feed; reordering with CSS was rejected because the
+  DOM order (left → centre → right) is the focus order on desktop. The page watches its own width with a
+  `ResizeObserver` (same 48rem as the container query; no observer, e.g. jsdom, keeps the wide layout) and
+  renders the selector once through an `ng-template`. 320px: no fixed widths found in the community CSS (texts
+  ellipsize with `min-width: 0`); the thread actions bar's left group now wraps. Landmarks: forums `nav` (named by
+  its h2), feed `section` named by the forum h2 (the shell owns `<main>`), `aside` named «Acerca de la comunidad»;
+  one level-1 heading (`GenericTitle`) and an h2 per column. RED: 6 failing (feed action sizes, disclosure on a
+  narrow container, aside name, app-error-state, teacher «Nuevo foro», composer without active forums, thread
+  empty answers) — the student-text and headings specs were green from the start. GREEN: page + feed + thread
+  specs 239/239; community folder + `dictionaries.spec.ts`: 56 files, 1086 tests passed.
 
 ## Next step
 
-Run C (T7–T8). T6 commit SHA: see `git log` (`feat(community): redesign the feed card`).
+All tasks done. Manual pass left to a person: keyboard and screen reader on the page and the thread, 320px and
+200% zoom in a browser, `/impeccable audit` (not installed on this machine), then `npm run verify` by a teammate
+and the single PR to `develop` (user's call).
