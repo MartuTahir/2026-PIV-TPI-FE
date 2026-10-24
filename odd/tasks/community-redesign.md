@@ -67,7 +67,7 @@ static markup with non-kit controls: it is a reference for arrangement only, nev
 - [x] T4 — `vote-buttons` vertical orientation, no native `title` (route: delegated writer, run B)
 - [x] T5 — Feed voting: `myVote` in the feed model and an optimistic vote in the feed store, shared with the thread
       (route: delegated writer, run B)
-- [ ] T6 — Feed card redesign: vote column, meta, badges, tags, excerpt, actions row with «Destacar» and share
+- [x] T6 — Feed card redesign: vote column, meta, badges, tags, excerpt, actions row with «Destacar» and share
       (route: delegated writer, run B)
 - [ ] T7 — Thread as conversation: post vertical votes, answers and nested comments, composer, route title instead
       of the back link (route: delegated writer, run C)
@@ -150,7 +150,29 @@ diff. `npm run verify` by a teammate before merge (this machine lacks RAM).
   compile failures (no `vote`/`votingIds`, no `myVote`/`excerpt`/`isLocked`, no `post-votes`); GREEN: post-votes
   - feed-view + store specs 66/66; community data-access + thread + feed + card + page specs: 26 files, 612
     tests passed.
+- 2026-10-24 T6 (run B): `community-post-card` is an `<article>` (positioned, stretched title link) holding a
+  `GenericCard padding="none"`: a left vote rail (`app-vote-buttons orientation="vertical"`, disabled without
+  `canVote`, on locked posts and while voting, `ownContent` when `authorUserId === currentUserId`) and the
+  content (meta row avatar · author · time above the title, status badge `md`, «Destacada» as a `gold`
+  `GenericBadge` instead of the star icon, tags, the excerpt clamped to two lines only when present, actions row
+  with the answers count as plain text, «Destacar»/«Quitar destacado» (`canFeature` and `QUESTION`) and
+  «Compartir»). Share copies `Location.prepareExternalUrl` of the thread URL against the origin and toasts
+  success/failure through `core/services/toast.service.ts` (no `AnnouncerService` exists yet; toasts are the
+  kit live region). The cohort color is a 4px top strip over the kit card. The local `.visually-hidden` became
+  `tpi-sr-only`; the unused `community.feed.card.votes/answers` keys gave way to `answersCount(One)`, `feature`,
+  `unfeature`, `share`, `shareCopied`, `shareFailed`. Deviation from the brief: the card only emits
+  `featureRequested`; the page hosts one `GenericModal` (with `OverlayFocusDirective`, already imported) around
+  the existing moderation panel, calls `moderate('POST', id, {action: 'FEATURE', reason, reportId: null})`,
+  toasts `community.postModeration.toast.FEATURE|UNFEATURE` and reloads the feed; errors stay in the panel
+  (one modal per page instead of one per card, and the card stays presentational). The page's error mapping is a
+  `ponytail:` subset of the thread's private `resolveModerationErrorKey` (moving both to
+  `data-access/post-moderation.ts` was outside the allowed surface). Feed forwards `canVote`, `currentUserId`,
+  `votingIds`, `canFeature` and re-emits `vote` with the post id and `featureRequested` with the card. Commit T5:
+  4b3dd5612. RED: compile failures (no card/feed `vote`, `featureRequested`, `canVote`, `canFeature`,
+  `currentUserId`, `voting`); GREEN: card + feed + page specs 4 files, 133 tests; community folder +
+  `dictionaries.spec.ts`: 56 files, 1069 tests passed. Stretched-link and layout CSS stay a TDD exception (jsdom
+  has no layout).
 
 ## Next step
 
-Run B (T4–T6). T3 commit SHA: see `git log` (`feat(community): add the composer and sort tabs to the feed column`).
+Run C (T7–T8). T6 commit SHA: see `git log` (`feat(community): redesign the feed card`).

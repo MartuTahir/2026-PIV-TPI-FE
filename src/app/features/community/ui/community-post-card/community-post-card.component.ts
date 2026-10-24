@@ -1,12 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { DOCUMENT, Location } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButtonStyle, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButtonStyle,
+  GenericCard,
+  GenericIcon,
+  GenericTooltip,
+} from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { ToastService } from '../../../../core/services/toast.service';
+import { VoteValue } from '../../data-access/community.models';
 import { FeedCard, FeedCardStatus } from '../../data-access/feed-view';
 import { CommunityAuthorComponent } from '../community-author/community-author.component';
+import { VoteButtonsComponent } from '../vote-buttons/vote-buttons.component';
 
 /** Kit tone of each status badge: text always says the status, the tone only supports it. */
 const STATUS_TONE: Record<FeedCardStatus, 'success' | 'primary' | 'neutral'> = {
@@ -42,14 +52,14 @@ export function tagTone(name: string): TagTone {
 }
 
 /**
- * One post of the feed. Same layout in the cards grid and in the list: title clamped to two lines,
- * one status badge, at most two tags (colored kit badges, cut with an ellipsis when long) plus
- * "+N", and a bottom row built from separate parts (author · time, votes and answers), so every
- * card keeps the same height. The color of the card goes only on the outline (prototype rules,
- * `FRONTEND.md` §6.1).
+ * One post of the feed, as a kit card: a vote column on the left and, on the right, the meta row
+ * (avatar, author, time), the title (the one link of the card, stretched over it), the status and
+ * «Destacada» badges, at most two tags plus "+N", the excerpt when there is one and an actions row
+ * (answers count, «Destacar» for who may feature questions, «Compartir»). The color of the cohort
+ * goes only on a top strip (prototype rules, `FRONTEND.md` §6.1).
  *
  * ```html
- * <app-community-post-card [card]="card" [cohortId]="cohortId()" (tagSelected)="filterBy($event)" />
+ * <app-community-post-card [card]="card" [cohortId]="cohortId()" (vote)="vote(card.id, $event)" />
  * ```
  */
 @Component({
@@ -58,11 +68,13 @@ export function tagTone(name: string): TagTone {
     CommunityAuthorComponent,
     GenericBadge,
     GenericButtonStyle,
+    GenericCard,
     GenericIcon,
     GenericTooltip,
     RouterLink,
     TPipe,
     VisionColorPipe,
+    VoteButtonsComponent,
   ],
   templateUrl: './community-post-card.component.html',
   styleUrl: './community-post-card.component.css',
@@ -77,8 +89,38 @@ export class CommunityPostCardComponent {
   /** Color of the cohort for the top strip, or null for the neutral border. */
   readonly accentColor = input<string | null>(null);
 
+  /** The viewer may vote in this community (permission and not read only). */
+  readonly canVote = input(false);
+
+  /** The signed-in person: nobody votes their own post. */
+  readonly currentUserId = input('');
+
+  /** A vote of this post is on its way. */
+  readonly voting = input(false);
+
+  /** The viewer may feature questions (permission and not read only). */
+  readonly canFeature = input(false);
+
   /** A tag the person touched, to filter the feed by it. */
   readonly tagSelected = output<string>();
+
+  /** The vote button the person clicked. */
+  readonly vote = output<VoteValue>();
+
+  /** «Destacar» or «Quitar destacado» clicked: the host asks the reason the backend requires. */
+  readonly featureRequested = output<void>();
+
+  private readonly router = inject(Router);
+  private readonly appLocation = inject(Location);
+  private readonly document = inject(DOCUMENT);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+
+  protected readonly isOwn = computed(() => this.card().authorUserId === this.currentUserId());
+
+  protected readonly showFeature = computed(
+    () => this.canFeature() && this.card().postType === 'QUESTION',
+  );
 
   protected readonly titleId = computed(() => `community-post-${this.card().id}-title`);
 
@@ -98,4 +140,18 @@ export class CommunityPostCardComponent {
     'posts',
     this.card().id,
   ]);
+
+  /** Copies the absolute link of the thread and says whether it worked. */
+  protected async share(): Promise<void> {
+    const path = this.appLocation.prepareExternalUrl(
+      this.router.serializeUrl(this.router.createUrlTree(this.threadLink())),
+    );
+    try {
+      await navigator.clipboard.writeText(new URL(path, this.document.location.origin).href);
+      this.toast.success(this.i18n.t('community.feed.card.shareCopied'));
+    } catch {
+      // No clipboard in an insecure context, or the browser refused it.
+      this.toast.error(this.i18n.t('community.feed.card.shareFailed'));
+    }
+  }
 }

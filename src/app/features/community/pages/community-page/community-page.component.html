@@ -124,6 +124,12 @@
                 [viewMode]="feed.viewMode()"
                 [canAskQuestion]="canAskInForum()"
                 [accentColor]="cohortColor()"
+                [canVote]="feed.canVote()"
+                [currentUserId]="feed.currentUserId()"
+                [votingIds]="feed.votingIds()"
+                [canFeature]="canFeature()"
+                (vote)="feed.vote($event.postId, $event.value)"
+                (featureRequested)="openFeature($event)"
                 (tagSelected)="feed.setTag($event)"
                 (tagCleared)="feed.clearTag()"
                 (clearFilters)="feed.clearFilters()"
@@ -238,3 +244,23 @@
   (confirmed)="confirmArchive()"
   (cancelled)="cancelArchive()"
 />
+
+<!-- Featuring is audited: the backend requires a reason, written in the moderation panel. -->
+@if (featureTarget()) {
+  <generic-modal
+    [open]="true"
+    size="md"
+    [ariaLabel]="'community.postModeration.title.' + featureAction() | t"
+    [closeLabel]="'community.postModeration.cancel' | t"
+    [dismissable]="!isFeaturing()"
+    (closed)="closeFeature()"
+  >
+    <app-community-post-moderation-panel
+      [action]="featureAction()"
+      [submitting]="isFeaturing()"
+      [errorKey]="featureErrorKey()"
+      (confirmed)="confirmFeature($event)"
+      (cancelled)="closeFeature()"
+    />
+  </generic-modal>
+}

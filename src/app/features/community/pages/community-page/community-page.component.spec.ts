@@ -22,7 +22,9 @@ import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.s
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { FeedCard } from '../../data-access/feed-view';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
+import { PostModerationPanelComponent } from '../../ui/post-moderation-panel/post-moderation-panel.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
 import { PostEditorComponent } from '../../ui/post-editor/post-editor.component';
 import { PostEditorPageComponent } from '../post-editor-page/post-editor-page.component';
@@ -41,6 +43,7 @@ describe('CommunityPageComponent', () => {
     createForum: ReturnType<typeof vi.fn>;
     updateForum: ReturnType<typeof vi.fn>;
     createPost: ReturnType<typeof vi.fn>;
+    moderate: ReturnType<typeof vi.fn>;
   };
 
   const mockCohortId = 'c-100';
@@ -130,6 +133,7 @@ describe('CommunityPageComponent', () => {
       createForum: vi.fn(),
       updateForum: vi.fn(),
       createPost: vi.fn(),
+      moderate: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -804,6 +808,106 @@ describe('CommunityPageComponent', () => {
       component.onPublishResolution();
 
       expect(navSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('feed card actions', () => {
+    const feedCmp = (): CommunityFeedComponent =>
+      fixture.debugElement.query(By.directive(CommunityFeedComponent))
+        .componentInstance as CommunityFeedComponent;
+
+    const feedCard = (overrides: Partial<FeedCard> = {}): FeedCard =>
+      ({ id: 'p1', isFeatured: false, postType: 'QUESTION', ...overrides }) as FeedCard;
+
+    const panel = (): PostModerationPanelComponent | undefined =>
+      fixture.debugElement.query(By.directive(PostModerationPanelComponent))?.componentInstance as
+        PostModerationPanelComponent | undefined;
+
+    it('hands the feed the vote and feature rules of the viewer', () => {
+      expect(feedCmp().canVote()).toBe(true);
+      expect(feedCmp().currentUserId()).toBe('u-1');
+      expect(feedCmp().canFeature()).toBe(false);
+
+      store.setMe({ ...mockMe, permissions: { ...mockMe.permissions, canFeaturePosts: true } });
+      fixture.detectChanges();
+      expect(feedCmp().canFeature()).toBe(true);
+
+      store.setMe({
+        ...mockMe,
+        isReadOnly: true,
+        permissions: { ...mockMe.permissions, canFeaturePosts: true },
+      });
+      fixture.detectChanges();
+      expect(feedCmp().canVote()).toBe(false);
+      expect(feedCmp().canFeature()).toBe(false);
+    });
+
+    it('votes through the feed store', () => {
+      const vote = vi.spyOn(component.feed, 'vote').mockImplementation(() => undefined);
+
+      feedCmp().vote.emit({ postId: 'p1', value: -1 });
+
+      expect(vote).toHaveBeenCalledWith('p1', -1);
+    });
+
+    it('features a question with the reason written in a modal, then reloads the feed', () => {
+      communityService.moderate.mockReturnValue(of({}));
+      const reload = vi.spyOn(component.feed, 'reload').mockImplementation(() => undefined);
+      const toast = vi.spyOn(TestBed.inject(ToastService), 'show');
+
+      feedCmp().featureRequested.emit(feedCard());
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-modal')).not.toBeNull();
+      expect(panel()?.action()).toBe('FEATURE');
+
+      panel()?.confirmed.emit({ reason: 'Explica muy bien el error' });
+      fixture.detectChanges();
+
+      expect(communityService.moderate).toHaveBeenCalledWith('POST', 'p1', {
+        action: 'FEATURE',
+        reason: 'Explica muy bien el error',
+        reportId: null,
+      });
+      expect(toast).toHaveBeenCalledWith('community.postModeration.toast.FEATURE', {
+        tone: 'success',
+      });
+      expect(reload).toHaveBeenCalled();
+      expect(panel()).toBeUndefined();
+    });
+
+    it('asks to unfeature a featured question with the same backend action', () => {
+      communityService.moderate.mockReturnValue(of({}));
+      vi.spyOn(component.feed, 'reload').mockImplementation(() => undefined);
+
+      feedCmp().featureRequested.emit(feedCard({ isFeatured: true }));
+      fixture.detectChanges();
+      expect(panel()?.action()).toBe('UNFEATURE');
+
+      panel()?.confirmed.emit({ reason: 'Ya no aplica' });
+
+      expect(communityService.moderate).toHaveBeenCalledWith('POST', 'p1', {
+        action: 'FEATURE',
+        reason: 'Ya no aplica',
+        reportId: null,
+      });
+    });
+
+    it('keeps the modal open with the error when featuring fails, and closes on cancel', () => {
+      communityService.moderate.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+
+      feedCmp().featureRequested.emit(feedCard());
+      fixture.detectChanges();
+      panel()?.confirmed.emit({ reason: 'Explica muy bien el error' });
+      fixture.detectChanges();
+
+      expect(panel()?.errorKey()).toBe('community.postModeration.errors.generic');
+
+      panel()?.cancelled.emit();
+      fixture.detectChanges();
+      expect(panel()).toBeUndefined();
     });
   });
 });

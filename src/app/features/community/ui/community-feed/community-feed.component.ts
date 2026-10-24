@@ -27,6 +27,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { VoteValue } from '../../data-access/community.models';
 import { FEED_PAGE_SIZES, FEED_TABS } from '../../data-access/feed.models';
 import { FeedCard, FeedQuery, toFeedQueryParams } from '../../data-access/feed-view';
 import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
@@ -79,6 +80,14 @@ export class CommunityFeedComponent {
   readonly lockedCount = input(0);
   /** Estimated release ISO timestamp for locked resolutions of a single challenge. */
   readonly unlocksAt = input<string | null>(null);
+  /** Whether the person may vote (permission and not read only). */
+  readonly canVote = input(false);
+  /** The signed-in person, so their own posts take no votes. */
+  readonly currentUserId = input('');
+  /** Posts with a vote on its way. */
+  readonly votingIds = input<ReadonlySet<string>>(new Set());
+  /** Whether the person may feature questions (permission and not read only). */
+  readonly canFeature = input(false);
 
   readonly tagSelected = output<string>();
   readonly tagCleared = output<void>();
@@ -89,6 +98,9 @@ export class CommunityFeedComponent {
   readonly retry = output<void>();
   readonly askQuestion = output<void>();
   readonly publishResolution = output<void>();
+  readonly vote = output<{ postId: string; value: VoteValue }>();
+  /** The card whose «Destacar» or «Quitar destacado» was clicked. */
+  readonly featureRequested = output<FeedCard>();
 
   protected readonly pageSizes = [...FEED_PAGE_SIZES];
   protected readonly skeletons = SKELETON_CARDS;

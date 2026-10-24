@@ -7,6 +7,7 @@ import { GenericNavTabs, GenericPagination, GenericViewToggle } from '@2026-p4-f
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { FeedCard, FeedQuery } from '../../data-access/feed-view';
+import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
 import { CommunityFeedComponent } from './community-feed.component';
 
 const card = (id: string, overrides: Partial<FeedCard> = {}): FeedCard => ({
@@ -256,6 +257,31 @@ describe('CommunityFeedComponent', () => {
   });
 
   describe('list', () => {
+    it('hands each card the vote and feature rules and passes its actions up with the post', () => {
+      render({
+        canVote: true,
+        currentUserId: 'u9',
+        canFeature: true,
+        votingIds: new Set(['p2']),
+      });
+      const cards = fixture.debugElement
+        .queryAll(By.directive(CommunityPostCardComponent))
+        .map(debug => debug.componentInstance as CommunityPostCardComponent);
+      const votes = emitted<{ postId: string; value: number }>(next => feed.vote.subscribe(next));
+      const features = emitted<FeedCard>(next => feed.featureRequested.subscribe(next));
+
+      expect(cards.map(c => [c.canVote(), c.currentUserId(), c.canFeature(), c.voting()])).toEqual([
+        [true, 'u9', true, false],
+        [true, 'u9', true, true],
+      ]);
+
+      cards[0]?.vote.emit(1);
+      cards[1]?.featureRequested.emit();
+
+      expect(votes).toEqual([{ postId: 'p1', value: 1 }]);
+      expect(features.map(c => c.id)).toEqual(['p2']);
+    });
+
     it('is a list of cards, each one passing its tag up', () => {
       const host = render();
       const tags = emitted<string>(next => feed.tagSelected.subscribe(next));

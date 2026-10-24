@@ -154,7 +154,13 @@
               [card]="card"
               [cohortId]="cohortId()"
               [accentColor]="accentColor()"
+              [canVote]="canVote()"
+              [currentUserId]="currentUserId()"
+              [voting]="votingIds().has(card.id)"
+              [canFeature]="canFeature()"
               (tagSelected)="tagSelected.emit($event)"
+              (vote)="vote.emit({ postId: card.id, value: $event })"
+              (featureRequested)="featureRequested.emit(card)"
             />
           </li>
         }

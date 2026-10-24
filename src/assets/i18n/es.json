@@ -20415,8 +20415,13 @@
         "tags": "Etiquetas",
         "filterByTag": "Filtrar por la etiqueta {{ tag }}",
         "moreTags": "{{ count }} etiquetas más",
-        "votes": "votos",
-        "answers": "respuestas"
+        "answersCount": "{{ count }} respuestas",
+        "answersCountOne": "1 respuesta",
+        "feature": "Destacar",
+        "unfeature": "Quitar destacado",
+        "share": "Compartir",
+        "shareCopied": "Copiamos el enlace de la publicación.",
+        "shareFailed": "No se pudo copiar el enlace. Copialo desde la barra de direcciones."
       },
       "search": {
         "label": "Buscar en el foro",

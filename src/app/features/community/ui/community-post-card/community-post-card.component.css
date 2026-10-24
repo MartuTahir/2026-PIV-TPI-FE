@@ -1,36 +1,81 @@
 :host {
   display: block;
-  height: 100%;
   min-width: 0;
 }
 
 /*
- * Color only on the outline (prototype rules, FRONTEND.md §6.1): surface background, a 5px top
- * strip with the cohort color and the rest of the border mixed with --border-subtle. No tint and
- * no colored left border. Built here because GenericContentCard has no outline color, title clamp
- * or meta row (kit gap listed in FRONTEND.md §2.3), like the Courses cohort card.
+ * Positioned so the stretched title link covers the whole card. The kit card draws the surface;
+ * the color of the cohort goes only on a top strip over it (prototype rules, FRONTEND.md §6.1).
  */
 .post-card {
-  --tile-accent: var(--border-subtle);
-
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  height: 100%;
   min-width: 0;
-  padding: var(--space-4);
-  background: var(--bg-surface);
-  border: var(--border-width) solid var(--border-subtle);
-  border-top: 5px solid var(--tile-accent);
-  border-radius: var(--radius-card);
 }
 
-.has-color {
-  --tile-accent: var(--cohort-color);
+.has-color::before {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: var(--space-1);
+  content: '';
+  background: var(--cohort-color);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
 
-  border-color: color-mix(in srgb, var(--cohort-color) 40%, var(--border-subtle));
-  border-top-color: var(--tile-accent);
+/* Vote column on the left, content on the right (the mock's Reddit-like card). */
+.layout {
+  display: flex;
+  min-width: 0;
+}
+
+.vote-rail {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  padding: var(--space-3) var(--space-2);
+  border-right: var(--border-width) solid var(--border-subtle);
+}
+
+.content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+/* Avatar, author and time above the title; the author is cut with an ellipsis, the time never. */
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+/* The kit tooltip is an inline-flex host: it has to be the one that shrinks for the ellipsis to work. */
+.author-tip {
+  position: relative;
+  z-index: 1;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.author {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.separator,
+time {
+  flex: none;
+  white-space: nowrap;
 }
 
 /*
@@ -52,11 +97,6 @@
   gap: var(--space-2);
 }
 
-.featured {
-  display: inline-flex;
-  color: var(--text-primary);
-}
-
 .hidden-mark {
   font-size: var(--fs-small);
   color: var(--text-secondary);
@@ -72,7 +112,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Two lines at most, so a long title never changes the height of the card. */
+/* Two lines at most, never underlined. */
 .title-link {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -84,8 +124,8 @@
 
 /*
  * Stretched link (F-20): the title link stays the only link of the card, and its ::after covers the
- * whole card, so a click anywhere opens the thread. The tag filters and the author tooltip sit above
- * it to stay usable on their own. The focus ring of the link is drawn on the card area.
+ * whole card, so a click anywhere opens the thread. The votes, tag filters, author tooltip and
+ * actions sit above it to stay usable on their own. The focus ring of the link is drawn on the card.
  */
 .title-link::after {
   position: absolute;
@@ -107,12 +147,6 @@
   color: var(--accent-primary-text);
 }
 
-.tag-item,
-.author-tip {
-  position: relative;
-  z-index: 1;
-}
-
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -124,6 +158,8 @@
 }
 
 .tag-item {
+  position: relative;
+  z-index: 1;
   min-width: 0;
   max-width: 100%;
 }
@@ -140,8 +176,7 @@
 
 /*
  * A tag can have up to 50 characters, more than a card is wide. The label is cut with an ellipsis
- * at a fixed width (the badge and the button around it add about 22px): the smallest card is 16rem
- * wide, so 11rem always fits. The full name stays in the kit tooltip and in the button label.
+ * at a fixed width; the full name stays in the kit tooltip and in the button label.
  */
 .tag-label {
   display: block;
@@ -156,72 +191,33 @@
   color: var(--text-secondary);
 }
 
-/*
- * Pushed to the bottom: cards in the same row line up their meta rows. The byline has a fixed
- * basis, so whether the counts fit beside it depends on the width of the card and never on how
- * long the author name is: all the cards of a row break the same way. When they do not fit, the
- * counts go to their own row, still on the right.
- */
-.meta {
+/* Two lines of the body at most, so a long excerpt never makes one card much taller. */
+.excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
-  margin-top: auto;
+  gap: var(--space-1) var(--space-3);
   font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
-/* The author takes what is left and is cut with an ellipsis; the time never goes to a second line. */
-.byline {
-  display: flex;
-  flex: 1 1 13rem;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  margin: 0;
-}
-
-/* The kit tooltip is an inline-flex host: it has to be the one that shrinks for the ellipsis to work. */
-.author-tip {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-.author {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-primary);
-}
-
-.separator,
-time {
-  flex: none;
-  white-space: nowrap;
-}
-
-.counts {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0 0 0 auto;
-}
-
-.count {
+.answers {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+.action {
+  position: relative;
+  z-index: 1;
 }

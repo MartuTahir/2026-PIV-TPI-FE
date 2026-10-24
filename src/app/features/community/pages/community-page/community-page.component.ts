@@ -24,6 +24,7 @@ import {
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
+  GenericModal,
   GenericSearchField,
   GenericSectionCard,
   GenericSkeleton,
@@ -32,6 +33,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -40,13 +42,17 @@ import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-fo
 import { Forum, UpdateForumRequest } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
-import { toFeedReturnParams } from '../../data-access/feed-view';
+import { FeedCard, toFeedReturnParams } from '../../data-access/feed-view';
 import { toForumMutationError } from '../../data-access/forum-errors';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { CommunityForumActionsComponent } from '../../ui/community-forum-actions/community-forum-actions.component';
 import { CommunityForumFormComponent } from '../../ui/community-forum-form/community-forum-form.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
+import {
+  ModerationSubmission,
+  PostModerationPanelComponent,
+} from '../../ui/post-moderation-panel/post-moderation-panel.component';
 import { PostEditorPageComponent } from '../post-editor-page/post-editor-page.component';
 
 /** Query param that carries the selected forum, so a forum has a shareable URL. */
@@ -71,6 +77,7 @@ const FORUM_QUERY_PARAM = 'foro';
     GenericConfirmModal,
     GenericDrawer,
     GenericIcon,
+    GenericModal,
     GenericSearchField,
     GenericSectionCard,
     HelpHintComponent,
@@ -80,6 +87,7 @@ const FORUM_QUERY_PARAM = 'foro';
     CommunityForumFormComponent,
     CommunityForumSelectorComponent,
     PostEditorPageComponent,
+    PostModerationPanelComponent,
     TPipe,
   ],
   // The feed state lives and dies with this page (HU-C2.3-T3).
@@ -173,9 +181,55 @@ export class CommunityPageComponent {
   });
 
   /** Asking needs the permission, a writable community and a forum that is not archived. */
+  /** Same gate as the ⋮ of the thread: the permission, and never in read only. */
+  readonly canFeature = computed(
+    () => (this.store.me()?.permissions.canFeaturePosts ?? false) && !this.isReadOnly(),
+  );
+
+  /** The question whose «Destacar» was clicked: the modal asks the reason the backend requires. */
+  readonly featureTarget = signal<FeedCard | null>(null);
+  readonly isFeaturing = signal(false);
+  readonly featureErrorKey = signal<string | null>(null);
+  readonly featureAction = computed(() =>
+    this.featureTarget()?.isFeatured ? 'UNFEATURE' : 'FEATURE',
+  );
+
   readonly canAskInForum = computed(
     () => this.store.canCreatePosts() && !this.selectedForum()?.isArchived,
   );
+
+  openFeature(card: FeedCard): void {
+    this.featureErrorKey.set(null);
+    this.featureTarget.set(card);
+  }
+
+  closeFeature(): void {
+    if (this.isFeaturing()) return;
+    this.featureTarget.set(null);
+  }
+
+  /** `FEATURE` toggles on the backend, so featuring and unfeaturing send the same action. */
+  confirmFeature(submission: ModerationSubmission): void {
+    const target = this.featureTarget();
+    if (!target || this.isFeaturing()) return;
+    const action = this.featureAction();
+    this.isFeaturing.set(true);
+    this.featureErrorKey.set(null);
+    this.communityService
+      .moderate('POST', target.id, { action: 'FEATURE', reason: submission.reason, reportId: null })
+      .subscribe({
+        next: () => {
+          this.isFeaturing.set(false);
+          this.featureTarget.set(null);
+          this.notify(`community.postModeration.toast.${action}`, {});
+          this.feed.reload();
+        },
+        error: (err: unknown) => {
+          this.isFeaturing.set(false);
+          this.featureErrorKey.set(featureErrorKey(err));
+        },
+      });
+  }
 
   onForumSelected(forumId: string): void {
     this.store.setSelectedForumId(forumId);
@@ -394,4 +448,20 @@ export class CommunityPageComponent {
   ): void {
     this.toast.show(this.i18n.t(key, params), { tone });
   }
+}
+
+/**
+ * The texts of `community.postModeration.errors` the feature modal shows.
+ * ponytail: a subset of the thread's private mapping; move both to `data-access/post-moderation.ts`.
+ */
+function featureErrorKey(error: unknown): string {
+  const base = 'community.postModeration.errors.';
+  if (!(error instanceof ApiError)) return `${base}generic`;
+  const slug = (error.problem.type ?? '').split('/').pop() ?? '';
+  const status = error.problem.status;
+  if (slug === 'community-read-only') return `${base}readOnly`;
+  if (slug === 'conflict' || status === 409) return `${base}conflict`;
+  if (slug === 'access-denied' || status === 403) return `${base}forbidden`;
+  if (status === 404) return `${base}notFound`;
+  return `${base}generic`;
 }
