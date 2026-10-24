@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { englishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
@@ -19,6 +20,19 @@ import {
   QUESTION_IMPORT_FILE_FIELD,
   QuestionFileImportService,
 } from './question-file-import.service';
+
+/**
+ * The row rules that only the import produces (`ItemRowMapper` and `ItemFileImportServiceImpl` in the backend). The
+ * rules shared with the manual creation already have the editor text, covered by the editor specs.
+ */
+const IMPORT_ROW_RULES = [
+  'item_import.type.unknown',
+  'item_import.type.not_supported',
+  'item_import.correct_option.invalid',
+  'item_import.correct_value.invalid',
+  'item_import.number.invalid',
+  'item_import.row.rejected',
+];
 
 /** A file of the given name and size, without reading anything from disk. */
 const fileOf = (name: string, size = 10): File => new File(['x'.repeat(size)], name);
@@ -142,6 +156,20 @@ describe('HU108 - question file import rules', () => {
     );
     expect(rowReasonKey('', has)).toBe('theoryBankUi.import.result.unknownReason');
   });
+
+  it.each(['es', 'en'] as const)(
+    'gives every row rule only the import produces its own text in the real %s dictionary',
+    lang => {
+      const i18n = lang === 'es' ? spanishI18n() : englishI18n();
+
+      for (const rule of IMPORT_ROW_RULES) {
+        const key = rowReasonKey(rule, candidate => i18n.has(candidate));
+
+        expect(key, rule).toBe(`theoryBank.errors.${rule}`);
+        expect(i18n.t(key), rule).not.toBe(key);
+      }
+    },
+  );
 });
 
 /**
