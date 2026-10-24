@@ -37,7 +37,7 @@ import {
   isAiDomain,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
-import { domainLabelKey } from '../../data-access/ai-domain-labels';
+import { domainLabel } from '../../data-access/ai-domain-labels';
 import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
 import {
   USD_SCALE,
@@ -398,7 +398,7 @@ export class AiConsumptionTimeseriesPageComponent {
     this.i18n.lang();
     return [
       { value: '', label: this.i18n.t('admin.aiConsumption.timeseries.allDomains') },
-      ...AI_DOMAINS.map(value => ({ value, label: this.i18n.t(domainLabelKey(value)) })),
+      ...AI_DOMAINS.map(value => ({ value, label: domainLabel(value, this.i18n) })),
     ];
   });
 
@@ -410,7 +410,7 @@ export class AiConsumptionTimeseriesPageComponent {
     const shown = this.shown();
     const domain = shown ? shown.domain : this.domain() || null;
     return domain
-      ? this.i18n.t(domainLabelKey(domain))
+      ? domainLabel(domain, this.i18n)
       : this.i18n.t('admin.aiConsumption.timeseries.allDomains');
   });
 

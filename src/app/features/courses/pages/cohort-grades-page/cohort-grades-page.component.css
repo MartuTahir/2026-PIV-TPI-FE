@@ -46,3 +46,16 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* ⓘ next to the title: opens how the final grade is computed. */
+.policy-trigger {
+  display: inline-flex;
+  align-items: center;
+  color: var(--tpi-text-secondary);
+}
+
+.policy-text {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text);
+}

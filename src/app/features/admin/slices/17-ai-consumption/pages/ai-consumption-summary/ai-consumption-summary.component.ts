@@ -19,6 +19,7 @@ import { CeilingUsageComponent } from '../../ui/ceiling-usage/ceiling-usage.comp
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
 import { FundsBalanceComponent } from '../../ui/funds-balance/funds-balance.component';
+import { DomainCostShareChartComponent } from '../../ui/domain-cost-share-chart/domain-cost-share-chart.component';
 import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.component';
 
 /**
@@ -41,6 +42,7 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
   imports: [
     CeilingUsageComponent,
     ConsumptionStateComponent,
+    DomainCostShareChartComponent,
     EstimatedAmountsNoteComponent,
     FundsBalanceComponent,
     GenericSelect,
@@ -79,7 +81,7 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
         [empty]="isEmpty()"
         emptyTitleKey="admin.aiConsumption.summary.empty.title"
         emptyDescriptionKey="admin.aiConsumption.summary.empty.description"
-        (retry)="summary.reload()"
+        (retry)="retry()"
       >
         @if (data(); as current) {
           <div class="blocks">
@@ -90,6 +92,9 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
               [ceilingUsd]="current.month.ceilingUsd"
             />
             <app-funds-balance [balance]="current.balance" />
+            @if (domainItems(); as items) {
+              <app-domain-cost-share-chart [items]="items" />
+            }
           </div>
         }
       </app-consumption-state>
@@ -119,6 +124,19 @@ export class AiConsumptionSummaryComponent {
   private readonly filters = computed(() => filtersForMonth(this.selectedMonth(), false, this.now));
 
   protected readonly summary = this.service.summaryResource(() => this.filters());
+
+  /** Cost per domain of the same month, for the share chart; a failure only leaves the chart out. */
+  protected readonly domains = this.service.domainsResource(() => this.filters());
+  protected readonly domainItems = computed(() => {
+    const items = this.domains.hasValue() ? this.domains.value()?.items : undefined;
+    return items?.length ? items : undefined;
+  });
+
+  /** Retry of the summary also asks again for the chart, which a failure leaves out. */
+  protected retry(): void {
+    this.summary.reload();
+    this.domains.reload();
+  }
 
   /** The months the admin can pick, in the language of the user. */
   protected readonly monthOptions = computed<GenericSelectOption[]>(() =>
