@@ -182,10 +182,13 @@ describe('ComposeQuizPageComponent', () => {
     fixture.detectChanges();
   }
 
+  /** The form of the type being written; the forms of the other types stay, hidden. */
   function editorForm(): TheoryItemFormComponent {
     fixture.detectChanges();
-    return fixture.debugElement.query(By.directive(TheoryItemFormComponent))
-      .componentInstance as TheoryItemFormComponent;
+    return fixture.debugElement
+      .queryAll(By.directive(TheoryItemFormComponent))
+      .map(debug => debug.componentInstance as TheoryItemFormComponent)
+      .find(form => form.type() === page.editor()?.type)!;
   }
 
   /** Writes a new open answer question through the editor drawer. */
@@ -309,15 +312,14 @@ describe('ComposeQuizPageComponent', () => {
     it('offers the types written by hand and leaves out the ones coming soon, not disabled', async () => {
       await start();
 
-      const cards = page.questionTypeCards();
-      expect(cards.map(card => card.value)).toEqual(
+      const choices = page.questionTypeChoices();
+      expect(choices.map(choice => choice.type)).toEqual(
         QUIZ_QUESTION_TYPES.filter(type => !NOT_AUTHORED_TYPES.has(type)),
       );
-      expect(cards.every(card => !card.disabled && !card.tag)).toBe(true);
 
       page.openNewQuestion();
       fixture.detectChanges();
-      const picker = element.querySelector('generic-option-cards')?.textContent ?? '';
+      const picker = element.querySelector('app-question-type-picker')?.textContent ?? '';
       for (const type of NOT_AUTHORED_TYPES) {
         expect(picker).not.toContain(page.typeLabel(type));
       }
@@ -379,6 +381,32 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.pageItems()).toEqual([]);
       expect(page.bankIsEmpty()).toBe(false);
       expect(element.textContent).toContain('No pudimos cargar el banco de preguntas.');
+    });
+  });
+
+  describe('bank paging', () => {
+    it('keeps the first question on screen when the list fits another number of rows', async () => {
+      fixture.componentRef.setInput('challengeId', challengeId);
+      page.bankOpen.set(true);
+      fixture.detectChanges();
+      TestBed.tick();
+      flushBank([firstQuestion], 0, 100);
+      await fixture.whenStable();
+      // The panel has measured its list already: the rows it fits are the starting size.
+      const rows = page.bankPageSize();
+      page.goToBankPage(3);
+      TestBed.tick();
+      flushBank([secondQuestion], 3, 100);
+      await fixture.whenStable();
+
+      // The first question of page 3 is the item 3 * rows; at twice the rows it opens page 1.
+      page.onBankFit(2 * rows);
+      TestBed.tick();
+      const request = http.expectOne(candidate => candidate.url === bankEndpoint);
+      expect(request.request.params.get('page')).toBe('1');
+      expect(request.request.params.get('size')).toBe(String(2 * rows));
+      request.flush({ content: [thirdQuestion], page: 1, size: 2 * rows, total_elements: 100 });
+      TestBed.tick();
     });
   });
 
@@ -582,8 +610,39 @@ describe('ComposeQuizPageComponent', () => {
       page.openNewQuestion();
       fixture.detectChanges();
 
-      expect(element.querySelector('generic-drawer.editor-drawer [role="dialog"]')).not.toBeNull();
+      expect(element.querySelector('app-question-workspace [role="dialog"]')).not.toBeNull();
       expect(element.querySelector('generic-modal')).toBeNull();
+    });
+
+    it('HU122: gives the focus back to "Nueva pregunta" when the editor closes', async () => {
+      await start();
+      page.bankOpen.set(false);
+      fixture.detectChanges();
+      const trigger = Array.from(element.querySelectorAll('generic-button'))
+        .find(button => button.textContent?.includes('Nueva pregunta'))
+        ?.querySelector('button');
+      expect(trigger).toBeTruthy();
+      const settle = async (): Promise<void> => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        await new Promise<void>(resolve => setTimeout(resolve));
+        fixture.detectChanges();
+      };
+
+      trigger!.focus();
+      trigger!.click();
+      await settle();
+      expect(
+        element
+          .querySelector('app-question-workspace [role="dialog"]')
+          ?.contains(document.activeElement),
+      ).toBe(true);
+
+      page.closeEditor();
+      await settle();
+
+      expect(element.querySelector('app-question-workspace')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
     });
 
     it('closes an untouched editor at once', async () => {
@@ -636,62 +695,74 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.selected()).toEqual([]);
     });
 
-    it('asks for the type of a new question before showing its fields', async () => {
+    it('HU122: asks for the type of a new question before showing its fields', async () => {
       await start();
 
       page.openNewQuestion();
       fixture.detectChanges();
 
-      expect(element.querySelector('generic-option-cards')).not.toBeNull();
+      expect(element.querySelector('app-question-type-picker')).not.toBeNull();
+      expect(page.editor()?.type).toBeNull();
       expect(fixture.debugElement.query(By.directive(TheoryItemFormComponent))).toBeNull();
     });
 
-    it('folds the type cards into one line once the type is chosen', async () => {
+    it('HU122: marks the chosen type in the list and shows its form beside it', async () => {
       await start();
       page.openNewQuestion();
 
       page.chooseNewType('SHORT_ANSWER');
       fixture.detectChanges();
 
-      expect(element.querySelector('generic-option-cards')).toBeNull();
-      const summary = element.querySelector('.type-summary');
-      expect(summary?.textContent).toContain('Tipo:');
-      expect(summary?.textContent).toContain('Respuesta corta');
-      expect(summary?.textContent).toContain('Cambiar tipo');
-      expect(fixture.debugElement.query(By.directive(TheoryItemFormComponent))).not.toBeNull();
+      const chosen = element.querySelector('app-question-type-picker [aria-pressed="true"]');
+      expect(chosen?.textContent).toContain('Respuesta corta');
+      expect(editorForm().type()).toBe('SHORT_ANSWER');
     });
 
-    it('shows the cards again to change the type, keeping the text when the type stays', async () => {
+    it('HU122: keeps what was written in each type when the professor switches between them', async () => {
       await start();
       page.openNewQuestion();
-      page.chooseNewType('SHORT_ANSWER');
-      editorForm().statement.set('¿Qué palabra clave declara una constante?');
-
-      page.changeNewType();
-      fixture.detectChanges();
-      expect(element.querySelector('generic-option-cards')).not.toBeNull();
-      expect(element.querySelector('.type-summary')).toBeNull();
+      page.chooseNewType('TRUE_FALSE');
+      editorForm().statement.set('Java compila a bytecode.');
 
       page.chooseNewType('SHORT_ANSWER');
-      expect(editorForm().statement()).toBe('¿Qué palabra clave declara una constante?');
-
-      page.changeNewType();
-      page.chooseNewType('OPEN_ANSWER');
-      expect(page.editor()?.type).toBe('OPEN_ANSWER');
       expect(editorForm().statement()).toBe('');
+
+      page.chooseNewType('TRUE_FALSE');
+      expect(editorForm().statement()).toBe('Java compila a bytecode.');
     });
 
-    it('opens the cards again for every new question', async () => {
+    it('HU122: hides the wrapper of the type left out of sight, and shows the one being written', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('TRUE_FALSE');
+      page.chooseNewType('SHORT_ANSWER');
+
+      // Each form sits in its own wrapper: the [hidden] lives there, not on the form (its
+      // :host display rules would win over the attribute).
+      const wrapperOf = (type: string): HTMLElement => {
+        fixture.detectChanges();
+        const form = fixture.debugElement
+          .queryAll(By.directive(TheoryItemFormComponent))
+          .find(debug => (debug.componentInstance as TheoryItemFormComponent).type() === type)!;
+        return (form.nativeElement as HTMLElement).parentElement!;
+      };
+
+      expect(wrapperOf('TRUE_FALSE').hasAttribute('hidden')).toBe(true);
+      expect(wrapperOf('SHORT_ANSWER').hasAttribute('hidden')).toBe(false);
+    });
+
+    it('HU122: starts every new question without a type and without the drafts of the last one', async () => {
       await start();
       page.openNewQuestion();
       page.chooseNewType('SHORT_ANSWER');
+      editorForm().statement.set('Borrador');
       page.closeEditor();
 
       page.openNewQuestion();
       fixture.detectChanges();
 
-      expect(page.typePickerOpen()).toBe(true);
-      expect(element.querySelector('generic-option-cards')).not.toBeNull();
+      expect(page.editor()?.type).toBeNull();
+      expect(page.editor()?.visited).toEqual([]);
     });
 
     it('lists what is missing instead of adding an incomplete question', async () => {
@@ -718,7 +789,9 @@ describe('ComposeQuizPageComponent', () => {
       page.chooseNewType('MULTIPLE_CHOICE');
       fixture.detectChanges();
 
-      expect(element.querySelector('.editor-body')?.textContent).toContain('Cómo se corrige');
+      expect(
+        element.querySelector('app-question-workspace app-theory-choice-editor generic-segmented'),
+      ).not.toBeNull();
     });
 
     it('grades a question as one, several or weighted, at 0 unless the penalty is on', async () => {
@@ -1672,8 +1745,8 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.randomOrder()).toBe(true);
       const field = element.querySelector('app-quiz-score-footer .random-order-field');
-      expect(field?.textContent).toContain('Cada intento ve su propio orden');
-      expect(field?.querySelector('generic-badge')?.textContent?.trim()).toBe('ON');
+      expect(field?.getAttribute('title')).toContain('Cada intento ve su propio orden');
+      expect(field?.querySelector('generic-badge')).toBeNull();
     });
   });
 });

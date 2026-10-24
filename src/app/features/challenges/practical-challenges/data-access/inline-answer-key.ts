@@ -22,11 +22,13 @@ export const INLINE_README_PATH = 'README.md';
 /** How the blanks of a code completion add up. */
 export type InlineScoringMode = 'ALL_OR_NOTHING' | 'PROPORTIONAL';
 
-/** A bug the professor marks. */
+/**
+ * A bug the professor marks. It carries no description: the backend never shows one to the
+ * student, so the editor does not ask for it.
+ */
 export interface BugDraft {
   readonly id: string;
   readonly lines: LineRange;
-  readonly description: string;
 }
 
 /** A blank: options to pick from, or the expected text and its alternatives. */
@@ -95,7 +97,6 @@ export const toAnswerKeyFile = (key: AnswerKeyDraft): string => {
           bugs: key.bugs.map(bug => ({
             id: bug.id,
             lines: { from: bug.lines.from, to: bug.lines.to },
-            description: bug.description,
           })),
         }
       : {
@@ -161,7 +162,6 @@ export const fromAnswerKeyFile = (
       return {
         id: asText(bug['id']),
         lines: { from: Number(lines['from']) || 1, to: Number(lines['to']) || 1 },
-        description: asText(bug['description']),
       };
     }),
     blanks: blanks.filter(isRecord).map(blank => ({

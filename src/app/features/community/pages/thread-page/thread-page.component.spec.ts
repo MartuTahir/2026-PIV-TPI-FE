@@ -14,6 +14,7 @@ try {
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -22,6 +23,7 @@ import {
   PostComment,
   PostDetail,
   ThreadAnswer,
+  Forum,
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
@@ -60,7 +62,8 @@ describe('ThreadPageComponent', () => {
 
   const fakeDictionary = {
     'community.author.unknown': 'Autor desconocido',
-    'community.thread.back': 'Volver a la comunidad',
+    'community.title': 'Comunidad',
+    'community.thread.joinConversation': 'Sumate a la conversación',
     'community.thread.answersCount': 'Respuestas ({{ count }})',
     'community.thread.viewsCount': '{{ count }} vistas',
     'community.thread.answersTitle': 'Respuestas',
@@ -69,7 +72,6 @@ describe('ThreadPageComponent', () => {
     'community.thread.submitAnswer': 'Publicar respuesta',
     'community.thread.submitting': 'Publicando...',
     'community.thread.answerRequired': 'La respuesta no puede estar vacía',
-    'community.thread.noAnswers': 'Todavía no hay respuestas.',
     'community.thread.acceptedBadge': 'Respuesta aceptada',
     'community.thread.teacherValidatedBadge': 'Validada por el docente',
     'community.thread.acceptAsSolution': 'Aceptar respuesta',
@@ -423,6 +425,100 @@ describe('ThreadPageComponent', () => {
     expect(answersHeading?.textContent).toContain('Respuestas (1)');
   });
 
+  it('puts the author, the time and the status badge in one row above the title', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const title = compiled.querySelector('h1.thread-title')!;
+    const metaRow = compiled.querySelector('.thread-meta-row');
+    const before = (node: Element | null | undefined): boolean =>
+      !!node && (node.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+    expect(metaRow?.querySelector('.author-name')?.textContent?.trim()).toBe('Ada Lovelace');
+    expect(metaRow?.querySelector('time')).toBeTruthy();
+    expect(metaRow?.querySelector('generic-badge')).toBeTruthy();
+    expect(before(metaRow)).toBe(true);
+  });
+
+  describe('thread as conversation', () => {
+    const render = async (post: PostDetail = mockPost): Promise<HTMLElement> => {
+      communityService.getPostThread.mockReturnValue(of(post));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    const follows = (first: Element | null, second: Element | null): boolean =>
+      !!first &&
+      !!second &&
+      (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+    it('has no back link: the breadcrumb ends in the post title', async () => {
+      const host = await render();
+
+      expect(host.querySelector('app-back-link')).toBeNull();
+      const labels = TestBed.inject(BreadcrumbService)
+        .items()
+        .map(item => item.label);
+      expect(labels.slice(-2)).toEqual(['Comunidad', '¿Cómo funciona la recursión?']);
+    });
+
+    it('shows each answer as author and time, then the body, then its actions', async () => {
+      const host = await render();
+      const answer = host.querySelector('#answer-answer-1')!;
+      const header = answer.querySelector('.answer-header');
+      const body = answer.querySelector('.answer-body');
+      const actions = answer.querySelector('.answer-actions-bar');
+
+      expect(header?.querySelector('generic-avatar')).not.toBeNull();
+      expect(header?.querySelector('time')).not.toBeNull();
+      expect(follows(header, body)).toBe(true);
+      expect(follows(body, actions)).toBe(true);
+      expect(actions?.querySelector('app-comment-button')).not.toBeNull();
+    });
+
+    it('nests the comments of an answer below it', async () => {
+      const comment: PostComment = {
+        id: 'comment-1',
+        postId: 'post-1',
+        answerId: 'answer-1',
+        authorUserId: 'user-other',
+        author: { userId: 'user-other', displayName: 'Alan Turing', avatarUrl: null },
+        contentText: 'Sobre tu respuesta',
+        isHidden: false,
+        isDeleted: false,
+        createdAt: '2026-10-22T10:00:00Z',
+      };
+      const host = await render({
+        ...mockPost,
+        answers: [{ ...mockPost.answers[0], comments: [comment] }],
+      });
+      const answer = host.querySelector('#answer-answer-1')!;
+      const nest = answer.querySelector('.comment-nest');
+
+      expect(nest?.textContent).toContain('Sobre tu respuesta');
+      expect(follows(answer.querySelector('.answer-body'), nest)).toBe(true);
+    });
+
+    it('shows an empty state while nobody answered', async () => {
+      const host = await render({ ...mockPost, answers: [], totalAnswers: 0 });
+      const empty = host.querySelector('.answers-section generic-empty-state');
+
+      expect(empty?.textContent).toContain('community.thread.emptyAnswers.title');
+      expect(empty?.textContent).toContain('community.thread.emptyAnswers.description');
+    });
+
+    it('invites to join the conversation above the answers', async () => {
+      const host = await render();
+      const composer = host.querySelector('.your-answer-section');
+
+      expect(composer?.querySelector('h2')?.textContent?.trim()).toBe('Sumate a la conversación');
+      expect(composer?.querySelector('generic-textarea')?.textContent).toContain('Tu respuesta');
+      expect(follows(composer, host.querySelector('.answers-list'))).toBe(true);
+    });
+  });
+
   it.each([undefined, null, '', '   ', 'd249ab58-85b9-4a91-9727-411cdd934abc'])(
     'uses the shared fallback for question and answer author %j while preserving thread controls',
     async displayName => {
@@ -500,13 +596,13 @@ describe('ThreadPageComponent', () => {
     );
     const [postPill, answerPill] = pills.map(pill => ({
       disabled: Array.from(pill.querySelectorAll('button')).map(b => b.disabled),
-      title: pill.querySelector('.community-vote-pill')?.getAttribute('title') ?? null,
+      reason: pill.querySelector('.community-vote-own')?.textContent?.trim() ?? null,
     }));
 
     expect(postPill.disabled).toEqual([true, true]);
-    expect(postPill.title).toBe('No podés votar tu propio contenido');
+    expect(postPill.reason).toBe('No podés votar tu propio contenido');
     expect(answerPill.disabled).toEqual([false, false]);
-    expect(answerPill.title).toBeNull();
+    expect(answerPill.reason).toBeNull();
     expect(communityService.votePost).not.toHaveBeenCalled();
   });
 
@@ -1004,6 +1100,30 @@ describe('ThreadPageComponent', () => {
       });
       expect(component.canEditPost(mockPost)).toBe(false);
       expect(component.canDeletePost(mockPost)).toBe(false);
+    });
+
+    it('is read only when the forum of the post is archived, even in an active community', () => {
+      const archivedForum: Forum = {
+        id: 'f-1',
+        cohortId: 'c-100',
+        title: 'Foro viejo',
+        description: null,
+        displayOrder: 1,
+        isOfficial: false,
+        isArchived: true,
+        createdByUserId: 'u-1',
+        createdAt: '2026-10-19T00:00:00Z',
+      };
+      store.setForums([archivedForum]);
+
+      expect(component.forumArchived()).toBe(true);
+      expect(component.isReadOnly()).toBe(true);
+      expect(component.canEditPost(mockPost)).toBe(false);
+      expect(component.canDeletePost(mockPost)).toBe(false);
+      expect(component.canReply()).toBe(false);
+      expect(component.canVote()).toBe(false);
+      expect(component.canCommentPost()).toBe(false);
+      expect(component.canUploadAttachments()).toBe(false);
     });
 
     it('allows staff to edit and delete third-party posts', () => {
@@ -1664,7 +1784,7 @@ describe('ThreadPageComponent', () => {
       fixture.detectChanges();
 
       const panel = compiled.querySelector(
-        '.thread-main-card > app-community-post-moderation-panel',
+        '.thread-main-card .post-content-col > app-community-post-moderation-panel',
       );
       expect(panel?.previousElementSibling?.matches('header.thread-header')).toBe(true);
       expect(compiled.querySelectorAll(overlays).length).toBe(overlaysBefore);
@@ -2162,8 +2282,7 @@ describe('ThreadPageComponent', () => {
           instance: '/posts/post-1/comments',
           requestId: 'req-1',
         },
-        // The interceptor derives the slug from the problem type; mirror it here.
-        slug as never,
+        null,
       );
 
     it('renders the comments under the question and under each answer', async () => {
@@ -2451,7 +2570,6 @@ describe('ThreadPageComponent', () => {
       });
       expect(component.confirmingCommentId()).toBe('comment-mine');
       expect(toastService.error).not.toHaveBeenCalled();
-      expect(store.isReadOnly()).toBe(true);
     });
 
     it.each([403, 404, 409])('keeps the comment and shows the %i inline', async status => {
@@ -2467,7 +2585,6 @@ describe('ThreadPageComponent', () => {
       expect(component.confirmingCommentId()).toBe('comment-mine');
       expect(toastService.error).not.toHaveBeenCalled();
       expect(component.isDeleting()).toBe(false);
-      expect(store.isReadOnly()).toBe(false);
     });
 
     it('clears the inline failure when the confirmation is reopened or cancelled', async () => {
@@ -2554,7 +2671,7 @@ describe('ThreadPageComponent', () => {
       await render();
 
       const actions = (fixture.nativeElement as HTMLElement).querySelector(
-        '#answer-answer-1 .answer-header-actions',
+        '#answer-answer-1 .answer-actions-bar',
       );
       expect(actions?.querySelector('app-community-report-button')).not.toBeNull();
       expect(actions?.querySelector('generic-dropdown')).not.toBeNull();

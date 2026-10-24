@@ -4,11 +4,7 @@ import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
-import {
-  EntityEditorDialogComponent,
-  type EditorResult,
-  type NodeEditorTab,
-} from './entity-editor-dialog.component';
+import { EntityEditorDialogComponent, type EditorResult } from './entity-editor-dialog.component';
 
 const READY: MaterialChoices = {
   status: 'ready',
@@ -442,7 +438,6 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     await openChallenge(CHALLENGE_POOL, 'practical-challenge');
     component.activeTab.set('availability');
     fixture.detectChanges();
-    expect(text()).not.toContain('Al superarlo da');
 
     // A challenge node is only saved with its challenge (canSave).
     component.selectChallenge(CHALLENGE_POOL.PRACTICAL.challenges[0]);
@@ -450,7 +445,6 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('250 XP');
-    expect(text()).toContain('Otorga 250 XP.');
     expect(component.difficultyXp()).toBe(250);
     const res = saved();
     expect(res.difficulty).toBe('MEDIUM');
@@ -637,7 +631,6 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
   it('drops the notice once another challenge is picked and reminds to turn the node on', async () => {
     await openArchived();
     component.activeTab.set('availability');
-    fixture.detectChanges();
 
     component.challengeId.set('11111111-1111-1111-1111-111111111111');
     fixture.detectChanges();
@@ -1053,17 +1046,7 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     fixture.componentRef.setInput('canCreateChallenge', true);
     fixture.componentRef.setInput('aiEnabled', options.aiEnabled ?? true);
     fixture.componentRef.setInput('initialUsesAi', options.initialUsesAi ?? false);
-    fixture.componentRef.setInput(
-      'challengeDefaults',
-      options.retriesFromMotor == null
-        ? null
-        : {
-            retries: options.retriesFromMotor,
-            timeLimitMinutes: null,
-            allowedItemEffects: null,
-            usesAi: null,
-          },
-    );
+    fixture.componentRef.setInput('retriesFromMotor', options.retriesFromMotor ?? null);
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -1127,6 +1110,16 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     expect(saved().usesAi).toBe(true);
   });
 
+  it('explains the retries the chosen challenge brings, and hides it without a challenge', async () => {
+    await openChallenge({ retriesFromMotor: 2 });
+
+    expect(component.retriesHint()).toBe('Vacío = usa el del desafío (2)');
+
+    component.challengeId.set('');
+
+    expect(component.retriesHint()).toBe('');
+  });
+
   it('lets the teacher author the challenge before naming the node', async () => {
     await openChallenge();
     component.title.set('');
@@ -1141,51 +1134,5 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
 
     // The node name is only required when the node is saved, not to open the challenge form.
     expect(handed?.title).toBe('');
-  });
-});
-
-describe('EntityEditorDialogComponent — scope note of a node (R-05)', () => {
-  let fixture: ComponentFixture<EntityEditorDialogComponent>;
-
-  const occurrences = (): number =>
-    (
-      ((fixture.nativeElement as HTMLElement).textContent ?? '').match(
-        /Alcance de estos cambios/g,
-      ) ?? []
-    ).length;
-
-  async function open(kind: 'node' | 'section'): Promise<void> {
-    fixture = TestBed.createComponent(EntityEditorDialogComponent);
-    fixture.componentRef.setInput('kind', kind);
-    fixture.componentRef.setInput('initialTitle', 'Nodo 1');
-    await fixture.whenStable();
-    fixture.detectChanges();
-  }
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
-    });
-  });
-
-  it('says what the panel changes once, on every tab of a node', async () => {
-    await open('node');
-    const component = fixture.componentInstance;
-    const tabs = component.tabs().map(tab => tab.id);
-    expect(tabs.length).toBeGreaterThan(1);
-
-    const perTab = tabs.map(id => {
-      component.activeTab.set(id as NodeEditorTab);
-      fixture.detectChanges();
-      return `${id}:${occurrences()}`;
-    });
-    expect(perTab).toEqual(tabs.map(id => `${id}:1`));
-  });
-
-  it('does not show the note for a unit, which has no challenge to protect', async () => {
-    await open('section');
-
-    expect(occurrences()).toBe(0);
   });
 });

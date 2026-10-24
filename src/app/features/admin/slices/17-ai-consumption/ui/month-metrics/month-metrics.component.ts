@@ -1,26 +1,27 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericBadge, GenericStat, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { MonthConsumption } from '../../data-access/ai-consumption.models';
-import { DecimalUsd, formatUsd } from '../../data-access/decimal-usd';
+import { DecimalUsd, formatUsdRounded } from '../../data-access/decimal-usd';
 import { formatMonth } from '../../data-access/summary-month';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 
 const MONTH = 'admin.aiConsumption.summary.month';
 
 /**
- * What the month cost: the amount, the calls, the tokens, the ceiling and, while the month has not
- * ended, the linear projection of its close. A closed month leaves the projection out: it would be
+ * What backs the cost of the month: the calls, the tokens and, while the month has not ended, the
+ * linear projection of its close. The cost and the ceiling are the hero of the page
+ * (`app-ceiling-usage`). A closed month leaves the projection out: it would be
  * the cost itself. Amounts are written from the strings the service sends, never from numbers.
  */
 @Component({
   selector: 'app-month-metrics',
   standalone: true,
-  imports: [GenericBadge, GenericStat, GenericTitle, HelpHintComponent, TPipe],
+  imports: [GenericBadge, GenericTitle, HelpHintComponent, TPipe],
   template: `
     <section class="metrics" aria-labelledby="month-metrics-title">
       <header>
@@ -30,33 +31,31 @@ const MONTH = 'admin.aiConsumption.summary.month';
           </generic-title>
           <app-help-hint [topic]="help.monthMetrics" />
         </div>
-        <generic-badge [tone]="month().isPartial ? 'gold' : 'neutral'">
+        <generic-badge tone="neutral">
           {{ (month().isPartial ? monthKeys + '.partial' : monthKeys + '.closed') | t }}
         </generic-badge>
       </header>
       <ul class="stats" role="list" [class.closed]="!month().isPartial">
         <li class="item">
-          <generic-stat [label]="monthKeys + '.cost' | t" [value]="usd(month().costUsd)" />
+          <span class="k">{{ monthKeys + '.calls' | t }}</span>
+          <span class="v">{{ count(month().calls) }}</span>
         </li>
         <li class="item">
-          <generic-stat [label]="monthKeys + '.calls' | t" [value]="count(month().calls)" />
+          <span class="k">{{ monthKeys + '.tokensIn' | t }}</span>
+          <span class="v">{{ count(month().tokensIn) }}</span>
         </li>
         <li class="item">
-          <generic-stat [label]="monthKeys + '.tokensIn' | t" [value]="count(month().tokensIn)" />
-        </li>
-        <li class="item">
-          <generic-stat [label]="monthKeys + '.tokensOut' | t" [value]="count(month().tokensOut)" />
-        </li>
-        <li class="item">
-          <generic-stat [label]="monthKeys + '.ceiling' | t" [value]="usd(month().ceilingUsd)" />
+          <span class="k">{{ monthKeys + '.tokensOut' | t }}</span>
+          <span class="v">{{ count(month().tokensOut) }}</span>
         </li>
         @if (month().isPartial) {
           <li class="item">
-            <generic-stat
-              [label]="monthKeys + '.projected' | t"
-              [value]="usd(month().projectedCloseUsd)"
-              [hint]="monthKeys + '.projectedHint' | t"
-            />
+            <span class="k">{{ monthKeys + '.projected' | t }}</span>
+            <span class="line">
+              <span class="v est">{{ usd(month().projectedCloseUsd) }}</span>
+              <span class="tag">{{ monthKeys + '.estimatedTag' | t }}</span>
+            </span>
+            <span class="hint">{{ monthKeys + '.projectedHint' | t }}</span>
           </li>
         }
       </ul>
@@ -79,13 +78,13 @@ export class MonthMetricsComponent {
   );
 
   /**
-   * An amount in US dollars, without losing a decimal.
+   * An amount in US dollars, rounded to two decimals.
    *
    * @param amount amount as the service sends it.
    * @returns the amount for the admin.
    */
   protected usd(amount: DecimalUsd): string {
-    return formatUsd(amount, this.i18n.locale());
+    return formatUsdRounded(amount, this.i18n.locale());
   }
 
   /**

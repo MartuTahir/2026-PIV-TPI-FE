@@ -15,8 +15,6 @@ import {
   SectionResponse,
 } from '../../data-access/section.models';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
-import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
-import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { GeneralSectionCardComponent, SectionCardAction } from './general-section-card.component';
 
 const SECTION: SectionResponse = {
@@ -89,22 +87,6 @@ describe('GeneralSectionCardComponent', () => {
 
     expect(card?.classList).toContain('tpi-card');
     expect(card?.classList).toContain('tpi-studs');
-  });
-
-  it('keeps the biome picker in the summary, next to the title', () => {
-    TestBed.inject(RoadmapStore).open(COURSE_SEED_ID);
-    fixture.componentRef.setInput('section', { ...SECTION, title: 'Fundamentos' });
-    fixture.componentRef.setInput('canWrite', true);
-    fixture.detectChanges();
-
-    const summary = host().querySelector('summary.section-summary');
-
-    expect(
-      summary?.querySelector('app-roadmap-unit-settings[part="biome"] generic-select'),
-    ).not.toBeNull();
-    expect(
-      host().querySelector('.section-expanded app-roadmap-unit-settings[part="biome"]'),
-    ).toBeNull();
   });
 
   it('frames a locked unit of the student view with the same kit card', () => {
@@ -302,13 +284,11 @@ describe('GeneralSectionCardComponent', () => {
     expect(component.contentActionItems(false)).toEqual([
       { id: 'add-resource', label: 'Actividad o recurso' },
       { id: 'add-challenge', label: 'Desafío' },
-      { id: 'add-node-wizard', label: 'Nodo guiado (asistente)' },
     ]);
     expect(component.contentActionItems(true).map(item => item.id)).toEqual([
       'add-resource',
       'add-challenge',
       'add-subsection',
-      'add-node-wizard',
     ]);
   });
 
@@ -504,6 +484,22 @@ describe('GeneralSectionCardComponent', () => {
     );
 
     fixture.componentInstance.onSummaryClick(event);
+    expect(preventDefaultSpy).toHaveBeenCalled();
+  });
+
+  it('clears the pointer hold after release while retaining drag suppression through click', () => {
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.onSummaryPointerDown(
+      new PointerEvent('pointerdown', { clientX: 100, clientY: 100, button: 0 }),
+    );
+    component.onSummaryPointerMove(new PointerEvent('pointermove', { clientX: 110, clientY: 110 }));
+    component.onSummaryPointerUp();
+
+    const event = new MouseEvent('click', { cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+    component.onSummaryClick(event);
+
     expect(preventDefaultSpy).toHaveBeenCalled();
   });
 
