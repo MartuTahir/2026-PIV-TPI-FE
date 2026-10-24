@@ -394,6 +394,20 @@ describe('SalesSummaryPageComponent', () => {
     expect(elementOf(fixture).querySelector('generic-callout')).not.toBeNull();
     expect(textOf(fixture)).toContain('La fecha “Desde” no puede ser posterior a “Hasta”.');
     expect(dateInput('Hasta').getAttribute('aria-invalid')).toBe('true');
+    // The field error already says it: the callout stands in for the figures without
+    // announcing the same sentence a second time.
+    const callout = elementOf(fixture).querySelector('generic-callout');
+    expect(callout?.querySelector('[role="status"], [role="alert"]')).toBeNull();
+  });
+
+  it('names the period once, on its select, not again on a wrapping group', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(SUMMARY_URL).flush(WIRE_SUMMARY);
+    await settle();
+
+    const period = elementOf(fixture).querySelector('.period');
+    expect(period?.getAttribute('aria-label')).toBeNull();
+    expect(period?.getAttribute('role')).toBeNull();
   });
 
   it('has no back link of its own: the breadcrumb goes up to the catalog', async () => {

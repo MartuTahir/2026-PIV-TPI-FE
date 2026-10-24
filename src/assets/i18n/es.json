@@ -4585,7 +4585,8 @@
       "forbidden": {
         "title": "No tenés permisos para gestionar esta vitrina",
         "description": "Solo docentes del curso, gestores y administradores pueden gestionar su catálogo.",
-        "back": "Volver al Mercado"
+        "back": "Volver al Mercado",
+        "heading": "Gestión del mercado"
       }
     },
     "catalog": {
@@ -5149,7 +5150,8 @@
             "CHARGED": "Cobrado",
             "RELEASED": "Liberado",
             "UNKNOWN": "Estado desconocido"
-          }
+          },
+          "loadFailedTitle": "No pudimos cargar la meta"
         },
         "form": {
           "legend": "Datos de la meta",
@@ -5848,7 +5850,8 @@
             "increment": "Ingresá al menos 1 moneda.",
             "finalPhase": "Ingresá los minutos de la fase final; tiene que ser menor que la duración.",
             "start": "Elegí una apertura en el futuro."
-          }
+          },
+          "requiredNote": "Los campos con * son obligatorios."
         },
         "viewLabel": "Vista de las subastas"
       },
@@ -9619,13 +9622,7 @@
         "clear": "Borrar búsqueda"
       },
       "pager": {
-        "noun": "ofertas",
-        "nav": "Paginación de",
-        "showing": "Mostrando",
-        "of": "de",
-        "previous": "Página anterior",
-        "next": "Página siguiente",
-        "page": "Página"
+        "noun": "ofertas"
       },
       "unnamed": "Oferta sin nombre",
       "countOne": "1 oferta",

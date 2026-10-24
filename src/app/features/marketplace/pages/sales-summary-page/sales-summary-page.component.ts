@@ -108,7 +108,7 @@ function displayDay(iso: string): string {
             <h2>{{ 'marketplace.professor.analysis.title' | t }}</h2>
             <p class="muted">{{ 'marketplace.professor.analysis.subtitle' | t }}</p>
           </div>
-          <div class="period" role="group" [attr.aria-label]="'salesSummary.period.legend' | t">
+          <div class="period">
             @if (preset() === 'custom') {
               <generic-input
                 type="date"
@@ -204,7 +204,12 @@ function displayDay(iso: string): string {
               (retry)="summary.reload()"
             />
           } @else if (periodInvalid()) {
-            <generic-callout tone="warning" [title]="'salesSummary.period.invalid' | t" />
+            <!-- The "Hasta" field error already announces this sentence. -->
+            <generic-callout
+              tone="warning"
+              [live]="false"
+              [title]="'salesSummary.period.invalid' | t"
+            />
           } @else if (data(); as figures) {
             <app-sales-summary-stats
               [totalCoinsSpent]="figures.totalCoinsSpent"

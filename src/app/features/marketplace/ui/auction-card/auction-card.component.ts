@@ -70,10 +70,10 @@ export type AuctionCardAction = 'openNow' | 'schedule' | 'edit' | 'discard' | 'c
             <div class="lot-text">
               @if (preview()) {
                 <!-- The preview sits under its own "Vista previa" heading. -->
-                <h3 class="lot-name" [attr.title]="auction().name">{{ auction().name }}</h3>
+                <h3 class="lot-name">{{ auction().name }}</h3>
               } @else {
                 <a class="lot-link" [routerLink]="detailLink()">
-                  <h2 class="lot-name" [attr.title]="auction().name">{{ auction().name }}</h2>
+                  <h2 class="lot-name">{{ auction().name }}</h2>
                 </a>
               }
               <p class="lot-meta">

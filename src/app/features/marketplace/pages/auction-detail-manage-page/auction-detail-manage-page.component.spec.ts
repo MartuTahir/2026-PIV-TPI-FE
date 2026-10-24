@@ -185,6 +185,24 @@ describe('AuctionDetailManagePageComponent', () => {
     expect(text()).toContain('Sin programar');
   });
 
+  it('offers to discard a draft with the draft confirmation, not the refund one', async () => {
+    await render();
+    http
+      .expectOne(DETAIL_URL)
+      .flush({ ...OPEN_DETAIL, status: 'DRAFT', starts_at: null, ends_at: null });
+    await settle();
+
+    const labels = Array.from(elementOf(fixture).querySelectorAll('.head-tools button')).map(
+      button => button.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Descartar borrador']);
+
+    elementOf(fixture).querySelector<HTMLButtonElement>('.head-tools button')?.click();
+    fixture.detectChanges();
+    expect(text()).toContain('¿Descartar el borrador?');
+    expect(text()).not.toContain('¿Cancelar la subasta?');
+  });
+
   it('says the auction does not exist on a 404', async () => {
     await render();
     http.expectOne(DETAIL_URL).flush({}, { status: 404, statusText: 'Not Found' });
@@ -192,4 +210,18 @@ describe('AuctionDetailManagePageComponent', () => {
 
     expect(text()).toContain('No encontramos esta subasta');
   });
+
+  for (const failure of [
+    { status: 404, statusText: 'Not Found' },
+    { status: 500, statusText: 'Internal Server Error' },
+  ]) {
+    it(`keeps one page heading when the auction fails with ${failure.status}`, async () => {
+      await render();
+      http.expectOne(DETAIL_URL).flush({}, failure);
+      await settle();
+
+      const headings = Array.from(elementOf(fixture).querySelectorAll('h1'));
+      expect(headings.map(heading => heading.textContent?.trim())).toEqual(['Detalle de subasta']);
+    });
+  }
 });

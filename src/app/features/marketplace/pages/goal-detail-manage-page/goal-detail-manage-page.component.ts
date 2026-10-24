@@ -12,12 +12,13 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericBackLink,
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericEmptyState,
@@ -60,6 +61,7 @@ const CLOCK_TICK_MS = 30_000;
     GenericBackLink,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
@@ -72,6 +74,7 @@ const CLOCK_TICK_MS = 30_000;
     CourseClosedNoticeComponent,
     GoalContributorsTableComponent,
     ManageForbiddenStateComponent,
+    RouterLink,
     TPipe,
   ],
   template: `
@@ -106,9 +109,9 @@ const CLOCK_TICK_MS = 30_000;
                       ) | t
                     }}
                   </generic-button>
-                  <generic-button variant="secondary" (click)="goToEdit()">
+                  <a genericButton variant="secondary" [routerLink]="editLink()">
                     {{ 'marketplace.goals.manage.actions.edit' | t }}
-                  </generic-button>
+                  </a>
                   <generic-button
                     variant="danger"
                     [disabled]="actionInFlight()"
@@ -122,9 +125,9 @@ const CLOCK_TICK_MS = 30_000;
                     }}
                   </generic-button>
                 } @else if (g.status === 'OPEN') {
-                  <generic-button variant="secondary" (click)="goToEdit()">
+                  <a genericButton variant="secondary" [routerLink]="editLink()">
                     {{ 'marketplace.goals.manage.actions.edit' | t }}
-                  </generic-button>
+                  </a>
                   <generic-button
                     variant="danger"
                     [disabled]="actionInFlight()"
@@ -156,7 +159,10 @@ const CLOCK_TICK_MS = 30_000;
             </p>
           </div>
         } @else if (errorMessage(); as message) {
-          <generic-callout tone="danger" [title]="'marketplace.manage.loadCatalogFallback' | t">
+          <generic-callout
+            tone="danger"
+            [title]="'marketplace.goals.manage.detail.loadFailedTitle' | t"
+          >
             <p>{{ message }}</p>
             <generic-button variant="ghost" size="sm" (click)="reloadAll()">
               {{ 'marketplace.manage.retry' | t }}
@@ -192,7 +198,7 @@ const CLOCK_TICK_MS = 30_000;
             }
 
             <div class="benefit-box">
-              <h3 class="section-title">{{ 'marketplace.goals.manage.benefit' | t }}</h3>
+              <h2 class="section-title">{{ 'marketplace.goals.manage.benefit' | t }}</h2>
               @if (g.benefitType === 'ITEM' && g.rewardItem) {
                 <div class="reward-item-row">
                   <generic-item-icon [kind]="rewardItemKind(g.rewardItem.itemType)" [size]="28" />
@@ -315,6 +321,9 @@ const CLOCK_TICK_MS = 30_000;
           @if (contributorsResource.isLoading() && !contributorsResource.hasValue()) {
             <div class="contributors-loading" aria-busy="true">
               <generic-skeleton variant="card" />
+              <p class="tpi-sr-only" role="status">
+                {{ 'marketplace.goals.manage.detail.loadingContributors' | t }}
+              </p>
             </div>
           } @else if (contributorsForbidden()) {
             <generic-callout
@@ -566,15 +575,14 @@ export class GoalDetailManagePageComponent {
     return 'trophy';
   }
 
-  goToEdit(): void {
-    void this.router.navigate([
-      '/marketplace/manage',
-      this.courseId(),
-      'goals',
-      this.goalId(),
-      'edit',
-    ]);
-  }
+  /** The goal form; Editar navigates, so it is a link styled as a button. */
+  readonly editLink = computed(() => [
+    '/marketplace/manage',
+    this.courseId(),
+    'goals',
+    this.goalId(),
+    'edit',
+  ]);
 
   reloadAll(): void {
     this.goalResource.reload();

@@ -83,6 +83,12 @@ function minutesBefore(iso: string, minutes: number): string {
           [loading]="detail.isLoading() && !detail.hasValue()"
           [title]="'marketplace.professor.auctions.detail.loading' | t"
         />
+        @if (notFound() || errorMessage()) {
+          <!-- The error state names no heading; the page still needs its h1. -->
+          <h1 class="tpi-sr-only">
+            {{ 'marketplace.professor.auctions.detail.titleFallback' | t }}
+          </h1>
+        }
         @if (notFound()) {
           <app-error-state
             [title]="'marketplace.professor.auctions.detail.notFoundTitle' | t"
@@ -117,7 +123,11 @@ function minutesBefore(iso: string, minutes: number): string {
                       {{ 'marketplace.professor.auctions.actions.edit' | t }}
                     </a>
                   }
-                  @if (auction.canCancel || auction.canDiscard) {
+                  @if (auction.canDiscard) {
+                    <generic-button variant="danger" [disabled]="busy()" (click)="askCancel()">
+                      {{ 'marketplace.professor.auctions.actions.discard' | t }}
+                    </generic-button>
+                  } @else if (auction.canCancel) {
                     <generic-button variant="danger" [disabled]="busy()" (click)="askCancel()">
                       {{ 'marketplace.professor.auctions.actions.cancel' | t }}
                     </generic-button>
@@ -224,13 +234,15 @@ function minutesBefore(iso: string, minutes: number): string {
         }
       </section>
 
+      <!-- Discarding a draft and cancelling a live auction are the same command, but only the
+           live one has bids to refund, so each keeps its own wording (as in the list). -->
       <generic-confirm-modal
         destructive
         [(open)]="cancelOpen"
-        [title]="'marketplace.professor.auctions.modals.cancelTitle' | t"
-        [message]="'marketplace.professor.auctions.modals.cancelBody' | t"
-        [confirmLabel]="'marketplace.professor.auctions.modals.cancelConfirm' | t"
-        [cancelLabel]="'marketplace.professor.auctions.modals.keep' | t"
+        [title]="cancelCopy().title | t"
+        [message]="cancelCopy().body | t"
+        [confirmLabel]="cancelCopy().confirm | t"
+        [cancelLabel]="cancelCopy().keep | t"
         (confirmed)="confirmCancel()"
       />
     }
@@ -384,6 +396,21 @@ export class AuctionDetailManagePageComponent {
   });
 
   readonly cancelOpen = signal(false);
+  readonly cancelCopy = computed(() =>
+    this.auction()?.status === 'DRAFT'
+      ? {
+          title: 'marketplace.professor.auctions.modals.discardTitle',
+          body: 'marketplace.professor.auctions.modals.discardBody',
+          confirm: 'marketplace.professor.auctions.modals.discardConfirm',
+          keep: 'marketplace.professor.auctions.modals.keepDraft',
+        }
+      : {
+          title: 'marketplace.professor.auctions.modals.cancelTitle',
+          body: 'marketplace.professor.auctions.modals.cancelBody',
+          confirm: 'marketplace.professor.auctions.modals.cancelConfirm',
+          keep: 'marketplace.professor.auctions.modals.keep',
+        },
+  );
   readonly busy = signal(false);
 
   askCancel(): void {

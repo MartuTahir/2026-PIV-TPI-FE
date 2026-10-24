@@ -4585,7 +4585,8 @@
       "forbidden": {
         "title": "You do not have permission to manage this storefront",
         "description": "Only course teachers, managers and administrators can manage its catalog.",
-        "back": "Back to the Market"
+        "back": "Back to the Market",
+        "heading": "Market management"
       }
     },
     "catalog": {
@@ -5149,7 +5150,8 @@
             "CHARGED": "Charged",
             "RELEASED": "Released",
             "UNKNOWN": "Unknown status"
-          }
+          },
+          "loadFailedTitle": "We could not load the goal"
         },
         "form": {
           "legend": "Goal Details",
@@ -5848,7 +5850,8 @@
             "increment": "Enter at least 1 coin.",
             "finalPhase": "Enter the final phase minutes; it must be shorter than the duration.",
             "start": "Choose an opening in the future."
-          }
+          },
+          "requiredNote": "Fields marked with * are required."
         },
         "viewLabel": "Auctions view"
       },
@@ -9619,13 +9622,7 @@
         "clear": "Clear search"
       },
       "pager": {
-        "noun": "offers",
-        "nav": "Pagination of",
-        "showing": "Showing",
-        "of": "of",
-        "previous": "Previous page",
-        "next": "Next page",
-        "page": "Page"
+        "noun": "offers"
       },
       "unnamed": "Unnamed offer",
       "countOne": "1 offer",

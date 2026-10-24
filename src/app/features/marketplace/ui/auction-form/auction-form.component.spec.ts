@@ -81,6 +81,18 @@ describe('AuctionFormComponent', () => {
     expect(text()).not.toContain('Incremento mínimo por puja');
   });
 
+  it('says in words what the asterisk of the required fields means', () => {
+    const note = 'Los campos con * son obligatorios.';
+    expect(text()).not.toContain(note);
+
+    fixture.componentInstance.patch({ templateId: 'shield', itemType: 'SHIELD' });
+    next();
+    expect(text()).toContain(note);
+
+    next();
+    expect(text()).toContain(note);
+  });
+
   it('previews the lot as the students see it', () => {
     fixture.componentInstance.patch({
       templateId: 'shield',
@@ -95,6 +107,8 @@ describe('AuctionFormComponent', () => {
     // The card name sits under the "Vista previa" heading, not next to it.
     expect(preview?.querySelector('h3')?.textContent).toContain('Escudo del final');
     expect(preview?.querySelector('h2')).toBeNull();
+    // A long name wraps instead of hiding behind a mouse-only native tooltip.
+    expect(preview?.querySelector('h3')?.hasAttribute('title')).toBe(false);
   });
 
   it('submits the whole form with the chosen opening', () => {

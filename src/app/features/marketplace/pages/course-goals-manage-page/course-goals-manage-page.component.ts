@@ -260,12 +260,12 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                 <generic-pagination
                   appAnnouncePagination
                   [noun]="'marketplace.goals.manage.pager.noun' | t"
-                  [showingLabel]="'marketplace.goals.manage.pager.showing' | t"
-                  [ofLabel]="'marketplace.goals.manage.pager.of' | t"
-                  [navLabel]="'marketplace.goals.manage.pager.nav' | t"
-                  [previousLabel]="'marketplace.goals.manage.pager.previous' | t"
-                  [nextLabel]="'marketplace.goals.manage.pager.next' | t"
-                  [pageLabel]="'marketplace.goals.manage.pager.page' | t"
+                  [showingLabel]="'common.pagination.showing' | t"
+                  [ofLabel]="'common.pagination.of' | t"
+                  [navLabel]="'common.pagination.nav' | t"
+                  [previousLabel]="'common.pagination.previous' | t"
+                  [nextLabel]="'common.pagination.next' | t"
+                  [pageLabel]="'common.pagination.page' | t"
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
                   [pageSizeOptions]="noPageSizeChoices"
                   [total]="totalElements()"

@@ -112,6 +112,7 @@ const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as con
               <fieldset class="pane" tabindex="-1">
                 <legend class="pane-title">{{ t('infoTitle') }}</legend>
                 <p class="pane-sub">{{ t('infoHint') }}</p>
+                <p class="pane-sub">{{ t('requiredNote') }}</p>
                 <div class="grid">
                   <generic-input
                     class="full"
@@ -203,6 +204,7 @@ const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as con
               <fieldset class="pane" tabindex="-1">
                 <legend class="pane-title">{{ t('rulesTitle') }}</legend>
                 <p class="pane-sub">{{ t('rulesHint') }}</p>
+                <p class="pane-sub">{{ t('requiredNote') }}</p>
                 <generic-option-cards
                   name="auction-mode"
                   [label]="t('modeLabel')"
@@ -287,6 +289,7 @@ const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as con
                   (valueChange)="patchLaunch($event)"
                 />
                 @if (value().launch === 'SCHEDULED') {
+                  <p class="pane-sub">{{ t('requiredNote') }}</p>
                   <generic-date-time-field
                     [label]="t('startLabel')"
                     [hint]="t('startHint')"
