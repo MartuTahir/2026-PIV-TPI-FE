@@ -19351,6 +19351,10 @@
     "keepMine": "Mantener mis cambios",
     "useRepository": "Usar la versión del repositorio"
   },
+  "markdownViewer": {
+    "diagramLabel": "Diagrama {{ index }}",
+    "diagramError": "No se pudo mostrar el diagrama."
+  },
   "practicalAuthoringV2": {
     "invalidLanguageTestPath": "Ubicá los tests en la carpeta pública o privada del lenguaje y usá un nombre .test.js o .spec.js.",
     "bugFixBaseline": {
