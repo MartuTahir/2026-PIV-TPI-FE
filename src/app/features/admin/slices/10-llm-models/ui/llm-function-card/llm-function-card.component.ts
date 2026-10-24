@@ -121,6 +121,8 @@ export class LlmFunctionCardComponent {
   readonly inheritsFrom = input<'TUTOR' | null>(null);
   /** Platform Agent with a model of its own: it can go back to the Tutor's. */
   readonly canInherit = input(false);
+  /** The model it inherits, readable ("Groq · llama-3.3-70b-versatile"), when `inheritsFrom` is set. */
+  readonly inheritedLabel = input('');
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
@@ -336,7 +338,9 @@ export class LlmFunctionCardComponent {
     }
     const ref = this.saved().principal;
     if (!ref) {
-      return this.i18n.t('admin.llm.functions.noModelAssigned');
+      // The Agent without a model of its own is served by the Tutor's.
+      const inherited = this.inheritsFrom() ? this.inheritedLabel() : '';
+      return inherited || this.i18n.t('admin.llm.functions.noModelAssigned');
     }
     const choice = this.choices().find(c => c.ref === ref);
     return choice ? this.label(choice) : ref;

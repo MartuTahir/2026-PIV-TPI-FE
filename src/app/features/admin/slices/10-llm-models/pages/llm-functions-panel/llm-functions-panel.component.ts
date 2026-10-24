@@ -161,6 +161,15 @@ export class LlmFunctionsPanelComponent {
   readonly agentInheritedFrom = computed(() =>
     this.agent.error() ? null : (this.agent.value()?.inheritedFrom ?? null),
   );
+  /** The model the Agent uses while it inherits (the Tutor's), readable; empty if unknown. */
+  readonly agentInheritedLabel = computed(() => {
+    if (!this.agentInheritedFrom()) {
+      return '';
+    }
+    const ref = this.refOf(this.agent.value()?.modelDeploymentId ?? null);
+    const choice = this.choices().find(item => item.ref === ref);
+    return choice ? `${choice.providerName} · ${choice.modelId}` : '';
+  });
   /** The platform Agent has a model of its own: it can go back to the Tutor's. */
   readonly agentHasOwnModel = computed(
     () => !this.agent.error() && !!this.agent.value() && !this.agentInheritedFrom(),

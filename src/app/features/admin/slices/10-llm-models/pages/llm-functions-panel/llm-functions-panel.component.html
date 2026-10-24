@@ -79,6 +79,7 @@
           [evaluator]="fn.key === 'EVALUATOR' && !isCourse() ? evaluatorState() : null"
           [course]="courseState(fn.key)"
           [inheritsFrom]="fn.key === 'AGENT' && !isCourse() ? agentInheritedFrom() : null"
+          [inheritedLabel]="fn.key === 'AGENT' ? agentInheritedLabel() : ''"
           [canInherit]="fn.key === 'AGENT' && !isCourse() && agentHasOwnModel()"
           (saveRequested)="save(fn.key, $event)"
           (testRequested)="test($event)"

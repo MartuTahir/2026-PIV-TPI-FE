@@ -253,6 +253,18 @@ describe('LlmFunctionCardComponent', () => {
     expect(text(host)).not.toContain('Volver a usar el del Tutor');
   });
 
+  it('platformAgentWithoutAModelOfItsOwn_showsTheTutorsModelInTheDrawer', () => {
+    const host = render('AGENT', {
+      inheritsFrom: 'TUTOR',
+      inheritedLabel: 'Groq · llama-3.3-70b-versatile',
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(text(host)).toContain('Groq · llama-3.3-70b-versatile');
+    expect(text(host)).not.toContain('Sin modelo asignado');
+  });
+
   it('platformAgentWithAModelOfItsOwn_canGoBackToTheTutorsOne', () => {
     const host = render('AGENT', {
       saved: { principal: 'p2|claude-haiku-5-5', backups: [] },

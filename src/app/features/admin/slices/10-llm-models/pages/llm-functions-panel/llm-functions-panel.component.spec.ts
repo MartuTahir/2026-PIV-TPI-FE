@@ -246,6 +246,7 @@ describe('LlmFunctionsPanelComponent', () => {
 
       expect(panel.agentInheritedFrom()).toBe('TUTOR');
       expect(panel.agentHasOwnModel()).toBe(false);
+      expect(panel.agentInheritedLabel()).toContain('llama-3.3-70b-versatile');
       expect(panel.savedDrafts().AGENT).toEqual({ principal: null, backups: [] });
       expect(host.textContent).toContain('Agente');
       expect(host.textContent).toContain('Usa el modelo del Tutor');
