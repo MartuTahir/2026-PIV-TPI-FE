@@ -234,7 +234,18 @@ describe('GoogleAccountPanelComponent', () => {
     create({ secondaryEmail: null, googleLinked: false });
     api.request.mockReturnValue(throwError(() => problem('something-new')));
     pick('ada@gmail.com');
-    expect(toast.error).toHaveBeenCalledWith('No pudimos completar la acción');
+    const message = String(toast.error.mock.calls[0][0]);
+    expect(message).toContain('tu cuenta de Google');
+    expect(message).toContain('Revisá tu conexión');
+  });
+
+  it('uses the same generic toast when unlinking fails with a type it does not know', () => {
+    create({ secondaryEmail: null, googleLinked: true, googleEmail: 'ada@gmail.com' });
+    api.unlink.mockReturnValue(throwError(() => problem('server-error', { status: 500 })));
+    card().unlinkConfirm.emit();
+    const message = String(toast.error.mock.calls[0][0]);
+    expect(message).toContain('tu cuenta de Google');
+    expect(message).toContain('Revisá tu conexión');
   });
 
   it('tells the person that Google is not available when the stand-in button is pressed', () => {
