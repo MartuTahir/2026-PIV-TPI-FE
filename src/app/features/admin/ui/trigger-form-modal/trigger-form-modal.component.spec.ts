@@ -4,6 +4,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import {
   CreateNotificationTriggerRequest,
@@ -42,8 +43,21 @@ class NotificationTriggerServiceStub {
     this.updateId = triggerId;
     this.updatePayload = payload;
     if (this.shouldFail) {
+      // A coded failure reaches the screen as an ApiError whose message is already translated.
+      if (this.failureCode) {
+        const problem: ProblemDetails = {
+          type: 'about:blank',
+          title: 'Bad request',
+          status: 400,
+          detail: 'internal detail',
+          instance: '/',
+          requestId: 'r',
+          code: this.failureCode,
+        };
+        return throwError(() => new ApiError(problem, null, this.failureMessage));
+      }
       return throwError(() => ({
-        error: { code: this.failureCode, message: this.failureMessage },
+        error: { message: this.failureMessage },
         status: 400,
       }));
     }
@@ -290,8 +304,9 @@ describe('TriggerFormModalComponent', () => {
 
     it('translates backend error code SYSTEM_TRIGGER_CANNOT_BE_DISABLED and resets status to ACTIVO', () => {
       serviceStub.shouldFail = true;
-      serviceStub.failureCode = 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED';
-      serviceStub.failureMessage = 'Trigger cannot be disabled';
+      serviceStub.failureCode = 'NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED';
+      serviceStub.failureMessage =
+        'Este disparador es obligatorio para el funcionamiento de la plataforma y no se puede desactivar.';
 
       fixture.componentRef.setInput('trigger', {
         ...existingTrigger,
@@ -302,9 +317,7 @@ describe('TriggerFormModalComponent', () => {
       component.form.controls.modificationReason.setValue('Motivo auditoría');
       component.onSubmit();
 
-      expect(component.errorMessage()).toContain(
-        'El disparador es obligatorio para el sistema y no puede ser desactivado.',
-      );
+      expect(component.errorMessage()).toContain('obligatorio para el funcionamiento');
       expect(component.form.controls.status.value).toBe('ACTIVO');
     });
   });

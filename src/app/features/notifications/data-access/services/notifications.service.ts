@@ -7,6 +7,9 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
+import { I18nPort } from '../../../../core/i18n';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
 import {
   NotificationSoundEngineService,
   resolveSoundKindFromCategory,
@@ -72,6 +75,11 @@ type NotificationBroadcastMessage =
 export class NotificationsService {
   private readonly http = inject(HttpGenericService);
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+  /** A failed background read is told once, not on every poll, until a read works again. */
+  private unreadCountWarned = false;
+  private categoriesWarned = false;
   private readonly createEventSource = inject(NOTIFICATION_EVENT_SOURCE_FACTORY);
   private readonly soundEngine = inject(NotificationSoundEngineService, { optional: true });
   private readonly channel =
@@ -124,8 +132,15 @@ export class NotificationsService {
     this.http
       .get<UnreadCountResponse>(`${NOTIFICATIONS_API}/unread-count`, this.requestOptions())
       .subscribe({
-        next: response => this.unreadCountState.set(response.count),
-        error: () => undefined,
+        next: response => {
+          this.unreadCountWarned = false;
+          this.unreadCountState.set(response.count);
+        },
+        error: (error: unknown) => {
+          if (this.unreadCountWarned) return;
+          this.unreadCountWarned = true;
+          this.reportFailure(error, 'notifications.errors.unreadCount');
+        },
       });
   }
 
@@ -177,8 +192,13 @@ export class NotificationsService {
             [...(response.categories ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
           );
           this.categoriesLoadedState.set(true);
+          this.categoriesWarned = false;
         },
-        error: () => undefined,
+        error: (error: unknown) => {
+          if (this.categoriesWarned) return;
+          this.categoriesWarned = true;
+          this.reportFailure(error, 'notifications.errors.categories');
+        },
       });
   }
 
@@ -196,10 +216,11 @@ export class NotificationsService {
       .patch<unknown>(`${NOTIFICATIONS_API}/${id}/read`, {}, this.requestOptions())
       .subscribe({
         next: () => this.publish({ type: 'NOTIFICATION_READ', notificationId: id }),
-        error: () => {
+        error: (error: unknown) => {
           this.restoreFeeds(snapshots);
           this.unreadCountState.set(snapshotCount);
           this.categoriesState.set(snapshotCategories);
+          this.reportFailure(error, 'notifications.errors.markRead');
         },
       });
   }
@@ -214,10 +235,11 @@ export class NotificationsService {
 
     this.http.post<unknown>(`${NOTIFICATIONS_API}/read-all`, {}, this.requestOptions()).subscribe({
       next: () => this.publish({ type: 'ALL_NOTIFICATIONS_READ' }),
-      error: () => {
+      error: (error: unknown) => {
         this.restoreFeeds(snapshots);
         this.unreadCountState.set(snapshotCount);
         this.categoriesState.set(snapshotCategories);
+        this.reportFailure(error, 'notifications.errors.markAllRead');
       },
     });
   }
@@ -449,6 +471,16 @@ export class NotificationsService {
 
   private publish(message: NotificationBroadcastMessage): void {
     this.channel?.postMessage(message);
+  }
+
+  /**
+   * Tells the person a request failed. An error the service answered (an {@link ApiError}) already
+   * got the interceptor's toast; one that never reached it (offline, timeout) gets none, so it is
+   * told here.
+   */
+  private reportFailure(error: unknown, key: string): void {
+    if (error instanceof ApiError) return;
+    this.toast.warning(this.i18n.t(key));
   }
 
   private requestOptions(params?: RequestOptions['params']): RequestOptions {

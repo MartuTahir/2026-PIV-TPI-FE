@@ -32,6 +32,7 @@ import {
   UpdateNotificationTriggerRequest,
 } from '../../data-access/notification-trigger.models';
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { userErrorMessage } from '../../utils/user-error-message.util';
 
 /** Pattern for uppercase snake_case trigger identifiers */
@@ -387,7 +388,7 @@ export class TriggerFormModalComponent implements AfterViewInit {
         error: (err: unknown) => {
           this.isSubmitting.set(false);
           this.errorMessage.set(
-            userErrorMessage(err, 'Ocurrió un error al intentar dar de alta el disparador.', {
+            this.failureMessage(err, 'Ocurrió un error al intentar dar de alta el disparador.', {
               409: 'El identificador de disparador ya existe.',
             }),
           );
@@ -419,29 +420,36 @@ export class TriggerFormModalComponent implements AfterViewInit {
         },
         error: (err: unknown) => {
           this.isSubmitting.set(false);
-          const errorPayload = err as { error?: { code?: string } } | undefined;
-          const serverCode = errorPayload?.error?.code;
-          const serverMsg =
-            serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED'
-              ? 'El disparador es obligatorio para el sistema y no puede ser desactivado.'
-              : serverCode === 'TEMPLATE_NOT_FOUND'
-                ? 'La plantilla especificada no existe en el catálogo.'
-                : serverCode === 'TEMPLATE_NOT_APPROVED'
-                  ? 'La plantilla asociada debe estar en estado APROBADA.'
-                  : serverCode === 'TEMPLATE_NOT_ACTIVE'
-                    ? 'La plantilla asociada no se encuentra activa.'
-                    : userErrorMessage(
-                        err,
-                        'Ocurrió un error al intentar actualizar el disparador.',
-                      );
+          const serverCode = err instanceof ApiError ? err.code : null;
+          const serverMsg = this.failureMessage(
+            err,
+            'Ocurrió un error al intentar actualizar el disparador.',
+          );
 
-          if (serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED' || current?.systemRequired) {
+          if (
+            serverCode === 'NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED' ||
+            current?.systemRequired
+          ) {
             this.form.controls.status.setValue('ACTIVO');
           }
           this.errorMessage.set(serverMsg);
         },
       });
     }
+  }
+
+  /**
+   * Text for a failed save. An error with a `code` already carries its text from `errors.byCode`
+   * (in the person's language), so it is shown as is; anything else gets the status or fallback text.
+   */
+  private failureMessage(
+    err: unknown,
+    fallback: string,
+    byStatus: Readonly<Record<number, string>> = {},
+  ): string {
+    return err instanceof ApiError && err.code
+      ? err.message
+      : userErrorMessage(err, fallback, byStatus);
   }
 
   /**

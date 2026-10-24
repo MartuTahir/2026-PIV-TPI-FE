@@ -3,13 +3,15 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
 import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import type {
   NotificationCategoriesResponse,
@@ -70,6 +72,9 @@ class FakeEventSource {
 class HttpStub {
   readonly calls: RecordedCall[] = [];
   failPatch = false;
+  failUnread = false;
+  /** What a failing request throws: a network error by default. */
+  failure: unknown = new Error('patch failed');
   failPost = false;
   pages = new Map<number, UserNotificationsPage>();
   unread: UnreadCountResponse = { count: 2 };
@@ -78,6 +83,7 @@ class HttpStub {
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.calls.push({ method: 'GET', endpoint, options });
     if (endpoint.endsWith('/unread-count')) {
+      if (this.failUnread) return throwError(() => this.failure);
       return of(this.unread as T);
     }
     if (endpoint.endsWith('/categories')) {
@@ -94,7 +100,7 @@ class HttpStub {
   patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.calls.push({ method: 'PATCH', endpoint, body, options });
     if (this.failPatch) {
-      return throwError(() => new Error('patch failed'));
+      return throwError(() => this.failure);
     }
     return of(undefined as T);
   }
@@ -147,18 +153,19 @@ describe('NotificationsService', () => {
   let service: NotificationsService;
   let http: HttpStub;
   let router: { url: string };
-  let toast: { info: ReturnType<typeof vi.fn> };
+  let toast: { info: ReturnType<typeof vi.fn>; warning: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     http = new HttpStub();
     router = { url: '/dashboard' };
-    toast = { info: vi.fn() };
+    toast = { info: vi.fn(), warning: vi.fn() };
     FakeEventSource.last = null;
     const factory: NotificationEventSourceFactory = (url, withCredentials) =>
       new FakeEventSource(url, withCredentials) as unknown as EventSource;
 
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         NotificationsService,
         { provide: HttpGenericService, useValue: http },
         { provide: Router, useValue: router },
@@ -239,6 +246,51 @@ describe('NotificationsService', () => {
     const patch = http.calls.find(call => call.method === 'PATCH');
     expect(patch?.endpoint).toBe('/api/notifications/a/read');
     expect(patch?.options?.context).toBeUndefined();
+  });
+
+  it('tells the person when marking one read never reached the server', () => {
+    http.pages.set(0, page(0, [notification('a')], false));
+    service.fetchNotifications(0, 10);
+    http.failPatch = true;
+
+    service.markAsRead('a');
+
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('marcar la notificación'));
+  });
+
+  it('does not repeat the interceptor toast when the server answered the failure', () => {
+    http.pages.set(0, page(0, [notification('a')], false));
+    service.fetchNotifications(0, 10);
+    http.failPatch = true;
+    const problem: ProblemDetails = {
+      type: 'about:blank',
+      title: 'Server error',
+      status: 500,
+      detail: 'x',
+      instance: '/',
+      requestId: 'r',
+    };
+    http.failure = new ApiError(problem, null);
+
+    service.markAsRead('a');
+
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it('tells a failed unread-count read once, not on every poll', () => {
+    http.failUnread = true;
+
+    service.fetchUnreadCount();
+    service.fetchUnreadCount();
+
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+
+    http.failUnread = false;
+    service.fetchUnreadCount();
+    http.failUnread = true;
+    service.fetchUnreadCount();
+
+    expect(toast.warning).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the optimistic read when the server accepts it', () => {
