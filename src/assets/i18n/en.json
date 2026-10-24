@@ -17484,8 +17484,6 @@
     "readingOk": "Reading registered",
     "readingFailed": "Reading could not be recorded. Select Mark as read again; if it persists, refresh the roadmap.",
     "syncOk": "Units synced with Subjects",
-    "templateOk": "Roadmap created from the template",
-    "templateFailed": "The roadmap could not be created from the template. Refresh the page to check whether it was created before trying again.",
     "sectionAdded": "Unit added",
     "sectionAddFailed": "The unit could not be added. Check its details and refresh the roadmap before trying to add it again.",
     "sectionSaved": "Unit saved",

@@ -17484,8 +17484,6 @@
     "readingOk": "Lectura registrada",
     "readingFailed": "No se pudo registrar la lectura. Volvé a pulsar Marcar como leído; si continúa, actualizá el roadmap.",
     "syncOk": "Unidades sincronizadas con Materias",
-    "templateOk": "Roadmap creado desde la plantilla",
-    "templateFailed": "No se pudo crear el roadmap desde la plantilla. Actualizá la página para comprobar si se creó antes de volver a intentarlo.",
     "sectionAdded": "Unidad agregada",
     "sectionAddFailed": "No se pudo agregar la unidad. Revisá sus datos y actualizá el roadmap antes de intentar agregarla otra vez.",
     "sectionSaved": "Unidad guardada",

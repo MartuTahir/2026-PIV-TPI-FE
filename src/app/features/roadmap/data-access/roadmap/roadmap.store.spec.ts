@@ -195,15 +195,10 @@ describe('RoadmapStore', () => {
     expect(store.sections().length).toBeGreaterThan(0);
   });
 
-  it('flags a course without roadmap (404) and builds it from the template', () => {
+  it('flags a course without roadmap (404)', () => {
     store.open(OTHER_COURSE);
     expect(store.roadmap()).toBeNull();
     expect(store.roadmapMissing()).toBe(true);
-
-    store.initFromTemplate();
-
-    expect(store.roadmap()?.courseCohortId).toBe(OTHER_COURSE);
-    expect(store.roadmapMissing()).toBe(false);
   });
 
   it('does not offer the template when the roadmap fails for another reason', () => {

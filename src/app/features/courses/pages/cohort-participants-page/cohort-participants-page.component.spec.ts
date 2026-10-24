@@ -16,7 +16,6 @@ import { CohortGroup } from '../../data-access/cohort-groups.models';
 import {
   AssignParticipantGroupRequest,
   ChangeParticipantRoleRequest,
-  ChangeParticipantStatusRequest,
   CohortParticipant,
   CohortParticipantPageResponse,
 } from '../../data-access/cohort-participant.models';
@@ -329,25 +328,6 @@ class MockCohortParticipantsService {
   ): Observable<CohortParticipant> {
     this.lastGroupCall = { cohortId, participantId, req };
     return of({ id: 'part-1', groupId: 'g-2' } as CohortParticipant);
-  }
-
-  lastStatusCall?: {
-    cohortId: string;
-    participantId: string;
-    req: ChangeParticipantStatusRequest;
-  };
-  failStatus = false;
-
-  changeParticipantStatus(
-    cohortId: string,
-    participantId: string,
-    req: ChangeParticipantStatusRequest,
-  ): Observable<CohortParticipant> {
-    this.lastStatusCall = { cohortId, participantId, req };
-    if (this.failStatus) {
-      return throwError(() => new Error('Error al modificar estado'));
-    }
-    return of({ id: participantId, status: req.status } as CohortParticipant);
   }
 }
 

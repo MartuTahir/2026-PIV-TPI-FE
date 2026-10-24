@@ -663,20 +663,6 @@ export class RoadmapStore {
     this.reload();
   }
 
-  /** Builds the open course's roadmap from the standard template (init-mvp) and reloads it. */
-  initFromTemplate(): void {
-    const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
-    this.port.initFromTemplate(courseCohortId).subscribe({
-      next: () => {
-        this.reload();
-        this.feedback.ok(this.i18n.t('roadmapStore.templateOk'));
-      },
-      error: err =>
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.templateFailed'))),
-    });
-  }
-
   /**
    * `onOk` closes the form that triggered the mutation — only when the save was
    * confirmed. That way an error leaves the form open with what the teacher typed, instead

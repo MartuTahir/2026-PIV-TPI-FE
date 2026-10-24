@@ -58,13 +58,6 @@ export interface AssignParticipantGroupRequest {
 }
 
 /**
- * Payload sent to update a participant's active status.
- */
-export interface ChangeParticipantStatusRequest {
-  status: 'ACTIVE' | 'INACTIVE';
-}
-
-/**
  * Endpoint templates for cohort participants.
  * Placeholders `{cohortId}` and `{participantId}` are interpolated at call site.
  */
@@ -73,8 +66,6 @@ export const COHORT_PARTICIPANT_ROLE_ENDPOINT =
   '/course/course-cohorts/{cohortId}/participants/{participantId}/role';
 export const COHORT_PARTICIPANT_GROUP_ENDPOINT =
   '/course/course-cohorts/{cohortId}/participants/{participantId}/group';
-export const COHORT_PARTICIPANT_STATUS_ENDPOINT =
-  '/course/course-cohorts/{cohortId}/participants/{participantId}/status';
 
 /** Fallback page size for the participants listing. */
 export const PARTICIPANTS_DEFAULT_PAGE_SIZE = 10;
