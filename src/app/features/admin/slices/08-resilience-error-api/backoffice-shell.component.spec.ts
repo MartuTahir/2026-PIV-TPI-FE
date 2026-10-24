@@ -160,6 +160,7 @@ describe('BackofficeShellComponent', () => {
         'Funcionalidades',
         'Evolución del costo',
         'Usuarios y cursos',
+        'Sistemas',
       ]);
       expect(host.querySelectorAll('generic-nav-tabs').length).toBe(1);
     });

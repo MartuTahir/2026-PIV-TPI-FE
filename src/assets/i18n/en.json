@@ -7774,6 +7774,12 @@
           "step2": "They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.",
           "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\"."
         },
+        "systems": {
+          "title": "Systems",
+          "step1": "Systems gathers the technical metrics of the AI in the period: tokens by provider and by model, and the latency of each domain. It shows no students, teachers or courses.",
+          "step2": "Tokens add up the input and output tokens of each model across every domain. From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
+          "step3": "p50 is the median time of the calls of a domain and p95 the time that 95 % of them did not exceed, in milliseconds. Domains without calls are not shown."
+        },
         "balanceByProvider": {
           "title": "Balance by provider",
           "step1": "The balance is kept per key: what was loaded minus the cost of the tokens it used. Each provider adds up its global and course keys, and % Consumed is Consumed over Funded. Spent in period is what each key spent between the chosen dates (the current month by default), summed per provider; it does not change the balance.",
@@ -7819,7 +7825,9 @@
         "rag": "RAG",
         "moderation": "Moderator",
         "generator": "Theoretical challenge generator",
+        "authoring": "Authoring copilot",
         "openAnswerGrader": "Theoretical challenge grader",
+        "practicalGrader": "Practical challenge grader",
         "platform": "Platform",
         "unattributed": "No feature reported"
       },
@@ -8246,6 +8254,33 @@
           "TOP_UP": "Top-up of {{ amount }} · {{ date }}"
         }
       },
+      "systems": {
+        "title": "Systems",
+        "filtersAria": "Period of the metrics",
+        "filterFrom": "From",
+        "filterTo": "To",
+        "partialTitle": "Some domains are missing",
+        "partialBody": "The detail of {{ domains }} could not be loaded. The figures of this tab leave them out.",
+        "retry": "Retry",
+        "emptyTitle": "No usage in this period",
+        "emptyDescription": "No domain had AI calls on the chosen dates.",
+        "providersTitle": "Tokens by provider",
+        "providersChart": "Tokens (input + output) by provider",
+        "providersCaption": "Calls and tokens of each provider",
+        "provider": "Provider",
+        "calls": "Calls",
+        "tokensIn": "Input tokens",
+        "tokensOut": "Output tokens",
+        "tokensTotal": "Total tokens",
+        "latencyTitle": "Latency by domain (p50 / p95)",
+        "latencyP50Chart": "p50 by domain, in milliseconds",
+        "latencyP95Chart": "p95 by domain, in milliseconds",
+        "latencyCaption": "Calls and p50 and p95 latency of each domain with calls",
+        "domain": "Domain",
+        "p50": "p50 (ms)",
+        "p95": "p95 (ms)",
+        "chartSummary": "{{ count }} values, highest {{ max }}"
+      },
       "keyFunds": {
         "topUpTitle": "Add funds — {{ key }}",
         "correctTitle": "Correct balance — {{ key }}",
@@ -8404,6 +8439,7 @@
         "aiDomains": "Features",
         "aiTimeseries": "Cost trend",
         "aiUsers": "Users and courses",
+        "aiSystems": "Systems",
         "alerts": "Alerts and thresholds",
         "ingestion": "Data monitor",
         "teacherPanel": "Teacher panel",
