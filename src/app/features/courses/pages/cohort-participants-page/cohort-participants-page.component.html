@@ -359,16 +359,6 @@
     />
   }
 
-  <!-- Resumen de Importación CSV -->
-  @if (importResult(); as result) {
-    <app-csv-import-summary
-      [result]="result"
-      [open]="isSummaryOpen()"
-      (openChange)="isSummaryOpen.set($event)"
-      (closed)="closeSummary()"
-    />
-  }
-
   @if (isCodeModalOpen()) {
     <app-invitation-code-modal
       [currentCode]="invitationCode()"

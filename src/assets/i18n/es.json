@@ -14135,8 +14135,6 @@
         "role": "No se pudo actualizar el rol.",
         "group": "No se pudo actualizar el grupo.",
         "export": "Error al exportar participantes a CSV.",
-        "template": "No se pudo generar la plantilla CSV.",
-        "import": "Error al importar archivo CSV.",
         "reactivate": "No se pudo volver a activar al participante.",
         "reloadWarning": "No se pudo actualizar la nómina de participantes. Los datos mostrados pueden no estar actualizados."
       },
@@ -14147,7 +14145,6 @@
         "csvProcessed": "Padrón CSV procesado correctamente.",
         "added": "Se agregó {{ email }} al padrón.",
         "duplicate": "{{ email }} ya estaba en el padrón.",
-        "templateDownloaded": "Plantilla CSV descargada.",
         "reactivated": "Participante vuelto a activar correctamente."
       },
       "reactivateTitle": "Volver a activar al participante",

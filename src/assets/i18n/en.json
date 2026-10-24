@@ -14135,8 +14135,6 @@
         "role": "Couldn't update the role.",
         "group": "Couldn't update the group.",
         "export": "Error exporting participants to CSV.",
-        "template": "Couldn't generate the CSV template.",
-        "import": "Error importing the CSV file.",
         "reactivate": "Could not reactivate participant.",
         "reloadWarning": "Could not refresh the participants list. Displayed data might be outdated."
       },
@@ -14147,7 +14145,6 @@
         "csvProcessed": "CSV roster processed successfully.",
         "added": "{{ email }} was added to the roster.",
         "duplicate": "{{ email }} was already in the roster.",
-        "templateDownloaded": "CSV template downloaded.",
         "reactivated": "Participant reactivated successfully."
       },
       "reactivateTitle": "Reactivate participant",
