@@ -546,8 +546,10 @@ export class CalibrationRunsTabComponent {
         },
         error: (failure: unknown) => {
           const code = calibrationErrorCode(failure);
-          const message = this.i18n.t(
-            (code ? ACTIVATION_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
+          const message = this.rejectionText(
+            failure,
+            ACTIVATION_ERRORS,
+            'courses.calibration.errors.activationFailed',
           );
           if (code && RETRY_WITH_NEW_PREVIEW.includes(code)) {
             // The token is single use: the state changed, so ask for a new list.

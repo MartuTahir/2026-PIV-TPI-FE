@@ -213,6 +213,14 @@ describe('course calibration services (wire contract)', () => {
     request.flush({});
   });
 
+  it('activates a calibration without the global toast: the tab explains its own failures', () => {
+    TestBed.inject(CourseCalibrationRunsService).activate(COURSE, 'run-1', 'token', []).subscribe();
+
+    const request = http.expectOne('/api/llm/courses/c1/calibrations/run-1/activate');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({});
+  });
+
   it('drives a challenge calibration on its own resource', () => {
     const service = TestBed.inject(ChallengeCalibrationService);
     service.createDraft(COURSE, 'd-1', 'run-1').subscribe();

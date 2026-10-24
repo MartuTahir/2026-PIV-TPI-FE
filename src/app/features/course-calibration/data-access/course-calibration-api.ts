@@ -478,7 +478,7 @@ export class CourseCalibrationRunsService {
     return this.http.post<ActiveCalibration>(
       `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}/activate`,
       { preview_token: previewToken, challenge_ids: challengeIds },
-      WIRE,
+      QUIET_WIRE,
     );
   }
 }

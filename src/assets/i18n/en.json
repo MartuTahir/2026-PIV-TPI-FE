@@ -15670,6 +15670,7 @@
         "load": "Check the connection and try again.",
         "generic": "The operation could not be completed. Try again.",
         "startFailed": "We could not start the calibration. Check the chosen rubric and Golden Set and try again.",
+        "activationFailed": "We could not activate this calibration. Check the state of the run and try again.",
         "versionsNotPublished": "The chosen rubric or Golden Set are not published versions of the course. Choose others.",
         "modelNotSelected": "There is no model for the Evaluator yet. Choose it in Course AI or ask an administrator.",
         "goldenSetIncomplete": "The Golden Set needs at least 3 cases with a teacher score in every rubric dimension.",

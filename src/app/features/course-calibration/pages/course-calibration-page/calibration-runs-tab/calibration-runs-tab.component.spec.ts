@@ -429,6 +429,38 @@ describe('CalibrationRunsTabComponent', () => {
     expect(active.reload).toHaveBeenCalled();
   });
 
+  it('aFailedActivationWithoutACodeSaysTheActivationFailedNeverTheServerText', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    component.startActivation(component.sortedGroups()[0]);
+    runs['activate'].mockReturnValueOnce(throwError(() => problem(500)));
+
+    component.confirmActivation();
+
+    expect(component.activation()?.message).toBe('courses.calibration.errors.activationFailed');
+    expect(component.activation()?.message).not.toContain(SERVER_DETAIL);
+    expect(component.activation()?.phase).toBe('review');
+  });
+
+  it('anActivationTheTeacherMayNotDoShowsTheAgreedTextOfItsType', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    component.startActivation(component.sortedGroups()[0]);
+    runs['activate'].mockReturnValueOnce(throwError(() => problem(403, FORBIDDEN_TYPE)));
+
+    component.confirmActivation();
+
+    expect(component.activation()?.message).toBe(AGREED_FORBIDDEN);
+  });
+
+  it('aRejectedActivationIsExplainedByItsCode', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    component.startActivation(component.sortedGroups()[0]);
+    runs['activate'].mockReturnValueOnce(throwError(() => conflict('CALIBRATION_RUN_NOT_PASSED')));
+
+    component.confirmActivation();
+
+    expect(component.activation()?.message).toBe('courses.calibration.errors.runNotPassed');
+  });
+
   it('anInvalidPreviewAsksForANewOneAndNeverReusesTheToken', () => {
     render({ groups: [group('g1', 'STABLE_PASSED')] });
     component.startActivation(component.sortedGroups()[0]);
