@@ -19947,7 +19947,8 @@
       "title": "Where is the bug?",
       "hint": "Pick the first line of the bug and then the last one. For a one-line bug, pick it twice. Mark each bug separately.",
       "codeLabel": "Challenge code",
-      "pending": "A range starts at line {{ line }}: pick the last line of the bug.",
+      "pendingTitle": "Unfinished selection",
+      "pending": "You started marking a bug at line {{ line }} but did not finish the selection: pick the last line of the bug (for a one-line bug, pick the same line again).",
       "cancelPending": "Cancel",
       "marked": "Marked bugs",
       "none": "No bug is marked yet.",
@@ -19985,6 +19986,8 @@
       "failedTitle": "The submission failed",
       "failedBody": "Try again in a few seconds.",
       "alreadySubmitted": "This attempt was already submitted.",
+      "done": "Your answer was submitted.",
+      "pendingSelection": "A bug marked from line {{ line }} is unfinished: it will not be submitted.",
       "saveFailed": "Your latest answer could not be saved. Your edits are kept: submit again to retry."
     },
     "save": {

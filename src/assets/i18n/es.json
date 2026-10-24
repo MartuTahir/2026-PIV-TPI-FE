@@ -19947,7 +19947,8 @@
       "title": "¿Dónde está el bug?",
       "hint": "Tocá la primera línea del bug y después la última. Si es una sola línea, tocala dos veces. Marcá cada bug por separado.",
       "codeLabel": "Código del desafío",
-      "pending": "Empezaste un rango en la línea {{ line }}: tocá la última línea del bug.",
+      "pendingTitle": "Selección sin terminar",
+      "pending": "Empezaste a marcar un bug en la línea {{ line }}, pero no terminaste la selección: tocá la última línea del bug (si es una sola línea, tocá la misma otra vez).",
       "cancelPending": "Cancelar",
       "marked": "Bugs marcados",
       "none": "Todavía no marcaste ningún bug.",
@@ -19985,7 +19986,9 @@
       "failedTitle": "No se pudo entregar",
       "failedBody": "Probá de nuevo en unos segundos.",
       "alreadySubmitted": "Este intento ya fue entregado.",
-      "saveFailed": "No se pudo guardar tu ?ltima respuesta. Conservamos tus cambios: volv? a entregar para reintentar."
+      "done": "Entregaste tu respuesta.",
+      "pendingSelection": "Tenés un bug sin terminar de marcar desde la línea {{ line }}: no se va a entregar.",
+      "saveFailed": "No se pudo guardar tu última respuesta. Conservamos tus cambios: volvé a entregar para reintentar."
     },
     "save": {
       "idle": "Tu respuesta se guarda sola mientras trabajás.",

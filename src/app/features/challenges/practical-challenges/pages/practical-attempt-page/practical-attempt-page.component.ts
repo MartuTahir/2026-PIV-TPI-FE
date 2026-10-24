@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import {
@@ -19,18 +20,16 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCountdownTimer,
-  GenericGradeBadge,
   GenericIcon,
   GenericIconButton,
   GenericInput,
   GenericPageLoading,
-  GenericStatusIcon,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
 
 import {
-  BUGS_ITEM,
   EMPTY_ANSWER,
   InlineAnswer,
   InlineAttemptView,
@@ -98,7 +97,8 @@ interface CodeSegment {
  * Entry page of a practical attempt (`/challenges/practical/attempts/:attemptId`).
  * It first reads the attempt to learn how it is solved. An inline attempt (bug
  * hunting or code completion) is solved right here, in the browser: the answer
- * autosaves, the student submits it and sees the grade. A workspace attempt
+ * autosaves and, once it is submitted (or the deadline freezes it), the student goes
+ * back to the unit of the course, without a grade screen. A workspace attempt
  * goes through the attempt entry: it pairs the attempt with the desktop app,
  * except the Sokoban minigame, which it sends to its browser screen.
  */
@@ -113,12 +113,10 @@ interface CodeSegment {
     GenericButtonStyle,
     GenericCallout,
     GenericCountdownTimer,
-    GenericGradeBadge,
     GenericIcon,
     GenericIconButton,
     GenericInput,
     GenericPageLoading,
-    GenericStatusIcon,
     SqlAttemptComponent,
     TPipe,
   ],
@@ -183,13 +181,19 @@ interface CodeSegment {
               [label]="'inlineAttempt.bugs.codeLabel' | t"
               (pick)="pickLine($event)"
             />
+            <!-- A range opened with one pick and not closed yet is not part of the answer:
+                 the callout tells the student the selection is unfinished. -->
             @if (pendingStart(); as start) {
-              <p class="hint" aria-live="polite">
-                {{ 'inlineAttempt.bugs.pending' | t: { line: start } }}
-                <generic-button variant="link" size="sm" (click)="cancelPending()">
+              <generic-callout
+                tone="warning"
+                [title]="'inlineAttempt.bugs.pendingTitle' | t"
+                data-testid="pending-selection"
+              >
+                <p>{{ 'inlineAttempt.bugs.pending' | t: { line: start } }}</p>
+                <generic-button action variant="ghost" size="sm" (click)="cancelPending()">
                   {{ 'inlineAttempt.bugs.cancelPending' | t }}
                 </generic-button>
-              </p>
+              </generic-callout>
             }
             <h3>{{ 'inlineAttempt.bugs.marked' | t }}</h3>
             @if (answer().bugRanges.length === 0) {
@@ -334,25 +338,7 @@ interface CodeSegment {
             </generic-button>
           </generic-callout>
         }
-        @if (result(); as graded) {
-          <section class="card" aria-labelledby="result-title" aria-live="polite">
-            <h2 id="result-title">{{ 'inlineAttempt.result.title' | t }}</h2>
-            @if (graded.quality !== null) {
-              <div class="result-grade">
-                <generic-grade-badge [score]="graded.quality" />
-                <span>{{ 'inlineAttempt.result.quality' | t: { quality: graded.quality } }}</span>
-              </div>
-            }
-            <ul class="result-items">
-              @for (item of graded.items; track item.itemId) {
-                <li class="result-item">
-                  <generic-status-icon [tone]="item.correct ? 'success' : 'danger'" [size]="20" />
-                  <span>{{ itemText(item.itemId, item.correct) }}</span>
-                </li>
-              }
-            </ul>
-          </section>
-        } @else if (!frozen()) {
+        @if (!frozen()) {
           <section class="card submit" aria-labelledby="submit-title">
             <h2 id="submit-title" class="visually-hidden">
               {{ 'inlineAttempt.submit.title' | t }}
@@ -379,6 +365,11 @@ interface CodeSegment {
             @if (confirmingSubmit()) {
               <div class="submit-confirm" role="group" aria-labelledby="confirm-text">
                 <p id="confirm-text">{{ 'inlineAttempt.submit.confirm' | t }}</p>
+                @if (pendingStart(); as start) {
+                  <p class="hint">
+                    {{ 'inlineAttempt.submit.pendingSelection' | t: { line: start } }}
+                  </p>
+                }
                 <div class="submit-actions">
                   <generic-button
                     variant="ghost"
@@ -427,6 +418,9 @@ export class PracticalAttemptPageComponent {
   private readonly api = inject(InlineAttemptService);
   private readonly challenges = inject(PracticalChallengesService);
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(ToastService);
 
   /**
    * Detail of the attempt, which says how it is solved. It replaces the old
@@ -651,6 +645,22 @@ export class PracticalAttemptPageComponent {
       }, RESULT_POLL_INTERVAL_MS);
       onCleanup(() => clearTimeout(timer));
     });
+    // A graded attempt has nothing left to do here: the student goes back to the course, whether
+    // they submitted it now, it was already submitted, or the deadline froze it.
+    effect(() => {
+      if (!this.result()) return;
+      untracked(() => this.leaveToCourse());
+    });
+  }
+
+  /**
+   * Unit the attempt was opened from, when the entry point provided it.
+   * @returns the roadmap link of the unit, or null when the course or the unit is unknown
+   */
+  get roadmapLink(): readonly string[] | null {
+    const courseId = this.route.snapshot.queryParamMap.get('courseId');
+    const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
+    return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
   }
 
   /**
@@ -840,26 +850,16 @@ export class PracticalAttemptPageComponent {
   }
 
   /**
-   * Text of a graded item.
-   * @param itemId `bugs` or a blank id
-   * @param correct whether it is correct
-   * @returns the sentence shown next to its icon
+   * Goes back to the unit the attempt was opened from, or to the courses when it is unknown. The
+   * attempt is replaced in the history: back must not return to a frozen attempt.
    */
-  itemText(itemId: string, correct: boolean): string {
-    if (itemId === BUGS_ITEM) {
-      return this.i18n.t(
-        correct ? 'inlineAttempt.result.bugsFound' : 'inlineAttempt.result.bugsMissed',
-      );
+  private leaveToCourse(): void {
+    if (this.submittedResult()) {
+      this.toast.success(this.i18n.t('inlineAttempt.submit.done'));
+    } else {
+      this.toast.info(this.i18n.t('inlineAttempt.submit.alreadySubmitted'));
     }
-    // UUID-016: an id the view does not know is a technical id, never a blank number;
-    // a generic marker keeps the sentence readable without exposing it.
-    const number = this.view()?.blanks.find(blank => blank.blankId === itemId)?.number ?? '?';
-    return this.i18n.t(
-      correct ? 'inlineAttempt.result.blankRight' : 'inlineAttempt.result.blankWrong',
-      {
-        n: number,
-      },
-    );
+    void this.router.navigate(this.roadmapLink ?? ['/courses'], { replaceUrl: true });
   }
 
   private updateAnswer(answer: InlineAnswer): void {
