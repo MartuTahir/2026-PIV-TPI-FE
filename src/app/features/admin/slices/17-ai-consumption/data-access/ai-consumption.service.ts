@@ -22,7 +22,6 @@ import {
   DomainsConsumption,
   KeyFundsMovementKind,
   normalizeConsumptionFilters,
-  ProviderConsumption,
   ProviderFundsRequest,
   ProvidersConsumption,
   TimeseriesQuery,
@@ -217,26 +216,6 @@ export class AiConsumptionService {
       params,
       context: quietContext(),
     });
-  }
-
-  /**
-   * Declares the total funded to a provider (a total, not an increment).
-   *
-   * @param providerKey provider to update.
-   * @param body amount and reason.
-   * @param idempotencyKey key of this submission (see `IdempotencyKeyTracker`).
-   * @returns the provider as it stands after the update.
-   */
-  updateProviderFunds(
-    providerKey: string,
-    body: ProviderFundsRequest,
-    idempotencyKey: string,
-  ): Observable<ProviderConsumption> {
-    return this.httpService.put<ProviderConsumption, ProviderFundsRequest>(
-      `${AI_CONSUMPTION_API_BASE}/providers/${encodeURIComponent(providerKey)}/funds`,
-      body,
-      { headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey }, context: quietContext() },
-    );
   }
 
   /**

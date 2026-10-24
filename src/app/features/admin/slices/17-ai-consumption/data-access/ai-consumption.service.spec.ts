@@ -242,21 +242,6 @@ describe('AiConsumptionService', () => {
     });
   });
 
-  it('declares the funds of a provider with its key, the amount as text and the idempotency key', async () => {
-    const result = firstValueFrom(
-      service.updateProviderFunds('groq', { amountUsd: '20.0000', reason: 'Recarga' }, 'key-1'),
-    );
-
-    const request = controller.expectOne(`${BASE}/providers/groq/funds`);
-    expect(request.request.method).toBe('PUT');
-    expect(request.request.headers.get(IDEMPOTENCY_KEY_HEADER)).toBe('key-1');
-    expect(request.request.body).toEqual({ amount_usd: '20.0000', reason: 'Recarga' });
-    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    request.flush({ provider_key: 'groq', funded_usd: '20.0000' });
-
-    expect((await result).fundedUsd).toBe('20.0000');
-  });
-
   it('credentialsResource_readsTheBalanceOfEveryGlobalAndCourseKey', async () => {
     const keys = start(() => service.credentialsResource());
 

@@ -125,7 +125,7 @@ export class LlmProviderCardComponent {
       });
     }
     items.push({ id: 'test', label: this.i18n.t('admin.llm.providers.card.test') });
-    if (this.balance() && this.fundsEditable()) {
+    if (this.balance()) {
       items.push(
         { id: 'topUp', label: this.i18n.t('admin.llm.providers.card.topUp') },
         { id: 'correctFunds', label: this.i18n.t('admin.llm.providers.card.correctFunds') },

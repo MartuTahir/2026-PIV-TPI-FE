@@ -7672,33 +7672,6 @@
         "keysWithoutKey": "{{ keys }} · {{ amount }} sin key",
         "periodWithoutKey": "+ {{ amount }} sin key"
       },
-      "drawer": {
-        "title": "Fijar saldo total — {{ provider }}",
-        "subtitle": "Modificar el total histórico acumulado aportado a este proveedor.",
-        "close": "Cerrar",
-        "currentSummaryTitle": "Resumen actual del proveedor",
-        "currentFunded": "Total aportado actual: {{ amount }}",
-        "currentConsumed": "Consumido hasta el momento: {{ amount }}",
-        "currentRemaining": "Saldo restante: {{ amount }}",
-        "amountLabel": "Nuevo saldo total acumulado (USD)",
-        "amountHint": "Ingresá el importe total acumulado histórico. Este valor no se suma al actual, sino que define el nuevo total.",
-        "amountPlaceholder": "0.00",
-        "reasonLabel": "Motivo del cambio",
-        "reasonHint": "Describí brevemente la justificación del ajuste (hasta 500 caracteres).",
-        "reasonPlaceholder": "Ej. Carga de créditos según factura o comprobante #1234...",
-        "cancel": "Cancelar",
-        "submit": "Guardar saldo total",
-        "submitting": "Guardando...",
-        "retry": "Reintentar",
-        "successToast": "Saldo total de {{ provider }} actualizado con éxito.",
-        "errors": {
-          "amountRequired": "El importe total es obligatorio.",
-          "amountInvalid": "El importe debe ser un número positivo con hasta 4 decimales.",
-          "amountUnchanged": "El importe debe ser diferente al saldo total actual.",
-          "reasonRequired": "El motivo es obligatorio.",
-          "reasonTooLong": "El motivo no puede superar los 500 caracteres."
-        }
-      },
       "keys": {
         "title": "Saldo por key",
         "lede": "Cada key lleva un saldo aproximado: lo cargado menos el costo de los tokens que usó desde la última corrección. Es informativo y no corta ninguna llamada. Las keys personales de cada docente no se listan. El gasto del período es lo que usó cada key entre las fechas elegidas; cada proveedor suma el de sus keys.",

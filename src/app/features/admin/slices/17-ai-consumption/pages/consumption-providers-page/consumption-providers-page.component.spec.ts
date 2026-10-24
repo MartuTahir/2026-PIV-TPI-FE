@@ -421,6 +421,13 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(keysFilters?.()).toEqual(providersFilters?.());
   });
 
+  it('period_inTheUrlThatIsNotADay_fallsBackToTheDefault', async () => {
+    await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?from=basura&to=2026-13-45`);
+
+    expect(component.from()).toBe(component.defaultFrom);
+    expect(component.to()).toBe(component.today);
+  });
+
   it('period_startMovedAfterTheEnd_movesTheEndWithIt_andAnEndBeforeTheStartMovesTheStart', async () => {
     await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?from=2026-09-01&to=2026-09-30`);
     const router = TestBed.inject(Router);

@@ -7672,33 +7672,6 @@
         "keysWithoutKey": "{{ keys }} · {{ amount }} without a key",
         "periodWithoutKey": "+ {{ amount }} without a key"
       },
-      "drawer": {
-        "title": "Set total balance — {{ provider }}",
-        "subtitle": "Modify the cumulative historical total contributed to this provider.",
-        "close": "Close",
-        "currentSummaryTitle": "Current provider summary",
-        "currentFunded": "Current funded total: {{ amount }}",
-        "currentConsumed": "Consumed to date: {{ amount }}",
-        "currentRemaining": "Remaining balance: {{ amount }}",
-        "amountLabel": "New total accumulated balance (USD)",
-        "amountHint": "Enter the cumulative historical total. This value does not add to the current balance, but sets the new total.",
-        "amountPlaceholder": "0.00",
-        "reasonLabel": "Reason for change",
-        "reasonHint": "Briefly describe the rationale for this adjustment (up to 500 characters).",
-        "reasonPlaceholder": "e.g. Credit top-up per invoice #1234...",
-        "cancel": "Cancel",
-        "submit": "Save total balance",
-        "submitting": "Saving...",
-        "retry": "Retry",
-        "successToast": "Total balance for {{ provider }} updated successfully.",
-        "errors": {
-          "amountRequired": "Total amount is required.",
-          "amountInvalid": "Amount must be a positive number with up to 4 decimals.",
-          "amountUnchanged": "The amount must be different from the current total balance.",
-          "reasonRequired": "Reason is required.",
-          "reasonTooLong": "Reason cannot exceed 500 characters."
-        }
-      },
       "keys": {
         "title": "Balance per key",
         "lede": "Each key carries an approximate balance: what was loaded minus the cost of the tokens it used since its last correction. It is informative and never blocks a call. Teachers’ personal keys are not listed. Spent in period is what each key used between the chosen dates; each provider adds up its keys.",

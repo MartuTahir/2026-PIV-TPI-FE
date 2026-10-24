@@ -145,14 +145,6 @@ describe('LlmProviderCardComponent', () => {
       expect(items).toContain('Agregar saldo');
       expect(items).toContain('Corregir saldo');
     });
-
-    it('leavesTheLoadOutOfTheMenuForWhoeverCanOnlySeeIt', () => {
-      render({ ...GROQ_CARD, funds: FUNDS }, { fundsEditable: false });
-
-      const ids = fixture.componentInstance.menuItems().map(item => item.id);
-      expect(ids).not.toContain('topUp');
-      expect(ids).not.toContain('correctFunds');
-    });
   });
 
   describe('menu', () => {

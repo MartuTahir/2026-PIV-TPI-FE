@@ -507,8 +507,9 @@ export class ConsumptionProvidersPageComponent {
   /** The spending is of the current month by default, as llm-service resolves a missing start. */
   readonly defaultFrom = monthStartIsoDate();
 
-  readonly from = computed(() => this.queryParamMap().get('from') ?? this.defaultFrom);
-  readonly to = computed(() => this.queryParamMap().get('to') ?? this.today);
+  // A date in the URL that is not a real day falls back to the default instead of reaching the API.
+  readonly from = computed(() => validDay(this.queryParamMap().get('from')) ?? this.defaultFrom);
+  readonly to = computed(() => validDay(this.queryParamMap().get('to')) ?? this.today);
 
   /** Period of "Gasto del período", for the providers and the keys; the balances ignore it. */
   readonly filters = computed<ConsumptionFilters>(() =>
@@ -890,4 +891,11 @@ export function formatDateTime(isoString: string, locale: string): string {
 /** First day of the month of `now`, `yyyy-MM-dd` in local time. */
 function monthStartIsoDate(now: Date = new Date()): string {
   return todayIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+}
+
+/** The value when it is a real `yyyy-MM-dd` day, else null. */
+function validDay(value: string | null): string | null {
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value))
+    ? value
+    : null;
 }
