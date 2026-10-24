@@ -245,7 +245,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.savedDrafts().AUTHORING).toEqual({ principal: null, backups: [] });
   });
 
-  it('aCourseShowsAuthoringEvenIfTheGlobalAuthoringReadFailsWith403', () => {
+  it('aCourseShowsAuthoring_withoutTheGlobalAuthoringRead', () => {
     const host = render(COURSE, [GROQ_CARD], {
       assignments: [
         {
@@ -257,7 +257,7 @@ describe('LlmFunctionsPanelComponent', () => {
         },
       ],
     });
-    resources['authoring'].error.set(problem(403));
+    // The global read is disabled in a course: it never resolves, so it cannot gate the card.
     resources['authoring'].value.set(undefined);
     fixture.detectChanges();
 

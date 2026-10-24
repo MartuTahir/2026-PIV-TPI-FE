@@ -137,9 +137,10 @@ export class LlmFunctionsPanelComponent {
   readonly tutor = this.models.tutorResource(this.isGlobal);
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
   /**
-   * The practical grader and generator are read in a course too: an llm-service that cannot read
-   * them (does not know AUTHORING) hides their card instead of failing the screen, so they stay out
-   * of `singles`. The grader's 503 means "no model" (see `isGraderUnassigned`).
+   * The practical grader is read in a course too: an llm-service that cannot read it hides its
+   * card instead of failing the screen, so it stays out of `singles`. The grader's 503 means "no
+   * model" (see `isGraderUnassigned`). The generator and authoring are read only globally; in a
+   * course AUTHORING is always shown and comes from the course assignments.
    */
   readonly practicalGrader = this.models.singleResource(
     'PRACTICAL_GRADER',
@@ -441,7 +442,7 @@ export class LlmFunctionsPanelComponent {
       this.courseDeployments.reload();
       return;
     }
-    for (const single of this.singles()) {
+    for (const single of [...this.singles(), this.authoring, this.practicalGrader]) {
       if (single.error()) {
         single.reload();
       }

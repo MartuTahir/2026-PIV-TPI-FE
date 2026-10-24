@@ -266,7 +266,7 @@ export class FunctionModelsService {
    * @param courseId the course
    * @param fn the function
    * @param principal deployment of the principal
-   * @param backups deployments of the backups (Tutor only)
+   * @param backups deployments of the backups (sent for every function but AUTHORING, which has none)
    * @returns the function as it stands
    */
   saveForCourse(
@@ -279,7 +279,7 @@ export class FunctionModelsService {
       `${coursePath(courseId)}/model-assignments/${fn.toLowerCase()}`,
       {
         principalModelDeploymentId: principal,
-        ...(backups.length > 0
+        ...(fn !== 'AUTHORING'
           ? {
               backups: backups.map((modelDeploymentId, index) => ({
                 modelDeploymentId,
