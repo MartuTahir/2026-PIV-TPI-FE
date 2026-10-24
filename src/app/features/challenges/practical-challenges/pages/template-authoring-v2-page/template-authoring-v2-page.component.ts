@@ -1209,6 +1209,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly copilotConsulting = signal(false);
   readonly copilotConfirmed = signal(false);
   readonly copilotMetadataRefreshing = signal(false);
+  /**
+   * Challenge whose provisioning was seen in progress. When it turns READY the detail read before
+   * that transition still carries no revision, so its metadata is refreshed once for that challenge.
+   */
+  private copilotRevisionRefreshChallenge: string | undefined;
   private copilotAttempt = 0;
   private copilotUserId: string | null = null;
   private copilotPendingStart: {
@@ -2466,6 +2471,31 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       if (!this.copilotMetadataRefreshing()) return;
       if (this.service.challenge.isLoading()) return;
       untracked(() => this.copilotMetadataRefreshing.set(false));
+    });
+    // The provisioning update that turns the repository READY also persists the revision, but the
+    // challenge detail read before that transition keeps answering no revision. Refresh it once
+    // for that challenge so the copilot can use the saved revision without an edit or a save. A
+    // refresh that still answers no revision leaves the gate closed; it is never retried.
+    effect(() => {
+      const id = this.challengeId();
+      const status = this.provisioning.status();
+      if (!id) return;
+      if (status !== 'READY') {
+        this.copilotRevisionRefreshChallenge = id;
+        return;
+      }
+      if (this.copilotRevisionRefreshChallenge !== id) return;
+      if (this.copilotMetadataRefreshing()) return;
+      const challenge = this.service.challenge;
+      if (challenge.isLoading() || !challenge.hasValue()) return;
+      const detail = challenge.value();
+      if (detail?.id !== id) return;
+      this.copilotRevisionRefreshChallenge = undefined;
+      if (detail.versionCommitSha) return;
+      untracked(() => {
+        this.copilotMetadataRefreshing.set(true);
+        this.service.challenge.reload();
+      });
     });
     effect(() => {
       const userId = this.auth.currentUser()?.id ?? null;

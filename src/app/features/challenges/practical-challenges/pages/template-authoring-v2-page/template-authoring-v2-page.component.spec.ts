@@ -5620,6 +5620,168 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page.copilotGateReason()).toContain('Todavía no hay una revisión guardada');
     });
 
+    it('refreshes the stale metadata once when provisioning becomes READY and enables generation', () => {
+      vi.useFakeTimers();
+      try {
+        const detail = signal<Record<string, unknown>>({
+          ...challenge,
+          id: 'challenge-1',
+          courseCohortId: COHORT_ID,
+          versionCommitSha: '',
+          provisioningStatus: 'PROVISIONING',
+        });
+        api.challenge.hasValue = (): boolean => true;
+        api.challenge.value = (): unknown => detail();
+        api.challenge.isLoading = (): boolean => false;
+        api.challenge.reload = vi.fn(() => {
+          detail.set({
+            ...challenge,
+            id: 'challenge-1',
+            courseCohortId: COHORT_ID,
+            versionCommitSha: 'rev-1',
+            provisioningStatus: 'READY',
+          });
+        });
+        api.templateFiles.hasValue = (): boolean => true;
+        api.templateFiles.value = (): unknown => [{ path: 'Main.java', content: MAIN }];
+        api.templateSource = (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY';
+        api.readTemplateBaseline.mockReturnValue(
+          of({
+            files: [{ path: 'Main.java', content: MAIN }],
+            refs: [
+              { ref: 'refs/heads/main', sha: 'main-sha-1' },
+              { ref: 'refs/heads/tests', sha: null },
+            ],
+          }),
+        );
+        api.provisioningStatus.mockReturnValue(
+          of({
+            challengeId: 'challenge-1',
+            status: 'READY',
+            retryable: true,
+            errorCode: null,
+            baselineMatches: true,
+            updatedAt: '2026-10-24T00:00:00Z',
+          }),
+        );
+        memberships.getMembership.mockReturnValue(
+          of({ courseCohortId: COHORT_ID, role: 'PROFESSOR', canRead: true, canWrite: true }),
+        );
+        coursesApi.getCohortById.mockReturnValue(
+          of({ id: COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true }),
+        );
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        fixture.componentRef.setInput('challengeId', 'challenge-1');
+        fixture.detectChanges();
+        const page = fixture.componentInstance;
+        page.copilotOpen.set(true);
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        expect(page.copilotEnabled()).toBe(false);
+        expect(api.challenge.reload).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(1000);
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+        // The refresh effect starts the read; the metadata flag clears on the following pass.
+        TestBed.tick();
+        fixture.detectChanges();
+
+        expect(api.challenge.reload).toHaveBeenCalledTimes(1);
+        expect(page.copilotEnabled()).toBe(true);
+        expect(page.copilotGateReason()).toBeNull();
+        expect(api.syncTemplate).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(30_000);
+        TestBed.tick();
+        expect(api.challenge.reload).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps the gate closed without a loop when the READY refresh still has no revision', () => {
+      vi.useFakeTimers();
+      try {
+        const detail = signal<Record<string, unknown>>({
+          ...challenge,
+          id: 'challenge-1',
+          courseCohortId: COHORT_ID,
+          versionCommitSha: '',
+          provisioningStatus: 'PROVISIONING',
+        });
+        api.challenge.hasValue = (): boolean => true;
+        api.challenge.value = (): unknown => detail();
+        api.challenge.isLoading = (): boolean => false;
+        api.challenge.reload = vi.fn(() => {
+          detail.set({
+            ...challenge,
+            id: 'challenge-1',
+            courseCohortId: COHORT_ID,
+            versionCommitSha: '',
+            provisioningStatus: 'READY',
+          });
+        });
+        api.templateFiles.hasValue = (): boolean => true;
+        api.templateFiles.value = (): unknown => [{ path: 'Main.java', content: MAIN }];
+        api.templateSource = (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY';
+        api.readTemplateBaseline.mockReturnValue(
+          of({
+            files: [{ path: 'Main.java', content: MAIN }],
+            refs: [
+              { ref: 'refs/heads/main', sha: 'main-sha-1' },
+              { ref: 'refs/heads/tests', sha: null },
+            ],
+          }),
+        );
+        api.provisioningStatus.mockReturnValue(
+          of({
+            challengeId: 'challenge-1',
+            status: 'READY',
+            retryable: true,
+            errorCode: null,
+            baselineMatches: true,
+            updatedAt: '2026-10-24T00:00:00Z',
+          }),
+        );
+        memberships.getMembership.mockReturnValue(
+          of({ courseCohortId: COHORT_ID, role: 'PROFESSOR', canRead: true, canWrite: true }),
+        );
+        coursesApi.getCohortById.mockReturnValue(
+          of({ id: COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true }),
+        );
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        fixture.componentRef.setInput('challengeId', 'challenge-1');
+        fixture.detectChanges();
+        const page = fixture.componentInstance;
+        page.copilotOpen.set(true);
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(1000);
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+        // The refresh effect starts the read; the metadata flag clears on the following pass.
+        TestBed.tick();
+        fixture.detectChanges();
+
+        expect(api.challenge.reload).toHaveBeenCalledTimes(1);
+        expect(page.copilotEnabled()).toBe(false);
+        expect(page.copilotGateReason()).toContain('Todavía no hay una revisión guardada');
+
+        vi.advanceTimersByTime(30_000);
+        TestBed.tick();
+        expect(api.challenge.reload).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('fails closed when the URL cohort is not the challenge own cohort', () => {
       params.next(convertToParamMap({ origin: 'course', courseCohortId: OTHER_COHORT_ID }));
       memberships.getMembership.mockReturnValue(
