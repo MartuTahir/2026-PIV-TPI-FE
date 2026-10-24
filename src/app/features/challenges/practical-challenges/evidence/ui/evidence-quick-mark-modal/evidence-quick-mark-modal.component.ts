@@ -66,7 +66,7 @@ export const QUICK_MARK_MAX_LENGTH = 2000;
           [error]="error()"
           [(value)]="rationale"
         />
-        <p class="quick-mark__scope">{{ 'evidencePanel.review.quickMark.scope' | t }}</p>
+        <p class="quick-mark-scope">{{ 'evidencePanel.review.quickMark.scope' | t }}</p>
         @if (failed()) {
           <generic-callout
             tone="danger"
@@ -79,7 +79,7 @@ export const QUICK_MARK_MAX_LENGTH = 2000;
           </generic-callout>
         }
       </form>
-      <div class="quick-mark__actions" footer>
+      <div class="quick-mark-actions" footer>
         <generic-button variant="ghost" size="sm" [disabled]="saving()" (click)="cancel()">
           {{ 'common.actions.cancel' | t }}
         </generic-button>
@@ -89,25 +89,7 @@ export const QUICK_MARK_MAX_LENGTH = 2000;
       </div>
     </generic-modal>
   `,
-  styles: `
-    .quick-mark {
-      display: grid;
-      gap: var(--space-3);
-    }
-    .quick-mark__scope {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-small);
-      line-height: 1.6;
-    }
-    .quick-mark__actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: var(--space-2);
-      width: 100%;
-    }
-  `,
+  styleUrl: './evidence-quick-mark-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceQuickMarkModalComponent {

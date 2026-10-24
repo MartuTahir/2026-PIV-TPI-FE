@@ -557,7 +557,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                     <p class="timeline__detail-note">
                       {{ 'evidencePanel.timeline.inspector.openHint' | t }}
                     </p>
-                    <generic-button variant="primary" size="sm" (click)="openDetail(item)">
+                    <generic-button variant="secondary" size="sm" (click)="openDetail(item)">
                       {{ 'evidencePanel.detail.titleAvailable' | t }}
                     </generic-button>
                   </div>
@@ -595,7 +595,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                       | t: { position: inspectedIndex() + 1, total: rows().length }
                   }}
                 </span>
-                <div class="timeline__detail-steps">
+                <div class="timeline__detail-nav">
                   <generic-button
                     variant="secondary"
                     size="sm"
@@ -1158,7 +1158,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       font-variant-numeric: tabular-nums;
       color: var(--tpi-text-secondary);
     }
-    .timeline__detail-steps {
+    .timeline__detail-nav {
       display: flex;
       flex-wrap: wrap;
       gap: var(--space-2);

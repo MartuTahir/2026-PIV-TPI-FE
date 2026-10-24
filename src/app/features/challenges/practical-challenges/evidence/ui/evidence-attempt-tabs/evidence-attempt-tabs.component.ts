@@ -33,16 +33,7 @@ export interface EvidenceAttemptTab {
       </ng-template>
     </generic-nav-tabs>
   `,
-  styles: `
-    :host {
-      display: block;
-      margin-block-end: var(--space-4);
-    }
-    generic-nav-tabs {
-      display: block;
-      overflow-x: auto;
-    }
-  `,
+  styleUrl: './evidence-attempt-tabs.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceAttemptTabsComponent {
