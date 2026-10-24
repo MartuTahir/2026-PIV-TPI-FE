@@ -17655,11 +17655,6 @@
     "sectionRemoved": "Unidad eliminada",
     "sectionRemoveFailed": "No se pudo eliminar la unidad. Actualizá el roadmap y revisá sus nodos y dependencias antes de reintentar.",
     "orderSaved": "Orden guardado",
-    "orderSavedUnlinked": {
-      "one": "Orden guardado. Se quitó 1 restricción que quedaba hacia adelante.",
-      "many": "Orden guardado. Se quitaron {{ count }} restricciones que quedaban hacia adelante."
-    },
-    "unlinkAfterMoveFailed": "El nuevo orden se guardó, pero algunas reglas todavía exigen nodos que ahora están después. En el editor de la unidad, abrí Reglas de los nodos movidos y quitá esos prerrequisitos.",
     "nameLength": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
     "sectionMoveFailed": "No se pudo reordenar la unidad. Actualizá el roadmap y volvé a moverla.",
     "nodeAdded": "Contenido agregado",
@@ -17789,7 +17784,17 @@
     "subtitleNode": "Elegí los nodos o unidades que el alumno tiene que completar. Puede ser cualquiera del curso, anterior o posterior; no puede ser el propio nodo ni un nodo opcional.",
     "subtitleUnit": "Elegí los nodos o unidades que el alumno tiene que completar. Puede ser cualquiera del curso, anterior o posterior; no puede ser la propia unidad.",
     "back": "Volver",
-    "open": "Elegir prerrequisitos",
+    "addRule": "Agregar regla",
+    "addRuleFor": "Agregar regla a «{{ name }}»",
+    "filterSection": "Filtrar por sección",
+    "filterSectionAll": "Todas las secciones",
+    "filterSubsection": "Filtrar por subsección",
+    "filterSubsectionAll": "Todas las subsecciones",
+    "filterEmpty": "No hay elementos con esos filtros. Probá con otra sección.",
+    "multiHint": "Con Ctrl (o ⌘ en Mac) y clic sumás elementos sin quitar los que ya marcaste.",
+    "relation": "Relación de los marcados: {{ relation }}",
+    "relationAll": "todos (Y)",
+    "relationAny": "cualquiera (O)",
     "loading": "Cargando el mapa del curso…",
     "loadErrorTitle": "No se pudo abrir el curso",
     "loadErrorBody": "Volvé a intentar en unos segundos. Si sigue fallando, revisá tu sesión.",
@@ -17841,6 +17846,8 @@
       "optional": "Es opcional: puede tener reglas, pero no puede bloquear a otro elemento",
       "optionalUnit": "Es opcional: no puede ser prerrequisito",
       "ownUnit": "Pertenece a esta unidad: no puede ser su propio prerrequisito",
+      "ancestor": "Es un elemento que contiene a este: no puede ser su prerrequisito",
+      "descendant": "Está dentro de este elemento: no puede ser su prerrequisito",
       "cycle": "Ya depende de este elemento: marcarlo cerraría un ciclo",
       "cycleUnit": "Ya depende de este elemento: marcarla cerraría un ciclo",
       "blocked": "«{{ name }}» no puede ser prerrequisito de este elemento.",
@@ -17852,7 +17859,8 @@
       "grouped": "Grupo {{ n }} creado con {{ count }} elementos.",
       "groupRemoved": "Grupo {{ n }} quitado; sus elementos quedan en la regla.",
       "groupMarked": "Grupo {{ n }} marcado para agrupar.",
-      "groupUnmarked": "Grupo {{ n }} desmarcado."
+      "groupUnmarked": "Grupo {{ n }} desmarcado.",
+      "filtered": "{{ n }} elementos visibles con el filtro."
     }
   },
   "inventoryRm": {

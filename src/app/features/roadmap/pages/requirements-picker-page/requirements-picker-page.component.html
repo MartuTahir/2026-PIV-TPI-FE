@@ -25,7 +25,7 @@
       {{ 'requirementsPicker.back' | t }}
     </a>
   </app-error-state>
-} @else if (canvas(); as current) {
+} @else if (canvas()) {
   <div class="layout">
     <section class="canvas-pane" aria-labelledby="requirements-canvas-title">
       <h2 id="requirements-canvas-title" class="pane-title">
@@ -44,11 +44,34 @@
           {{ 'requirementsPicker.noneBody' | t }}
         </generic-callout>
       } @else {
-        <app-requirements-canvas
-          [units]="current.units"
-          [selected]="leafIds()"
-          (toggled)="onToggled($event)"
-        />
+        <div class="filters">
+          <generic-select
+            class="filter"
+            [label]="'requirementsPicker.filterSection' | t"
+            [options]="sectionOptions()"
+            [value]="sectionFilter()"
+            (valueChange)="setSectionFilter($event)"
+          />
+          @if (hasSubsectionFilter()) {
+            <generic-select
+              class="filter"
+              [label]="'requirementsPicker.filterSubsection' | t"
+              [options]="subsectionOptions()"
+              [value]="subsectionFilter()"
+              (valueChange)="setSubsectionFilter($event)"
+            />
+          }
+        </div>
+        <p class="hint">{{ 'requirementsPicker.multiHint' | t }}</p>
+        @if (visibleUnits().length === 0) {
+          <p class="hint">{{ 'requirementsPicker.filterEmpty' | t }}</p>
+        } @else {
+          <app-requirements-canvas
+            [units]="visibleUnits()"
+            [selected]="leafIds()"
+            (toggled)="onToggled($event)"
+          />
+        }
       }
     </section>
 
@@ -70,6 +93,9 @@
         @if (pickedRows().length === 0) {
           <p class="hint">{{ 'requirementsPicker.pickedEmpty' | t }}</p>
         } @else {
+          <p class="hint">
+            {{ 'requirementsPicker.relation' | t: { relation: relationText() } }}
+          </p>
           <ul class="picked-list">
             @for (row of pickedRows(); track row.id) {
               <li class="picked-row">

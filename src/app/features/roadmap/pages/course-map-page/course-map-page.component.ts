@@ -44,7 +44,11 @@ import {
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { combinedRuleOf, flatRule, needsRuleTree, ruleLeafRefs } from '../../domain/rule-tree';
-import { draftFromRule, requirementSummary } from '../../domain/requirement-picker';
+import {
+  draftFromRule,
+  requirementPickerPath,
+  requirementSummary,
+} from '../../domain/requirement-picker';
 import {
   nodeRuleCandidates,
   prerequisitesOf,
@@ -1623,9 +1627,7 @@ export class CourseMapPageComponent {
 
   /** Where the requirements picker goes back to: this map, as it is now. */
   requirementsLink(owner: 'node' | 'section', id: string): string {
-    const course = this.store.courseCohortId() ?? '';
-    const returnUrl = encodeURIComponent(this.router.url);
-    return `/roadmap/teacher/course/${course}/requirements?owner=${owner}&id=${id}&returnUrl=${returnUrl}`;
+    return requirementPickerPath(this.store.courseCohortId() ?? '', owner, id, this.router.url);
   }
 
   /**

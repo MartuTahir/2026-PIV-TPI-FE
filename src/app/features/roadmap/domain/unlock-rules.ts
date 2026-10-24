@@ -139,23 +139,6 @@ export function prerequisitesOf(connections: readonly Connection[], nodeId: stri
 }
 
 /**
- * Prerequisites a move breaks: none. Since a prerequisite may come before or after its dependent,
- * reordering a unit no longer invalidates an edge; the backend still rejects cycles when a rule is
- * saved, and moving a node does not change the dependency graph. Kept as an empty result so callers
- * do not unlink rules the teacher did not touch.
- * @returns always an empty map
- */
-export function prerequisitesBrokenByMove(
-  _activities: readonly Activity[],
-  _connections: readonly Connection[],
-  _movedId: string,
-  _targetId: string,
-  _before: boolean,
-): Map<string, string[]> {
-  return new Map();
-}
-
-/**
  * Nodes that cannot be prerequisites of `nodeId` because the edge would close a cycle: the node
  * itself and every node it already leads to. Same rule the backend enforces with 409
  * `node.prerequisite-cycle` (HU-13, CA2) — here it is only preventive feedback in the form.
