@@ -269,6 +269,8 @@ export class EntityEditorDialogComponent {
 
   /** A new reading can send the teacher to upload its resource (the host handles it). */
   readonly canAddResource = input(false);
+  /** HTML pages are published inside a Courses section, unlike cohort-level OWN materials. */
+  readonly allowHtmlPage = input(true);
   /** The reading comes back from uploading its resource: link it once it is listed. */
   readonly pendingLink = input<PendingLink | null>(null);
 
@@ -366,11 +368,7 @@ export class EntityEditorDialogComponent {
    * the unit has no Courses section: an upload would have nowhere to go.
    */
   readonly offerResourceChoice = computed(
-    () =>
-      this.kind() === 'node' &&
-      this.isNew() &&
-      this.canAddResource() &&
-      this.materials().status !== 'unmatched',
+    () => this.kind() === 'node' && this.isNew() && this.canAddResource(),
   );
 
   readonly materialSourceOptions = computed<MaterialSourceOption[]>(() => {
@@ -388,12 +386,16 @@ export class EntityEditorDialogComponent {
         title: this.i18n.t('entityEditor.materialSourceNew'),
         description: this.i18n.t('entityEditor.materialSourceNewHint'),
       },
-      {
-        value: 'html',
-        icon: 'edit',
-        title: this.i18n.t('entityEditor.materialSourceHtml'),
-        description: this.i18n.t('entityEditor.materialSourceHtmlHint'),
-      },
+      ...(this.allowHtmlPage()
+        ? [
+            {
+              value: 'html' as const,
+              icon: 'edit' as const,
+              title: this.i18n.t('entityEditor.materialSourceHtml'),
+              description: this.i18n.t('entityEditor.materialSourceHtmlHint'),
+            },
+          ]
+        : []),
     ];
   });
 

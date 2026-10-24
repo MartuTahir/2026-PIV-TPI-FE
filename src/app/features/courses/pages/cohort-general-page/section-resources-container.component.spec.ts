@@ -402,6 +402,19 @@ describe('SectionResourcesContainerComponent', () => {
         [editor, { queryParams: { contentId: 'page-1', returnUrl: router.url } }],
       ]);
     });
+
+    it('opens cohort-level resource creation for a non-primary roadmap without a section id', () => {
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      fixture.componentRef.setInput('roadmapOnly', true);
+
+      fixture.componentInstance.openSectionResources('file');
+
+      expect(navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-1', 'general', 'resources', 'new'],
+        { queryParams: { returnUrl: router.url } },
+      );
+    });
   });
 });
 

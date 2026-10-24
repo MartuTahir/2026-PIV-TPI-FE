@@ -10,8 +10,8 @@
   <app-roadmap-section-nodes
     [sectionTitle]="sectionTitle()"
     [resources]="resources()"
-    [canLeaveToCreate]="!roadmapOnly()"
-    [courseSectionId]="roadmapOnly() ? '' : courseSectionId()"
+    [canLeaveToCreate]="true"
+    [canAddHtmlPage]="!roadmapOnly()"
     [aiEnabled]="aiEnabled()"
     (addResource)="openSectionResources($event)"
     (openResource)="openFileById($event)"

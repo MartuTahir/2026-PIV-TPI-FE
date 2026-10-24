@@ -240,7 +240,15 @@ export class SectionResourcesContainerComponent {
    */
   openSectionResources(target: ResourceTarget = 'file'): void {
     if (target === 'html') {
+      if (this.roadmapOnly()) return;
       this.openHtmlPageEditor();
+      return;
+    }
+    if (this.roadmapOnly()) {
+      void this.router.navigate(
+        ['/courses', this.courseCohortId(), 'general', 'resources', 'new'],
+        { queryParams: { returnUrl: this.router.url } },
+      );
       return;
     }
     void this.router.navigate(

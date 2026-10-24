@@ -266,6 +266,8 @@ export class RoadmapSectionNodesComponent {
    * back: only then does the dialog offer it.
    */
   readonly canLeaveToCreate = input(false);
+  /** HTML page creation requires a Courses section; cohort-level materials do not have one. */
+  readonly canAddHtmlPage = input(true);
   /** Courses section these nodes belong to, so the page reopens it on the way back. */
   readonly courseSectionId = input('');
   /**

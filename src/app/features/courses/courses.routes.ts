@@ -85,6 +85,14 @@ export const COURSES_ROUTES: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       {
+        path: 'general/resources/new',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-material-create-page/cohort-material-create-page.component').then(
+            m => m.CohortMaterialCreatePageComponent,
+          ),
+      },
+      {
         path: 'general/sections/:sectionId/settings',
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
