@@ -391,7 +391,8 @@ describe('returnUrl through a real navigation', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
-          { path: 'login', component: Blank },
+          // A visitor with no organization in the URL or the session signs in on the platform.
+          { path: 'platform/login', component: Blank },
           {
             path: '',
             canActivate: [authGuard],
@@ -415,12 +416,12 @@ describe('returnUrl through a real navigation', () => {
   it('keeps the destination of a plain guarded route', async () => {
     const router = routerWithShell();
     await router.navigateByUrl('/perfil');
-    expect(router.url).toBe('/login?returnUrl=%2Fperfil&reason=not-authenticated');
+    expect(router.url).toBe('/platform/login?reason=not-authenticated&returnUrl=%2Fperfil');
   });
 
   it('keeps the destination of a ROLE-guarded route for an anonymous visitor', async () => {
     const router = routerWithShell();
     await router.navigateByUrl('/admin/users');
-    expect(router.url).toBe('/login?returnUrl=%2Fadmin%2Fusers&reason=not-authenticated');
+    expect(router.url).toBe('/platform/login?reason=not-authenticated&returnUrl=%2Fadmin%2Fusers');
   });
 });
