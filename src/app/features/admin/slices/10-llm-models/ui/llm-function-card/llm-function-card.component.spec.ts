@@ -250,6 +250,58 @@ describe('LlmFunctionCardComponent', () => {
     expect(resets).toBe(1);
   });
 
+  it('platformAgentWithoutAModelOfItsOwn_saysItUsesTheTutorsAndOffersNoWayBack', () => {
+    const host = render('AGENT', { inheritsFrom: 'TUTOR' });
+
+    expect(text(host)).toContain('Agente');
+    expect(text(host)).toContain('Usa el modelo del Tutor');
+    expect(text(host)).not.toContain('Sin modelo asignado');
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    expect(text(host)).not.toContain('Volver a usar el del Tutor');
+  });
+
+  it('platformAgentWithoutAModelOfItsOwn_showsTheTutorsModelInTheDrawer', () => {
+    const host = render('AGENT', {
+      inheritsFrom: 'TUTOR',
+      inheritedLabel: 'Groq · llama-3.3-70b-versatile',
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(text(host)).toContain('Groq · llama-3.3-70b-versatile');
+    expect(text(host)).not.toContain('Sin modelo asignado');
+  });
+
+  it('platformAgentWithAModelOfItsOwn_canGoBackToTheTutorsOne', () => {
+    const host = render('AGENT', {
+      saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
+      canInherit: true,
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    let resets = 0;
+    card.resetRequested.subscribe(() => resets++);
+
+    const back = Array.from(host.querySelectorAll('generic-button')).find(button =>
+      button.textContent?.includes('Volver a usar el del Tutor'),
+    );
+    (back as HTMLElement)?.click();
+
+    expect(resets).toBe(1);
+    expect(text(host)).not.toContain('Volver a la configuración global');
+  });
+
+  it('theOpenAnswerGraderIsAChatFunctionWithItsOwnNameAndHelp', () => {
+    const host = render('OPEN_ANSWER_GRADER', {
+      saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
+    });
+
+    expect(text(host)).toContain('Evaluador Teórico');
+    expect(text(host)).toContain('claude-haiku-5-5');
+    expect(card.helpTopic().id).toBe('openAnswerGrader');
+  });
+
   it('showsTheTestOfEachSlot', () => {
     const host = render('MODERATOR', {
       saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] },
@@ -258,6 +310,25 @@ describe('LlmFunctionCardComponent', () => {
     card.drawerOpen.set(true);
     fixture.detectChanges();
     expect(text(host)).toContain('OK · 210 ms');
+  });
+
+  it('aSavedModelHasASingleProbar_andThePickedOneGetsItsOwnOnlyWhenItChanges', () => {
+    const probar = (host: HTMLElement): number =>
+      Array.from(host.querySelectorAll('generic-button.tier-test-btn')).filter(button =>
+        button.textContent?.includes('Probar'),
+      ).length;
+    const host = render('MODERATOR', {
+      saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(probar(host)).toBe(1);
+
+    card.pick(0, 'p2|claude-haiku-5-5');
+    fixture.detectChanges();
+
+    expect(probar(host)).toBe(2);
   });
 
   describe('recommended models', () => {

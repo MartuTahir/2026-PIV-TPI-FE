@@ -38,13 +38,19 @@ import { PersonalKeyRow } from '../../data-access/personal-key-row.models';
 import { CourseAiModelsComponent } from '../../ui/course-ai-models/course-ai-models.component';
 import { PersonalKeyUseComponent } from '../../ui/personal-key-use/personal-key-use.component';
 
-/** The two things a personal key can be turned on for in a course (decision of 2026-10-21). */
+/** The uses that already show their key controls; the rest of the uses arrive with F2. */
 const USES: readonly PersonalKeyUse[] = ['generator', 'tutor'];
 
 /** The course function each personal-key use runs, to look up the models recommended for it. */
 const FUNCTION_OF_USE: Readonly<Record<PersonalKeyUse, LlmFunction>> = {
   generator: 'GENERATOR',
   tutor: 'TUTOR',
+  moderator: 'MODERATOR',
+  authoring: 'AUTHORING',
+  practical_grader: 'PRACTICAL_GRADER',
+  open_answer_grader: 'OPEN_ANSWER_GRADER',
+  agent: 'AGENT',
+  evaluator: 'EVALUATOR',
 };
 
 /** Provider key of the embeddings that run inside llm-service. */
@@ -128,7 +134,9 @@ export class CourseAiPanelComponent {
             : {}),
         }));
     };
-    return { generator: optionsFor('generator'), tutor: optionsFor('tutor') };
+    return Object.fromEntries(
+      (Object.keys(FUNCTION_OF_USE) as PersonalKeyUse[]).map(use => [use, optionsFor(use)]),
+    ) as Record<PersonalKeyUse, GenericSelectOption[]>;
   });
   readonly hasKeys = computed(() => !this.cards.error() && this.cards.value().length > 0);
   /** The cards wait for the assignments; the key controls only need the activations to be there. */

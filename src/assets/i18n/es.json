@@ -9381,23 +9381,31 @@
           "description": "Revisa los mensajes antes de que lleguen al tutor."
         },
         "EVALUATOR": {
-          "name": "Evaluador",
+          "name": "Evaluador Tutor",
           "description": "Corrige los intentos contra la rúbrica y las respuestas abiertas. Un modelo nuevo tiene que pasar la calibración antes de activarse."
         },
         "PRACTICAL_GRADER": {
-          "name": "Corrector prácticos",
+          "name": "Evaluador Práctico",
           "description": "Corrige los desafíos prácticos de los alumnos. Tiene su propio modelo, aparte del evaluador del tutor, y no pasa por la calibración de este servicio."
         },
         "GENERATOR": {
           "name": "Generador teóricos",
           "description": "Genera borradores de preguntas teóricas con el material del curso. Se configura solo para toda la plataforma."
         },
+        "AGENT": {
+          "name": "Agente",
+          "description": "Responde cuando mencionan @agente en los chats y foros del curso. Sin un modelo propio usa el del tutor."
+        },
+        "OPEN_ANSWER_GRADER": {
+          "name": "Evaluador Teórico",
+          "description": "Corrige las preguntas abiertas con la rúbrica del docente. Tiene su propio modelo; si no se le asigna uno, usa el del evaluador."
+        },
         "AUTHORING": {
           "name": "Generador prácticos",
           "description": "Propone cambios en los archivos de un desafío práctico. El docente revisa la propuesta antes de usarla."
         },
         "EMBEDDING": {
-          "name": "Embeddings",
+          "name": "RAG",
           "description": "Vectoriza los documentos del curso para que el tutor los encuentre (RAG)."
         },
         "active": "Activo",
@@ -9407,6 +9415,8 @@
         "pendingCalibrationBody": "Mientras tanto se sigue usando el evaluador anterior.",
         "overrides": "Cursos que la personalizan: {{ count }}",
         "configure": "Configurar",
+        "inheritsTutor": "Usa el modelo del Tutor",
+        "inheritTutor": "Volver a usar el del Tutor",
         "noModelAssigned": "Sin modelo asignado",
         "noBackupAssigned": "Sin respaldo",
         "principal": "Principal",
@@ -9461,6 +9471,7 @@
           "candidateSaved": "Candidato guardado",
           "candidateBody": "Calibralo para que empiece a evaluar.",
           "coursePendingBody": "Queda pendiente de la calibración del curso.",
+          "agentInherited": "El agente vuelve a usar el modelo del tutor.",
           "candidateDropped": "Candidato descartado",
           "reset": "{{ name }} vuelve a la configuración global",
           "courseConfigurationFailed": "No pudimos configurar el modelo en este curso. Comprobá que las credenciales sigan vigentes.",

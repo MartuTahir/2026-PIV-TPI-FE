@@ -386,7 +386,7 @@ describe('CourseAiPanelComponent', () => {
     const cards = fixture.debugElement
       .queryAll(By.directive(LlmFunctionCardComponent))
       .map(card => card.componentInstance as LlmFunctionCardComponent);
-    expect(cards.length).toBe(6);
+    expect(cards.length).toBe(8);
     expect(cards.every(card => card.readOnly())).toBe(true);
     expect(cards.filter(card => card.drawerExtra()).map(card => card.spec().key)).toEqual([
       'TUTOR',

@@ -69,14 +69,16 @@ describe('CourseAiModelsComponent', () => {
 
     expect(models.cards().map(card => card.spec.key)).toEqual([
       'TUTOR',
+      'AGENT',
       'MODERATOR',
       'EVALUATOR',
+      'OPEN_ANSWER_GRADER',
       'GENERATOR',
       'AUTHORING',
       'PRACTICAL_GRADER',
     ]);
     const cards = host().querySelectorAll('app-llm-function-card');
-    expect(cards.length).toBe(6);
+    expect(cards.length).toBe(8);
     expect(host().querySelector('generic-select')).toBeNull();
   });
 

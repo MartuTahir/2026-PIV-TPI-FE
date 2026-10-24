@@ -254,11 +254,11 @@ El front ya muestra las cards de modelos del curso en solo lectura, con la key p
 
 ### F1. Tipos y funciones
 
-- [ ] **F1.** Ampliar `PersonalKeyUse` y `FUNCTION_OF_USE` a los usos nuevos.
+- [x] **F1.** Ampliar `PersonalKeyUse` y `FUNCTION_OF_USE` a los usos nuevos.
   - Criterios: agregar `OPEN_ANSWER_GRADER` a `LlmFunction`, `FUNCTIONS` y a i18n (es y en).
   - Archivos: `function-models.models.ts`, `function-models.service.ts`.
   - Depende de: B1.
-  - Hecho:
+  - Hecho: 2026-10-24. Se trajo `feature/admin-agent-grader-cards` (suma `AGENT` y `OPEN_ANSWER_GRADER` a `LlmFunction`, `FUNCTIONS` e i18n). `PersonalKeyUse` tiene los 8 usos y `FUNCTION_OF_USE` los mapea; los controles de key siguen solo en Tutor y Generador hasta F2.
   - Bloqueo:
 
 ### F2. Slot "Usar mi key" en las cards nuevas

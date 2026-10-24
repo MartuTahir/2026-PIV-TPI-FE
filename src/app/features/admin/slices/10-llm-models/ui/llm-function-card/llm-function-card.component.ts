@@ -50,6 +50,8 @@ const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TO
   PRACTICAL_GRADER: 'practicalGrader',
   GENERATOR: 'generator',
   AUTHORING: 'authoring',
+  OPEN_ANSWER_GRADER: 'openAnswerGrader',
+  AGENT: 'agent',
   EMBEDDING: 'embedding',
 };
 
@@ -128,6 +130,12 @@ export class LlmFunctionCardComponent {
    * the theory generator). When it is set the card offers a link to it.
    */
   readonly drawerExtra = input<TemplateRef<unknown> | null>(null);
+  /** Platform Agent: `TUTOR` while it has no model of its own and uses the Tutor's. */
+  readonly inheritsFrom = input<'TUTOR' | null>(null);
+  /** Platform Agent with a model of its own: it can go back to the Tutor's. */
+  readonly canInherit = input(false);
+  /** The model it inherits, readable ("Groq · llama-3.3-70b-versatile"), when `inheritsFrom` is set. */
+  readonly inheritedLabel = input('');
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
@@ -343,7 +351,9 @@ export class LlmFunctionCardComponent {
     }
     const ref = this.saved().principal;
     if (!ref) {
-      return this.i18n.t('admin.llm.functions.noModelAssigned');
+      // The Agent without a model of its own is served by the Tutor's.
+      const inherited = this.inheritsFrom() ? this.inheritedLabel() : '';
+      return inherited || this.i18n.t('admin.llm.functions.noModelAssigned');
     }
     const choice = this.choices().find(c => c.ref === ref);
     return choice ? this.label(choice) : ref;
