@@ -41,9 +41,12 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
-import { isSessionFailure } from '../../data-access/load-failure';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import {
-  cloneErrorKey,
+  managementErrorKey,
+  type RoadmapManagementAction,
+} from '../../data-access/course-roadmaps/course-roadmaps-error-message';
+import {
   type ClonedRoadmap,
   type CourseRoadmap,
   isForSomeGroups,
@@ -70,7 +73,12 @@ const AUDIENCE_ALL = 'all';
 const AUDIENCE_GROUPS = 'groups';
 
 /** Backend errors about the chosen groups: shown at the groups field, not as a toast. */
-const GROUP_ERRORS = new Set(['roadmap.groups-required', 'roadmap.group-unknown']);
+const GROUP_ERRORS = new Set([
+  'roadmap.groups-required',
+  'roadmap.group-unknown',
+  'ROADMAP_GROUPS_REQUIRED',
+  'ROADMAP_GROUP_UNKNOWN',
+]);
 
 /**
  * Roadmaps of a course for the teacher (`teacher/course/:id/roadmaps`, HU-57, T-57.3): allow
@@ -111,6 +119,7 @@ export class CourseRoadmapsPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(CourseRoadmapsService);
   private readonly toast = inject(ToastService);
+  private readonly logger = inject(LoggerService);
   private readonly i18n = inject(I18nPort);
   private readonly courses = inject(CoursesService);
   private readonly cohortGroups = inject(CohortGroupsService);
@@ -203,6 +212,19 @@ export class CourseRoadmapsPageComponent {
   readonly editGroupsError = signal('');
 
   readonly archiveOpen = signal(false);
+  readonly archiveError = signal('');
+  /** Reconcile a failed write before another attempt; never retry an absent or primary row. */
+  readonly canArchive = computed(() => {
+    const selected = this.archiving();
+    const current = this.roadmaps().find(row => row.roadmapId === selected?.roadmapId);
+    return (
+      !this.saving() &&
+      !this.readOnly() &&
+      this.list.status() === 'resolved' &&
+      !!current &&
+      !current.isPrimary
+    );
+  });
   readonly archiving = signal<CourseRoadmap | null>(null);
 
   readonly cloneOpen = signal(false);
@@ -283,7 +305,7 @@ export class CourseRoadmapsPageComponent {
       error: (error: unknown) => {
         this.saving.set(false);
         this.allowMultiple.set(!allowed);
-        this.fail(error);
+        this.fail(error, 'settings');
       },
     });
   }
@@ -323,7 +345,7 @@ export class CourseRoadmapsPageComponent {
       },
       error: (error: unknown) => {
         this.saving.set(false);
-        this.fail(error, this.createError, () => this.focusField(this.createInput()));
+        this.fail(error, 'create', this.createError, () => this.focusField(this.createInput()));
       },
     });
   }
@@ -414,7 +436,7 @@ export class CourseRoadmapsPageComponent {
       this.list.reload();
       return;
     }
-    this.fail(error, this.editError);
+    this.fail(error, 'update', this.editError);
   }
 
   // ── Primary ────────────────────────────────────────────────────────────────
@@ -432,7 +454,7 @@ export class CourseRoadmapsPageComponent {
       },
       error: (error: unknown) => {
         this.saving.set(false);
-        this.fail(error);
+        this.fail(error, 'primary');
       },
     });
   }
@@ -441,17 +463,20 @@ export class CourseRoadmapsPageComponent {
 
   askArchive(roadmap: CourseRoadmap): void {
     if (this.saving() || this.readOnly() || roadmap.isPrimary) return;
+    this.archiveError.set('');
     this.archiving.set(roadmap);
     this.archiveOpen.set(true);
   }
 
   cancelArchive(): void {
+    if (this.saving()) return;
     this.archiveOpen.set(false);
   }
 
   confirmArchive(): void {
     const roadmap = this.archiving();
-    if (this.saving() || !roadmap) return;
+    if (!this.canArchive() || !roadmap) return;
+    this.archiveError.set('');
     this.saving.set(true);
     this.service.archive(roadmap.roadmapId).subscribe({
       next: () => {
@@ -463,8 +488,9 @@ export class CourseRoadmapsPageComponent {
       },
       error: (error: unknown) => {
         this.saving.set(false);
-        this.archiveOpen.set(false);
-        this.fail(error);
+        this.archiveError.set(this.failureMessage(error, 'archive'));
+        // The response may have been lost after a successful write. Read before retrying.
+        this.list.reload();
       },
     });
   }
@@ -491,6 +517,7 @@ export class CourseRoadmapsPageComponent {
 
   /** Courses of the teacher that are not archived (an archived course cannot receive a copy). */
   loadCloneCourses(): void {
+    this.cloneSessionFailed.set(false);
     this.cloneCoursesState.set('loading');
     this.courses.getMyCohorts().subscribe({
       next: cohorts => {
@@ -502,7 +529,8 @@ export class CourseRoadmapsPageComponent {
         this.cloneCoursesState.set('ready');
       },
       error: (error: unknown) => {
-        this.cloneSessionFailed.set(isSessionFailure(error));
+        const failure = this.diagnose(error, 'courses');
+        this.cloneSessionFailed.set(failure.status === 401 || failure.status === 403);
         this.cloneCoursesState.set('error');
       },
     });
@@ -543,7 +571,7 @@ export class CourseRoadmapsPageComponent {
   /** A name error shows at the name field; any other one inside the dialog, so it keeps its place. */
   private failClone(error: unknown): void {
     const code = error instanceof RoadmapApiError ? error.code : 'unknown';
-    const message = this.i18n.t(cloneErrorKey(code));
+    const message = this.failureMessage(error, 'clone');
     if (isNameError(code)) {
       this.cloneNameError.set(message);
       return;
@@ -566,11 +594,16 @@ export class CourseRoadmapsPageComponent {
    * Explains a failed change. A name error shows at the field; anything else is a toast. The list
    * is read again, since the failure can mean it changed meanwhile (another tab, a race).
    */
-  private fail(error: unknown, field?: WritableSignal<string>, refocus?: () => void): void {
+  private fail(
+    error: unknown,
+    action: RoadmapManagementAction,
+    field?: WritableSignal<string>,
+    refocus?: () => void,
+  ): void {
     const code = error instanceof RoadmapApiError ? error.code : 'unknown';
-    const message = this.i18n.t(roadmapErrorKey(code));
-    if (code === 'course.archived') this.archivedByBackend.set(true);
-    if (code === 'roadmap.multiple-not-allowed') this.settings.reload();
+    const message = this.failureMessage(error, action);
+    if (code === 'roadmap.multiple-not-allowed' || code === 'ROADMAP_MULTIPLE_NOT_ALLOWED')
+      this.settings.reload();
     if (field && isNameError(code)) {
       field.set(message);
       refocus?.();
@@ -578,6 +611,36 @@ export class CourseRoadmapsPageComponent {
     }
     this.toast.error(message);
     this.list.reload();
+  }
+
+  /** Retains only correlation metadata, never server text, payloads or form values. */
+  private diagnose(error: unknown, action: RoadmapManagementAction): RoadmapApiError {
+    const failure = error instanceof RoadmapApiError ? error : toRoadmapApiError(action, error);
+    this.logger.error('Course roadmap operation failed', {
+      operation: action,
+      status: failure.status,
+      code: failure.code,
+      traceId: failure.traceId,
+    });
+    return failure;
+  }
+
+  private failureMessage(error: unknown, action: RoadmapManagementAction): string {
+    const failure = this.diagnose(error, action);
+    if (
+      action !== 'clone' &&
+      (failure.code === 'course.archived' || failure.code === 'ROADMAP_COURSE_ARCHIVED')
+    ) {
+      this.archivedByBackend.set(true);
+    }
+    const key = managementErrorKey(failure.code, failure.status, action === 'clone');
+    const reason = this.i18n.t(key);
+    const sharedCloneError = action === 'clone' && key === 'courseRoadmaps.errors.conflict';
+    if (!key.startsWith('courseRoadmaps.recovery.') && !sharedCloneError) return reason;
+    return this.i18n.t('courseRoadmaps.recovery.context', {
+      action: this.i18n.t('courseRoadmaps.recovery.actions.' + action),
+      reason,
+    });
   }
 
   private focusField(host: ElementRef<HTMLElement> | undefined): void {

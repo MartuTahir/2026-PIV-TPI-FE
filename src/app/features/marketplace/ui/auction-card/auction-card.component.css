@@ -53,6 +53,11 @@ generic-card {
   min-width: 0;
 }
 
+/* The lot object keeps its size next to a long name instead of being squeezed. */
+.lot generic-item-icon {
+  flex: none;
+}
+
 .lot-text {
   display: grid;
   gap: var(--space-1);

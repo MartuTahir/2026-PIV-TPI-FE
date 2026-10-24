@@ -20,10 +20,24 @@ describe('ToastService', () => {
 
   beforeEach(() => {
     mockUiToasts = signal<GenericToastData[]>([]);
+    let nextId = 1;
     uiToastSpy = {
-      show: vi.fn().mockReturnValue('toast-1'),
-      dismiss: vi.fn(),
-      clear: vi.fn(),
+      // Mirrors the kit: the toast stays visible until it is dismissed or cleared.
+      show: vi.fn((message: string, options?: { tone?: GenericToastData['tone'] }) => {
+        const id = `toast-${nextId++}`;
+        mockUiToasts.update(list => [
+          ...list,
+          {
+            id,
+            message,
+            tone: options?.tone ?? 'neutral',
+            duration: 4000,
+          },
+        ]);
+        return id;
+      }),
+      dismiss: vi.fn((id: string) => mockUiToasts.update(list => list.filter(t => t.id !== id))),
+      clear: vi.fn(() => mockUiToasts.set([])),
       toasts: mockUiToasts,
     };
 
@@ -134,5 +148,32 @@ describe('ToastService', () => {
       },
     ]);
     expect(service.toasts()).toEqual(mockUiToasts());
+  });
+
+  it('shows the same message once while it is on screen (K-04)', () => {
+    const first = service.success('Orden guardado');
+    const second = service.success('Orden guardado');
+
+    expect(second).toBe(first);
+    expect(uiToastSpy.show).toHaveBeenCalledTimes(1);
+    expect(service.toasts().map(toast => toast.message)).toEqual(['Orden guardado']);
+  });
+
+  it('keeps at most two toasts, dropping the oldest (K-04)', () => {
+    service.info('Primero');
+    service.info('Segundo');
+    service.info('Tercero');
+
+    expect(uiToastSpy.dismiss).toHaveBeenCalledWith('toast-1');
+    expect(service.toasts().map(toast => toast.message)).toEqual(['Segundo', 'Tercero']);
+  });
+
+  it('shows the message again after it was dismissed', () => {
+    const first = service.success('Orden guardado');
+    service.dismiss(first);
+    const second = service.success('Orden guardado');
+
+    expect(second).not.toBe(first);
+    expect(service.toasts()).toHaveLength(1);
   });
 });

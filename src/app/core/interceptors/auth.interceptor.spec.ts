@@ -8,7 +8,7 @@ import { AuthService } from '../auth/auth.service';
 import { provideFakeI18n } from '../i18n/i18n-testing';
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
-import { ApiError, ERROR_MESSAGES } from '../models/problem-details.model';
+import { ApiError, ERROR_MESSAGES, GENERIC_ERROR_MESSAGE } from '../models/problem-details.model';
 import { I18nPort } from '../i18n/i18n.port';
 import en from '../../../assets/i18n/en.json';
 import es from '../../../assets/i18n/es.json';
@@ -487,7 +487,7 @@ describe('authInterceptor', () => {
       expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/change-password');
     });
 
-    it('shows the backend detail in a toast for a code it has no text for while no dictionary is loaded', () => {
+    it('never toasts the backend detail of a code it has no text for while no dictionary is loaded', () => {
       const error = flushError(
         '/api/orders',
         {
@@ -500,7 +500,7 @@ describe('authInterceptor', () => {
         409,
       );
 
-      expect(toastSpy.error).toHaveBeenCalledWith('La oferta no tiene stock disponible.');
+      expect(toastSpy.error).toHaveBeenCalledWith(GENERIC_ERROR_MESSAGE);
       expect((error as ApiError).code).toBe('MARKET_OFFER_OUT_OF_STOCK');
       expect((error as ApiError).slug).toBeNull();
     });

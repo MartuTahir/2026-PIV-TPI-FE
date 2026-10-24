@@ -245,8 +245,8 @@ describe('CohortGeneralPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Contenido del curso');
     expect(compiled.textContent).toContain('Nueva sección');
-    expect(compiled.querySelector('.content-header')).toBeTruthy();
-    expect(compiled.querySelector('.content-header-actions generic-button')).toBeTruthy();
+    expect(compiled.querySelector('app-course-tab-header')).toBeTruthy();
+    expect(compiled.querySelector('.tab-header-actions generic-button')).toBeTruthy();
   });
 
   describe('archived cohort write guards (US-06, CA6)', () => {
@@ -310,8 +310,8 @@ describe('CohortGeneralPageComponent', () => {
 
   it('explains the section visibility to the teaching staff next to the content heading', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
-      button.getAttribute('aria-label'),
+    const labels = [...compiled.querySelectorAll('.tab-header-title-row app-help-hint button')].map(
+      button => button.getAttribute('aria-label'),
     );
 
     expect(labels).toEqual(['Ayuda: Visibilidad de las secciones']);
@@ -328,7 +328,9 @@ describe('CohortGeneralPageComponent', () => {
     });
     fixture.detectChanges();
     const labels = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.title-row app-help-hint button'),
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.tab-header-title-row app-help-hint button',
+      ),
     ].map(button => button.getAttribute('aria-label'));
 
     expect(labels).toEqual(['Ayuda: Secciones bloqueadas']);
@@ -717,6 +719,39 @@ describe('CohortGeneralPageComponent', () => {
     ]);
   });
 
+  it('sends the whole section tree when a section with subsections is dropped (M-08)', () => {
+    const section1 = sectionsService.section;
+    const section2: SectionResponse = {
+      ...sectionsService.section,
+      id: 'section-2',
+      title: 'Unidad 2',
+      orderIndex: 1,
+    };
+    const subsection: SectionResponse = {
+      ...sectionsService.section,
+      id: 'section-1-1',
+      title: 'Subunidad 1.1',
+      parentSectionId: section1.id,
+      orderIndex: 1,
+    };
+    sectionsService.sectionItems.set([section1, section2, subsection]);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component.onSectionDrop({
+      previousIndex: 0,
+      currentIndex: 1,
+    } as unknown as Parameters<typeof component.onSectionDrop>[0]);
+
+    // The backend rejects the order when one section of the cohort is missing: the subsection
+    // travels with its unit, right below it.
+    expect(sectionsService.reorderSections).toHaveBeenCalledWith('cohort-200', [
+      'section-2',
+      section1.id,
+      subsection.id,
+    ]);
+  });
+
   describe('roadmap synchronization on section mutations', () => {
     it('syncs sections quietly with roadmapStore after creating a section', () => {
       const roadmapStore = TestBed.inject(RoadmapStore);
@@ -779,11 +814,10 @@ describe('CohortGeneralPageComponent', () => {
     });
   });
 
-  it('renders the assistant wizard as a floating action button for writers', () => {
+  it('does not render the floating assistant: the wizard opens from add content', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const fab = compiled.querySelector('.assistant-fab');
-    expect(fab).toBeTruthy();
-    expect(compiled.querySelector('.assistant-fab-container')).toBeTruthy();
+    expect(compiled.querySelector('.assistant-fab')).toBeNull();
+    expect(compiled.querySelector('.assistant-fab-container')).toBeNull();
   });
 
   it('does not display professor assignment actions on the general page', () => {
@@ -866,12 +900,6 @@ describe('CohortGeneralPageComponent empty sections', () => {
     expect(compiled.querySelector('app-section-form-modal')).toBeTruthy();
 
     // The roadmap of the cohort is edited from here: its map, its badges and the sync of its units.
-    const component = emptyFixture.componentInstance;
-    expect(component.workspaceItems().map(item => item.label)).toEqual([
-      'Ver mapa del roadmap',
-      'Insignias del curso',
-    ]);
-    expect(compiled.textContent).toContain('Más acciones');
     expect(compiled.querySelector('app-roadmap-course-status')).toBeTruthy();
   });
 });

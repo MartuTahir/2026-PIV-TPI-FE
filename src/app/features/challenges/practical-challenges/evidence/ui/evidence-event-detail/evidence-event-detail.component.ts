@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import {
   GenericButton,
   GenericCallout,
+  GenericChat,
   GenericCodeBlock,
   GenericDataList,
   GenericEmptyState,
@@ -134,6 +135,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericChat,
     GenericCodeBlock,
     GenericDataList,
     GenericEmptyState,
@@ -168,6 +170,8 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
       }
       @if (!contextual()) {
         <p>{{ eventSummary() }}</p>
+      } @else {
+        <p class="detail__explanation">{{ eventHelp() }}</p>
       }
       @switch (state()) {
         @case ('loading') {
@@ -314,7 +318,11 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
               }
               @case ('ai-request') {
                 @if (d.message; as message) {
-                  <generic-code-block [code]="message" />
+                  <generic-chat
+                    [name]="'evidencePanel.detail.families.ai.tutorName' | t"
+                    [status]="'evidencePanel.detail.families.ai.question' | t"
+                    [messages]="[{ text: message, from: 'me' }]"
+                  />
                 }
                 <dl class="detail__fields">
                   @if (d.aiPolicy) {
@@ -327,7 +335,11 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
               }
               @case ('ai-response') {
                 @if (d.message; as message) {
-                  <generic-code-block [code]="message" />
+                  <generic-chat
+                    [name]="'evidencePanel.detail.families.ai.tutorName' | t"
+                    [status]="'evidencePanel.detail.families.ai.answer' | t"
+                    [messages]="[{ text: message, from: 'them' }]"
+                  />
                 }
                 <dl class="detail__fields">
                   @if (d.aiState) {
@@ -534,9 +546,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
         }
       }
 
-      @if (contextual()) {
-        <p class="detail__explanation">{{ eventHelp() }}</p>
-      } @else {
+      @if (!contextual()) {
         <app-evidence-event-help [type]="item().type" helpId="evidence-detail-help" />
       }
 
@@ -597,9 +607,19 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     .detail--drawer .detail__field dd.detail__literal {
       font-family: var(--font-mono);
     }
+    /* What the record is, read before its content: the mock's context note. */
     .detail__explanation {
+      max-width: 65ch;
       margin: 0;
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-control);
+      background: var(--bg-surface-alt);
       color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+      line-height: 1.6;
+    }
+    .detail--drawer {
+      gap: var(--space-4);
     }
     .detail__heading {
       display: flex;

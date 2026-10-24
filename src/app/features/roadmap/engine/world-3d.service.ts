@@ -80,9 +80,12 @@ import {
   UNLOCK_PULSE_SECONDS,
   UNLOCK_TRAVEL_SECONDS,
   advanceUnlockRing,
+  createSelectionRing,
   createUnlockRing,
+  disposeSelectionRing,
   disposeUnlockRing,
   projectToCanvas,
+  type SelectionRing,
   type UnlockRing,
 } from './unlock-ring';
 
@@ -517,7 +520,6 @@ const EMBER_HEIGHT = 12;
 /** Cherry-blossom petals drifting around the Japan plum trees. */
 const PETAL_COUNT = 320;
 const PETAL_HEIGHT = 6;
-/** Puffs drawn over each blocked node: dense over a tower, lighter over a chest. */
 const FOG_PUFFS_DENSE = 8;
 const FOG_PUFFS_LIGHT = 3;
 /** Hard cap of fog sprites alive at once (a world with every node still blocked). */
@@ -581,6 +583,10 @@ export class World3dService {
   private castleXZ = { x: 0, z: 0 };
   private groups = new Map<string, THREE.Object3D[]>();
   private fogWall: THREE.Sprite[] = [];
+  private readonly attachmentFogBounds = new Map<
+    string,
+    { x: number; z: number; height: number; radius: number }
+  >();
   private floaters: { s: THREE.Sprite; y: number; p: number }[] = [];
   private spinners: THREE.Object3D[] = [];
   // Challenge icon above each tower (HU-43, T-43.4): real 3D geometry (buildIconObject), not a
@@ -723,6 +729,10 @@ export class World3dService {
 
   private layout: WorldLayout | null = null;
   private callbacks: WorldCallbacks | null = null;
+
+  /** Node the student picked: its blue ring stays on the ground while it is the selection. */
+  private selectedNodeId: string | null = null;
+  private selectionRing: SelectionRing | null = null;
 
   // Track last dispatched proximity states to avoid redundant NgZone.run invocations
   private lastNearAttachmentId: string | null = null;
@@ -2207,6 +2217,7 @@ export class World3dService {
     initialTheme: EnvironmentTheme = 'tabletop',
   ): Promise<void> {
     this.layout = layout;
+    this.attachmentFogBounds.clear();
     this.callbacks = callbacks;
     this.isDestroyed = false;
     this.resetJapanState();
@@ -2573,6 +2584,7 @@ export class World3dService {
         prop.position.x += px;
         prop.position.z += pz;
         prop.rotation.y = x.rotY;
+        this.recordAttachmentFogBounds(x.attachmentId, prop);
         shadowed(prop);
         this.scene.add(prop);
         this.groupAdd(x.moduleId, prop);
@@ -2584,6 +2596,7 @@ export class World3dService {
       g.rotation.y = x.rotY;
       this.fitCyber(g, x.model);
       this.fitCemetery(g, x.model);
+      this.recordAttachmentFogBounds(x.attachmentId, g);
       shadowed(g);
       this.scene.add(g);
       g.traverse(o => {
@@ -2795,6 +2808,8 @@ export class World3dService {
     }
     this.charController.char?.position.set(sx0, 0, sz0);
     this.initGuideIndicator();
+    // The selection survives a rebuild: its blue ring is drawn again on the new layout.
+    this.refreshSelectionRing();
     // Eyes for first person: 90% of the character's normalized height.
     if (this.camController) this.camController.eyeHeight = this.sx * 0.5625 * 0.9;
 
@@ -2993,6 +3008,30 @@ export class World3dService {
     this.walkTo(spot.x, spot.z);
     if (spot.npcModuleId) this.highlightNpc(spot.npcModuleId);
     return 'walking';
+  }
+
+  /**
+   * Blue ring on the node the student picked in the unit list: it stays on the ground while that
+   * node is the selection, unlike the green ring, which only pulses once when something unlocks.
+   * Null clears it. A node with no place in this world simply has none.
+   */
+  setSelectedNode(nodeId: string | null): void {
+    this.selectedNodeId = nodeId;
+    this.refreshSelectionRing();
+  }
+
+  /** Draws the selection ring of the current selection, if any, on top of the current layout. */
+  private refreshSelectionRing(): void {
+    if (this.selectionRing) {
+      disposeSelectionRing(this.selectionRing);
+      this.selectionRing = null;
+    }
+    const nodeId = this.selectedNodeId;
+    if (!nodeId || !this.scene) return;
+    const point = this.nodeRingPoint(nodeId);
+    if (!point) return;
+    this.selectionRing = createSelectionRing(point, UNLOCK_NODE_RING_RADIUS);
+    this.scene.add(this.selectionRing.mesh);
   }
 
   /**
@@ -3588,27 +3627,30 @@ export class World3dService {
   }
 
   /**
-   * Draws the fog over each blocked node: dense over a tower whose prerequisites are still pending,
-   * lighter over the chests that travel with it. A chest with its own rule is evaluated by its own
-   * node id (`fogNodeOf`), so its fog follows the node it waits for, not its tower.
+   * Draws the grey fog over each blocked challenge and content attachment, following each node's
+   * own prerequisite rule so an attachment can clear independently. A content attachment centers
+   * its fog on the rendered model and reaches its roof; the archipelago shares the puff recipe.
    */
   private layoutFog(): void {
     if (!this.layout || !this.callbacks) return;
     const anchors = fogAnchorsOf(this.layout, id => this.callbacks!.isOpenNode(id));
     // One puff per anchor, placed by the recipe the archipelago shares (fog-spots.fogPuffsOf).
     const clouds = anchors.flatMap(anchor => {
-      const [x, z] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
+      const [anchorX, anchorZ] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
+      const bounds = anchor.dense ? undefined : this.attachmentFogBounds.get(anchor.placementId);
+      const spread = anchor.dense ? 1.5 : Math.max(0.7, bounds?.radius ?? 0);
+      const roof = bounds?.height ?? 0;
       return fogPuffsOf({
-        x,
-        z,
+        x: bounds?.x ?? anchorX,
+        z: bounds?.z ?? anchorZ,
         dense: anchor.dense,
         count: anchor.dense ? FOG_PUFFS_DENSE : FOG_PUFFS_LIGHT,
         seed: anchor.q + anchor.r,
         phaseSeed: anchor.q,
-        spread: anchor.dense ? 1.5 : 0.7,
+        spread,
         baseY: anchor.dense ? 0.75 : 0.45,
-        heightStep: anchor.dense ? 0.35 : 0.25,
-        scale: anchor.dense ? 2.3 : 1.3,
+        heightStep: anchor.dense ? 0.35 : Math.max(0.25, Math.min(1.6, (roof - 0.45) / 2)),
+        scale: anchor.dense ? 2.3 : Math.max(1.3, spread * 1.4),
         scaleStep: anchor.dense ? 0.3 : 0.2,
       });
     });
@@ -3628,6 +3670,18 @@ export class World3dService {
       sprite.material.opacity = cloud.opacity;
       sprite.position.set(cloud.bx, cloud.by, cloud.bz);
       sprite.visible = true;
+    });
+  }
+
+  /** Centers a content node's fog on its rendered model and reaches its roof. */
+  private recordAttachmentFogBounds(nodeId: string, model: THREE.Object3D): void {
+    const box = new THREE.Box3().setFromObject(model);
+    if (box.isEmpty()) return;
+    this.attachmentFogBounds.set(nodeId, {
+      x: (box.min.x + box.max.x) / 2,
+      z: (box.min.z + box.max.z) / 2,
+      height: box.max.y - box.min.y,
+      radius: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.6,
     });
   }
 
@@ -6143,6 +6197,7 @@ export class World3dService {
 
     // The ring is released with the rest of the scene; its callbacks never run after a teardown.
     this.unlockCelebration = null;
+    this.selectionRing = null;
 
     this.charController?.dispose();
     this.charController = null;
@@ -6283,6 +6338,7 @@ export class World3dService {
     this.floaters = [];
     this.iconFloaters = [];
     this.fogWall = [];
+    this.attachmentFogBounds.clear();
     this.groups.clear();
     this.colliders = [];
     this.walk.clear();

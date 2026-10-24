@@ -356,9 +356,11 @@ describe('unitNodeEntriesOf (HU-14)', () => {
       expect(entry.title).toBeUndefined();
     });
 
-    it('stays as before when the backend sends no missing part or the node has no rule', () => {
+    it('keeps each available part when the backend omits the other one', () => {
       expect('missing' in unitNodeEntriesOf(withRule, locked({}), [])[2]).toBe(false);
       expect('rule' in unitNodeEntriesOf(section, locked({ missing }), [])[2]).toBe(false);
+      expect(unitNodeEntriesOf(section, locked({ missing }), [])[2].missing).toEqual(missing);
+      expect(unitNodeEntriesOf(withRule, locked({}), [])[2].rule).toEqual(rule);
     });
 
     it('does not bring them to a node that is not locked', () => {

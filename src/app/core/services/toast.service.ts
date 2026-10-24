@@ -14,9 +14,19 @@ const KIND_TO_TONE: Record<ToastKind, GenericToastTone> = {
 };
 
 /**
+ * Toasts shown at once (K-04). A run of clicks never covers the screen: the oldest message
+ * goes away to make room for the new one.
+ */
+const MAX_VISIBLE_TOASTS = 2;
+
+/**
  * Centralized application toast service.
- * Delegates directly to the institutional UI Kit `ToastService` (@2026-p4-fe/ui)
+ * Delegates to the institutional UI Kit `ToastService` (@2026-p4-fe/ui)
  * while preserving the application-level API (kind, title, detail).
+ *
+ * It also keeps one click from turning into a wall of toasts: a message that is already on
+ * screen is not shown again (its id comes back), and at most {@link MAX_VISIBLE_TOASTS}
+ * messages stay visible.
  */
 @Injectable({ providedIn: 'root' })
 export class ToastService {
@@ -33,10 +43,21 @@ export class ToastService {
         ? `${normalizedTitle}: ${normalizedDetail}`
         : normalizedDetail
       : normalizedTitle || this.i18n.t('errors.unexpected');
-    return this.uiToast.show(message, {
-      tone: KIND_TO_TONE[kind],
-      duration: timeoutMs,
-    });
+    const tone = KIND_TO_TONE[kind];
+
+    // The same message still visible: one click, one toast, however many paths announce it.
+    const duplicate = this.uiToast
+      .toasts()
+      .find(toast => toast.message === message && toast.tone === tone);
+    if (duplicate) return duplicate.id;
+
+    const visible = this.uiToast.toasts();
+    const overflow = visible.length - MAX_VISIBLE_TOASTS + 1;
+    if (overflow > 0) {
+      for (const stale of visible.slice(0, overflow)) this.uiToast.dismiss(stale.id);
+    }
+
+    return this.uiToast.show(message, { tone, duration: timeoutMs });
   }
 
   info(title: string, detail?: string): string {

@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
@@ -13,7 +14,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
-import { marketHeaderDataDouble } from '../../data-access/market-header-data.testing';
+import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { CatalogManagePageComponent } from './catalog-manage-page.component';
 
 const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
@@ -54,7 +55,6 @@ describe('CatalogManagePageComponent', () => {
           readOnly: readOnlyProfessor,
           resolved: contextResolved,
         }),
-        marketHeaderDataDouble(),
       ],
     }).compileComponents();
 
@@ -98,28 +98,32 @@ describe('CatalogManagePageComponent', () => {
     );
   }
 
-  /** Visible labels of the radio filter group named `legend`. */
-  function radioLabels(legend: string): string[] {
-    const group = Array.from(element().querySelectorAll('generic-radio-group')).find(
-      candidate => candidate.querySelector('legend')?.textContent?.trim() === legend,
-    );
-    return Array.from(group?.querySelectorAll('label.tpi-radio') ?? []).map(label =>
-      textOf(label as HTMLElement).trim(),
+  /** The chips of the filter named `label`; the filters popover is opened to reach them. */
+  function filterChips(label: string): HTMLButtonElement[] {
+    const frame = fixture.debugElement.query(By.directive(ManageMarketFrameComponent));
+    (frame.componentInstance as ManageMarketFrameComponent).filtersOpen.set(true);
+    fixture.detectChanges();
+    const group = Array.from(
+      document.body.querySelectorAll<HTMLElement>('.filters-panel [role="group"]'),
+    ).find(candidate => candidate.getAttribute('aria-label') === label);
+    if (!group) throw new Error(`No ${label} filter`);
+    return Array.from(group.querySelectorAll<HTMLButtonElement>('button'));
+  }
+
+  /** Visible chip labels of the filter named `label`. */
+  function filterLabels(label: string): string[] {
+    return filterChips(label).map(
+      chip => chip.textContent?.replace(/[ \t\r\n]+/g, ' ').trim() ?? '',
     );
   }
 
-  /** Checks the radio option whose label starts with `label` in the group `legend`. */
-  function pickRadio(legend: string, label: string): void {
-    const group = Array.from(element().querySelectorAll('generic-radio-group')).find(
-      candidate => candidate.querySelector('legend')?.textContent?.trim() === legend,
+  /** Presses the chip whose label starts with `option` in the filter named `label`. */
+  function pickFilter(label: string, option: string): void {
+    const chip = filterChips(label).find(candidate =>
+      candidate.textContent?.trim().startsWith(option),
     );
-    const option = Array.from(group?.querySelectorAll('label.tpi-radio') ?? []).find(candidate =>
-      candidate.textContent?.trim().startsWith(label),
-    );
-    const input = option?.querySelector<HTMLInputElement>('input');
-    if (!input) throw new Error(`No ${label} option in ${legend}`);
-    input.checked = true;
-    input.dispatchEvent(new Event('change'));
+    if (!chip) throw new Error(`No ${option} option in ${label}`);
+    chip.click();
     fixture.detectChanges();
   }
 
@@ -275,7 +279,7 @@ describe('CatalogManagePageComponent', () => {
     it('lists one type filter per item type, each with its offer count', async () => {
       await renderOffers();
 
-      expect(radioLabels('Tipo')).toEqual([
+      expect(filterLabels('Tipo')).toEqual([
         'Todo (3)',
         'Escudos (1)',
         'XP (1)',
@@ -284,11 +288,11 @@ describe('CatalogManagePageComponent', () => {
       ]);
     });
 
-    it('filters by type from the side filters', async () => {
+    it('filters by type from the filters popover', async () => {
       await renderOffers();
       const page = fixture.componentInstance;
 
-      pickRadio('Tipo', 'Escudos');
+      pickFilter('Tipo', 'Escudos');
 
       expect(page.selectedCategory()).toBe('SHIELD');
       expect(offerCards().length).toBe(1);
@@ -297,7 +301,7 @@ describe('CatalogManagePageComponent', () => {
 
     it('counts the status filters within the chosen type, expired offers included', async () => {
       await renderOffers();
-      expect(radioLabels('Estado')).toEqual([
+      expect(filterLabels('Estado')).toEqual([
         'Todas (3)',
         'Activas (1)',
         'Pausadas (1)',
@@ -306,7 +310,7 @@ describe('CatalogManagePageComponent', () => {
 
       fixture.componentInstance.selectedCategory.set('LIFE');
       fixture.detectChanges();
-      expect(radioLabels('Estado')).toEqual([
+      expect(filterLabels('Estado')).toEqual([
         'Todas (1)',
         'Activas (0)',
         'Pausadas (1)',
@@ -317,16 +321,37 @@ describe('CatalogManagePageComponent', () => {
     it('filters by status, treating an expired offer as expired and not active', async () => {
       await renderOffers();
 
-      pickRadio('Estado', 'Vencidas');
+      pickFilter('Estado', 'Vencidas');
       expect(offerCards().length).toBe(1);
       expect(offerCards()[0].textContent).toContain('Potenciador de temporada');
 
-      pickRadio('Estado', 'Activas');
+      pickFilter('Estado', 'Activas');
       expect(offerCards().length).toBe(1);
       expect(offerCards()[0].textContent).toContain('Escudo Arcano');
 
-      pickRadio('Estado', 'Pausadas');
+      pickFilter('Estado', 'Pausadas');
       expect(offerCards()[0].textContent).toContain('Vida extra');
+    });
+
+    it('counts the filters of the popover on its button, not the search, and clears only them', async () => {
+      await renderOffers();
+      const page = fixture.componentInstance;
+      const badge = (): string | undefined =>
+        element().querySelector('.filters-trigger generic-badge')?.textContent?.trim();
+
+      page.searchQuery.set('algo');
+      fixture.detectChanges();
+      expect(badge()).toBeUndefined();
+
+      pickFilter('Tipo', 'Escudos');
+      expect(badge()).toBe('1');
+      pickFilter('Estado', 'Activas');
+      expect(badge()).toBe('2');
+
+      page.clearPanelFilters();
+      fixture.detectChanges();
+      expect(badge()).toBeUndefined();
+      expect(page.searchQuery()).toBe('algo');
     });
 
     it('searches name, description and effect, ignoring case and outer spaces', async () => {

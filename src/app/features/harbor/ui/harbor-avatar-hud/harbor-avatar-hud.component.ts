@@ -270,7 +270,7 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
           size="sm"
           [ariaLabel]="'courses.harbor.hud.readyAria' | t"
           [attr.title]="'courses.harbor.hud.readyAria' | t"
-          (click)="closed.emit()"
+          (click)="ready.emit()"
         >
           <span aria-hidden="true">✓</span>
           <span>{{ 'courses.harbor.hud.ready' | t }}</span>
@@ -446,6 +446,7 @@ export class HarborAvatarHudComponent {
   readonly config = input.required<AvatarModularConfig>();
 
   readonly configChange = output<AvatarModularConfig>();
+  readonly ready = output<void>();
   readonly closed = output<void>();
   readonly categoryFocus = output<HudCategory>();
 
