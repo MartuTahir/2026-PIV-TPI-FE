@@ -481,6 +481,8 @@
       "not-found": "No encontramos lo que buscabas.",
       "bad-request": "No pudimos procesar la solicitud. Revisá los datos e intentá de nuevo."
     },
+    "navigationFailed": "No pudimos redirigirte a la página solicitada. Probá de nuevo.",
+    "teachingOptionsPartial": "No se pudieron cargar todas tus comisiones. Es posible que la lista esté incompleta.",
     "validation": {
       "retry": "Revisá los datos ingresados y volvé a intentar.",
       "byCode": {
@@ -583,7 +585,10 @@
       "next": "Página siguiente",
       "page": "Página"
     },
-    "unknownCourse": "Curso no disponible"
+    "unknownCourse": "Curso no disponible",
+    "authErrorTitle": "Sesión expirada o sin permisos",
+    "authErrorBody": "No tenés permisos para ver estos intentos o tu sesión ha caducado. Volvé a iniciar sesión.",
+    "relogin": "Iniciar sesión"
   },
   "practicalReview": {
     "tabs": {
@@ -932,7 +937,7 @@
           "conflictSave": "La entrega no está disponible para comentar.",
           "conflictPublish": "No hay comentarios para publicar.",
           "serviceDown": "El servicio de membresías no responde. Probá de nuevo en unos instantes.",
-          "failed": "No se pudo completar la acción. Probá de nuevo.",
+          "failed": "Ocurrió un problema al procesar la revisión. Probá de nuevo.",
           "regrade": {
             "conflict": "No se pudo re-corregir esta revisión. Revisá la entrega y sus sugerencias antes de intentar de nuevo.",
             "notFound": "La re-corrección no está disponible por ahora.",
@@ -2660,7 +2665,8 @@
       "unknown": "Estado no reconocido"
     },
     "viewDelivery": "Ver entrega",
-    "viewDeliveryFor": "Ver entrega de {{ label }}"
+    "viewDeliveryFor": "Ver entrega de {{ label }}",
+    "unknownTitle": "Desafío"
   },
   "challengeLibrary": {
     "title": "Biblioteca de desafíos",
@@ -9807,7 +9813,8 @@
       "errors": {
         "generic": "No se pudo completar. Probá de nuevo en un rato.",
         "forbidden": "Solo un administrador puede gestionar las plantillas.",
-        "nextConflict": "Solo una plantilla publicada puede sacar una nueva versión. Recargá la página."
+        "nextConflict": "Solo una plantilla publicada puede sacar una nueva versión. Recargá la página.",
+        "network": "No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo."
       },
       "editor": {
         "back": "Volver a las plantillas",
@@ -9852,7 +9859,9 @@
           "number": "Poné un número entero desde 0.",
           "window": "El período tiene que ser de al menos 1 minuto.",
           "reason": "El motivo tiene que tener entre {{ min }} y {{ max }} caracteres.",
-          "save": "No se pudieron guardar los límites. Probá de nuevo."
+          "save": "No se pudieron guardar los límites de calibración. Probá de nuevo en unos momentos.",
+          "validation": "No se pudieron guardar los límites. Verificá que los valores ingresados estén dentro de los rangos permitidos.",
+          "network": "No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo."
         },
         "howTo": "llm-service no deja leer los valores vigentes: cargá los cinco y reemplazan a los anteriores. Mientras no se guarden límites, no hay tope de skills y el contexto lo limita el modelo de IA.",
         "hints": {
@@ -14476,7 +14485,10 @@
           "payloadTooLarge": "La skill pasa los límites de calibración.",
           "forbidden": "No tenés permiso para calibrar este curso.",
           "rejected": "llm-service rechazó el pedido. Revisá lo elegido y probá de nuevo.",
-          "generic": "No se pudo completar. Probá de nuevo en un rato."
+          "generic": "No se pudo completar. Probá de nuevo en un rato.",
+          "network": "No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo.",
+          "serverError": "El servidor de calibración no pudo procesar la solicitud. Probá de nuevo en unos momentos.",
+          "notFound": "No se encontró el recurso solicitado. Recargá la página e intentá de nuevo."
         }
       },
       "goldenSetRuns": {
