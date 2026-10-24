@@ -11,6 +11,7 @@ import {
   CONTENT_LINK_FAILED,
   isEditableActivity,
   NewActivity,
+  NewSection,
   Roadmap,
   RuleGroup,
   Section,
@@ -450,12 +451,46 @@ describe('RoadmapStore', () => {
     });
   });
 
-  describe('unitOfCourseSection() (HU-36)', () => {
+  describe('unitOfCourseSection() (HU-36, HU-58)', () => {
     it('finds the unit named after a Courses section, ignoring case and spaces', () => {
       store.open(COURSE_SEED_ID);
       const unit = store.sections()[0];
 
       expect(store.unitOfCourseSection(`  ${unit.name.toUpperCase()} `)?.id).toBe(unit.id);
+    });
+
+    it('finds a nested zone by name, at any depth', async () => {
+      store.open(COURSE_SEED_ID);
+      const unit = store.sections()[0];
+      const zone = await firstValueFrom(
+        port.addSection(COURSE_SEED_ID, {
+          name: 'Zona anidada',
+          xpThreshold: 0,
+          parentSectionId: unit.id,
+        }),
+      );
+      store.open(COURSE_SEED_ID);
+
+      expect(zone.parentSectionId).toBe(unit.id);
+      expect(store.unitOfCourseSection('Zona anidada')?.id).toBe(zone.id);
+    });
+
+    it('prefers the Courses anchor over the name when the backend sends it', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const anchored: Roadmap = {
+        ...current,
+        sections: [
+          { ...current.sections[0], name: 'Otro nombre', courseSectionId: 'section-anchor' },
+        ],
+      };
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(of(anchored));
+      store.open(COURSE_SEED_ID);
+
+      expect(store.unitOfCourseSection('Nombre que ya no coincide', 'section-anchor')?.id).toBe(
+        anchored.sections[0].id,
+      );
     });
 
     it('guesses nothing when no unit or more than one shares the name', () => {
@@ -475,6 +510,56 @@ describe('RoadmapStore', () => {
 
       expect(store.unitOfCourseSection('Una sección que no existe')).toBeUndefined();
       expect(store.unitOfCourseSection(current.sections[0].name)).toBeUndefined();
+    });
+  });
+
+  describe('ensureZonePath() (HU-58)', () => {
+    it('creates each missing zone inside the previous one and hands over the last', () => {
+      store.open(COURSE_SEED_ID);
+      const unit = store.sections()[0];
+      const real = port.addSection.bind(port);
+      const bodies: NewSection[] = [];
+      vi.spyOn(port, 'addSection').mockImplementation((courseCohortId, dto, order) => {
+        bodies.push(dto);
+        return real(courseCohortId, dto, order);
+      });
+      const onOk = vi.fn();
+
+      store.ensureZonePath(unit.id, ['Nivel 2', 'Nivel 3'], onOk);
+
+      expect(bodies.map(body => body.name)).toEqual(['Nivel 2', 'Nivel 3']);
+      expect(bodies[0].parentSectionId).toBe(unit.id);
+      expect(bodies[1].parentSectionId).toBeDefined();
+      expect(bodies[1].parentSectionId).not.toBe(unit.id);
+      expect(onOk).toHaveBeenCalledOnce();
+      expect((onOk.mock.calls[0][0] as Section).name).toBe('Nivel 3');
+    });
+
+    it('reports the failure and creates nothing else when a zone is rejected', () => {
+      store.open(COURSE_SEED_ID);
+      const unit = store.sections()[0];
+      const add = vi
+        .spyOn(port, 'addSection')
+        .mockReturnValue(throwError(() => new Error('name taken')));
+      const onOk = vi.fn();
+      const onError = vi.fn();
+
+      store.ensureZonePath(unit.id, ['Nivel 2', 'Nivel 3'], onOk, onError);
+
+      expect(add).toHaveBeenCalledTimes(1);
+      expect(onOk).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledOnce();
+    });
+
+    it('does nothing without an open course or without names', () => {
+      const add = vi.spyOn(port, 'addSection');
+
+      store.ensureZonePath('unit-1', ['Zona']);
+      expect(add).not.toHaveBeenCalled();
+
+      store.open(COURSE_SEED_ID);
+      store.ensureZonePath(store.sections()[0].id, ['   ']);
+      expect(add).not.toHaveBeenCalled();
     });
   });
 

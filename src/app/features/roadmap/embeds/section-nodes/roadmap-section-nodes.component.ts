@@ -217,6 +217,15 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
 /** What the teacher leaves to make for a new reading: a file, or an HTML page. */
 export type ResourceTarget = 'file' | 'html';
 
+/**
+ * A Courses section above the one being rendered, root first. Used to pair a nested subsection
+ * with its roadmap zone, and to create the missing zones under the closest one that exists.
+ */
+export interface CourseSectionAncestor {
+  readonly courseSectionId: string;
+  readonly title: string;
+}
+
 @Component({
   selector: 'app-roadmap-section-nodes',
   standalone: true,
@@ -282,6 +291,12 @@ export class RoadmapSectionNodesComponent {
 
   /** Title of the Courses section: the roadmap unit is the one named after it. */
   readonly sectionTitle = input.required<string>();
+  /**
+   * Courses sections above this one, root first. A subsection has no unit of its own: the sync
+   * only mirrors root sections, so its challenge lives in a zone named after it, created under the
+   * closest ancestor that already is one when the teacher adds the first challenge.
+   */
+  readonly ancestors = input<readonly CourseSectionAncestor[]>([]);
   /** Files and links of the section: each one is a reading node of the unit. */
   readonly resources = input<readonly SectionResource[]>([]);
   /** A file was clicked: the page opens it through Courses. Carries the resource id. */
@@ -296,8 +311,10 @@ export class RoadmapSectionNodesComponent {
   /** The code of an HTML page of the section is edited in its own page: emits its content id. */
   readonly editHtmlPage = output<string>();
 
-  /** Roadmap unit of the section; undefined until the sync brings it, or if the name is ambiguous. */
-  readonly unit = computed(() => this.store.unitOfCourseSection(this.sectionTitle()));
+  /** Roadmap unit or zone of the section; undefined until it exists, or if the name is ambiguous. */
+  readonly unit = computed(() =>
+    this.store.unitOfCourseSection(this.sectionTitle(), this.courseSectionId()),
+  );
 
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
@@ -1119,13 +1136,15 @@ export class RoadmapSectionNodesComponent {
     });
   }
 
-  /** A click is waiting for the Courses sync: further clicks are dropped instead of queued. */
+  /** A click is waiting for the unit: further clicks are dropped instead of queued. */
   private readonly ensuringUnit = signal(false);
 
   /**
-   * Runs `onReady` with the unit of the section. A section that is not a unit yet waits for the
-   * Courses sync to mirror it: units only come from Courses, never from here, so a subsection or a
-   * name shared by two units never gets a unit of its own. Still missing after the sync, an error.
+   * Runs `onReady` with the unit or zone of the section. A root section that is not a unit yet
+   * waits for the Courses sync to mirror it, since units only come from Courses. A subsection is
+   * never mirrored by that sync (HU-58): its challenge lives in a zone named after it, so the
+   * missing zones are created under the closest ancestor that already is one. Still missing
+   * afterwards, an error that says why.
    */
   private ensureUnit(onReady: (unit: Section) => void): void {
     const unit = this.unit();
@@ -1135,6 +1154,24 @@ export class RoadmapSectionNodesComponent {
     }
     if (this.ensuringUnit()) return;
     this.ensuringUnit.set(true);
+    const chain = this.ancestors();
+    const anchor = this.closestAncestorUnit(chain);
+    if (anchor) {
+      const missing = [
+        ...chain.slice(anchor.index + 1).map(ancestor => ancestor.title),
+        this.sectionTitle(),
+      ];
+      this.store.ensureZonePath(
+        anchor.unit.id,
+        missing,
+        created => {
+          this.ensuringUnit.set(false);
+          onReady(created);
+        },
+        () => this.ensuringUnit.set(false),
+      );
+      return;
+    }
     this.store.syncSections({ quiet: true });
     // The sync is one HTTP call: it always settles, so the flag is always released.
     toObservable(this.store.sectionSync, { injector: this.injector })
@@ -1152,6 +1189,18 @@ export class RoadmapSectionNodesComponent {
             sync.status === 'error' ? sync.message : this.i18n.t('roadmapNodes.unitMissing'),
           );
       });
+  }
+
+  /** Closest Courses ancestor that already has its roadmap unit or zone, with its position. */
+  private closestAncestorUnit(
+    chain: readonly CourseSectionAncestor[],
+  ): { unit: Section; index: number } | null {
+    for (let index = chain.length - 1; index >= 0; index--) {
+      const ancestor = chain[index];
+      const unit = this.store.unitOfCourseSection(ancestor.title, ancestor.courseSectionId);
+      if (unit) return { unit, index };
+    }
+    return null;
   }
 
   /**

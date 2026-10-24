@@ -1520,6 +1520,25 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(fixture.componentInstance.editing()).toBeNull();
   });
 
+  it('creates the zone of a nested subsection before opening its challenge dialog', () => {
+    const root = store().sections()[0];
+    const fixture = TestBed.createComponent(RoadmapSectionNodesComponent);
+    fixture.componentRef.setInput('sectionTitle', 'Subsección anidada');
+    fixture.componentRef.setInput('courseSectionId', 'sub-course-1');
+    fixture.componentRef.setInput('ancestors', [{ courseSectionId: root.id, title: root.name }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.addChallenge();
+
+    const zone = store().unitOfCourseSection('Subsección anidada', 'sub-course-1');
+    expect(zone?.parentSectionId).toBe(root.id);
+    expect(fixture.componentInstance.editing()).toMatchObject({
+      isNew: true,
+      sectionId: zone?.id,
+      heading: 'roadmapNodes.newChallengeHeading',
+    });
+  });
+
   /** Saves the draft the challenge dialog leaves before going to the authoring form. */
   function saveChallengeDraft(section: Section): void {
     TestBed.inject(NodeDraftStorage).save({

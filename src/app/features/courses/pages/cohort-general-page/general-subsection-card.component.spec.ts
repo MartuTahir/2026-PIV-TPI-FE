@@ -118,10 +118,44 @@ describe('GeneralSubsectionCardComponent', () => {
     ]);
   });
 
-  it('offers no challenge entry while no roadmap unit carries the subsection name', () => {
-    expect(fixture.componentInstance.contentActionItems(true, false).map(item => item.id)).toEqual([
-      'add-resource',
-      'add-subsection',
+  it('offers the challenge entry at every nested level', () => {
+    for (const depth of [2, 3, 4, 5]) {
+      fixture.componentRef.setInput('depth', depth);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.contentActionItems(false).map(item => item.id)).toEqual([
+        'add-resource',
+        'add-challenge',
+      ]);
+    }
+  });
+
+  it('keeps the Add content menu of a deep subsection with no roadmap zone yet', () => {
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.componentRef.setInput('depth', 5);
+    fixture.detectChanges();
+
+    const actions = host().querySelector('.subsection-actions generic-dropdown');
+
+    expect(actions).not.toBeNull();
+  });
+
+  it('passes itself down as an ancestor of its child subsections', () => {
+    fixture.componentRef.setInput('ancestors', [
+      { courseSectionId: 'root-1', title: 'Sección raíz' },
+    ]);
+    fixture.componentRef.setInput('subsectionsByParent', (parentId: string) =>
+      parentId === 'sub-2' ? [SUBSECTION_L3] : [],
+    );
+    fixture.detectChanges();
+
+    const child = fixture.debugElement.query(By.css('app-general-subsection-card'));
+
+    expect(
+      (child.componentInstance as unknown as GeneralSubsectionCardComponent).ancestors(),
+    ).toEqual([
+      { courseSectionId: 'root-1', title: 'Sección raíz' },
+      { courseSectionId: 'sub-2', title: 'Subsección Nivel 2' },
     ]);
   });
 
