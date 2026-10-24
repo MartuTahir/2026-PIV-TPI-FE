@@ -56,6 +56,7 @@
         @for (round of [formRound()]; track round) {
           <app-theory-item-form
             [columns]="true"
+            [pinnedLead]="true"
             [type]="selectedType()"
             [item]="activeItem() ?? sourceItem()"
             [fieldErrors]="fieldErrors()"

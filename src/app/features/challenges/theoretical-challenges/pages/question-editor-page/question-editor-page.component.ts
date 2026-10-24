@@ -214,8 +214,11 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     () => THEORY_TYPE_HELP_TOPICS[this.selectedType() as TypeWithHelp] ?? null,
   );
 
-  /** The editor takes what the window leaves below the course header: the page never scrolls. */
-  readonly frameHeight = windowFitHeight();
+  /**
+   * The editor takes the window below the course tabs: the window scrolls the course header away
+   * and the question then fills the screen, with its actions always in sight.
+   */
+  readonly frameHeight = windowFitHeight({ belowSticky: true });
 
   ngOnInit(): void {
     const id = this.itemId();

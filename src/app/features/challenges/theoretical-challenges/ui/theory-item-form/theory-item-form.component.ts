@@ -679,7 +679,7 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
   templateUrl: './theory-item-form.component.html',
   styleUrl: './theory-item-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.columns]': 'columns()' },
+  host: { '[class.columns]': 'columns()', '[class.pinned-lead]': 'columns() && pinnedLead()' },
 })
 export class TheoryItemFormComponent {
   private readonly i18n = inject(I18nPort);
@@ -701,6 +701,12 @@ export class TheoryItemFormComponent {
    * editor without scrolling. Content marked `formLead` goes above the statement.
    */
   readonly columns = input(false);
+
+  /**
+   * In two columns, the statement keeps the same height on every screen and its column stays in
+   * sight while a long answer scrolls beside it, inside the one scroller that holds the form.
+   */
+  readonly pinnedLead = input(false);
 
   private readonly seed = computed(() => seedFrom(this.item()));
 
@@ -766,8 +772,16 @@ export class TheoryItemFormComponent {
   /** Lines of statement that fit the free height of its column, once measured. */
   readonly statementFit = signal(0);
 
-  /** Rows of the statement: three, or as many as fit when the form is in two columns. */
-  readonly statementRows = computed(() => (this.columns() ? Math.max(3, this.statementFit()) : 3));
+  /** Rows of a pinned statement: the same on every screen, so it never looks oversized. */
+  protected readonly pinnedStatementRows = 8;
+
+  /** Rows of the statement: three, a fixed amount when pinned, or as many as fit in two columns. */
+  readonly statementRows = computed(() => {
+    if (!this.columns()) {
+      return 3;
+    }
+    return this.pinnedLead() ? this.pinnedStatementRows : Math.max(3, this.statementFit());
+  });
 
   /** Title of the formula section: with distractors or with tolerance, by type. */
   readonly formulaTitle = computed(() => {
