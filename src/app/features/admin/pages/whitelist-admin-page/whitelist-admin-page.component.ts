@@ -308,7 +308,12 @@ export class WhitelistAdminPageComponent {
     this.poolRequest = this.adminService
       .listWhitelist(0, SEARCH_POOL_SIZE)
       .pipe(
-        catchError(() => of(null)),
+        catchError(() => {
+          this.toast.error(
+            'No se pudo realizar la búsqueda en la lista de solicitudes. Reintentá en unos instantes.',
+          );
+          return of(null);
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(response => {

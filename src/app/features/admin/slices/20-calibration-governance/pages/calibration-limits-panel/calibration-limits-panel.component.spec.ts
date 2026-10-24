@@ -106,4 +106,26 @@ describe('CalibrationLimitsPanelComponent', () => {
     expect(panel.error()).toBe('admin.calibrationGovernance.limits.errors.save');
     expect(panel.busy()).toBe(false);
   });
+
+  it('says to check entered values when validation fails (422)', () => {
+    render();
+    service.updateLimits.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 422 })));
+    fill({});
+
+    submit();
+
+    expect(panel.error()).toBe('admin.calibrationGovernance.limits.errors.validation');
+    expect(panel.busy()).toBe(false);
+  });
+
+  it('reports network failure when status is 0', () => {
+    render();
+    service.updateLimits.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    fill({});
+
+    submit();
+
+    expect(panel.error()).toBe('admin.calibrationGovernance.limits.errors.network');
+    expect(panel.busy()).toBe(false);
+  });
 });

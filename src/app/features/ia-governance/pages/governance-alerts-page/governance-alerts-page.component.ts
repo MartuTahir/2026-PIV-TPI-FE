@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 
 import {
@@ -99,7 +100,7 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
       } @else if (alertsResource.error()) {
         <div class="state-container" role="alert" aria-live="assertive">
           <generic-callout tone="danger" [live]="false" title="Error al cargar las alertas">
-            <p>No fue posible obtener las alertas de gobernanza desde el servidor.</p>
+            <p>{{ loadErrorMessage() }}</p>
             <div class="callout-actions">
               <generic-button
                 variant="ghost"
@@ -386,6 +387,29 @@ export class GovernanceAlertsPageComponent {
 
   /** Whether another page follows the current one. */
   readonly hasNext = computed(() => this.alertsResource.value()?.hasNext ?? false);
+
+  private readonly errorStatus = computed(() => {
+    const error = this.alertsResource.error();
+    return error instanceof HttpErrorResponse
+      ? error.status
+      : typeof (error as { status?: unknown })?.status === 'number'
+        ? (error as { status: number }).status
+        : null;
+  });
+
+  readonly loadErrorMessage = computed(() => {
+    const status = this.errorStatus();
+    if (status === 403) {
+      return 'No tenés permisos para consultar las alertas de gobernanza de la plataforma.';
+    }
+    if (status === 0) {
+      return 'No pudimos conectar con el servidor. Comprobá tu conexión a internet e intentá de nuevo.';
+    }
+    if (status !== null && status >= 500) {
+      return 'El servidor no pudo procesar la solicitud de alertas. Por favor, reintentá en unos momentos.';
+    }
+    return 'No fue posible obtener las alertas de gobernanza desde el servidor. Reintentá en unos instantes.';
+  });
 
   /** Whether the console loaded successfully and has nothing to show. */
   readonly isEmpty = computed(
