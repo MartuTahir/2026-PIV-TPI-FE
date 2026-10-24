@@ -71,6 +71,13 @@ describe('CommunityFeedComponent', () => {
         provideRouter([]),
         provideFakeI18n({
           'community.feed.summary': '{{ from }}–{{ to }} of {{ total }}',
+          'community.feed.chips.forum': 'Foro: {{ forum }}',
+          'community.feed.chips.search': 'Búsqueda: {{ query }}',
+          'community.feed.chips.tag': 'Etiqueta: {{ tag }}',
+          'community.feed.chips.clearForum': 'Buscar en todos los foros',
+          'community.feed.chips.clearSearch': 'Quitar búsqueda',
+          'community.feed.chips.clearTag': 'Quitar etiqueta {{ tag }}',
+          'community.feed.chips.clearAll': 'Limpiar todos los filtros',
         }),
       ],
     });
@@ -171,7 +178,7 @@ describe('CommunityFeedComponent', () => {
 
       // Clear all button
       const clearAllBtn = host.querySelector<HTMLButtonElement>('.active-filters > button');
-      expect(clearAllBtn?.textContent).toContain('community.feed.chips.clearAll');
+      expect(clearAllBtn?.textContent).toContain('Limpiar todos los filtros');
       clearAllBtn?.click();
       expect(allFilters).toHaveLength(1);
     });
