@@ -2,6 +2,13 @@
   <generic-page-loading [loading]="profile() === undefined" [title]="'profile.loading' | t" />
 
   @if (profile(); as p) {
+    @if (partial()) {
+      <generic-callout tone="warning" [title]="'profile.error.partialTitle' | t">
+        <generic-button variant="secondary" size="sm" (click)="retry()">
+          {{ 'profile.error.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
     <div class="profile-layout">
       <generic-card padding="none">
         <div
@@ -90,6 +97,9 @@
       @if (!p.email) {
         <p class="hint">{{ 'profile.publicProfile.hint' | t }}</p>
       } @else {
+        @if (adminDataFailed()) {
+          <p class="hint" role="status">{{ 'profile.publicProfile.adminDataFailed' | t }}</p>
+        }
         <div class="admin-fields">
           <generic-card padding="md" class="profile-card">
             <header class="card-header">
@@ -127,7 +137,16 @@
         </div>
       }
     </div>
-  } @else if (profile() === null) {
+  } @else if (state()?.status === 'unavailable') {
+    <generic-empty-state
+      [title]="'profile.error.unavailableTitle' | t"
+      [description]="'profile.error.unavailableDescription' | t"
+    >
+      <generic-button action variant="secondary" size="sm" (click)="retry()">
+        {{ 'profile.error.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else if (state()?.status === 'missing') {
     <generic-empty-state
       [title]="'profile.error.notFoundTitle' | t"
       [description]="'profile.error.notFoundDescription' | t"

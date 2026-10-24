@@ -183,7 +183,7 @@ export interface Activity {
   availableFrom?: string;
   availableUntil?: string;
   // Time limit of the node's challenge in minutes (backend `time_limit_minutes`); absent means none.
-  timeLimitMinutes?: number;
+  timeLimitMinutes?: number | null;
   // Whether the node uses the platform AI (backend `uses_ai`). Absent means false: a node does not
   // use the AI until the teacher turns it on, and the course can forbid it.
   usesAi?: boolean;
@@ -276,8 +276,13 @@ export function sortOrderOf(node: Pick<Activity, 'sortOrder'>, index: number): n
 }
 
 /** A node a rule requires: a leaf of the rule tree (HU-59). */
+/** A node or a unit required by a rule; the wire carries it in `element_type`. */
+export type RuleElementType = 'NODE' | 'SECTION';
+
 export interface RuleLeaf {
   elementId: string;
+  /** What the id points to; absent means the owner's type (legacy rules). */
+  elementType?: RuleElementType;
 }
 
 /** Operands combined with AND (all of them) or OR (any one); operands may be groups. */
@@ -323,6 +328,8 @@ export interface CourseOverview extends CourseSummary {
   nodes: number;
   /** Biome of the first section, for the course cover; absent when it has no sections. */
   firstBiome?: Biome;
+  /** The roadmap could not be read (not a 404): `sections` and `nodes` are unknown, not zero. */
+  loadFailed?: boolean;
 }
 
 /** Creation/edition of an activity from the teacher's editor (Phase 2). */
@@ -334,7 +341,7 @@ export interface NewActivity {
   isMandatory: boolean;
   // Attempts the challenge allows (backend `allowed_retries`). Absent sends no override, so the
   // Motor keeps deciding (P-23); it is not the same as zero attempts.
-  allowedRetries?: number;
+  allowedRetries?: number | null;
   description?: string;
   difficulty?: Difficulty;
   resourceUrl?: string;
@@ -357,7 +364,7 @@ export interface NewActivity {
   availableFrom?: string;
   availableUntil?: string;
   // Time limit of the node's challenge in minutes (backend `time_limit_minutes`). Absent means none.
-  timeLimitMinutes?: number;
+  timeLimitMinutes?: number | null;
   // Whether the node uses the platform AI (backend `uses_ai`). Absent keeps it off.
   usesAi?: boolean;
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
@@ -367,6 +374,12 @@ export interface NewActivity {
 export interface Section {
   id: string;
   name: string;
+  /**
+   * Courses section this unit or zone mirrors, when the backend reports the anchor
+   * (`course_section_id`). Optional: the roadmap response does not send it yet, so the
+   * pairing falls back to the name, which the Courses sync keeps in place.
+   */
+  courseSectionId?: string;
   xpThreshold: number;
   order: number;
   activities: Activity[];

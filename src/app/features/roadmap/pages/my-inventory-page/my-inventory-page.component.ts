@@ -21,8 +21,9 @@ import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.comp
  *
  * The course travels in the `?course=` query param (same convention as the
  * accounting inventory page); the route itself carries no course segment.
- * Without it, or outside a student session, the page shows the generic error
- * instead of calling the port.
+ * Without it, or outside a student session, the page does not call the port: it explains
+ * what is missing (a course to choose, a student account) instead of a load error that a
+ * retry could never fix.
  *
  * Read-only: Roadmap never equips or unequips, so the screen only calls
  * {@link InventoryDataPort.getInventory} and exposes a manual refresh.
@@ -55,8 +56,14 @@ export class MyInventoryPageComponent {
 
   private readonly _view = signal<InventoryView | undefined>(undefined);
   private readonly _errorKind = signal<InventoryErrorKind | undefined>(undefined);
+  private readonly _blocked = signal<'no-course' | 'not-student' | undefined>(undefined);
 
-  protected readonly loading = computed(() => this._view() === undefined && !this._errorKind());
+  /** Why the inventory cannot be requested at all (not a failure: nothing was asked). */
+  protected readonly blocked = this._blocked.asReadonly();
+
+  protected readonly loading = computed(
+    () => this._view() === undefined && !this._errorKind() && !this._blocked(),
+  );
   protected readonly view = computed(() => this._view());
   protected readonly errorCopy = computed(() => {
     const kind = this._errorKind();
@@ -69,10 +76,11 @@ export class MyInventoryPageComponent {
 
   protected load(): void {
     this._errorKind.set(undefined);
+    this._blocked.set(undefined);
     const courseId = this.route.snapshot.queryParamMap.get('course');
     if (!this.isStudentSession() || !courseId) {
       this._view.set(undefined);
-      this._errorKind.set('unknown');
+      this._blocked.set(this.isStudentSession() ? 'no-course' : 'not-student');
       return;
     }
     this.data.getInventory(courseId).subscribe({

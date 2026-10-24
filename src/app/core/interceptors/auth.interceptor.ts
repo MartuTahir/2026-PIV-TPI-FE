@@ -4,14 +4,17 @@ import {
   HttpEvent,
   HttpInterceptorFn,
   HttpRequest,
+  HttpResponse,
 } from '@angular/common/http';
-import { inject } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { DestroyRef, inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, catchError, switchMap, throwError, timer } from 'rxjs';
+import { Observable, catchError, switchMap, tap, throwError, timer } from 'rxjs';
 import { I18nPort } from '../i18n';
 import {
   ApiError,
   ErrorTypeSlug,
+  errorStatusMessageKey,
   problemSlug,
   toProblemDetails,
   resolveErrorMessage,
@@ -19,6 +22,7 @@ import {
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { AuthService } from '../auth/auth.service';
+import { announceGate } from '../guards/gates.guard';
 
 /** Types the component itself is expected to show inline (form errors, countdowns). */
 const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
@@ -84,6 +88,73 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
 
 const RETRIED_503 = new HttpContextToken<boolean>(() => false);
 
+/** Used when the dictionary is not loaded yet; mirrors `errors.connection` of `es.json`. */
+const CONNECTION_MESSAGE =
+  'No pudimos comunicarnos con el servidor. Revisá tu conexión a internet y volvé a intentar en unos segundos.';
+
+/** Least time between two connection toasts, so a flapping connection does not repeat it. */
+export const CONNECTION_NOTICE_WINDOW_MS = 10_000;
+
+/**
+ * Decides when the connection toast is shown: once per outage, not once per failed request. A
+ * dropped connection fails every request (and every poll keeps failing), so after the toast the
+ * next one waits until the server answers again and the window has passed. While the page is
+ * being left (reload, closing the tab) the requests the browser cuts are not an outage.
+ * One per app, reset with the root injector.
+ */
+@Injectable({ providedIn: 'root' })
+class ConnectionNoticeThrottle {
+  private lastShownAt = Number.NEGATIVE_INFINITY;
+  /** The outage was already told and no request has been answered since. */
+  private told = false;
+  private leaving = false;
+
+  constructor() {
+    const view = inject(DOCUMENT).defaultView;
+    const onPageHide = (): void => {
+      this.leaving = true;
+    };
+    // Back from the back/forward cache: the same page is in use again.
+    const onPageShow = (): void => {
+      this.leaving = false;
+    };
+    view?.addEventListener('pagehide', onPageHide);
+    view?.addEventListener('pageshow', onPageShow);
+    inject(DestroyRef).onDestroy(() => {
+      view?.removeEventListener('pagehide', onPageHide);
+      view?.removeEventListener('pageshow', onPageShow);
+    });
+  }
+
+  /** True, and marks the outage as told, when the toast should be shown now. */
+  take(): boolean {
+    const now = Date.now();
+    if (this.leaving || this.told || now - this.lastShownAt < CONNECTION_NOTICE_WINDOW_MS) {
+      return false;
+    }
+    this.told = true;
+    this.lastShownAt = now;
+    return true;
+  }
+
+  /** The server answered (with data or with an error of its own): a later outage is a new one. */
+  answered(): void {
+    this.told = false;
+  }
+}
+
+/** What the gateway answers, with its own HTML page, when the service behind it is down. */
+const GATEWAY_FAILURES: ReadonlySet<number> = new Set([502, 503, 504]);
+
+/**
+ * A failure that brings no ProblemDetails and is not the user's doing: no response at all
+ * (offline, timeout, CORS: status 0) or an HTML error page of the gateway (502, 503, 504).
+ * Any other bare error is left to the screen, which already says what failed.
+ */
+function isUnreachable(error: HttpErrorResponse): boolean {
+  return error.status === 0 || GATEWAY_FAILURES.has(error.status);
+}
+
 /**
  * For the session check on app boot (AuthService.restoreSession): an
  * anonymous visitor on a public page (login, activation via link) also fires
@@ -101,12 +172,8 @@ export const SILENT_AUTH_CHECK = new HttpContextToken<boolean>(() => false);
  */
 export const BOOT_SESSION_CHECK = new HttpContextToken<boolean>(() => false);
 
-/** HTTP status behind a failed request, whether it is a raw response or the ApiError we throw. */
-export function httpStatusOf(error: unknown): number | null {
-  if (error instanceof ApiError) return error.problem.status;
-  if (error instanceof HttpErrorResponse) return error.status;
-  return null;
-}
+/** Kept here for the callers that already import it; new code imports it from the model. */
+export { httpStatusOf } from '../models/problem-details.model';
 
 /**
  * For optional lookups whose failure the screen already absorbs (for example, resolving
@@ -128,13 +195,34 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const toast = inject(ToastService);
   // Optional: without the i18n layer the agreed messages stay in Spanish.
   const i18n = inject(I18nPort, { optional: true });
+  const connectionNotice = inject(ConnectionNoticeThrottle);
+
+  /** The toast of a request that got no answer the app can read; the error still reaches the caller. */
+  const noticeUnreachable = (error: HttpErrorResponse, currentReq: HttpRequest<unknown>): void => {
+    if (
+      !isUnreachable(error) ||
+      currentReq.context.get(SKIP_ERROR_TOAST) ||
+      currentReq.context.get(SILENT_AUTH_CHECK) ||
+      !connectionNotice.take()
+    ) {
+      return;
+    }
+    // `errors.connection`, not `errors.byStatus.0`: some screens read a missing status as 0.
+    const key = error.status === 0 ? 'errors.connection' : errorStatusMessageKey(error.status);
+    toast.error(i18n?.has(key) ? i18n.t(key) : CONNECTION_MESSAGE);
+  };
 
   const handleHttpError = (
     error: unknown,
     currentReq: HttpRequest<unknown>,
   ): Observable<HttpEvent<unknown>> => {
-    const problem = error instanceof HttpErrorResponse ? toProblemDetails(error.error) : null;
-    if (!(error instanceof HttpErrorResponse) || !problem) {
+    if (!(error instanceof HttpErrorResponse)) {
+      return throwError(() => error);
+    }
+    if (!isUnreachable(error)) connectionNotice.answered();
+    const problem = toProblemDetails(error.error);
+    if (!problem) {
+      noticeUnreachable(error, currentReq);
       return throwError(() => error);
     }
     const slug = problemSlug(problem);
@@ -162,12 +250,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
       case 'pending-account':
         if (router.url !== '/account-pending') {
+          announceGate('/account-pending', toast, i18n);
           void router.navigateByUrl('/account-pending');
         }
         return throwError(() => apiError);
 
       case 'password-change-required':
         if (router.url !== '/change-password') {
+          announceGate('/change-password', toast, i18n);
           void router.navigateByUrl('/change-password');
         }
         return throwError(() => apiError);
@@ -178,6 +268,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           !router.url.startsWith('/onboarding') &&
           !router.url.startsWith('/vinculacion/callback')
         ) {
+          announceGate('/onboarding', toast, i18n);
           void router.navigateByUrl('/onboarding');
         }
         return throwError(() => apiError);
@@ -189,6 +280,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // link leave /accept-terms and the next request would bounce the user right back.
         tokenStore.patchClaims({ termsReacceptanceRequired: true });
         if (router.url !== '/accept-terms') {
+          announceGate('/accept-terms', toast, i18n);
           void router.navigateByUrl('/accept-terms');
         }
         return throwError(() => apiError);
@@ -221,5 +313,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     }
   };
 
-  return next(req).pipe(catchError((error: unknown) => handleHttpError(error, req)));
+  return next(req).pipe(
+    tap(event => {
+      if (event instanceof HttpResponse) connectionNotice.answered();
+    }),
+    catchError((error: unknown) => handleHttpError(error, req)),
+  );
 };

@@ -7,6 +7,7 @@ import {
   isEditableActivity,
   withSubsections,
 } from './roadmap.models';
+import { blocksOnlyTheAttempt } from '../../domain/unlock-rules';
 import type {
   NodeBlockReason,
   NodeDetail,
@@ -80,13 +81,21 @@ export function loadUnitContent(
 }
 
 /**
- * A unit is locked for the student when it has nodes and every one of them only reveals it exists:
- * no node to enter. It reads the merged entries, so it covers every node type — units without
- * content nodes included, which the old content-only check missed. The entry lock derived from the
- * unit's own rules lives in `sectionLockState`.
+ * A unit is locked for the student when it has nodes and none of them can be started: every one
+ * only reveals it exists. It reads the merged entries, so it covers every node type — units without
+ * content nodes included, which the old content-only check missed.
+ *
+ * A single startable node opens the whole unit: another node still locked by its own prerequisite
+ * is not a reason to keep the student out. A lock that only blocks the attempt — no lives, or the
+ * unit's mandatory reading still pending — is not a reason either, because the student can walk in
+ * and read or look around. The entry lock derived from the unit's own rules lives in
+ * `sectionLockState`.
  */
 export function isUnitLocked(entries: readonly UnitNodeEntry[]): boolean {
-  return entries.length > 0 && entries.every(entry => entry.status === 'locked');
+  return (
+    entries.length > 0 &&
+    !entries.some(entry => entry.status !== 'locked' || blocksOnlyTheAttempt(entry.blockReason))
+  );
 }
 
 /** Read vs visible content nodes, for the summary line above the list. */
@@ -115,10 +124,7 @@ export interface UnitNodeEntry {
   blockReason?: NodeBlockReason;
   /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
   availableAt?: string;
-  /**
-   * Present when locked by `prerequisite_pending`: the node's whole rule and what is left of it, so
-   * the list can say what to complete (T-59.3). Absent on an older backend: the generic reason stays.
-   */
+  /** The full rule, when supplied by the roadmap, and the missing requirements from progress. */
   rule?: RuleGroup;
   missing?: MissingRule;
 }
@@ -175,10 +181,14 @@ export function unitNodeEntriesOf(
       const nodeProgress = progressById.get(activity.id);
       const detail = detailById.get(activity.id);
       const base = { id: activity.id, type: activity.type, isMandatory: activity.isMandatory };
+      // What the student already completed is never locked again: the detail may still say so while
+      // it reloads, and one stale node must not hide a way into the unit.
+      const completed = nodeProgress?.status === 'completed';
       const locked =
-        activity.type === 'theory'
+        !completed &&
+        (activity.type === 'theory'
           ? detail?.status === 'locked' || nodeProgress?.status === 'locked'
-          : (nodeProgress?.status ?? 'locked') === 'locked' || detail?.status === 'locked';
+          : (nodeProgress?.status ?? 'locked') === 'locked' || detail?.status === 'locked');
       if (locked) {
         return {
           ...base,
@@ -186,9 +196,8 @@ export function unitNodeEntriesOf(
           blockReason:
             nodeProgress?.status === 'locked' ? (nodeProgress.blockReason ?? 'unknown') : 'unknown',
           availableAt: nodeProgress?.availableAt,
-          ...(activity.rule && nodeProgress?.missing
-            ? { rule: activity.rule, missing: nodeProgress.missing }
-            : {}),
+          ...(activity.rule ? { rule: activity.rule } : {}),
+          ...(nodeProgress?.missing ? { missing: nodeProgress.missing } : {}),
         };
       }
       return {

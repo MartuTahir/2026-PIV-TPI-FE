@@ -43,12 +43,14 @@ import {
   CourseParameterKey,
   isCourseParameterKey,
 } from '../../data-access/cohort-parameters.models';
+import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 
 /** Backoffice-like table and drawer editor for a cohort's effective parameters. */
 @Component({
   selector: 'app-cohort-parameters-editor',
   standalone: true,
   imports: [
+    CourseTabHeaderComponent,
     GenericButton,
     GenericBadge,
     GenericCallout,
@@ -64,17 +66,18 @@ import {
   ],
   template: `
     <section class="parameters" aria-labelledby="cohort-parameters-title">
-      <header class="section-header">
-        <div>
-          <h2 id="cohort-parameters-title">{{ 'courses.parameters.title' | t }}</h2>
-          <p>{{ 'courses.parameters.subtitle' | t }}</p>
-        </div>
+      <app-course-tab-header
+        headingId="cohort-parameters-title"
+        [heading]="'courses.parameters.title' | t"
+        [description]="'courses.parameters.subtitle' | t"
+      >
+        <!-- The revision is metadata, not an action: a quiet badge next to the title. -->
         @if (configuration(); as current) {
-          <span class="revision">
+          <generic-badge titleExtra tone="neutral" appearance="outline" size="sm">
             {{ 'courses.parameters.revision' | t: { revision: current.revision } }}
-          </span>
+          </generic-badge>
         }
-      </header>
+      </app-course-tab-header>
 
       @if (loading()) {
         <div class="loading" aria-live="polite">

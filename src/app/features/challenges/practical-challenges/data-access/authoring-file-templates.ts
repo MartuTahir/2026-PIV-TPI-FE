@@ -39,7 +39,7 @@ export function authoringTemplatePaths(
   return {
     java: language.mainSource,
     'public-test': `${language.publicTests}/${language.testFile}`,
-    'private-test': `${language.privateTests}/${language.testFile}`,
+    'private-test': `${language.privateTests}/${language.privateTestFile ?? language.testFile}`,
     readme: 'README.md',
   };
 }

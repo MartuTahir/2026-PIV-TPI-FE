@@ -1,4 +1,4 @@
-import { HttpParams, HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpParams, HttpResourceRef } from '@angular/common/http';
 import {
   Injectable,
   Signal,
@@ -49,10 +49,12 @@ export class ChallengesService {
   /** Creates a paginated httpResource that tracks the supplied filters. */
   getChallengesResource(
     filtersFn?: () => ChallengeQueryFilters | undefined,
+    context?: HttpContext,
   ): HttpResourceRef<ChallengeResponse | undefined> {
     return this.httpService.resource<ChallengeResponse>(() => ({
       url: this.endpoint,
       params: this.buildHttpParams(filtersFn?.()),
+      context,
     }));
   }
 
@@ -60,6 +62,7 @@ export class ChallengesService {
   getCatalogResource(
     filtersFn: () => ChallengeQueryFilters,
     loadAllFn: () => boolean,
+    context?: HttpContext,
   ): ChallengeCatalogResource {
     const loadAll = computed(loadAllFn);
     const query = computed(() => ({ filters: filtersFn(), loadAll: loadAll() }));
@@ -88,6 +91,7 @@ export class ChallengesService {
         return {
           url: this.endpoint,
           params: this.buildHttpParams({ ...filters, page }),
+          context,
         };
       },
       {
@@ -159,9 +163,12 @@ export class ChallengesService {
    *
    * @param filters Optional pagination and search filters (page, size, status, type, difficulty, includeArchived).
    */
-  getOwnChallenges(filters?: ChallengeQueryFilters): Observable<ChallengeResponse> {
+  getOwnChallenges(
+    filters?: ChallengeQueryFilters,
+    options?: RequestOptions,
+  ): Observable<ChallengeResponse> {
     const params = this.buildHttpParams(filters);
-    return this.httpService.get<ChallengeResponse>(this.endpoint, { params });
+    return this.httpService.get<ChallengeResponse>(this.endpoint, { ...options, params });
   }
 
   /**
@@ -211,13 +218,14 @@ export class ChallengesService {
    */
   getChallengeVersionsResource(
     idFn: () => string | undefined,
+    context?: HttpContext,
   ): HttpResourceRef<ChallengeVersion[] | undefined> {
     return this.httpService.resource<ChallengeVersion[]>(() => {
       const id = idFn();
       if (!id) {
         return undefined;
       }
-      return `${this.endpoint}/${id}/versiones`;
+      return { url: `${this.endpoint}/${id}/versiones`, context };
     });
   }
 
@@ -275,9 +283,14 @@ export class ChallengesService {
     id: string,
     status: ChallengeStatus,
     opening?: ChallengeOpeningMode,
+    options?: RequestOptions,
   ): Observable<Challenge> {
     const payload: UpdateChallengeStatusRequest = opening ? { status, opening } : { status };
-    return this.httpService.patch<Challenge>(`${this.endpoint}/${id}/estado`, payload);
+    // Archiving and publishing show their failure inline, so the global toast stays quiet.
+    return this.httpService.patch<Challenge>(`${this.endpoint}/${id}/estado`, payload, {
+      context: inlineErrors(),
+      ...options,
+    });
   }
 
   /**

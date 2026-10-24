@@ -435,7 +435,7 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.openSection()).toBeNull();
   });
 
-  it('renders the eight sections in order', () => {
+  it('renders the nine sections in order', () => {
     render();
     const sections = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('app-cohort-settings-section'),
@@ -446,6 +446,7 @@ describe('CohortSettingsFormComponent', () => {
       'appearance',
       'schedule',
       'enrollment',
+      'links',
       'integrations',
       'ai',
       'advanced',
@@ -455,6 +456,7 @@ describe('CohortSettingsFormComponent', () => {
 
   it('summarizes each section with the values typed in the form', () => {
     fixture.componentRef.setInput('connectedGroups', 1);
+    fixture.componentRef.setInput('gitConnected', true);
     render();
 
     expect(component.summaries().general).toBe(
@@ -465,6 +467,7 @@ describe('CohortSettingsFormComponent', () => {
       'Modalidad: Presencial · Fechas: 01/04/26–31/07/26 · Horario: 18:30–22:30',
     );
     expect(component.summaries().enrollment).toContain('Cupo: 40');
+    expect(component.summaries().links).toBe('Sin enlaces configurados');
     expect(component.summaries().integrations).toBe('2 servicios conectados');
     expect(component.summaries().ai).toBe('IA: habilitada');
 
@@ -566,33 +569,35 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.hasChanges()).toBe(false);
   });
 
-  it('disables turning AI on while it is blocked but still lets it be turned off', () => {
+  it('keeps the AI switch enabled in both directions: a missing calibration records a request', () => {
     const switchDisabled = (): boolean =>
       (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
         '[data-section="ai"] generic-switch input',
       )?.disabled ?? false;
-    fixture.componentRef.setInput('aiTurnOnBlocked', true);
     fixture.componentRef.setInput('aiEnabled', false);
     render();
-    expect(switchDisabled()).toBe(true);
+    expect(switchDisabled()).toBe(false);
 
     fixture.componentRef.setInput('aiEnabled', true);
     fixture.detectChanges();
     expect(switchDisabled()).toBe(false);
   });
 
-  it('edits and emits changes for gitOrganization', () => {
+  it('never sends the legacy Git organization when another setting changes', () => {
     render();
-    component.gitOrganization.set('utn-frc-piv-nuevo');
+    component.classroom.set('Aula 305');
     submit();
 
-    expect(emitted).toEqual([
-      {
-        organization: 'utn-frc-piv-nuevo',
-        gitOrganization: 'utn-frc-piv-nuevo',
-        settings: { gitOrganization: 'utn-frc-piv-nuevo' },
-      },
-    ]);
+    expect(emitted).toEqual([{ settings: { classroom: 'Aula 305' } }]);
+    expect(emitted[0].settings?.gitOrganization).toBeUndefined();
+    expect((emitted[0] as Record<string, unknown>)['organization']).toBeUndefined();
+  });
+
+  it('counts the Git integration from the canonical linked input', () => {
+    fixture.componentRef.setInput('gitConnected', true);
+    render();
+
+    expect(component.summaries().integrations).toBe('1 servicio conectado');
   });
 
   describe('change count', () => {
@@ -624,13 +629,6 @@ describe('CohortSettingsFormComponent', () => {
 
       expect(component.changeCount()).toBe(0);
       expect(component.hasChanges()).toBe(false);
-    });
-
-    it('counts the Git organization once although it is sent twice', () => {
-      render();
-      component.gitOrganization.set('utn-frc-piv-nuevo');
-
-      expect(component.changeCount()).toBe(1);
     });
 
     it('counts the short description once although its legacy copy is sent too', () => {

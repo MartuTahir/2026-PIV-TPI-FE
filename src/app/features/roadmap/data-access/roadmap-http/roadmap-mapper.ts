@@ -306,6 +306,7 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     biome: fromBackendBiome(section.biome),
     visible: section.visible ?? true,
     ...(section.parentSectionId ? { parentSectionId: section.parentSectionId } : {}),
+    ...(section.courseSectionId ? { courseSectionId: section.courseSectionId } : {}),
     ...(mode ? { prerequisiteMode: mode } : {}),
     ...(unitIds.length ? { prerequisiteSectionIds: [...unitIds] } : {}),
     ...(tree ? { rule: tree } : {}),
@@ -441,6 +442,7 @@ export function toBackendNodePatchBody(changes: {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
+  allowedRetries?: number | null;
 }): BackendNodePatch {
   const body: BackendNodePatch = {};
   if (changes.type !== undefined) body.type = frontNodeTypeToBackend(changes.type);
@@ -457,6 +459,7 @@ export function toBackendNodePatchBody(changes: {
   if (changes.positionX !== undefined) body.positionX = changes.positionX;
   if (changes.positionY !== undefined) body.positionY = changes.positionY;
   if (changes.biome !== undefined) body.biome = changes.biome;
+  if (changes.allowedRetries !== undefined) body.allowedRetries = changes.allowedRetries;
   return body;
 }
 
@@ -481,7 +484,10 @@ export function toBackendRule(rule: RuleNode): BackendRuleNode {
         operands: rule.operands.map(toBackendRule),
         ...(rule.minXp !== undefined ? { minXp: rule.minXp } : {}),
       }
-    : { elementId: rule.elementId };
+    : {
+        elementId: rule.elementId,
+        ...(rule.elementType !== undefined ? { elementType: rule.elementType } : {}),
+      };
 }
 
 /**
@@ -503,7 +509,10 @@ function readRule(dto: unknown): RuleNode | undefined {
     !('operands' in candidate) &&
     !('minXp' in candidate)
   ) {
-    return { elementId: candidate['elementId'] };
+    const elementType = candidate['elementType'];
+    return elementType === 'NODE' || elementType === 'SECTION'
+      ? { elementId: candidate['elementId'], elementType }
+      : { elementId: candidate['elementId'] };
   }
   const op = candidate['op'];
   const operands = candidate['operands'];
