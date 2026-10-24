@@ -19,7 +19,6 @@ import {
 import { LlmProvidersPanelComponent } from '../../../admin/slices/09-llm-providers/pages/llm-providers-panel/llm-providers-panel.component';
 import { LlmFunctionsPanelComponent } from '../../../admin/slices/10-llm-models/pages/llm-functions-panel/llm-functions-panel.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { CourseAgentPanelComponent } from '../course-agent-panel/course-agent-panel.component';
 import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.component';
 
 /** The two tabs of a teacher's course AI, in the order of the Backoffice (providers, then models). */
@@ -36,7 +35,6 @@ export type CourseAiTab = 'providers' | 'models';
 @Component({
   selector: 'app-cohort-ai-settings-page',
   imports: [
-    CourseAgentPanelComponent,
     CourseAiPanelComponent,
     GenericSkeleton,
     GenericTabs,

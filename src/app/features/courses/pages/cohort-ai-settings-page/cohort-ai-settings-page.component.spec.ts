@@ -86,7 +86,8 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(host.querySelector('app-llm-function-card')).not.toBeNull();
     expect(host.querySelector('app-llm-providers-panel')).not.toBeNull();
     expect(host.querySelector('a.keys-link')).toBeNull();
-    expect(host.querySelector('app-course-agent-panel')).not.toBeNull();
+    // The @agente mention switch is hidden from the teacher's page.
+    expect(host.querySelector('app-course-agent-panel')).toBeNull();
     // The functions are not editable by a teacher (decision of 2026-10-21).
     expect(host.querySelector('app-llm-functions-panel')).toBeNull();
     // Every key resource on the page is one of mine: a teacher never picks a course key here.
@@ -107,8 +108,6 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(fixture.componentInstance.activeTab()).toBe('models');
     expect(host.querySelector<HTMLElement>('#course-ai-panel-models')?.hidden).toBe(false);
     expect(host.querySelector<HTMLElement>('#course-ai-panel-providers')?.hidden).toBe(true);
-    // The agent switch belongs to the models tab.
-    expect(host.querySelector('#course-ai-panel-models app-course-agent-panel')).not.toBeNull();
   });
 
   it('choosingTheProvidersTabShowsItsPanel_andKeepsBothPanelsMounted', () => {
