@@ -16,8 +16,8 @@ import { catchError, filter, map, startWith, switchMap } from 'rxjs/operators';
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { HttpGenericService, errorStatus } from '../../../../core/http';
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HttpGenericService } from '../../../../core/http';
+import { TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
@@ -121,11 +121,11 @@ interface DeskCourse {
 
           @if (isProfessor() || isAdmin()) {
             <section class="rail__course">
-              <h3 class="rail__course-name">{{ 'chat.desk.administration' | t }}</h3>
-              @if (adminsFailed()) {
-                <generic-callout tone="danger" density="compact">
-                  <p>{{ 'chat.desk.adminsError' | t }}</p>
-                  <generic-button action variant="ghost" size="sm" type="button" (click)="reload()">
+              <h3 class="rail__course-name">Administración</h3>
+              @if (adminDirectoryFailed()) {
+                <generic-callout tone="danger" [title]="'chat.desk.adminsLoadErrorTitle' | t">
+                  <p>{{ 'chat.desk.adminsLoadErrorBody' | t }}</p>
+                  <generic-button variant="ghost" size="sm" type="button" (click)="reload()">
                     {{ 'common.actions.retry' | t }}
                   </generic-button>
                 </generic-callout>
@@ -300,7 +300,7 @@ export class ChatDeskComponent {
   readonly courses = signal<readonly DeskCourse[]>([]);
   readonly admins = signal<readonly CourseChatPerson[]>([]);
   /** The admin list failed, so an empty list must not read as "there are no admins". */
-  readonly adminsFailed = signal(false);
+  readonly adminDirectoryFailed = signal(false);
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   private readonly reloadNonce = signal(0);
@@ -332,7 +332,7 @@ export class ChatDeskComponent {
       }
       this.loading.set(true);
       this.loadError.set(null);
-      this.adminsFailed.set(false);
+      this.adminDirectoryFailed.set(false);
       const coursesSub = this.coursesApi
         .getMyCohorts('ACTIVE')
         .pipe(
@@ -357,30 +357,25 @@ export class ChatDeskComponent {
       const adminSub =
         this.isProfessor() || this.isAdmin()
           ? this.users
-              // Quiet: the admin section says it failed. GET /api/users is the ADMIN/GESTOR
-              // directory, so a professor is refused it by design (403): no admins, not a failure.
               .listUsers({ quiet: true })
-              .pipe(
-                catchError((error: unknown) => {
-                  this.adminsFailed.set(errorStatus(error) !== 403);
-                  return of([]);
-                }),
-                takeUntilDestroyed(this.destroyRef),
-              )
-              .subscribe(rows => {
-                const admins = rows
-                  .filter(user => user.role === 'ADMIN' && user.id !== actor.id)
-                  .map(user => ({
-                    userId: user.id,
-                    name: `${user.firstNames} ${user.lastNames}`.trim() || 'Administración',
-                    legajo: user.legajo ?? null,
-                    role: 'ADMIN' as const,
-                    kind: 'ADMIN_DIRECT' as const,
-                    access: 'OPEN' as const,
-                  }));
-                this.directory.remember(admins);
-                this.admins.set(admins);
-              })
+              .pipe(takeUntilDestroyed(this.destroyRef))
+              .subscribe({
+                next: rows => {
+                  const admins = rows
+                    .filter(user => user.role === 'ADMIN' && user.id !== actor.id)
+                    .map(user => ({
+                      userId: user.id,
+                      name: `${user.firstNames} ${user.lastNames}`.trim() || 'Administración',
+                      legajo: user.legajo ?? null,
+                      role: 'ADMIN' as const,
+                      kind: 'ADMIN_DIRECT' as const,
+                      access: 'OPEN' as const,
+                    }));
+                  this.directory.remember(admins);
+                  this.admins.set(admins);
+                },
+                error: () => this.adminDirectoryFailed.set(true),
+              })              })
           : null;
       onCleanup(() => {
         coursesSub.unsubscribe();

@@ -970,20 +970,26 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
       return of([]);
     };
 
-    const bases$ = this.service.getInstitutionByName(DEFAULT_INSTITUTION_NAME).pipe(
-      switchMap((institution: { id: string }) =>
-        this.service.getCourseBasesByInstitution(institution.id),
-      ),
-      catchError(failed),
-    );
-    const profs$ = this.service.getAssignableProfessors().pipe(catchError(failed));
+    const bases$ = this.service
+      .getInstitutionByName(DEFAULT_INSTITUTION_NAME)
+      .pipe(
+        switchMap((institution: { id: string }) =>
+          this.service.getCourseBasesByInstitution(institution.id),
+        ),
+      );
 
-    return forkJoin({ bases: bases$, profs: profs$ }).pipe(
-      map(({ bases, profs }) => {
+    const profs$ = this.service.getProfessors();
+
+    forkJoin({ bases: bases$, profs: profs$ }).subscribe({
+      next: ({ bases, profs }) => {
         this.availableCourseBases.set(bases);
         this.availableProfessors.set(profs);
-      }),
-    );
+        this.isCloneModalOpen.set(true);
+      },
+      error: (error: unknown) => {
+        this.cloneError.set(configurationErrorMessage(error, this.i18n));
+      },
+    });
   }
 
   closeCloneModal(): void {

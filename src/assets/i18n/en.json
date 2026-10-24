@@ -6660,6 +6660,10 @@
       "typing": "typing…",
       "seen": "seen"
     },
+    "desk": {
+      "adminsLoadErrorTitle": "We couldn't load Administration",
+      "adminsLoadErrorBody": "We couldn't read the directory. Try again to look for administrators."
+    },
     "notes": {
       "title": "Notes",
       "people": "People's notes",
