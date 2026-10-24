@@ -120,7 +120,7 @@ interface Disposable {
   dispose(): void;
 }
 
-/** A grey cloud of fog over a locked tower or chest. */
+/** A grey cloud of fog over a locked challenge or content attachment. */
 interface FogCloud {
   x: number;
   z: number;
@@ -520,9 +520,8 @@ const PETAL_HEIGHT = 6;
 /** Hard cap of fog sprites alive at once (a world with every node still blocked). */
 const FOG_POOL_MAX = 200;
 const FOG_TOWER_FLAKES = 40;
-const FOG_CHEST_FLAKES = 6;
-const FOG_TOWER_TINT = 0x59616b;
-const FOG_CHEST_TINT = 0x777f89;
+const FOG_ATTACHMENT_FLAKES = 40;
+const FOG_NODE_TINT = 0x59616b;
 
 export interface WorldCallbacks {
   onProgress: (pct: number) => void;
@@ -580,6 +579,10 @@ export class World3dService {
   private castleXZ = { x: 0, z: 0 };
   private groups = new Map<string, THREE.Object3D[]>();
   private fogWall: THREE.Sprite[] = [];
+  private readonly attachmentFogBounds = new Map<
+    string,
+    { x: number; z: number; height: number; radius: number }
+  >();
   private floaters: { s: THREE.Sprite; y: number; p: number }[] = [];
   private spinners: THREE.Object3D[] = [];
   // Challenge icon above each tower (HU-43, T-43.4): real 3D geometry (buildIconObject), not a
@@ -2188,6 +2191,7 @@ export class World3dService {
     initialTheme: EnvironmentTheme = 'tabletop',
   ): Promise<void> {
     this.layout = layout;
+    this.attachmentFogBounds.clear();
     this.callbacks = callbacks;
     this.isDestroyed = false;
     this.resetJapanState();
@@ -2554,6 +2558,7 @@ export class World3dService {
         prop.position.x += px;
         prop.position.z += pz;
         prop.rotation.y = x.rotY;
+        this.recordAttachmentFogBounds(x.attachmentId, prop);
         shadowed(prop);
         this.scene.add(prop);
         this.groupAdd(x.moduleId, prop);
@@ -2565,6 +2570,7 @@ export class World3dService {
       g.rotation.y = x.rotY;
       this.fitCyber(g, x.model);
       this.fitCemetery(g, x.model);
+      this.recordAttachmentFogBounds(x.attachmentId, g);
       shadowed(g);
       this.scene.add(g);
       g.traverse(o => {
@@ -3456,14 +3462,17 @@ export class World3dService {
   }
 
   /**
-   * Draws the grey fog over each blocked tower and chest, following each node's own prerequisite
-   * rule so a chest can clear independently when the teacher gave it a separate rule.
+   * Draws the grey fog over each blocked challenge and content attachment, following each node's
+   * own prerequisite rule so an attachment can clear independently.
    */
   private layoutFog(): void {
     if (!this.layout || !this.callbacks) return;
     const anchors = fogAnchorsOf(this.layout, nodeId => this.callbacks!.isOpenNode(nodeId));
     const clouds: FogCloud[] = anchors.map(anchor => {
-      const [x, z] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
+      const [anchorX, anchorZ] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
+      const bounds = this.attachmentFogBounds.get(anchor.placementId);
+      const x = bounds?.x ?? anchorX;
+      const z = bounds?.z ?? anchorZ;
       return anchor.dense
         ? {
             x,
@@ -3473,18 +3482,18 @@ export class World3dService {
             rise: 1.4,
             size: 1.2,
             opacity: 0.95,
-            tint: FOG_TOWER_TINT,
+            tint: FOG_NODE_TINT,
             squash: 0.75,
           }
         : {
             x,
             z,
-            flakes: FOG_CHEST_FLAKES,
-            radius: this.sx * 0.5,
-            rise: 1.4,
-            size: 0.7,
-            opacity: 0.62,
-            tint: FOG_CHEST_TINT,
+            flakes: FOG_ATTACHMENT_FLAKES,
+            radius: Math.max(this.sx * 0.35, Math.min(this.sx * 0.7, bounds?.radius ?? 0)),
+            rise: Math.max(1.4, Math.min(4.5, (bounds?.height ?? 2) - 0.2)),
+            size: 1.1,
+            opacity: 0.95,
+            tint: FOG_NODE_TINT,
             squash: 1,
           };
     });
@@ -3532,6 +3541,18 @@ export class World3dService {
       }
     });
     for (let i = next; i < this.fogWall.length; i++) this.fogWall[i].visible = false;
+  }
+
+  /** Centers a content node's fog on its rendered model and reaches its roof. */
+  private recordAttachmentFogBounds(nodeId: string, model: THREE.Object3D): void {
+    const box = new THREE.Box3().setFromObject(model);
+    if (box.isEmpty()) return;
+    this.attachmentFogBounds.set(nodeId, {
+      x: (box.min.x + box.max.x) / 2,
+      z: (box.min.z + box.max.z) / 2,
+      height: box.max.y - box.min.y,
+      radius: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.6,
+    });
   }
 
   /** Grows the reusable fog pool up to `size` sprites (all sharing one puff texture). */
@@ -6114,6 +6135,7 @@ export class World3dService {
     this.floaters = [];
     this.iconFloaters = [];
     this.fogWall = [];
+    this.attachmentFogBounds.clear();
     this.groups.clear();
     this.colliders = [];
     this.walk.clear();

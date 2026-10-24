@@ -20,23 +20,22 @@ export function fogNodeOf(attachment: FogNodeOwner, towerId: string): string {
 
 /** A node under the fog, where the engine draws its puffs. */
 export interface FogAnchor {
-  /** Node the fog follows (a tower id, or a chest id when the chest has its own rule). */
+  /** Node the fog follows (a challenge id, or an attachment id with its own rule). */
   readonly nodeId: string;
-  /** Tower or chest drawn at this spot (`moduleId` or `attachmentId`). */
+  /** Challenge or content attachment drawn at this spot (`moduleId` or `attachmentId`). */
   readonly placementId: string;
   readonly q: number;
   readonly r: number;
   readonly ox: number;
   readonly oz: number;
-  /** Dense over a blocked tower, lighter over the chests that travel with it. */
+  /** Larger over a blocked challenge, smaller over a content attachment. */
   readonly dense: boolean;
 }
 
 /**
  * Nodes the fog covers, without walling the road: every stretch stays visible and walkable, and the
- * fog only marks the towers whose prerequisites are still pending (dense) and the chests hidden
- * with them (lighter). A chest with its own rule is evaluated by its own node id, so it can be
- * revealed while its tower is not, or stay fogged after the tower opened.
+ * fog only marks blocked challenges and content attachments. An attachment with its own rule is
+ * evaluated by its own node id, so it can be revealed independently of its challenge.
  */
 export function fogAnchorsOf(
   layout: Pick<WorldLayout, 'modules' | 'attachments'>,
