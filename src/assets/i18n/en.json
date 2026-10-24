@@ -7662,6 +7662,14 @@
         "abstentions": {
           "label": "Abstentions",
           "hint": "Reported separately"
+        },
+        "nps": {
+          "label": "Net Promoter Score (NPS)",
+          "hint": "Scale from -100 to 100"
+        },
+        "participation": {
+          "label": "Participation",
+          "hint": "Submissions over eligible students"
         }
       },
       "card": {
