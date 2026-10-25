@@ -17,6 +17,9 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericCombobox,
+  GenericComboboxOption,
+  GenericDataList,
   GenericDrawer,
   GenericInput,
   GenericSelect,
@@ -40,6 +43,7 @@ import {
   type ParameterRejection,
   type ParameterValueType,
 } from '../../data-access/parameter-definition-creation.models';
+import { parseCatalogDefaultValue } from '../../data-access/catalog-default-value';
 import {
   isNonNegativeInteger,
   isValidRegex,
@@ -83,6 +87,8 @@ function stringifyDefaultValue(value: unknown): string {
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericCombobox,
+    GenericDataList,
     GenericDrawer,
     GenericInput,
     GenericSelect,
@@ -110,6 +116,7 @@ export class ParameterCreateDrawerComponent {
   readonly requestError = input<string | null>(null);
   readonly ownerMicroservice = model('T12_BACKOFFICE');
   readonly capabilities = input<readonly ParameterCapability[]>([]);
+  readonly catalogVersion = input<number | null>(null);
   readonly rejectedCapabilities = input<readonly ParameterRejection[]>([]);
   readonly capabilitiesLoading = input(false);
   readonly capabilitiesFailed = input(false);
@@ -125,44 +132,56 @@ export class ParameterCreateDrawerComponent {
     if (key === MANUAL_CAPABILITY) {
       return undefined;
     }
-    return this.capabilities().find(c => c.param_key === key);
+    return this.capabilities().find(c => c.param_key === key && c.status === 'OFFERED');
   });
 
+  readonly isManualMode = computed(() => this.selectedCapabilityKey() === MANUAL_CAPABILITY);
+  readonly isCatalogMode = computed(() => !this.isManualMode());
   readonly isCapabilityLocked = computed(() => this.selectedCapability() !== undefined);
 
-  readonly capabilityOptions = computed<GenericSelectOption[]>(() => {
+  readonly capabilityOptions = computed<GenericComboboxOption[]>(() => {
     this.i18n.lang();
     const caps = this.capabilities();
-    const options: GenericSelectOption[] = [
+    const options: GenericComboboxOption[] = [
       {
         value: MANUAL_CAPABILITY,
         label: this.i18n.t('admin.backoffice.parameters.create.freeEntryOption'),
       },
     ];
-    for (const cap of caps) {
-      const plannedSuffix =
-        cap.readiness === 'PLANNED'
-          ? ` (${this.i18n.t('admin.backoffice.parameters.create.plannedSuffix')})`
-          : '';
+    for (const cap of caps.filter(candidate => candidate.status === 'OFFERED')) {
       options.push({
         value: cap.param_key,
-        label: `${cap.name} (${cap.param_key})${plannedSuffix}`,
+        label: cap.name,
+        description: cap.description ? `${cap.param_key} · ${cap.description}` : cap.param_key,
+        badge:
+          cap.readiness === 'PLANNED'
+            ? this.i18n.t('admin.backoffice.parameters.create.plannedSuffix')
+            : undefined,
       });
     }
     return options;
   });
 
   onOwnerMicroserviceChange(owner: string): void {
+    if (owner === this.ownerMicroservice()) return;
     this.ownerMicroservice.set(owner);
     this.selectedCapabilityKey.set(MANUAL_CAPABILITY);
+    this.resetManualFields();
   }
 
   onCapabilityChange(key: string): void {
-    this.selectedCapabilityKey.set(key);
-    const capability = this.capabilities().find(candidate => candidate.param_key === key);
-    if (capability) {
-      this.applyCapability(capability);
+    if (key === MANUAL_CAPABILITY) {
+      if (this.isManualMode()) return;
+      this.selectedCapabilityKey.set(key);
+      this.resetManualFields();
+      return;
     }
+    const capability = this.capabilities().find(
+      candidate => candidate.param_key === key && candidate.status === 'OFFERED',
+    );
+    if (!capability) return;
+    this.selectedCapabilityKey.set(key);
+    this.applyCapability(capability);
   }
 
   private applyCapability(capability: ParameterCapability): void {
@@ -205,6 +224,8 @@ export class ParameterCreateDrawerComponent {
     }
 
     this.defaultValue.set(stringifyDefaultValue(capability.default_value));
+    this.catalogBooleanValue.set(capability.default_value === true);
+    this.touched.set(false);
   }
 
   // Options for selectors with dynamic reactive localization
@@ -239,6 +260,68 @@ export class ParameterCreateDrawerComponent {
   readonly parameterType = linkedSignal(() => this.defaultClassification());
   readonly valueType = signal<ParameterValueType>('INTEGER');
   readonly defaultValue = signal('');
+  readonly catalogBooleanValue = signal(false);
+  readonly catalogAllowsBlank = computed(
+    () => this.selectedCapability()?.validation_rules?.['allow_blank'] === true,
+  );
+  readonly catalogParsedDefault = computed(() => {
+    const capability = this.selectedCapability();
+    return capability
+      ? parseCatalogDefaultValue(
+          capability.value_type,
+          this.defaultValue(),
+          this.catalogBooleanValue(),
+          capability.validation_rules,
+        )
+      : { value: undefined, errorKey: 'courses.parameters.dynamicValue.errors.required' };
+  });
+  readonly catalogDefaultError = computed(() => {
+    const key = this.catalogParsedDefault().errorKey;
+    return key ? this.i18n.t(key) : '';
+  });
+  readonly valueError = computed(() =>
+    this.isCatalogMode() ? this.catalogDefaultError() : this.defaultValueError(),
+  );
+  readonly capabilityDetails = computed(() => {
+    this.i18n.lang();
+    const capability = this.selectedCapability();
+    if (!capability) return [];
+    const type = VALUE_TYPE_KEYS.find(option => option.value === capability.value_type);
+    return [
+      {
+        label: this.i18n.t('admin.backoffice.parameters.create.keyLabel'),
+        value: capability.param_key,
+      },
+      {
+        label: this.i18n.t('admin.backoffice.parameters.create.nameLabel'),
+        value: capability.name,
+      },
+      {
+        label: this.i18n.t('admin.backoffice.parameters.create.descriptionLabel'),
+        value:
+          capability.description ??
+          this.i18n.t('admin.backoffice.parameters.create.catalogNoDescription'),
+        wide: true,
+      },
+      {
+        label: this.i18n.t('admin.backoffice.parameters.create.paramTypeLabel'),
+        value: this.i18n.t(
+          capability.parameter_type === 'COURSE'
+            ? 'admin.backoffice.parameters.create.paramTypes.course'
+            : 'admin.backoffice.parameters.create.paramTypes.system',
+        ),
+      },
+      {
+        label: this.i18n.t('admin.backoffice.parameters.create.valueTypeLabel'),
+        value: type ? this.i18n.t(type.labelKey) : capability.value_type,
+      },
+      {
+        label: this.i18n.t('admin.backoffice.parameters.create.rulesTitle'),
+        value: this.formatCapabilityRules(capability.validation_rules),
+        wide: true,
+      },
+    ];
+  });
 
   // Rules fields
   readonly minVal = signal('');
@@ -533,8 +616,11 @@ export class ParameterCreateDrawerComponent {
     }
   });
 
-  readonly isValid = computed(
-    () =>
+  readonly isValid = computed(() => {
+    if (this.isCatalogMode()) {
+      return this.selectedCapability() !== undefined && !this.catalogDefaultError();
+    }
+    return (
       !this.keyError() &&
       !this.nameError() &&
       !this.defaultValueError() &&
@@ -548,8 +634,9 @@ export class ParameterCreateDrawerComponent {
       !this.patternError() &&
       !this.minItemsError() &&
       !this.maxItemsError() &&
-      !this.itemsRangeError(),
-  );
+      !this.itemsRangeError()
+    );
+  });
 
   constructor() {
     effect(() => {
@@ -571,6 +658,22 @@ export class ParameterCreateDrawerComponent {
     this.touched.set(true);
     if (!this.isValid() || this.submitting()) {
       this.focusFirstInvalid();
+      return;
+    }
+
+    if (this.isCatalogMode()) {
+      const capability = this.selectedCapability();
+      if (!capability) return;
+      this.created.emit({
+        param_key: capability.param_key,
+        name: capability.name,
+        description: capability.description,
+        owner_microservice: this.ownerMicroservice(),
+        parameter_type: capability.parameter_type,
+        value_type: capability.value_type,
+        default_value: this.catalogParsedDefault().value,
+        validation_rules: capability.validation_rules ?? null,
+      });
       return;
     }
 
@@ -650,13 +753,18 @@ export class ParameterCreateDrawerComponent {
 
   private resetForm(): void {
     this.selectedCapabilityKey.set(MANUAL_CAPABILITY);
+    this.ownerMicroservice.set('T12_BACKOFFICE');
+    this.resetManualFields();
+  }
+
+  private resetManualFields(): void {
     this.paramKey.set('');
     this.name.set('');
     this.description.set('');
-    this.ownerMicroservice.set('T12_BACKOFFICE');
     this.parameterType.set(this.defaultClassification());
     this.valueType.set('INTEGER');
     this.defaultValue.set('');
+    this.catalogBooleanValue.set(false);
     this.minVal.set('');
     this.maxVal.set('');
     this.jsonRules.set('');
@@ -667,6 +775,55 @@ export class ParameterCreateDrawerComponent {
     this.minItems.set('');
     this.maxItems.set('');
     this.touched.set(false);
+  }
+
+  private formatCapabilityRules(rules: Record<string, unknown> | null | undefined): string {
+    if (!rules || Object.keys(rules).length === 0) {
+      return this.i18n.t('admin.backoffice.parameters.create.catalogNoRules');
+    }
+    const labels: Record<string, string> = {
+      min: 'minLabel',
+      max: 'maxLabel',
+      min_length: 'minLengthLabel',
+      max_length: 'maxLengthLabel',
+      pattern: 'patternLabel',
+      allow_blank: 'allowBlankLabel',
+      min_items: 'minItemsLabel',
+      max_items: 'maxItemsLabel',
+      required_keys: 'catalogRequiredKeys',
+      min_properties: 'catalogMinProperties',
+      max_properties: 'catalogMaxProperties',
+      value_min: 'catalogValueMin',
+      value_max: 'catalogValueMax',
+    };
+    const parts: string[] = [];
+    let additional = 0;
+    for (const [key, value] of Object.entries(rules)) {
+      const label = labels[key];
+      if (!label) {
+        additional += 1;
+        continue;
+      }
+      const displayValue =
+        typeof value === 'boolean'
+          ? this.i18n.t(
+              value
+                ? 'admin.backoffice.parameters.create.catalogYes'
+                : 'admin.backoffice.parameters.create.catalogNo',
+            )
+          : Array.isArray(value)
+            ? value.join(', ')
+            : String(value);
+      parts.push(`${this.i18n.t(`admin.backoffice.parameters.create.${label}`)}: ${displayValue}`);
+    }
+    if (additional > 0) {
+      parts.push(
+        this.i18n.t('admin.backoffice.parameters.create.catalogAdditionalRules', {
+          count: additional,
+        }),
+      );
+    }
+    return parts.join(' · ');
   }
 
   /** Rules of a STRING: only what the person filled in; blank text is refused by default. */
