@@ -80,6 +80,8 @@ describe('ChallengeContentPageComponent', () => {
     language: 'JAVA',
     repositoryUrl: 'https://git.test/org/repo',
     versionCommitSha: 'sha-0',
+    // The page keeps the editor behind the "creating the repository" notice until the
+    // provisioning status is READY, so a ready fixture has to say so.
     provisioningStatus: 'READY',
   };
 
@@ -1299,6 +1301,7 @@ describe('ChallengeContentPageComponent', () => {
       'ALGORITHMS_WITH_AUTOMATIC_TESTS',
       'BUG_FIXING',
       'REFACTORING',
+      'ARCHITECTURE_AND_MICROSERVICES_MODELING',
       'BUG_HUNTING',
       'CODE_COMPLETION',
     ]);
@@ -1345,6 +1348,7 @@ describe('ChallengeContentPageComponent', () => {
       'ALGORITHMS_WITH_AUTOMATIC_TESTS',
       'BUG_FIXING',
       'REFACTORING',
+      'ARCHITECTURE_AND_MICROSERVICES_MODELING',
       'BUG_HUNTING',
       'CODE_COMPLETION',
     ]);
@@ -2051,6 +2055,108 @@ describe('ChallengeContentPageComponent', () => {
         undefined,
         'SQL',
       );
+    });
+  });
+
+  describe('statement preview', () => {
+    const architectureChallenge = {
+      ...readyChallenge,
+      type: 'ARCHITECTURE_AND_MICROSERVICES_MODELING',
+      statement: '# Capas',
+    };
+
+    const seedChallenge = (challenge: typeof readyChallenge): void => {
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => challenge;
+      serviceStub.templateFiles.hasValue = (): boolean => true;
+      serviceStub.templateFiles.value = (): unknown => [];
+      setChallenge();
+    };
+
+    const previewElement = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-markdown-viewer');
+
+    const typeStatement = (value: string): void => {
+      const textarea = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
+        'generic-textarea textarea',
+      );
+      if (!textarea) {
+        throw new Error('statement textarea not found');
+      }
+      textarea.value = value;
+      textarea.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('shows the preview of the loaded statement right away for the architecture type', () => {
+      seedChallenge(architectureChallenge);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('Vista previa');
+      expect(previewElement()?.querySelector('h1')?.textContent).toBe('Capas');
+    });
+
+    it('does not render the preview for a type without preview support', () => {
+      seedChallenge({ ...readyChallenge, type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS' });
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(nativeText()).not.toContain('Vista previa');
+      expect(previewElement()).toBeNull();
+    });
+
+    it('shows a hint instead of the viewer when the draft is empty', () => {
+      seedChallenge(architectureChallenge);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      typeStatement('');
+      vi.advanceTimersByTime(400);
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('Escribí el enunciado para ver la vista previa.');
+      expect(previewElement()).toBeNull();
+    });
+
+    it('updates the preview only after the debounce when the textarea changes', () => {
+      seedChallenge(architectureChallenge);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      typeStatement('## Microservicios');
+      vi.advanceTimersByTime(399);
+      fixture.detectChanges();
+      expect(previewElement()?.querySelector('h1')?.textContent).toBe('Capas');
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(previewElement()?.querySelector('h2')?.textContent).toBe('Microservicios');
+    });
+
+    it('keeps only the last keystroke of a burst', () => {
+      seedChallenge(architectureChallenge);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      typeStatement('## Uno');
+      vi.advanceTimersByTime(300);
+      typeStatement('## Dos');
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(previewElement()?.querySelector('h1')?.textContent).toBe('Capas');
+
+      vi.advanceTimersByTime(100);
+      fixture.detectChanges();
+      expect(previewElement()?.querySelector('h2')?.textContent).toBe('Dos');
     });
   });
 });

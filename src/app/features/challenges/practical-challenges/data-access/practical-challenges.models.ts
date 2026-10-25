@@ -266,6 +266,7 @@ export interface SubmitResult {
 export const SUPPORTED_PRACTICAL_MODALITIES: readonly ChallengeType[] = [
   ChallengeType.AlgorithmsWithAutomaticTests,
   ChallengeType.BugFixing,
+  ChallengeType.ArchitectureAndMicroservicesModeling,
 ];
 
 /**
@@ -283,6 +284,7 @@ export const CREATABLE_WORKSPACE_TYPES: readonly ChallengeType[] = [
   ChallengeType.AlgorithmsWithAutomaticTests,
   ChallengeType.BugFixing,
   ChallengeType.Refactoring,
+  ChallengeType.ArchitectureAndMicroservicesModeling,
 ];
 
 /**
@@ -295,8 +297,19 @@ export const CREATABLE_PRACTICAL_TYPES: readonly ChallengeType[] = [
 ];
 
 /**
+ * Workspace types that can only be created in Java: bug fixing and refactoring are validated
+ * against Java tests, and the architecture modeling tests are written with ArchUnit, which runs on
+ * the JVM only. The backend rejects them in any other language.
+ */
+const JAVA_ONLY_TYPES: readonly ChallengeType[] = [
+  ChallengeType.BugFixing,
+  ChallengeType.Refactoring,
+  ChallengeType.ArchitectureAndMicroservicesModeling,
+];
+
+/**
  * Types the chosen language can create. SQL belongs to the SQL query alone (and the SQL query to
- * SQL alone); bug fixing and refactoring are validated for Java tests only; the other languages
+ * SQL alone); bug fixing, refactoring and architecture modeling are Java only; the other languages
  * author algorithms.
  * @param language language code chosen in the form
  * @returns the types the form offers for it
@@ -304,9 +317,7 @@ export const CREATABLE_PRACTICAL_TYPES: readonly ChallengeType[] = [
 export const creatableTypesFor = (language: string): readonly ChallengeType[] => {
   if (language === String(ProgrammingLanguage.Sql)) return [ChallengeType.SqlQuery];
   return CREATABLE_WORKSPACE_TYPES.filter(
-    type =>
-      language === String(ProgrammingLanguage.Java) ||
-      (type !== ChallengeType.BugFixing && type !== ChallengeType.Refactoring),
+    type => language === String(ProgrammingLanguage.Java) || !JAVA_ONLY_TYPES.includes(type),
   );
 };
 

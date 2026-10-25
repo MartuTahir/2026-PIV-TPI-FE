@@ -314,7 +314,7 @@
       "BACKOFFICE_PARAMETER_VALUE_REQUIRED": "The parameter needs a value. Fill it in and try again.",
       "BACKOFFICE_PARAMETER_DIFFICULTIES_INVALID": "The list of difficulties is not valid: the base difficulties must be there and the maximum count cannot be exceeded.",
       "BACKOFFICE_PARAMETER_XP_NOT_INCREASING": "Each difficulty must grant a different XP, and the base difficulties must grant more XP as they get harder.",
-      "BACKOFFICE_PARAMETER_LEVEL_CURVE_INVALID": "The level curve is not valid: it must have up to 10 levels and the XP must increase from one level to the next.",
+      "BACKOFFICE_PARAMETER_LEVEL_CURVE_INVALID": "The level curve is not valid: it must have between 1 and 10 levels and the XP must increase from one level to the next.",
       "BACKOFFICE_ALERT_THRESHOLD_INVALID": "The alert threshold is not valid. Check the values you entered.",
       "BACKOFFICE_ALERT_THRESHOLD_IMMUTABLE_FIELD": "That field of the threshold cannot change. To change it, delete the threshold and create a new one.",
       "BACKOFFICE_COURSE_ID_RESERVED": "That course cannot be used here. Pick another course from the list.",
@@ -1360,6 +1360,9 @@
         "contextErrorBody": "Instructions are unavailable or could not be loaded. Retry without losing the rest of the review.",
         "delivered": "The submission",
         "submissionScope": "Files come from the saved submission, never the student's current workspace.",
+        "openReview": "View and grade the submission",
+        "openReviewHint": "The submission is reviewed like on GitHub: the changes of each file, line comments and the grade adjustment.",
+        "reviewInTab": "The changes, the comments and the grade of this submission are in the Delivery tab.",
         "submissionError": "Submission unavailable",
         "submissionErrorBody": "No submission is available to inspect with your current access.",
         "correction": "Technical score",
@@ -7641,7 +7644,12 @@
       "removeAria": "Delete {{ name }}",
       "newOption": "the new option",
       "frequencyLabel": "Update frequency",
-      "levelCurveHint": "The curve must have exactly {{ count }} levels.",
+      "levelCurveHint": "The curve must have between {{ min }} and {{ max }} levels.",
+      "sortedByValueHint": "Difficulties sort themselves by the XP they grant: a new one takes its place when you save.",
+      "deleteBlocked": {
+        "baseDifficulty": "The base difficulties (with the Delete button disabled) cannot be deleted because challenges use them to work out the XP. You can still change their XP.",
+        "firstLevel": "Level 1 starts at 0 XP and cannot be deleted or changed: Roadmap needs it to work out each student's level."
+      },
       "newOptionNameLabel": "Name of the new option",
       "newOptionNamePlaceholder": "Name, e.g. Very easy",
       "optionValue": "Value of {{ name }}",
@@ -8861,9 +8869,9 @@
           },
           "difficultiesAndLevels": {
             "title": "Difficulties and levels",
-            "step1": "In PAR-01 and PAR-02 you can add new difficulties besides the base ones.",
+            "step1": "In PAR-01 and PAR-02 you can add new difficulties besides the base ones. The base ones (Easy, Medium and Hard) cannot be deleted because challenges use them to work out the XP; the ones you added can, and all of them sort themselves by the XP they grant.",
             "step2": "If a new one grants less XP than any base one, you are asked to confirm it before saving.",
-            "step3": "The level curve (PAR-09) always has 10 levels: you change the XP of each one, not how many there are."
+            "step3": "The level curve (PAR-09) can have 1 to 10 levels. Level 1 always starts at 0 XP and cannot be deleted or changed; you set the XP of the others, and deleting a level renumbers the ones after it."
           }
         }
       },
@@ -14535,6 +14543,8 @@
         "previousAttempts": "Previous attempts ({{ count }})",
         "telemetry": "View telemetry",
         "telemetryNamed": "View telemetry for {{ attempt }} in {{ challenge }}",
+        "delivery": "View submission",
+        "deliveryNamed": "View submission of {{ attempt }} in {{ challenge }}",
         "correct": "Grade submission",
         "correctNamed": "Grade {{ attempt }} in {{ challenge }}",
         "type": {
@@ -16426,6 +16436,9 @@
     "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question."
   },
   "contentPage": {
+    "statementPreviewLabel": "Statement preview",
+    "statementPreviewTitle": "Preview",
+    "statementPreviewEmpty": "Write the statement to see the preview.",
     "back": "← Back to the catalog",
     "courseQuestion": "Which course is this challenge taught in?",
     "courseHint": "Choose the course and, if you already know it, the cohort where it will be solved, so we can prepare the challenge's working template.",
@@ -19433,6 +19446,10 @@
     "keepMine": "Keep my changes",
     "useRepository": "Use the repository version"
   },
+  "markdownViewer": {
+    "diagramLabel": "Diagram {{ index }}",
+    "diagramError": "The diagram could not be displayed."
+  },
   "practicalAuthoringV2": {
     "validatingSave": "Validating and saving…",
     "invalidLanguageTestPath": "Place tests in the language public or private test directory and use a .test.js or .spec.js name.",
@@ -19700,7 +19717,9 @@
     "deleted": "Item deleted: {{ path }}. Pending save.",
     "loadingTitle": "Loading challenge…",
     "untitledChallenge": "Untitled challenge",
-    "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again"
+    "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again",
+    "statementPreviewTab": "Preview",
+    "statementPreviewEmpty": "Write the statement in Content to see the preview."
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
