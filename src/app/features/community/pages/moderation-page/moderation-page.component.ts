@@ -84,10 +84,12 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
       <app-back-link [to]="communityLink()" [label]="'community.management.back' | t" />
 
       <header class="moderation-head">
-        <generic-title [level]="1">{{ 'community.moderation.title' | t }}</generic-title>
-        @if (subtitle()) {
-          <generic-subtitle>{{ subtitle() }}</generic-subtitle>
-        }
+        <div class="moderation-title">
+          <generic-title [level]="1">{{ 'community.moderation.title' | t }}</generic-title>
+          @if (subtitle()) {
+            <generic-subtitle>{{ subtitle() }}</generic-subtitle>
+          }
+        </div>
         @if (canAssignModerators()) {
           <a genericButton variant="secondary" [routerLink]="moderatorsLink()">
             {{ 'community.moderators.page.entryLink' | t }}
