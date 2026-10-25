@@ -442,6 +442,28 @@ describe('AccountingPageComponent', () => {
       expect(crumbText(host)).toContain('Movimientos');
     });
 
+    it('starts the full list of movements at the top, not at the scroll of the wallet', async () => {
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+      try {
+        const { harness } = await open(`/accounting?course=${first.courseId}`);
+        expect(scrollTo).not.toHaveBeenCalled();
+
+        await harness.navigateByUrl(`/accounting/movements?course=${first.courseId}`);
+
+        expect(scrollTo.mock.calls as unknown[][]).toEqual([[{ top: 0 }]]);
+      } finally {
+        scrollTo.mockRestore();
+      }
+    });
+
+    it('lets the pointer through the unseen title to the way back that shares its cell', async () => {
+      const { host } = await open(`/accounting/movements?course=${first.courseId}`);
+      const title = host.querySelector<HTMLElement>('.title-slot generic-title');
+
+      expect(title?.classList).toContain('unseen');
+      expect(getComputedStyle(title!).pointerEvents).toBe('none');
+    });
+
     it('offers a way back to the wallet of the same course instead of the lives and coins', async () => {
       const { host } = await open(`/accounting/movements?course=${first.courseId}&scope=auctions`);
       const back = host.querySelector<HTMLAnchorElement>('app-back-link a');

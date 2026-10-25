@@ -5,7 +5,7 @@ import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 
 import { vi } from 'vitest';
 
-import { GenericIcon } from '@2026-p4-fe/ui';
+import { DECORATIVE_ICON_NAMES, GenericIcon } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidenceGap, TimelineItem } from '../../evidence-panel.models';
@@ -178,7 +178,9 @@ describe('EvidenceTimelineComponent', () => {
     const icons = fixture.debugElement
       .queryAll(By.css('.timeline__symbol generic-icon'))
       .map(icon => (icon.componentInstance as GenericIcon).name());
-    expect(icons).toEqual(['folder', 'bot', 'scroll', 'edit']);
+    expect(icons).toEqual(['folder', 'bot', 'chevron', 'edit']);
+    // The sober look does not draw the kit's decorative glyphs, so no tile may depend on one.
+    expect(icons.filter(name => DECORATIVE_ICON_NAMES.has(name))).toEqual([]);
     expect(root.querySelector('.timeline__row')?.textContent).not.toContain(
       'Comprobado por el servidor',
     );

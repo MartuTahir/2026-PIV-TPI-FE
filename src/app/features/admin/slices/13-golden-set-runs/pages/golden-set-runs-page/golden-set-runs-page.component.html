@@ -6,8 +6,8 @@
     </generic-button>
   </div>
 
-  @if (errorMessage(); as message) {
-    <generic-callout [tone]="errorTone()" [title]="'admin.calibration.runs.operationFailed' | t">
+  @if (calloutMessage(); as message) {
+    <generic-callout [tone]="calloutTone()" [title]="'admin.calibration.runs.operationFailed' | t">
       <p>{{ message }}</p>
     </generic-callout>
   }

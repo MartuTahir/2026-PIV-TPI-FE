@@ -994,6 +994,7 @@ describe('LegalTermsPageComponent', () => {
     expect(instance.localeSelectOptions().map(option => option.label)).toEqual([
       'navbar.languages.es',
       'navbar.languages.en',
+      'navbar.languages.pt',
     ]);
   });
 

@@ -203,6 +203,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         route: '/admin/audit',
         capability: 'editGlobalConfig',
       },
+      {
+        id: 'dashboards',
+        labelKey: `${NAV}.dashboards`,
+        route: '/admin/dashboards',
+        capability: 'editGlobalConfig',
+      },
     ],
   },
 ];

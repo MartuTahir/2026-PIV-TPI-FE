@@ -62,6 +62,29 @@ describe('TeacherCatalogTableComponent', () => {
     expect(element.querySelector('.pips')?.getAttribute('data-level')).toBe('MEDIUM');
   });
 
+  it('describes configured XP as a maximum reward', () => {
+    const challenge = {
+      ...draft,
+      settings: {
+        ...CHALLENGE_SETTINGS_DEFAULTS,
+        xp: 150,
+        xpSemantics: 'MAX_PROPORTIONAL' as const,
+      },
+    };
+    expect(component.rewardFacts(challenge).xp).toBe('hasta 150 XP');
+  });
+
+  it('describes flat XP as an amount and treats missing semantics as flat', () => {
+    const flat = {
+      ...draft,
+      settings: { ...CHALLENGE_SETTINGS_DEFAULTS, xp: 150, xpSemantics: 'FLAT' as const },
+    };
+    expect(component.rewardFacts(flat).xp).toBe('150 XP');
+
+    const unspecified = { ...draft, settings: { ...CHALLENGE_SETTINGS_DEFAULTS, xp: 150 } };
+    expect(component.rewardFacts(unspecified).xp).toBe('150 XP');
+  });
+
   it('emits selectChallenge when the challenge title is clicked', () => {
     let selected: Challenge | null = null;
     component.selectChallenge.subscribe(item => {
@@ -199,13 +222,13 @@ describe('TeacherCatalogTableComponent', () => {
         ...draft,
         approvalThreshold: 7,
         dueDate: '2026-10-20T18:30:00',
-        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 10, coins: 0, xpMultiplier: 0 },
+        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 10, coins: 0, xp: 0 },
       },
     ]);
     await fixture.whenStable();
 
     expect(element.textContent).toContain('7 / 10');
-    expect(element.textContent).toContain('0×');
+    expect(element.textContent).toContain('0 XP');
     expect(element.querySelector('time[datetime="2026-10-20T18:30:00"]')?.textContent).toContain(
       '20/10/2026, 18:30',
     );

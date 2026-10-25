@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ParameterCreateDrawerComponent } from './parameter-create-drawer.component';
-import type { ParameterCapability } from '../../data-access/parameter-definition-creation.models';
+import type {
+  ParameterCapability,
+  ParameterDefinitionRequest,
+} from '../../data-access/parameter-definition-creation.models';
 
 describe('ParameterCreateDrawerComponent', () => {
   let fixture: ComponentFixture<ParameterCreateDrawerComponent>;
@@ -28,6 +31,25 @@ describe('ParameterCreateDrawerComponent', () => {
     // THEN
     expect(element.querySelector('generic-drawer')).toBeTruthy();
     expect(element.querySelector('.create-form-body')).toBeTruthy();
+  });
+
+  it('asks for the responsible module and catalog option before manual metadata', () => {
+    const owner = element.querySelector('generic-select');
+    const capability = element.querySelector('generic-combobox');
+    const key = element.querySelector('generic-input');
+
+    expect(owner).toBeTruthy();
+    expect(capability).toBeTruthy();
+    expect(key).toBeTruthy();
+    expect(
+      owner && key && owner.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      capability &&
+        key &&
+        capability.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(element.textContent).toContain('Origen y microservicio');
   });
 
   it('names the validation rules group by its heading and explains it beside it', () => {
@@ -196,7 +218,7 @@ describe('ParameterCreateDrawerComponent', () => {
       'T03_CHALLENGES',
       'T05_PRACTICES',
       'T07_LLM',
-      'T08_BANK',
+      'T08_ACCOUNTING',
       'T09_MARKET',
       'T10_ROADMAP',
       'T12_BACKOFFICE',
@@ -580,6 +602,8 @@ describe('ParameterCreateDrawerComponent', () => {
     // GIVEN
     const createdSpy = vi.fn();
     component.created.subscribe(createdSpy);
+    component.currentStep.set(2);
+    fixture.detectChanges();
 
     const buttons = element.querySelectorAll('generic-button');
     const submitBtn = buttons[buttons.length - 1];
@@ -595,6 +619,46 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(component.keyError()).toContain('obligatoria');
     expect(component.nameError()).toContain('obligatorio');
     expect(component.defaultValueError()).toContain('obligatorio');
+  });
+
+  it('renders locked classification badge and hint when lockClassification is true', () => {
+    // GIVEN
+    fixture.componentRef.setInput('lockClassification', true);
+    fixture.componentRef.setInput('defaultClassification', 'COURSE');
+    component.currentStep.set(1);
+    fixture.detectChanges();
+
+    // THEN
+    const lockedBox = element.querySelector('.classification-locked-box');
+    expect(lockedBox).toBeTruthy();
+    expect(lockedBox?.textContent).toContain('Curso');
+    expect(element.querySelector('generic-select[label="Clasificación"]')).toBeNull();
+  });
+
+  it('renders editable classification select when lockClassification is false', () => {
+    // GIVEN
+    fixture.componentRef.setInput('lockClassification', false);
+    component.currentStep.set(1);
+    fixture.detectChanges();
+
+    // THEN
+    expect(element.querySelector('.classification-locked-box')).toBeNull();
+  });
+
+  it('navigates through steps using stepper and buttons', () => {
+    // GIVEN
+    expect(component.currentStep()).toBe(0);
+    expect(component.steps().length).toBe(3);
+
+    // WHEN: step 0 is valid (manual mode default), clicking next goes to step 1
+    component.nextStep();
+    fixture.detectChanges();
+    expect(component.currentStep()).toBe(1);
+
+    // WHEN: previous step goes back to step 0
+    component.previousStep();
+    fixture.detectChanges();
+    expect(component.currentStep()).toBe(0);
   });
 
   it('triggers submission on native form submit event', () => {
@@ -648,10 +712,20 @@ describe('ParameterCreateDrawerComponent', () => {
   });
 
   it('shows empty capabilities hint when microservice has no capabilities', () => {
+    fixture.componentRef.setInput('catalogVersion', 1);
     fixture.componentRef.setInput('capabilities', []);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('no tiene capacidades declaradas');
+    expect(element.textContent).toContain('no ofrece capacidades disponibles');
+  });
+
+  it('distinguishes a catalog not received yet from an intentionally empty catalog', () => {
+    fixture.componentRef.setInput('catalogVersion', null);
+    fixture.componentRef.setInput('capabilities', []);
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('Todavía no se recibió');
+    expect(element.textContent).not.toContain('no ofrece capacidades disponibles');
   });
 
   it('shows a recoverable error instead of the empty state when capabilities fail to load', () => {
@@ -660,7 +734,7 @@ describe('ParameterCreateDrawerComponent', () => {
     fixture.detectChanges();
 
     expect(element.textContent).toContain('No se pudieron cargar las capacidades');
-    expect(element.textContent).not.toContain('no tiene capacidades declaradas');
+    expect(element.textContent).not.toContain('no ofrece capacidades disponibles');
   });
 
   it('retries a failed capabilities lookup when requested', () => {
@@ -711,6 +785,267 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(component.minVal()).toBe('1');
     expect(component.maxVal()).toBe('12');
     expect(component.isCapabilityLocked()).toBe(true);
+    const declaredDefaultFields = element.querySelectorAll<HTMLInputElement>(
+      '.fields-grid > generic-input input',
+    );
+    expect(declaredDefaultFields.length).toBeGreaterThan(0);
+    expect(declaredDefaultFields[declaredDefaultFields.length - 1]?.disabled).toBe(false);
+  });
+
+  it('presents declared validation rules as read-only details', () => {
+    // GIVEN: capabilities whose rules render different control types
+    fixture.componentRef.setInput('capabilities', [
+      {
+        param_key: 't10.unit.characters_pattern',
+        name: 'Patrón de personajes',
+        parameter_type: 'COURSE',
+        value_type: 'STRING',
+        default_value: 'abc',
+        validation_rules: {
+          min_length: 1,
+          max_length: 8,
+          pattern: '^[a-z]+$',
+          allow_blank: false,
+        },
+        readiness: 'READY',
+        status: 'OFFERED',
+        drift: false,
+      } satisfies ParameterCapability,
+      {
+        param_key: 't10.unit.tags',
+        name: 'Etiquetas',
+        parameter_type: 'COURSE',
+        value_type: 'ARRAY',
+        default_value: ['uno'],
+        validation_rules: { min_items: 1, max_items: 5 },
+        readiness: 'READY',
+        status: 'OFFERED',
+        drift: false,
+      } satisfies ParameterCapability,
+    ]);
+    fixture.detectChanges();
+
+    // WHEN: each capability is selected
+    for (const capabilityKey of ['t10.unit.characters_pattern', 't10.unit.tags']) {
+      component.onCapabilityChange(capabilityKey);
+      fixture.detectChanges();
+
+      // THEN: no declared constraint can be changed independently of its capability
+      expect(element.querySelector('.rules-fieldset')).toBeNull();
+      expect(element.querySelector('generic-data-list')).toBeTruthy();
+    }
+  });
+
+  it('offers only current capabilities through a searchable selector', () => {
+    fixture.componentRef.setInput('capabilities', [
+      {
+        param_key: 't10.rules.max_depth',
+        name: 'Profundidad',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 3,
+        readiness: 'READY',
+        status: 'OFFERED',
+        drift: false,
+      },
+      {
+        param_key: 't10.rules.old_depth',
+        name: 'Profundidad anterior',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 2,
+        readiness: 'READY',
+        status: 'DEPRECATED',
+        drift: false,
+      },
+    ] satisfies ParameterCapability[]);
+    fixture.detectChanges();
+
+    expect(component.capabilityOptions().map(option => option.value)).toEqual([
+      component.capabilityOptions()[0].value,
+      't10.rules.max_depth',
+    ]);
+    expect(element.querySelector('generic-combobox')).toBeTruthy();
+  });
+
+  it('clears catalog values when switching back to manual entry or another owner', () => {
+    fixture.componentRef.setInput('capabilities', [
+      {
+        param_key: 't10.rules.max_depth',
+        name: 'Profundidad',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 3,
+        validation_rules: { min: 1 },
+        readiness: 'READY',
+        status: 'OFFERED',
+        drift: false,
+      } satisfies ParameterCapability,
+    ]);
+    fixture.detectChanges();
+
+    component.onCapabilityChange('t10.rules.max_depth');
+    component.onCapabilityChange(component.capabilityOptions()[0].value);
+    expect(component.paramKey()).toBe('');
+    expect(component.name()).toBe('');
+    expect(component.defaultValue()).toBe('');
+    expect(component.minVal()).toBe('');
+
+    component.onCapabilityChange('t10.rules.max_depth');
+    component.onOwnerMicroserviceChange('T02_COURSES');
+    expect(component.paramKey()).toBe('');
+    expect(component.defaultValue()).toBe('');
+    expect(component.ownerMicroservice()).toBe('T02_COURSES');
+  });
+
+  it('does not erase a manual draft when the already selected mode or owner is chosen again', () => {
+    component.paramKey.set('t12.custom.limit');
+    component.name.set('Límite propio');
+    component.defaultValue.set('7');
+
+    component.onCapabilityChange(component.capabilityOptions()[0].value);
+    component.onOwnerMicroserviceChange('T12_BACKOFFICE');
+
+    expect(component.paramKey()).toBe('t12.custom.limit');
+    expect(component.name()).toBe('Límite propio');
+    expect(component.defaultValue()).toBe('7');
+  });
+
+  it('submits canonical catalog metadata with only the edited initial value', () => {
+    const capability: ParameterCapability = {
+      param_key: 't10.rules.max_depth',
+      name: 'Profundidad',
+      description: 'Máximo del mapa',
+      parameter_type: 'SYSTEM',
+      value_type: 'INTEGER',
+      default_value: 3,
+      validation_rules: { min: 1, max: 10 },
+      readiness: 'READY',
+      status: 'OFFERED',
+      drift: false,
+    };
+    fixture.componentRef.setInput('capabilities', [capability]);
+    fixture.detectChanges();
+    component.onOwnerMicroserviceChange('T10_ROADMAP');
+    component.onCapabilityChange(capability.param_key);
+    component.defaultValue.set('4');
+    component.paramKey.set('other.key');
+    component.name.set('Changed');
+    component.minVal.set('0');
+    const created = vi.fn();
+    component.created.subscribe(created);
+
+    component.onSubmit();
+
+    expect(created).toHaveBeenCalledWith({
+      param_key: capability.param_key,
+      name: capability.name,
+      description: capability.description,
+      owner_microservice: 'T10_ROADMAP',
+      parameter_type: capability.parameter_type,
+      value_type: capability.value_type,
+      default_value: 4,
+      validation_rules: capability.validation_rules,
+    });
+  });
+
+  it('does not create a cataloged parameter outside its declared limits', () => {
+    fixture.componentRef.setInput('capabilities', [
+      {
+        param_key: 't10.rules.max_depth',
+        name: 'Profundidad',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 3,
+        validation_rules: { min: 1, max: 10 },
+        readiness: 'READY',
+        status: 'OFFERED',
+        drift: false,
+      } satisfies ParameterCapability,
+    ]);
+    fixture.detectChanges();
+    component.onCapabilityChange('t10.rules.max_depth');
+    component.defaultValue.set('11');
+    const created = vi.fn();
+    component.created.subscribe(created);
+
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(component.isValid()).toBe(false);
+    expect(created).not.toHaveBeenCalled();
+    expect(element.textContent).toContain('debe respetar los límites declarados');
+  });
+
+  it('accepts an empty cataloged string only when its owner permits one', () => {
+    fixture.componentRef.setInput('capabilities', [
+      {
+        param_key: 't10.message.optional',
+        name: 'Mensaje',
+        parameter_type: 'SYSTEM',
+        value_type: 'STRING',
+        default_value: '',
+        validation_rules: { allow_blank: true },
+        readiness: 'READY',
+        status: 'OFFERED',
+        drift: false,
+      } satisfies ParameterCapability,
+    ]);
+    fixture.detectChanges();
+    component.onCapabilityChange('t10.message.optional');
+    const created = vi.fn<(payload: ParameterDefinitionRequest) => void>();
+    component.created.subscribe(created);
+
+    component.onSubmit();
+
+    expect(created).toHaveBeenCalledOnce();
+    expect(created.mock.calls[0][0].default_value).toBe('');
+  });
+
+  it('blocks submission when the selected capability disappears during editing', () => {
+    const capability: ParameterCapability = {
+      param_key: 't10.rules.max_depth',
+      name: 'Profundidad',
+      parameter_type: 'SYSTEM',
+      value_type: 'INTEGER',
+      default_value: 3,
+      readiness: 'READY',
+      status: 'OFFERED',
+      drift: false,
+    };
+    fixture.componentRef.setInput('capabilities', [capability]);
+    fixture.detectChanges();
+    component.onCapabilityChange(capability.param_key);
+    fixture.componentRef.setInput('capabilities', []);
+    fixture.detectChanges();
+    const created = vi.fn();
+    component.created.subscribe(created);
+
+    component.onSubmit();
+
+    expect(component.isValid()).toBe(false);
+    expect(created).not.toHaveBeenCalled();
+  });
+
+  it('uses a checkbox for a cataloged BOOLEAN initial value', () => {
+    fixture.componentRef.setInput('capabilities', [
+      {
+        param_key: 't10.flags.enabled',
+        name: 'Activado',
+        parameter_type: 'SYSTEM',
+        value_type: 'BOOLEAN',
+        default_value: true,
+        readiness: 'READY',
+        status: 'OFFERED',
+        drift: false,
+      } satisfies ParameterCapability,
+    ]);
+    fixture.detectChanges();
+    component.onCapabilityChange('t10.flags.enabled');
+    fixture.detectChanges();
+
+    expect(element.querySelector('generic-checkbox input[type="checkbox"]')).toBeTruthy();
+    expect(element.querySelector('generic-input input[type="text"]')).toBeNull();
   });
 
   it('shows planned callout when a PLANNED capability is selected', () => {
@@ -740,6 +1075,6 @@ describe('ParameterCreateDrawerComponent', () => {
     fixture.detectChanges();
 
     expect(element.textContent).toContain('Seleccioná un microservicio');
-    expect(element.textContent).not.toContain('no tiene capacidades declaradas');
+    expect(element.textContent).not.toContain('no ofrece capacidades disponibles');
   });
 });

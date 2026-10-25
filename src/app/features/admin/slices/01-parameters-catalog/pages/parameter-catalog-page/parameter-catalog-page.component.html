@@ -133,8 +133,11 @@
 
   <app-parameter-create-drawer
     [open]="isCreateDrawerOpen()"
+    defaultClassification="COURSE"
+    [lockClassification]="true"
     [(ownerMicroservice)]="capabilityOwner"
     [capabilities]="capabilities()"
+    [catalogVersion]="capabilityCatalogVersion()"
     [rejectedCapabilities]="rejectedCapabilities()"
     [capabilitiesLoading]="capabilitiesLoading()"
     [capabilitiesFailed]="capabilitiesFailed()"

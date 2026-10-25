@@ -200,7 +200,16 @@ export class ParameterCatalogPageComponent {
   readonly capabilities = computed<ParameterCapability[]>(() => {
     if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
     const response = this.capabilitiesResource.value();
-    return response?.owner_microservice === this.capabilityOwner() ? response.parameters : [];
+    return response?.owner_microservice === this.capabilityOwner()
+      ? response.parameters.filter(capability => capability.status === 'OFFERED')
+      : [];
+  });
+  readonly capabilityCatalogVersion = computed<number | null>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return null;
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner()
+      ? response.catalog_version
+      : null;
   });
   readonly rejectedCapabilities = computed<ParameterRejection[]>(() => {
     if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
