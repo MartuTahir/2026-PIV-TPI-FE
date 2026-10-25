@@ -5566,7 +5566,8 @@
         "minIncrementLabel": "Minimum increment",
         "closesLabel": "Closes in",
         "rulesTitle": "Bidding rules",
-        "mySituationTitle": "Your participation"
+        "mySituationTitle": "Your participation",
+        "myBidAmount": "{{ n }} coins"
       },
       "minHint": "Minimum {{ n }} coins",
       "errorMin": "Minimum bid allowed is {{ n }}",

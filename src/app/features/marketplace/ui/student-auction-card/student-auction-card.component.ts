@@ -12,6 +12,7 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCard,
   GenericIcon,
   GenericInput,
@@ -46,6 +47,7 @@ const MY_TONES: Record<StudentBidState, Tone> = {
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericIcon,
     GenericInput,
@@ -73,6 +75,8 @@ const MY_TONES: Record<StudentBidState, Tone> = {
             <div class="title-row">
               <h3 [title]="lotName()">
                 <button
+                  genericButton
+                  variant="link"
                   type="button"
                   class="title-link"
                   (click)="detailOpen.set(true)"
@@ -326,7 +330,9 @@ const MY_TONES: Record<StudentBidState, Tone> = {
               <h4>{{ 'marketplace.studentAuctions.details.mySituationTitle' | t }}</h4>
               <p>
                 {{ 'marketplace.studentAuctions.my.' + myState() | t }}:
-                <b class="tpi-num gold">{{ bid }} monedas</b>
+                <b class="tpi-num gold">
+                  {{ 'marketplace.studentAuctions.details.myBidAmount' | t: { n: bid } }}
+                </b>
               </p>
             </div>
           }

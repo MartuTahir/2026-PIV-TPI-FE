@@ -5566,7 +5566,8 @@
         "minIncrementLabel": "Incremento mínimo",
         "closesLabel": "Cierre",
         "rulesTitle": "Reglas de puja",
-        "mySituationTitle": "Tu participación"
+        "mySituationTitle": "Tu participación",
+        "myBidAmount": "{{ n }} monedas"
       },
       "minHint": "Mínimo {{ n }} monedas",
       "errorMin": "La oferta mínima permitida es {{ n }}",
