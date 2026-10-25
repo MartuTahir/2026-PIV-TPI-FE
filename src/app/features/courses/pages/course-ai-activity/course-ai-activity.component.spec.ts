@@ -151,6 +151,21 @@ describe('CourseAiActivityComponent', () => {
     expect(page.filtered().map(row => row.name)).toEqual(['Bruno Díaz']);
   });
 
+  it('clamps the page when the available roster shrinks after a refresh', async () => {
+    await load();
+    fixture.componentRef.setInput(
+      'rosterStudents',
+      Array.from({ length: 25 }, (_, i) => ({ id: 'new-' + i, name: 'Student ' + i })),
+    );
+    tick();
+    fixture.componentInstance.page.set(2);
+    tick();
+    expect(fixture.componentInstance.page()).toBe(2);
+    fixture.componentRef.setInput('rosterStudents', []);
+    tick();
+    expect(fixture.componentInstance.page()).toBe(0);
+    expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
+  });
   it('changes the chart granularity without reloading the student list', async () => {
     await load();
     fixture.componentInstance.setGranularity('week');

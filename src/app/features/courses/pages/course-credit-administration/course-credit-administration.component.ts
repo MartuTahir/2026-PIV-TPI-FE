@@ -1,0 +1,207 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+
+import { finalize } from 'rxjs';
+
+import {
+  GenericButton,
+  GenericCombobox,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericInput,
+  GenericSectionCard,
+  GenericSelect,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import type { CourseCreditQuery } from '../../data-access/course-ai-credit.models';
+import {
+  CourseCreditCommandsService,
+  type CourseCreditCommand,
+  isValidCreditAllocation,
+} from '../../data-access/course-credit-commands.service';
+
+/** Course administration uses credits end to end; no client-side monetary conversion. */
+@Component({
+  selector: 'app-course-credit-administration',
+  imports: [
+    TPipe,
+    GenericButton,
+    GenericCombobox,
+    GenericCallout,
+    GenericConfirmModal,
+    GenericInput,
+    GenericSectionCard,
+    GenericSelect,
+  ],
+  templateUrl: './course-credit-administration.component.html',
+  styleUrl: './course-credit-administration.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CourseCreditAdministrationComponent {
+  readonly scope = input<CourseCreditQuery>();
+  readonly students = input<readonly { id: string; name: string }[]>([]);
+  readonly canWrite = input(false);
+  readonly rosterComplete = input(false);
+  readonly saved = output<void>();
+  readonly i18n = inject(I18nPort);
+  private readonly commands = inject(CourseCreditCommandsService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly reviewed = signal<CourseCreditCommand | null>(null);
+  readonly enabled = this.commands.enabled;
+  readonly target = signal('');
+  readonly mode = signal('allocation');
+  readonly credits = signal('');
+  readonly reason = signal('');
+  readonly submitted = signal(false);
+  readonly confirming = signal(false);
+  readonly saving = signal(false);
+  readonly error = signal('');
+  readonly success = signal(false);
+  readonly recipientOptions = computed(() => [
+    { value: '*', label: this.t('all') },
+    ...this.students().map(student => ({ value: student.id, label: student.name })),
+  ]);
+  readonly modeOptions = computed(() => [
+    { value: 'allocation', label: this.t('allocation') },
+    { value: 'topUp', label: this.t('topUp') },
+  ]);
+  readonly recipients = computed(() =>
+    this.target() === '*'
+      ? this.students().map(student => student.id)
+      : this.students()
+          .filter(student => student.id === this.target())
+          .map(student => student.id),
+  );
+  readonly valid = computed(
+    () =>
+      isValidCreditAllocation(this.credits()) &&
+      !!this.reason().trim() &&
+      this.recipients().length > 0 &&
+      (this.mode() === 'allocation' ||
+        (this.mode() === 'topUp' && this.target() !== '*' && this.recipients().length === 1)),
+  );
+  readonly ready = computed(
+    () => this.canWrite() && this.rosterComplete() && !!this.scope() && !this.saving(),
+  );
+  readonly confirmation = computed(() =>
+    this.t(this.mode() === 'topUp' ? 'confirmTopUp' : 'confirmAllocation', {
+      credits: this.credits(),
+      count: this.recipients().length,
+    }),
+  );
+  constructor() {
+    effect(() => {
+      const scope = this.scope();
+      if (!scope) return;
+      this.target.set('');
+      this.credits.set('');
+      this.reason.set('');
+      this.submitted.set(false);
+      this.confirming.set(false);
+      this.error.set('');
+      this.success.set(false);
+    });
+    effect(() => {
+      if (!this.ready()) this.confirming.set(false);
+    });
+    effect(() => {
+      this.target();
+      this.mode();
+      this.credits();
+      this.reason();
+      this.error.set('');
+      this.success.set(false);
+    });
+  }
+  t(key: string, params?: Record<string, string | number>): string {
+    return this.i18n.t('courseAiCredits.administration.' + key, params);
+  }
+  review(): void {
+    this.submitted.set(true);
+    if (this.ready() && this.valid() && this.enabled) {
+      this.reviewed.set(this.currentCommand());
+      this.confirming.set(true);
+    }
+  }
+  private currentCommand(): CourseCreditCommand | null {
+    const scope = this.scope();
+    return scope
+      ? {
+          subjectId: scope.subjectId,
+          cohortId: scope.cohortId,
+          studentIds: this.recipients(),
+          mode: this.mode() === 'topUp' ? 'topUp' : 'allocation',
+          credits: this.credits(),
+          reason: this.reason().trim(),
+        }
+      : null;
+  }
+  save(): void {
+    this.confirming.set(false);
+    const scope = this.scope();
+    const command = this.reviewed();
+    if (
+      !scope ||
+      !command ||
+      !this.enabled ||
+      !this.ready() ||
+      !this.valid() ||
+      JSON.stringify(command) !== JSON.stringify(this.currentCommand())
+    )
+      return;
+    this.reviewed.set(null);
+    const identity = `${scope.subjectId}/${scope.cohortId}`;
+    this.saving.set(true);
+    this.error.set('');
+    this.commands
+      .execute(command)
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: () => {
+          if (
+            this.destroyRef.destroyed ||
+            `${this.scope()?.subjectId}/${this.scope()?.cohortId}` !== identity
+          )
+            return;
+          this.success.set(true);
+          this.saved.emit();
+        },
+        error: (error: unknown) => {
+          if (
+            this.destroyRef.destroyed ||
+            `${this.scope()?.subjectId}/${this.scope()?.cohortId}` !== identity
+          )
+            return;
+          const status =
+            error instanceof HttpErrorResponse
+              ? error.status
+              : error instanceof ApiError
+                ? error.problem.status
+                : 0;
+          this.error.set(
+            this.t(
+              status === 403 || status === 401
+                ? 'denied'
+                : status === 422
+                  ? 'invalidAmount'
+                  : status === 409
+                    ? 'conflict'
+                    : 'failed',
+            ),
+          );
+        },
+      });
+  }
+}

@@ -1,3 +1,4 @@
+<!-- ui-kit#265: use visible sections until disclosure chevron hit targets and nested states are fixed. -->
 <section class="page">
   <app-course-tab-header
     headingId="credits-title"
@@ -63,7 +64,7 @@
           }
         </div>
         <p>{{ 'courseAiCredits.balance.hint' | t }}</p>
-        <generic-disclosure [flush]="true" [title]="'courseAiCredits.balance.reservedTitle' | t">
+        <generic-section-card [title]="'courseAiCredits.balance.reservedTitle' | t">
           <div class="reserved-detail">
             <div class="stat-help">
               <app-credit-amount
@@ -75,7 +76,7 @@
             </div>
             <p>{{ 'courseAiCredits.balance.equation' | t }}</p>
           </div>
-        </generic-disclosure>
+        </generic-section-card>
         @if (hasDebt()) {
           <generic-callout tone="warning" [title]="'aiCredits.debt.title' | t">
             <div class="balance-metrics">
@@ -98,6 +99,13 @@
       }
     </section>
 
+    <app-course-credit-administration
+      [scope]="context.query()"
+      [students]="allocationStudents()"
+      [canWrite]="context.canWrite()"
+      [rosterComplete]="!roster.error() && roster.value()?.complete === true"
+      (saved)="refreshAfterWrite()"
+    />
     <section
       class="students"
       aria-labelledby="credit-students-title"
@@ -114,6 +122,14 @@
       @if (roster.error()) {
         <generic-callout tone="info">
           {{ 'courseAiCredits.students.namesUnavailable' | t }}
+        </generic-callout>
+      }
+      @if (rosterIncomplete()) {
+        <generic-callout tone="info">
+          {{ 'courses.aiConsumption.rosterIncompleteTitle' | t }}
+          <generic-button action variant="ghost" (click)="roster.reload()">
+            {{ 'aiCredits.retry' | t }}
+          </generic-button>
         </generic-callout>
       }
       @if (noLimit()) {

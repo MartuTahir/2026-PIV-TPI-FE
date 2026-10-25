@@ -24901,7 +24901,7 @@
   },
   "courseAiCredits": {
     "title": "Credits",
-    "description": "AI assistance credits of the course's students.",
+    "description": "View balances and manage your students’ credit allocations.",
     "studentTitle": "Student credits",
     "studentDescription": "Current balance, availability and student history in this course.",
     "readOnly": "You can view this information, but cannot change it.",
@@ -24984,7 +24984,9 @@
       "consumedHint": "Consumed since the start, including adjustments.",
       "availableHint": "Available now for AI assistance.",
       "held": "{{ amount }} credits held for pending requests.",
-      "accountDetails": "Account and availability details"
+      "accountDetails": "Account and availability details",
+      "balanceTab": "Exact balance",
+      "movementsTab": "Movements"
     },
     "activity": {
       "show": "Show",
@@ -25007,6 +25009,35 @@
       "refreshFailed": "We could not update the credits. Showing the latest data received.",
       "reservedTitle": "Reserved credits",
       "equation": "Available = Allocated − Consumed − Reserved. It is computed with exact amounts, so the whole numbers shown may not add up exactly."
+    },
+    "administration": {
+      "title": "Manage credits",
+      "all": "All active students",
+      "allocation": "Set total allocation",
+      "topUp": "Add top-up",
+      "recipient": "Recipient",
+      "chooseStudent": "Find a student",
+      "operation": "Operation",
+      "amount": "Credits",
+      "amountHint": "Enter a positive integer multiple of 10 without separators. Example: 50000.",
+      "reason": "Reason",
+      "pendingTitle": "Submission awaiting activation",
+      "pending": "You can prepare an allocation or a top-up, but cannot submit it yet. Credit administration will be available soon.",
+      "allocationHint": "Allocation replaces the total assigned to each recipient. It does not add to the previous balance.",
+      "topUpHint": "A top-up adds this amount to the student’s current allocation.",
+      "singleTopUp": "Top-ups apply to one student at a time. Choose a student to continue.",
+      "incomplete": "Administration requires the complete roster. Retry loading it before continuing.",
+      "readOnly": "You have read-only access. Administration requires a teacher with write permission.",
+      "review": "Review operation",
+      "confirm": "Confirm",
+      "confirmAllocation": "Set the total allocation to {{ credits }} credits for {{ count }} student(s). This replaces their previous allocation.",
+      "confirmTopUp": "Add {{ credits }} credits to the student’s current allocation.",
+      "invalidAmount": "Check recipients, reason and amount: use a positive integer multiple of 10 without separators or leading zeros.",
+      "denied": "You do not have permission to manage these credits. Check your course access.",
+      "conflict": "The server could not apply the operation because of a budget or idempotency conflict. Refresh balances before retrying.",
+      "failed": "The operation could not be confirmed. Retry the same action to retrieve its result without duplicating it.",
+      "success": "Operation confirmed. Credit balances are being refreshed.",
+      "saving": "Applying credits…"
     }
   },
   "roadmapSetup": {

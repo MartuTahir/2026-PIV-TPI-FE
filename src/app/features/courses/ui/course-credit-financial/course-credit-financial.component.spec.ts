@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 
-import { disclosureToggle, isDisclosureOpen } from '../../../../testing/disclosure.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
 import wire from '../../testing/credits/professor-summary.json';
@@ -23,14 +22,19 @@ describe('CourseCreditFinancialComponent', () => {
     fixture.detectChanges();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('42.000');
-    const exactDisclosure = (fixture.nativeElement as HTMLElement).querySelector(
-      'generic-disclosure',
-    );
-    expect(isDisclosureOpen(exactDisclosure)).toBe(false);
-    disclosureToggle(exactDisclosure)!.click();
+    const exactPanel = (fixture.nativeElement as HTMLElement).querySelector('generic-section-card');
+    expect(exactPanel?.textContent).toContain('42.000,000');
+    const host = fixture.nativeElement as HTMLElement;
+    const tabs = host.querySelectorAll<HTMLElement>('[role="tab"]');
+    const panels = host.querySelectorAll<HTMLElement>('[role="tabpanel"]');
+    expect(panels[0].hidden).toBe(false);
+    expect(panels[1].hidden).toBe(true);
+    tabs[0].focus();
+    tabs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     fixture.detectChanges();
-    expect(isDisclosureOpen(exactDisclosure)).toBe(true);
-    expect(exactDisclosure?.textContent).toContain('42.000,000');
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(panels[0].hidden).toBe(true);
+    expect(panels[1].hidden).toBe(false);
     expect(text).toContain('US$ 0,42');
     expect(text).toContain('no garantiza');
     expect(text).not.toContain('US$ 0,0601');

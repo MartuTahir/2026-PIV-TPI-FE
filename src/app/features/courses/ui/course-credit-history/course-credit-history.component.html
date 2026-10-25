@@ -1,3 +1,4 @@
+<!-- ui-kit#265: use visible sections until disclosure chevron hit targets and nested states are fixed. -->
 <section aria-labelledby="professor-credit-history">
   <div class="section-head">
     <h3 id="professor-credit-history">
@@ -124,9 +125,9 @@
       <generic-badge tone="neutral" appearance="outline">
         {{ labelKey('reservationStates', reservation.state) | t }}
       </generic-badge>
-      <generic-disclosure
+      <generic-section-card
         [title]="'aiCredits.reservation.title' | t"
-        [summary]="'aiCredits.reservation.description' | t"
+        [description]="'aiCredits.reservation.description' | t"
       >
         <div class="metrics">
           @for (key of reservationKeys; track key) {
@@ -150,7 +151,7 @@
             }}
           </p>
         }
-      </generic-disclosure>
+      </generic-section-card>
     }
   </article>
 </ng-template>

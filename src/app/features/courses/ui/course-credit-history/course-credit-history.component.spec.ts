@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
-import { disclosureToggle } from '../../../../testing/disclosure.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
 import wire from '../../testing/credits/professor-reservations.json';
@@ -26,19 +25,16 @@ describe('CourseCreditHistoryComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-tabs')).toBeNull();
     expect(text).toContain('Saldo apartado');
     expect(text).not.toContain('Créditos descontados');
-    const summary = disclosureToggle(
-      (fixture.nativeElement as HTMLElement).querySelector('generic-disclosure'),
-    );
-    expect(summary).not.toBeNull();
-    summary!.click();
-    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-section-card'),
+    ).not.toBeNull();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sin datos');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('No se reconstruye');
     fixture.componentInstance.mode.set('cards');
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('generic-card')).toHaveLength(
-      data.items.length,
-    );
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.entries > li > generic-card'),
+    ).toHaveLength(data.items.length);
   });
   it('allows continuing an empty page, emits the next action and hides retries for denied access', async () => {
     await TestBed.configureTestingModule({

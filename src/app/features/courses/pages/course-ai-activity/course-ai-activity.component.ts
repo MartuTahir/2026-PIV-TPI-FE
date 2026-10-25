@@ -237,6 +237,10 @@ export class CourseAiActivityComponent {
       this.search();
       this.page.set(0);
     });
+    effect(() => {
+      const lastPage = Math.max(0, Math.ceil(this.filtered().length / this.pageSize) - 1);
+      this.page.update(page => Math.min(page, lastPage));
+    });
   }
 
   setGranularity(value: string): void {

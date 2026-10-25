@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,8 +14,10 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
+  GenericIcon,
   GenericCallout,
-  GenericDisclosure,
+  GenericSectionCard,
   GenericEmptyState,
   GenericInput,
   GenericSelect,
@@ -49,10 +52,13 @@ import { CourseCreditHistoryComponent } from '../../ui/course-credit-history/cou
   selector: 'app-course-student-ai-credits-page',
   imports: [
     DatePipe,
+    RouterLink,
     TPipe,
     GenericButton,
+    GenericButtonStyle,
+    GenericIcon,
     GenericCallout,
-    GenericDisclosure,
+    GenericSectionCard,
     GenericEmptyState,
     GenericInput,
     GenericSelect,

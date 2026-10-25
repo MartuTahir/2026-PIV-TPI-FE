@@ -13,7 +13,7 @@ import { RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
-  GenericDisclosure,
+  GenericSectionCard,
   GenericEmptyState,
   GenericInput,
   GenericPagination,
@@ -51,9 +51,11 @@ import {
 import { CourseAiCreditCursorStore } from '../../data-access/course-ai-credit-cursor.store';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
+import { isParticipantActive } from '../../data-access/cohort-groups.models';
 import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
 import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
+import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
 
 /** Case- and accent-insensitive text for the name search. */
 function searchable(value: string): string {
@@ -83,11 +85,7 @@ interface CreditStudent {
   alert: string;
 }
 
-/**
- * Course credits for professors, read only: the course balance in credits and each student's
- * assigned, consumed and available credits. Spending in USD lives in the Consumption section;
- * allocations stay there too until the backend accepts amounts in credits.
- */
+/** Course credit balances and administration; USD spending belongs to Consumption. */
 @Component({
   selector: 'app-cohort-ai-credits-page',
   imports: [
@@ -96,7 +94,7 @@ interface CreditStudent {
     TPipe,
     GenericButton,
     GenericCallout,
-    GenericDisclosure,
+    GenericSectionCard,
     GenericEmptyState,
     GenericInput,
     GenericPagination,
@@ -108,6 +106,7 @@ interface CreditStudent {
     CourseAiSectionNavComponent,
     CreditAmountComponent,
     HelpHintComponent,
+    CourseCreditAdministrationComponent,
   ],
   providers: [CourseAiCreditCursorStore],
   templateUrl: './cohort-ai-credits-page.component.html',
@@ -133,8 +132,18 @@ export class CohortAiCreditsPageComponent {
       .map(student => ({ id: student.userId, name: getParticipantDisplayName(student) }))
       .filter(student => student.name !== '—');
   });
+  readonly allocationStudents = computed(() =>
+    this.roster.error()
+      ? []
+      : (this.roster.value()?.students ?? [])
+          .filter(isParticipantActive)
+          .map(student => ({ id: student.userId, name: getParticipantDisplayName(student) })),
+  );
   readonly names = computed<Record<string, string>>(() =>
     Object.fromEntries(this.rosterStudents().map(student => [student.id, student.name])),
+  );
+  readonly rosterIncomplete = computed(
+    () => !this.roster.error() && this.roster.value()?.complete !== true,
   );
   readonly errorKey = creditErrorKey;
   readonly canRetry = canRetryCourseCredits;
@@ -309,6 +318,10 @@ export class CohortAiCreditsPageComponent {
       this.search();
       this.page.set(0);
     });
+    effect(() => {
+      const lastPage = Math.max(0, Math.ceil(this.filtered().length / this.pageSize) - 1);
+      this.page.update(page => Math.min(page, lastPage));
+    });
   }
   refresh(): void {
     if (
@@ -321,5 +334,10 @@ export class CohortAiCreditsPageComponent {
     this.cursor.refreshStudentsInBackground();
     if (!this.roster.isLoading() && canRetryCourseCredits(this.roster.error()))
       this.roster.reload();
+  }
+  /** Invalidate even an in-flight read that may have started before the write succeeded. */
+  refreshAfterWrite(): void {
+    this.summary.reload();
+    this.cursor.refreshStudents();
   }
 }

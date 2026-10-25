@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 
-import { disclosureToggle, isDisclosureOpen } from '../../../../testing/disclosure.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
 import wire from '../../testing/credits/professor-summary.json';
@@ -21,14 +20,11 @@ describe('CourseCreditPhysicalComponent', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('US$ 0,0601');
     expect(text).toContain('incompleto');
-    const disclosures = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-disclosure'),
-    ];
-    expect(disclosures).toHaveLength(1);
-    expect(disclosures.every(item => !isDisclosureOpen(item))).toBe(true);
-    disclosureToggle(disclosures[0])!.click();
-    fixture.detectChanges();
-    expect(isDisclosureOpen(disclosures[0])).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        ':scope > section > generic-section-card',
+      ),
+    ).toHaveLength(1);
     expect(text).toContain('Corrector de desafíos prácticos');
     expect(text).toContain('Moderador');
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('generic-table')).toHaveLength(

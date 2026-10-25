@@ -2,7 +2,7 @@
 
 ## Scope and integration
 
-This increment adds read-only course credits at `/courses/:cohortId/ai-consumption/credits` and student detail at `/courses/:cohortId/ai-consumption/credits/students/:studentId`. Both routes reuse cohort membership, professor and explicitly enabled AI guards. Read-only professors can consult the reports; no budget mutations are introduced.
+This increment adds course credits at `/courses/:cohortId/ai-consumption/credits` and student detail at `/courses/:cohortId/ai-consumption/credits/students/:studentId`. Both routes reuse cohort membership, professor and explicitly enabled AI guards. Read-only professors can consult reports. Credit-denominated administration is prepared for authorized professors, with real submission disabled until backend merge and deployment are confirmed.
 
 The existing AI usage/budget screen retains its controls, tables, assignments and top-up behavior. A single Credits action links to the new report. There is no ADMIN slice restructuring.
 
@@ -96,20 +96,18 @@ The course AI area has two sibling routed sections, linked by `app-course-ai-sec
 
 ### Consumption — what the AI usage costs
 
-| Region (in order)          | Shows                                                                                                                                                                                                                                                                           | Source                                                                                           |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Period filter              | Always visible next to the section title (no disclosure); the applied range is written out as `dd/mm/yyyy` UTC days. Default: the current month. It drives everything below except the budget.                                                                                  | —                                                                                                |
-| Period cost                | Estimated cost of the period in USD, as the strongest figure.                                                                                                                                                                                                                   | llm-service `GET /courses/{id}/ai-consumption` (`costUsd`)                                       |
-| Consumption by feature     | Calls and estimated cost per feature.                                                                                                                                                                                                                                           | llm-service `GET /courses/{id}/ai-consumption/domains`                                           |
-| Evolution                  | Physical cost and tokens per day/week/month for the same range; changing granularity reloads only this report.                                                                                                                                                                  | llm-service `GET /courses/{id}/ai-consumption/credits` (`physical.timeseries`)                   |
-| Spend per student          | Period cost in USD and the two most expensive features with recorded use ("+N" for the rest), in the shared student table (below). Roster students without usage show "No AI use in the period" and sort last. The name opens the student detail in Credits. No credit columns. | llm-service `GET /courses/{id}/ai-consumption/credits/students` (`physical`); names from Courses |
-| Providers                  | Technical provider detail, behind a disclosure.                                                                                                                                                                                                                                 | llm-service `GET /courses/{id}/ai-consumption` (`providers`)                                     |
-| Course budget (cumulative) | Total, estimated consumption and amount available to allocate in USD, labelled as cumulative and independent of the period.                                                                                                                                                     | llm-service `GET /courses/{id}/ai-budget`                                                        |
-| Student budgets            | The existing USD allocation table with assign, assign to all and top-up (unchanged commands, permissions, pagination and confirmations).                                                                                                                                        | llm-service `GET/PUT/POST .../ai-budget/students...`; roster from Courses                        |
+| Region (in order)      | Shows                                                                                                                                                                                                                                                                           | Source                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Period filter          | Always visible next to the section title (no disclosure); the applied range is written out as `dd/mm/yyyy` UTC days. Default: the current month. It drives everything below except the budget.                                                                                  | —                                                                                                |
+| Period cost            | Estimated cost of the period in USD, as the strongest figure.                                                                                                                                                                                                                   | llm-service `GET /courses/{id}/ai-consumption` (`costUsd`)                                       |
+| Consumption by feature | Calls and estimated cost per feature.                                                                                                                                                                                                                                           | llm-service `GET /courses/{id}/ai-consumption/domains`                                           |
+| Evolution              | Physical cost and tokens per day/week/month for the same range; changing granularity reloads only this report.                                                                                                                                                                  | llm-service `GET /courses/{id}/ai-consumption/credits` (`physical.timeseries`)                   |
+| Spend per student      | Period cost in USD and the two most expensive features with recorded use ("+N" for the rest), in the shared student table (below). Roster students without usage show "No AI use in the period" and sort last. The name opens the student detail in Credits. No credit columns. | llm-service `GET /courses/{id}/ai-consumption/credits/students` (`physical`); names from Courses |
+| Providers              | Technical provider detail, behind a disclosure.                                                                                                                                                                                                                                 | llm-service `GET /courses/{id}/ai-consumption` (`providers`)                                     |
 
-The page owners' logic (allocation, top-up runs, idempotency, permissions, validation, sorting) is unchanged; only the template order changed and the period filter left its card. Their specs were adapted to the new order: the provider table is now expected inside a disclosure.
+Consumption is read-only. Its allocation UI and lifetime USD budget reads were removed; administration belongs exclusively to Credits. Provider detail is a visible kit section while issue #265 is open.
 
-### Credits — the students' assistance credits (read only)
+### Credits — balances and administration
 
 | Region              | Shows                                                                                                                                                                                                                                                                                                                                                                                                                 | Source                                                                       |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
@@ -133,8 +131,45 @@ There is no period filter: balances are current and do not depend on dates. No U
 
 Credits keeps the last summary of the same query during a refresh or a temporary failure, with an inline notice and its observation time; 401/403 hide it. Changing course or identity clears the previous context. 503 shows temporary unavailability without values; 422 restarts cursors. Credit pages re-read every 30 seconds while visible and on tab return, at most once per 15 seconds.
 
-### Pending: administration in credits
+### Credit administration: prepared, submission disabled
 
-Allocation and top-up stay in USD in Consumption. The current commands accept only USD (`allocated_usd`, `amount_usd`); the llm-service team is preparing commands that receive credits and convert internally. Until their contract is published, Credits stays read only: no routes or DTOs are assumed, and nothing converts credits to USD in the browser. When the contract exists, the team will decide whether allocation moves to Credits or both sections offer it.
+The backend handoff specifies credit-writing commands on the cohort AI budget:
 
-Contextual help (`app-help-hint`, topics in `features/courses/help-topics.ts` with their sources): _Estimated consumption_ and _Available to allocate_ beside the cumulative budget in Consumption, _Available credits_ beside the course balance and _Reserved credits_ inside its disclosure in Credits. The texts were approved in Spanish and English on 2026-10-25 and later reworded so that no user-facing text names the server: they say what the value means or when it is checked instead; the meaning of the budget's estimated consumption is still to be confirmed by the llm-service team. They replace the pool and reservation paragraphs that repeated them.
+- PUT `/courses/{cohort}/ai-budget/students/{student}/credit-allocation`: replace the absolute allocation.
+- POST `/courses/{cohort}/ai-budget/students/bulk/credit-allocation`: atomically replace every selected allocation.
+- POST `/courses/{cohort}/ai-budget/students/{student}/top-ups/credits`: increment one allocation.
+
+All requests carry `credits` as a canonical positive integer string, multiple of 10, and a reason.
+Bulk requests also carry `student_ids`. Nothing converts credits to USD or calculates a balance in
+the frontend. Monetary history at the historical `students/{student}/credits` route is not used.
+
+The professor chooses an active student through a searchable kit control or chooses all active
+students for absolute allocation. A top-up is individual: the handoff supplies no bulk top-up API.
+A complete roster, matching course/session context and write permission are required. Confirmation
+freezes the reviewed command; changed recipients or amounts require another review. Repeated clicks
+are blocked while saving. Successful commands invalidate the credit summary and student GETs,
+including reads that started before the write.
+
+Idempotency keys are UUIDs retained by a root service for the same uncertain command across page
+navigation. The fingerprint includes identity, cohort, recipients, mode, credits and reason. Success
+retires that key; the next action gets another. Keys are not persisted across a browser reload.
+
+`COURSE_CREDIT_WRITES_ENABLED` defaults to false in both the form and command service. Fixtures can
+override it. Do not enable it until the writing backend is merged and deployed and its final contract
+is confirmed. The supplied branch was not found on the canonical backend remote during this review.
+No real budget mutation was sent as part of browser validation.
+
+### Disclosure workaround
+
+[UI-kit issue #265](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues/265) tracks direct chevron
+clicks and inherited nested-arrow state. Until the library is fixed, activity filters are visible
+kit sections. Exact balance and accumulated movements use sibling GenericTabs panels with explicit
+ARIA associations and keyboard navigation, avoiding nested disclosure arrows. USD in the financial
+detail is the backend-reported secondary reference, never a frontend conversion.
+
+### Current validation
+
+The focused IA/credit suite passed 72 tests in 14 files. Full repository verify is separately
+reported in `docs/review/pr-1442-professor-ia-implementation.md`; historical checks above do not
+certify the current tree. The course and activity tables clamp pagination after a shrinking refresh,
+and a progressively incomplete roster remains visible with a retry notice and blocks administration.

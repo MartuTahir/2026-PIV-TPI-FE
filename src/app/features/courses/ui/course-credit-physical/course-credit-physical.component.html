@@ -1,3 +1,4 @@
+<!-- ui-kit#265: use visible sections until disclosure chevron hit targets and nested states are fixed. -->
 <section [attr.aria-label]="'courseAiCredits.physical.title' | t">
   @if (!breakdownOnly()) {
     <h3>
@@ -43,7 +44,7 @@
     [emptyMessage]="'courseAiCredits.physical.empty' | t"
   />
   @if (!breakdownOnly()) {
-    <generic-disclosure [flush]="true" [title]="'courseAiCredits.physical.tokenDetails' | t">
+    <generic-section-card [title]="'courseAiCredits.physical.tokenDetails' | t">
       <div class="disclosure-content">
         <app-credit-token-usage
           [usage]="report().totals.usage"
@@ -65,6 +66,6 @@
           </p>
         }
       </div>
-    </generic-disclosure>
+    </generic-section-card>
   }
 </section>

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import {
   GenericChart,
-  GenericDisclosure,
+  GenericSectionCard,
   GenericStat,
   GenericCallout,
   GenericTable,
@@ -22,7 +22,7 @@ import type {
   imports: [
     TPipe,
     GenericChart,
-    GenericDisclosure,
+    GenericSectionCard,
     GenericStat,
     GenericCallout,
     GenericTable,

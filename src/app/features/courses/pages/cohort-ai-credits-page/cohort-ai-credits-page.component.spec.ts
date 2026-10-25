@@ -24,6 +24,7 @@ describe('CohortAiCreditsPageComponent', () => {
   const subject = signal<string | null>('teacher');
   const canWrite = signal(false);
   let params: Subject<ParamMap>;
+  let roster: ReturnType<typeof fakeResource<CourseAiRoster | undefined>>;
   beforeEach(async () => {
     cohort.set({ id: summary.course_cohort_id, aiEnabled: true });
     subject.set('teacher');
@@ -33,7 +34,7 @@ describe('CohortAiCreditsPageComponent', () => {
       paramMap: params.asObservable(),
       snapshot: { paramMap: convertToParamMap({ cohortId: summary.course_cohort_id }) },
     };
-    const roster = fakeResource<CourseAiRoster | undefined>({
+    roster = fakeResource<CourseAiRoster | undefined>({
       students: [
         {
           id: 'membership',
@@ -257,6 +258,36 @@ describe('CohortAiCreditsPageComponent', () => {
     cohort.set({ id: 'other', aiEnabled: false });
     tick();
     expect(text()).toContain('Este curso no tiene IA habilitada');
+  });
+  it('warns about a progressively loaded roster and clamps the page after it shrinks', async () => {
+    await load();
+    const value = roster.value()!;
+    roster.value.set({
+      ...value,
+      complete: false,
+      pendingPages: 1,
+      students: [
+        ...value.students,
+        ...Array.from({ length: 25 }, (_, i) => ({
+          id: 'm' + i,
+          userId: 's' + i,
+          fullName: 'Student ' + i,
+          email: '',
+          role: 'STUDENT' as const,
+          status: 'ACTIVE',
+        })),
+      ],
+    });
+    tick();
+    expect(fixture.componentInstance.rosterIncomplete()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).not.toBeNull();
+    fixture.componentInstance.page.set(2);
+    tick();
+    expect(fixture.componentInstance.page()).toBe(2);
+    roster.value.set(value);
+    tick();
+    expect(fixture.componentInstance.page()).toBe(0);
+    expect(fixture.componentInstance.rosterIncomplete()).toBe(false);
   });
   it('searches students by name ignoring accents and says when nobody matches', async () => {
     await load();

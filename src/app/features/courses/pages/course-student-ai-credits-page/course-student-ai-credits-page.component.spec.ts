@@ -147,7 +147,7 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     expect(held.request.params.has('cursor')).toBe(false);
     held.flush(reservations);
     await settle();
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('generic-tabs')).toHaveLength(0);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('generic-tabs')).toHaveLength(1);
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('form')).toHaveLength(1);
     expect(text()).toContain('Reservas de cr\u00e9ditos');
     page.setActivityType('usage');

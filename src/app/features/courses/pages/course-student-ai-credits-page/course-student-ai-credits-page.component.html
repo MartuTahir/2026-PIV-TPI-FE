@@ -1,9 +1,22 @@
+<!-- ui-kit#265: use visible sections until disclosure chevron hit targets and nested states are fixed. -->
 <section class="page">
   <app-course-tab-header
     headingId="credits-title"
     [heading]="'courseAiCredits.studentTitle' | t"
     [description]="name()"
-  />
+  >
+    @if (context.cohortId(); as cohort) {
+      <a
+        actions
+        genericButton
+        variant="secondary"
+        [routerLink]="['/courses', cohort, 'ai-consumption', 'credits']"
+      >
+        <generic-icon name="arrow-left" [size]="16" />
+        {{ 'common.actions.backTo' | t: { name: ('courseAiCredits.title' | t) } }}
+      </a>
+    }
+  </app-course-tab-header>
   @if (!context.aiEnabled()) {
     <generic-empty-state
       [title]="'aiCredits.disabled.title' | t"
@@ -30,10 +43,9 @@
         </div>
       }
       @if (section() !== 'summary') {
-        <generic-disclosure
-          [flush]="true"
+        <generic-section-card
           [title]="'courseAiCredits.period.title' | t"
-          [summary]="
+          [description]="
             context.range().from
               ? context.range().from + ' / ' + context.range().to
               : ('courseAiCredits.layout.filterHint' | t)
@@ -74,7 +86,7 @@
               </generic-button>
             </form>
           </div>
-        </generic-disclosure>
+        </generic-section-card>
       }
       @if (roster.error()) {
         <generic-callout tone="info">
@@ -134,7 +146,7 @@
         />
       }
       @if (displayed(); as data) {
-        <generic-disclosure [flush]="true" [title]="'courseAiCredits.layout.accountDetails' | t">
+        <section [attr.aria-label]="'courseAiCredits.layout.accountDetails' | t">
           <div class="filter-content">
             <app-course-credit-financial
               mode="details"
@@ -149,7 +161,7 @@
               <app-credit-availability [availability]="data.availability" />
             }
           </div>
-        </generic-disclosure>
+        </section>
       }
     </div>
   }
