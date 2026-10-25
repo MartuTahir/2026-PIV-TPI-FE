@@ -68,6 +68,8 @@ export class CommunityFeedComponent {
   readonly canAskQuestion = input(false);
   /** Color of the cohort for the card outlines, or null for the neutral border. */
   readonly accentColor = input<string | null>(null);
+  /** Whether to show the forum name on cards (e.g. in "All Forums" view). */
+  readonly showForumName = input(false);
   /** Number of resolutions for this challenge/filter that are locked for this viewer (D18). */
   readonly lockedCount = input(0);
   /** Estimated release ISO timestamp for locked resolutions of a single challenge. */

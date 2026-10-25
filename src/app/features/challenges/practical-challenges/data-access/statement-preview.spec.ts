@@ -1,5 +1,9 @@
 import { ChallengeType } from './practical-challenges.models';
-import { STATEMENT_PREVIEW_TYPES, supportsStatementPreview } from './statement-preview';
+import {
+  rendersStatementAsMarkdown,
+  STATEMENT_PREVIEW_TYPES,
+  supportsStatementPreview,
+} from './statement-preview';
 
 describe('statement-preview', () => {
   it('lists the architecture modeling type as the only previewable type today', () => {
@@ -21,5 +25,29 @@ describe('statement-preview', () => {
     expect(supportsStatementPreview('')).toBe(false);
     expect(supportsStatementPreview(null)).toBe(false);
     expect(supportsStatementPreview(undefined)).toBe(false);
+  });
+
+  describe('rendersStatementAsMarkdown', () => {
+    it('renders the architecture modeling statement, which has an authoring preview', () => {
+      expect(rendersStatementAsMarkdown(ChallengeType.ArchitectureAndMicroservicesModeling)).toBe(
+        true,
+      );
+    });
+
+    it('renders the algorithms statement, which is the README of its template repository', () => {
+      expect(rendersStatementAsMarkdown(ChallengeType.AlgorithmsWithAutomaticTests)).toBe(true);
+    });
+
+    it('shows the statement of the other challenge types as typed', () => {
+      expect(rendersStatementAsMarkdown(ChallengeType.Refactoring)).toBe(false);
+      expect(rendersStatementAsMarkdown(ChallengeType.TimedHackathon)).toBe(false);
+    });
+
+    it('shows the statement as typed for an unknown, empty or missing type', () => {
+      expect(rendersStatementAsMarkdown('SOMETHING_ELSE')).toBe(false);
+      expect(rendersStatementAsMarkdown('')).toBe(false);
+      expect(rendersStatementAsMarkdown(null)).toBe(false);
+      expect(rendersStatementAsMarkdown(undefined)).toBe(false);
+    });
   });
 });

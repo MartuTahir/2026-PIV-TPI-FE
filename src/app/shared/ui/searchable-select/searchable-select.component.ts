@@ -18,6 +18,8 @@ import { I18nPort } from '../../../core/i18n';
 export interface SearchableSelectOption {
   value: string;
   label: string;
+  /** Second line of the option in the list, to tell apart entries with the same label. */
+  description?: string;
 }
 
 /** Unique ids per instance, so two pickers on one page never share their list or label. */
@@ -52,83 +54,90 @@ function normalize(text: string): string {
           <span class="field-required">({{ requiredText() }})</span>
         }
       </label>
-      <div
-        class="control tpi-control"
-        [class.is-open]="isOpen()"
-        [class.is-disabled]="disabled()"
-        [attr.title]="disabled() ? disabledHint() || null : null"
-      >
-        <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
-        </svg>
-        <input
-          #inputRef
-          [id]="id + '-input'"
-          class="input"
-          type="text"
-          role="combobox"
-          autocomplete="off"
-          aria-autocomplete="list"
-          aria-haspopup="listbox"
-          [attr.aria-expanded]="isOpen()"
-          [attr.aria-controls]="isOpen() ? id + '-list' : null"
-          [attr.aria-activedescendant]="activeOptionId()"
-          [attr.aria-invalid]="error() ? 'true' : null"
-          [attr.aria-required]="required() ? 'true' : null"
-          [attr.aria-describedby]="describedBy()"
-          [placeholder]="placeholderText()"
-          [disabled]="disabled()"
-          [value]="text()"
-          (focus)="selectText()"
-          (click)="openList()"
-          (input)="onType($any($event.target).value)"
-          (keydown)="onKeydown($event)"
-        />
-        <!-- A bare button, not the kit's icon button: its own border and background would sit inside
+      <!-- The list hangs from the control, not from the whole field: a hint under the control
+           would otherwise push the options below it. -->
+      <div class="anchor">
+        <div
+          class="control tpi-control"
+          [class.is-open]="isOpen()"
+          [class.is-disabled]="disabled()"
+          [attr.title]="disabled() ? disabledHint() || null : null"
+        >
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            #inputRef
+            [id]="id + '-input'"
+            class="input"
+            type="text"
+            role="combobox"
+            autocomplete="off"
+            aria-autocomplete="list"
+            aria-haspopup="listbox"
+            [attr.aria-expanded]="isOpen()"
+            [attr.aria-controls]="isOpen() ? id + '-list' : null"
+            [attr.aria-activedescendant]="activeOptionId()"
+            [attr.aria-invalid]="error() ? 'true' : null"
+            [attr.aria-required]="required() ? 'true' : null"
+            [attr.aria-describedby]="describedBy()"
+            [placeholder]="placeholderText()"
+            [disabled]="disabled()"
+            [value]="text()"
+            (focus)="selectText()"
+            (click)="openList()"
+            (input)="onType($any($event.target).value)"
+            (keydown)="onKeydown($event)"
+          />
+          <!-- A bare button, not the kit's icon button: its own border and background would sit inside
              the field's. The name stays fixed; aria-expanded tells whether the list is open.
              ui-kit#162: part of the searchable combobox the kit does not have yet. -->
-        <button
-          type="button"
-          class="chevron-btn"
-          tabindex="-1"
-          aria-haspopup="listbox"
-          [attr.aria-label]="toggleListLabel()"
-          [attr.aria-expanded]="isOpen()"
-          [attr.aria-controls]="isOpen() ? id + '-list' : null"
-          [disabled]="disabled()"
-          (click)="toggleList()"
-        >
-          <svg class="chevron" [class.open]="isOpen()" viewBox="0 0 24 24" aria-hidden="true">
-            <polyline points="6 9 12 15 18 9" />
-          </svg>
-        </button>
-      </div>
+          <button
+            type="button"
+            class="chevron-btn"
+            tabindex="-1"
+            aria-haspopup="listbox"
+            [attr.aria-label]="toggleListLabel()"
+            [attr.aria-expanded]="isOpen()"
+            [attr.aria-controls]="isOpen() ? id + '-list' : null"
+            [disabled]="disabled()"
+            (click)="toggleList()"
+          >
+            <svg class="chevron" [class.open]="isOpen()" viewBox="0 0 24 24" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+        </div>
 
-      @if (isOpen()) {
-        <ul class="list" role="listbox" [id]="id + '-list'" [attr.aria-label]="label()">
-          @for (option of filtered(); track option.value; let index = $index) {
-            <!-- Focus stays in the input (aria-activedescendant); tabindex -1 and the Enter
+        @if (isOpen()) {
+          <ul class="list" role="listbox" [id]="id + '-list'" [attr.aria-label]="label()">
+            @for (option of filtered(); track option.value; let index = $index) {
+              <!-- Focus stays in the input (aria-activedescendant); tabindex -1 and the Enter
                  handler only cover an option focused some other way. -->
-            <li
-              role="option"
-              class="option"
-              tabindex="-1"
-              [id]="id + '-option-' + index"
-              [class.is-active]="index === activeIndex()"
-              [attr.aria-selected]="option.value === value()"
-              (mousedown)="$event.preventDefault()"
-              (click)="pick(option)"
-              (keydown.enter)="pick(option)"
-              (mouseenter)="activeIndex.set(index)"
-            >
-              {{ option.label }}
-            </li>
-          } @empty {
-            <li class="empty" role="presentation">{{ noResultsText() }}</li>
-          }
-        </ul>
-      }
+              <li
+                role="option"
+                class="option"
+                tabindex="-1"
+                [id]="id + '-option-' + index"
+                [class.is-active]="index === activeIndex()"
+                [attr.aria-selected]="option.value === value()"
+                (mousedown)="$event.preventDefault()"
+                (click)="pick(option)"
+                (keydown.enter)="pick(option)"
+                (mouseenter)="activeIndex.set(index)"
+              >
+                {{ option.label }}
+                @if (option.description) {
+                  <span class="option-description">{{ option.description }}</span>
+                }
+              </li>
+            } @empty {
+              <li class="empty" role="presentation">{{ noResultsText() }}</li>
+            }
+          </ul>
+        }
+      </div>
 
       @if (error()) {
         <p class="field-error" role="alert" [id]="id + '-error'">{{ error() }}</p>
@@ -142,7 +151,7 @@ function normalize(text: string): string {
       display: block;
     }
 
-    .field {
+    .anchor {
       position: relative;
     }
 
@@ -297,6 +306,13 @@ function normalize(text: string): string {
       background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
     }
 
+    .option-description {
+      display: block;
+      font-size: var(--fs-small);
+      font-weight: 400;
+      color: var(--tpi-text-secondary, #94a3b8);
+    }
+
     .option[aria-selected='true'] {
       font-weight: 600;
       color: var(--tpi-primary, #38bdf8);
@@ -333,9 +349,16 @@ export class SearchableSelectComponent {
   readonly required = input(false);
   /** The word that says it, so the host can change it. */
   readonly requiredLabel = input('');
+  /**
+   * Whether the picker narrows `options` by what the user types. Turn it off when the host
+   * narrows them itself (a server-side search): it listens to `queryChange` and sends the matches.
+   */
+  readonly filterLocally = input(true);
 
   /** Emits the value of the option the user picks. */
   readonly valueChange = output<string>();
+  /** Emits what the user types, and an empty text when the search ends (a pick, Escape, Tab). */
+  readonly queryChange = output<string>();
 
   readonly id = `searchable-select-${nextInstanceId++}`;
   readonly isOpen = signal(false);
@@ -358,7 +381,7 @@ export class SearchableSelectComponent {
 
   readonly filtered = computed(() => {
     const query = normalize(this.query().trim());
-    return query === ''
+    return query === '' || !this.filterLocally()
       ? this.options()
       : this.options().filter(option => normalize(option.label).includes(query));
   });
@@ -421,8 +444,12 @@ export class SearchableSelectComponent {
   }
 
   close(): void {
+    const searched = this.query() !== '';
     this.isOpen.set(false);
     this.query.set('');
+    if (searched) {
+      this.queryChange.emit('');
+    }
   }
 
   onType(text: string): void {
@@ -431,6 +458,7 @@ export class SearchableSelectComponent {
     }
     this.query.set(text);
     this.activeIndex.set(0);
+    this.queryChange.emit(text);
   }
 
   onKeydown(event: KeyboardEvent): void {

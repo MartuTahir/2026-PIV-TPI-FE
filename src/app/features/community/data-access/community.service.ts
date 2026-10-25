@@ -22,6 +22,8 @@ import {
   Forum,
   ModerationActionRequest,
   ModerationActionResponse,
+  ModerationAuditPage,
+  ModerationAuditQuery,
   PostComment,
   PostDetail,
   PostAttachment,
@@ -152,6 +154,31 @@ export class CommunityService {
         url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/reports`,
         params,
         // The tray renders its own message for every failure; no global toast on top.
+        context: INLINE_FAILURE.context,
+      };
+    });
+  }
+
+  /**
+   * One page of the cohort moderation audit log, newest first.
+   *
+   * @param query Signal emitting the audit query, or `undefined` to keep it idle.
+   * @returns Resource with the requested page of audit entries.
+   */
+  moderationAuditPage(
+    query: () => ModerationAuditQuery | undefined,
+  ): HttpResourceRef<ModerationAuditPage | undefined> {
+    return this.http.resource<ModerationAuditPage>(() => {
+      const current = query();
+      if (!current) return undefined;
+      let params = new HttpParams().set('page', current.page).set('size', current.size);
+      if (current.action) params = params.set('action', current.action);
+      if (current.moderatorUserId) {
+        params = params.set('moderator_user_id', current.moderatorUserId);
+      }
+      return {
+        url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/moderation-audit`,
+        params,
         context: INLINE_FAILURE.context,
       };
     });

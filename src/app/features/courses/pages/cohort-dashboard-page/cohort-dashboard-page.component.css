@@ -1,0 +1,10 @@
+:host {
+  display: block;
+}
+
+.dashboard {
+  display: grid;
+  gap: var(--page-gap);
+  color: var(--tpi-text);
+  min-width: 0;
+}
