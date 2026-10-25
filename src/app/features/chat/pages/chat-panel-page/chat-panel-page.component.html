@@ -134,7 +134,7 @@
   </p>
 </app-chat-panel>
 
-<ng-template #expandedTpl>
+@if (expanded()) {
   <div
     class="chat-expanded-overlay"
     [class.chat-expanded-overlay-difusion]="expandedTab() === 'difusion'"
@@ -525,4 +525,4 @@
       </aside>
     }
   </div>
-</ng-template>
+}

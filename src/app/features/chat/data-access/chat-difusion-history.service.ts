@@ -1,4 +1,6 @@
-import { Injectable, effect, signal } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
+
+import { onSessionReset } from '../../../core/auth/session-reset';
 
 /** One text already sent inside a diffusion. */
 export interface DifusionStoredMessage {
@@ -18,7 +20,7 @@ export interface DifusionAudience {
 
 /**
  * A diffusion the signed-in person keeps reusing: the name, the participants and every message.
- * This is chat history, not an authentication token or a role.
+ * It lives in memory until `GET /api/notifications/chat/broadcasts` exists.
  */
 export interface DifusionHistoryItem extends DifusionAudience {
   readonly id: string;
@@ -27,24 +29,26 @@ export interface DifusionHistoryItem extends DifusionAudience {
   readonly messages: readonly DifusionStoredMessage[];
 }
 
-const DIFUSION_HISTORY_KEY = 'tpi.chat.difusion-history';
 const HISTORY_LIMIT = 50;
 
 /**
- * Remembers the diffusions of this browser so the same audience can be opened again.
- * The notifications API can create a broadcast, but it still has no list or delete for them.
+ * Remembers the diffusions of this visit so the same audience can be opened again.
+ * Sends go to `POST /api/notifications/chat/broadcasts`. That API still has no list
+ * or delete, so the history stays in a signal until it does, and logout clears it.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatDifusionHistoryService {
-  private readonly itemsState = signal<readonly DifusionHistoryItem[]>(readDifusionHistory());
+  private readonly itemsState = signal<readonly DifusionHistoryItem[]>([]);
 
   readonly items = this.itemsState.asReadonly();
 
   constructor() {
-    effect(() => {
-      const items = this.itemsState();
-      localStorage.setItem(DIFUSION_HISTORY_KEY, JSON.stringify(items));
-    });
+    onSessionReset(() => this.reset());
+  }
+
+  /** Drops every diffusion. Called when the session ends. */
+  reset(): void {
+    this.itemsState.set([]);
   }
 
   add(item: DifusionHistoryItem): DifusionHistoryItem {
@@ -76,66 +80,4 @@ export class ChatDifusionHistoryService {
   remove(id: string): void {
     this.itemsState.update(history => history.filter(item => item.id !== id));
   }
-}
-
-function readDifusionHistory(): DifusionHistoryItem[] {
-  try {
-    const raw = localStorage.getItem(DIFUSION_HISTORY_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .map(normalizeHistoryItem)
-      .filter((item): item is DifusionHistoryItem => item !== null)
-      .slice(0, HISTORY_LIMIT);
-  } catch {
-    return [];
-  }
-}
-
-function stringList(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === 'string')
-    : [];
-}
-
-function normalizeMessage(value: unknown): DifusionStoredMessage | null {
-  if (!value || typeof value !== 'object') return null;
-  const message = value as Partial<DifusionStoredMessage>;
-  if (typeof message.body !== 'string' || typeof message.sentAt !== 'string') return null;
-  return {
-    id: typeof message.id === 'string' && message.id.length > 0 ? message.id : crypto.randomUUID(),
-    body: message.body,
-    sentAt: message.sentAt,
-  };
-}
-
-function normalizeHistoryItem(value: unknown): DifusionHistoryItem | null {
-  if (!value || typeof value !== 'object') return null;
-  const item = value as Partial<DifusionHistoryItem> & { message?: unknown };
-  if (typeof item.id !== 'string' || typeof item.name !== 'string') return null;
-  const stored = Array.isArray(item.messages)
-    ? item.messages
-        .map(normalizeMessage)
-        .filter((message): message is DifusionStoredMessage => message !== null)
-    : [];
-  const messages =
-    stored.length > 0
-      ? stored
-      : typeof item.message === 'string' && typeof item.sentAt === 'string'
-        ? [{ id: `${item.id}-legacy`, body: item.message, sentAt: item.sentAt }]
-        : [];
-  if (messages.length === 0) return null;
-  const recipientIds = stringList(item.recipientIds);
-  return {
-    id: item.id,
-    name: item.name,
-    sentAt: typeof item.sentAt === 'string' ? item.sentAt : messages[0].sentAt,
-    recipientCount:
-      typeof item.recipientCount === 'number' ? item.recipientCount : recipientIds.length,
-    courseNames: stringList(item.courseNames),
-    recipientIds,
-    recipientNames: stringList(item.recipientNames),
-    courseIds: stringList(item.courseIds),
-    messages,
-  };
 }

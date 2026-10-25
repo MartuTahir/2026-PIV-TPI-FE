@@ -119,6 +119,9 @@
 /* ── Expanded full-screen overlay ── */
 
 .chat-expanded-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
   width: 100%;
   height: 100%;
   display: grid;

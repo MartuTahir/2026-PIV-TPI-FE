@@ -1,53 +1,65 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, effect, inject, signal } from '@angular/core';
 
+import { onSessionReset } from '../../../core/auth/session-reset';
+import type { NotificationPreferenceCategoryCode } from './models/notification-preferences.model';
 import { tabForCategory, type NotificationFilterTabId } from './notification-filter-tabs';
-
-const STORAGE_KEY = 'tpi.notification.mutedCategories';
+import { NotificationPreferencesService } from './services/notification-preferences.service';
 
 /**
- * Categories whose arrival sound is silenced. The choice stays in this browser.
+ * Categories whose arrival sound is silenced. The choice follows
+ * `NotificationPreferencesService` (`/api/notifications/preferences`) and stays
+ * in memory for this visit. Logout clears it with the preferences.
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationMuteService {
-  private readonly mutedState = signal<ReadonlySet<NotificationFilterTabId>>(this.read());
+  private readonly preferences = inject(NotificationPreferencesService);
+  private readonly mutedState = signal<ReadonlySet<NotificationFilterTabId>>(new Set());
 
   readonly muted = this.mutedState.asReadonly();
+
+  constructor() {
+    effect(() => {
+      const categories = this.preferences.categories();
+      const muted = new Set<NotificationFilterTabId>();
+      for (const [code, enabled] of Object.entries(categories)) {
+        if (enabled === false) muted.add(tabForCategory(code));
+      }
+      this.mutedState.set(muted);
+    });
+    onSessionReset(() => this.reset());
+  }
 
   isMuted(category: string | null | undefined): boolean {
     return this.mutedState().has(tabForCategory(category));
   }
 
   toggle(category: string | null | undefined): void {
-    const tab = tabForCategory(category);
-    const next = new Set(this.mutedState());
-    if (next.has(tab)) {
-      next.delete(tab);
-    } else {
-      next.add(tab);
-    }
-    this.mutedState.set(next);
-    this.write(next);
+    const code = preferenceCode(category);
+    const nextEnabled = this.isMuted(category);
+    this.preferences.setCategoryEnabled(code, nextEnabled);
+    this.preferences.updatePreferences({ categories: { [code]: nextEnabled } }).subscribe({
+      error: () => this.preferences.setCategoryEnabled(code, !nextEnabled),
+    });
   }
 
-  private read(): ReadonlySet<NotificationFilterTabId> {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return new Set();
-      const parsed: unknown = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return new Set();
-      return new Set(
-        parsed.filter((value): value is NotificationFilterTabId => typeof value === 'string'),
-      );
-    } catch {
-      return new Set();
-    }
+  /** Drops the in-memory mute set. Preferences reset on their own at logout. */
+  reset(): void {
+    this.mutedState.set(new Set());
   }
+}
 
-  private write(muted: ReadonlySet<NotificationFilterTabId>): void {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([...muted]));
-    } catch {
-      // A private window can refuse storage; the mute still applies for this visit.
-    }
+function preferenceCode(category: string | null | undefined): NotificationPreferenceCategoryCode {
+  switch (tabForCategory(category)) {
+    case 'CHALLENGES':
+      return 'DESAFIOS';
+    case 'GRADES':
+    case 'ALERTS':
+      return 'NOTAS';
+    case 'MARKET':
+      return 'SUBASTAS';
+    case 'CHAT':
+      return 'MENSAJES';
+    default:
+      return 'SISTEMA';
   }
 }

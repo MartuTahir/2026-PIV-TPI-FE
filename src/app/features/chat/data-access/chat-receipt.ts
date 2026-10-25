@@ -1,5 +1,5 @@
-const TYPING_KEY = 'tpi.chat.typing';
-const READ_KEY = 'tpi.chat.read';
+import { onSessionReset } from '../../../core/auth/session-reset';
+
 const TYPING_MS = 2500;
 
 interface ChatNote {
@@ -8,50 +8,41 @@ interface ChatNote {
   readonly at: number;
 }
 
-function notes(key: string): ChatNote[] {
-  if (typeof localStorage === 'undefined') return [];
-  try {
-    const parsed = JSON.parse(localStorage.getItem(key) ?? '[]') as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (note): note is ChatNote =>
-        !!note &&
-        typeof note === 'object' &&
-        typeof (note as ChatNote).channelId === 'string' &&
-        typeof (note as ChatNote).userId === 'string' &&
-        typeof (note as ChatNote).at === 'number',
-    );
-  } catch {
-    return [];
-  }
+/**
+ * Typing and read notes for the open tab. The server cursor is
+ * `POST /api/notifications/chat/channels/{channelId}/read`; these notes only
+ * decide "visto" and "escribiendo…" until that response arrives. They live in
+ * memory and are dropped on logout so the next person does not inherit them.
+ */
+let typingNotes: ChatNote[] = [];
+let readNotes: ChatNote[] = [];
+
+export function resetChatReceipts(): void {
+  typingNotes = [];
+  readNotes = [];
 }
 
-function writeNotes(key: string, next: readonly ChatNote[]): void {
-  if (typeof localStorage === 'undefined') return;
-  localStorage.setItem(key, JSON.stringify(next));
-}
+onSessionReset(resetChatReceipts);
 
-/** The open room is being written in. Another session of this browser can show "escribiendo…". */
+/** The open room is being written in. */
 export function noteTyping(channelId: string, userId: string): void {
   const now = Date.now();
-  const kept = notes(TYPING_KEY).filter(
+  const kept = typingNotes.filter(
     note => now - note.at < TYPING_MS && !(note.channelId === channelId && note.userId === userId),
   );
-  writeNotes(TYPING_KEY, [...kept, { channelId, userId, at: now }]);
+  typingNotes = [...kept, { channelId, userId, at: now }];
 }
 
 /** The room is on screen, so messages up to this moment count as read for this person. */
 export function noteRead(channelId: string, userId: string): void {
-  const kept = notes(READ_KEY).filter(
-    note => !(note.channelId === channelId && note.userId === userId),
-  );
-  writeNotes(READ_KEY, [...kept, { channelId, userId, at: Date.now() }]);
+  const kept = readNotes.filter(note => !(note.channelId === channelId && note.userId === userId));
+  readNotes = [...kept, { channelId, userId, at: Date.now() }];
 }
 
 /** Someone else in this room wrote in the last few seconds. */
 export function othersTyping(channelId: string, selfId: string | null): boolean {
   const now = Date.now();
-  return notes(TYPING_KEY).some(
+  return typingNotes.some(
     note => note.channelId === channelId && note.userId !== selfId && now - note.at < TYPING_MS,
   );
 }
@@ -69,7 +60,7 @@ export function seenByEveryone(
   if (!Number.isFinite(messageAt)) return false;
   const others = memberIds.filter(id => id && id !== selfId);
   if (others.length === 0) return false;
-  const reads = notes(READ_KEY).filter(note => note.channelId === channelId);
+  const reads = readNotes.filter(note => note.channelId === channelId);
   return others.every(id => reads.some(note => note.userId === id && note.at >= messageAt));
 }
 

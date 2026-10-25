@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { lastSeenOwnId, noteRead, type SeenCandidate } from './chat-receipt';
+import { lastSeenOwnId, noteRead, resetChatReceipts, type SeenCandidate } from './chat-receipt';
 
 const ROOM = 'room-1';
 const MESSAGES: readonly SeenCandidate[] = [
@@ -10,7 +10,7 @@ const MESSAGES: readonly SeenCandidate[] = [
 ];
 
 describe('lastSeenOwnId', () => {
-  afterEach(() => localStorage.clear());
+  afterEach(() => resetChatReceipts());
 
   it('keeps visto on the last message already read when a newer one is still unread', () => {
     noteRead(ROOM, 'peer');

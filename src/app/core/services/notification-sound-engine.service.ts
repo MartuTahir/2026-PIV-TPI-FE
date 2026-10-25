@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
+import { onSessionReset } from '../auth/session-reset';
 import { environment } from '../../../environments/environment';
 
 /** Available custom notification sound kinds. */
@@ -62,9 +63,6 @@ export function resolveSoundKindFromCategory(
 
 /** Cooldown window in ms to prevent audio cacophony during event bursts. */
 export const AUDIO_COOLDOWN_MS = 400;
-
-/** Storage key to remember custom sounds feature flag override if any. */
-export const CUSTOM_SOUNDS_STORAGE_KEY = 'app_custom_notification_sounds_enabled';
 
 /**
  * Fallback Web Audio API chime implementation used when custom sounds feature flag is off.
@@ -143,6 +141,7 @@ export class NotificationSoundEngineService {
 
   constructor() {
     this.preloadAllBuffers();
+    onSessionReset(() => this.resetSession());
   }
 
   /**
@@ -197,11 +196,6 @@ export class NotificationSoundEngineService {
    */
   setCustomSoundsEnabled(enabled: boolean): void {
     this.customSoundsEnabledState.set(enabled);
-    try {
-      localStorage.setItem(CUSTOM_SOUNDS_STORAGE_KEY, String(enabled));
-    } catch {
-      // Storage unavailable in restricted/headless contexts.
-    }
   }
 
   /**
@@ -211,6 +205,13 @@ export class NotificationSoundEngineService {
     this.lastPlayedTimestamp = 0;
     this.seenEventIds.clear();
     this.stopActiveAudio();
+  }
+
+  /** Restores the environment flag and the default user sound when the session ends. */
+  resetSession(): void {
+    this.resetState();
+    this.customSoundsEnabledState.set(this.loadFeatureFlagInitial());
+    this.userSoundEnabledState.set(true);
   }
 
   /**
@@ -339,17 +340,7 @@ export class NotificationSoundEngineService {
   }
 
   private loadFeatureFlagInitial(): boolean {
-    try {
-      const stored = localStorage.getItem(CUSTOM_SOUNDS_STORAGE_KEY);
-      if (stored !== null) {
-        return stored === 'true';
-      }
-    } catch {
-      // Ignore localStorage access failures.
-    }
-    const envFlag = (environment as unknown as { customNotificationSoundsEnabled?: boolean })
-      .customNotificationSoundsEnabled;
-    return envFlag ?? true;
+    return environment.customNotificationSoundsEnabled ?? true;
   }
 
   private rememberEventId(eventId: string): void {

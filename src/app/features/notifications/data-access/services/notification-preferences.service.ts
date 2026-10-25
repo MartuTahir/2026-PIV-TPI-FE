@@ -3,6 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 
 import { Observable, tap } from 'rxjs';
 
+import { onSessionReset } from '../../../../core/auth/session-reset';
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
@@ -49,6 +50,19 @@ export class NotificationPreferencesService {
 
   /** Whether a network operation is in progress. */
   readonly isLoading = this.isLoadingState.asReadonly();
+
+  constructor() {
+    onSessionReset(() => this.reset());
+  }
+
+  /** Restores the default categories and sound so the next person starts clean. */
+  reset(): void {
+    this.categoriesState.set({ ...DEFAULT_CATEGORIES });
+    this.soundEnabledState.set(true);
+    this.isLoadedState.set(false);
+    this.isLoadingState.set(false);
+    this.soundEngine.setUserSoundEnabled(true);
+  }
 
   /**
    * Helper to check whether a specific category code or alias is enabled.

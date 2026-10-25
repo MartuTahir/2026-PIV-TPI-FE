@@ -3,19 +3,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  TemplateRef,
-  ViewContainerRef,
   computed,
   effect,
   inject,
   signal,
   untracked,
-  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription, finalize } from 'rxjs';
-import { Overlay, OverlayRef } from '@angular/cdk/overlay';
-import { TemplatePortal } from '@angular/cdk/portal';
 
 import {
   GenericButtonStyle,
@@ -137,11 +132,6 @@ export class ChatPanelPageComponent {
   private readonly regional = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
-
-  private readonly cdkOverlay = inject(Overlay);
-  private readonly vcr = inject(ViewContainerRef);
-  private expandedOverlayRef: OverlayRef | null = null;
-  private readonly expandedTpl = viewChild<TemplateRef<unknown>>('expandedTpl');
 
   readonly isAdmin = computed(() => this.data.actorRole() === 'ADMIN');
   readonly isProfessor = computed(() => this.data.actorRole() === 'PROFESSOR');
@@ -410,32 +400,6 @@ export class ChatPanelPageComponent {
     effect(() => {
       const peerIds = this.state.isOpen() ? this.listedPeerIds() : [];
       untracked(() => this.presence.watchUsers(PRESENCE_OWNER, peerIds));
-    });
-
-    // The expanded chat is a full-viewport grid. GenericModal tops out at 960px and
-    // GenericDrawer at 1080px, and both stay inside the template, so a transformed
-    // popover pane would trap position:fixed. A CDK overlay is the sibling that
-    // escapes that pane; it is not a second modal.
-    effect(() => {
-      const isExpanded = this.expanded();
-      const tpl = this.expandedTpl();
-      untracked(() => {
-        if (isExpanded && tpl) {
-          this.expandedOverlayRef = this.cdkOverlay.create({
-            hasBackdrop: false,
-            positionStrategy: this.cdkOverlay.position().global().top('0').left('0'),
-            scrollStrategy: this.cdkOverlay.scrollStrategies.block(),
-            width: '100vw',
-            height: '100vh',
-            panelClass: 'chat-expanded-cdk-pane',
-          });
-          this.expandedOverlayRef.attach(new TemplatePortal(tpl, this.vcr));
-        } else {
-          this.expandedOverlayRef?.detach();
-          this.expandedOverlayRef?.dispose();
-          this.expandedOverlayRef = null;
-        }
-      });
     });
   }
 

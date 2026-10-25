@@ -28,6 +28,8 @@ import {
 } from './chat.models';
 
 const CHAT_API = '/notifications/chat';
+/** `HttpGenericService` prefixes `/api`, so this is `POST /api/notifications/chat/broadcasts`. */
+const BROADCASTS_PATH = `${CHAT_API}/broadcasts`;
 
 /**
  * Context of the calls that the chat panel makes for its own sake (badges, channel lookup,
@@ -265,7 +267,7 @@ export class ChatService {
    */
   /** Sends one private text to many people (`POST /api/notifications/chat/broadcasts`). */
   createBroadcast(request: CreateBroadcastRequest): Observable<void> {
-    return this.http.post<void, CreateBroadcastRequest>(`${CHAT_API}/broadcasts`, request);
+    return this.http.post<void, CreateBroadcastRequest>(BROADCASTS_PATH, request);
   }
 
   createFriendGroup(request: CreateFriendGroupRequest): Observable<Conversation> {
