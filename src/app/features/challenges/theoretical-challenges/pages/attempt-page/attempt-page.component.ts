@@ -206,6 +206,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericSegmented,
     GenericPageLoading,
     GenericTooltip,
+    OverlayFocusDirective,
     PresentationModePickerComponent,
     SentCheckComponent,
     TPipe,

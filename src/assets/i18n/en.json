@@ -2635,6 +2635,12 @@
     },
     "remove": "Archive",
     "loadContent": "Add content",
+    "editQuestions": "Edit questions",
+    "quizEdit": {
+      "title": "Quiz",
+      "action": "Edit questions",
+      "archived": "This challenge is archived: its questions can no longer be edited."
+    },
     "create": "Create challenge",
     "marketplace": "Shared catalog",
     "theoreticalBank": "Theoretical challenges",
@@ -4292,6 +4298,7 @@
       "editTitle": "Edit question",
       "newSubtitle": "It is added to the quiz and reaches your bank when you save the quiz.",
       "editBankSubtitle": "Changes are saved to your bank as a new version when you save the quiz.",
+      "editSavedSubtitle": "Changes go to the new version of the quiz when you save it; earlier attempts keep the question as it was.",
       "closeEditor": "Close the editor",
       "chooseType": "Question type",
       "typesNoun": "types",
@@ -4408,6 +4415,16 @@
     },
     "back": "Challenge catalog",
     "title": "My quiz",
+    "edit": {
+      "title": "Edit quiz",
+      "loading": "Loading the quiz…",
+      "attemptsTitle": "This quiz already has attempts",
+      "attempts": "In progress: {{ open }} · Submitted: {{ submitted }}. They keep their version and grade; the next attempts get the one you save.",
+      "failedTitle": "We could not load the quiz",
+      "failed": "Try again in a moment. If the problem continues, go back to the list.",
+      "retry": "Try again",
+      "backToCatalog": "Back to the challenges"
+    },
     "information": {
       "title": "Quiz information",
       "description": "The available information follows the current theoretical-challenge contract.",
@@ -4556,7 +4573,8 @@
       "totalMismatch": "Scores must add up to exactly {{total}}.",
       "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
       "wizardArcade": "A wizard quiz cannot be composed in arcade mode: the wizard is played on its own screens. Choose the classic mode.",
-      "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over."
+      "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over.",
+      "replacedMeanwhile": "Another save changed this quiz while you were editing it, so we did not overwrite it. Open it again to see the current version."
     },
     "mode": {
       "navigation": "Navigation",

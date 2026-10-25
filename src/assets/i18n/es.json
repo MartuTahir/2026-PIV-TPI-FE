@@ -2635,6 +2635,12 @@
     },
     "remove": "Archivar",
     "loadContent": "Cargar contenido",
+    "editQuestions": "Editar preguntas",
+    "quizEdit": {
+      "title": "Cuestionario",
+      "action": "Editar preguntas",
+      "archived": "Este desafío está archivado: sus preguntas ya no se pueden editar."
+    },
     "create": "Crear desafío",
     "marketplace": "Catálogo compartido",
     "theoreticalBank": "Desafíos teóricos",
@@ -4292,6 +4298,7 @@
       "editTitle": "Editar pregunta",
       "newSubtitle": "Se agrega al cuestionario y llega a tu banco cuando guardes el cuestionario.",
       "editBankSubtitle": "Los cambios se guardan en tu banco como una versión nueva cuando guardes el cuestionario.",
+      "editSavedSubtitle": "Los cambios van a la versión nueva del cuestionario cuando lo guardes; los intentos anteriores siguen con la pregunta como estaba.",
       "closeEditor": "Cerrar el editor",
       "chooseType": "Tipo de pregunta",
       "typesNoun": "tipos",
@@ -4408,6 +4415,16 @@
     },
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",
+    "edit": {
+      "title": "Editar cuestionario",
+      "loading": "Cargando el cuestionario…",
+      "attemptsTitle": "Este cuestionario ya tiene intentos",
+      "attempts": "En curso: {{ open }} · Entregados: {{ submitted }}. Conservan su versión y su nota; los próximos intentos reciben la que guardes.",
+      "failedTitle": "No pudimos cargar el cuestionario",
+      "failed": "Reintentá en unos momentos. Si el problema sigue, volvé al listado.",
+      "retry": "Reintentar",
+      "backToCatalog": "Volver a los desafíos"
+    },
     "information": {
       "title": "Información del cuestionario",
       "description": "La información disponible corresponde al contrato actual de desafíos teóricos.",
@@ -4556,7 +4573,8 @@
       "totalMismatch": "Los puntajes tienen que sumar exactamente {{total}}.",
       "backendMissing": "Los puntajes suman {{sum}} de {{total}}: faltan {{amount}}.",
       "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}.",
-      "wizardArcade": "Un cuestionario del mago no se puede componer en modo arcade: el mago se juega por sus propias pantallas. Elegí el modo clásico."
+      "wizardArcade": "Un cuestionario del mago no se puede componer en modo arcade: el mago se juega por sus propias pantallas. Elegí el modo clásico.",
+      "replacedMeanwhile": "Otro guardado cambió este cuestionario mientras lo editabas y no lo pisamos. Volvé a abrirlo para ver la versión vigente."
     },
     "mode": {
       "navigation": "Navegación",
