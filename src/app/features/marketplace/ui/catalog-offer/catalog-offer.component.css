@@ -7,11 +7,27 @@
 }
 
 /* The kit card fills its host (height: 100%), so the host must carry the grid row's height.
-   Its name has no break rule and the card clips its overflow: a long word breaks here
-   (inherited) so the full name stays visible. */
+   A long word breaks here (inherited), so an unbroken name wraps before the clamp below cuts it. */
 generic-offer-card {
   height: 100%;
   overflow-wrap: anywhere;
+}
+
+/* The name always takes two lines: a short one keeps the space and a long one is cut with an
+   ellipsis, so the cards line up. The full name is the title's tooltip (see the component). */
+generic-offer-card ::ng-deep .tpi-offer-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  block-size: 2lh;
+}
+
+/* Stock and sold each take a line of their own; the urgent colour stays on its fact. */
+generic-offer-card ::ng-deep .tpi-offer-info {
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .icon {
@@ -25,10 +41,10 @@ generic-offer-card {
   stroke-linejoin: round;
 }
 
-/* The kit card draws its art at `--offer-art-size` (44px) in a fixed 72px column: the same 76px
-   object and wide art column as the student shop card, and the smaller pair on a narrow card. */
+/* The kit card sizes its art with `--offer-art-size` (44px by default): 60px in a wide art column,
+   and 40px with a narrower column on a narrow card. The list row keeps the icon's own size. */
 .art-icon {
-  --offer-art-size: 76px;
+  --offer-art-size: 60px;
 }
 
 generic-offer-card ::ng-deep .tpi-offer-card {
@@ -37,7 +53,7 @@ generic-offer-card ::ng-deep .tpi-offer-card {
 
 @container (width < 20rem) {
   .art-icon {
-    --offer-art-size: 56px;
+    --offer-art-size: 40px;
   }
 
   generic-offer-card ::ng-deep .tpi-offer-card {
