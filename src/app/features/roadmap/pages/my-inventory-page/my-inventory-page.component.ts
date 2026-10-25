@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 
@@ -6,8 +14,13 @@ import { GenericButton, GenericButtonStyle, GenericCallout, GenericSpinner } fro
 
 import { TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  equipmentRejectionKey,
+  equipmentSaveErrorKey,
+} from '../../../accounting/data-access/accounting-error';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
+import { withEquipped } from '../../data-access/inventory/inventory-equipment';
 import {
   InventoryApiError,
   type InventoryErrorKind,
@@ -31,8 +44,11 @@ import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.comp
  * asks Accounting for it (`maxLives` of the own account). If that call fails the HUD shows the
  * current lives without a maximum: the inventory itself is still worth showing.
  *
- * Read-only for now: the screen calls {@link InventoryDataPort.getInventory} and exposes a
- * manual refresh.
+ * The student equips from here too. The HUD hands over the whole selection and the page saves it
+ * through Accounting (`PUT .../me/items/equipped`, which replaces what is equipped), then shows
+ * what Accounting says is equipped now. The inventory is not read again after a save: the answer
+ * already says it, and the Roadmap read could still hold the previous state. Only a failed save
+ * reads it again, to show what is really equipped.
  */
 @Component({
   selector: 'app-my-inventory-page',
@@ -54,6 +70,7 @@ export class MyInventoryPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
   private readonly accounting = inject(AccountingApiService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /**
    * Same rule as the world HUD: only a real student session reads the endpoint.
@@ -65,9 +82,17 @@ export class MyInventoryPageComponent {
   private readonly _errorKind = signal<InventoryErrorKind | undefined>(undefined);
   private readonly _blocked = signal<'no-course' | 'not-student' | undefined>(undefined);
   private readonly _maxLives = signal<number | null>(null);
+  private readonly _saving = signal(false);
+  private readonly _equipError = signal<string | null>(null);
 
   /** Maximum lives of the course, or `null` while Accounting has not said it. */
   protected readonly maxLives = this._maxLives.asReadonly();
+
+  /** True while the equipment is being saved. */
+  protected readonly saving = this._saving.asReadonly();
+
+  /** Dictionary key of why the last save did not work, or `null`. */
+  protected readonly equipError = this._equipError.asReadonly();
 
   /** Why the inventory cannot be requested at all (not a failure: nothing was asked). */
   protected readonly blocked = this._blocked.asReadonly();
@@ -102,6 +127,36 @@ export class MyInventoryPageComponent {
       },
     });
     this.loadMaxLives(courseId);
+  }
+
+  /**
+   * Saves the whole selection. Units Accounting rejected are said in a message and stay as
+   * Accounting has them; a failed save is never retried here, the student decides.
+   */
+  protected equip(itemInstanceIds: readonly string[]): void {
+    const courseId = this.route.snapshot.queryParamMap.get('course');
+    if (!courseId || this._view() === undefined || this._saving()) return;
+    this._saving.set(true);
+    this._equipError.set(null);
+    this.accounting
+      .replaceMyEquipment(courseId, itemInstanceIds)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          this._saving.set(false);
+          if (result.rejected.length > 0) {
+            this._equipError.set(equipmentRejectionKey(result.rejected));
+          }
+          this._view.update(view =>
+            view ? { ...view, items: withEquipped(view.items, result.equipped) } : view,
+          );
+        },
+        error: (error: unknown) => {
+          this._saving.set(false);
+          this._equipError.set(equipmentSaveErrorKey(error));
+          this.load();
+        },
+      });
   }
 
   /** Reads the course maximum from the own Accounting account; any failure leaves it unknown. */

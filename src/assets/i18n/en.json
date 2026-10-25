@@ -18420,12 +18420,6 @@
     }
   },
   "inventoryRm": {
-    "status": {
-      "AVAILABLE": "available",
-      "EQUIPPED": "equipped",
-      "RESERVED": "reserved",
-      "CONSUMED": "consumed"
-    },
     "error": {
       "notEnrolledTitle": "You are not enrolled in this course",
       "notEnrolledBody": "That is why there is no inventory to show. If you think this is a mistake, tell the course teacher.",
@@ -18438,16 +18432,41 @@
     "lives": "{{ current }} of {{ max }} lives",
     "livesCurrent": "{{ current }} lives",
     "tally": "{{ free }} available · {{ reserved }} reserved · {{ coins }} coins",
+    "board": {
+      "title": "My backpack",
+      "hint": "Tap an item to add it to your team. Hover it or focus it to see what it does.",
+      "appliesTo": "Works in: {{ scope }}",
+      "owned": "You have {{ count }}",
+      "inTeam": "In your team: {{ count }}",
+      "total": "{{ items }} different items · {{ units }} units",
+      "tipPress": "Tap to add it to your team or take it out.",
+      "tipMore": "Tap to add another unit.",
+      "tipFull": "Your team is full. Take an item out to add this one.",
+      "tipLocked": "Your data is out of date. Wait for it to update."
+    },
+    "dock": {
+      "lives": "Lives",
+      "type": "Challenge type",
+      "typeAny": "All",
+      "team": "Your team · {{ count }}",
+      "teamHint": "Tap an item of the team to take a unit out.",
+      "teamEmpty": "You have not picked any items yet.",
+      "others": "You also have {{ count }} equipped that work in other kinds of challenge. They are not touched.",
+      "full": "Your team is full. Take an item out to add another.",
+      "stale": "Your data is out of date. Wait for it to update before equipping.",
+      "equip": "Equip ({{ count }})",
+      "saveTeam": "Save team",
+      "saving": "Saving..."
+    },
+    "equipErrorTitle": "Could not equip",
+    "noneToEquipTitle": "You have no items to equip right now",
+    "noneToEquipBody": "Items that are in use or already spent do not show up here.",
     "staleTitle": "Outdated data",
     "staleDefault": "Accounting did not answer; the last known information is shown.",
     "lastRead": "Last read: {{ at }}",
     "retry": "try again",
     "emptyTitle": "You have no items yet",
     "emptyBody": "Items are earned by completing challenges.",
-    "state": "Status",
-    "type": "Type",
-    "appliesTo": "Applies to",
-    "uses": "Uses",
     "page": "INVENTORY",
     "back": "◀ Back",
     "loading": "Loading inventory...",

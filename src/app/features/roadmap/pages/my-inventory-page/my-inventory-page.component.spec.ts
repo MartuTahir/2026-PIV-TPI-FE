@@ -3,18 +3,21 @@ import { DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { defer, Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
-import type { BackendAccountState } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
+import type {
+  BackendAccountState,
+  BackendEquipSelection,
+} from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { MyInventoryPageComponent } from './my-inventory-page.component';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
 import { InventoryApiError } from '../../data-access/inventory/inventory-error';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
 import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.component';
-import { inventorySeed } from '../../data-access/mocks/inventory.seed';
+import { INVENTORY_SEED_IDS, inventorySeed } from '../../data-access/mocks/inventory.seed';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
 
 /** Course id carried by the route under test: deliberately not the mock seed. */
@@ -60,6 +63,8 @@ describe('MyInventoryPageComponent', () => {
   let sessionRole: string | undefined;
   let accountAnswer: Observable<BackendAccountState>;
   let accountCourseIds: string[];
+  let saveAnswer: Observable<BackendEquipSelection>;
+  let saves: { courseId: string; itemInstanceIds: string[] }[];
 
   beforeEach(async () => {
     port = new StubPort();
@@ -67,6 +72,8 @@ describe('MyInventoryPageComponent', () => {
     sessionRole = 'student';
     accountAnswer = of(account());
     accountCourseIds = [];
+    saveAnswer = of({ equipped: [], unequipped: [], rejected: [] });
+    saves = [];
     await TestBed.configureTestingModule({
       imports: [MyInventoryPageComponent],
       providers: [
@@ -79,6 +86,13 @@ describe('MyInventoryPageComponent', () => {
             getMyAccount: (courseId: string): Observable<BackendAccountState> => {
               accountCourseIds.push(courseId);
               return accountAnswer;
+            },
+            replaceMyEquipment: (
+              courseId: string,
+              itemInstanceIds: readonly string[],
+            ): Observable<BackendEquipSelection> => {
+              saves.push({ courseId, itemInstanceIds: [...itemInstanceIds] });
+              return saveAnswer;
             },
           },
         },
@@ -265,12 +279,84 @@ describe('MyInventoryPageComponent', () => {
     expect(t).toContain('Accounting no respondió');
   });
 
-  it('offers no equip or unequip control: the screen is read-only', () => {
-    const fixture = render();
-    const buttons = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
-    ).map(b => b.textContent ?? '');
-    expect(buttons.some(b => b.includes('equipar'))).toBe(false);
-    expect(buttons.some(b => b.includes('desequipar'))).toBe(false);
+  describe('equipping', () => {
+    /** Presses the first tile of the backpack and then the equip button. */
+    function pickFirstAndEquip(fixture: ComponentFixture<MyInventoryPageComponent>): void {
+      const root = fixture.nativeElement as HTMLElement;
+      root
+        .querySelector<HTMLButtonElement>('app-inventory-board generic-item-tile button')
+        ?.click();
+      fixture.detectChanges();
+      root.querySelector<HTMLButtonElement>('app-inventory-dock .action button')?.click();
+      fixture.detectChanges();
+    }
+
+    const LIFE = INVENTORY_SEED_IDS.extraLife;
+    const HINT = INVENTORY_SEED_IDS.hint;
+
+    it('saves the whole selection through Accounting for the routed course', () => {
+      saveAnswer = of({ equipped: [LIFE, HINT], unequipped: [], rejected: [] });
+      const fixture = render();
+      pickFirstAndEquip(fixture);
+      expect(saves).toHaveLength(1);
+      expect(saves[0].courseId).toBe(ROUTED_COURSE_ID);
+      expect([...saves[0].itemInstanceIds].sort()).toEqual([LIFE, HINT].sort());
+    });
+
+    it('shows what Accounting says is equipped, without reading the inventory again', () => {
+      saveAnswer = of({ equipped: [LIFE, HINT], unequipped: [], rejected: [] });
+      const fixture = render();
+      pickFirstAndEquip(fixture);
+      expect(text(fixture)).toContain('Tu equipo · 2');
+      expect(text(fixture)).not.toContain('No se pudo equipar');
+      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'app-inventory-dock .action button',
+      );
+      expect(button?.disabled).toBe(true);
+      expect(port.reads).toBe(1);
+    });
+
+    it('says which units Accounting did not equip and keeps what it did', () => {
+      saveAnswer = of({
+        equipped: [HINT],
+        unequipped: [],
+        rejected: [
+          {
+            itemInstanceId: LIFE,
+            reason: 'ITEM_NOT_AVAILABLE',
+            code: 'ACCOUNTING_ITEM_NOT_AVAILABLE',
+          },
+        ],
+      });
+      const fixture = render();
+      pickFirstAndEquip(fixture);
+      expect(text(fixture)).toContain('No se pudo equipar');
+      expect(text(fixture)).toContain('están reservados para un desafío o ya se usaron');
+      expect(text(fixture)).toContain('Tu equipo · 1');
+    });
+
+    it('explains a failed save and reads the inventory again to show what is really equipped', () => {
+      saveAnswer = throwError(() => new Error('accounting down'));
+      // Every read of the backend brings a new object, as the HTTP adapter does.
+      port.inventory = defer(() => of(view()));
+      const fixture = render();
+      pickFirstAndEquip(fixture);
+      expect(text(fixture)).toContain('No pudimos guardar tu equipamiento');
+      expect(port.reads).toBe(2);
+      expect(text(fixture)).toContain('Tu equipo · 1');
+    });
+
+    it('does not save while another save is going on', () => {
+      saveAnswer = new Observable<BackendEquipSelection>(() => undefined);
+      const fixture = render();
+      pickFirstAndEquip(fixture);
+      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'app-inventory-dock .action button',
+      );
+      expect(button?.disabled).toBe(true);
+      button?.click();
+      fixture.detectChanges();
+      expect(saves).toHaveLength(1);
+    });
   });
 });

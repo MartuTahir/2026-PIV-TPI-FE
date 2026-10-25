@@ -106,12 +106,16 @@ export function canPickMore(
   );
 }
 
-/** True when nothing else fits, whatever the item: the student has to take one out first. */
+/**
+ * True when there are units left to pick but none of them fits: the student has to take one out
+ * first. Having picked everything they own is not a full backpack.
+ */
 export function isBackpackFull(
   selection: EquipmentSelection,
   stacks: readonly AccountingItem[],
 ): boolean {
-  return !stacks.some(stack => canPickMore(stack, selection, stacks));
+  const hasUnitsLeft = stacks.some(stack => pickedUnits(stack, selection) < unitIds(stack).length);
+  return hasUnitsLeft && !stacks.some(stack => canPickMore(stack, selection, stacks));
 }
 
 /**

@@ -1,0 +1,132 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { InventoryDockComponent, type ChosenStack } from './inventory-dock.component';
+import type { AccountingItem } from '../../../accounting/data-access/accounting.models';
+import { inventorySeed } from '../../data-access/mocks/inventory.seed';
+import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
+import { equippableStacks } from '../../data-access/inventory/inventory-equipment';
+
+describe('InventoryDockComponent', () => {
+  const seed = inventorySeed(COURSE_SEED_ID, DEMO_STUDENT_ID);
+  const stacks = equippableStacks(seed.items);
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [InventoryDockComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+  });
+
+  function render(
+    over: Partial<{
+      chosen: ChosenStack[];
+      others: number;
+      total: number;
+      full: boolean;
+      locked: boolean;
+      dirty: boolean;
+      saving: boolean;
+      maxLives: number | null;
+    }> = {},
+  ): ComponentFixture<InventoryDockComponent> {
+    const fixture = TestBed.createComponent(InventoryDockComponent);
+    fixture.componentRef.setInput('view', seed);
+    fixture.componentRef.setInput('chosen', over.chosen ?? []);
+    fixture.componentRef.setInput('total', over.total ?? 0);
+    for (const [name, value] of Object.entries(over)) {
+      if (name !== 'chosen' && name !== 'total') fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function root(fixture: ComponentFixture<InventoryDockComponent>): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function button(fixture: ComponentFixture<InventoryDockComponent>): HTMLButtonElement {
+    const found = root(fixture).querySelector<HTMLButtonElement>('.action button');
+    if (!found) throw new Error('the equip button was not rendered');
+    return found;
+  }
+
+  it('is a dark scene, so it keeps its contrast in every theme and appearance', () => {
+    const fixture = render();
+    expect(root(fixture).classList.contains('rm-dark')).toBe(true);
+    expect(root(fixture).getAttribute('data-theme')).toBe('dark');
+  });
+
+  it('shows the lives over the maximum, or alone while the maximum is unknown', () => {
+    expect(root(render({ maxLives: 5 })).textContent).toContain('3 de 5 vidas');
+    expect(root(render({ maxLives: null })).textContent).toContain('3 vidas');
+  });
+
+  it('offers every type of challenge plus all of them', () => {
+    const fixture = render();
+    const labels = Array.from(root(fixture).querySelectorAll('generic-segmented button')).map(
+      option => option.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Todos', 'Prácticos', 'Teóricos', 'Accesorios']);
+  });
+
+  it('lists the picked items as tiles and tells what to do with them', () => {
+    const fixture = render({ chosen: [{ stack: stacks[0], count: 1 }], total: 1 });
+    expect(root(fixture).querySelectorAll('.team generic-item-tile')).toHaveLength(1);
+    expect(root(fixture).textContent).toContain('sacar una unidad');
+  });
+
+  it('asks the student to pick something while the team is empty', () => {
+    expect(root(render()).textContent).toContain('Todavía no elegiste ítems');
+  });
+
+  it('emits the item of the tile that was pressed', () => {
+    const fixture = render({ chosen: [{ stack: stacks[0], count: 1 }], total: 1 });
+    const dropped: AccountingItem[] = [];
+    fixture.componentInstance.dropped.subscribe(stack => dropped.push(stack));
+    root(fixture).querySelector<HTMLButtonElement>('.team generic-item-tile button')?.click();
+    expect(dropped).toEqual([stacks[0]]);
+  });
+
+  describe('equip button', () => {
+    it('is off until the selection changes', () => {
+      expect(button(render({ dirty: false, total: 2 })).disabled).toBe(true);
+    });
+
+    it('counts the picked units and emits equip once it is on', () => {
+      const fixture = render({ dirty: true, total: 2 });
+      let equips = 0;
+      fixture.componentInstance.equip.subscribe(() => equips++);
+      expect(button(fixture).textContent).toContain('Equipar (2)');
+      button(fixture).click();
+      expect(equips).toBe(1);
+    });
+
+    it('offers to save the team when nothing is picked', () => {
+      expect(button(render({ dirty: true, total: 0 })).textContent).toContain('Guardar equipo');
+    });
+
+    it('is off while saving and says so', () => {
+      const fixture = render({ dirty: true, total: 2, saving: true });
+      expect(button(fixture).disabled).toBe(true);
+      expect(button(fixture).textContent).toContain('Guardando');
+    });
+
+    it('is off when the data is out of date, with the reason', () => {
+      const fixture = render({ dirty: true, total: 2, locked: true });
+      expect(button(fixture).disabled).toBe(true);
+      expect(root(fixture).textContent).toContain('Esperá a que se actualicen para equipar');
+    });
+  });
+
+  it('says the team is full when no other unit fits', () => {
+    expect(root(render({ full: true })).textContent).toContain('Tu equipo está lleno');
+  });
+
+  it('says some equipped items are not listed for the chosen type, and that they stay', () => {
+    const t = root(render({ others: 3 })).textContent;
+    expect(t).toContain('3 equipados');
+    expect(t).toContain('No se tocan');
+  });
+});

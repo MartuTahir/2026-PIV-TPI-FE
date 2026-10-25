@@ -1,0 +1,121 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { InventoryBoardComponent } from './inventory-board.component';
+import type { AccountingItem } from '../../../accounting/data-access/accounting.models';
+import { equippableStacks } from '../../data-access/inventory/inventory-equipment';
+import type { InventoryItemView } from '../../data-access/inventory/inventory.models';
+
+function unit(id: string, over: Partial<InventoryItemView> = {}): InventoryItemView {
+  return {
+    itemInstanceId: id,
+    catalogItemId: 'shield',
+    itemName: 'Escudo',
+    itemType: 'SHIELD',
+    itemEffect: 'ABSORB_FAILURE',
+    applicableChallengeScope: 'ALL',
+    status: 'AVAILABLE',
+    maxCharges: 1,
+    remainingUses: 1,
+    ...over,
+  };
+}
+
+describe('InventoryBoardComponent', () => {
+  let stacks: AccountingItem[];
+
+  beforeEach(async () => {
+    stacks = equippableStacks([
+      unit('s-1'),
+      unit('s-2'),
+      unit('s-3'),
+      unit('x-1', { catalogItemId: 'xp', itemName: 'Doble XP', itemType: 'BOOST_XP' }),
+    ]);
+    await TestBed.configureTestingModule({
+      imports: [InventoryBoardComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+  });
+
+  function render(
+    over: Partial<{
+      stacks: AccountingItem[];
+      selection: ReadonlySet<string>;
+      blocked: ReadonlySet<string>;
+      locked: boolean;
+    }> = {},
+  ): ComponentFixture<InventoryBoardComponent> {
+    const fixture = TestBed.createComponent(InventoryBoardComponent);
+    fixture.componentRef.setInput('stacks', over.stacks ?? stacks);
+    fixture.componentRef.setInput('selection', over.selection ?? new Set<string>());
+    if (over.blocked) fixture.componentRef.setInput('blocked', over.blocked);
+    if (over.locked !== undefined) fixture.componentRef.setInput('locked', over.locked);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function tiles(fixture: ComponentFixture<InventoryBoardComponent>): HTMLButtonElement[] {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-item-tile button'),
+    );
+  }
+
+  function text(fixture: ComponentFixture<InventoryBoardComponent>): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('draws one tile per item and counts the units of the board', () => {
+    const fixture = render();
+    expect(tiles(fixture)).toHaveLength(2);
+    expect(text(fixture)).toContain('2 ítems distintos · 4 unidades');
+  });
+
+  it('tells how many units of an item are picked, only when it has several', () => {
+    const fixture = render({ selection: new Set(['s-1', 's-2', 'x-1']) });
+    const t = text(fixture);
+    expect(t).toContain('2/3');
+    expect(t).not.toContain('1/1');
+  });
+
+  it('shows no count while nothing of the item is picked', () => {
+    expect(text(render())).not.toMatch(/\d\/3/);
+  });
+
+  it('emits the item that was pressed', () => {
+    const fixture = render();
+    const pressed: AccountingItem[] = [];
+    fixture.componentInstance.pressed.subscribe(stack => pressed.push(stack));
+    tiles(fixture)[1].click();
+    expect(pressed).toEqual([stacks[1]]);
+  });
+
+  it('emits nothing while the data is out of date', () => {
+    const fixture = render({ locked: true });
+    const pressed: AccountingItem[] = [];
+    fixture.componentInstance.pressed.subscribe(stack => pressed.push(stack));
+    tiles(fixture)[0].click();
+    expect(pressed).toHaveLength(0);
+  });
+
+  it('dims the items that cannot take one more unit', () => {
+    const fixture = render({ blocked: new Set([stacks[1].id]) });
+    const cells = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.cell'));
+    expect(cells.map(cell => cell.classList.contains('blocked'))).toEqual([false, true]);
+  });
+
+  it('says nothing matches when there is no item to draw', () => {
+    const fixture = render({ stacks: [] });
+    expect(tiles(fixture)).toHaveLength(0);
+    expect(text(fixture)).toContain('Ningún ítem coincide');
+  });
+
+  it('writes what the search field holds into the query', () => {
+    const fixture = render();
+    const input = (fixture.nativeElement as HTMLElement).querySelector('input');
+    if (!input) throw new Error('the search field was not rendered');
+    input.value = 'xp';
+    input.dispatchEvent(new Event('input'));
+    expect(fixture.componentInstance.query()).toBe('xp');
+  });
+});

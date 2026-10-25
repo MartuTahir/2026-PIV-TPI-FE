@@ -1,0 +1,77 @@
+<section class="sec">
+  <h3 class="label ui-font">{{ 'inventoryRm.dock.lives' | t }}</h3>
+  <div class="lives">
+    @if (maxLives(); as max) {
+      <app-lives [current]="view().currentLives" [max]="max" [size]="18" />
+      <span class="lives-label ui-font">
+        {{ 'inventoryRm.lives' | t: { current: view().currentLives, max } }}
+      </span>
+    } @else {
+      <app-lives [current]="view().currentLives" [max]="view().currentLives" [size]="18" />
+      <span class="lives-label ui-font">
+        {{ 'inventoryRm.livesCurrent' | t: { current: view().currentLives } }}
+      </span>
+    }
+  </div>
+  <p class="tally ui-font">
+    {{
+      'inventoryRm.tally'
+        | t
+          : {
+              free: view().freeLives,
+              reserved: view().reservedLives,
+              coins: view().availableBalance,
+            }
+    }}
+  </p>
+</section>
+
+<section class="sec">
+  <h3 class="label ui-font">{{ 'inventoryRm.dock.type' | t }}</h3>
+  <generic-segmented
+    size="sm"
+    [options]="typeOptions()"
+    [(value)]="filter"
+    [label]="'inventoryRm.dock.type' | t"
+  />
+</section>
+
+<section class="sec">
+  <h3 class="label ui-font">{{ 'inventoryRm.dock.team' | t: { count: total() } }}</h3>
+  @if (chosen().length > 0) {
+    <ul class="team">
+      @for (entry of chosen(); track entry.stack.id) {
+        <li>
+          <app-accounting-item-slot
+            [item]="entry.stack"
+            [quantity]="entry.count"
+            (picked)="dropped.emit(entry.stack)"
+          />
+        </li>
+      }
+    </ul>
+    <p class="note ui-font">{{ 'inventoryRm.dock.teamHint' | t }}</p>
+  } @else {
+    <p class="note ui-font">{{ 'inventoryRm.dock.teamEmpty' | t }}</p>
+  }
+  @if (others() > 0) {
+    <p class="note ui-font">{{ 'inventoryRm.dock.others' | t: { count: others() } }}</p>
+  }
+</section>
+
+<div class="action">
+  @if (locked()) {
+    <p class="note alert ui-font" role="status">{{ 'inventoryRm.dock.stale' | t }}</p>
+  } @else if (full()) {
+    <p class="note alert ui-font" role="status">{{ 'inventoryRm.dock.full' | t }}</p>
+  }
+  <generic-button
+    variant="gold"
+    size="md"
+    [block]="true"
+    [disabled]="!canEquip()"
+    (click)="pressEquip()"
+  >
+    {{ equipLabel() }}
+  </generic-button>
+</div>

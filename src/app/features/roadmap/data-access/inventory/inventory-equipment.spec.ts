@@ -179,6 +179,26 @@ describe('inventory equipment', () => {
     });
   });
 
+  describe('isBackpackFull', () => {
+    it('is not full while something still fits', () => {
+      const stacks = equippableStacks(units('xp', 3));
+
+      expect(isBackpackFull(ids('xp-1'), stacks)).toBe(false);
+    });
+
+    it('is not full just because everything the student owns is picked', () => {
+      const stacks = equippableStacks(units('xp', 3));
+
+      expect(isBackpackFull(ids('xp-1', 'xp-2', 'xp-3'), stacks)).toBe(false);
+    });
+
+    it('is full when units are left and none of them fits', () => {
+      const stacks = equippableStacks([...units('a', 9), ...units('b', 1)]);
+
+      expect(isBackpackFull(ids(...(stacks[0].instanceIds ?? [])), stacks)).toBe(true);
+    });
+  });
+
   it('takes out one unit of an item, the last one picked', () => {
     const stacks = equippableStacks(units('xp', 3));
 
