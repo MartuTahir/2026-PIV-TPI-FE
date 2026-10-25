@@ -23262,12 +23262,8 @@
         "subtitle": "O aluno poderá moderar a comunidade desta coorte.",
         "closeLabel": "Fechar o painel de atribuição de moderador",
         "requiredText": "Preencha os campos marcados como obrigatórios.",
-        "searchLabel": "Pesquisar aluno",
-        "searchHint": "Escrevi um nome para restringir a lista. Apenas as primeiras 20 partidas são mostradas.",
-        "searchPlaceholder": "Nome do aluno",
-        "studentLabel": "Estudante (obrigatório)",
-        "studentHint": "Somente alunos que ainda não são moderadores ativos aparecem.",
-        "studentPlaceholder": "Eu escolhi um aluno",
+        "studentLabel": "Estudante",
+        "studentPlaceholder": "Procure um estudante pelo nome",
         "reasonLabel": "Razão (opcional)",
         "reasonHint": "Por que você está designando este aluno? Até 1000 caracteres.",
         "reasonPlaceholder": "Por exemplo: participe muito e ajude nos fóruns",
@@ -23280,7 +23276,8 @@
           "studentRequired": "Eu escolhi um aluno.",
           "reasonTooLong": "O motivo pode ter no máximo 1.000 caracteres.",
           "expiresAtPast": "A expiração deve ser uma data e hora futuras."
-        }
+        },
+        "studentNumber": "Matrícula {{ number }}"
       },
       "revoke": {
         "title": "Revogar {{ name }}",
@@ -23319,8 +23316,7 @@
           "assigned": "Moderador designado.",
           "revoked": "Designação revogada."
         },
-        "entryLink": "Gerenciar moderadores",
-        "back": "Voltar à moderação"
+        "entryLink": "Gerenciar moderadores"
       }
     },
     "markdown": {
@@ -24375,8 +24371,7 @@
     "management": {
       "title": "Gestão",
       "moderation": "Moderação",
-      "moderators": "Moderadores",
-      "back": "Voltar para a comunidade"
+      "moderators": "Moderadores"
     },
     "tagExplorer": {
       "viewAll": "Ver tudo ( {{ count }} )",
