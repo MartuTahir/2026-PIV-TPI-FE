@@ -182,7 +182,7 @@ describe('NotificationBellComponent', () => {
     // Like Transloco, `t()` answers for the current language without subscribing to it.
     const switchable = (provideSwitchableI18n() as { useValue: I18nPort }).useValue;
     const port = Object.create(switchable) as I18nPort;
-    port.t = (key, params) => untracked(() => switchable.t(key, params));
+    port.t = (key, params): string => untracked(() => switchable.t(key, params));
     TestBed.overrideProvider(I18nPort, { useValue: port });
     await create();
     expect(host().querySelector('[aria-label^="Centro de notificaciones"]')).not.toBeNull();
