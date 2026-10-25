@@ -6,13 +6,13 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, Observable, of, Subscription } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
+import { LocalDayPipe, LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { errorSlug } from '../../data-access/user-facing-error';
@@ -47,13 +47,6 @@ function isDuplicateEmail(error: unknown): boolean {
 
 type WhitelistView = 'enabled' | 'pending' | 'done';
 
-const STATUS_LABELS: Record<WhitelistRequest['status'], string> = {
-  PENDING: 'Pendiente',
-  APPROVED: 'Aprobada',
-  REJECTED: 'Rechazada',
-  EXPIRED: 'Vencida',
-};
-
 /** Quiet time after the last keystroke before the backend is asked for the matching emails. */
 export const SEARCH_DEBOUNCE_MS = 300;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -64,7 +57,8 @@ const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4];
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
-    DatePipe,
+    LocalDateTimePipe,
+    LocalDayPipe,
     RoleLabelPipe,
     GenericBadge,
     GenericButton,
@@ -109,7 +103,11 @@ export class WhitelistAdminPageComponent {
   protected readonly processingId = signal<string | null>(null);
   protected readonly rejectTarget = signal<WhitelistRequest | null>(null);
   protected readonly rejectReason = signal('');
-  protected readonly rejectError = signal('');
+  private readonly rejectReasonMissing = signal(false);
+  /** Reason error text; derived from the flag so it follows the language. */
+  protected readonly rejectError = computed(() =>
+    this.rejectReasonMissing() ? this.i18n.t('admin.whitelist.rejectModal.reasonRequired') : '',
+  );
 
   protected readonly entries = signal<WhitelistEntry[] | null | undefined>(undefined);
   protected readonly page = signal(0);
@@ -137,23 +135,26 @@ export class WhitelistAdminPageComponent {
     () => this.requests()?.filter(r => r.status !== 'PENDING') ?? [],
   );
 
-  protected readonly viewOptions = computed<GenericSegmentedOption[]>(() => [
-    {
-      value: 'enabled',
-      label: 'Habilitados',
-      count: this.entries() ? this.totalElements() : undefined,
-    },
-    {
-      value: 'pending',
-      label: 'Pendientes',
-      count: this.requests() ? this.pending().length : undefined,
-    },
-    {
-      value: 'done',
-      label: 'Finalizadas',
-      count: this.requests() ? this.resolved().length : undefined,
-    },
-  ]);
+  protected readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'enabled',
+        label: this.i18n.t('admin.whitelist.views.enabled'),
+        count: this.entries() ? this.totalElements() : undefined,
+      },
+      {
+        value: 'pending',
+        label: this.i18n.t('admin.whitelist.views.pending'),
+        count: this.requests() ? this.pending().length : undefined,
+      },
+      {
+        value: 'done',
+        label: this.i18n.t('admin.whitelist.views.done'),
+        count: this.requests() ? this.resolved().length : undefined,
+      },
+    ];
+  });
 
   protected readonly visiblePending = computed(() =>
     this.pending().filter(request => this.matches(request.email)),
@@ -255,16 +256,18 @@ export class WhitelistAdminPageComponent {
         next: () => {
           this.adding.set(null);
           this.clearSearch();
-          this.toast.success('Email habilitado en la lista blanca');
+          this.toast.success(this.i18n.t('admin.whitelist.toasts.added'));
           this.page.set(0);
           this.loadEntries();
         },
         error: (error: unknown) => {
           this.adding.set(null);
           this.toast.error(
-            isDuplicateEmail(error)
-              ? 'Ese email ya está habilitado.'
-              : 'No pudimos habilitar el email',
+            this.i18n.t(
+              isDuplicateEmail(error)
+                ? 'admin.whitelist.toasts.alreadyEnabled'
+                : 'admin.whitelist.toasts.addFailed',
+            ),
           );
         },
       });
@@ -295,7 +298,7 @@ export class WhitelistAdminPageComponent {
       .subscribe({
         next: () => {
           this.removingId.set(null);
-          this.toast.success('Email quitado de la lista blanca');
+          this.toast.success(this.i18n.t('admin.whitelist.toasts.removed'));
           if (this.entries()?.length === 1 && this.page() > 0) {
             this.page.update(page => page - 1);
           }
@@ -303,7 +306,7 @@ export class WhitelistAdminPageComponent {
         },
         error: () => {
           this.removingId.set(null);
-          this.toast.error('No pudimos quitar el email');
+          this.toast.error(this.i18n.t('admin.whitelist.toasts.removeFailed'));
         },
       });
   }
@@ -340,7 +343,7 @@ export class WhitelistAdminPageComponent {
         catchError((error: unknown) => {
           if (requestedPage > 0 && errorSlug(error) === 'validation') {
             this.page.set(0);
-            this.toast.info('La lista cambió. Volvimos a la primera página.');
+            this.toast.info(this.i18n.t('admin.whitelist.toasts.listChanged'));
             return this.adminService
               .listWhitelist(0, this.pageSize, email)
               .pipe(catchError((fallbackError: unknown) => this.entriesFailure(fallbackError)));
@@ -370,8 +373,10 @@ export class WhitelistAdminPageComponent {
     return of(null);
   }
 
-  protected statusLabel(status: WhitelistRequest['status']): string {
-    return STATUS_LABELS[status];
+  /** Label of a request status; an unknown status shows as it came instead of a raw key. */
+  protected statusLabel(status: string): string {
+    const key = `admin.whitelist.status.${status}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : status;
   }
 
   protected approve(request: WhitelistRequest): void {
@@ -381,7 +386,7 @@ export class WhitelistAdminPageComponent {
   protected askReject(request: WhitelistRequest, event: Event): void {
     this.rememberTrigger(event);
     this.rejectReason.set('');
-    this.rejectError.set('');
+    this.rejectReasonMissing.set(false);
     this.rejectTarget.set(request);
   }
 
@@ -392,7 +397,7 @@ export class WhitelistAdminPageComponent {
 
   protected onRejectReason(value: string): void {
     this.rejectReason.set(value);
-    if (value.trim()) this.rejectError.set('');
+    if (value.trim()) this.rejectReasonMissing.set(false);
   }
 
   protected confirmReject(): void {
@@ -400,8 +405,8 @@ export class WhitelistAdminPageComponent {
     if (!request) return;
     const reason = this.rejectReason().trim();
     if (!reason) {
-      this.rejectError.set('Escribí el motivo del rechazo.');
-      this.toast.error('El rechazo exige un motivo');
+      this.rejectReasonMissing.set(true);
+      this.toast.error(this.i18n.t('admin.whitelist.toasts.reasonRequired'));
       return;
     }
     this.review(request, { approve: false, rejectionReason: reason });
@@ -417,7 +422,11 @@ export class WhitelistAdminPageComponent {
         next: () => {
           const scrollPosition = window.scrollY;
           this.processingId.set(null);
-          this.toast.success(body.approve ? 'Solicitud aprobada' : 'Solicitud rechazada');
+          this.toast.success(
+            this.i18n.t(
+              body.approve ? 'admin.whitelist.toasts.approved' : 'admin.whitelist.toasts.rejected',
+            ),
+          );
           this.rejectTarget.set(null);
           this.rejectReason.set('');
           this.requests.update(
@@ -445,13 +454,11 @@ export class WhitelistAdminPageComponent {
             this.confirmedExpiredIds.add(request.id);
             this.rejectTarget.set(null);
             this.rejectReason.set('');
-            this.toast.error('La solicitud venció y ya no puede aprobarse ni rechazarse.');
+            this.toast.error(this.i18n.t('admin.whitelist.toasts.requestExpired'));
             this.load();
             return;
           }
-          this.toast.error(
-            'No fue posible actualizar el estado de la solicitud. Por favor, reintentá la acción.',
-          );
+          this.toast.error(this.i18n.t('admin.whitelist.toasts.reviewFailed'));
         },
       });
   }
