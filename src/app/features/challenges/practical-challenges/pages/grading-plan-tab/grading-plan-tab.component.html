@@ -39,22 +39,6 @@
             [adjustable]="!saving() && doc.items.length > 0"
             (adjust)="adjustWeights()"
           />
-          <div class="preset">
-            <generic-select
-              [label]="'rubricAuthoring.preset.label' | t"
-              [options]="presetOptions()"
-              [value]="presetKey()"
-              [disabled]="saving()"
-              (valueChange)="choosePreset($event)"
-            />
-            <app-help-hint
-              [title]="'rubricAuthoring.preset.label' | t"
-              [steps]="[
-                'rubricAuthoring.preset.hint' | t,
-                'rubricAuthoring.gradingPlan.preset.replaces' | t,
-              ]"
-            />
-          </div>
         </div>
         <div planNavBottom class="side-bottom">
           <generic-button
@@ -91,6 +75,23 @@
               </generic-badge>
             }
           </p>
+          <div class="preset">
+            <generic-select
+              [label]="'rubricAuthoring.preset.label' | t"
+              [options]="presetOptions()"
+              [value]="presetKey()"
+              [disabled]="saving()"
+              [inline]="true"
+              (valueChange)="choosePreset($event)"
+            />
+            <app-help-hint
+              [title]="'rubricAuthoring.preset.label' | t"
+              [steps]="[
+                'rubricAuthoring.preset.hint' | t,
+                'rubricAuthoring.gradingPlan.preset.replaces' | t,
+              ]"
+            />
+          </div>
         </header>
 
         @if (conflictNotice()) {
@@ -169,7 +170,8 @@
             [item]="item"
             [issues]="issuesOfItem(index)"
             [disabled]="saving()"
-            [styleTotal]="allStyleChecks().length"
+            [styleAvailable]="allStyleChecks()"
+            [styleDefaults]="defaultStyleChecks()"
             [criterion]="criterionOf(item)"
             [category]="categoryName(item)"
             [support]="supportOf(item)"
@@ -177,7 +179,7 @@
             (itemChange)="changeItem(index, $event)"
             (paramChange)="changeParam(index, $event)"
             (remove)="removeItem(index)"
-            (styleOpen)="styleOpen.set(true)"
+            (styleChange)="applyStyleChecks($event)"
           >
             @if (showPrompt(item)) {
               <app-grading-plan-prompt
@@ -212,17 +214,6 @@
       (addCriterion)="addCriterion($event)"
       (addAi)="addAi($event)"
       (closed)="addOpen.set(false)"
-    />
-
-    <app-rubric-style-dialog
-      [open]="styleOpen()"
-      [selected]="styleChecks()"
-      [available]="allStyleChecks()"
-      [defaults]="defaultStyleChecks()"
-      [readOnly]="false"
-      [styleWeight]="styleItem()?.weight ?? 0"
-      (applied)="applyStyleChecks($event)"
-      (closed)="styleOpen.set(false)"
     />
   }
 </section>

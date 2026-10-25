@@ -42,11 +42,6 @@ import { PlanAreaPanelComponent } from '../plan-area-panel/plan-area-panel.compo
 import { PlanNavComponent } from '../plan-nav/plan-nav.component';
 import { PlanTotalComponent } from '../plan-total/plan-total.component';
 import { CriterionIssueText } from '../rubric-criterion-row/rubric-criterion-row.component';
-import {
-  RubricSplitSummaryComponent,
-  SplitPart,
-} from '../rubric-split-summary/rubric-split-summary.component';
-import { RubricStyleDialogComponent } from '../rubric-style-dialog/rubric-style-dialog.component';
 
 /** Value of the starting-point select that means "none of the ready-made levels". */
 const CUSTOM_PRESET_KEY = 'custom';
@@ -81,8 +76,6 @@ interface SummaryIssue {
     PlanAreaPanelComponent,
     PlanNavComponent,
     PlanTotalComponent,
-    RubricSplitSummaryComponent,
-    RubricStyleDialogComponent,
     TPipe,
   ],
   template: `
@@ -99,36 +92,7 @@ interface SummaryIssue {
         [(collapsed)]="navCollapsed"
         (selectItem)="selectedKey.set($event)"
       >
-        <div planNavTop class="side-top">
-          @if (threshold() !== '-') {
-            <section class="approve" [attr.aria-label]="'rubricAuthoring.plan.approveTitle' | t">
-              <h3>{{ 'rubricAuthoring.plan.approveTitle' | t }}</h3>
-              <p class="approve-row">
-                <span>{{ 'rubricAuthoring.threshold.label' | t }}</span>
-                <strong>{{ threshold() }}</strong>
-              </p>
-              <p class="approve-note">{{ 'rubricAuthoring.plan.approveNote' | t }}</p>
-            </section>
-          }
-          <div class="preset">
-            <generic-select
-              [label]="'rubricAuthoring.preset.label' | t"
-              [placeholder]="'rubricAuthoring.preset.placeholder' | t"
-              [options]="presetOptions()"
-              [value]="presetKey()"
-              [disabled]="saving()"
-              (valueChange)="choosePreset($event)"
-            />
-            <app-help-hint
-              [title]="'rubricAuthoring.preset.label' | t"
-              [steps]="['rubricAuthoring.preset.hint' | t]"
-            />
-          </div>
-        </div>
         <app-plan-total planNavTop [total]="assignedTotal()" />
-        <div planNavBottom class="side-bottom">
-          <app-rubric-split-summary [parts]="splitParts()" />
-        </div>
       </app-plan-nav>
 
       <div class="plan-main">
@@ -138,6 +102,21 @@ interface SummaryIssue {
             [title]="'rubricAuthoring.title' | t"
             [steps]="['rubricAuthoring.intro' | t]"
           />
+          <div class="preset">
+            <generic-select
+              [label]="'rubricAuthoring.preset.label' | t"
+              [placeholder]="'rubricAuthoring.preset.placeholder' | t"
+              [options]="presetOptions()"
+              [value]="presetKey()"
+              [disabled]="saving()"
+              [inline]="true"
+              (valueChange)="choosePreset($event)"
+            />
+            <app-help-hint
+              [title]="'rubricAuthoring.preset.label' | t"
+              [steps]="['rubricAuthoring.preset.hint' | t]"
+            />
+          </div>
         </header>
 
         @if (summaryIssues().length > 0) {
@@ -168,8 +147,9 @@ interface SummaryIssue {
             [saving]="saving()"
             [threshold]="threshold()"
             [styleWeightless]="styleWeightless()"
-            [activeStyleCount]="activeStyleChecks().length"
-            [totalStyleCount]="allStyleChecks().length"
+            [styleSelected]="activeStyleChecks()"
+            [styleAvailable]="allStyleChecks()"
+            [styleDefaults]="defaultStyleChecks()"
             [activeCriteriaCount]="activeCriteriaCount()"
             [applicableCriteriaCount]="applicableCriteriaCount()"
             [showCriteria]="draft().hadCriteriaBlock || catalogHasCriteria()"
@@ -181,7 +161,7 @@ interface SummaryIssue {
             [policyError]="policyError()"
             [weightsOfTotal]="weightsOfTotal()"
             (weightChange)="changeArea(area, $event)"
-            (styleOpen)="styleDialogOpen.set(true)"
+            (styleChange)="applyStyleChecks($event)"
             (criterionChange)="changeCriterion($event)"
             (policyChange)="changePolicy($event)"
           />
@@ -192,14 +172,6 @@ interface SummaryIssue {
             @for (issue of areaIssues(); track $index) {
               <p class="issue-line">{{ issue }}</p>
             }
-          </generic-callout>
-        }
-
-        @if (styleBlocked()) {
-          <generic-callout tone="warning" [title]="'rubricAuthoring.style.blockedTitle' | t">
-            <p class="issue-line">
-              {{ 'rubricAuthoring.style.blocked' | t: { weight: styleWeightPercent() } }}
-            </p>
           </generic-callout>
         }
 
@@ -217,17 +189,6 @@ interface SummaryIssue {
         }
       </div>
     </form>
-
-    <app-rubric-style-dialog
-      [open]="styleDialogOpen()"
-      [selected]="activeStyleChecks()"
-      [available]="allStyleChecks()"
-      [defaults]="defaultStyleChecks()"
-      [readOnly]="false"
-      [styleWeight]="styleWeightPercent()"
-      (applied)="applyStyleChecks($event)"
-      (closed)="styleDialogOpen.set(false)"
-    />
   `,
   styleUrl: './rubric-editor.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -253,8 +214,6 @@ export class RubricEditorComponent {
   readonly selectedKey = signal('area:correctness');
   /** The plan is folded into its rail: the main panel gets the width back. */
   readonly navCollapsed = signal(false);
-  /** Whether the popup with the style criteria is open. */
-  readonly styleDialogOpen = signal(false);
 
   private readonly dimensions = computed(
     () =>
@@ -307,16 +266,6 @@ export class RubricEditorComponent {
 
   /** Split the backend will receive, or null while every slider is at 0. */
   readonly split = computed(() => normalizeAreaWeights(this.displayedAreas(), this.applicable()));
-
-  readonly splitParts = computed<readonly SplitPart[]>(() => {
-    this.i18n.lang();
-    const split = this.split();
-    return this.applicable().map(area => ({
-      key: area,
-      label: this.i18n.t(`rubricAuthoring.dimensions.${area}`),
-      value: split?.[area] ?? 0,
-    }));
-  });
 
   /** Rows of the sidebar, with the share each area ends up as. */
   readonly planItems = computed(() =>

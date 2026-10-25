@@ -19168,29 +19168,23 @@
       "never": "No aplica",
       "whenAlways": "Siempre suma a la nota: no hay ninguna condición.",
       "minimumTitle": "Mínimo para aprobar",
-      "minimumNote": "Lo define la base de la rúbrica y acá no se cambia.",
       "approveTitle": "Para aprobar",
-      "approveNote": "Se mide sobre la corrección. Cada área aporta su % de la nota.",
-      "minimumMeta": "Mínimo {{ value }} %"
+      "minimumMeta": "Mínimo {{ value }} %",
+      "thresholdNote": "Umbral de corrección: {{ n }} %. Si la solución no llega, las otras áreas no suman.",
+      "whenGate": "Suma solo si Corrección llega al {{ n }} %. Si no llega, esta área no suma.",
+      "gated": "Con Corrección desde {{ n }} %"
     },
     "notApplicable": "Este lenguaje no evalúa esta dimensión. No aporta peso a la nota.",
     "style": {
-      "open": "Ver criterios",
       "summary": "{{ active }} de {{ total }} criterios activos",
       "weightless": "Estilo no pesa en la nota",
       "avoid": "Evitar",
       "prefer": "Preferir",
       "note": "Los nombres poco descriptivos (por ejemplo, tmp o data) solo se sugieren como mejora: no restan puntos, estén o no activos los criterios de nombres.",
-      "readOnlyTitle": "Criterios del esquema",
-      "readOnly": "Estos son los criterios que usa el esquema elegido y no se pueden cambiar. Para elegir cuáles aplicar, pasá a \"Personalizada\" en el perfil de evaluación.",
       "blockedTitle": "Estilo no tiene criterios activos",
       "blocked": "Estilo pesa {{ weight }}% de la nota pero no hay ningún criterio activo, así que no habría nada que evaluar. Activá al menos un criterio o poné el peso de Estilo en 0 para poder guardar.",
       "dialog": {
-        "title": "Criterios de estilo",
-        "subtitle": "Qué mide la dimensión Estilo",
         "intro": "Estilo mide la legibilidad del código del estudiante. Cada hallazgo resta puntos de la dimensión. Elegí qué criterios se aplican en este desafío; el cambio vale para las entregas nuevas y las ya corregidas no se recalculan.",
-        "apply": "Aplicar",
-        "cancel": "Cancelar",
         "close": "Cerrar"
       },
       "groups": {

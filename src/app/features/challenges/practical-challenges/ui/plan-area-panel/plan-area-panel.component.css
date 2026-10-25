@@ -18,10 +18,10 @@
 .head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-4, 1rem);
-  padding: var(--space-3, 0.75rem) 0 var(--space-4, 1rem);
+  padding: var(--space-3, 0.75rem) 0 var(--space-2, 0.5rem);
   border-bottom: 1px solid var(--tpi-border);
 }
 
@@ -38,6 +38,10 @@
   margin: 0;
   font-size: var(--fs-h2);
   line-height: 1.2;
+}
+
+:host-context(:root:not([data-appearance='sober'])) .name {
+  font-family: var(--font-arcade);
 }
 
 .desc {
@@ -62,4 +66,17 @@
 
 .line-off {
   opacity: 0.7;
+}
+
+.panel > generic-disclosure {
+  --fs-h2: 18px;
+  --fs-h2-px: 18px;
+}
+
+:host-context(:root:not([data-appearance='sober'])) .panel > generic-disclosure {
+  --font-retro: var(--font-arcade);
+}
+
+.panel app-rubric-criteria-panel {
+  margin-block: var(--space-3, 0.75rem);
 }

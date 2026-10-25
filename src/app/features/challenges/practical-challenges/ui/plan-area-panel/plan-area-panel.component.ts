@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericDisclosure } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericDisclosure } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
+import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
 import {
   CriteriaCatalog,
   PendingPolicy,
@@ -15,6 +16,7 @@ import {
   RubricCriteriaPanelComponent,
 } from '../rubric-criteria-panel/rubric-criteria-panel.component';
 import { CriterionIssueText } from '../rubric-criterion-row/rubric-criterion-row.component';
+import { RubricStyleCriteriaComponent } from '../rubric-style-criteria/rubric-style-criteria.component';
 import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weight-slider.component';
 
 /**
@@ -26,9 +28,9 @@ import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weig
   selector: 'app-plan-area-panel',
   imports: [
     GenericBadge,
-    GenericButton,
     GenericDisclosure,
     RubricCriteriaPanelComponent,
+    RubricStyleCriteriaComponent,
     RubricWeightSliderComponent,
     TPipe,
   ],
@@ -36,18 +38,10 @@ import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weig
     <section class="panel" [attr.aria-label]="'rubricAuthoring.dimensions.' + area() | t">
       <header class="head">
         <div class="id">
-          <generic-badge size="sm" appearance="outline">
+          <generic-badge size="sm" tone="secondary">
             {{ 'rubricAuthoring.plan.groupSystem' | t }}
           </generic-badge>
           <h2 class="name">{{ 'rubricAuthoring.dimensions.' + area() | t }}</h2>
-          <p class="desc">
-            {{
-              (applicable()
-                ? 'rubricAuthoring.dimensionHints.' + area()
-                : 'rubricAuthoring.notApplicable'
-              ) | t
-            }}
-          </p>
         </div>
         <app-rubric-weight-slider
           layout="stepper"
@@ -81,38 +75,34 @@ import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weig
       >
         @switch (area()) {
           @case ('correctness') {
-            <p class="line">{{ 'rubricAuthoring.dimensionHints.correctness' | t }}</p>
-          }
-          @case ('style') {
-            <p class="line" [class.line-off]="styleWeightless()">
-              @if (styleWeightless()) {
-                {{ 'rubricAuthoring.style.weightless' | t }}
-              } @else {
-                {{
-                  'rubricAuthoring.style.summary'
-                    | t: { active: activeStyleCount(), total: totalStyleCount() }
-                }}
-              }
+            <p class="line">
+              {{
+                (applicable()
+                  ? 'rubricAuthoring.dimensionHints.correctness'
+                  : 'rubricAuthoring.notApplicable'
+                ) | t
+              }}
             </p>
-            <generic-button
-              type="button"
-              variant="link"
-              size="sm"
-              [disabled]="styleWeightless()"
-              (click)="styleOpen.emit()"
-            >
-              {{ 'rubricAuthoring.style.open' | t }}
-            </generic-button>
-          }
-          @case ('customCriteria') {
-            @if (applicable()) {
+            @if (applicable() && threshold() !== '-') {
               <p class="line">
-                {{
-                  'rubricAuthoring.areas.criteriaCount'
-                    | t: { active: activeCriteriaCount(), total: applicableCriteriaCount() }
-                }}
+                <strong>{{ 'rubricAuthoring.plan.thresholdNote' | t: { n: threshold() } }}</strong>
               </p>
             }
+          }
+          @case ('style') {
+            @if (styleWeightless()) {
+              <p class="line line-off">{{ 'rubricAuthoring.style.weightless' | t }}</p>
+            }
+            <app-rubric-style-criteria
+              [selected]="styleSelected()"
+              [available]="styleAvailable()"
+              [defaults]="styleDefaults()"
+              [styleWeight]="share()"
+              [disabled]="saving() || styleWeightless()"
+              (selectedChange)="styleChange.emit($event)"
+            />
+          }
+          @case ('customCriteria') {
             <!-- Not wrapped in another disclosure: the panel has its own category disclosures. -->
             @if (showCriteria()) {
               <app-rubric-criteria-panel
@@ -142,31 +132,16 @@ import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weig
         flush
         [order]="2"
         [title]="'rubricAuthoring.plan.whenTitle' | t"
-        [summary]="
-          (applicable() ? 'rubricAuthoring.plan.always' : 'rubricAuthoring.plan.never') | t
-        "
+        [summary]="whenSummary()"
       >
-        <p class="line">
-          {{
-            (applicable() ? 'rubricAuthoring.plan.whenAlways' : 'rubricAuthoring.notApplicable') | t
-          }}
-        </p>
+        @if (!applicable()) {
+          <p class="line">{{ 'rubricAuthoring.notApplicable' | t }}</p>
+        } @else if (gated()) {
+          <p class="line">{{ 'rubricAuthoring.plan.whenGate' | t: { n: threshold() } }}</p>
+        } @else {
+          <p class="line">{{ 'rubricAuthoring.plan.whenAlways' | t }}</p>
+        }
       </generic-disclosure>
-
-      @if (area() === 'correctness') {
-        <generic-disclosure
-          flush
-          [order]="3"
-          [title]="'rubricAuthoring.plan.minimumTitle' | t"
-          [summary]="('rubricAuthoring.threshold.label' | t) + ': ' + threshold()"
-        >
-          <p class="line">
-            {{ 'rubricAuthoring.threshold.label' | t }}:
-            <strong>{{ threshold() }}</strong>
-          </p>
-          <p class="line">{{ 'rubricAuthoring.plan.minimumNote' | t }}</p>
-        </generic-disclosure>
-      }
     </section>
   `,
   styleUrl: './plan-area-panel.component.css',
@@ -203,8 +178,24 @@ export class PlanAreaPanelComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly styleWeightless = input(false);
-  readonly activeStyleCount = input(0);
-  readonly totalStyleCount = input(0);
+  /** Style criteria in force, the ones the language offers and its usual ones. */
+  readonly styleSelected = input<readonly RubricStyleCheck[]>([]);
+  readonly styleAvailable = input<readonly RubricStyleCheck[]>([]);
+  readonly styleDefaults = input<readonly RubricStyleCheck[]>([]);
+  protected readonly activeStyleCount = computed(() => this.styleSelected().length);
+  protected readonly totalStyleCount = computed(() => this.styleAvailable().length);
+
+  /** The area only counts when Correction reaches its threshold. */
+  protected readonly gated = computed(
+    () => this.area() !== 'correctness' && this.threshold() !== '-',
+  );
+  protected readonly whenSummary = computed(() => {
+    this.i18n.lang();
+    if (!this.applicable()) return this.i18n.t('rubricAuthoring.plan.never');
+    return this.gated()
+      ? this.i18n.t('rubricAuthoring.plan.gated', { n: this.threshold() })
+      : this.i18n.t('rubricAuthoring.plan.always');
+  });
 
   readonly activeCriteriaCount = input(0);
   readonly applicableCriteriaCount = input(0);
@@ -218,7 +209,8 @@ export class PlanAreaPanelComponent {
   readonly weightsOfTotal = input<Readonly<Record<string, number>>>({});
 
   readonly weightChange = output<number>();
-  readonly styleOpen = output<void>();
+  /** The professor chose another set of style criteria. */
+  readonly styleChange = output<readonly RubricStyleCheck[]>();
   readonly criterionChange = output<CriterionChange>();
   readonly policyChange = output<PendingPolicy>();
 }

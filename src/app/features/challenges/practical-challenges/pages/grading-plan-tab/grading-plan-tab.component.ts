@@ -80,7 +80,6 @@ import {
 import { GradingPlanPromptComponent } from '../../ui/grading-plan-prompt/grading-plan-prompt.component';
 import { PlanNavComponent } from '../../ui/plan-nav/plan-nav.component';
 import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
-import { RubricStyleDialogComponent } from '../../ui/rubric-style-dialog/rubric-style-dialog.component';
 
 /** Value of the starting-point select that means "none of the ready-made levels". */
 const CUSTOM_PRESET_KEY = 'custom';
@@ -117,7 +116,6 @@ interface SummaryLine {
     HelpHintComponent,
     PlanNavComponent,
     PlanTotalComponent,
-    RubricStyleDialogComponent,
     TPipe,
   ],
   templateUrl: './grading-plan-tab.component.html',
@@ -165,7 +163,6 @@ export class GradingPlanTabComponent {
   readonly approving = signal<string | null>(null);
   readonly selectedKey = signal<string | null>(null);
   readonly navCollapsed = signal(false);
-  readonly styleOpen = signal(false);
   readonly addOpen = signal(false);
   readonly presetKey = signal(CUSTOM_PRESET_KEY);
   /** Problems the backend found, placed on their rows. */

@@ -42,13 +42,30 @@ describe('RubricEditorComponent', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
   });
 
-  it('shows the five areas, the split of the grade and the read-only threshold', () => {
+  it('shows the five areas and read-only threshold without duplicating their sidebar shares', () => {
     render();
 
     expect(host().querySelectorAll('app-rubric-weight-slider').length).toBe(5);
-    expect(host().querySelector('app-rubric-split-summary')?.textContent).toContain('100%');
+    expect(host().querySelector('app-rubric-split-summary')).toBeNull();
+    expect(host().querySelector('app-plan-total')?.textContent).toContain('100 % de 100 %');
     expect(host().textContent).toContain('Umbral de corrección');
     expect(host().textContent).toContain('50');
+  });
+
+  it('has no "Para aprobar" block: the threshold is a gate explained in the panels', () => {
+    render();
+
+    expect(host().querySelector('.approve')).toBeNull();
+    expect(host().textContent).not.toContain('Para aprobar');
+    expect(host().textContent).toContain('Si la solución no llega, las otras áreas no suman.');
+  });
+
+  it('puts the starting point in the heading row, with its help, not in the sidebar', () => {
+    render();
+
+    expect(host().querySelector('.rubric-heading .preset generic-select')).not.toBeNull();
+    expect(host().querySelector('.rubric-heading .preset app-help-hint')).not.toBeNull();
+    expect(host().querySelector('app-plan-nav generic-select')).toBeNull();
   });
 
   it('starts with nothing to save and rebuilds the stored document', () => {

@@ -24,7 +24,9 @@ import {
   paramKey,
 } from '../../data-access/rubric-document.models';
 import { CriterionSupport } from '../../data-access/rubric-draft';
+import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
 import { RubricParamFieldComponent } from '../rubric-param-field/rubric-param-field.component';
+import { RubricStyleCriteriaComponent } from '../rubric-style-criteria/rubric-style-criteria.component';
 import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weight-slider.component';
 
 /** What the panel can change of an item; `null` in `minimum` clears it. */
@@ -71,6 +73,7 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
     GenericTextarea,
     GenericTooltip,
     RubricParamFieldComponent,
+    RubricStyleCriteriaComponent,
     RubricWeightSliderComponent,
     TPipe,
   ],
@@ -183,21 +186,14 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
             <p class="line">{{ 'llmGradingRubric.criteria.id' | t: { id: item().itemId } }}</p>
           </div>
         } @else if (isStyle()) {
-          <p class="line">
-            {{
-              'rubricAuthoring.style.summary'
-                | t: { active: styleChecks().length, total: styleTotal() }
-            }}
-          </p>
-          <generic-button
-            type="button"
-            variant="link"
-            size="sm"
+          <app-rubric-style-criteria
+            [selected]="styleShown()"
+            [available]="styleAvailable()"
+            [defaults]="styleDefaults()"
+            [styleWeight]="item().weight"
             [disabled]="disabled()"
-            (click)="styleOpen.emit()"
-          >
-            {{ 'rubricAuthoring.style.open' | t }}
-          </generic-button>
+            (selectedChange)="styleChange.emit($event)"
+          />
         } @else if (criterion(); as catalog) {
           @if (category()) {
             <p class="line">
@@ -332,8 +328,9 @@ export class GradingPlanItemPanelComponent {
   readonly issues = input<readonly PlanIssue[]>([]);
   /** Locks the panel while a save is in flight. */
   readonly disabled = input(false);
-  /** How many style checks the language offers (Style only). */
-  readonly styleTotal = input(0);
+  /** The style checks the language offers and its usual ones (Style only). */
+  readonly styleAvailable = input<readonly RubricStyleCheck[]>([]);
+  readonly styleDefaults = input<readonly RubricStyleCheck[]>([]);
   /** The criterion of the catalog this item points to (catalog items only). */
   readonly criterion = input<CatalogCriterion | undefined>();
   /** Name of the catalog category of the criterion. */
@@ -346,7 +343,8 @@ export class GradingPlanItemPanelComponent {
   readonly itemChange = output<PlanItemChange>();
   readonly paramChange = output<PlanParamChange>();
   readonly remove = output<void>();
-  readonly styleOpen = output<void>();
+  /** The teacher chose another set of style criteria. */
+  readonly styleChange = output<readonly RubricStyleCheck[]>();
 
   protected readonly numberOf = numberOf;
 
@@ -354,9 +352,14 @@ export class GradingPlanItemPanelComponent {
   readonly isStyle = computed(
     () => this.item().refType === 'DIMENSION' && this.item().refId === 'STYLE',
   );
-  readonly styleChecks = computed<readonly string[]>(() => {
+  readonly styleChecks = computed<readonly RubricStyleCheck[]>(() => {
     const checks = this.item().configuration.params['styleChecks'];
-    return Array.isArray(checks) ? (checks as string[]) : [];
+    return Array.isArray(checks) ? (checks as RubricStyleCheck[]) : [];
+  });
+  /** Only an omitted list means the server applies the usual criteria of the language. */
+  protected readonly styleShown = computed(() => {
+    const params = this.item().configuration.params;
+    return params['styleChecks'] === undefined ? this.styleDefaults() : this.styleChecks();
   });
 
   readonly name = computed(() => {
@@ -382,8 +385,8 @@ export class GradingPlanItemPanelComponent {
     this.i18n.lang();
     return this.isStyle()
       ? this.i18n.t('rubricAuthoring.style.summary', {
-          active: this.styleChecks().length,
-          total: this.styleTotal(),
+          active: this.styleShown().length,
+          total: this.styleAvailable().length,
         })
       : '';
   });

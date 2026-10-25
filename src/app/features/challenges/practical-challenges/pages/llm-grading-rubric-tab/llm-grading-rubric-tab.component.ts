@@ -90,6 +90,12 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
             [groupLabel]="'rubricAuthoring.plan.groupAi' | t"
             (selectItem)="selectedKey.set($event)"
           >
+            <app-plan-total
+              planNavTop
+              [total]="total()"
+              [adjustable]="!saving() && form.criteria.length > 0"
+              (adjust)="adjustWeights()"
+            />
             <div planNavBottom class="side-bottom">
               <generic-button
                 variant="secondary"
@@ -99,11 +105,6 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
               >
                 {{ 'llmGradingRubric.criteria.add' | t }}
               </generic-button>
-              <app-plan-total
-                [total]="total()"
-                [adjustable]="!saving() && form.criteria.length > 0"
-                (adjust)="adjustWeights()"
-              />
             </div>
           </app-plan-nav>
         }
@@ -159,6 +160,9 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
               <!-- Every row stays mounted and the unselected ones are hidden: switching loses nothing. -->
               <fieldset class="criteria" [hidden]="!criteriaVisible()" [disabled]="saving()">
                 <legend>{{ 'llmGradingRubric.criteria.title' | t }}</legend>
+                <generic-badge class="criteria-engine-badge" size="sm" tone="primary">
+                  {{ 'rubricAuthoring.plan.groupAi' | t }}
+                </generic-badge>
                 <p class="hint">{{ 'llmGradingRubric.criteria.hint' | t }}</p>
 
                 @if (form.criteria.length === 0) {
@@ -172,12 +176,20 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
                     [hidden]="activeKey() !== 'llm:' + criterion.criterionId"
                   >
                     <header class="criterion-head">
-                      <generic-badge size="sm" appearance="outline">
-                        {{ 'rubricAuthoring.plan.groupAi' | t }}
-                      </generic-badge>
-                      <h2 class="criterion-name">
-                        {{ criterion.label || ('rubricAuthoring.plan.untitled' | t) }}
-                      </h2>
+                      <div class="criterion-title">
+                        <h2 class="criterion-name">
+                          {{ criterion.label || ('rubricAuthoring.plan.untitled' | t) }}
+                        </h2>
+                      </div>
+                      <generic-button
+                        class="remove-criterion"
+                        variant="quiet"
+                        size="sm"
+                        [disabled]="saving()"
+                        (click)="removeCriterion(index)"
+                      >
+                        {{ 'llmGradingRubric.criteria.remove' | t }}
+                      </generic-button>
                     </header>
                     <div class="criterion-grid">
                       <generic-input
@@ -218,14 +230,6 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
                       <span class="criterion-id">
                         {{ 'llmGradingRubric.criteria.id' | t: { id: criterionIdAt(index) } }}
                       </span>
-                      <generic-button
-                        variant="quiet"
-                        size="sm"
-                        [disabled]="saving()"
-                        (click)="removeCriterion(index)"
-                      >
-                        {{ 'llmGradingRubric.criteria.remove' | t }}
-                      </generic-button>
                     </div>
                   </article>
                 }
@@ -233,7 +237,10 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
 
               <fieldset class="sections" [hidden]="!sectionsVisible()" [disabled]="saving()">
                 <legend>{{ 'llmGradingRubric.sections.title' | t }}</legend>
-                <p class="hint">{{ 'llmGradingRubric.sections.hint' | t }}</p>
+                <app-help-hint
+                  [title]="'llmGradingRubric.sections.title' | t"
+                  [steps]="['llmGradingRubric.sections.hint' | t]"
+                />
                 <generic-badge tone="gold" size="sm" appearance="outline">
                   {{ 'llmGradingRubric.sections.private' | t }}
                 </generic-badge>

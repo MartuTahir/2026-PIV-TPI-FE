@@ -158,6 +158,48 @@ describe('LlmGradingRubricTabComponent', () => {
     ).toContain('Course guidance');
   });
 
+  it('places private instruction help beside its label and keeps the sidebar total above the AI group', () => {
+    rubricResource = mutableResource(stored);
+
+    render();
+
+    const sections = host().querySelector('fieldset.sections');
+    const legend = sections?.querySelector('legend');
+    const help = sections?.querySelector(':scope > app-help-hint');
+    const nav = host().querySelector('app-plan-nav .body');
+    const total = nav?.querySelector('app-plan-total');
+    const group = nav?.querySelector('.group');
+
+    expect(sections?.querySelector('p.hint')).toBeNull();
+    expect(legend?.textContent).toContain('Instrucciones privadas');
+    expect(help).not.toBeNull();
+    expect(total).not.toBeNull();
+    expect(group).not.toBeNull();
+    const navChildren = Array.from(nav?.children ?? []);
+    expect(navChildren.findIndex(child => child === total)).toBeLessThan(
+      navChildren.findIndex(child => child === group),
+    );
+    expect(host().querySelector('.side-bottom generic-button')).not.toBeNull();
+  });
+
+  it('places criterion removal in the criterion heading, not below its fields', () => {
+    rubricResource = mutableResource(stored);
+
+    render();
+
+    expect(host().querySelector('.criterion-head generic-button')).not.toBeNull();
+    expect(host().querySelector('.criterion-footer generic-button')).toBeNull();
+  });
+
+  it('shows the AI evaluator badge once at the public-criteria group level', () => {
+    rubricResource = mutableResource(stored);
+
+    render();
+
+    expect(host().querySelectorAll('fieldset.criteria > generic-badge').length).toBe(1);
+    expect(host().querySelectorAll('.criterion-title generic-badge').length).toBe(0);
+  });
+
   it('reports a failed read with a retry action', () => {
     templateResource.error = vi.fn(() => new Error('down'));
 

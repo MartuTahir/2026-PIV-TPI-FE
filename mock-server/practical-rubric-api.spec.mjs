@@ -104,6 +104,10 @@ test('the LLM rubric answers 204 until stored and the evaluator needs it', async
 
 test('the course reads ai_enabled true unless PRACTICAL_RUBRIC_AI is off', async () => {
   await withMock(async ({ call }) => {
+    const page = await (await call('/api/course/course-cohorts/me?page=0&size=100')).json();
+    assert.equal(page.total_elements, 1);
+    assert.equal(page.content[0].id, 'mock-course-cohort');
+    assert.equal(page.content[0].professor_role, 'PROFESSOR');
     assert.equal((await (await call('/api/course/course-cohorts/k1')).json()).ai_enabled, true);
     process.env.PRACTICAL_RUBRIC_AI = 'off';
     try {

@@ -69,7 +69,7 @@ interface EvaluatorFailure {
 /**
  * Container of the rubric tab of the authoring screen.
  *
- * When the course has AI enabled, it adds the evaluator selection on top of the tab. `INTERNAL`
+ * When the course has AI enabled, it places the evaluator selection in the shared plan sidebar. `INTERNAL`
  * keeps the institutional editor exactly as it was; `LLM` swaps it for the challenge-owned LLM
  * rubric. A challenge without a stored LLM rubric is never activated with the template: the
  * teacher first reviews and saves it in the LLM editor, and only that save completes the
@@ -91,7 +91,7 @@ interface EvaluatorFailure {
   ],
   template: `
     <div class="rubric-tab" [attr.aria-busy]="isLoading() || evaluatorLoading() || aiPending()">
-      <!-- Outside both editors on purpose: swapping them must not re-create the switch (it keeps focus). -->
+      <!-- Outside both editors on purpose: swapping them must not re-create the switch. -->
       @if (!planMode && aiEnabled()) {
         <section class="evaluator" [attr.aria-busy]="evaluatorLoading()">
           <div class="evaluator-row">

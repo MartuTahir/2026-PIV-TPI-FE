@@ -349,6 +349,28 @@ export function registerPracticalRubricMock(app, { requireSession }) {
     styleChecks: STYLE_CHECKS,
   });
 
+  // A writable teaching assignment lets the local professor account reach the
+  // challenge creation flow while previewing the rubric UI.
+  app.get('/api/course/course-cohorts/me', (req, res) => {
+    if (!requireSession(req, res)) return;
+    res.json({
+      content: [
+        {
+          id: 'mock-course-cohort',
+          course_base_name: 'Programación IV',
+          status: 'ACTIVE',
+          start_date: '2026-03-01',
+          end_date: '2026-12-15',
+          professor_role: 'PROFESSOR',
+        },
+      ],
+      page: Number(req.query.page ?? 0),
+      size: Number(req.query.size ?? 100),
+      total_elements: 1,
+      total_pages: 1,
+    });
+  });
+
   app.get('/api/course/course-cohorts/:id', (req, res) => {
     if (!requireSession(req, res)) return;
     res.json({

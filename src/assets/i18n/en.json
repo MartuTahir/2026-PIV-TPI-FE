@@ -19168,29 +19168,23 @@
       "never": "Not applicable",
       "whenAlways": "It always counts towards the grade: there is no condition.",
       "minimumTitle": "Minimum to pass",
-      "minimumNote": "It comes from the base of the rubric and cannot be changed here.",
       "approveTitle": "To pass",
-      "approveNote": "It is measured on correctness. Each area adds its share of the grade.",
-      "minimumMeta": "Minimum {{ value }} %"
+      "minimumMeta": "Minimum {{ value }} %",
+      "thresholdNote": "Correctness threshold: {{ n }} %. If the solution does not reach it, the other areas do not count.",
+      "whenGate": "Counts only if Correctness reaches {{ n }} %. If it does not, this area does not count.",
+      "gated": "With Correctness from {{ n }} %"
     },
     "notApplicable": "This language does not evaluate this dimension. It contributes no weight to the grade.",
     "style": {
-      "open": "View criteria",
       "summary": "{{ active }} of {{ total }} criteria active",
       "weightless": "Style has no weight in the grade",
       "avoid": "Avoid",
       "prefer": "Prefer",
       "note": "Names that say little (for example tmp or data) are only suggested as an improvement: they do not take points off, whether the naming criterion is active or not.",
-      "readOnlyTitle": "Criteria of the scheme",
-      "readOnly": "These are the criteria the chosen scheme uses and they cannot be changed. To choose which ones apply, switch to \"Custom\" in the evaluation scheme.",
       "blockedTitle": "Style has no active criteria",
       "blocked": "Style weighs {{ weight }}% of the grade but no criterion is active, so there would be nothing to evaluate. Turn on at least one criterion or set the Style weight to 0 to be able to save.",
       "dialog": {
-        "title": "Style criteria",
-        "subtitle": "What the Style dimension measures",
         "intro": "Style measures how readable the student's code is. Every finding takes points off the dimension. Choose which criteria apply to this challenge; the change affects new submissions and the ones already graded are not recalculated.",
-        "apply": "Apply",
-        "cancel": "Cancel",
         "close": "Close"
       },
       "groups": {

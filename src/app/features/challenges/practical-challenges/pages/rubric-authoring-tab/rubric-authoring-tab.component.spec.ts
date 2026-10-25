@@ -496,7 +496,7 @@ describe('RubricAuthoringTabComponent', () => {
 
       render(true);
 
-      expect(host().querySelector('.evaluator generic-segmented')).not.toBeNull();
+      expect(host().querySelector('.rubric-tab > .evaluator generic-segmented')).not.toBeNull();
       expect(host().querySelector('app-rubric-editor')).not.toBeNull();
       expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
     });
@@ -655,6 +655,19 @@ describe('RubricAuthoringTabComponent', () => {
       expect(fixture.componentInstance.evaluatorLoading()).toBe(true);
       expect(host().querySelector('app-rubric-editor')).toBeNull();
       expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
+      expect(host().querySelector('.evaluator generic-segmented')).not.toBeNull();
+    });
+
+    it('keeps a way to change evaluators when the internal rubric fails to load', () => {
+      evaluatorResource = evaluatorOf('INTERNAL');
+      api.document = resource();
+      api.document.error.mockReturnValue(new Error('offline'));
+
+      render(true);
+
+      expect(host().querySelector('app-rubric-editor')).toBeNull();
+      expect(host().querySelector('.evaluator generic-segmented')).not.toBeNull();
+      expect(host().querySelector('generic-callout')).not.toBeNull();
     });
 
     it('shows neither editor while the course has not said whether it has AI', () => {
@@ -680,6 +693,7 @@ describe('RubricAuthoringTabComponent', () => {
       expect(host().querySelector('app-rubric-editor')).toBeNull();
       expect(host().querySelector('app-llm-grading-rubric-tab')).toBeNull();
       expect(host().querySelector('generic-callout')).not.toBeNull();
+      expect(host().querySelector('.evaluator generic-segmented')).not.toBeNull();
       expect(fixture.componentInstance.canSaveChanges()).toBe(false);
     });
 
@@ -773,17 +787,17 @@ describe('RubricAuthoringTabComponent', () => {
     });
   });
   describe('evaluation plan layout', () => {
-    it('puts the evaluator switch above the editor, outside its sidebar', () => {
+    it('keeps the evaluator switch above the editor, outside its sidebar', () => {
       evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'INTERNAL' });
 
       render(true);
 
       expect(host().querySelector('.rubric-tab > .evaluator generic-segmented')).not.toBeNull();
-      expect(host().querySelector('app-rubric-editor .evaluator')).toBeNull();
+      expect(host().querySelector('app-rubric-editor .evaluator-nav')).toBeNull();
       expect(host().querySelectorAll('.evaluator').length).toBe(1);
     });
 
-    it('keeps the same evaluator switch on screen when the editor swaps to the LLM rubric', () => {
+    it('keeps the same evaluator switch when the editor swaps to LLM', () => {
       evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'INTERNAL' });
       llm.rubric = vi.fn(() => resource(storedLlmRubric));
       render(true);
@@ -800,15 +814,14 @@ describe('RubricAuthoringTabComponent', () => {
       expect(host().querySelector('.evaluator generic-segmented')).toBe(before);
     });
 
-    it('puts the evaluator switch above the LLM rubric too', () => {
+    it('keeps the evaluator switch above the LLM rubric too', () => {
       evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'LLM' });
       llm.rubric = vi.fn(() => resource(storedLlmRubric));
 
       render(true);
 
       expect(host().querySelectorAll('.evaluator').length).toBe(1);
-      expect(host().querySelector('app-llm-grading-rubric-tab .evaluator')).toBeNull();
-      expect(host().querySelector('.evaluator generic-segmented')).not.toBeNull();
+      expect(host().querySelector('.rubric-tab > .evaluator generic-segmented')).not.toBeNull();
     });
 
     it('switching the selected item keeps pendingChanges', () => {

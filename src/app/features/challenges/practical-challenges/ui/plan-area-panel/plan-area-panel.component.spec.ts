@@ -25,8 +25,9 @@ describe('PlanAreaPanelComponent', () => {
       position: 60,
       share: 60,
       threshold: 50,
-      activeStyleCount: 2,
-      totalStyleCount: 3,
+      styleSelected: ['NAMING', 'LONG_METHOD'],
+      styleAvailable: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+      styleDefaults: ['NAMING', 'LONG_METHOD'],
       activeCriteriaCount: 1,
       applicableCriteriaCount: 2,
       showCriteria: true,
@@ -44,30 +45,61 @@ describe('PlanAreaPanelComponent', () => {
   const root = (fixture: ComponentFixture<PlanAreaPanelComponent>): HTMLElement =>
     fixture.nativeElement as HTMLElement;
 
-  it('correctness shows the read-only threshold', () => {
+  it('correctness explains the threshold as a gate for the other areas', () => {
     const view = root(render('correctness'));
 
-    expect(view.textContent).toContain('Umbral de corrección');
-    expect(view.textContent).toContain('50');
+    expect(view.textContent).toContain(
+      'Umbral de corrección: 50 %. Si la solución no llega, las otras áreas no suman.',
+    );
     expect(view.querySelector('[role="slider"]')?.getAttribute('aria-valuenow')).toBe('60');
   });
 
-  it('style summarizes its criteria and asks the host to open the existing drawer', () => {
-    const fixture = render('style');
-    let opened = 0;
-    fixture.componentInstance.styleOpen.subscribe(() => opened++);
+  it('the other areas count only when correctness reaches the threshold', () => {
+    const view = root(render('style'));
 
-    expect(root(fixture).textContent).toContain('2 de 3 criterios activos');
-    root(fixture).querySelector<HTMLButtonElement>('generic-button button')?.click();
-
-    expect(opened).toBe(1);
+    expect(view.textContent).toContain(
+      'Suma solo si Corrección llega al 50 %. Si no llega, esta área no suma.',
+    );
   });
 
-  it('style with no weight reads as switched off and cannot open the drawer', () => {
+  it('correctness always counts', () => {
+    expect(root(render('correctness')).textContent).toContain('Siempre suma a la nota');
+  });
+
+  it('keeps the area explanation in “What it looks at” instead of repeating it under the title', () => {
+    const view = root(render('correctness'));
+
+    expect(view.querySelector('.head .desc')).toBeNull();
+    expect(view.querySelector('generic-disclosure')?.textContent).toContain(
+      'Qué tanto pesa que la solución pase las pruebas.',
+    );
+  });
+
+  it('style lists its criteria in place and reports a new choice', () => {
+    const fixture = render('style');
+    const chosen: (readonly string[])[] = [];
+    fixture.componentInstance.styleChange.subscribe(checks => chosen.push(checks));
+    const boxes = root(fixture).querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+
+    expect(root(fixture).querySelector('app-rubric-style-criteria')).not.toBeNull();
+    expect(root(fixture).querySelector('generic-drawer')).toBeNull();
+    expect(boxes.length).toBe(3);
+    boxes[2].click();
+
+    expect(chosen).toEqual([['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL']]);
+  });
+
+  it('style with no weight reads as switched off and its criteria cannot change', () => {
     const view = root(render('style', { styleWeightless: true }));
 
     expect(view.textContent).toContain('Estilo no pesa en la nota');
-    expect(view.querySelector<HTMLButtonElement>('generic-button button')?.disabled).toBe(true);
+    expect(view.querySelector<HTMLInputElement>('input[type="checkbox"]')?.disabled).toBe(true);
+  });
+
+  it('style that weighs something but has no criterion warns', () => {
+    const view = root(render('style', { styleSelected: [] }));
+
+    expect(view.textContent).toContain('Estilo no tiene criterios activos');
   });
 
   it('customCriteria renders the criteria panel and the pending policy', () => {
@@ -75,6 +107,7 @@ describe('PlanAreaPanelComponent', () => {
 
     expect(view.querySelector('app-rubric-criteria-panel')).not.toBeNull();
     expect(view.textContent).toContain('1 de 2 criterios activos');
+    expect(view.querySelector('.panel > generic-disclosure p.line')).toBeNull();
     expect(view.querySelector('.criteria-policy')).not.toBeNull();
   });
 
@@ -114,16 +147,23 @@ describe('PlanAreaPanelComponent', () => {
     const view = root(render('correctness'));
 
     expect(view.querySelector('.head h2')?.textContent).toContain('Corrección');
+    expect(view.querySelector('.head generic-badge .tpi-badge-secondary')).not.toBeNull();
     expect(view.querySelector('.head app-rubric-weight-slider')).not.toBeNull();
-    expect(view.querySelectorAll('generic-disclosure').length).toBe(3);
+    expect(view.querySelectorAll('generic-disclosure').length).toBe(2);
     expect(view.textContent).toContain('Cuándo suma');
-    expect(view.textContent).toContain('Mínimo para aprobar');
   });
 
-  it('only correctness has a minimum to pass', () => {
-    const view = root(render('style'));
+  it('keeps the area title vertically centered and uses a compact horizontal weight stepper', () => {
+    const view = root(render('correctness'));
+    const header = view.querySelector<HTMLElement>('.head')!;
+    const stepper = view.querySelector<HTMLElement>('.stepper-block')!;
+    const stepperColumns = getComputedStyle(stepper).gridTemplateColumns.split(' ').filter(Boolean);
 
-    expect(view.querySelectorAll('generic-disclosure').length).toBe(2);
-    expect(view.textContent).not.toContain('Mínimo para aprobar');
+    expect(getComputedStyle(header).alignItems).toBe('center');
+    expect(stepperColumns.length).toBe(2);
+  });
+
+  it('has no minimum to pass in any area: the legacy rubric has none', () => {
+    expect(root(render('correctness')).textContent).not.toContain('Mínimo para aprobar');
   });
 });
