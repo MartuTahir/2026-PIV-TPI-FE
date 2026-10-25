@@ -27,7 +27,7 @@ import {
 import { TPipe } from '../../../../core/i18n';
 import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
-import { noteRead, noteTyping, othersTyping, seenByEveryone } from '../../data-access/chat-receipt';
+import { lastSeenOwnId, noteRead, noteTyping, othersTyping } from '../../data-access/chat-receipt';
 import { CHAT_MESSAGE_MAX_LENGTH, ChatBlockState } from '../../data-access/chat.models';
 import type { PresenceStatus } from '../../data-access/presence.models';
 import {
@@ -466,20 +466,12 @@ export class DirectConversationViewComponent {
     return channelId ? othersTyping(channelId, this.selfId()) : false;
   });
 
-  /** Last message of mine, once every other member has the room open after it. */
+  /** Newest message of mine that the other person already saw. A later one stays unmarked. */
   readonly seenId = computed(() => {
     this.receiptTick();
     const channelId = this.channelId();
     if (!channelId) return null;
-    const lastOwn = [...this.messages()]
-      .reverse()
-      .find(
-        message => message.from === 'me' && message.status === 'DELIVERED' && message.createdAt,
-      );
-    if (!lastOwn?.createdAt) return null;
-    return seenByEveryone(channelId, this.selfId(), this.memberIds(), Date.parse(lastOwn.createdAt))
-      ? lastOwn.id
-      : null;
+    return lastSeenOwnId(channelId, this.selfId(), this.memberIds(), this.messages());
   });
 
   /** The text field is closed in a read-only room and while a block stands, in either way. */

@@ -72,3 +72,31 @@ export function seenByEveryone(
   const reads = notes(READ_KEY).filter(note => note.channelId === channelId);
   return others.every(id => reads.some(note => note.userId === id && note.at >= messageAt));
 }
+
+/** A message that can carry "visto": one of mine, already delivered, with a send time. */
+export interface SeenCandidate {
+  readonly id: string;
+  readonly from: 'me' | 'them';
+  readonly status: string;
+  readonly createdAt?: string | null;
+}
+
+/**
+ * The newest message of mine that the other members already opened the room after.
+ * A later message of mine stays unmarked until they read that one too.
+ */
+export function lastSeenOwnId(
+  channelId: string,
+  selfId: string | null,
+  memberIds: readonly string[],
+  messages: readonly SeenCandidate[],
+): string | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.from !== 'me' || message.status !== 'DELIVERED' || !message.createdAt) continue;
+    if (seenByEveryone(channelId, selfId, memberIds, Date.parse(message.createdAt))) {
+      return message.id;
+    }
+  }
+  return null;
+}

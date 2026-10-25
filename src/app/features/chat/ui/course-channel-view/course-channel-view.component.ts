@@ -28,7 +28,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
-import { noteRead, noteTyping, othersTyping, seenByEveryone } from '../../data-access/chat-receipt';
+import { lastSeenOwnId, noteRead, noteTyping, othersTyping } from '../../data-access/chat-receipt';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { agentReasonKey } from '../../../../shared/agent/agent.models';
 import {
@@ -560,19 +560,12 @@ export class CourseChannelViewComponent {
       : this.agentThinking();
   });
 
+  /** Newest message of mine that everyone already saw. A later one stays unmarked. */
   readonly seenId = computed(() => {
     this.receiptTick();
     const channelId = this.channelId();
     if (!channelId) return null;
-    const lastOwn = [...this.messages()]
-      .reverse()
-      .find(
-        message => message.from === 'me' && message.status === 'DELIVERED' && message.createdAt,
-      );
-    if (!lastOwn?.createdAt) return null;
-    return seenByEveryone(channelId, this.selfId(), this.memberIds(), Date.parse(lastOwn.createdAt))
-      ? lastOwn.id
-      : null;
+    return lastSeenOwnId(channelId, this.selfId(), this.memberIds(), this.messages());
   });
 
   constructor() {
