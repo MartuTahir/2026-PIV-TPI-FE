@@ -1,0 +1,153 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  input,
+  model,
+  output,
+  untracked,
+} from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+
+import {
+  GenericButtonStyle,
+  GenericCallout,
+  GenericDrawer,
+  GenericInput,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
+import type { CreateWhitelistRequest } from '../../../admin/data-access/admin-users.model';
+
+/**
+ * Form that asks for a teacher's email to be enabled, hosted in a side drawer. It only
+ * validates and emits; the host sends the request, shows the failure and closes it.
+ */
+@Component({
+  selector: 'app-whitelist-request-drawer',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    ReactiveFormsModule,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericDrawer,
+    GenericInput,
+    GenericTextarea,
+    TPipe,
+  ],
+  template: `
+    <generic-drawer
+      [open]="open()"
+      (openChange)="open.set($event)"
+      side="right"
+      [title]="'profile.whitelistRequest.title' | t"
+      [subtitle]="'profile.whitelistRequest.lead' | t"
+      [closeLabel]="'common.actions.close' | t"
+    >
+      <form
+        id="whitelist-request-form"
+        class="request"
+        novalidate
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+      >
+        @if (errorMessage(); as message) {
+          <generic-callout
+            tone="danger"
+            [live]="true"
+            [title]="'profile.whitelistRequest.errorTitle' | t"
+          >
+            {{ message }}
+          </generic-callout>
+        }
+
+        <generic-input
+          [label]="'profile.whitelistRequest.emailLabel' | t"
+          type="email"
+          [disabled]="saving()"
+          [value]="form.controls.email.value"
+          (valueChange)="form.controls.email.setValue($event)"
+          (focusout)="form.controls.email.markAsTouched()"
+          [error]="
+            form.controls.email.invalid && form.controls.email.touched
+              ? ('profile.whitelistRequest.errors.emailInvalid' | t)
+              : ''
+          "
+        />
+        <generic-textarea
+          [label]="'profile.whitelistRequest.reasonLabel' | t"
+          [rows]="3"
+          [placeholder]="'profile.whitelistRequest.reasonPlaceholder' | t"
+          [disabled]="saving()"
+          [value]="form.controls.reason.value"
+          (valueChange)="form.controls.reason.setValue($event)"
+          (focusout)="form.controls.reason.markAsTouched()"
+          [error]="
+            form.controls.reason.invalid && form.controls.reason.touched
+              ? ('profile.whitelistRequest.errors.reasonRequired' | t)
+              : ''
+          "
+        />
+      </form>
+
+      <div footer class="request-actions">
+        <button genericButton type="button" variant="ghost" (click)="cancel()">
+          {{ 'common.actions.cancel' | t }}
+        </button>
+        <button
+          genericButton
+          type="submit"
+          form="whitelist-request-form"
+          variant="secondary"
+          [disabled]="saving()"
+        >
+          {{
+            (saving() ? 'profile.whitelistRequest.sending' : 'profile.whitelistRequest.submit') | t
+          }}
+        </button>
+      </div>
+    </generic-drawer>
+  `,
+  styleUrl: './whitelist-request-drawer.component.css',
+})
+export class WhitelistRequestDrawerComponent {
+  private readonly fb = inject(FormBuilder);
+
+  /** Whether the drawer is on screen. */
+  readonly open = model(false);
+
+  /** Whether the request is being sent. */
+  readonly saving = input(false);
+
+  /** Translated message of a failed send, or `null`. */
+  readonly errorMessage = input<string | null>(null);
+
+  /** The valid request the user submitted. */
+  readonly submitted = output<CreateWhitelistRequest>();
+
+  protected readonly form = this.fb.nonNullable.group({
+    email: ['', [Validators.required, Validators.email]],
+    reason: ['', Validators.required],
+  });
+
+  constructor() {
+    // A closed drawer starts the next request from an empty form.
+    effect(() => {
+      if (!this.open()) untracked(() => this.form.reset());
+    });
+  }
+
+  protected cancel(): void {
+    this.open.set(false);
+  }
+
+  protected submit(): void {
+    if (this.form.invalid || this.saving()) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    this.submitted.emit(this.form.getRawValue());
+  }
+}
