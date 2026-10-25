@@ -18823,6 +18823,14 @@
     "shortcutZoom": "Zoom and reset"
   },
   "entityEditor": {
+    "challengeSource": "Challenge source",
+    "challengeTabs": { "existing": "Existing challenge", "new": "New challenge" },
+    "newChallengeTitle": "A new challenge is authored in the Motor",
+    "newChallengeBody": "The authoring form belongs to the Motor: this button takes you there with what you already chose, and it comes back assigned to this node. This panel does not edit the challenge.",
+    "challengeOpening": "Opening the challenge editor…",
+    "challengeAuthoringUnavailable": "Your current role cannot create challenges. You can select an existing one.",
+    "scopeTitle": "Scope of these changes",
+    "scopeBody": "These changes apply only to this node in this course. They do not modify the challenge's general configuration in the catalog.",
     "challengeList": {
       "difficulty": "Difficulty",
       "allDifficulties": "All",
@@ -18836,7 +18844,7 @@
       "type": "Challenge type",
       "selected": "Chosen challenge: {{ title }}",
       "untitled": "Untitled challenge",
-      "emptyBody": "You have no challenges yet. Create one with «Create a new challenge».",
+      "emptyBody": "There are no published challenges available to select. Drafts do not appear in this catalog.",
       "types": {
         "ALL": "All",
         "THEORETICAL": "Theoretical",
@@ -19253,6 +19261,8 @@
     "editNodeHeading": "Edit node"
   },
   "roadmapNodes": {
+    "challengeDraftNotSaved": "We could not keep the node draft. Enable site storage before opening the challenge editor.",
+    "challengeAuthoringFailed": "We could not open the challenge editor. Your node data is preserved: try again or select an existing challenge.",
     "unitMissing": "This section is not a unit of the course roadmap, so it cannot hold challenges yet.",
     "createdChallengeMissing": "The created challenge was not found to link it to the node. Pick it from the list once it is ready.",
     "removeResourceConfirmTitle": "Delete this material?",

@@ -18823,6 +18823,14 @@
     "shortcutZoom": "Zoom y restablecer"
   },
   "entityEditor": {
+    "challengeSource": "Origen del desafío",
+    "challengeTabs": { "existing": "Desafío existente", "new": "Desafío nuevo" },
+    "newChallengeTitle": "El desafío nuevo se crea en el Motor",
+    "newChallengeBody": "El formulario de autoría pertenece al Motor: desde acá te llevamos a él con lo que ya elegiste y, al guardarlo, vuelve asignado a este nodo. Este panel no edita el desafío.",
+    "challengeOpening": "Abriendo el editor de desafíos…",
+    "challengeAuthoringUnavailable": "No podés crear desafíos con tu rol actual. Podés elegir uno existente.",
+    "scopeTitle": "Alcance de estos cambios",
+    "scopeBody": "Estos cambios se aplican solo a este nodo en este curso. No modifican la configuración general del desafío en el catálogo.",
     "challengeList": {
       "difficulty": "Dificultad",
       "allDifficulties": "Todas",
@@ -18836,7 +18844,7 @@
       "type": "Tipo de desafío",
       "selected": "Desafío elegido: {{ title }}",
       "untitled": "Desafío sin título",
-      "emptyBody": "Todavía no tenés desafíos. Creá uno con «Crear un desafío nuevo».",
+      "emptyBody": "No hay desafíos publicados disponibles para elegir. Los borradores no aparecen en este catálogo.",
       "types": {
         "ALL": "Todos",
         "THEORETICAL": "Teórico",
@@ -19253,6 +19261,8 @@
     "editNodeHeading": "Editar nodo"
   },
   "roadmapNodes": {
+    "challengeDraftNotSaved": "No pudimos conservar los datos del nodo. Habilitá el almacenamiento del sitio antes de abrir el editor de desafíos.",
+    "challengeAuthoringFailed": "No pudimos abrir el editor de desafíos. Conservamos los datos del nodo: intentá de nuevo o elegí un desafío existente.",
     "unitMissing": "Esta sección no es una unidad del roadmap del curso, así que todavía no puede tener desafíos.",
     "createdChallengeMissing": "No se encontró el desafío creado para asignarlo al nodo. Asignalo desde la lista cuando esté listo.",
     "removeResourceConfirmTitle": "¿Eliminar este material?",
