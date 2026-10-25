@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { computed, effect, inject, untracked } from '@angular/core';
 
 import {
@@ -11,6 +12,7 @@ import {
 } from '@ngrx/signals';
 
 import { httpStatusOf } from '../../../core/interceptors/auth.interceptor';
+import { ApiError } from '../../../core/models/problem-details.model';
 import { canRetryCourseCredits, sameCreditQuery } from './course-ai-credit-context';
 import type {
   CourseCreditQuery,
@@ -19,6 +21,16 @@ import type {
   ProfessorCreditMovement,
 } from './course-ai-credit.models';
 import { CourseAiCreditsService } from './course-ai-credits.service';
+
+/**
+ * A page the loader or its validator rejected, not a transport failure: the same cursor fails
+ * again.
+ */
+function isRejectedPage(error: unknown): boolean {
+  return (
+    error instanceof Error && !(error instanceof HttpErrorResponse) && !(error instanceof ApiError)
+  );
+}
 
 interface CursorState {
   studentsContext: CourseCreditQuery | undefined;
@@ -194,7 +206,13 @@ export const CourseAiCreditCursorStore = signalStore(
         this.refreshStudentsInBackground();
         return;
       }
-      if (httpStatusOf(store.studentsPage.error()) === 422) this.refreshStudents();
+      // A 422 or a page its validator rejected (repeated cursor, unexpected cohort) never
+      // succeeds with the same cursor; only a transport failure is worth retrying as it is.
+      if (
+        httpStatusOf(store.studentsPage.error()) === 422 ||
+        isRejectedPage(store.studentsPage.error())
+      )
+        this.refreshStudents();
       else store.studentsPage.reload();
     },
     retryHistory(): void {

@@ -225,6 +225,23 @@ describe('CourseAiCreditCursorStore', () => {
     await settle();
     expect(store.studentItems()).toHaveLength(students.items.length);
   });
+  it('restarts from the first page when a page rejects a repeated cursor', async () => {
+    store.setStudentsQuery(QUERY);
+    tick();
+    request('students').flush({ ...students, next_cursor: 'same' });
+    await settle();
+    store.moreStudents();
+    tick();
+    request('students').flush({ ...students, next_cursor: 'same' });
+    await settle();
+    expect(store.studentsPage.error()).toBeInstanceOf(Error);
+    store.retryStudents();
+    tick();
+    const first = request('students');
+    expect(first.request.params.has('cursor')).toBe(false);
+    first.flush(students);
+    await settle();
+  });
   it('publishes nothing when a later page of a background refresh fails', async () => {
     store.setStudentsQuery(QUERY);
     tick();
