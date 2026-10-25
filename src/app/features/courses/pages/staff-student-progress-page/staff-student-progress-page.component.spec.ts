@@ -1,0 +1,370 @@
+import { ApplicationRef, WritableSignal, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+
+import { of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+
+import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import { TeacherPanelService } from '../../../admin/slices/16-teacher-panel/data-access/teacher-panel.service';
+import { StudentProgressService } from '../../../dashboard/data-access/student-progress.service';
+import { RankingDataPort } from '../../../ranking/data-access/ranking-data.port';
+
+import { AttendanceService } from '../../data-access/attendance/attendance.service';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortGradesService } from '../../data-access/cohort-grades.service';
+import { CohortRosterService } from '../../data-access/cohort-roster.service';
+import { StaffStudentProgressPageComponent } from './staff-student-progress-page.component';
+
+/** The part of a resource the page reads, with signals a spec can drive. */
+interface FakeResource<T> {
+  value: WritableSignal<T | undefined>;
+  isLoading: WritableSignal<boolean>;
+  error: WritableSignal<unknown>;
+  hasValue: () => boolean;
+  reload: ReturnType<typeof vi.fn>;
+}
+
+function fakeResource<T>(initial?: T): FakeResource<T> {
+  const value = signal<T | undefined>(initial);
+  return {
+    value,
+    isLoading: signal(false),
+    error: signal<unknown>(undefined),
+    hasValue: () => value() !== undefined,
+    reload: vi.fn(),
+  };
+}
+
+const group = (id: string, name: string): object => ({
+  id,
+  courseCohortId: 'cohort-1',
+  name,
+});
+
+const participant = (groups: object[]): object => ({
+  id: 'membership-1',
+  userId: 'u1',
+  fullName: 'Ana Lopez',
+  email: 'ana@utn.edu.ar',
+  role: 'STUDENT',
+  status: 'ACTIVE',
+  groups,
+});
+
+const staffRanking = {
+  role: 'TEACHER',
+  rows: [
+    {
+      studentId: 'u1',
+      position: 3,
+      percentile: 80,
+      zone: 'none',
+      xpTotal: 250,
+      nodeLevel: 4,
+    },
+  ],
+  cutoffs: null,
+  totalEnrolled: 30,
+};
+
+const attendanceHistory = {
+  classes: [],
+  summary: { classesGiven: 10, averageAttendancePercent: 80, flaggedCount: 0 },
+  students: [
+    { studentId: 'u1', statusByClass: {}, absences: 2, attendancePercent: 80, flagged: false },
+  ],
+};
+
+const panel = {
+  courseId: 'cohort-1',
+  students: [
+    {
+      courseId: 'cohort-1',
+      studentId: 'u1',
+      lastActivityAt: null,
+      attempts: 1,
+      passed: 0,
+      failed: 1,
+      livesExhausted: 0,
+      riskLevel: 'RED',
+      riskFactors: 'LIVES_EXHAUSTED',
+      riskComputedAt: null,
+      previousRiskLevel: 'GREEN',
+    },
+  ],
+  riskDistribution: {},
+  courseApprovalRate: null,
+  freshness: null,
+};
+
+const url = (query = ''): string => `/courses/cohort-1/students/u1/progress${query}`;
+
+describe('StaffStudentProgressPageComponent', () => {
+  let progress: FakeResource<unknown>;
+  let level: FakeResource<unknown>;
+  let account: FakeResource<unknown>;
+  let grade: FakeResource<unknown>;
+  let attendance: FakeResource<unknown>;
+  let studentInRoster: FakeResource<unknown>;
+  let panelResource: FakeResource<unknown>;
+
+  let progressRef: () => unknown;
+  let levelRef: () => unknown;
+  let accountRef: () => unknown;
+  let gradeRef: () => unknown;
+  let rosterRef: () => unknown;
+
+  let harness: RouterTestingHarness;
+
+  const open = async (
+    query = '',
+    roster: object | null = participant([]),
+  ): Promise<StaffStudentProgressPageComponent> => {
+    studentInRoster.value.set(roster);
+    const page = await harness.navigateByUrl(url(query), StaffStudentProgressPageComponent);
+    harness.detectChanges();
+    return page;
+  };
+
+  const text = (): string => harness.routeNativeElement!.textContent ?? '';
+
+  beforeEach(async () => {
+    progress = fakeResource<unknown>();
+    level = fakeResource<unknown>();
+    account = fakeResource<unknown>();
+    grade = fakeResource<unknown>();
+    attendance = fakeResource<unknown>(attendanceHistory);
+    studentInRoster = fakeResource<unknown>();
+    panelResource = fakeResource<unknown>(panel);
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'courses/:cohortId/students/:studentId/progress',
+            component: StaffStudentProgressPageComponent,
+          },
+        ]),
+        provideFakeI18n(),
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal({ id: 'cohort-1', courseBaseName: 'Programación IV' }) },
+        },
+        {
+          provide: StudentProgressService,
+          useValue: {
+            progressResource: vi.fn((ref: () => unknown) => {
+              progressRef = ref;
+              return progress;
+            }),
+            studentLevelResource: vi.fn((ref: () => unknown) => {
+              levelRef = ref;
+              return level;
+            }),
+          },
+        },
+        {
+          provide: AccountingApiService,
+          useValue: {
+            studentAccountResource: vi.fn((ref: () => unknown) => {
+              accountRef = ref;
+              return account;
+            }),
+          },
+        },
+        {
+          provide: CohortGradesService,
+          useValue: {
+            studentBreakdown: vi.fn((ref: () => unknown) => {
+              gradeRef = ref;
+              return grade;
+            }),
+          },
+        },
+        { provide: AttendanceService, useValue: { history: vi.fn(() => attendance) } },
+        { provide: RankingDataPort, useValue: { getRanking: vi.fn(() => of(staffRanking)) } },
+        {
+          provide: CohortRosterService,
+          useValue: {
+            participantResource: vi.fn((ref: () => unknown) => {
+              rosterRef = ref;
+              return studentInRoster;
+            }),
+          },
+        },
+        { provide: TeacherPanelService, useValue: { panelResource: vi.fn(() => panelResource) } },
+      ],
+    });
+    harness = await RouterTestingHarness.create();
+  });
+
+  it('asks every explicit-student read for the student of the route, not for the signed-in user', async () => {
+    await open();
+
+    expect(rosterRef()).toEqual({ cohortId: 'cohort-1', userId: 'u1' });
+    expect(levelRef()).toEqual({ courseId: 'cohort-1', studentId: 'u1' });
+    expect(accountRef()).toEqual({ courseId: 'cohort-1', studentId: 'u1' });
+    expect(gradeRef()).toEqual({ cohortId: 'cohort-1', studentId: 'u1' });
+    expect(progressRef()).toEqual({ courseId: 'cohort-1', studentId: 'u1' });
+  });
+
+  it('names the student in the title and offers none of the student-only links', async () => {
+    await open();
+    const root = harness.routeNativeElement!;
+
+    expect(text()).toContain('dashboard.studentProgress.staff.titleNamed');
+    expect(text()).toContain('Programación IV');
+    expect(root.querySelector('a[href*="my-attempts"]')).toBeNull();
+    expect(root.querySelector('a[href*="my-attendance"]')).toBeNull();
+  });
+
+  it('picks the student out of the cohort-wide reads: attendance, ranking and risk', async () => {
+    const page = await open();
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(page.view().attendance).toMatchObject({ classesGiven: 10, absences: 2, percent: 80 });
+    expect(page.view().ranking).toMatchObject({ position: 3, totalEnrolled: 30, xpTotal: 250 });
+    expect(page.view().risk).toMatchObject({ level: 'RED', trend: 'WORSENED' });
+    expect(page.view().riskState).toBe('ready');
+  });
+
+  it('says there is no risk when the panel has no row for the student', async () => {
+    panelResource.value.set({ ...panel, students: [] });
+    const page = await open();
+
+    expect(page.view().risk).toBeNull();
+    expect(page.view().riskState).toBe('empty');
+  });
+
+  it('keeps a failed section on its own: the risk fails while the rest still has data', async () => {
+    panelResource.value.set(undefined);
+    panelResource.error.set(new Error('503'));
+    const page = await open();
+
+    expect(page.view().riskState).toBe('error');
+    expect(page.view().states.attendance).toBe('ready');
+  });
+
+  describe('back link', () => {
+    const href = (): string | null =>
+      harness.routeNativeElement!.querySelector('generic-back-link a')?.getAttribute('href') ??
+      null;
+
+    it('goes back to the participants of the course by default', async () => {
+      await open();
+
+      expect(href()).toBe('/courses/cohort-1/participants');
+    });
+
+    it('goes back to the screen that linked here', async () => {
+      await open('?returnTo=/admin/reports/teacher/cohort-1');
+
+      expect(href()).toBe('/admin/reports/teacher/cohort-1');
+    });
+
+    it.each(['https://evil.example/phish', '//evil.example', 'javascript:alert(1)'])(
+      'ignores a return address that could leave the app: %s',
+      async returnTo => {
+        await open(`?returnTo=${encodeURIComponent(returnTo)}`);
+
+        expect(href()).toBe('/courses/cohort-1/participants');
+      },
+    );
+  });
+
+  describe('groups', () => {
+    const select = (): Element | null =>
+      harness.routeNativeElement!.querySelector('generic-select');
+
+    it('sends no group for a student with none or with one', async () => {
+      await open('', participant([]));
+      expect(progressRef()).toEqual({ courseId: 'cohort-1', studentId: 'u1' });
+      expect(select()).toBeNull();
+
+      await open('', participant([group('g1', 'A')]));
+      expect(progressRef()).toEqual({ courseId: 'cohort-1', studentId: 'u1' });
+      expect(select()).toBeNull();
+    });
+
+    it('holds the progress read and asks for a group when the student has several', async () => {
+      const page = await open('', participant([group('g1', 'A'), group('g2', 'B')]));
+
+      expect(page.needsGroup()).toBe(true);
+      expect(progressRef()).toBeUndefined();
+      expect(select()).not.toBeNull();
+      expect(text()).toContain('dashboard.studentProgress.staff.group.title');
+      // Nothing else waits for the group.
+      expect(levelRef()).toEqual({ courseId: 'cohort-1', studentId: 'u1' });
+    });
+
+    it('reads the progress of the group that was picked', async () => {
+      const page = await open('?group=g2', participant([group('g1', 'A'), group('g2', 'B')]));
+
+      expect(page.needsGroup()).toBe(false);
+      expect(progressRef()).toEqual({ courseId: 'cohort-1', studentId: 'u1', groupId: 'g2' });
+    });
+
+    it('does not trust a group that is not one of the student', async () => {
+      const page = await open('?group=other', participant([group('g1', 'A'), group('g2', 'B')]));
+
+      expect(page.needsGroup()).toBe(true);
+      expect(progressRef()).toBeUndefined();
+    });
+
+    it('waits for the groups to load before it reads the progress', async () => {
+      studentInRoster.isLoading.set(true);
+      await open('', null);
+      studentInRoster.value.set(undefined);
+
+      expect(progressRef()).toBeUndefined();
+
+      studentInRoster.isLoading.set(false);
+      expect(progressRef()).toEqual({ courseId: 'cohort-1', studentId: 'u1' });
+    });
+
+    it('keeps the pick in the url, next to the rest of the query', async () => {
+      const page = await open(
+        '?returnTo=/admin/reports/teacher/cohort-1',
+        participant([group('g1', 'A'), group('g2', 'B')]),
+      );
+
+      page.chooseGroup('g1');
+      await harness.fixture.whenStable();
+
+      const router = TestBed.inject(Router);
+      expect(router.url).toContain('group=g1');
+      expect(router.url).toContain('returnTo=');
+    });
+
+    it('drops the pick from the url when it is cleared', async () => {
+      const page = await open('?group=g2', participant([group('g1', 'A'), group('g2', 'B')]));
+
+      page.chooseGroup('');
+      await harness.fixture.whenStable();
+
+      expect(TestBed.inject(Router).url).not.toContain('group=');
+    });
+  });
+
+  it('reloads every section when one asks for a retry', async () => {
+    const page = await open();
+
+    page.retry();
+
+    for (const resource of [
+      studentInRoster,
+      progress,
+      level,
+      account,
+      grade,
+      attendance,
+      panelResource,
+    ]) {
+      expect(resource.reload).toHaveBeenCalledTimes(1);
+    }
+  });
+});

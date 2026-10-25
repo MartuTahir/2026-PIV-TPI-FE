@@ -10770,6 +10770,7 @@
         "lastAttemptPrefix": "Último: ",
         "noticeSection": "Recordatorio pedagógico",
         "composeNotice": "Redactar recordatorio",
+        "openProgress": "Ver el progreso completo",
         "noticeHelp": "Envía un aviso pedagógico o recordatorio directo al alumno sin salir de este panel.",
         "noticeReasonLabel": "Motivo del recordatorio",
         "cancel": "Cancelar",
@@ -12464,6 +12465,7 @@
         "classes": "Clases dadas",
         "absences": "Faltas",
         "flagged": "Alcanzaste el umbral de faltas del curso.",
+        "flaggedStaff": "Alcanzó el umbral de faltas del curso.",
         "empty": "Todavía no hay asistencias registradas.",
         "open": "Ver mi asistencia"
       },
@@ -12480,6 +12482,48 @@
       "agenda": {
         "title": "Próximos desafíos",
         "soon": "Muy pronto vas a poder ver acá tus fechas límite y entregas."
+      },
+      "staff": {
+        "routeTitle": "Progreso del alumno",
+        "title": "Progreso del alumno",
+        "titleNamed": "Progreso de {{ name }}",
+        "subtitle": "Avance, economía y resultados del alumno en este curso.",
+        "back": "Volver a la pantalla anterior",
+        "group": {
+          "title": "Elegí un grupo",
+          "hint": "Este alumno está en más de un grupo. Elegí uno para ver su avance en el mapa.",
+          "label": "Grupo",
+          "placeholder": "Elegí un grupo"
+        },
+        "risk": {
+          "title": "Riesgo académico",
+          "empty": "Todavía no hay un riesgo calculado para este alumno.",
+          "level": {
+            "high": "Riesgo alto",
+            "medium": "Riesgo medio",
+            "low": "Riesgo bajo",
+            "none": "Sin calcular"
+          },
+          "trend": {
+            "worsened": "Empeoró desde la medición anterior",
+            "improved": "Mejoró desde la medición anterior",
+            "same": "Igual que en la medición anterior",
+            "unknown": "Primera medición"
+          },
+          "factorsLabel": "Motivos del nivel de riesgo",
+          "noFactors": "No hay motivos registrados.",
+          "computedAt": "Calculado el {{ date }}",
+          "factors": {
+            "inactivityOver10Days": "Más de 10 días sin actividad",
+            "inactivity5To10Days": "Entre 5 y 10 días sin actividad",
+            "failureRateOver60": "Más del 60 % de desafíos reprobados",
+            "failureRate40To60": "Entre 40 % y 60 % de desafíos reprobados",
+            "approvalRate70Plus": "Aprobación del 70 % o más",
+            "insufficientSample": "Menos de 3 desafíos evaluados",
+            "livesExhausted": "Se quedó sin vidas",
+            "moderatePerformanceGap": "Rendimiento algo por debajo del esperado"
+          }
+        }
       }
     }
   },
@@ -14247,6 +14291,7 @@
       "cohortGroups": "Grupos del curso",
       "noGroups": "No hay grupos creados en este curso.",
       "withdrawn": "Participante dado de baja",
+      "progress": "Ver progreso",
       "editAria": "Editar {{ name }}",
       "closeEdit": "Cerrar edición",
       "editParticipant": "Editar participante",

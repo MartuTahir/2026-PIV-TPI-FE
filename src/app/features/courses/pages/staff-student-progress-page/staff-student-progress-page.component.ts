@@ -1,0 +1,257 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+
+import { map } from 'rxjs';
+
+import { GenericBackLink, GenericCallout, GenericSelect } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
+
+import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import { TeacherPanelService } from '../../../admin/slices/16-teacher-panel/data-access/teacher-panel.service';
+import {
+  StudentCourseRef,
+  StudentProgressService,
+} from '../../../dashboard/data-access/student-progress.service';
+import { RankingDataPort } from '../../../ranking/data-access/ranking-data.port';
+
+import { AttendanceService } from '../../data-access/attendance/attendance.service';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortGradesService } from '../../data-access/cohort-grades.service';
+import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
+import { CohortRosterService } from '../../data-access/cohort-roster.service';
+import { RETURN_TO_QUERY_PARAM, safeReturnPath } from '../../data-access/student-progress-link';
+import {
+  ProgressBlockState,
+  StudentProgressBlock,
+  progressBlockStateOf,
+  staffAttendanceProgress,
+  staffRankingProgress,
+  staffStudentProgressView,
+} from '../../data-access/student-progress.view';
+import { StudentProgressViewComponent } from '../../ui/student-progress-view/student-progress-view.component';
+import { StudentStaffRiskComponent } from '../../ui/student-staff-risk/student-staff-risk.component';
+
+/** Query parameter that carries the group a professor picked for a student with several. */
+export const GROUP_QUERY_PARAM = 'group';
+
+/** The trimmed text, or `undefined` when there is none (a blank parameter means "not given"). */
+function nonBlank(value: string | null): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed?.length ? trimmed : undefined;
+}
+
+/**
+ * Progress of one student in one course, read by the professor, manager or admin of the course.
+ * It draws the same sections as the student's own "Mi progreso" from the explicit-student reads,
+ * and adds the academic risk. Every section reads its own source and explains its own failure, so
+ * one unavailable service does not hide the rest.
+ */
+@Component({
+  selector: 'app-staff-student-progress-page',
+  imports: [
+    GenericBackLink,
+    GenericCallout,
+    GenericSelect,
+    StudentProgressViewComponent,
+    StudentStaffRiskComponent,
+    TPipe,
+  ],
+  templateUrl: './staff-student-progress-page.component.html',
+  styleUrl: './staff-student-progress-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class StaffStudentProgressPageComponent {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly facade = inject(CohortContextFacade);
+  private readonly progressService = inject(StudentProgressService);
+  private readonly accountingApi = inject(AccountingApiService);
+  private readonly grades = inject(CohortGradesService);
+  private readonly attendanceService = inject(AttendanceService);
+  private readonly rankingPort = inject(RankingDataPort);
+  private readonly roster = inject(CohortRosterService);
+  private readonly teacherPanel = inject(TeacherPanelService);
+
+  /** Cohort of the route, resolved by the course shell. */
+  readonly cohortId = computed<string | undefined>(() => {
+    const id = this.facade.cohort()?.id?.trim();
+    return id?.length ? id : undefined;
+  });
+
+  /** Course name shown above the sections. */
+  readonly courseName = computed<string>(() => this.facade.cohort()?.courseBaseName?.trim() ?? '');
+
+  /** User id of the student, from the route. It is the `studentId` the other services use. */
+  readonly studentId = toSignal<string | undefined>(
+    this.route.paramMap.pipe(map(params => nonBlank(params.get('studentId')))),
+    { initialValue: undefined },
+  );
+
+  /** Group the professor picked, when the student has several. */
+  private readonly pickedGroupId = toSignal<string | undefined>(
+    this.route.queryParamMap.pipe(map(params => nonBlank(params.get(GROUP_QUERY_PARAM)))),
+    { initialValue: undefined },
+  );
+
+  /** In-app path "back" goes to, when the screen that linked here asked for one. */
+  private readonly returnPath = toSignal<string | undefined>(
+    this.route.queryParamMap.pipe(map(params => safeReturnPath(params.get(RETURN_TO_QUERY_PARAM)))),
+    { initialValue: undefined },
+  );
+
+  /** Where "back" goes: the screen that linked here, or else the participants of the course. */
+  readonly backLink = computed<string | readonly string[]>(
+    () => this.returnPath() ?? ['/courses', this.cohortId() ?? '', 'participants'],
+  );
+
+  /** The student as Courses knows them: name and groups. */
+  readonly participant = this.roster.participantResource(() => {
+    const cohortId = this.cohortId();
+    const userId = this.studentId();
+    return cohortId && userId ? { cohortId, userId } : undefined;
+  });
+
+  /** Name of the student for the title; empty while unknown. */
+  readonly studentName = computed<string>(() => {
+    const participant = this.participant.value();
+    if (!participant) {
+      return '';
+    }
+    const name = getParticipantDisplayName(participant);
+    return name === '—' ? '' : name;
+  });
+
+  /** Groups of the student. Roadmap asks to pick one only when there is more than one. */
+  readonly groups = computed(() => this.participant.value()?.groups ?? []);
+
+  /** Options of the group selector. */
+  readonly groupOptions = computed(() =>
+    this.groups().map(group => ({ value: group.id, label: group.name })),
+  );
+
+  /** Group to send to Roadmap: the picked one if it is one of the student's, else none. */
+  readonly groupId = computed<string | undefined>(() => {
+    const picked = this.pickedGroupId();
+    return picked && this.groups().some(group => group.id === picked) ? picked : undefined;
+  });
+
+  /** A student with several groups needs one picked before Roadmap can answer. */
+  readonly needsGroup = computed<boolean>(
+    () => this.groups().length > 1 && this.groupId() === undefined,
+  );
+
+  /** Student and course every explicit-student read needs. */
+  private readonly studentRef = computed<StudentCourseRef | undefined>(() => {
+    const courseId = this.cohortId();
+    const studentId = this.studentId();
+    return courseId && studentId ? { courseId, studentId } : undefined;
+  });
+
+  /** Reference for the progress read: it waits for the groups, and for a pick when one is needed. */
+  private readonly progressRef = computed<StudentCourseRef | undefined>(() => {
+    const ref = this.studentRef();
+    if (!ref || this.participant.isLoading() || this.needsGroup()) {
+      return undefined;
+    }
+    const groupId = this.groupId();
+    return groupId ? { ...ref, groupId } : ref;
+  });
+
+  /** XP, streak and node statuses of the student in the course. */
+  readonly progress = this.progressService.progressResource(this.progressRef);
+
+  /** Level and XP bar; Roadmap lets only an admin and the professor of the course read it. */
+  readonly level = this.progressService.studentLevelResource(this.studentRef);
+
+  /** Coins and lives of the student in the course, from Accounting. */
+  readonly account = this.accountingApi.studentAccountResource(this.studentRef);
+
+  /** Grade Motor computed for the student. */
+  readonly grade = this.grades.studentBreakdown(() => {
+    const ref = this.studentRef();
+    return ref ? { cohortId: ref.courseId, studentId: ref.studentId } : undefined;
+  });
+
+  /** Attendance of the whole cohort; the student's row is picked from it. */
+  readonly attendance = this.attendanceService.history(() => this.cohortId());
+
+  /** Course ranking; the port returns the staff view for a professor session. */
+  readonly ranking = rxResource({
+    params: () => this.cohortId(),
+    stream: ({ params }) => this.rankingPort.getRanking(params),
+  });
+
+  /** Teacher panel of the course, where Backoffice publishes the risk of each student. */
+  readonly panel = this.teacherPanel.panelResource(() => this.cohortId());
+
+  /** Row of the student in the teacher panel. */
+  private readonly panelStudent = computed(
+    () => this.panel.value()?.students.find(row => row.studentId === this.studentId()) ?? null,
+  );
+
+  /** State of every section of the shared view, computed from its own request. */
+  private readonly states = computed<Record<StudentProgressBlock, ProgressBlockState>>(() => {
+    const studentId = this.studentId() ?? '';
+    return {
+      roadmap: progressBlockStateOf(this.progress, this.progress.hasValue()),
+      level: progressBlockStateOf(this.level, this.level.hasValue()),
+      account: progressBlockStateOf(this.account, this.account.hasValue()),
+      grade: progressBlockStateOf(this.grade, this.grade.hasValue()),
+      attendance: progressBlockStateOf(
+        this.attendance,
+        staffAttendanceProgress(this.attendance.value() ?? null, studentId) !== null,
+      ),
+      ranking: progressBlockStateOf(
+        this.ranking,
+        staffRankingProgress(this.ranking.value() ?? null, studentId) !== null,
+      ),
+    };
+  });
+
+  /** State of the risk section. */
+  private readonly riskState = computed<ProgressBlockState>(() =>
+    progressBlockStateOf(this.panel, this.panelStudent() !== null),
+  );
+
+  /** Screen model, with the wire models mapped once. */
+  readonly view = computed(() =>
+    staffStudentProgressView(
+      {
+        studentId: this.studentId() ?? '',
+        progress: this.progress.value() ?? null,
+        level: this.level.value() ?? null,
+        grade: this.grade.value() ?? null,
+        accountState: this.account.value() ?? null,
+        attendanceHistory: this.attendance.value() ?? null,
+        rankingView: this.ranking.value() ?? null,
+        student: this.panelStudent(),
+      },
+      this.states(),
+      this.riskState(),
+    ),
+  );
+
+  /** Keeps the pick in the URL, so the link can be shared and survives a refresh. */
+  chooseGroup(groupId: string): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [GROUP_QUERY_PARAM]: groupId || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  /** Reloads every section that failed, keeping the ones that already answered. */
+  retry(): void {
+    this.participant.reload();
+    this.progress.reload();
+    this.level.reload();
+    this.account.reload();
+    this.grade.reload();
+    this.attendance.reload();
+    this.ranking.reload();
+    this.panel.reload();
+  }
+}

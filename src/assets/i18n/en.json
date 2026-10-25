@@ -10770,6 +10770,7 @@
         "lastAttemptPrefix": "Last: ",
         "noticeSection": "Pedagogical reminder",
         "composeNotice": "Compose reminder",
+        "openProgress": "View full progress",
         "noticeHelp": "Send a pedagogical notice or direct reminder to the student without leaving this panel.",
         "noticeReasonLabel": "Reminder reason",
         "cancel": "Cancel",
@@ -12464,6 +12465,7 @@
         "classes": "Classes given",
         "absences": "Absences",
         "flagged": "You reached the course absence threshold.",
+        "flaggedStaff": "The student reached the course absence threshold.",
         "empty": "There is no attendance recorded yet.",
         "open": "View my attendance"
       },
@@ -12480,6 +12482,48 @@
       "agenda": {
         "title": "Upcoming challenges",
         "soon": "Soon you will see your deadlines and submissions here."
+      },
+      "staff": {
+        "routeTitle": "Student progress",
+        "title": "Student progress",
+        "titleNamed": "{{ name }}'s progress",
+        "subtitle": "The student's progress, economy and results in this course.",
+        "back": "Back to the previous screen",
+        "group": {
+          "title": "Pick a group",
+          "hint": "This student is in more than one group. Pick one to see their progress on the map.",
+          "label": "Group",
+          "placeholder": "Pick a group"
+        },
+        "risk": {
+          "title": "Academic risk",
+          "empty": "There is no risk computed for this student yet.",
+          "level": {
+            "high": "High risk",
+            "medium": "Medium risk",
+            "low": "Low risk",
+            "none": "Not computed"
+          },
+          "trend": {
+            "worsened": "Worse than the previous measurement",
+            "improved": "Better than the previous measurement",
+            "same": "Same as the previous measurement",
+            "unknown": "First measurement"
+          },
+          "factorsLabel": "Reasons for the risk level",
+          "noFactors": "There are no reasons recorded.",
+          "computedAt": "Computed on {{ date }}",
+          "factors": {
+            "inactivityOver10Days": "More than 10 days without activity",
+            "inactivity5To10Days": "Between 5 and 10 days without activity",
+            "failureRateOver60": "More than 60% of challenges failed",
+            "failureRate40To60": "Between 40% and 60% of challenges failed",
+            "approvalRate70Plus": "70% approval or more",
+            "insufficientSample": "Fewer than 3 challenges evaluated",
+            "livesExhausted": "Ran out of lives",
+            "moderatePerformanceGap": "Performance somewhat below expected"
+          }
+        }
       }
     }
   },
@@ -14247,6 +14291,7 @@
       "cohortGroups": "Course groups",
       "noGroups": "There are no groups in this course.",
       "withdrawn": "Participant withdrawn",
+      "progress": "View progress",
       "editAria": "Edit {{ name }}",
       "closeEdit": "Close editing",
       "editParticipant": "Edit participant",

@@ -1,0 +1,34 @@
+<div class="staff-student-progress">
+  <generic-back-link [link]="backLink()" [label]="'dashboard.studentProgress.staff.back' | t" />
+
+  @if (groups().length > 1) {
+    @if (needsGroup()) {
+      <generic-callout tone="info" [title]="'dashboard.studentProgress.staff.group.title' | t">
+        {{ 'dashboard.studentProgress.staff.group.hint' | t }}
+      </generic-callout>
+    }
+    <generic-select
+      class="group-select"
+      [label]="'dashboard.studentProgress.staff.group.label' | t"
+      [placeholder]="'dashboard.studentProgress.staff.group.placeholder' | t"
+      [options]="groupOptions()"
+      [value]="groupId() ?? ''"
+      (valueChange)="chooseGroup($event)"
+    />
+  }
+
+  <app-student-progress-view
+    audience="staff"
+    [studentName]="studentName()"
+    [view]="view()"
+    [courseName]="courseName()"
+    [cohortId]="cohortId() ?? ''"
+    (retry)="retry()"
+  />
+
+  <app-student-staff-risk
+    [risk]="view().risk"
+    [state]="view().riskState"
+    (retry)="panel.reload()"
+  />
+</div>
