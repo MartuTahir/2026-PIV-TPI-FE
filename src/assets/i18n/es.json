@@ -7259,6 +7259,63 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
+    "parameterValues": {
+      "yes": "Sí",
+      "no": "No",
+      "single": "Valor",
+      "level": "Nivel {{ n }}",
+      "entries": {
+        "PAR-01": {
+          "easy": "Fácil",
+          "medium": "Medio",
+          "hard": "Difícil"
+        },
+        "PAR-02": {
+          "low": "Baja",
+          "medium": "Media",
+          "high": "Alta"
+        },
+        "PAR-03": {
+          "mandatory": "Obligatorio",
+          "optional": "Opcional"
+        },
+        "PAR-07": {
+          "avatarBorder": "Borde de avatar",
+          "badgeGlow": "Brillo de insignia",
+          "titleColor": "Color de título"
+        },
+        "PAR-09": {
+          "level_1": "Nivel 1",
+          "level_2": "Nivel 2",
+          "level_3": "Nivel 3",
+          "level_4": "Nivel 4",
+          "level_5": "Nivel 5"
+        },
+        "PAR-12": {
+          "initialLives": "Vidas iniciales",
+          "maxLives": "Vidas máximas"
+        },
+        "PAR-14": {
+          "average": "Promedio",
+          "dimension": "Por dimensión"
+        }
+      },
+      "units": {
+        "coins": "monedas",
+        "attempts": "intentos",
+        "years": "años",
+        "days": "días",
+        "answers": "respuestas",
+        "challengesPerDay": "desafíos/día"
+      },
+      "errors": {
+        "valueRequired": "El valor es obligatorio.",
+        "fieldsNeedNumber": "Completá todos los campos con un número.",
+        "extraNameRequired": "Poné un nombre a cada opción nueva.",
+        "extraDuplicate": "Ya existe una opción llamada \"{{ name }}\".",
+        "extraValueRequired": "Completá el valor de cada opción nueva."
+      }
+    },
     "triggers": {
       "statusDialog": {
         "titleDeactivate": "¿Pausar el disparador?",

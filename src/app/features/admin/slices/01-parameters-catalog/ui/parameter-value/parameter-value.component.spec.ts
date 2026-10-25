@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ParameterValueComponent } from './parameter-value.component';
 import { disclosureToggle, isDisclosureOpen } from '../../../../../../testing/disclosure.testing';
 
@@ -9,6 +10,7 @@ describe('ParameterValueComponent', () => {
   async function render(value: unknown, parameterKey: string | null = null): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [ParameterValueComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(ParameterValueComponent);
     fixture.componentRef.setInput('value', value);
