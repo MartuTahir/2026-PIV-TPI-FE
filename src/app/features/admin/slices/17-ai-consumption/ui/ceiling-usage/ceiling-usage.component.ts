@@ -1,12 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import {
-  GenericButton,
-  GenericProgress,
-  GenericStatusIcon,
-  GenericStatusTone,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericProgress, GenericStatusIcon, GenericStatusTone, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -52,14 +46,7 @@ const SUMMARY = 'admin.aiConsumption.summary';
 @Component({
   selector: 'app-ceiling-usage',
   standalone: true,
-  imports: [
-    GenericButton,
-    GenericProgress,
-    GenericStatusIcon,
-    GenericTitle,
-    HelpHintComponent,
-    TPipe,
-  ],
+  imports: [GenericProgress, GenericStatusIcon, GenericTitle, HelpHintComponent, TPipe],
   template: `
     <section class="ceiling" aria-labelledby="ceiling-usage-title">
       <div class="head">
@@ -68,9 +55,6 @@ const SUMMARY = 'admin.aiConsumption.summary';
             {{ summary + '.ceiling.title' | t }}
           </generic-title>
           <app-help-hint [topic]="help.ceilingUsage" />
-          <generic-button variant="secondary" size="sm" (click)="editRequested.emit()">
-            {{ summary + '.ceiling.edit.button' | t }}
-          </generic-button>
         </div>
         <p class="cost">
           <span class="cost-label">{{ summary + '.month.cost' | t }}</span>
@@ -114,9 +98,6 @@ export class CeilingUsageComponent {
 
   /** Cost of the month. */
   readonly costUsd = input.required<DecimalUsd>();
-
-  /** The admin asked to change the ceiling. */
-  readonly editRequested = output<void>();
 
   /** Monthly ceiling. */
   readonly ceilingUsd = input.required<DecimalUsd>();

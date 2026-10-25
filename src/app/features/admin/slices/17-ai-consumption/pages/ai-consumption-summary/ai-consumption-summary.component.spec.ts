@@ -353,6 +353,17 @@ describe('AiConsumptionSummaryComponent', () => {
     expect(element().textContent).toContain('US$ 100,00');
   });
 
+  it('offers no way to edit the ceiling, since llm-service does not expose it', async () => {
+    // GIVEN the month on screen
+    open();
+    expectSummary().flush(wireSummary());
+    await settle();
+
+    // THEN the summary only reports the ceiling, with no drawer or button to change it
+    expect(element().querySelector('app-set-ceiling-drawer')).toBeNull();
+    expect(element().textContent).not.toContain('Editar límite');
+  });
+
   it('shows the cost share by domain of the month once the service answers it', async () => {
     // GIVEN
     open();
