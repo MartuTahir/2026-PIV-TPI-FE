@@ -1,7 +1,21 @@
 import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 import { HttpContext, HttpHeaders } from '@angular/common/http';
 
-import { Observable, catchError, map, tap, throwError } from 'rxjs';
+import {
+  Observable,
+  TimeoutError,
+  catchError,
+  exhaustMap,
+  filter,
+  map,
+  of,
+  switchMap,
+  take,
+  tap,
+  throwError,
+  timeout,
+  timer,
+} from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -9,6 +23,7 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import {
   BugFixBaseline,
   BugFixPreview,
+  BugFixPreviewTestSource,
   ChallengeContentStatus,
   ChallengeProvisioningHint,
   ChallengeProvisioningStatusResponse,
@@ -20,6 +35,7 @@ import {
   TemplateSource,
   TemplateRefExpectation,
   TemplateSyncRequest,
+  TemplateSavePending,
 } from './challenge-authoring.models';
 import {
   ChallengeType,
@@ -318,7 +334,19 @@ export class ChallengeAuthoringService {
     );
   }
 
-  rerunBugFixBaseline(files: readonly WorkspaceFileDto[]): Observable<BugFixPreview> {
+  /**
+   * Runs the tests against the editor files without saving them. With `draft` (the default) the
+   * files are the complete authoring snapshot (sources, visible tests, private tests and
+   * `tests/grading.yml`) and nothing is read from the saved tests; with `saved` they are the
+   * sources only and the saved private tests run. It never changes the saved validation.
+   * @param files the files of the snapshot
+   * @param testSource where the executed tests come from
+   * @returns the preview, still pending
+   */
+  rerunBugFixBaseline(
+    files: readonly WorkspaceFileDto[],
+    testSource: BugFixPreviewTestSource = 'draft',
+  ): Observable<BugFixPreview> {
     const id = this.challengeId();
     if (!id) {
       return throwError(() => new Error('No challenge selected: call select() first'));
@@ -326,6 +354,7 @@ export class ChallengeAuthoringService {
     this.bugFixPreviewId.set(undefined);
     return this.writeJson<BugFixPreview>('POST', `${bugFixBaselineEndpoint(id)}/previews`, {
       files,
+      testSource,
     }).pipe(
       tap(preview => {
         this.bugFixPreviewId.set(preview.previewId);
@@ -539,7 +568,45 @@ export class ChallengeAuthoringService {
       deletedPaths,
       expectedRefs: this.baselineRefs ?? templateRefsFromHeaders(undefined),
     };
-    return this.writeJson<WorkspaceSyncResult>('POST', templateSyncEndpoint(id, message), body);
+    const path = templateSyncEndpoint(id, message);
+    return this.writeJson<WorkspaceSyncResult | TemplateSavePending>('POST', path, body).pipe(
+      switchMap(result => {
+        if (!('validationId' in result)) return of(result);
+        return timer(0, 4000).pipe(
+          exhaustMap(() =>
+            this.httpService.get<BugFixPreview>(bugFixPreviewEndpoint(id, result.validationId)),
+          ),
+          filter(validation => validation.status !== 'PENDING'),
+          take(1),
+          timeout({ first: 330_000 }),
+          switchMap(() =>
+            this.writeJson<WorkspaceSyncResult>('POST', path, {
+              ...body,
+              operationId: result.operationId,
+            }),
+          ),
+          catchError((failure: unknown) => {
+            if (failure instanceof TimeoutError) {
+              return throwError(
+                () =>
+                  new ChallengeAuthoringWriteError(408, 'Save validation timed out', {
+                    code: 'PRACTICAL_BUG_FIX_PREVIEW_FAILED',
+                    type: undefined,
+                    title: undefined,
+                    detail: undefined,
+                    retryAfter: undefined,
+                  }),
+              );
+            }
+            return throwError(() =>
+              failure instanceof WriteHttpError
+                ? failure
+                : this.toWriteError(failure, 'Save validation'),
+            );
+          }),
+        );
+      }),
+    );
   }
 
   // The practical-challenge backend travels snake_case on the wire (org
