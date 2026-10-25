@@ -316,6 +316,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     readBaseline: (context): UnlockSnapshot | null => this.unlockBaselines.read('node', context),
     writeBaseline: (snapshot): void => this.unlockBaselines.write('node', snapshot),
   });
+  /** Targets already guided directly after a completion, to avoid replaying the same diff event. */
+  private readonly completionGuidedNodes = new Set<string>();
   readonly near = signal<AttachmentMarker | null>(null);
   readonly nearTower = signal<ModulePlaced | null>(null);
   readonly nearMarket = signal<ModulePlaced | null>(null);
@@ -1101,6 +1103,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       }));
       untracked(() => {
         this.celebrations.update({ roadmapId, groupId, unitId }, states, id => {
+          if (this.completionGuidedNodes.has(id)) return null;
           const entry = entries.find(candidate => candidate.id === id);
           const name = this.activityOf(id)?.name ?? entry?.title ?? '';
           return name ? { id, kind: 'node' as const, name, unitName: unitName || null } : null;
@@ -1856,6 +1859,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   finishReading(): void {
     const m = this.reading();
+    const objectiveBeforeRead = this.nextObjective()?.nodeId ?? null;
     // A teacher preview reads nothing: closing it must not register a reading in the backend, nor
     // say it was saved. On the moon it still brings them back to the character that handed it.
     if (!this.isStudentSession()) {
@@ -1884,9 +1888,35 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.reading.set(null);
     this.world3d.finishReading();
     this.checkNewClearSegment();
+    if (m && this.visitedIds().includes(m.attachmentId)) {
+      this.guideChangedObjective(objectiveBeforeRead, m.attachmentId);
+    }
     this.maybeCelebrate();
     // Space: an annex a character handed brings the student back to that character
     if (m && this.handedAnnex()?.annex.attachmentId === m.attachmentId) this.backToTalk(m.title);
+  }
+
+  /**
+   * Some backends report the next item as pending before its fog opens, so its status never
+   * transitions from `locked`. A completed reading still advances the student's objective; guide
+   * that new target directly when the ordinary unlock diff did not already start a celebration.
+   */
+  private guideChangedObjective(previousId: string | null, completedId: string): void {
+    if (this.celebrations.isBusy) return;
+    const next = this.nextObjective();
+    if (!next || next.nodeId === previousId || next.nodeId === completedId) return;
+    const activity = this.activityOf(next.nodeId);
+    if (!activity) return;
+    const target: UnlockTarget = {
+      id: next.nodeId,
+      kind: 'node',
+      name: activity.name,
+      unitName: this.title() || null,
+    };
+    this.completionGuidedNodes.add(target.id);
+    if (!this.playCelebration(target, () => undefined)) {
+      this.completionGuidedNodes.delete(target.id);
+    }
   }
 
   openChallenge(t: ModulePlaced): void {
