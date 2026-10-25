@@ -464,7 +464,7 @@ export class CourseCalibrationRunsService {
     return this.http.post<ActivationPreview>(
       `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}/activate-preview`,
       null,
-      WIRE,
+      QUIET_WIRE,
     );
   }
 

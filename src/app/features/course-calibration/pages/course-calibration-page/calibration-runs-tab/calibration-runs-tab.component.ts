@@ -658,7 +658,6 @@ export class CalibrationRunsTabComponent {
             message,
           }),
         error: (failure: unknown) => {
-          const code = calibrationErrorCode(failure);
           this.activation.set({
             groupId,
             runId,
@@ -666,8 +665,10 @@ export class CalibrationRunsTabComponent {
             preview: null,
             selected: new Set(),
             kept,
-            message: this.i18n.t(
-              (code ? ACTIVATION_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
+            message: this.rejectionText(
+              failure,
+              ACTIVATION_ERRORS,
+              'courses.calibration.errors.previewFailed',
             ),
           });
         },

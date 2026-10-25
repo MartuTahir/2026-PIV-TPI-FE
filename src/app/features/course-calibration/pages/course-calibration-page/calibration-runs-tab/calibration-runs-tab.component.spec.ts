@@ -461,6 +461,39 @@ describe('CalibrationRunsTabComponent', () => {
     expect(component.activation()?.message).toBe('courses.calibration.errors.runNotPassed');
   });
 
+  it('aFailedPreviewWithoutACodeSaysTheActivationCouldNotBePreparedNeverTheServerText', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    runs['preview'].mockReturnValueOnce(throwError(() => problem(500)));
+
+    component.startActivation(component.sortedGroups()[0]);
+
+    expect(component.activation()?.message).toBe('courses.calibration.errors.previewFailed');
+    expect(component.activation()?.message).not.toContain(SERVER_DETAIL);
+    expect(component.activation()?.preview).toBeNull();
+  });
+
+  it('aPreviewTheTeacherMayNotAskForShowsTheAgreedTextOfItsType', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    runs['preview'].mockReturnValueOnce(throwError(() => problem(403, FORBIDDEN_TYPE)));
+
+    component.startActivation(component.sortedGroups()[0]);
+
+    expect(component.activation()?.message).toBe(AGREED_FORBIDDEN);
+  });
+
+  it('aRejectedPreviewIsExplainedByItsCode', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    runs['preview'].mockReturnValueOnce(
+      throwError(() => conflict('CALIBRATION_RECALIBRATION_REQUIRED')),
+    );
+
+    component.startActivation(component.sortedGroups()[0]);
+
+    expect(component.activation()?.message).toBe(
+      'courses.calibration.errors.recalibrationRequired',
+    );
+  });
+
   it('anInvalidPreviewAsksForANewOneAndNeverReusesTheToken', () => {
     render({ groups: [group('g1', 'STABLE_PASSED')] });
     component.startActivation(component.sortedGroups()[0]);
