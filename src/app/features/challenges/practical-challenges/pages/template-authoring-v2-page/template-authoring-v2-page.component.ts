@@ -139,6 +139,8 @@ import { ChallengeCalibrationPanelComponent } from '../../../../course-calibrati
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { canWriteCohort } from '../../../../courses/data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 
 type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution' | 'calibration';
 
@@ -1719,7 +1721,25 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return 'project';
   }
 
+  /** The challenge's course, read for its name and the way back shown in the top bar. */
+  private readonly crumbCourse = rxResource({
+    params: () => this.calibrationCourseId() ?? undefined,
+    stream: ({ params }) => this.courses.getCohortById(params),
+  });
+
   constructor() {
+    // The way back is the course the challenge belongs to, not the catalog: the entry link's own
+    // return URL when it carried one, else the course home. Until the course answers (or when the
+    // challenge has none) the route's "Desafíos" crumb stays.
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      const courseId = this.calibrationCourseId();
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      if (!courseId || course?.id !== courseId) return null;
+      return {
+        label: cohortDisplayName(course),
+        path: this.authoringContext().returnUrl ?? `/courses/${courseId}/general`,
+      };
+    });
     // Follows the statement working copy: the first value of a file shows at once, later edits
     // wait for a short pause in typing so a Mermaid diagram is not redrawn on every keystroke.
     effect(onCleanup => {

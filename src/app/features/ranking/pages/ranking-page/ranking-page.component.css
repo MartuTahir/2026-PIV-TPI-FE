@@ -108,10 +108,9 @@
 }
 
 .ranking-toolbar {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: flex-end;
-  justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3);
   border-radius: var(--radius-card);
@@ -121,30 +120,62 @@
 
 .toolbar-filters {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: flex-end;
   gap: var(--space-3);
-  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .filter-search {
-  flex: 1 1 14rem;
-  min-width: 12rem;
+  flex: 1 1 10rem;
+  min-width: 0;
 }
 
 .filter-select {
-  flex: 0 1 13rem;
-  min-width: 10rem;
+  flex: 1 1 9rem;
+  min-width: 0;
 }
 
 /* No label above it: it takes the height of a kit control (38px) to line up with the fields. */
 .toolbar-end {
   min-height: 2.375rem;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-3);
-  margin-left: auto;
+  white-space: nowrap;
+}
+
+.clear-filters {
+  flex: 0 0 auto;
+}
+
+@media (width <= 80rem) {
+  .ranking-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .toolbar-filters {
+    flex-wrap: wrap;
+    flex: 1 1 100%;
+  }
+
+  .filter-search {
+    flex: 1 1 14rem;
+    min-width: 12rem;
+  }
+
+  .filter-select {
+    flex: 0 1 13rem;
+    min-width: 10rem;
+  }
+
+  .toolbar-end {
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
 }
 
 .podium-section {

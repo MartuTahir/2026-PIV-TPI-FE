@@ -180,7 +180,6 @@
       "ROADMAP_MULTIPLE_NOT_ALLOWED": "Este curso no admite varios roadmaps. Activá «Permitir varios roadmaps» y probá de nuevo.",
       "ROADMAP_NAME_TAKEN": "Ya hay un roadmap con ese nombre en el curso. Elegí otro.",
       "ROADMAP_NAME_REQUIRED": "Escribí un nombre para el roadmap.",
-      "ROADMAP_PRIMARY_ARCHIVE": "El roadmap principal no se puede archivar. Primero elegí otro como principal.",
       "ROADMAP_PRIMARY_UNSET": "El principal se cambia eligiendo otro roadmap como principal.",
       "ROADMAP_NOT_FOUND_BY_ID": "Ese roadmap ya no existe o fue archivado. Actualizá la lista.",
       "ROADMAP_CONFLICT": "Otro cambio en los roadmaps del curso se hizo al mismo tiempo. Revisá la lista y probá de nuevo.",
@@ -397,7 +396,10 @@
       "PENDING_BLOCKING_QUIZZES": "Hay alumnos que todavía no entregaron un cuestionario marcado como bloqueante.",
       "OPEN_CHALLENGE_ATTEMPTS": "Hay desafíos con intentos abiertos o sin calificar. Esperá a que se cierren y se califiquen antes de archivar.",
       "PENDING_LLM_EVALUATIONS": "El evaluador todavía tiene intentos sin nota publicada. Esperá a que se califiquen antes de archivar.",
-      "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "Esa invitación ya no está disponible: el docente pausó o cambió el grupo. Actualizá la lista."
+      "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "Esa invitación ya no está disponible: el docente pausó o cambió el grupo. Actualizá la lista.",
+      "ENGINE_CHALLENGE_UNAVAILABLE": "Este desafío no está disponible para empezar un intento en este momento.",
+      "PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED": "Este desafío todavía no está habilitado: falta que su autor apruebe la corrección automática.",
+      "ROADMAP_UNAVAILABLE": "No pudimos comprobar si podés empezar este desafío ahora. Probá de nuevo en unos minutos."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -1373,7 +1375,8 @@
         "correctionErrorBody": "Todavía no hay una corrección disponible para consultar con tu acceso actual. Esto no indica que el alumno haya fallado.",
         "technicalQuality": "Puntaje técnico sobre 100",
         "pending": "Sin resultado publicado",
-        "rubricScope": "Criterios guardados con esta corrección, no la configuración actual del desafío"
+        "rubricScope": "Criterios guardados con esta corrección, no la configuración actual del desafío",
+        "statementRegion": "Consigna del desafío"
       }
     },
     "help": {
@@ -1777,7 +1780,6 @@
         "factOne": "{{ count }} hecho citado",
         "factMany": "{{ count }} hechos citados",
         "confirm": "Afirmar",
-        "appeal": "Marcar apelada",
         "discard": "Descartar",
         "viewEvidence": "Ver evidencia"
       },
@@ -3098,7 +3100,7 @@
       "emptyTitle": "Todavía no hay insignias creadas",
       "emptyDescription": "Creá la primera insignia para este curso con el botón de arriba.",
       "errors": {
-        "session": "Tu sesión venció. Volvé a iniciar sesión y actualizá el catálogo antes de volver a dar de baja la insignia.",
+        "session": "Tu sesión venció. Volvé a iniciar sesión y actualizá el catálogo antes de volver a eliminar la insignia.",
         "limited": "Se hicieron demasiadas solicitudes. Esperá unos minutos y actualizá el catálogo antes de volver a intentarlo.",
         "title": "No se pudo crear la insignia",
         "titleEdit": "No se pudo guardar la insignia",
@@ -3108,8 +3110,8 @@
         "invalidEdit": "El nombre, la descripción o el ícono no son válidos. Revisalos y volvé a intentar.",
         "genericEdit": "No pudimos guardar la insignia. Revisá los campos e intentá de nuevo en unos instantes.",
         "generic": "No pudimos crear la insignia. Revisá los campos e intentá de nuevo en unos instantes.",
-        "deleteTitle": "No se pudo dar de baja la insignia",
-        "deleteGeneric": "No pudimos dar de baja la insignia. Revisá tu conexión e intentá de nuevo.",
+        "deleteTitle": "No se pudo eliminar la insignia",
+        "deleteGeneric": "No pudimos eliminar la insignia. Revisá tu conexión e intentá de nuevo.",
         "notFound": "La insignia ya no está en el catálogo: se recargó la lista.",
         "notFoundTitle": "La insignia ya no está en el catálogo"
       },
@@ -3121,17 +3123,16 @@
       "edit": "Editar",
       "editAria": "Editar la insignia {{ name }}",
       "editBlocked": "No se puede editar: a su regla le falta el criterio.",
-      "delete": "Dar de baja",
-      "deleteAria": "Dar de baja la insignia {{ name }}",
-      "deleteDialogTitle": "¿Dar de baja esta insignia?",
+      "delete": "Eliminar",
+      "deleteAria": "Eliminar la insignia {{ name }}",
+      "deleteDialogTitle": "¿Eliminar esta insignia?",
       "deleteDialogMessage": "«{{ name }}» dejará de otorgarse a los alumnos. Las insignias que ya ganaron se conservan.",
-      "deleteConfirm": "Dar de baja",
+      "deleteConfirm": "Eliminar",
       "description": "Descripción",
-      "save": "guardar cambios",
-      "saving": "guardando…",
+      "save": "Guardar cambios",
+      "saving": "Guardando…",
       "name": "Nombre",
       "icon": "Ícono",
-      "iconPending": "pendiente",
       "type": "Tipo",
       "typeCross": "Transversal",
       "typePerNode": "Por nodo",
@@ -3141,17 +3142,22 @@
       "valueStreakDays": "Días de racha (por ejemplo, 7).",
       "node": "Nodo",
       "pickNode": "Elegir nodo…",
-      "creating": "creando…",
-      "create": "crear",
-      "cancel": "cancelar",
+      "creating": "Creando…",
+      "create": "Crear",
+      "cancel": "Cancelar",
       "new": "＋ Nueva insignia",
       "loading": "Cargando...",
-      "pendingIcon": "ícono pendiente",
       "typePerNodeLabel": "por nodo",
       "typeCrossLabel": "transversal",
       "origin": {
         "SYSTEM": "Sistema",
         "TEACHER": "Profesor"
+      },
+      "help": {
+        "teacherBadge": {
+          "title": "Insignia editable",
+          "step1": "Insignia creada por un profesor; puede editarse."
+        }
       }
     },
     "mine": {
@@ -4967,32 +4973,19 @@
       },
       "icon": {
         "label": "Ícono",
-        "changeAria": "Cambiar ícono (actual: {{ name }})",
+        "changeAria": "Cambiar ícono (actual: forma {{ shape }}, {{ color }})",
         "panelTitle": "Elegí el ícono",
-        "panelNote": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
+        "panelNote": "Se guarda con la oferta y se ve igual en todo el Mercado.",
+        "shapeTitle": "Forma",
+        "colorTitle": "Color",
+        "shapeOption": "Forma {{ n }}",
         "variants": {
-          "classic": "Clásico",
-          "ruby": "Rubí",
-          "rose": "Rosa",
-          "amber": "Ámbar",
-          "gold": "Oro",
-          "emerald": "Esmeralda",
-          "turquoise": "Turquesa",
-          "sapphire": "Zafiro",
+          "default": "Clásico",
+          "azure": "Azul",
           "amethyst": "Amatista",
-          "frost": "Escarcha",
-          "obsidian": "Obsidiana",
-          "neon": "Neón",
-          "silver": "Plata",
-          "oak": "Roble",
-          "iron": "Hierro",
-          "pirate": "Pirata",
-          "ebony": "Ébano y plata",
-          "crystal": "Cristal",
-          "arcane": "Arcano",
-          "dragon": "Dragón",
-          "lava": "Lava",
-          "royal": "Real"
+          "amber": "Ámbar",
+          "emerald": "Esmeralda",
+          "crimson": "Carmesí"
         }
       }
     },
@@ -6806,6 +6799,96 @@
     }
   },
   "theoretical": {
+    "rubric": {
+      "presetLabel": "Partir de una rúbrica predefinida",
+      "presetPlaceholder": "Elegí una rúbrica...",
+      "defaultOption": "{{ title }} (recomendada)",
+      "fieldLabel": "Criterio de corrección para la IA (opcional)",
+      "fieldHint": "Lo aplica la IA al sugerir una nota. Es aparte de la rúbrica de arriba, que lee quien corrige. El alumno nunca lo ve.",
+      "fieldPlaceholder": "Qué tiene que decir una buena respuesta y cómo se reparte la nota",
+      "improve": "Mejorar con IA",
+      "suggesting": "Pidiéndole una propuesta al asistente...",
+      "suggestingWait": "Puede tardar unos 15 segundos.",
+      "cancel": "Cancelar",
+      "errorTitle": "No pudimos armar la propuesta",
+      "proposalTitle": "Propuesta del asistente",
+      "current": "Tu criterio actual",
+      "currentEmpty": "Todavía no escribiste uno.",
+      "proposed": "Propuesta",
+      "rationale": "Por qué:",
+      "useProposal": "Usar esta",
+      "discardProposal": "Descartar",
+      "replaceTitle": "¿Reemplazar tu criterio?",
+      "replaceMessage": "Lo que escribiste se reemplaza por la rúbrica «{{ title }}». Después podés editarla.",
+      "replaceConfirm": "Reemplazar",
+      "proposalTooLong": "La propuesta supera los {{ max }} caracteres del campo, así que no se puede usar tal cual. Pedí otra o descartala.",
+      "proposalStale": "La propuesta se pidió con otro enunciado o criterio, así que quedó vieja. Pedí otra o descartala.",
+      "catalogFailedTitle": "No pudimos traer las rúbricas predefinidas",
+      "catalogFailedBody": "Podés escribir el criterio a mano y guardar la pregunta igual.",
+      "hints": {
+        "courseWithoutAi": "Este curso no usa IA, así que el asistente no está disponible.",
+        "noCourse": "Abrí la pregunta desde un curso para usar el asistente.",
+        "noStatement": "Escribí el enunciado para que el asistente pueda proponer un criterio."
+      },
+      "errors": {
+        "unexpected": "Algo salió mal. Probá de nuevo.",
+        "offline": "No hay conexión con el asistente. Revisá tu conexión y probá de nuevo.",
+        "validation": "El asistente rechazó el pedido. Revisá los textos marcados.",
+        "session": "Tu sesión venció. Volvé a iniciar sesión para usar el asistente.",
+        "forbidden": "No sos profesor de este curso, así que no podés pedirle una propuesta al asistente.",
+        "notFound": "El pedido no existe.",
+        "reused": "Este pedido ya se usó con otros datos. Probá de nuevo.",
+        "aiDisabled": "El asistente no está disponible: el curso no usa IA o la IA del corrector está apagada. Escribí el criterio o elegí una rúbrica predefinida.",
+        "budget": "El asistente no tiene presupuesto disponible ahora. Probá más tarde.",
+        "limit": "Llegaste al tope de pedidos de hoy en este curso.",
+        "limitWait": "Llegaste al tope de pedidos de hoy en este curso. Podés volver a pedir en {{ wait }}.",
+        "unavailable": "El asistente no está disponible ahora. Probá de nuevo o escribí el criterio.",
+        "timeout": "El asistente tardó demasiado en responder. Probá de nuevo o escribí el criterio.",
+        "generic": "El asistente no pudo responder. Probá de nuevo en unos minutos."
+      }
+    },
+    "appeal": {
+      "closedTitle": "Ya no se puede apelar",
+      "loadFailed": {
+        "title": "No pudimos cargar tus apelaciones",
+        "text": "No podemos saber qué preguntas ya apelaste, así que por ahora no se puede apelar. Probá de nuevo.",
+        "retry": "Reintentar"
+      },
+      "open": "Apelar esta nota",
+      "send": "Enviar apelación",
+      "sending": "Enviando...",
+      "cancel": "Cancelar",
+      "errorTitle": "No se pudo enviar la apelación",
+      "reasonLabel": "Por qué no estás de acuerdo con la nota",
+      "reasonHint": "Podés apelar una sola vez por pregunta. Un docente la va a revisar.",
+      "validation": {
+        "reasonRequired": "Escribí el motivo de la apelación.",
+        "reasonTooLong": "El motivo puede tener hasta {{ max }} caracteres."
+      },
+      "pending": {
+        "title": "Apelación enviada",
+        "text": "Un docente va a revisar tu nota. Cuando responda, lo vas a ver acá. Tu motivo:"
+      },
+      "upheld": {
+        "title": "Se mantuvo tu nota",
+        "text": "Un docente revisó la apelación y la nota queda en {{ points }}. Su respuesta:"
+      },
+      "modified": {
+        "title": "Se modificó tu nota",
+        "text": "Un docente revisó la apelación: la nota pasó de {{ before }} a {{ after }}. Su respuesta:"
+      },
+      "unknown": {
+        "title": "Apelación en revisión",
+        "text": "Todavía no podemos mostrarte el estado de tu apelación. Volvé a entrar más tarde."
+      },
+      "errors": {
+        "notGraded": "Todavía no se puede apelar: la entrega no tiene nota final.",
+        "deadlinePassedOn": "El plazo para apelar venció el {{ date }}.",
+        "deadlinePassed": "El plazo para apelar venció.",
+        "alreadyExists": "Ya apelaste esta pregunta. Te mostramos el estado de tu apelación.",
+        "generic": "No pudimos enviar la apelación. Probá de nuevo en unos segundos."
+      }
+    },
     "attempt": {
       "monitoring": {
         "title": "Monitoreo activo",
@@ -6898,6 +6981,8 @@
         "blank": "Espacio {{ number }}",
         "pendingNote": "Esta pregunta la corrige un profesor; vas a ver el puntaje cuando lo haga.",
         "noKeyNote": "Por ahora no se muestra la respuesta correcta.",
+        "aiAssisted": "Corregida con ayuda de IA y confirmada por tu docente",
+        "feedback": "Devolución de tu docente",
         "outcome": {
           "correct": "Correcta",
           "partial": "Parcialmente correcta",
@@ -7560,6 +7645,37 @@
       "T10": "Roadmap",
       "T12": "Backoffice"
     },
+    "placeholder": {
+      "title": "Sección en construcción",
+      "description": "Esta sección está en construcción. El equipo la va a completar próximamente."
+    },
+    "userDelete": {
+      "title": "Eliminar usuario",
+      "codeTitle": "Confirmá con tu código",
+      "codeLead": "Te enviamos un código de verificación por email. Ingresalo para eliminar definitivamente a",
+      "confirmLead": "Esta acción es irreversible. Vas a tener que confirmar tu contraseña y un código de verificación.",
+      "emailLabel": "Email de la cuenta a eliminar",
+      "emailPlaceholder": "nombre@frc.utn.edu.ar",
+      "passwordLabel": "Tu contraseña",
+      "passwordPlaceholder": "Tu contraseña de administrador",
+      "confirmDelete": "Eliminar definitivamente",
+      "sendCode": "Enviar código",
+      "sending": "Enviando…",
+      "deleted": "Usuario eliminado",
+      "errors": {
+        "invalidCode": "El código de verificación es incorrecto o venció.",
+        "lastAdmin": "No se puede eliminar al último administrador.",
+        "userNotFound": "Ese usuario ya no existe. Actualizá la lista.",
+        "generic": "No pudimos eliminar el usuario. Probá de nuevo.",
+        "noAccount": "No pudimos identificar tu cuenta. Recargá la página.",
+        "codeNotSent": "No pudimos enviar el código de verificación.",
+        "wrongPassword": "Tu contraseña actual es incorrecta.",
+        "tooManyAttempts": "Demasiados intentos. Probá de nuevo en un rato."
+      }
+    },
+    "otp": {
+      "label": "Código de verificación"
+    },
     "parameterValues": {
       "yes": "Sí",
       "no": "No",
@@ -7642,6 +7758,81 @@
       }
     },
     "triggers": {
+      "catalog": {
+        "title": "Catálogo de Disparadores",
+        "subtitle": "Administración de disparadores de eventos vinculados a plantillas de notificación.",
+        "newTrigger": "+ Nuevo Disparador",
+        "createAria": "Crear nuevo disparador de notificación",
+        "operationErrorTitle": "Error en la operación",
+        "loading": "Cargando catálogo de disparadores...",
+        "loadErrorTitle": "Error al cargar el catálogo",
+        "loadErrorText": "No fue posible obtener el catálogo de disparadores desde el servidor.",
+        "retry": "Reintentar",
+        "retryAria": "Reintentar carga del catálogo de disparadores",
+        "emptyRegion": "Catálogo sin elementos",
+        "emptyTitle": "No hay disparadores configurados",
+        "emptyText": "Aún no se han dado de alta disparadores de notificación en el catálogo del sistema.",
+        "createFirstAria": "Crear el primer disparador del sistema",
+        "caption": "Disparadores de notificación",
+        "assigned": "Asignada",
+        "noTemplate": "Sin plantilla",
+        "protected": "Protegido",
+        "configurable": "Configurable",
+        "pause": "Pausar",
+        "activate": "Activar",
+        "edit": "Editar",
+        "pauseAria": "Pausar disparador {{ name }}",
+        "activateAria": "Activar disparador {{ name }}",
+        "editAria": "Editar disparador {{ name }}",
+        "requiredAria": "Disparador obligatorio del sistema {{ name }}; no puede pausarse",
+        "channelInApp": "En la app",
+        "statusValue": {
+          "ACTIVO": "Activo",
+          "INACTIVO": "Inactivo"
+        },
+        "columns": {
+          "trigger": "Disparador (Trigger)",
+          "template": "Plantilla asignada",
+          "channel": "Canal",
+          "type": "Tipo",
+          "status": "Estado",
+          "actions": "Acción"
+        },
+        "statusChangeFailed": "No pudimos cambiar el estado del disparador. Actualizá la lista y volvé a intentar."
+      },
+      "form": {
+        "titleCreate": "Nuevo Disparador de Notificación",
+        "titleEdit": "Editar Disparador",
+        "close": "Cerrar formulario modal",
+        "idLabel": "Identificador (Trigger ID)",
+        "idPlaceholder": "EJ: NUEVO_DESAFIO_PUBLICADO",
+        "idHint": "El identificador no puede modificarse una vez creado.",
+        "nameLabel": "Nombre Descriptivo",
+        "namePlaceholder": "Ej: Aviso de nuevo desafío disponible",
+        "nameRequired": "El nombre del disparador es obligatorio.",
+        "currentTemplate": "Plantilla actual:",
+        "templateLabelEdit": "Reasignar Plantilla (Template ID)",
+        "templateLabelCreate": "Plantilla Asignada (Template ID)",
+        "templatePlaceholder": "Ej: TPL_DESAFIO_PUBLICADO",
+        "templateRequired": "La plantilla asociada es obligatoria.",
+        "statusLabel": "Estado",
+        "statusHintLocked": "Disparador obligatorio del sistema: no puede desactivarse.",
+        "statusInactiveLocked": "Inactivo (bloqueado por el sistema)",
+        "channelLabel": "Canal",
+        "reasonLabel": "Motivo de la Operación (Auditoría)",
+        "reasonPlaceholder": "Describa el motivo por el cual se da de alta o modifica este disparador...",
+        "reasonRequired": "El motivo de la operación es obligatorio para auditoría.",
+        "createAria": "Crear nuevo disparador",
+        "saveAria": "Guardar cambios del disparador",
+        "saving": "Guardando...",
+        "create": "Crear Disparador",
+        "save": "Guardar Cambios",
+        "idRequired": "El identificador del disparador es obligatorio.",
+        "idFormat": "Debe respetar el formato UPPER_SNAKE_CASE (ej: NUEVO_DESAFIO).",
+        "createFailed": "No pudimos dar de alta el disparador. Revisá los datos ingresados y volvé a intentar.",
+        "saveFailed": "No pudimos guardar los cambios del disparador. Revisá los valores ingresados y volvé a intentar.",
+        "systemRequiredError": "Este disparador es obligatorio para el funcionamiento de la plataforma y no se puede desactivar."
+      },
       "statusDialog": {
         "titleDeactivate": "¿Pausar el disparador?",
         "titleActivate": "¿Activar el disparador?",
@@ -8430,12 +8621,142 @@
       }
     },
     "userRole": {
+      "updated": "Rol actualizado",
+      "pick": "Elegí el nuevo rol para este usuario.",
+      "errors": {
+        "lastAdmin": "No se puede quitar el rol ADMIN al último administrador.",
+        "invalidTransition": "Ese cambio de rol no está permitido.",
+        "userNotFound": "Ese usuario ya no existe. Actualizá la lista.",
+        "generic": "No pudimos cambiar el rol. Probá de nuevo."
+      },
       "closeLabel": "Cerrar panel de rol"
     },
     "usersList": {
+      "title": "Usuarios",
+      "newUser": "+ Nuevo usuario",
+      "empty": "Todavía no hay usuarios.",
+      "noun": "usuarios",
+      "countOne": "{{ count }} usuario",
+      "countMany": "{{ count }} usuarios",
+      "loadErrorTitle": "No pudimos cargar los usuarios",
+      "createPanel": "Alta de administrador",
+      "rolePanel": "Cambiar rol de usuario",
+      "search": {
+        "label": "Buscar usuarios",
+        "placeholder": "Buscar por nombre o email…",
+        "clear": "Borrar búsqueda"
+      },
+      "noMatch": {
+        "title": "Ningún usuario coincide con los filtros.",
+        "description": "Probá con otra búsqueda o quitá algún filtro."
+      },
+      "columns": {
+        "user": "Usuario",
+        "email": "Email",
+        "role": "Rol",
+        "status": "Estado",
+        "createdAt": "Alta",
+        "actions": "Acciones"
+      },
+      "status": {
+        "ACTIVE": "Activo",
+        "PENDING_EMAIL": "Pendiente de email",
+        "PENDING_COURSE": "Pendiente de curso",
+        "DEACTIVATED": "Desactivado"
+      },
+      "menu": {
+        "profile": "Ver perfil",
+        "role": "Cambiar rol",
+        "delete": "Eliminar"
+      },
+      "errors": {
+        "network": "No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo.",
+        "server": "El servidor no pudo procesar la solicitud. Por favor, reintentá en unos momentos.",
+        "generic": "No pudimos cargar los usuarios. Si tu conexión a internet funciona correctamente, reintentá en unos instantes."
+      },
       "rowActionsAria": "Acciones para {{ name }}"
     },
     "whitelist": {
+      "title": "Solicitudes de acceso",
+      "view": "Vista",
+      "proposeGroup": "Habilitar email",
+      "notInList": "no está en la lista",
+      "enabling": "Habilitando…",
+      "enableAsProfessor": "Habilitar como Profesor",
+      "enableAsManager": "Habilitar como Gestor",
+      "search": {
+        "label": "Buscar o habilitar un email",
+        "placeholder": "Buscar o habilitar un email…",
+        "clear": "Borrar búsqueda"
+      },
+      "views": {
+        "enabled": "Habilitados",
+        "pending": "Pendientes",
+        "done": "Finalizadas"
+      },
+      "columns": {
+        "email": "Email",
+        "role": "Rol",
+        "added": "Agregado",
+        "actions": "Acciones",
+        "reason": "Motivo",
+        "requested": "Pedida",
+        "expires": "Vence",
+        "result": "Resultado",
+        "detail": "Detalle",
+        "date": "Fecha"
+      },
+      "status": {
+        "PENDING": "Pendiente",
+        "APPROVED": "Aprobada",
+        "REJECTED": "Rechazada",
+        "EXPIRED": "Vencida"
+      },
+      "loadError": {
+        "search": "No pudimos buscar en la lista.",
+        "list": "No pudimos cargar la lista blanca.",
+        "requests": "No pudimos cargar las solicitudes."
+      },
+      "serviceHint": "Revisá que el servicio esté activo.",
+      "remove": "Quitar",
+      "removeAria": "Quitar {{ email }}",
+      "noMatchEnabled": {
+        "title": "Ningún email habilitado coincide.",
+        "description": "Escribí el email completo para habilitarlo."
+      },
+      "emptyEnabled": "Todavía no hay emails habilitados.",
+      "pageStatus": "Página {{ page }} de {{ pages }} · {{ count }} emails",
+      "noun": "emails",
+      "approveNote": "Al aprobar, el email queda habilitado como",
+      "approve": "Aprobar",
+      "reject": "Rechazar",
+      "noMatchRequests": "Ninguna solicitud coincide.",
+      "nonePending": "No hay solicitudes pendientes.",
+      "noneDone": "Todavía no hay solicitudes finalizadas.",
+      "expiredOn": "Venció: {{ at }}",
+      "rejectModal": {
+        "title": "Rechazar solicitud",
+        "reasonLabel": "Motivo (obligatorio)",
+        "reasonPlaceholder": "ej. el email no corresponde a la cátedra",
+        "reasonRequired": "Escribí el motivo del rechazo."
+      },
+      "removeModal": {
+        "title": "¿Quitar de la whitelist?",
+        "body": "ya no va a poder registrarse. Si ya tiene una cuenta creada, sigue activa: para desactivarla, hacelo desde Usuarios."
+      },
+      "toasts": {
+        "added": "Email habilitado en la lista blanca",
+        "alreadyEnabled": "Ese email ya está habilitado.",
+        "addFailed": "No pudimos habilitar el email",
+        "removed": "Email quitado de la lista blanca",
+        "removeFailed": "No pudimos quitar el email",
+        "listChanged": "La lista cambió. Volvimos a la primera página.",
+        "reasonRequired": "El rechazo exige un motivo",
+        "approved": "Solicitud aprobada",
+        "rejected": "Solicitud rechazada",
+        "requestExpired": "La solicitud venció y ya no puede aprobarse ni rechazarse.",
+        "reviewFailed": "No fue posible actualizar el estado de la solicitud. Por favor, reintentá la acción."
+      },
       "rejecting": "Rechazando…",
       "inviteLabel": "Invitar por email",
       "inviteHint": "La persona recibirá un enlace para completar el alta.",
@@ -9333,7 +9654,8 @@
         "kpis": "KPIs de encuestas",
         "reportBuilder": "Constructor de reportes",
         "audit": "Auditoría",
-        "settings": "Configuración del sistema"
+        "settings": "Configuración del sistema",
+        "dashboards": "Dashboards"
       },
       "screens": {
         "parameterHistory": "Historial de {{ name }}",
@@ -9399,6 +9721,12 @@
           }
         },
         "catalog": {
+          "search": {
+            "label": "Buscar parámetro",
+            "placeholder": "Buscar por clave, nombre o descripción"
+          },
+          "noMatch": "Ningún parámetro coincide con la búsqueda.",
+          "readOnlyHint": "Solo ADMIN puede editar parámetros",
           "loading": "Cargando catálogo de parámetros...",
           "errorTitle": "Error al cargar parámetros",
           "caption": "Catálogo de parámetros globales",
@@ -11092,6 +11420,68 @@
       "GREEN": "Riesgo bajo",
       "YELLOW": "Riesgo medio",
       "RED": "Riesgo alto"
+    },
+    "dashboards": {
+      "title": "Dashboards",
+      "subtitle": "Visualización integral de indicadores académicos, usuarios y economía",
+      "tabs": {
+        "courses": "Cursos",
+        "users": "Usuarios",
+        "accounting": "Economía"
+      },
+      "courses": {
+        "title": "Métricas de Cursos",
+        "caption": "Distribución y estado general de los cursos y cohortes",
+        "totalCourses": "Total de cursos",
+        "activeCourses": "Cursos activos",
+        "plannedCourses": "Cursos planificados",
+        "finishedCourses": "Cursos finalizados",
+        "statusChart": "Distribución por estado de cursos",
+        "statusCol": "Estado",
+        "countCol": "Cantidad de cursos"
+      },
+      "userStatuses": {
+        "ACTIVE": "Activo",
+        "PENDING_COURSE": "Pendiente de curso",
+        "PENDING_EMAIL": "Pendiente de email",
+        "DEACTIVATED": "Desactivado",
+        "UNKNOWN": "Desconocido"
+      },
+      "roles": {
+        "STUDENT": "Estudiante",
+        "PROFESSOR": "Profesor",
+        "GESTOR": "Gestor",
+        "ADMIN": "Administrador",
+        "OTHER": "Otro"
+      },
+      "courseStatuses": {
+        "ACTIVE": "Activo",
+        "DRAFT": "Planificado",
+        "ARCHIVED": "Finalizado"
+      },
+      "users": {
+        "title": "Métricas de Usuarios",
+        "caption": "Distribución de cuentas por rol institucional y estado de actividad",
+        "totalUsers": "Total de usuarios registrados",
+        "activeUsers": "Usuarios activos",
+        "roleDistribution": "Usuarios por rol institucional",
+        "statusDistribution": "Usuarios por estado de cuenta",
+        "roleCol": "Rol",
+        "statusCol": "Estado",
+        "countCol": "Total usuarios",
+        "error": "No se pudieron cargar las métricas de usuarios."
+      },
+      "accounting": {
+        "title": "Métricas de Economía",
+        "caption": "Resumen consolidado de balances, circulación de monedas y vidas",
+        "totalCoins": "Monedas totales en circulación",
+        "totalLives": "Vidas disponibles",
+        "avgCoinsPerAccount": "Promedio de monedas por cuenta",
+        "distributionChart": "Comparativa de saldos y vidas por curso",
+        "courseCol": "Curso",
+        "coinsCol": "Monedas disponibles",
+        "livesCol": "Vidas"
+      }
     }
   },
   "onboarding": {
@@ -11483,6 +11873,10 @@
         "badges": "Insignias especiales obtenidas en el curso.",
         "level": "Nivel alcanzado según la experiencia acumulada.",
         "percentile": "Porcentaje del curso que está en este puesto o por debajo. La zona P90 es el 10 % superior: un percentil 90 justo queda afuera."
+      },
+      "roadmap": {
+        "label": "Alcance del ranking",
+        "course": "Todo el curso"
       }
     },
     "detail": {
@@ -13497,9 +13891,11 @@
       "created": "La {{ entity }} “{{ title }}” se creó correctamente.",
       "createdStatus": "Se creó la {{ entity }} {{ title }}.",
       "createError": "No se pudo crear la sección. Intentá nuevamente.",
+      "saved": "Se guardaron los cambios de la sección “{{ title }}”.",
       "visibleStatus": "Sección {{ title }} visible para estudiantes.",
       "hiddenStatus": "Sección {{ title }} oculta para estudiantes.",
       "visibilityError": "No se pudo modificar la visibilidad de la sección. Comprobá tu conexión o reintentá.",
+      "visibilityFromCoursesError": "Esta unidad depende de una sección del curso. Cambiá su visibilidad desde Cursos.",
       "deleted": "La sección “{{ title }}” fue dada de baja.",
       "deletedStatus": "Se dio de baja la sección {{ title }}.",
       "deleteError": "No se pudo dar de baja la sección.",
@@ -13553,7 +13949,8 @@
       "sectionActions": "Acciones de la sección {{ title }}",
       "menu": {
         "view": "Ver",
-        "settings": "Editar",
+        "settings": "Configuración",
+        "edit": "Editar",
         "unitRules": "Reglas de la unidad",
         "hide": "Ocultar",
         "show": "Mostrar",
@@ -14256,7 +14653,12 @@
       "memberCount": "{{ count }} integrantes",
       "memberCountOne": "1 integrante",
       "moreActions": "Más acciones de {{ name }}",
-      "layoutAria": "Grupos e integrantes"
+      "layoutAria": "Grupos e integrantes",
+      "moveConfirmTitle": "¿Mover estudiantes a otra comisión?",
+      "moveConfirmBody": "{{ students }} ya pertenece a otra comisión. ¿Querés moverlo a “{{ group }}”? La XP que ya ganó se mantiene.",
+      "moveConfirmBodyMultiple": "Estos estudiantes ya pertenecen a otras comisiones: {{ students }}. ¿Querés moverlos a “{{ group }}”? La XP que ya ganaron se mantiene.",
+      "moveConfirmAction": "Mover estudiantes",
+      "moveStudentDescription": "“{{ name }}” (comisión “{{ commission }}”)"
     },
     "groupCreate": {
       "subtitle": "Definí un nombre para organizar estudiantes dentro de este curso.",
@@ -15873,6 +16275,8 @@
         "loadTitle": "No se pudo cargar",
         "load": "Revisá la conexión e intentá de nuevo.",
         "generic": "No se pudo completar la operación. Intentá de nuevo.",
+        "startFailed": "No pudimos iniciar la calibración. Revisá la rúbrica y el Golden Set elegidos e intentá de nuevo.",
+        "activationFailed": "No pudimos activar esta calibración. Revisá el estado de la corrida e intentá de nuevo.",
         "versionsNotPublished": "La rúbrica o el Golden Set elegidos no son versiones publicadas del curso. Elegí otras.",
         "modelNotSelected": "Todavía no hay un modelo para el Evaluador. Elegilo en IA del curso o pedíselo a un administrador.",
         "goldenSetIncomplete": "El Golden Set necesita al menos 3 casos con nota del docente en todas las dimensiones de la rúbrica.",
@@ -16401,7 +16805,9 @@
           "invalid": "El servidor rechazó la rúbrica: {{ detail }}",
           "stale": "La rúbrica cambió en otro dispositivo o ya no es un borrador. Recargala antes de seguir.",
           "notPublishable": "La rúbrica ya no es un borrador que se pueda publicar. Recargala.",
-          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado."
+          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado.",
+          "createInvalid": "El servidor rechazó la rúbrica del desafío. Revisá los datos e intentá de nuevo.",
+          "createFailed": "No se pudo crear la rúbrica del desafío. Probá de nuevo en unos minutos."
         }
       }
     },
@@ -16885,15 +17291,16 @@
   "practicalFrontend": {
     "label": "Frontend",
     "options": {
-      "none": "Sin frontend",
+      "none": "Ninguno",
       "angular": "Angular",
       "typescript": "TypeScript",
       "javascript": "JavaScript",
-      "static": "Estático (HTML/CSS)"
+      "static": "Estático"
     },
     "rejected": "El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».",
     "badge": "Frontend: {{ kind }}",
-    "emptyFolder": "El desafío usa {{ kind }} pero todavía no tiene archivos en frontend/. Creá los archivos del frontend dentro de esa carpeta."
+    "emptyFolder": "El desafío usa {{ kind }} pero todavía no tiene archivos en frontend/. Creá los archivos del frontend dentro de esa carpeta.",
+    "hint": "Framework o tecnología de frontend que se usa con el lenguaje seleccionado."
   },
   "writeError": {
     "http": "{{ action }} falló (HTTP {{ status }}).",
@@ -18290,9 +18697,23 @@
     "positionEnd": "Último de la unidad (después de «{{ name }}»)"
   },
   "courseMap": {
+    "zoneInCourses": "Esta subsección viene de General: su nombre se edita y se borra allá.",
+    "newNodeHereZone": "+ Nodo en esta subsección",
+    "subsectionBadge": "Subsección",
+    "backToSection": "Volver a {{ name }}",
+    "subsectionsTitle": "Subsecciones ({{ n }})",
+    "subsectionsAria": "Subsecciones de {{ name }}",
+    "subsectionsEmpty": "Todavía no tiene subsecciones.",
+    "subsectionMeta": "Nodos: {{ nodes }} · Subsecciones: {{ zones }}",
+    "renameZone": "Editar nombre",
+    "renameZoneOf": "Editar el nombre de {{ name }}",
+    "saveZoneName": "Guardar nombre",
+    "zoneDeleteTitle": "¿Borrar la subsección?",
+    "zoneDeleteMessage": "Se dan de baja «{{ name }}» y sus nodos.",
+    "zoneDeleteInnerFirst": "Para borrarla, primero borrá las subsecciones que tiene adentro.",
     "zoneRules": "Reglas",
     "zoneRulesOf": "Reglas de la zona {{ name }}",
-    "newZone": "+ Zona",
+    "newZone": "+ Subsección",
     "newZoneOf": "Nueva zona de {{ name }}",
     "zoneName": "Nombre de la zona",
     "zoneNameHint": "Entre {{ min }} y {{ max }} caracteres",
@@ -18415,11 +18836,7 @@
     "shortcutsButton": "Atajos de teclado",
     "mentorAdvice": "Completá las actividades en orden para consolidar tus conocimientos antes del próximo desafío.",
     "nodesBadgeLabel": "{{ n }} nodos",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}",
-    "subsections": "Subsecciones de la unidad",
-    "subsectionNodes": "{{ name }} · Nodos: {{ n }}",
-    "newNodeInSubsection": "+ Desafío",
-    "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}"
   },
   "entityEditor": {
     "challengeList": {
@@ -18609,6 +19026,12 @@
     "unitsBadge": "{{ n }} unidades",
     "nodesBadge": "{{ n }} nodos",
     "prereqBadge": "{{ n }} prerrequisitos",
+    "roadmapSelect": {
+      "label": "Roadmap",
+      "primary": "principal"
+    },
+    "noRoadmapTitle": "No tenés un roadmap asignado",
+    "noRoadmapDescription": "Todavía no hay un roadmap visible para vos en esta materia.",
     "syncErrorTitle": "No se actualizaron las unidades desde Materias",
     "retry": "Reintentar",
     "retiredTitle": "Unidades dadas de baja en Materias",
@@ -18624,6 +19047,12 @@
       "title": "Estás editando un roadmap que no es el principal",
       "body": "Los cambios de unidades y nodos van a este roadmap. Las unidades no se sincronizan con Materias: eso solo pasa en el principal.",
       "back": "Volver a los roadmaps"
+    },
+    "commissionSelect": {
+      "label": "Grupo",
+      "all": "Todos los grupos",
+      "emptyTitle": "Este grupo no tiene roadmaps visibles",
+      "emptyBody": "Este grupo todavía no puede ver ningún roadmap. Asignale al menos uno desde la configuración de visibilidad de los roadmaps."
     }
   },
   "courseRoadmaps": {
@@ -18634,7 +19063,6 @@
         "create": "No pudimos confirmar la creación del roadmap",
         "update": "No pudimos confirmar los cambios del roadmap",
         "primary": "No pudimos confirmar el cambio de roadmap principal",
-        "archive": "No pudimos confirmar el archivado del roadmap",
         "clone": "No pudimos confirmar la copia del roadmap en el curso destino",
         "courses": "No pudimos cargar los cursos destino"
       },
@@ -18647,11 +19075,10 @@
       "limited": "Se hicieron demasiadas solicitudes. Esperá unos minutos y actualizá la lista antes de volver a intentarlo.",
       "server": "El servicio no está disponible por ahora. Actualizá la lista para comprobar si el cambio se aplicó antes de volver a intentarlo. Si continúa, contactá al administrador.",
       "unknown": "Actualizá la lista para comprobar el estado antes de volver a intentarlo. Si continúa, contactá al administrador.",
-      "archiveCheck": "Revisá la lista actualizada. Solo podés volver a archivar si el roadmap sigue disponible y no es el principal.",
       "refresh": "Actualizar lista"
     },
     "title": "Roadmaps del curso",
-    "lead": "El principal es el que ven los alumnos por defecto. Podés sumar otros roadmaps, elegir cómo cuentan su XP y archivar los que ya no uses.",
+    "lead": "El principal es el que ven los alumnos por defecto. Podés sumar otros roadmaps y elegir cómo cuentan su XP.",
     "retry": "Reintentar",
     "cancel": "Cancelar",
     "close": "Cerrar",
@@ -18681,9 +19108,7 @@
       "edit": "Editar",
       "editOf": "Editar {{ name }}",
       "makePrimary": "Hacer principal",
-      "makePrimaryOf": "Hacer principal {{ name }}",
-      "archive": "Archivar",
-      "archiveOf": "Archivar {{ name }}"
+      "makePrimaryOf": "Hacer principal {{ name }}"
     },
     "view": {
       "group": "Vista de los roadmaps",
@@ -18714,13 +19139,6 @@
     "edit": {
       "title": "Editar roadmap"
     },
-    "archive": {
-      "title": "¿Archivar «{{ name }}»?",
-      "body": "Deja de verse en el curso y en este listado, junto con sus unidades y nodos. El progreso y el XP de los alumnos se conservan.",
-      "noUndo": "No se puede deshacer.",
-      "confirm": "Archivar",
-      "saving": "Archivando…"
-    },
     "columns": {
       "name": "Nombre",
       "primary": "Principal",
@@ -18742,8 +19160,7 @@
       "multipleOff": "El curso ya no admite crear más roadmaps. Los que existen siguen igual.",
       "created": "Se creó «{{ name }}».",
       "saved": "Se guardó «{{ name }}».",
-      "primary": "«{{ name }}» es ahora el roadmap principal.",
-      "archived": "Se archivó «{{ name }}». El progreso de los alumnos se conserva."
+      "primary": "«{{ name }}» es ahora el roadmap principal."
     },
     "clone": {
       "title": "Clonar «{{ name }}»",
@@ -18777,15 +19194,17 @@
       "nameTaken": "Ya hay un roadmap con ese nombre en el curso. Elegí otro.",
       "nameRequired": "Escribí un nombre para el roadmap.",
       "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
-      "primaryArchive": "El roadmap principal no se puede archivar. Primero elegí otro como principal.",
+      "primaryOwn": "El roadmap principal debe seguir el contenido del curso. Elegí otro roadmap para hacerlo independiente.",
       "primaryUnset": "El principal se cambia eligiendo otro roadmap como principal.",
       "courseArchived": "El curso está archivado: sus roadmaps son de solo lectura.",
       "notOwner": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
       "notFound": "Ese roadmap ya no existe o fue archivado. Actualizamos la lista.",
       "conflict": "Otro cambio en los roadmaps del curso se hizo al mismo tiempo. Revisá la lista y probá de nuevo.",
       "unknown": "No se pudo confirmar el cambio. Actualizá la lista para comprobar su estado antes de volver a intentarlo. Si continúa, contactá al administrador.",
-      "groupsRequired": "Elegí al menos una comisión o marcá el roadmap para todos los alumnos del curso.",
-      "groupUnknown": "Una de las comisiones ya no existe en el curso. Actualizamos la lista."
+      "groupsRequired": "Elegí al menos un grupo o marcá el roadmap para todos los alumnos del curso.",
+      "groupUnknown": "Uno de los grupos ya no existe en el curso. Actualizamos la lista.",
+      "groupUncovered": "Cada grupo tiene que ver al menos un roadmap. Uno o más grupos quedarían sin roadmap.",
+      "groupUncoveredWithNames": "Cada grupo tiene que ver al menos un roadmap. Quedarían sin roadmap: {{ groups }}."
     },
     "audience": {
       "all": "Todos los alumnos",
@@ -18802,6 +19221,32 @@
       "withDeleted": "{{ names }} (borradas: {{ count }})",
       "onlyDeleted": "Comisiones borradas: {{ count }}",
       "deletedNote": "Comisiones asignadas que ya no existen en el curso: {{ count }}. Se quitan al guardar."
+    },
+    "groupAssignment": {
+      "title": "Elegí un roadmap para este grupo",
+      "description": "Elegí cómo accederá {{ group }} a los roadmaps.",
+      "modeLabel": "Acceso al roadmap",
+      "share": "Compartir un roadmap existente",
+      "new": "Crear un roadmap desde cero",
+      "clone": "Clonar un roadmap existente",
+      "roadmap": "Roadmap",
+      "cloneSource": "Roadmap para clonar",
+      "name": "Nombre del nuevo roadmap",
+      "unassignedWarning": "Los estudiantes sin grupo pueden dejar de ver los roadmaps compartidos mientras esté activo el filtro por grupo.",
+      "confirm": "Continuar",
+      "saving": "Guardando…",
+      "failure": "No se pudo completar la configuración. Podés reintentar los pasos pendientes.",
+      "partialFailure": "Falló una operación; no se repetirá la creación o clonación ya completada.",
+      "pending": "Se reintentarán los pasos pendientes.",
+      "steps": {
+        "share": "Se actualizó el acceso al roadmap compartido",
+        "settings": "Se habilitaron varios roadmaps",
+        "create": "Se creó el roadmap nuevo",
+        "clone": "Se clonó el roadmap",
+        "scope": "Se configuró el progreso por roadmap",
+        "assignment": "Se asignó el roadmap nuevo al grupo",
+        "sharedRoadmaps": "Se restringieron los roadmaps compartidos"
+      }
     }
   },
   "courseBuilder": {
@@ -19302,7 +19747,8 @@
       "cooldown": "Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.",
       "unavailable": "El servicio de desafíos no responde en este momento. Probá de nuevo en unos segundos.",
       "generic": "Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.",
-      "gitNotConfigured": "Debés configurar tu cuenta de {{ provider }} primero."
+      "gitNotConfigured": "Debés configurar tu cuenta de {{ provider }} primero.",
+      "preparing": "Este desafío todavía se está preparando. Probá de nuevo en uno o dos minutos."
     }
   },
   "workspaceStatus": {
@@ -20037,7 +20483,14 @@
     "title": "Mis desafíos teóricos",
     "searching": "Buscando tus desafíos teóricos...",
     "loadFailedTitle": "No pudimos traer tus desafíos teóricos",
-    "loadFailedBody": "El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.",
+    "errors": {
+      "sessionExpired": "Tu sesión venció. Iniciá sesión de nuevo para ver tus desafíos teóricos.",
+      "forbidden": "No tenés permiso para ver estos desafíos teóricos. Si creés que es un error, consultalo con un administrador.",
+      "invalidFilters": "No pudimos procesar la consulta de la lista. Recargá la página y volvé a intentar.",
+      "unavailable": "El servicio de desafíos teóricos no está respondiendo. Volvé a intentar en unos minutos.",
+      "network": "No pudimos conectarnos para traer tus desafíos teóricos. Revisá tu conexión y volvé a intentar.",
+      "generic": "No pudimos traer tus desafíos teóricos. Volvé a intentar en unos momentos."
+    },
     "retry": "Reintentar",
     "emptyTitle": "Todavía no tenés desafíos teóricos",
     "emptyDescription": "Creá un desafío teórico desde el catálogo para verlo acá.",
@@ -23827,7 +24280,86 @@
     }
   },
   "iaGovernance": {
+    "calibration": {
+      "title": "Calibración del curso",
+      "seeAll": "Ver todas las alertas",
+      "seeAllAria": "Ver el listado completo de alertas de gobernanza",
+      "loading": "Cargando el estado de calibración...",
+      "restrictedTitle": "Consola restringida",
+      "restrictedText": "La consola de calibración está reservada a los administradores de la plataforma. Si sos el docente titular del curso, pedile a un administrador que revise la calibración.",
+      "notFoundRegion": "Curso sin proyección de calibración",
+      "noDataTitle": "Sin datos de calibración",
+      "noDataText": "Todavía no se proyectó ninguna calibración para este curso.",
+      "errorTitle": "Error al cargar la calibración",
+      "retry": "Reintentar",
+      "retryAria": "Reintentar la carga del estado de calibración",
+      "cardAria": "Estado de calibración del curso",
+      "statusAria": "Estado de calibración: {{ status }}",
+      "lastDeviation": "Último desvío medido",
+      "noMeasurements": "Sin mediciones",
+      "courseStart": "Inicio del curso",
+      "noProjectedDate": "Sin fecha proyectada",
+      "approvedOn": "Aprobada el",
+      "notApproved": "Sin aprobar",
+      "approvedBy": "Aprobada por",
+      "titular": "Docente titular",
+      "unassigned": "Sin asignar",
+      "lastUpdate": "Última actualización",
+      "unnamedTeacher": "Docente sin nombre",
+      "status": {
+        "NO_CALIBRADA": "Sin calibrar",
+        "EN_PROCESO": "En proceso",
+        "APROBADA": "Aprobada"
+      },
+      "courseStatus": {
+        "DRAFT": "En preparación",
+        "ACTIVE": "En curso",
+        "CLOSED": "Finalizado"
+      },
+      "errors": {
+        "offline": "No pudimos conectar con el servidor de calibración. Comprobá tu conexión a internet y presioná Reintentar.",
+        "server": "El servidor de calibración no responde o tuvo un problema interno. Probá nuevamente en unos instantes.",
+        "generic": "No fue posible obtener el estado de calibración del curso. Verificá tu conexión y reintentá."
+      }
+    },
     "alerts": {
+      "title": "Gobernanza de IA",
+      "subtitle": "Alertas de calibración de los cursos sobre los que tenés responsabilidad.",
+      "filterLabel": "Filtrar por curso",
+      "filterPlaceholder": "Identificador del curso",
+      "loading": "Cargando alertas de gobernanza...",
+      "loadErrorTitle": "Error al cargar las alertas",
+      "retry": "Reintentar",
+      "retryAria": "Reintentar la carga de alertas de gobernanza",
+      "emptyRegion": "Sin alertas de gobernanza",
+      "emptyTitle": "No hay alertas de gobernanza",
+      "unread": "Alerta sin leer",
+      "course": "Curso",
+      "detected": "Detectada",
+      "deviation": "Desvío",
+      "openConsole": "Abrir consola",
+      "openConsoleAria": "Abrir la consola de calibración del curso {{ course }}",
+      "markRead": "Marcar como leída",
+      "markReadAria": "Marcar como leída la alerta del curso {{ course }}",
+      "event": {
+        "CURSO_SIN_CALIBRACION": "Curso sin calibración aprobada",
+        "DESVIO_RECALIBRACION": "Desvío en la recalibración"
+      },
+      "severity": {
+        "ADVERTENCIA": "Advertencia",
+        "CRITICA": "Crítica",
+        "label": "Severidad: {{ severity }}"
+      },
+      "loadErrors": {
+        "forbidden": "No tenés permisos para consultar las alertas de gobernanza de la plataforma.",
+        "offline": "No pudimos conectar con el servidor. Comprobá tu conexión a internet e intentá de nuevo.",
+        "server": "El servidor no pudo procesar la solicitud de alertas. Por favor, reintentá en unos momentos.",
+        "generic": "No fue posible obtener las alertas de gobernanza desde el servidor. Reintentá en unos instantes."
+      },
+      "empty": {
+        "filtered": "Ningún curso coincide con el filtro aplicado.",
+        "none": "No hay cursos con problemas de calibración pendientes."
+      },
       "noun": "alertas",
       "errors": {
         "markAsReadTitle": "No pudimos actualizar la alerta",
@@ -23911,6 +24443,8 @@
     },
     "respond": {
       "sectionLabel": "Sección {{ n }}",
+      "subtitle": "{{ subject }} • UTN FRC",
+      "subtitleFallback": "Universidad Tecnológica Nacional",
       "successAllToastBody": "Muchas gracias por tu evaluación. Has completado todas las encuestas obligatorias.",
       "title": "Encuesta de Satisfacción",
       "loading": "Cargando formulario de evaluación...",
@@ -24079,7 +24613,7 @@
       "backendReason": "Motivo del backend:",
       "needsRubric": "El evaluador LLM necesita una rúbrica guardada para este desafío. Guardá los criterios primero y volvé a intentar.",
       "preparingTitle": "Revisá la rúbrica LLM antes de activarla",
-      "preparingBody": "El evaluador sigue en el motor interno. Ajustá los criterios y guardá la rúbrica: al guardarla se activa el evaluador LLM para los intentos nuevos.",
+      "preparingBody": "El evaluador sigue en el motor interno. Ajustá los criterios y guardá la rúbrica: después vas a revisar y aprobar el prompt, y recién ahí se activa el evaluador LLM para los intentos nuevos.",
       "activated": "Evaluador LLM activado para los intentos nuevos.",
       "deactivated": "El desafío vuelve al motor interno.",
       "unsavedTitle": "Guardá o descartá los cambios de la rúbrica primero",
@@ -24164,6 +24698,13 @@
       "chartSummary": "{{ count }} valores, máximo {{ max }}",
       "labelColumn": "Categoría",
       "valueColumn": "Valor",
+      "views": {
+        "donut": "Torta",
+        "barVertical": "Barras",
+        "barHorizontal": "Horizontal",
+        "line": "Línea",
+        "table": "Tabla accesible"
+      },
       "actions": {
         "exportCsv": "Descargar CSV",
         "refresh": "Actualizar datos",
@@ -24320,6 +24861,36 @@
       "valueAxisLabel": "Eje de valores",
       "categoryAxisLabel": "Categorías"
     }
+  },
+  "roadmapSetup": {
+    "title": "Configurar roadmaps",
+    "lead": "Elegí quién ve cada roadmap del curso.",
+    "back": "Volver a roadmaps",
+    "open": "Configurar roadmaps",
+    "noGroupsTitle": "Todavía no hay grupos",
+    "noGroupsBody": "Podés crear un roadmap compartido y agregar grupos más adelante.",
+    "groupsLink": "Ir a Grupos",
+    "modeLabel": "Distribución de roadmaps",
+    "shared": "Uno compartido",
+    "perGroup": "Uno por grupo",
+    "adding": "El curso ya tiene roadmaps. Agregá los que necesites.",
+    "primary": "Roadmap principal",
+    "roadmap": "Roadmap",
+    "name": "Nombre",
+    "assignment": "Grupos que lo ven",
+    "allGroups": "Todos los grupos",
+    "uncoveredTitle": "Hay grupos sin roadmap",
+    "failure": "No se completó todo. Se conservaron los avances; reintentá para completar lo pendiente.",
+    "done": "asignado",
+    "pendingAssignment": "pendiente de asignación",
+    "pendingCreate": "pendiente de creación",
+    "add": "Agregar roadmap",
+    "saving": "Guardando…",
+    "confirm": "Confirmar",
+    "confirmTitle": "¿Configurar estos roadmaps?",
+    "confirmMessage": "Se crearán los roadmaps seleccionados para el curso.",
+    "loadErrorTitle": "No pudimos cargar los roadmaps y los grupos",
+    "loadErrorBody": "Probá de nuevo en unos segundos."
   },
   "wellbeing": {
     "title": "Estado de Salud del Alumno",
@@ -24578,7 +25149,8 @@
         "retiredLanguage": "El lenguaje importado está retirado; elegí uno vigente antes de guardar.",
         "retiredModality": "La modalidad importada está retirada; elegí una vigente antes de guardar.",
         "unknownLanguage": "El lenguaje importado no está en el catálogo; elegí uno vigente antes de guardar.",
-        "unknownModality": "La modalidad importada no está en el catálogo; elegí una vigente antes de guardar."
+        "unknownModality": "La modalidad importada no está en el catálogo; elegí una vigente antes de guardar.",
+        "unknownFrontend": "El frontend importado no está disponible para este lenguaje; se seleccionó «Ninguno»."
       },
       "dropTitle": "Arrastrá el .json acá",
       "dropOrChoose": "o elegilo",
@@ -24874,6 +25446,68 @@
     "table": {
       "actions": "Acciones",
       "empty": "Sin resultados"
+    }
+  },
+  "llmPromptApproval": {
+    "title": "Revisá y aprobá el prompt de corrección",
+    "subtitle": "Esto es lo que se le envía a la IA para corregir las entregas de este desafío.",
+    "close": "Cerrar",
+    "later": "Ahora no",
+    "approve": "Aprobar este prompt",
+    "approving": "Aprobando…",
+    "approved": "Prompt aprobado. El evaluador LLM ya puede usarse en este desafío.",
+    "confirm": "Leí el prompt completo y estoy de acuerdo",
+    "confirmHint": "Aprobás esta versión exacta. Si cambiás la rúbrica, vas a tener que aprobarla de nuevo.",
+    "private": "Solo lo ves vos",
+    "template": "Plantilla: {{ version }}",
+    "fingerprint": "Huella: {{ value }}…",
+    "why": {
+      "title": "Por qué tenés que aprobarlo",
+      "body": "El evaluador LLM corrige con este prompt. Hasta que lo apruebes no se puede activar ni empezar intentos nuevos con LLM. Aprobar no cambia tu rúbrica ni los intentos que ya existen."
+    },
+    "stale": {
+      "title": "La rúbrica cambió mientras revisabas",
+      "body": "Cargamos la versión más reciente. Revisala de nuevo antes de aprobar: no se aprobó nada de la anterior."
+    },
+    "empty": {
+      "title": "Todavía no hay una rúbrica guardada",
+      "body": "Guardá los criterios del evaluador LLM primero. Después vas a poder revisar y aprobar el prompt."
+    },
+    "document": {
+      "label": "Prompt completo",
+      "intro": "Este es el prompt completo, escrito en Markdown, tal como lo lee la IA. Lo único que cambia en cada corrección son los datos de la última sección.",
+      "rules": "Reglas de la plataforma",
+      "criteria": "Qué tiene que evaluar",
+      "guidance": "Tus instrucciones privadas",
+      "data": "Datos de cada corrección",
+      "dataBody": "A cada corrección se le suman estos datos, que completa el sistema con lo que entregó el alumno y con el resultado de sus pruebas:"
+    },
+    "criteria": {
+      "weight": "Peso {{ weight }} %"
+    },
+    "placeholders": {
+      "attempt_language": "Lenguaje del alumno",
+      "attempt_frozen_statement": "Consigna del desafío",
+      "attempt_file_path": "Nombre de cada archivo",
+      "attempt_file_content": "Código de cada archivo",
+      "sandbox_tests_total": "Pruebas ejecutadas",
+      "sandbox_case_outcomes_reported": "Casos de prueba informados",
+      "sandbox_case_outcomes_passed": "Casos que pasaron",
+      "sandbox_case_outcomes_timed_out": "Casos que excedieron el tiempo",
+      "refactoring": "Medida de refactorización"
+    },
+    "errors": {
+      "loadTitle": "No pudimos cargar el prompt",
+      "loadBody": "No se pudo leer el prompt guardado. Probá de nuevo.",
+      "retry": "Reintentar",
+      "approve": "No se pudo aprobar el prompt. Probá de nuevo.",
+      "forbidden": "Solo quien creó el desafío puede aprobar su prompt."
+    },
+    "pending": {
+      "title": "Falta aprobar el prompt",
+      "activateBody": "El evaluador LLM no se activa hasta que apruebes el prompt. Mientras tanto el desafío sigue con el motor interno.",
+      "keepBody": "Los intentos nuevos de este desafío no pueden empezar hasta que apruebes el prompt de la rúbrica guardada.",
+      "review": "Revisar y aprobar"
     }
   }
 }

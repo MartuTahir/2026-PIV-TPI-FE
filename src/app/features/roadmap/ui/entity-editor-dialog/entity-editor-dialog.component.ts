@@ -301,6 +301,8 @@ export class EntityEditorDialogComponent {
 
   /** A new reading can send the teacher to upload its resource (the host handles it). */
   readonly canAddResource = input(false);
+  /** HTML pages are published inside a Courses section, unlike cohort-level OWN materials. */
+  readonly allowHtmlPage = input(true);
   /** Destination for an inline upload started from this drawer. */
   readonly courseCohortId = input<string | null>(null);
   readonly courseSectionId = input<string>();
@@ -531,12 +533,16 @@ export class EntityEditorDialogComponent {
         title: this.i18n.t('entityEditor.materialSourceVideo'),
         description: this.i18n.t('entityEditor.materialSourceVideoHint'),
       },
-      {
-        value: 'html',
-        icon: 'edit',
-        title: this.i18n.t('entityEditor.materialSourceRichContentMarkdown'),
-        description: this.i18n.t('entityEditor.materialSourceRichContentMarkdownHint'),
-      },
+      ...(this.allowHtmlPage()
+        ? [
+            {
+              value: 'html' as const,
+              icon: 'edit' as const,
+              title: this.i18n.t('entityEditor.materialSourceRichContentMarkdown'),
+              description: this.i18n.t('entityEditor.materialSourceRichContentMarkdownHint'),
+            },
+          ]
+        : []),
     ];
   });
 

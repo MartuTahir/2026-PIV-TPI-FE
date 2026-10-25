@@ -178,6 +178,26 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(saved().contentId).toBeUndefined();
   });
 
+  it('still offers creating a cohort material when the OWN unit has no Courses section', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('allowHtmlPage', false);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', { status: 'unmatched', materials: [] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.offerResourceChoice()).toBe(true);
+    expect(component.materialSourceOptions().map(option => option.value)).toEqual([
+      'new',
+      'link',
+      'video',
+    ]);
+  });
+
   it('does not offer a material for a challenge node', async () => {
     await open(READY);
 
@@ -394,6 +414,25 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(component.externalModalOpen()).toBe(true);
     expect(component.externalResourceType()).toBe('VIDEO_EXTERNAL');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Video externo');
+  });
+
+  it('does not offer HTML pages when creating a cohort-level material without a Courses section', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('allowHtmlPage', false);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', READY);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.materialSourceOptions().map(option => option.value)).toEqual([
+      'new',
+      'link',
+      'video',
+    ]);
   });
 });
 

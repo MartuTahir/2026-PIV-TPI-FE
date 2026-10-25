@@ -55,9 +55,8 @@
     >
       @for (entry of pageEntries(); track entry.item.id) {
         <div
-          #pickTile
           class="drag"
-          [attr.data-pick]="'pool:' + entry.item.id"
+          [appPickTile]="'pool:' + entry.item.id"
           [class.off-target]="isOffTarget(entry.item.scope)"
           [class.glow]="glows(entry.item.scope)"
           [attr.data-glow]="glowScope(entry.item.scope)"

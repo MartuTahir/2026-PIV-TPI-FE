@@ -11,6 +11,7 @@ const OFFER: CourseCatalogManageOffer = {
   coinPrice: 350,
   totalStock: 10,
   unitsSold: 2,
+  icon: { shape: 1, variant: 'default' },
   active: true,
   configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
 };

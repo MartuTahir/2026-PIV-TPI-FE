@@ -17,7 +17,7 @@ import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { API } from '../../../../core/config/api.config';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { authInterceptor } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -1220,4 +1220,41 @@ describe('WhitelistAdminPageComponent · requests', () => {
       );
     });
   }
+});
+
+describe('WhitelistAdminPageComponent in English', () => {
+  it('shows the pending requests, their status and the dates in English', async () => {
+    await TestBed.configureTestingModule({
+      imports: [WhitelistAdminPageComponent],
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideEnglishI18n(),
+        { provide: AuthService, useValue: {} },
+        { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } },
+      ],
+    }).compileComponents();
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(WhitelistAdminPageComponent);
+    http.expectOne(API.whitelistRequests).flush([
+      {
+        id: 'request-1',
+        email: 'requested@example.com',
+        status: 'PENDING',
+        reason: 'Course invitation',
+        createdAt: '2026-09-30T15:45:00Z',
+      },
+      { id: 'request-2', email: 'done@example.com', status: 'APPROVED' },
+    ]);
+    http.expectOne(`${API.whitelist}?page=0&size=${PAGE_SIZE}`).flush(pageResponse(0, 0));
+    fixture.detectChanges();
+    const text = normalize((fixture.nativeElement as HTMLElement).textContent);
+
+    expect(text).toContain('Pending');
+    expect(text).toContain('When approved, the email is enabled as Professor');
+    expect(text).toContain('Approve');
+    expect(text).not.toContain('Aprobar');
+    expect(text).not.toContain('Pendiente');
+  });
 });

@@ -39,6 +39,17 @@ describe('mapOffer', () => {
     expect(offer.customDescription).toBe('Protege al alumno');
   });
 
+  it('maps the stored icon shape and colour (DEC-046)', () => {
+    expect(mapOffer({ ...rawBase, iconShape: 4, iconVariant: 'crimson' }).icon).toEqual({
+      shape: 4,
+      variant: 'crimson',
+    });
+  });
+
+  it('falls back to the shape of the charges and the classic colour without icon fields', () => {
+    expect(mapOffer(rawBase).icon).toEqual({ shape: 2, variant: 'default' });
+  });
+
   it('treats a null totalStock/availableStock as unlimited (undefined), not 0', () => {
     const offer = mapOffer({ ...rawBase, totalStock: null, availableStock: null });
 
@@ -340,6 +351,42 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
     update.flush({ id: 7, item_type: 'SHIELD', configuration: {} });
   });
 
+  it('sends the icon as icon_shape / icon_variant and reads it back', () => {
+    let offer: CourseCatalogManageOffer | undefined;
+
+    service
+      .publish('C1', {
+        templateId: 'tpl-life-potion',
+        itemType: 'LIFE',
+        customName: 'Vida',
+        coinPrice: 100,
+        configuration: { itemType: 'LIFE', livesGranted: 1 },
+        iconShape: 3,
+        iconVariant: 'emerald',
+      })
+      .subscribe(created => (offer = created));
+    const request = http.expectOne(CATALOG_URL);
+
+    const body = request.request.body as Record<string, unknown>;
+    expect([body['icon_shape'], body['icon_variant']]).toEqual([3, 'emerald']);
+    request.flush({
+      id: 8,
+      course_id: 'C1',
+      template_id: 'tpl-life-potion',
+      item_type: 'LIFE',
+      name: 'Vida',
+      coin_price: 100,
+      units_sold: 0,
+      limited_stock: false,
+      active: true,
+      configuration: { lives_granted: 1 },
+      icon_shape: 3,
+      icon_variant: 'emerald',
+    });
+
+    expect(offer?.icon).toEqual({ shape: 3, variant: 'emerald' });
+  });
+
   it('sends snake_case keys and maps the snake_case response back to the FE model', () => {
     let offer: CourseCatalogManageOffer | undefined;
 
@@ -392,6 +439,7 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
       customName: 'Legacy',
       coinPrice: 1234567,
       unitsSold: 0,
+      icon: { shape: 1, variant: 'default' },
       active: true,
       configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
     };

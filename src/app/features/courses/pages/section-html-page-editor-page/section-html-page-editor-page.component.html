@@ -51,6 +51,7 @@
       <generic-button
         class="file-button"
         variant="secondary"
+        [block]="true"
         [disabled]="saving()"
         (click)="filePickerOpen.set(true)"
       >
@@ -161,10 +162,10 @@
         {{ (canSave() ? 'courses.htmlPage.readyNote' : 'courses.htmlPage.pendingNote') | t }}
       </p>
       <div class="actions-buttons">
-        <generic-button variant="ghost" [disabled]="saving()" (click)="cancel()">
+        <generic-button variant="ghost" [block]="true" [disabled]="saving()" (click)="cancel()">
           {{ 'courses.common.cancel' | t }}
         </generic-button>
-        <generic-button variant="primary" [disabled]="!canSave()" (click)="save()">
+        <generic-button variant="primary" [block]="true" [disabled]="!canSave()" (click)="save()">
           {{ (saving() ? 'courses.htmlPage.saving' : 'courses.htmlPage.save') | t }}
         </generic-button>
       </div>

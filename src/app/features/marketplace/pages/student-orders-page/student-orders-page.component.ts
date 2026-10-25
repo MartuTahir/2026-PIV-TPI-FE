@@ -37,6 +37,7 @@ import { CourseMarketContextService } from '../../data-access/course-market-cont
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import { marketErrorMessage, marketProblemOf } from '../../data-access/market-api-error';
 import { cancelOrderErrorMessage } from '../../data-access/orders.errors';
+import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
 import { OrdersService } from '../../data-access/orders.service';
 import {
   OrderStatus,
@@ -76,6 +77,8 @@ interface OrderRow {
   readonly order: StudentOrder;
   readonly event: OrderStatusEvent;
   readonly bucket: OrderBucket;
+  /** The icon copied from the offer when buying; shape 1 and `default` when the order has none. */
+  readonly icon: ItemIcon;
   /** A failed purchase can be tried again, except one charged without delivery (never repeat it). */
   readonly canBuyAgain: boolean;
 }
@@ -207,7 +210,12 @@ interface OrderRow {
                     @for (row of shown(); track row.order.orderId) {
                       <li class="tpi-card row">
                         <div class="item">
-                          <generic-item-icon [kind]="itemKind(row.order)" [size]="40" />
+                          <generic-item-icon
+                            [kind]="itemKind(row.order)"
+                            [tier]="row.icon.shape"
+                            [variant]="row.icon.variant"
+                            [size]="40"
+                          />
                           <div class="item-text">
                             <span class="name">
                               {{ row.order.customName || ('marketplace.purchases.reward' | t) }}
@@ -325,6 +333,7 @@ export class StudentOrdersPageComponent {
         order,
         event,
         bucket,
+        icon: itemIconOf(order.itemType, order),
         canBuyAgain: bucket === 'FAILED' && event.status !== 'SETTLED_UNCREDITED',
       };
     });

@@ -35,11 +35,18 @@ import {
   type UnlockRing,
 } from './unlock-ring';
 import { ZONE_ISLAND_RADIUS, buildZoneIsland, zoneDock, zoneIslandSpots } from './zone-island';
+import { seaRoute } from './sea-route';
 import { gerstnerWave, waveHeight } from './archipelago-3d.waves';
 import { ArchipelagoWildlife } from './archipelago-3d.wildlife';
 
 const AUTOPILOT_STALL_SECONDS = 1.2;
-const AUTOPILOT_MAX_SECONDS = 12;
+/**
+ * Longest trip to an island: past it the boat docks right away so the island always opens. A
+ * route around the islands is longer than the straight line, so it has room for it.
+ */
+const AUTOPILOT_MAX_SECONDS = 18;
+/** Water the autopilot keeps from the land: the boat's collider (1.25) plus a margin. */
+const AUTOPILOT_CLEARANCE = 1.9;
 const UNLOCK_UNIT_RING_RADIUS = 5.4;
 
 export type {
@@ -3978,17 +3985,31 @@ export class Archipelago3dService {
       end.z + Math.cos(target.dockHeading - Math.PI) * 4.2,
     );
 
-    // Central sea channel clear of islands (X around the center)
-    const midZ = (startExit.z + endApproach.z) * 0.5;
-    const canalWaypoint = new THREE.Vector3((startExit.x + endApproach.x) * 0.18, 0.44, midZ);
-
-    const waypoints = [start, startExit, canalWaypoint, endApproach, end];
-    const curve = new THREE.CatmullRomCurve3(waypoints, false, 'catmullrom', 0.25);
-    // Keep every point inside the sea the boat can reach (updateBoatNavigation clamps it there):
-    // a pier near the edge used to put the exit point out of reach.
-    this.autoPilotPath = curve
-      .getPoints(32)
-      .map(p => p.set(Math.max(-47, Math.min(47, p.x)), p.y, Math.max(-32, Math.min(32, p.z))));
+    // Between leaving the origin pier and approaching the target one, a route that goes around
+    // the islands (HU-58): a zone's islet sits behind its unit, so the straight line, or a fixed
+    // channel through the middle, ran the boat into land. The search keeps it inside the sea the
+    // boat can reach (updateBoatNavigation clamps it there).
+    const clampToSea = (p: THREE.Vector3): THREE.Vector3 =>
+      p.set(Math.max(-47, Math.min(47, p.x)), p.y, Math.max(-32, Math.min(32, p.z)));
+    clampToSea(startExit);
+    clampToSea(endApproach);
+    const route = seaRoute(
+      { x: startExit.x, z: startExit.z },
+      { x: endApproach.x, z: endApproach.z },
+      this.islandColliders,
+      { clearance: AUTOPILOT_CLEARANCE, halfX: 47, halfZ: 32 },
+    );
+    const waypoints = [start, ...route.map(p => new THREE.Vector3(p.x, 0.44, p.z)), end];
+    // Straight stretches split every couple of units: the boat eases its heading toward the next
+    // point, so the corners round off by themselves without a curve that could cut into land.
+    this.autoPilotPath = waypoints.flatMap((point, i) => {
+      if (i === 0) return [point];
+      const previous = waypoints[i - 1];
+      const pieces = Math.max(1, Math.ceil(previous.distanceTo(point) / 2));
+      return Array.from({ length: pieces }, (_, k) =>
+        previous.clone().lerp(point, (k + 1) / pieces),
+      );
+    });
     this.autoPilotIndex = 1;
   }
 

@@ -196,6 +196,7 @@
       [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
       [retriesFromMotor]="retriesFromMotor()"
       [canAddResource]="canLeaveToCreate()"
+      [allowHtmlPage]="canAddHtmlPage()"
       [pendingLink]="e.pendingLink ?? null"
       (cancelled)="cancelEditing()"
       (retryMaterials)="store.loadMaterials()"

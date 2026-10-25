@@ -1,5 +1,6 @@
 import { formatInstantDay, formatIsoDay } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
+import type { StoredItemIcon } from './item-icon';
 
 /** Item types offered by the Market base templates. */
 export type OfferItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE';
@@ -30,7 +31,7 @@ export interface StorefrontOfferConfiguration {
  * Offer as shown to a student (`StorefrontOfferDto` in tpi-market).
  * `totalStock` / `availableStock` are null when the stock is unlimited.
  */
-export interface StorefrontOffer {
+export interface StorefrontOffer extends StoredItemIcon {
   readonly id: number;
   readonly courseId: string;
   readonly templateId: string;
@@ -43,6 +44,7 @@ export interface StorefrontOffer {
   readonly limitedStock: boolean;
   readonly active: boolean;
   readonly status?: string | null;
+  /** Deprecated by tpi-market: a fixed text per type. The icon is `iconShape` + `iconVariant`. */
   readonly icon?: string | null;
   readonly badgeLabel?: string | null;
   readonly configuration: StorefrontOfferConfiguration;
