@@ -42,13 +42,15 @@ describe('EvidenceChallengeInfoComponent', () => {
     }
   });
 
-  const answer = async (): Promise<void> => {
+  const answer = async (
+    statement = 'Current instructions, not a historical snapshot.',
+  ): Promise<void> => {
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne(url()).flush({
       id: 'a1',
       challengeTitle: 'Versioned challenge',
-      statement: 'Current instructions, not a historical snapshot.',
+      statement,
     });
     http.expectOne(url('a1', '/correction')).flush({
       attemptId: 'a1',
@@ -102,6 +104,46 @@ describe('EvidenceChallengeInfoComponent', () => {
     expect(link?.textContent?.trim()).toBe('Ver entrega y corregir');
     expect(root.querySelector('generic-select, pre')).toBeNull();
     http.expectNone(url('a1', '/submission/files'));
+  });
+
+  it('shows the statement as a Markdown document in its own scrolling card', async () => {
+    const fence = '`'.repeat(3);
+    await answer(
+      [
+        '# Biblioteca',
+        '',
+        'Proyecto de ejemplo en Java 21 para probar el',
+        'circuito completo de corrección.',
+        '',
+        '- préstamos',
+        '- devoluciones',
+        '',
+        fence,
+        'mvn verify',
+        fence,
+      ].join('\n'),
+    );
+    const root = fixture.nativeElement as HTMLElement;
+    const markdown = root.querySelector('app-community-markdown');
+    expect(markdown?.querySelector('h4')?.textContent).toContain('Biblioteca');
+    expect(markdown?.querySelectorAll('li').length).toBe(2);
+    expect(markdown?.querySelector('generic-code-block')?.textContent).toContain('mvn verify');
+    expect(markdown?.textContent).not.toContain('# Biblioteca');
+    // A written document: text wrapped by hand in the editor flows, it is not cut.
+    expect(markdown?.querySelectorAll('br').length).toBe(0);
+    expect(markdown?.querySelector('.markdown-html')?.classList.contains('is-document')).toBe(true);
+    // It sits in its own card and scrolls there, reachable by keyboard and named for readers.
+    const region = root.querySelector('generic-card .statement-scroll');
+    expect(region?.getAttribute('role')).toBe('region');
+    expect(region?.getAttribute('tabindex')).toBe('0');
+    expect(region?.getAttribute('aria-label')).toBe('Consigna del desafío');
+  });
+
+  it('says there is no statement instead of leaving the space empty', async () => {
+    await answer('');
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-community-markdown')).toBeNull();
+    expect(root.textContent).toContain('No hay una consigna disponible.');
   });
 
   it('points to the Entrega tab when it is embedded in the review', async () => {

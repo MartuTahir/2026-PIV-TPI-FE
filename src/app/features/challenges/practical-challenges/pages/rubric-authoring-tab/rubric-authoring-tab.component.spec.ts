@@ -10,6 +10,10 @@ import { ToastService } from '../../../../../core/services/toast.service';
 
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import {
+  LlmGradingPrompt,
+  PROMPT_APPROVAL_REQUIRED_CODE,
+} from '../../data-access/llm-grading-prompt.models';
+import {
   GradingEvaluator,
   LlmGradingRubric,
   LlmGradingRubricRequest,
@@ -31,6 +35,7 @@ import {
 import { RubricDocument } from '../../data-access/rubric-document.models';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grading-rubric-tab.component';
+import { LlmPromptApprovalModalComponent } from '../llm-prompt-approval-modal/llm-prompt-approval-modal.component';
 import { RubricAuthoringTabComponent } from './rubric-authoring-tab.component';
 
 describe('RubricAuthoringTabComponent', () => {
@@ -74,6 +79,29 @@ describe('RubricAuthoringTabComponent', () => {
     rubricVersion: 2,
     promptTemplateVersion: 'practical-grading-v1',
   };
+  /** Preview the backend answers while the saved prompt still waits for the creator. */
+  const pendingPrompt: LlmGradingPrompt = {
+    rubricVersionId: 'version-1',
+    promptTemplateVersion: 'practical-grading-v1',
+    previewSha256: 'a'.repeat(64),
+    systemInstructions: 'You evaluate repository programming solutions.',
+    inputJson: JSON.stringify({
+      criteria: [
+        {
+          criterion_id: 'functional_correctness',
+          label: 'Functional correctness',
+          description: 'Satisfy the stated requirements.',
+          weight: 70,
+        },
+      ],
+      private_instruction_sections: [],
+      submission: { files: [{ path: '{{attempt.file_path}}' }] },
+    }),
+    outputSchemaJson: JSON.stringify({ required: ['criteria', 'summary'] }),
+    approvalStatus: 'PENDING',
+    approvedBy: null,
+    approvedAt: null,
+  };
   let api: {
     document: FakeResource;
     catalog: FakeResource;
@@ -91,6 +119,8 @@ describe('RubricAuthoringTabComponent', () => {
     evaluator: ReturnType<typeof vi.fn>;
     attemptCriteria: ReturnType<typeof vi.fn>;
     readRubric: ReturnType<typeof vi.fn>;
+    readPrompt: ReturnType<typeof vi.fn>;
+    approvePrompt: ReturnType<typeof vi.fn>;
     save: ReturnType<typeof vi.fn>;
     selectEvaluator: ReturnType<typeof vi.fn>;
   };
@@ -130,6 +160,8 @@ describe('RubricAuthoringTabComponent', () => {
       evaluator: vi.fn(() => evaluatorResource),
       attemptCriteria: vi.fn(() => resource()),
       readRubric: vi.fn(() => of(null)),
+      readPrompt: vi.fn(() => of(pendingPrompt)),
+      approvePrompt: vi.fn(() => of({ ...pendingPrompt, approvalStatus: 'APPROVED' })),
       save: vi.fn(() => of(storedLlmRubric)),
       selectEvaluator: vi.fn(() => of({ challengeId: 'challenge-1', evaluator: 'LLM' })),
     };
@@ -562,7 +594,11 @@ describe('RubricAuthoringTabComponent', () => {
       expect(host().textContent).toContain('Revisá la rúbrica LLM antes de activarla');
     });
 
-    it('activates LLM once the teacher saves the rubric being prepared', () => {
+    const approvalModal = (): LlmPromptApprovalModalComponent =>
+      fixture.debugElement.query(By.directive(LlmPromptApprovalModalComponent))
+        .componentInstance as LlmPromptApprovalModalComponent;
+
+    it('asks for the prompt approval, and only then activates LLM, once the prepared rubric is saved', () => {
       evaluatorResource = evaluatorOf('INTERNAL');
       render(true);
       fixture.componentInstance.confirmLlm();
@@ -571,25 +607,131 @@ describe('RubricAuthoringTabComponent', () => {
         .componentInstance as LlmGradingRubricTabComponent;
 
       llmTab.saved.emit(storedLlmRubric);
+      fixture.detectChanges();
 
+      expect(fixture.componentInstance.approvalOpen()).toBe(true);
+      expect(fixture.componentInstance.approvalIntent()).toBe('activate');
+      expect(llm.readPrompt).toHaveBeenCalledWith('challenge-1');
+      expect(llm.selectEvaluator).not.toHaveBeenCalled();
+
+      approvalModal().reviewed.set(true);
+      approvalModal().approve();
+      fixture.detectChanges();
+
+      expect(llm.approvePrompt).toHaveBeenCalledWith('challenge-1', {
+        rubricVersionId: 'version-1',
+        previewSha256: 'a'.repeat(64),
+      });
       expect(llm.selectEvaluator).toHaveBeenCalledWith('challenge-1', 'LLM');
       expect(evaluatorResource.set).toHaveBeenCalledWith({
         challengeId: 'challenge-1',
         evaluator: 'LLM',
       });
       expect(fixture.componentInstance.preparingLlm()).toBe(false);
+      expect(fixture.componentInstance.approvalOpen()).toBe(false);
       expect(toast.success).toHaveBeenCalledWith(
         'Evaluador LLM activado para los intentos nuevos.',
       );
     });
 
-    it('does not touch the evaluator when a rubric is saved outside an activation', () => {
+    it('asks for the approval, without touching the evaluator, when a rubric is saved on LLM', () => {
       evaluatorResource = evaluatorOf('LLM');
       render(true);
 
       fixture.componentInstance.llmRubricSaved();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.approvalOpen()).toBe(true);
+      expect(fixture.componentInstance.approvalIntent()).toBe('keep');
+      expect(llm.selectEvaluator).not.toHaveBeenCalled();
+
+      fixture.componentInstance.promptApproved();
 
       expect(llm.selectEvaluator).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.approvalPending()).toBe(false);
+    });
+
+    it('does not open the pop-up for a prompt that was already approved', () => {
+      evaluatorResource = evaluatorOf('LLM');
+      llm.readPrompt.mockReturnValue(of({ ...pendingPrompt, approvalStatus: 'APPROVED' }));
+      render(true);
+
+      fixture.componentInstance.llmRubricSaved();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.approvalOpen()).toBe(false);
+      expect(fixture.componentInstance.approvalPending()).toBe(false);
+      expect(llm.approvePrompt).not.toHaveBeenCalled();
+    });
+
+    it('keeps saying that approval is pending after the teacher leaves the pop-up', () => {
+      evaluatorResource = evaluatorOf('LLM');
+      render(true);
+      fixture.componentInstance.llmRubricSaved();
+      fixture.detectChanges();
+
+      approvalModal().dismiss();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.approvalOpen()).toBe(false);
+      expect(fixture.componentInstance.approvalPending()).toBe(true);
+      expect(host().textContent).toContain('Falta aprobar el prompt');
+      expect(host().textContent).toContain('no pueden empezar hasta que apruebes');
+
+      fixture.componentInstance.reviewPrompt();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.approvalOpen()).toBe(true);
+    });
+
+    it('reviews the prompt, then retries, when the evaluator switch asks for the approval', () => {
+      evaluatorResource = evaluatorOf('INTERNAL');
+      llm.readRubric.mockReturnValue(of(storedLlmRubric));
+      llm.selectEvaluator.mockReturnValueOnce(
+        throwError(
+          () =>
+            new LlmRubricWriteError(409, 'Approval required', {
+              code: PROMPT_APPROVAL_REQUIRED_CODE,
+              type: undefined,
+              title: undefined,
+              detail: undefined,
+              retryAfter: undefined,
+            }),
+        ),
+      );
+      render(true);
+
+      fixture.componentInstance.confirmLlm();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.approvalOpen()).toBe(true);
+      expect(fixture.componentInstance.approvalIntent()).toBe('activate');
+      expect(fixture.componentInstance.preparingLlm()).toBe(true);
+      expect(fixture.componentInstance.evaluatorFailure()).toBeNull();
+      expect(llm.selectEvaluator).toHaveBeenCalledTimes(1);
+
+      approvalModal().reviewed.set(true);
+      approvalModal().approve();
+
+      expect(llm.selectEvaluator).toHaveBeenCalledTimes(2);
+      expect(fixture.componentInstance.preparingLlm()).toBe(false);
+    });
+
+    it('clears the pending notice when the teacher goes back to INTERNAL', () => {
+      evaluatorResource = evaluatorOf('INTERNAL');
+      render(true);
+      fixture.componentInstance.confirmLlm();
+      fixture.componentInstance.llmRubricSaved();
+      fixture.detectChanges();
+      approvalModal().dismiss();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.approvalPending()).toBe(true);
+
+      fixture.componentInstance.chooseEvaluator('INTERNAL');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.approvalPending()).toBe(false);
+      expect(fixture.componentInstance.preparingLlm()).toBe(false);
     });
 
     it('leaves a preparation without writing anything when INTERNAL is chosen again', () => {
@@ -616,6 +758,7 @@ describe('RubricAuthoringTabComponent', () => {
       fixture.componentInstance.confirmLlm();
 
       fixture.componentInstance.llmRubricSaved();
+      fixture.componentInstance.promptApproved();
       fixture.detectChanges();
 
       expect(fixture.componentInstance.preparingLlm()).toBe(false);
@@ -803,6 +946,11 @@ describe('RubricAuthoringTabComponent', () => {
         const llmTab = fixture.debugElement.query(By.directive(LlmGradingRubricTabComponent))
           .componentInstance as LlmGradingRubricTabComponent;
         llmTab.saved.emit(storedLlmRubric);
+
+        expect(fixture.componentInstance.approvalOpen()).toBe(true);
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+
+        fixture.componentInstance.promptApproved();
 
         expect(llm.selectEvaluator).toHaveBeenCalledWith('challenge-1', 'LLM');
         expect(fixture.componentInstance.preparingLlm()).toBe(false);
