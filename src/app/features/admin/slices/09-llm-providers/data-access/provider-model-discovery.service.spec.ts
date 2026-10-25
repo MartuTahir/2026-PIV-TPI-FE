@@ -51,6 +51,19 @@ describe('ProviderModelDiscoveryService', () => {
     expect(testExisting).toHaveBeenCalledTimes(1);
   });
 
+  it('keepsAPendingDiscoveryWhenThePanelIsDestroyedBeforeItAnswers', () => {
+    const pending = new Subject<ConnectionTest>();
+    testExisting.mockReturnValue(pending);
+    service.discover(GLOBAL_SCOPE, GROQ_CARD).subscribe().unsubscribe();
+    expect(pending.observed).toBe(true);
+    pending.next(ANSWER);
+    pending.complete();
+    const receive = vi.fn();
+    service.discover(GLOBAL_SCOPE, GROQ_CARD).subscribe(receive);
+    expect(receive).toHaveBeenCalledWith(ANSWER.models);
+    expect(testExisting).toHaveBeenCalledTimes(1);
+  });
+
   it('expiresSuccessfulDiscoveryAfterFiveMinutes', () => {
     service.discover(GLOBAL_SCOPE, GROQ_CARD).subscribe();
     vi.advanceTimersByTime(299_999);

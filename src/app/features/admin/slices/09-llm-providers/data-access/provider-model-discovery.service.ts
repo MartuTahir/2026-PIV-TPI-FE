@@ -63,7 +63,8 @@ export class ProviderModelDiscoveryService {
           entry.expiresAt = Date.now() + FAILURE_TTL_MS;
           return of<readonly DiscoveredModel[]>([]);
         }),
-        shareReplay({ bufferSize: 1, refCount: true }),
+        // A panel destroyed while discovery is pending must not cancel it: re-entering would ask again.
+        shareReplay({ bufferSize: 1, refCount: false }),
       ),
     };
     this.entries.set(key, entry);
