@@ -123,6 +123,129 @@ describe('createParameterValueDraft', () => {
     expect(draft.objectFields().map(field => field.key)).toEqual(['mandatory', 'optional']);
   });
 
+  describe('dynamic parameters', () => {
+    it('uses the declared BOOLEAN type and accepts false as a value', () => {
+      const { draft } = draftOf(
+        {
+          key: 't10.unit.enabled',
+          value: false,
+          valueType: 'BOOLEAN',
+          isDynamic: true,
+        },
+        true,
+      );
+
+      expect(draft.isBooleanScalar()).toBe(true);
+      expect(draft.booleanScalarValue()).toBe(false);
+      draft.setBooleanValue(true);
+      expect(draft.finalValue()).toBe(true);
+      expect(draft.hasValueError()).toBe(false);
+    });
+
+    it('validates dynamic numeric bounds from declared constraints', () => {
+      const { draft } = draftOf(
+        {
+          key: 't10.unit.characters_limit',
+          value: 6,
+          valueType: 'INTEGER',
+          isDynamic: true,
+          constraints: { min: 1, max: 12 },
+        },
+        true,
+      );
+
+      draft.setValue(13);
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.numberRange');
+
+      draft.setValue(12);
+      expect(draft.hasValueError()).toBe(false);
+
+      draft.setValue(1.5);
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.integerType');
+    });
+
+    it('uses JSON for dynamic arrays and enforces declared item bounds', () => {
+      const { draft } = draftOf(
+        {
+          key: 't10.unit.allowed_tags',
+          value: ['story'],
+          valueType: 'ARRAY',
+          isDynamic: true,
+          constraints: { min_items: 2, max_items: 4 },
+        },
+        true,
+      );
+
+      expect(draft.isJsonStructure()).toBe(true);
+      draft.setJsonValueText('["story"]');
+      expect(draft.finalValue()).toEqual(['story']);
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.arrayRange');
+
+      draft.setJsonValueText('{invalid');
+      expect(draft.valueErrorKey()).toBe('courses.parameters.invalidJson');
+    });
+
+    it('validates dynamic strings with snake_case and camelCase constraints', () => {
+      const { draft } = draftOf(
+        {
+          key: 't09.market.code',
+          value: 'AB-1',
+          valueType: 'STRING',
+          isDynamic: true,
+          constraints: {
+            min_length: 3,
+            maxLength: 8,
+            pattern: '^[A-Z]{2}-[0-9]+$',
+            allow_blank: true,
+          },
+        },
+        true,
+      );
+
+      draft.setValue('x');
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.stringLength');
+
+      draft.setValue('invalid');
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.stringPattern');
+
+      draft.setValue('CD-42');
+      expect(draft.hasValueError()).toBe(false);
+
+      draft.setValue('');
+      expect(draft.hasValueError()).toBe(false);
+    });
+
+    it('validates dynamic object shape, required keys and numeric property bounds', () => {
+      const { draft } = draftOf(
+        {
+          key: 't10.course.window',
+          value: { minimum: 1, maximum: 10 },
+          valueType: 'OBJECT',
+          isDynamic: true,
+          constraints: {
+            required_keys: ['minimum', 'maximum'],
+            min_properties: 2,
+            max_properties: 3,
+            value_min: 1,
+            value_max: 20,
+          },
+        },
+        true,
+      );
+
+      draft.setJsonValueText('{"minimum":0,"maximum":10}');
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.objectValueRange');
+
+      draft.setJsonValueText('{"minimum":1}');
+      expect(draft.valueErrorKey()).toBe(
+        'courses.parameters.dynamicValue.errors.objectRequiredKeys',
+      );
+
+      draft.setJsonValueText('{"minimum":1,"maximum":10}');
+      expect(draft.hasValueError()).toBe(false);
+    });
+  });
+
   describe('level curve (PAR-09)', () => {
     it('names the new levels after the last one and stops adding at the tenth', () => {
       const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(9) });

@@ -49,6 +49,8 @@
 }
 
 .node-card {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -98,7 +100,15 @@
 }
 
 .node-title-link:hover {
-  text-decoration: underline;
+  text-decoration: none;
+}
+
+/* The native link handles the whole visible node, including its metadata and empty space. */
+.node-title-link::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: '';
 }
 
 .node-title-link:focus-visible {
