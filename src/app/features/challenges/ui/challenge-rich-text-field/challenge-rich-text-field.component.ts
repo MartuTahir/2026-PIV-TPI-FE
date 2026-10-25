@@ -2,6 +2,7 @@ import {
   GenericButton,
   GenericIcon,
   GenericInput,
+  GenericPopover,
   GenericTextarea,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
@@ -17,6 +18,7 @@ import {
   input,
   model,
   signal,
+  viewChild,
   ViewEncapsulation,
 } from '@angular/core';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -48,7 +50,15 @@ const WRAP_TAGS: Record<'bold' | 'italic' | 'code', [string, string]> = {
 @Component({
   selector: 'app-challenge-rich-text-field',
   standalone: true,
-  imports: [GenericButton, GenericIcon, GenericInput, GenericTextarea, GenericTooltip, TPipe],
+  imports: [
+    GenericButton,
+    GenericIcon,
+    GenericInput,
+    GenericPopover,
+    GenericTextarea,
+    GenericTooltip,
+    TPipe,
+  ],
   templateUrl: './challenge-rich-text-field.component.html',
   styleUrl: './challenge-rich-text-field.component.css',
   encapsulation: ViewEncapsulation.None,
@@ -99,10 +109,11 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
 
   // The iframe is set through the DOM: Angular's template binding would strip the page's styles.
   // The content is already sanitized and the iframe has no permissions (sandbox with no tokens).
+  private readonly previewFrame = viewChild<ElementRef<HTMLIFrameElement>>('previewFrame');
   private readonly showPreview = afterRenderEffect(() => {
     const doc = this.previewDoc();
     if (!this.previewOpen()) return;
-    const frame = this.element.nativeElement.querySelector<HTMLIFrameElement>('.rt-preview-frame');
+    const frame = this.previewFrame()?.nativeElement;
     if (frame && frame.srcdoc !== doc) frame.srcdoc = doc;
   });
 

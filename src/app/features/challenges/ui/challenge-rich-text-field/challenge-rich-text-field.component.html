@@ -118,25 +118,44 @@
       "
       position="top"
     >
-      <generic-button
-        type="button"
-        variant="ghost"
-        size="sm"
-        iconOnly
+      <generic-popover
         class="rt-preview-toggle"
-        tabindex="-1"
-        [ariaLabel]="
+        [triggerLabel]="
           (previewOpen()
             ? 'challengeCreate.richText.hidePreview'
             : 'challengeCreate.richText.showPreview'
           ) | t
         "
-        [ariaExpanded]="previewOpen()"
-        ariaControls="challenge-preview-panel"
-        (click)="togglePreview()"
+        [panelLabel]="'challengeCreate.richText.preview' | t"
+        placement="right"
+        alignment="start"
+        [width]="560"
+        [closeOnOutsideClick]="false"
+        [closeOnFocusOut]="false"
+        [(open)]="previewOpen"
       >
-        <generic-icon name="eye" [size]="14" />
-      </generic-button>
+        <generic-icon popoverTrigger name="eye" [size]="14" />
+        <div id="challenge-preview-panel" class="rt-preview-panel">
+          <div class="rt-preview-head">
+            <strong>{{ 'challengeCreate.richText.preview' | t }}</strong>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              [ariaLabel]="'challengeCreate.richText.hidePreview' | t"
+              (click)="closePreview()"
+            >
+              <generic-icon name="close" [size]="14" />
+            </generic-button>
+          </div>
+          <iframe
+            #previewFrame
+            class="rt-preview-frame"
+            sandbox=""
+            [title]="'challengeCreate.richText.preview' | t"
+          ></iframe>
+        </div>
+      </generic-popover>
     </generic-tooltip>
   </div>
 </div>
@@ -200,30 +219,3 @@
 <div class="hint" role="tooltip" [hidden]="mode() !== 'manual'">
   {{ 'challengeCreate.richText.manualDescriptionHint' | t }}
 </div>
-@if (previewOpen()) {
-  <aside
-    id="challenge-preview-panel"
-    class="rt-preview-panel"
-    role="region"
-    [attr.aria-label]="'challengeCreate.richText.preview' | t"
-    (keydown.escape)="closePreview()"
-  >
-    <div class="rt-preview-head">
-      <strong>{{ 'challengeCreate.richText.preview' | t }}</strong>
-      <generic-button
-        variant="ghost"
-        size="sm"
-        iconOnly
-        [ariaLabel]="'challengeCreate.richText.hidePreview' | t"
-        (click)="closePreview()"
-      >
-        <generic-icon name="close" [size]="14" />
-      </generic-button>
-    </div>
-    <iframe
-      class="rt-preview-frame"
-      sandbox=""
-      [title]="'challengeCreate.richText.preview' | t"
-    ></iframe>
-  </aside>
-}

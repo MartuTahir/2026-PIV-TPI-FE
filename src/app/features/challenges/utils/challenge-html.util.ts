@@ -257,7 +257,7 @@ function squash(text: string): string {
  * Typography of the preview page. System colors, not the app tokens: the page lives in a sandboxed
  * iframe, where the app stylesheet does not apply, and still follows the dark color scheme.
  */
-const PREVIEW_STYLE = `:root{color-scheme:dark}*{box-sizing:border-box}
+const PREVIEW_STYLE = `:root{color-scheme:dark}html{overflow:auto;overscroll-behavior:contain}*{box-sizing:border-box}
 body{margin:0;padding:16px;font:14px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:CanvasText;background:Canvas;overflow-wrap:anywhere}
 h1.challenge-title{margin:0 0 12px;font-size:20px}
 h1,h2,h3,h4,h5,h6{line-height:1.25}

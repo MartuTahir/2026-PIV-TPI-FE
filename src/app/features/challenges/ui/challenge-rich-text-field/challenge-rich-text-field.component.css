@@ -35,6 +35,13 @@ app-challenge-rich-text-field .rt-bar generic-button {
   display: inline-flex;
 }
 
+/* Preview close button. The popover panel lives in the overlay container, outside this host. */
+.rt-preview-head generic-button button.tpi-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
 app-challenge-rich-text-field .rt-bar generic-button button.tpi-btn {
   min-width: 26px;
   width: 26px;
@@ -137,11 +144,4 @@ app-challenge-rich-text-field .rt-doc generic-textarea textarea.tpi-control {
   tab-size: 2;
   box-shadow: none;
   outline: none;
-}
-
-/* Preview close button */
-app-challenge-rich-text-field .rt-preview-head generic-button button.tpi-btn {
-  width: 28px;
-  height: 28px;
-  padding: 0;
 }

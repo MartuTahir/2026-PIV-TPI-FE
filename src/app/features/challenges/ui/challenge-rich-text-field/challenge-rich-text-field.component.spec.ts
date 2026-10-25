@@ -275,7 +275,8 @@ describe('ChallengeRichTextFieldComponent', () => {
       component().togglePreview();
       fixture.detectChanges();
       await fixture.whenStable();
-      return host.querySelector<HTMLIFrameElement>('iframe.rt-preview-frame')!;
+      // The popover renders its panel in the overlay container, outside the host.
+      return document.querySelector<HTMLIFrameElement>('iframe.rt-preview-frame')!;
     }
 
     it('renders the title and the description as a page in a sandboxed iframe', async () => {
@@ -308,11 +309,12 @@ describe('ChallengeRichTextFieldComponent', () => {
       await openPreview();
       component().setMode('manual');
       expect(component().previewOpen()).toBe(true);
-      host
+      document
         .querySelector<HTMLElement>('.rt-preview-panel')!
         .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       fixture.detectChanges();
-      expect(host.querySelector('[role=region]')).toBeNull();
+      expect(component().previewOpen()).toBe(false);
+      expect(document.querySelector('.rt-preview-panel')).toBeNull();
     });
   });
 });

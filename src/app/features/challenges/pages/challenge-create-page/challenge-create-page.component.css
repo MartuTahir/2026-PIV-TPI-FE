@@ -2179,20 +2179,13 @@
   resize: vertical;
 }
 
-.create-page .rt-preview-panel {
-  position: absolute;
-  z-index: 50;
-  left: calc(100% + 12px);
-  top: 26px;
-  width: clamp(420px, calc(100vw - 820px), 720px);
-  overflow: hidden;
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  border-radius: 8px;
-  box-shadow: none;
+.rt-preview-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.create-page .rt-preview-head {
+.rt-preview-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2200,7 +2193,7 @@
   border-bottom: 1px solid var(--tpi-border);
 }
 
-.create-page .rt-preview-head button {
+.rt-preview-head button {
   border: 0;
   background: none;
   color: var(--tpi-text);
@@ -2208,17 +2201,21 @@
   font-size: var(--fs-title-2);
 }
 
-.create-page .rt-preview-frame {
+.rt-preview-frame {
   display: block;
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
-  height: 560px;
+
+  /* The long page scrolls inside the frame; the popover clamps itself to the viewport. */
+  height: min(480px, 60dvh);
   border: 0;
   border-radius: 0 0 10px 10px;
   background: var(--tpi-surface);
 }
 
 .create-page .rt-preview-toggle:focus-visible,
-.create-page .rt-preview-head button:focus-visible {
+.rt-preview-head button:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
 }
@@ -2236,15 +2233,6 @@
 
   .create-page .cards-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .create-page .rt-preview-panel {
-    position: relative;
-    left: auto;
-    top: auto;
-    width: 100%;
-    max-height: 400px;
-    margin-top: var(--space-3);
   }
 }
 
