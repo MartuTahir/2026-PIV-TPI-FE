@@ -1451,7 +1451,8 @@ export class CohortGeneralPageComponent {
   private moveSection(from: number, to: number): void {
     const cohortId = this.cohortId();
     if (!cohortId || !this.canWrite()) return;
-    if (from === to || from < 0 || to < 0 || to >= this.sections().length) return;
+    const orderedSections = this.isNonPrimaryRoadmap() ? this.cardSections() : this.sections();
+    if (from === to || from < 0 || to < 0 || to >= orderedSections.length) return;
 
     if (this.isNonPrimaryRoadmap()) {
       const currentSections = [...this.cardSections()];
