@@ -1,6 +1,6 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
-import { map, Observable } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
@@ -95,25 +95,22 @@ export class TermsService {
   }
 
   /**
-   * Whether the account accepted some version other than `versionCode` (the one it is being asked
-   * to accept now), read from its own log. Withdrawing an acceptance clears the accepted version in
-   * the account, so that field cannot tell; the log can. Only the first ${HISTORY_LOOKUP} entries
-   * are read: far more than a person has, and a miss only drops a label. A background read, so it
-   * neither shows an error toast nor needs the account to be past the terms gate.
+   * Optional account history used only to label a prior-version summary. A failed read must not
+   * block the terms gate, and changing the resolved version automatically refreshes the lookup.
    */
-  hasAcceptedAnotherThan(versionCode: string): Observable<boolean> {
-    return this.http
-      .get<MyTermsHistoryPageResponse>(API.myTermsHistory, {
-        params: { page: 0, size: HISTORY_LOOKUP },
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-      })
-      .pipe(
-        map(history =>
-          history.content.some(
-            event => event.eventType === 'ACCEPTED' && event.versionCode !== versionCode,
-          ),
-        ),
-      );
+  acceptedTermsHistoryResource(
+    versionCode: () => string | null,
+  ): HttpResourceRef<MyTermsHistoryPageResponse | undefined> {
+    return this.http.resource<MyTermsHistoryPageResponse>(() => {
+      const code = versionCode();
+      return code
+        ? {
+            url: API.myTermsHistory,
+            params: { page: 0, size: HISTORY_LOOKUP },
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined;
+    });
   }
 
   acceptTerms(termsVersion: string): Observable<void> {

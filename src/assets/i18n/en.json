@@ -3519,6 +3519,9 @@
       "reLogin": "Sign in again",
       "checking": "Checking…",
       "check": "Check status",
+      "checkErrorTitle": "We couldn't check the status",
+      "checkErrorDescription": "Please try again in a few seconds.",
+      "retry": "Try again",
       "logout": "Sign out",
       "logoutConfirm": {
         "title": "Sign out?",

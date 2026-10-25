@@ -3519,6 +3519,9 @@
       "reLogin": "Iniciar sesión de nuevo",
       "checking": "Verificando…",
       "check": "Verificar estado",
+      "checkErrorTitle": "No pudimos consultar el estado",
+      "checkErrorDescription": "Probá de nuevo en unos segundos.",
+      "retry": "Reintentar",
       "logout": "Cerrar sesión",
       "logoutConfirm": {
         "title": "¿Cerrar sesión?",

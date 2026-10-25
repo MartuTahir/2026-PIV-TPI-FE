@@ -49,6 +49,19 @@
           {{ 'auth.accountPending.nowActive' | t }}
         </div>
       }
+      @case ('error') {
+        <generic-callout
+          density="compact"
+          tone="danger"
+          [title]="'auth.accountPending.checkErrorTitle' | t"
+          role="alert"
+        >
+          <p>{{ 'auth.accountPending.checkErrorDescription' | t }}</p>
+          <generic-button action variant="secondary" size="sm" (click)="statusResource.reload()">
+            {{ 'auth.accountPending.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
     }
 
     @if (checkState() === 'now-active') {
