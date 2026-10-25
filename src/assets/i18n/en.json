@@ -180,7 +180,6 @@
       "ROADMAP_MULTIPLE_NOT_ALLOWED": "This course does not allow several roadmaps. Turn on “Allow several roadmaps” and try again.",
       "ROADMAP_NAME_TAKEN": "There is already a roadmap with that name in the course. Pick another one.",
       "ROADMAP_NAME_REQUIRED": "Type a name for the roadmap.",
-      "ROADMAP_PRIMARY_ARCHIVE": "The primary roadmap cannot be archived. First make another one primary.",
       "ROADMAP_PRIMARY_UNSET": "The primary roadmap changes by making another one primary.",
       "ROADMAP_NOT_FOUND_BY_ID": "That roadmap no longer exists or was archived. The list was refreshed.",
       "ROADMAP_CONFLICT": "Another change to the course roadmaps happened at the same time. Check the list and try again.",
@@ -11617,6 +11616,10 @@
         "badges": "Special badges and achievements earned in the course.",
         "level": "Level reached based on total experience points.",
         "percentile": "Share of the course at this place or below it. The P90 zone is the top 10 %: an exact 90th percentile stays out."
+      },
+      "roadmap": {
+        "label": "Ranking scope",
+        "course": "Entire course"
       }
     },
     "detail": {
@@ -13631,9 +13634,11 @@
       "created": "The {{ entity }} “{{ title }}” was created successfully.",
       "createdStatus": "The {{ entity }} {{ title }} was created.",
       "createError": "Couldn't create the section. Try again.",
+      "saved": "Changes to section “{{ title }}” were saved.",
       "visibleStatus": "Section {{ title }} visible to students.",
       "hiddenStatus": "Section {{ title }} hidden from students.",
       "visibilityError": "Couldn't change the section visibility. Check your connection or try again.",
+      "visibilityFromCoursesError": "This unit belongs to a course section. Change its visibility from Courses.",
       "deleted": "The section “{{ title }}” was removed.",
       "deletedStatus": "The section {{ title }} was removed.",
       "deleteError": "Couldn't remove the section.",
@@ -13687,7 +13692,8 @@
       "sectionActions": "Actions for section {{ title }}",
       "menu": {
         "view": "View",
-        "settings": "Edit",
+        "settings": "Settings",
+        "edit": "Edit",
         "unitRules": "Unit rules",
         "hide": "Hide",
         "show": "Show",
@@ -14390,7 +14396,12 @@
       "memberCount": "{{ count }} members",
       "memberCountOne": "1 member",
       "moreActions": "More actions for {{ name }}",
-      "layoutAria": "Groups and members"
+      "layoutAria": "Groups and members",
+      "moveConfirmTitle": "Move students to another commission?",
+      "moveConfirmBody": "{{ students }} already belongs to another commission. Do you want to move them to “{{ group }}”? The XP they have already earned will stay with them.",
+      "moveConfirmBodyMultiple": "These students already belong to other commissions: {{ students }}. Do you want to move them to “{{ group }}”? The XP they have already earned will stay with them.",
+      "moveConfirmAction": "Move students",
+      "moveStudentDescription": "“{{ name }}” (commission “{{ commission }}”)"
     },
     "groupCreate": {
       "subtitle": "Choose a name to organize students within this course.",
@@ -18753,6 +18764,12 @@
     "unitsBadge": "{{ n }} units",
     "nodesBadge": "{{ n }} nodes",
     "prereqBadge": "{{ n }} prerequisites",
+    "roadmapSelect": {
+      "label": "Roadmap",
+      "primary": "primary"
+    },
+    "noRoadmapTitle": "No roadmap assigned",
+    "noRoadmapDescription": "There is no roadmap visible to you in this course yet.",
     "syncErrorTitle": "The units were not updated from Subjects",
     "retry": "Retry",
     "retiredTitle": "Units retired in Subjects",
@@ -18768,6 +18785,12 @@
       "title": "You are editing a roadmap that is not the primary one",
       "body": "Changes to units and nodes go to this roadmap. Units are not synced with Courses: that only happens on the primary one.",
       "back": "Back to roadmaps"
+    },
+    "commissionSelect": {
+      "label": "Group",
+      "all": "All groups",
+      "emptyTitle": "No roadmaps for this group",
+      "emptyBody": "This group cannot see any roadmap yet. Assign at least one roadmap to it in the roadmap visibility settings."
     }
   },
   "courseRoadmaps": {
@@ -18778,7 +18801,6 @@
         "create": "We could not confirm roadmap creation",
         "update": "We could not confirm the roadmap changes",
         "primary": "We could not confirm the primary roadmap change",
-        "archive": "We could not confirm roadmap archiving",
         "clone": "We could not confirm the roadmap copy in the destination course",
         "courses": "We could not load destination courses"
       },
@@ -18791,11 +18813,10 @@
       "limited": "Too many requests were made. Wait a few minutes and refresh the list before trying again.",
       "server": "The service is currently unavailable. Refresh the list to check whether the change was applied before trying again. If this continues, contact the administrator.",
       "unknown": "Refresh the list to check its state before trying again. If this continues, contact the administrator.",
-      "archiveCheck": "Check the refreshed list. You can archive again only if the roadmap is still available and is not the primary one.",
       "refresh": "Refresh list"
     },
     "title": "Course roadmaps",
-    "lead": "The primary roadmap is the one students see by default. You can add other roadmaps, choose how their XP counts and archive the ones you no longer use.",
+    "lead": "The primary roadmap is the one students see by default. You can add other roadmaps and choose how their XP counts.",
     "retry": "Retry",
     "cancel": "Cancel",
     "close": "Close",
@@ -18825,9 +18846,7 @@
       "edit": "Edit",
       "editOf": "Edit {{ name }}",
       "makePrimary": "Make primary",
-      "makePrimaryOf": "Make primary {{ name }}",
-      "archive": "Archive",
-      "archiveOf": "Archive {{ name }}"
+      "makePrimaryOf": "Make primary {{ name }}"
     },
     "view": {
       "group": "Roadmaps view",
@@ -18858,13 +18877,6 @@
     "edit": {
       "title": "Edit roadmap"
     },
-    "archive": {
-      "title": "Archive “{{ name }}”?",
-      "body": "It stops showing in the course and in this list, along with its units and nodes. Students keep their progress and XP.",
-      "noUndo": "This cannot be undone.",
-      "confirm": "Archive",
-      "saving": "Archiving…"
-    },
     "columns": {
       "name": "Name",
       "primary": "Primary",
@@ -18886,8 +18898,7 @@
       "multipleOff": "The course no longer allows new roadmaps. The existing ones stay as they are.",
       "created": "“{{ name }}” was created.",
       "saved": "“{{ name }}” was saved.",
-      "primary": "“{{ name }}” is now the primary roadmap.",
-      "archived": "“{{ name }}” was archived. Students keep their progress."
+      "primary": "“{{ name }}” is now the primary roadmap."
     },
     "clone": {
       "title": "Clone \"{{ name }}\"",
@@ -18921,7 +18932,7 @@
       "nameTaken": "There is already a roadmap with that name in the course. Pick another one.",
       "nameRequired": "Type a name for the roadmap.",
       "nameTooLong": "The name can have up to {{ max }} characters.",
-      "primaryArchive": "The primary roadmap cannot be archived. First make another one primary.",
+      "primaryOwn": "The primary roadmap must follow the course content. Choose another roadmap to make it independent.",
       "primaryUnset": "The primary roadmap changes by making another one primary.",
       "courseArchived": "The course is archived: its roadmaps are read-only.",
       "notOwner": "Only the professor in charge of the course can manage its roadmaps.",
@@ -18929,7 +18940,9 @@
       "conflict": "Another change to the course roadmaps happened at the same time. Check the list and try again.",
       "unknown": "The change could not be confirmed. Refresh the list to check its state before trying again. If it persists, contact the administrator.",
       "groupsRequired": "Pick at least one group or mark the roadmap for every student of the course.",
-      "groupUnknown": "One of the groups no longer exists in the course. We refreshed the list."
+      "groupUnknown": "One of the groups no longer exists in the course. We refreshed the list.",
+      "groupUncovered": "Every group must have at least one roadmap. One or more groups would be left without a roadmap.",
+      "groupUncoveredWithNames": "Every group must have at least one roadmap. These groups would be left without one: {{ groups }}."
     },
     "audience": {
       "all": "All students",
@@ -18946,6 +18959,32 @@
       "withDeleted": "{{ names }} (deleted: {{ count }})",
       "onlyDeleted": "Deleted groups: {{ count }}",
       "deletedNote": "Assigned groups that no longer exist in the course: {{ count }}. They are removed on save."
+    },
+    "groupAssignment": {
+      "title": "Choose a roadmap for this group",
+      "description": "Choose how {{ group }} will access roadmaps.",
+      "modeLabel": "Roadmap access",
+      "share": "Share an existing roadmap",
+      "new": "Create a roadmap from scratch",
+      "clone": "Clone an existing roadmap",
+      "roadmap": "Roadmap",
+      "cloneSource": "Roadmap to clone",
+      "name": "New roadmap name",
+      "unassignedWarning": "Students without a group may stop seeing shared roadmaps while group filtering is active.",
+      "confirm": "Continue",
+      "saving": "Saving…",
+      "failure": "The setup could not finish. You can retry the remaining steps.",
+      "partialFailure": "A service call failed; no completed creation or cloning will be repeated.",
+      "pending": "The remaining steps will be retried.",
+      "steps": {
+        "share": "Shared roadmap access updated",
+        "settings": "Multiple roadmaps enabled",
+        "create": "New roadmap created",
+        "clone": "Roadmap cloned",
+        "scope": "Roadmap progress scope set",
+        "assignment": "New roadmap assigned to the group",
+        "sharedRoadmaps": "Previously shared roadmaps restricted"
+      }
     }
   },
   "courseBuilder": {
@@ -24550,6 +24589,36 @@
       "valueAxisLabel": "Value axis",
       "categoryAxisLabel": "Categories"
     }
+  },
+  "roadmapSetup": {
+    "title": "Configure roadmaps",
+    "lead": "Choose who can see each roadmap in the course.",
+    "back": "Back to roadmaps",
+    "open": "Configure roadmaps",
+    "noGroupsTitle": "There are no groups yet",
+    "noGroupsBody": "You can create a shared roadmap and add groups later.",
+    "groupsLink": "Go to Groups",
+    "modeLabel": "Roadmap distribution",
+    "shared": "One shared roadmap",
+    "perGroup": "One per group",
+    "adding": "This course already has roadmaps. Add any others you need.",
+    "primary": "Primary roadmap",
+    "roadmap": "Roadmap",
+    "name": "Name",
+    "assignment": "Groups that can see it",
+    "allGroups": "All groups",
+    "uncoveredTitle": "Some groups have no roadmap",
+    "failure": "The setup did not finish. Completed work is kept; retry to finish pending steps.",
+    "done": "assigned",
+    "pendingAssignment": "assignment pending",
+    "pendingCreate": "creation pending",
+    "add": "Add roadmap",
+    "saving": "Saving…",
+    "confirm": "Confirm",
+    "confirmTitle": "Configure these roadmaps?",
+    "confirmMessage": "The selected roadmaps will be created for this course.",
+    "loadErrorTitle": "We could not load the roadmaps and groups",
+    "loadErrorBody": "Try again in a few seconds."
   },
   "wellbeing": {
     "title": "Student Health Status",

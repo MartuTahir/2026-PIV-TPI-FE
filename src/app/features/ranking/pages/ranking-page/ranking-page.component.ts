@@ -99,6 +99,10 @@ import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/r
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { compareText } from '../../../../core/format';
+import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
+import type { CourseRoadmap } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.models';
+import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
+export { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 
 const PAGE_SIZE = 10;
 /** Courses of the user offered to pick from when `/ranking` arrives without a course. */
@@ -385,6 +389,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
 export class RankingPageComponent {
   protected readonly helpTopics = RANKING_HELP_TOPICS;
   private readonly data = inject(RankingDataPort);
+  private readonly courseRoadmaps = inject(CourseRoadmapsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly roadmapData = inject(RoadmapDataPort);
@@ -405,6 +410,28 @@ export class RankingPageComponent {
   /** Course of the URL (`/ranking/:courseId`); null when the sidebar opened `/ranking` alone. */
   protected readonly courseId = toSignal(this.route.paramMap.pipe(map(p => p.get('courseId'))), {
     initialValue: null,
+  });
+  private readonly visibleRoadmapsResource = this.courseRoadmaps.listResource(
+    () => this.courseId() ?? '',
+  );
+  protected readonly roadmapRankingChoices = computed(() => {
+    const roadmaps = this.visibleRoadmapsResource.value();
+    return (Array.isArray(roadmaps) ? roadmaps : []).filter(
+      (roadmap: CourseRoadmap) =>
+        roadmap.visibleToAll === false && roadmap.progressScope === 'ROADMAP',
+    );
+  });
+  protected readonly selectedRoadmapId = signal('');
+  protected readonly roadmapRankOptions = computed<GenericSelectOption[]>(() => [
+    ...(this.isStudent() ? [] : [{ value: '', label: this.i18n.t('ranking.page.roadmap.course') }]),
+    ...this.roadmapRankingChoices().map(roadmap => ({
+      value: roadmap.roadmapId,
+      label: roadmap.name,
+    })),
+  ]);
+  protected readonly rankingRoadmapId = computed(() => {
+    const choices = this.roadmapRankingChoices();
+    return rankingRoadmapSelection(choices, this.isStudent(), this.selectedRoadmapId());
   });
 
   /** Courses of the user, read always so the active course name can be displayed. */
@@ -683,12 +710,16 @@ export class RankingPageComponent {
         distinctUntilChanged(),
       ),
       toObservable(this.reloadCount),
+      toObservable(this.rankingRoadmapId),
     ]).pipe(
       tap(() => this.page.set(0)),
       // Without a course there is no ranking to read: the course picker shows instead.
-      switchMap(([id, group]) =>
+      switchMap(([id, group, _reloadCount, roadmapId]) =>
         id
-          ? this.data.getRanking(id, group).pipe(
+          ? (roadmapId
+              ? this.data.getRoadmapRanking(roadmapId, group)
+              : this.data.getRanking(id, group)
+            ).pipe(
               catchError((error: unknown) =>
                 of({ failure: error instanceof RankingLoadError ? error.kind : 'unknown' }),
               ),

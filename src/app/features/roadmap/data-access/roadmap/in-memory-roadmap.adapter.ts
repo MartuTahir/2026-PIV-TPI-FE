@@ -193,6 +193,20 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(structuredClone(section));
   }
 
+  updateSectionVisibility(
+    courseCohortId: string,
+    sectionId: string,
+    isVisible: boolean,
+  ): Observable<Section> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section)
+      return throwError(() => new RoadmapApiError(`No existe la unidad ${sectionId}`, 404));
+    section.visible = isVisible;
+    this.save(roadmap);
+    return of(structuredClone(section));
+  }
+
   removeSection(courseCohortId: string, sectionId: string): Observable<void> {
     const roadmap = this.roadmapOf(courseCohortId);
     if (!roadmap) return of(void 0);
@@ -230,6 +244,21 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (i < 0 || j < 0 || j >= arr.length) return of(void 0);
     [arr[i], arr[j]] = [arr[j], arr[i]];
     arr.forEach((u, idx) => (u.order = idx + 1));
+    this.save(roadmap);
+    return of(void 0);
+  }
+
+  reorderSections(courseCohortId: string, orderedIds: string[]): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) return of(void 0);
+    const idMap = new Map(orderedIds.map((id, index) => [id, index + 1]));
+    for (const section of roadmap.sections) {
+      const order = idMap.get(section.id);
+      if (order !== undefined) {
+        section.order = order;
+      }
+    }
+    roadmap.sections.sort((a, b) => a.order - b.order);
     this.save(roadmap);
     return of(void 0);
   }

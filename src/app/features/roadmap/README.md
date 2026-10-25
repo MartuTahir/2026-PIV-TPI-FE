@@ -220,8 +220,9 @@ otra zona, hasta 5 niveles como el back (`SubsectionGuard.MAX_DEPTH`).
   nodos de sus zonas a la cuenta y la completitud de una sección: está completa solo con todas sus zonas. Todo está en `data-access/roadmap/roadmap.models.ts`.
 - **Zonas que vienen de General**: el sync con Cursos crea una zona por cada subsección de General y la
   respuesta lleva `course_section_id`. Con ese id se emparejan la sección de Cursos y su zona
-  (`unitOfCourseSection`, a cualquier profundidad; si no hay id, por nombre y solo si es único) y los materiales
-  de cada zona (`loadMaterials` manda `courseSectionId` y `parentSectionId`). En el mapa, una zona con
+  (`unitOfCourseSection`, a cualquier profundidad; si no hay id, por nombre y solo si es único). En un roadmap
+  OWN, la tarjeta usa el id de su unidad (`roadmapUnitId`). Los materiales son los de todo el curso para cada
+  unidad y zona (`loadMaterials` incluye las zonas). En el mapa, una zona con
   `courseSectionId` se renombra y se borra en General (`managedInCourses`), porque el próximo sync desharía el
   cambio. Las zonas propias del roadmap se editan desde el mapa.
 - **Mapa del profe**: cada zona es una caja dentro de su sección, con «+ Zona», «+ Desafío» y «Reglas». El panel

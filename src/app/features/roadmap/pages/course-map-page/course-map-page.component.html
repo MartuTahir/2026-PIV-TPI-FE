@@ -11,6 +11,9 @@
       size="sm"
       class="back-to-course-btn"
       [routerLink]="courseLink()"
+      [queryParams]="
+        selectedGroupId().get('group') ? { group: selectedGroupId().get('group') } : undefined
+      "
     >
       <generic-icon name="arrow-left" [size]="16" />
       {{ 'courseEditor.backToCourse' | t }}
@@ -66,11 +69,21 @@
 
   <!-- Which roadmap and which commission the teacher is looking at -->
   <div class="map-context">
+    @if (commissionOptions().length > 1) {
+      <generic-select
+        class="context-select"
+        variant="native"
+        [ariaLabel]="'courseEditor.commissionSelect.label' | t"
+        [options]="commissionOptions()"
+        [value]="selectedGroupId().get('group') ?? ''"
+        (valueChange)="onCommissionChange($event)"
+      />
+    }
     <span class="context-item">
       <span class="context-label">{{ 'courseMap.contextRoadmap' | t }}:</span>
       {{ activeRoadmapName() }}
     </span>
-    @if (showRoadmapPicker()) {
+    @if (showRoadmapPicker() && !hasNoVisibleRoadmaps()) {
       <generic-select
         class="context-select"
         variant="native"
@@ -87,7 +100,12 @@
     <span class="context-hint">{{ 'courseMap.dragHint' | t }}</span>
   </div>
 
-  <div class="map-body">
+  @if (hasNoVisibleRoadmaps()) {
+    <generic-callout tone="warning" [title]="'courseEditor.commissionSelect.emptyTitle' | t">
+      <p>{{ 'courseEditor.commissionSelect.emptyBody' | t }}</p>
+    </generic-callout>
+  }
+  <div class="map-body" [hidden]="hasNoVisibleRoadmaps()">
     <!-- Interactive SVG canvas -->
     <div
       #wrap
@@ -1064,6 +1082,9 @@
       variant="primary"
       size="sm"
       [routerLink]="['/courses', store.courseCohortId(), 'general']"
+      [queryParams]="
+        selectedGroupId().get('group') ? { group: selectedGroupId().get('group') } : undefined
+      "
     >
       {{ 'courseMap.toList' | t }}
     </a>

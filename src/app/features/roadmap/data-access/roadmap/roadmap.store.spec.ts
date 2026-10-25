@@ -1935,4 +1935,146 @@ describe('RoadmapStore', () => {
       expect(store.roadmap()?.relations).toEqual([]);
     });
   });
+
+  describe('Section operations callbacks and reorderSections (T-62.5)', () => {
+    beforeEach(() => {
+      store.open(COURSE_SEED_ID);
+    });
+
+    it('addSection calls onOk on success and onError on failure', () => {
+      let createdSection: Section | undefined;
+      let okCalled = false;
+      let errorCalled = false;
+
+      store.addSection(
+        { name: 'Nueva', xpThreshold: 0 },
+        '__end',
+        s => {
+          okCalled = true;
+          createdSection = s;
+        },
+        () => (errorCalled = true),
+      );
+
+      expect(okCalled).toBe(true);
+      expect(errorCalled).toBe(false);
+      expect(createdSection?.name).toBe('Nueva');
+
+      vi.spyOn(port, 'addSection').mockReturnValue(throwError(() => new Error('failed')));
+      const feedbackError = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      okCalled = false;
+      errorCalled = false;
+
+      store.addSection(
+        { name: 'Otra', xpThreshold: 0 },
+        '__end',
+        () => (okCalled = true),
+        () => (errorCalled = true),
+      );
+
+      expect(okCalled).toBe(false);
+      expect(errorCalled).toBe(true);
+      expect(feedbackError).toHaveBeenCalled();
+    });
+
+    it('editSection calls onOk on success and onError on failure', () => {
+      const section = store.sections()[0];
+      let okCalled = false;
+      let errorCalled = false;
+
+      store.editSection(
+        section.id,
+        { name: 'Editada', xpThreshold: 10 },
+        () => (okCalled = true),
+        () => (errorCalled = true),
+      );
+
+      expect(okCalled).toBe(true);
+      expect(errorCalled).toBe(false);
+      expect(store.sectionById(section.id)?.name).toBe('Editada');
+
+      vi.spyOn(port, 'updateSection').mockReturnValue(throwError(() => new Error('failed')));
+      const feedbackError = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      okCalled = false;
+      errorCalled = false;
+
+      store.editSection(
+        section.id,
+        { name: 'Falla', xpThreshold: 10 },
+        () => (okCalled = true),
+        () => (errorCalled = true),
+      );
+
+      expect(okCalled).toBe(false);
+      expect(errorCalled).toBe(true);
+      expect(feedbackError).toHaveBeenCalled();
+    });
+
+    it('removeSection calls onOk and reloads on success, and calls onError on failure', () => {
+      const section = store.sections()[0];
+      const initialCount = store.sections().length;
+      let okCalled = false;
+      let errorCalled = false;
+
+      store.removeSection(
+        section.id,
+        () => (okCalled = true),
+        () => (errorCalled = true),
+      );
+
+      expect(okCalled).toBe(true);
+      expect(errorCalled).toBe(false);
+      expect(store.sections().length).toBe(initialCount - 1);
+
+      vi.spyOn(port, 'removeSection').mockReturnValue(throwError(() => new Error('failed')));
+      const feedbackError = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      okCalled = false;
+      errorCalled = false;
+
+      store.removeSection(
+        'any-id',
+        () => (okCalled = true),
+        () => (errorCalled = true),
+      );
+
+      expect(okCalled).toBe(false);
+      expect(errorCalled).toBe(true);
+      expect(feedbackError).toHaveBeenCalled();
+    });
+
+    it('reorderSections delegates to port, reloads, and calls onOk / onError', () => {
+      const portReorderSpy = vi.spyOn(port, 'reorderSections');
+      const reloadSpy = vi.spyOn(store, 'reload');
+      const feedbackOk = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
+      let okCalled = false;
+      let errorCalled = false;
+
+      store.reorderSections(
+        ['s-2', 's-1'],
+        () => (okCalled = true),
+        () => (errorCalled = true),
+      );
+
+      expect(portReorderSpy).toHaveBeenCalledWith(COURSE_SEED_ID, ['s-2', 's-1']);
+      expect(reloadSpy).toHaveBeenCalled();
+      expect(feedbackOk).toHaveBeenCalled();
+      expect(okCalled).toBe(true);
+      expect(errorCalled).toBe(false);
+
+      portReorderSpy.mockReturnValue(throwError(() => new Error('failed')));
+      const feedbackError = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      okCalled = false;
+      errorCalled = false;
+
+      store.reorderSections(
+        ['s-1', 's-2'],
+        () => (okCalled = true),
+        () => (errorCalled = true),
+      );
+
+      expect(okCalled).toBe(false);
+      expect(errorCalled).toBe(true);
+      expect(feedbackError).toHaveBeenCalled();
+    });
+  });
 });

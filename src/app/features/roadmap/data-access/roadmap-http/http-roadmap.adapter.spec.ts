@@ -130,6 +130,7 @@ class HttpGenericServiceStub {
   lastEndpoint = '';
   lastBody: unknown;
   lastOptions: RequestOptions | undefined;
+  readonly putCalls: { endpoint: string; body: unknown }[] = [];
   patchHandler: ((endpoint: string, body: unknown) => Observable<never>) | undefined;
   putHandler: ((endpoint: string, body: unknown) => Observable<unknown>) | undefined;
   readonly writeEndpoints: string[] = [];
@@ -197,6 +198,7 @@ class HttpGenericServiceStub {
       const node = ROADMAP.sections[0].nodes.find(entry => endpoint.endsWith(`/${entry.id}`));
       return of(wrap({ ...node, ...(body as object) }) as T);
     }
+    this.putCalls.push({ endpoint, body });
     // PUT /sections/{id} and PUT /nodes/{id} return the updated entity itself.
     const sent = body as Partial<BackendSectionRequest>;
     return of(
@@ -398,6 +400,67 @@ describe('HttpRoadmapAdapter', () => {
       availableFrom: '2026-01-10T10:00:00Z',
       availableUntil: '2026-02-01T00:00:00Z',
     });
+  });
+
+  it('reorders sections sequentially, sending PUT only for sections whose order changed, preserving biome (T-62.5)', () => {
+    const sections: BackendRoadmapResponse = {
+      ...ROADMAP,
+      sections: [
+        { ...ROADMAP.sections[0], id: 's-1', name: 'Unit 1', sortOrder: 1, biome: 'SNOW' },
+        { id: 's-2', name: 'Unit 2', sortOrder: 2, biome: 'DESERT', nodes: [] },
+        { id: 's-3', name: 'Unit 3', sortOrder: 3, nodes: [] },
+      ],
+    };
+    httpService.get = <T>(): Observable<T> => of(wrap(sections) as T);
+    let done = false;
+
+    adapter.reorderSections('c-1', ['s-2', 's-1', 's-3']).subscribe(() => (done = true));
+
+    expect(done).toBe(true);
+    expect(httpService.putCalls).toEqual([
+      {
+        endpoint: '/roadmap/sections/s-2',
+        body: { name: 'Unit 2', sortOrder: 1, biome: 'DESERT' },
+      },
+      {
+        endpoint: '/roadmap/sections/s-1',
+        body: { name: 'Unit 1', sortOrder: 2, biome: 'SNOW' },
+      },
+    ]);
+  });
+
+  it('reorderSections sends no requests when order is unchanged (T-62.5)', () => {
+    const sections: BackendRoadmapResponse = {
+      ...ROADMAP,
+      sections: [
+        { ...ROADMAP.sections[0], id: 's-1', name: 'Unit 1', sortOrder: 1 },
+        { id: 's-2', name: 'Unit 2', sortOrder: 2, nodes: [] },
+      ],
+    };
+    httpService.get = <T>(): Observable<T> => of(wrap(sections) as T);
+    let done = false;
+
+    adapter.reorderSections('c-1', ['s-1', 's-2']).subscribe(() => (done = true));
+
+    expect(done).toBe(true);
+    expect(httpService.putCalls).toEqual([]);
+  });
+
+  it('maps reorderSections errors through fail(reorderSections) (T-62.5)', () => {
+    const sections: BackendRoadmapResponse = {
+      ...ROADMAP,
+      sections: [{ ...ROADMAP.sections[0], id: 's-1', sortOrder: 1 }],
+    };
+    httpService.get = <T>(): Observable<T> => of(wrap(sections) as T);
+    httpService.put = <T>(): Observable<T> =>
+      throwError(() => new HttpErrorResponse({ status: 500 }));
+    let failure: unknown;
+
+    adapter
+      .reorderSections('c-1', ['other', 's-1'])
+      .subscribe({ error: (err: unknown) => (failure = err) });
+
+    expect(failure).toBeInstanceOf(RoadmapApiError);
   });
 
   it('builds the roadmap from the template through POST /init-mvp', () => {
@@ -664,14 +727,12 @@ describe('HttpRoadmapAdapter', () => {
     expect(usesAi).toBe(true);
   });
 
-  it('lists the Courses files and links of each unit paired by name (T-04.3)', () => {
-    httpService.getHandler = (endpoint: string): Observable<unknown> =>
-      endpoint.includes('/sections')
-        ? of({ content: [{ id: 'cs-1', title: 'Unit' }] })
-        : of([
-            { id: 'm-1', type: 'FILE', title: 'Guía' },
-            { id: 'm-2', type: 'LINK', title: 'Sitio' },
-          ]);
+  it('lists files and links as materials for each roadmap unit, including roadmap-owned units', () => {
+    httpService.getHandler = (): Observable<unknown> =>
+      of([
+        { id: 'm-1', type: 'FILE', title: 'Guía' },
+        { id: 'm-2', type: 'LINK', title: 'Sitio' },
+      ]);
 
     let materials: unknown;
     adapter
@@ -682,8 +743,7 @@ describe('HttpRoadmapAdapter', () => {
       .subscribe(result => (materials = result));
 
     expect(httpService.getEndpoints).toEqual([
-      '/course/course-cohorts/c-1/sections?page=0&size=50',
-      '/course/course-cohorts/c-1/contents?course_section_id=cs-1',
+      '/course/course-cohorts/c-1/contents?include_sections=true',
     ]);
     expect(materials).toEqual({
       's-1': {
@@ -693,32 +753,34 @@ describe('HttpRoadmapAdapter', () => {
           { contentId: 'm-2', title: 'Sitio' },
         ],
       },
-      's-2': { matched: false, materials: [] },
+      's-2': {
+        matched: true,
+        materials: [
+          { contentId: 'm-1', title: 'Guía' },
+          { contentId: 'm-2', title: 'Sitio' },
+        ],
+      },
     });
   });
 
-  it('lists the Courses files of a subsection by its Courses id, never a zone by name (HU-58)', () => {
-    httpService.getHandler = (endpoint: string): Observable<unknown> =>
-      endpoint.includes('/sections')
-        ? of({ content: [{ id: 'cs-1', title: 'Unit' }] })
-        : of([{ id: 'm-1', type: 'FILE', title: 'Guía' }]);
+  it('PATCHes visibility for an OWN section using isVisible and maps the updated state', () => {
+    httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
+      expect(endpoint).toBe('/roadmap/sections/s-1');
+      expect(body).toEqual({ isVisible: false });
+      return of(
+        wrap({
+          id: 's-1',
+          name: 'Own unit',
+          sortOrder: 1,
+          isVisible: false,
+          nodes: [],
+        }),
+      ) as Observable<never>;
+    };
+    let saved: Section | undefined;
+    adapter.updateSectionVisibility('c-1', 's-1', false).subscribe(section => (saved = section));
 
-    let materials: unknown;
-    adapter
-      .listSectionMaterials('c-1', [
-        { id: 'z-1', name: 'Bosque', parentSectionId: 's-1', courseSectionId: 'cs-sub' },
-        { id: 'z-2', name: 'Unit', parentSectionId: 's-1' },
-      ])
-      .subscribe(result => (materials = result));
-
-    expect(httpService.getEndpoints).toEqual([
-      '/course/course-cohorts/c-1/sections?page=0&size=50',
-      '/course/course-cohorts/c-1/contents?course_section_id=cs-sub',
-    ]);
-    expect(materials).toEqual({
-      'z-1': { matched: true, materials: [{ contentId: 'm-1', title: 'Guía' }] },
-      'z-2': { matched: false, materials: [] },
-    });
+    expect(saved?.visible).toBe(false);
   });
 
   it('reports a Courses failure while listing materials as a RoadmapApiError', () => {

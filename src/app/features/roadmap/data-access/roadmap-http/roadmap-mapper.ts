@@ -304,7 +304,7 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     xpThreshold: 0,
     order: section.sortOrder,
     biome: fromBackendBiome(section.biome),
-    visible: section.visible ?? true,
+    visible: section.isVisible ?? section.visible ?? true,
     ...(section.parentSectionId ? { parentSectionId: section.parentSectionId } : {}),
     ...(section.courseSectionId ? { courseSectionId: section.courseSectionId } : {}),
     ...(mode ? { prerequisiteMode: mode } : {}),
