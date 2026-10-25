@@ -171,7 +171,10 @@ export class LlmProvidersPanelComponent {
   private scopePath: string | undefined;
 
   readonly scope = input.required<LlmScope>();
-  /** The screen around the panel already shows its title and note in the page header. */
+  /**
+   * The screen around the panel shows the title, the note and the add action in its page header
+   * (reading `addDisabled` and calling `openAdd()`), so the panel draws none of them.
+   */
   readonly hideIntro = input(false);
   /** "Ir a Modelos LLM" from the remove confirmation. */
   readonly goToModels = output<void>();
@@ -212,6 +215,10 @@ export class LlmProvidersPanelComponent {
   readonly introHelp = computed(() => LLM_PROVIDERS_HELP_TOPICS[this.scope().kind]);
   readonly vaultHelp = LLM_PROVIDERS_HELP_TOPICS.vault;
   readonly vaultDown = computed(() => this.status.value()?.reachable === false);
+  /** Adding waits for the vault and for the protocols the drawer offers. */
+  readonly addDisabled = computed(
+    () => this.vaultDown() || this.protocols.isLoading() || !!this.protocols.error(),
+  );
   readonly total = computed(() => this.cards.value().length);
   readonly visible = computed(() =>
     this.cards.value().slice(this.page() * this.pageSize(), (this.page() + 1) * this.pageSize()),

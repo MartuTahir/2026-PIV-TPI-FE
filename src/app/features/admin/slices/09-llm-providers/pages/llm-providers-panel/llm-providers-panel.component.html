@@ -3,8 +3,8 @@
   [attr.aria-labelledby]="hideIntro() ? null : 'providers-title-' + scope().kind"
   [attr.aria-label]="hideIntro() ? (copy().title | t) : null"
 >
-  <div class="head">
-    @if (!hideIntro()) {
+  @if (!hideIntro()) {
+    <div class="head">
       <div class="intro">
         <div class="title-row">
           <h2 class="title" [id]="'providers-title-' + scope().kind">
@@ -14,17 +14,17 @@
         </div>
         <p class="note">{{ copy().note | t }}</p>
       </div>
-    }
-    <generic-button
-      variant="primary"
-      [disabled]="vaultDown() || protocols.isLoading() || protocols.error()"
-      [attr.title]="vaultDown() ? ('admin.llm.providers.vault.downShort' | t) : null"
-      (click)="openAdd()"
-    >
-      <span aria-hidden="true">+</span>
-      {{ 'admin.llm.providers.add' | t }}
-    </generic-button>
-  </div>
+      <generic-button
+        variant="primary"
+        [disabled]="addDisabled()"
+        [attr.title]="vaultDown() ? ('admin.llm.providers.vault.downShort' | t) : null"
+        (click)="openAdd()"
+      >
+        <span aria-hidden="true">+</span>
+        {{ 'admin.llm.providers.add' | t }}
+      </generic-button>
+    </div>
+  }
 
   @if (protocols.error()) {
     <generic-callout tone="danger" [title]="'admin.llm.providers.protocolsLoadFailedTitle' | t">

@@ -3,5 +3,17 @@
   [subtitle]="'admin.llm.providers.globalNote' | t"
 >
   <app-help-hint help [topic]="help" />
-  <app-llm-providers-panel [scope]="scope" [hideIntro]="true" (goToModels)="goToModels()" />
+  <!-- The screen's main action lives in the page header, like every other screen's. -->
+  <div actions>
+    <generic-button
+      variant="primary"
+      [disabled]="panel.addDisabled()"
+      [attr.title]="panel.vaultDown() ? ('admin.llm.providers.vault.downShort' | t) : null"
+      (click)="panel.openAdd()"
+    >
+      <span aria-hidden="true">+</span>
+      {{ 'admin.llm.providers.add' | t }}
+    </generic-button>
+  </div>
+  <app-llm-providers-panel #panel [scope]="scope" [hideIntro]="true" (goToModels)="goToModels()" />
 </app-page>

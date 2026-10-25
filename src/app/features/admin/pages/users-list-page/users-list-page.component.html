@@ -1,4 +1,17 @@
 <app-page [title]="'admin.usersList.title' | t">
+  <!-- The screen's main action lives in the page header; the toolbar only filters the table. -->
+  @if (perms.can('manageWhitelist')) {
+    <div actions>
+      <generic-button
+        class="toolbar-new"
+        variant="primary"
+        [attr.aria-expanded]="creating()"
+        (click)="openCreate()"
+      >
+        {{ 'admin.usersList.newUser' | t }}
+      </generic-button>
+    </div>
+  }
   <div class="toolbar" role="search">
     <generic-search-field
       class="toolbar-search"
@@ -31,16 +44,6 @@
         </generic-button>
       }
     </div>
-    @if (perms.can('manageWhitelist')) {
-      <generic-button
-        class="toolbar-new"
-        variant="primary"
-        [attr.aria-expanded]="creating()"
-        (click)="openCreate()"
-      >
-        {{ 'admin.usersList.newUser' | t }}
-      </generic-button>
-    }
   </div>
 
   <p class="visually-hidden" role="status" aria-live="polite">

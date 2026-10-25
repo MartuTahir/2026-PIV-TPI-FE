@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
+import { GenericButton } from '@2026-p4-fe/ui';
+
 import { TPipe } from '../../../../../../core/i18n';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -15,7 +17,7 @@ import { LlmProvidersPanelComponent } from '../llm-providers-panel/llm-providers
  */
 @Component({
   selector: 'app-llm-providers-page',
-  imports: [HelpHintComponent, LlmProvidersPanelComponent, PageComponent, TPipe],
+  imports: [GenericButton, HelpHintComponent, LlmProvidersPanelComponent, PageComponent, TPipe],
   templateUrl: './llm-providers-page.component.html',
   styleUrl: './llm-providers-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
