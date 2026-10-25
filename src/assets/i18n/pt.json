@@ -10915,6 +10915,7 @@
         "lastAttemptPrefix": "Último:",
         "noticeSection": "Lembrete pedagógico",
         "composeNotice": "Escrever lembrete",
+        "openProgress": "Ver o progresso completo",
         "noticeHelp": "Envie um aviso pedagógico ou lembrete direto ao aluno sem sair deste painel.",
         "noticeReasonLabel": "Motivo do lembrete",
         "cancel": "Cancelar",
@@ -12614,6 +12615,7 @@
         "classes": "Aulas ministradas",
         "absences": "Faltas",
         "flagged": "Você atingiu o limite de ausência do curso.",
+        "flaggedStaff": "Atingiu o limite de faltas do curso.",
         "empty": "Ainda não há assistências cadastradas.",
         "open": "Veja meu atendimento"
       },
@@ -12630,6 +12632,62 @@
       "agenda": {
         "title": "Próximos desafios",
         "soon": "Muito em breve você poderá ver seus prazos e entregas aqui."
+      },
+      "staff": {
+        "routeTitle": "Progresso do aluno",
+        "practical": {
+          "title": "Entregas práticas",
+          "empty": "Ainda não há entregas práticas deste aluno.",
+          "noAccess": "Somente o professor do curso pode abrir a entrega e a evidência de cada tentativa."
+        },
+        "attendanceClasses": {
+          "title": "Presença por aula",
+          "empty": "Não há presença para mostrar deste aluno.",
+          "cellAria": "Situação do aluno na aula de {{ date }}: {{ status }}"
+        },
+        "title": "Progresso do aluno",
+        "titleNamed": "Progresso de {{ name }}",
+        "subtitle": "Avanço, economia e resultados do aluno neste curso.",
+        "group": {
+          "title": "Escolha um grupo",
+          "hint": "Este aluno está em mais de um grupo. Escolha um para ver o avanço dele no mapa.",
+          "label": "Grupo",
+          "placeholder": "Escolha um grupo",
+          "waiting": "Escolha um grupo para ver o avanço no mapa."
+        },
+        "notInCourse": {
+          "title": "Este aluno não está no curso",
+          "body": "Não o encontramos entre os alunos deste curso, então não há avanço para mostrar."
+        },
+        "risk": {
+          "title": "Risco acadêmico",
+          "empty": "Ainda não há um risco calculado para este aluno.",
+          "level": {
+            "high": "Risco alto",
+            "medium": "Risco médio",
+            "low": "Risco baixo",
+            "none": "Sem cálculo"
+          },
+          "trend": {
+            "worsened": "Piorou desde a medição anterior",
+            "improved": "Melhorou desde a medição anterior",
+            "same": "Igual à medição anterior",
+            "unknown": "Primeira medição"
+          },
+          "factorsLabel": "Motivos do nível de risco",
+          "noFactors": "Não há motivos registrados.",
+          "computedAt": "Calculado em {{ date }}",
+          "factors": {
+            "inactivityOver10Days": "Mais de 10 dias sem atividade",
+            "inactivity5To10Days": "Entre 5 e 10 dias sem atividade",
+            "failureRateOver60": "Mais de 60 % dos desafios reprovados",
+            "failureRate40To60": "Entre 40 % e 60 % dos desafios reprovados",
+            "approvalRate70Plus": "Aprovação de 70 % ou mais",
+            "insufficientSample": "Menos de 3 desafios avaliados",
+            "livesExhausted": "Ficou sem vidas",
+            "moderatePerformanceGap": "Desempenho um pouco abaixo do esperado"
+          }
+        }
       }
     }
   },
@@ -14416,6 +14474,7 @@
       "cohortGroups": "Grupos de cursos",
       "noGroups": "Não há grupos criados neste curso.",
       "withdrawn": "Participante desinscrito",
+      "progress": "Ver progresso",
       "editAria": "Editar {{ name }}",
       "closeEdit": "Fechar edição",
       "editParticipant": "Editar participante",
@@ -18510,6 +18569,9 @@
     "htmlLoading": "Carregando a página…",
     "htmlFailed": "Não foi possível exibir a página. Tente novamente em alguns instantes."
   },
+  "inventoryLink": {
+    "label": "Inventário"
+  },
   "missingRule": {
     "requires": "Requer:",
     "done": "cumprido",
@@ -18823,6 +18885,17 @@
     "shortcutZoom": "Zoom e redefinir"
   },
   "entityEditor": {
+    "challengeSource": "Origem do desafio",
+    "challengeTabs": {
+      "existing": "Desafio existente",
+      "new": "Desafio novo"
+    },
+    "newChallengeTitle": "O desafio novo é criado no Motor",
+    "newChallengeBody": "O formulário de autoria pertence ao Motor: daqui levamos você até ele com o que já escolheu e, ao salvá-lo, ele volta atribuído a este nó. Este painel não edita o desafio.",
+    "challengeOpening": "Abrindo o editor de desafios…",
+    "challengeAuthoringUnavailable": "Você não pode criar desafios com seu papel atual. Você pode escolher um existente.",
+    "scopeTitle": "Alcance destas alterações",
+    "scopeBody": "Estas alterações se aplicam somente a este nó neste curso. Não modificam a configuração geral do desafio no catálogo.",
     "challengeList": {
       "difficulty": "Dificuldade",
       "allDifficulties": "Todos",
@@ -19253,6 +19326,8 @@
     "editNodeHeading": "Editar nó"
   },
   "roadmapNodes": {
+    "challengeDraftNotSaved": "Não conseguimos conservar os dados do nó. Habilite o armazenamento do site antes de abrir o editor de desafios.",
+    "challengeAuthoringFailed": "Não conseguimos abrir o editor de desafios. Conservamos os dados do nó: tente novamente ou escolha um desafio existente.",
     "unitMissing": "Esta seção não é uma unidade do roteiro do curso, portanto ainda não pode conter desafios.",
     "createdChallengeMissing": "O desafio criado para atribuir ao nó não foi encontrado. Atribua-o na lista quando estiver pronto.",
     "removeResourceConfirmTitle": "Excluir este material?",
