@@ -23,6 +23,10 @@ interface EquippedUnit {
   scope: ItemScope;
   /** Purchase time in ms; `Infinity` when this screen was not told it. */
   bought: number;
+  /**
+   * Uses left. Accounting reads them as an `int`, so there they are never missing; one this screen
+   * was not told sorts as 0, ahead of a unit with uses on the same date.
+   */
   usesLeft: number;
 }
 
@@ -60,8 +64,10 @@ function boughtAt(item: AccountingItem, id: string): number {
  * Units of the backpack that no challenge would use: a challenge reserves one unit of each effect,
  * the one it picks first, so another unit of the same effect waits as a spare in every challenge
  * where both apply. A unit counts as spare only when it waits in all of them; units with no effect
- * or a scope this screen does not know never compete, so they are never spare. When a unit of an
- * effect has no purchase date here, which of them goes first is unknown, so none of them is spare.
+ * or a scope this screen does not know never compete, so they are never spare. A null scope is not
+ * an unknown one: the mapper reads it as `ALL`, as Accounting does, so its unit competes. When a
+ * unit of an effect has no purchase date here, which of them goes first is unknown, so none of them
+ * is spare.
  * @param layout the backpack as the student arranged it, saved or not
  * @param itemOf the item of each unit
  * @returns the ids of the spare units

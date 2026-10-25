@@ -320,6 +320,31 @@ describe('EconomyInventoryComponent', () => {
     expect(popupText()).toContain('De repuesto: en los desafíos se usa antes otro ítem');
   });
 
+  it('keeps the spare grey once saved, when the item also has a free unit', () => {
+    const shield = { name: 'Escudo', effect: 'ABSORB_FAILURE', remainingUses: 1 };
+    show({
+      ...course,
+      unlockedItems: [
+        item('shields', {
+          ...shield,
+          instanceIds: ['free'],
+          instanceCreated: { free: '2026-10-21T10:00:00Z' },
+        }),
+      ],
+      equippedItems: [
+        item('shields', {
+          ...shield,
+          quantity: 2,
+          instanceIds: ['new', 'old'],
+          instanceCreated: { new: '2026-10-20T10:00:00Z', old: '2026-10-19T10:00:00Z' },
+        }),
+      ],
+    });
+    const spare = Array.from(host.querySelectorAll<HTMLElement>('.tpi-slot.tpi-filled.spare'));
+
+    expect(spare.length).toBe(1);
+  });
+
   it('removes an item from its slot with "Quitar", without a remove button on the slot', () => {
     expect(host.querySelector('.tpi-slot-x')).toBeNull();
 
