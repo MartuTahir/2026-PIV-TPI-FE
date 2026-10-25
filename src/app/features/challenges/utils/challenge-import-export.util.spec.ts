@@ -8,6 +8,7 @@ import {
 const catalogs = {
   modalities: ['ALGORITHMS_WITH_AUTOMATIC_TESTS'],
   languages: ['JAVA'],
+  frontendKindsByLanguage: { JAVA: ['none', 'angular'] },
   retiredModalities: ['OLD_MODE'],
   retiredLanguages: [],
   xpByDifficulty: { easy: 100, medium: 250, hard: 500 },
@@ -41,6 +42,7 @@ const formValues: ChallengeCreateFormValues = {
   approvalThreshold: 60,
   practicalType: null,
   language: null,
+  frontendKind: null,
   timeLimitMinutes: null,
   onTimeLimit: null,
   gradingMode: 'AUTOMATIC',
@@ -57,6 +59,33 @@ describe('challenge import/export', () => {
     const result = parseImport(JSON.stringify(file), catalogs);
     expect(result.ok).toBe(true);
     expect(result.values?.xpMultiplier).toBe(2);
+    expect(result.values?.frontendKind).toBe('none');
+  });
+
+  it('round-trips the frontend selected for a practical challenge', () => {
+    const practicalValues: ChallengeCreateFormValues = {
+      ...formValues,
+      type: 'PRACTICAL',
+      practicalType: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      language: 'JAVA',
+      frontendKind: 'angular',
+    };
+
+    const result = parseImport(exportChallenge(practicalValues).json, catalogs);
+
+    expect(result.values?.frontendKind).toBe('angular');
+  });
+
+  it('falls back to no frontend when an imported frontend is unavailable', () => {
+    const imported = {
+      ...file,
+      practical: { ...file.practical, frontendKind: 'react' },
+    };
+
+    const result = parseImport(JSON.stringify(imported), catalogs);
+
+    expect(result.values?.frontendKind).toBe('none');
+    expect(result.warnings).toContain('challengeCreate.io.warnings.unknownFrontend');
   });
 
   it('converts imported legacy plain description to stored HTML', () => {

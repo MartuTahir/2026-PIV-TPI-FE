@@ -14,6 +14,7 @@ const initial: ChallengeCreateFormValues = {
   approvalThreshold: 60,
   practicalType: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
   language: 'JAVA',
+  frontendKind: 'none',
   timeLimitMinutes: null,
   onTimeLimit: null,
   gradingMode: 'AUTOMATIC',
