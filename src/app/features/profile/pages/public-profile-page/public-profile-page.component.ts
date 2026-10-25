@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Params, Router } from '@angular/router';
 import { catchError, forkJoin, map, Observable, of, startWith, switchMap } from 'rxjs';
 
 import {
@@ -27,6 +27,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { MiniProfile } from '../../../../core/models/mini-profile.model';
 import { PublicProfile } from '../../../../core/models/auth.model';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
@@ -101,6 +102,7 @@ function formatDateTime(value: string | null | undefined, locale: string): strin
     GenericEmptyState,
     GenericPageLoading,
     GenericTitle,
+    PageComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -109,6 +111,9 @@ function formatDateTime(value: string | null | undefined, locale: string): strin
 })
 export class PublicProfilePageComponent {
   private readonly router = inject(Router);
+  /** The search, filters and page of the users directory this profile was opened from, if any. */
+  protected readonly usersQuery =
+    (this.router.currentNavigation()?.extras.state?.['usersQuery'] as Params | undefined) ?? null;
   private readonly profileService = inject(ProfileService);
   private readonly miniProfiles = inject(MiniProfileService);
   private readonly auth = inject(AuthService);

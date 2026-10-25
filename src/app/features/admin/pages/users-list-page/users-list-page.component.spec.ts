@@ -202,6 +202,28 @@ describe('UsersListPageComponent', () => {
     expect(card?.querySelector('.tpi-popover-trigger a')).toBeNull();
   });
 
+  it('hands the profile the search, filters and page on screen, so its back link returns to them', async () => {
+    // GIVEN the directory filtered and on its second page
+    await load(buildUsers(25));
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(
+      '/admin/users?q=ana&role=STUDENT&page=2',
+    );
+    routerNavigateSpy.mockResolvedValue(true);
+    const user = buildUsers(25)[24];
+
+    // WHEN "Ver perfil" is picked from the row menu
+    (
+      fixture.componentInstance as unknown as {
+        onAction: (user: AdminUser, item: { id: string; label: string }) => void;
+      }
+    ).onAction(user, { id: 'profile', label: '' });
+
+    // THEN
+    expect(routerNavigateSpy).toHaveBeenCalledWith(['/profile/public', 'ref-24'], {
+      state: { usersQuery: { q: 'ana', role: 'STUDENT', page: '2' } },
+    });
+  });
+
   it('puts the email in its own cell, with the full address as a tooltip', async () => {
     await load(buildUsers(25));
     const email = rows()[0].querySelector<HTMLElement>('.email');

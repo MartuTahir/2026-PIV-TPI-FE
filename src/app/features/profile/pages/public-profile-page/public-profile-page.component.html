@@ -1,4 +1,10 @@
-<div class="page">
+<!-- The name is the page title; coming from the users directory, back keeps its search and page. -->
+<app-page
+  [title]="fullName() || ('breadcrumb.profile' | t)"
+  [backLink]="usersQuery ? '/admin/users' : undefined"
+  [backLabel]="usersQuery ? ('admin.backoffice.sections.users' | t) : undefined"
+  [backQueryParams]="usersQuery"
+>
   <generic-page-loading [loading]="profile() === undefined" [title]="'profile.loading' | t" />
 
   @if (profile(); as p) {
@@ -21,7 +27,7 @@
           }
         </div>
 
-        <section class="identity" aria-labelledby="profile-name">
+        <section class="identity" [attr.aria-label]="fullName()">
           <div class="photo-col">
             <generic-avatar
               [name]="fullName()"
@@ -34,7 +40,6 @@
             <div class="head">
               <div class="titles">
                 <div class="name-row">
-                  <h1 id="profile-name">{{ fullName() }}</h1>
                   @if (p.role) {
                     <generic-badge tone="secondary" size="sm">
                       {{ 'navbar.roles.' + p.role | t }}
@@ -154,4 +159,4 @@
       [description]="'profile.error.notFoundDescription' | t"
     />
   }
-</div>
+</app-page>

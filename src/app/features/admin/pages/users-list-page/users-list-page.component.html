@@ -193,6 +193,7 @@
                         miniProfileLink
                         class="user-link"
                         [routerLink]="['/profile/public', user.publicRef ?? user.id]"
+                        [state]="profileState()"
                       >
                         <span class="user-name">{{ user.firstNames }} {{ user.lastNames }}</span>
                       </a>

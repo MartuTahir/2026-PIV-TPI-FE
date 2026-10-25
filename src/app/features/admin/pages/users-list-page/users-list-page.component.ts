@@ -12,7 +12,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Params, Router, RouterLink } from '@angular/router';
 
 import {
   GenericAvatar,
@@ -403,6 +403,11 @@ export class UsersListPageComponent {
     this.updateParams({ page: index > 0 ? String(index + 1) : null });
   }
 
+  /** Hands the profile the search, filters and page on screen, so its back link returns to them. */
+  protected profileState(): { usersQuery: Params } {
+    return { usersQuery: this.router.parseUrl(this.router.url).queryParams };
+  }
+
   protected clearFilters(): void {
     this.cancelPendingSearch();
     this.searchText.set('');
@@ -413,7 +418,9 @@ export class UsersListPageComponent {
 
   protected onAction(user: AdminUser, item: GenericMenuItem): void {
     if (item.id === 'profile') {
-      void this.router.navigate(['/profile/public', user.publicRef ?? user.id]);
+      void this.router.navigate(['/profile/public', user.publicRef ?? user.id], {
+        state: this.profileState(),
+      });
     } else if (item.id === 'role') {
       this.creating.set(false);
       this.roleUser.set(user);
