@@ -98,6 +98,13 @@ describe('LlmFunctionsPanelComponent', () => {
       saveForCourse: vi.fn(() => of({})),
       resetForCourse: vi.fn(() => of({})),
       inheritAgentFromTutor: vi.fn(() => of(undefined)),
+      chatStream: vi.fn(() =>
+        of(
+          { type: 'delta' as const, text: 'Hola ' },
+          { type: 'delta' as const, text: 'mundo' },
+          { type: 'done' as const, tokens: { inputTokens: 3, outputTokens: 2 } },
+        ),
+      ),
     };
     toast = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
@@ -491,6 +498,193 @@ describe('LlmFunctionsPanelComponent', () => {
       'Tutor actualizado',
       'Se usa desde la próxima respuesta.',
     );
+  });
+
+  describe('theChatProbeOfAFunction', () => {
+    it('registersADiscoveredModelFirst_andStreamsTheReplyWithItsTokens', () => {
+      render();
+
+      panel.openChat('GENERATOR', 'p1|llama-3.1-8b-instant');
+      expect(panel.chatStates().GENERATOR?.blocked).toBe(false);
+      expect(panel.chatStates().GENERATOR?.modelLabel).toBe('Groq · llama-3.1-8b-instant');
+
+      panel.sendChat('Hola');
+
+      expect(providers['registerModel']).toHaveBeenCalledWith(
+        GLOBAL_SCOPE,
+        'p1',
+        'llama-3.1-8b-instant',
+        'chat',
+      );
+      expect(models['chatStream']).toHaveBeenCalledWith('d9', 'Hola');
+      const state = panel.chatStates().GENERATOR;
+      expect(state?.messages.map(message => [message.from, message.text])).toEqual([
+        ['me', 'Hola'],
+        ['them', 'Hola mundo'],
+      ]);
+      expect(state?.sending).toBe(false);
+      expect(state?.tokens).toEqual({ inputTokens: 3, outputTokens: 2 });
+      expect(state?.error).toBeNull();
+    });
+
+    it('usesARegisteredModelWithoutRegisteringItAgain', () => {
+      render();
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      expect(providers['registerModel']).not.toHaveBeenCalled();
+      expect(models['chatStream']).toHaveBeenCalledWith('d1', 'Hola');
+    });
+
+    it('registersADiscoveredModelOnlyOnce_acrossTurns', () => {
+      render();
+
+      panel.openChat('GENERATOR', 'p1|llama-3.1-8b-instant');
+      panel.sendChat('Hola');
+      panel.sendChat('Otra pregunta');
+
+      expect(providers['registerModel']).toHaveBeenCalledTimes(1);
+      expect(models['chatStream']).toHaveBeenNthCalledWith(1, 'd9', 'Hola');
+      expect(models['chatStream']).toHaveBeenNthCalledWith(2, 'd9', 'Otra pregunta');
+      const ids = panel.chatStates().GENERATOR?.messages.map(message => message.id) ?? [];
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    it('ignoresAnEmptyMessage', () => {
+      render();
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('   ');
+
+      expect(models['chatStream']).not.toHaveBeenCalled();
+      expect(panel.chatStates().GENERATOR?.messages).toEqual([]);
+    });
+
+    it('showsAProviderErrorEventAsABanner_withoutFreezingTheChat', () => {
+      render();
+      models['chatStream'].mockReturnValue(
+        of({ type: 'error' as const, message: 'No se pudo completar la respuesta del proveedor.' }),
+      );
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      const state = panel.chatStates().GENERATOR;
+      expect(state?.error).toBe(
+        'No se pudo completar la respuesta del modelo. Reintentá la operación.',
+      );
+      expect(state?.sending).toBe(false);
+      // The empty reply bubble is removed; the question stays.
+      expect(state?.messages.map(message => message.text)).toEqual(['Hola']);
+    });
+
+    it('showsAnHttpFailureAsABanner_andLetsTheAdminTryAgain', () => {
+      render();
+      models['chatStream'].mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      const state = panel.chatStates().GENERATOR;
+      expect(state?.error).toBe(
+        'El servicio de IA no está disponible en este momento. Probá de nuevo en unos minutos.',
+      );
+      expect(state?.sending).toBe(false);
+    });
+
+    it('explainsTheProviderLimitLikeSavingDoes', () => {
+      render();
+      providers['registerModel'].mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { error: 'model_limit' } })),
+      );
+
+      panel.openChat('GENERATOR', 'p1|llama-3.1-8b-instant');
+      panel.sendChat('Hola');
+
+      expect(panel.chatStates().GENERATOR?.error).toBe(
+        'Ese proveedor ya tiene 3 modelos registrados. Quitá uno que no se use o elegí otro proveedor.',
+      );
+    });
+
+    it('explainsTheRateLimitLikeSavingDoes', () => {
+      render();
+      models['chatStream'].mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 429 })),
+      );
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      expect(panel.chatStates().GENERATOR?.error).toBe(
+        'Hiciste muchas solicitudes seguidas. Esperá un momento y probá de nuevo.',
+      );
+    });
+
+    it('saysSoWhenTheModelEndsWithoutText', () => {
+      render();
+      models['chatStream'].mockReturnValue(of({ type: 'done' as const }));
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      const texts = panel.chatStates().GENERATOR?.messages.map(message => message.text);
+      expect(texts).toEqual(['Hola', 'El modelo no devolvió texto.']);
+    });
+
+    it('keepsThePlatformModelRuleAndItsMessage', () => {
+      render(COURSE, [GROQ_CARD], {
+        deployments: [
+          { id: 'pd1', provider: 'groq', modelId: 'llama-3.3-70b-versatile', state: 'ENABLED' },
+        ],
+      });
+
+      panel.openChat('TUTOR', 'platform|pd1');
+
+      const state = panel.chatStates().TUTOR;
+      expect(state?.blocked).toBe(true);
+      expect(state?.error).toBeNull();
+
+      panel.sendChat('Hola');
+
+      expect(models['chatStream']).not.toHaveBeenCalled();
+    });
+
+    it('closingTheChatDropsItsConversation', () => {
+      render();
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+      panel.closeChat('GENERATOR');
+
+      expect(panel.chatStates()).toEqual({});
+    });
+
+    it('closingTheChatCancelsTheRunningStream', () => {
+      render();
+      const stream = new Subject<unknown>();
+      models['chatStream'].mockReturnValue(stream);
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+      expect(stream.observed).toBe(true);
+
+      panel.closeChat('GENERATOR');
+
+      expect(stream.observed).toBe(false);
+    });
+
+    it('aStaleCloseDoesNotDropAnotherFunctionsChat', () => {
+      render();
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.openChat('TUTOR', 'p1|llama-3.1-8b-instant');
+      panel.closeChat('GENERATOR');
+
+      expect(panel.chatStates().TUTOR?.ref).toBe('p1|llama-3.1-8b-instant');
+    });
   });
 
   it('aGlobalAssignmentFailureUsesOperationSpecificCopyWithoutTheBackendDetail', () => {

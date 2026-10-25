@@ -93,6 +93,105 @@ describe('LlmFunctionCardComponent', () => {
     expect(card.saveLabel()).toBe('Guardar y reindexar');
   });
 
+  it('probarEnChatSitsBesideProbar_andEmitsTheModelOfTheSlot', () => {
+    const host = render('GENERATOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    const refs: string[] = [];
+    card.chatRequested.subscribe(ref => refs.push(ref));
+
+    const chat = Array.from(host.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Probar en chat'),
+    );
+    expect(chat).toBeTruthy();
+    chat?.click();
+
+    expect(refs).toEqual(['p1|llama-3.3-70b-versatile']);
+  });
+
+  it('embeddingsHaveNoChatProbe', () => {
+    const host = render('EMBEDDING', {
+      saved: { principal: 'p4|all-MiniLM-L6-v2', backups: [] },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(text(host)).not.toContain('Probar en chat');
+  });
+
+  it('closingTheDrawerEndsTheChat', () => {
+    render('GENERATOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      chat: {
+        ref: 'p1|llama-3.3-70b-versatile',
+        modelLabel: 'Groq · llama-3.3-70b-versatile',
+        messages: [],
+        sending: true,
+        error: null,
+        tokens: null,
+        blocked: false,
+      },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    let closed = 0;
+    card.chatClosed.subscribe(() => (closed += 1));
+
+    card.closeDrawer();
+
+    expect(closed).toBe(1);
+  });
+
+  it('closingTheChatKeepsTheDrawerOpen', () => {
+    render('GENERATOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      chat: {
+        ref: 'p1|llama-3.3-70b-versatile',
+        modelLabel: 'Groq · llama-3.3-70b-versatile',
+        messages: [],
+        sending: false,
+        error: null,
+        tokens: null,
+        blocked: false,
+      },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    const closed: string[] = [];
+    card.chatClosed.subscribe(fn => closed.push(fn));
+
+    card.closeChat();
+
+    expect(closed).toEqual(['GENERATOR']);
+    expect(card.drawerOpen()).toBe(true);
+  });
+
+  it('savingEndsTheChat_withoutLeavingItsStreamRunning', () => {
+    render('GENERATOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      chat: {
+        ref: 'p1|llama-3.3-70b-versatile',
+        modelLabel: 'Groq · llama-3.3-70b-versatile',
+        messages: [],
+        sending: true,
+        error: null,
+        tokens: null,
+        blocked: false,
+      },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    let closed = 0;
+    card.chatClosed.subscribe(() => (closed += 1));
+
+    card.saving.set(true);
+    fixture.detectChanges();
+
+    expect(closed).toBe(1);
+  });
+
   it('aFullProviderDisablesItsUnregisteredModels', () => {
     render('TUTOR', { fullProviders: ['p1'] });
 

@@ -13,10 +13,11 @@ import {
 import { formatDate } from '@angular/common';
 import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { concatMap, from, map, Observable, of, switchMap, toArray } from 'rxjs';
+import { concatMap, from, map, Observable, of, Subscription, switchMap, toArray } from 'rxjs';
 
 import {
   GenericButton,
+  GenericChatMessage,
   GenericEmptyState,
   GenericPopover,
   GenericSkeleton,
@@ -36,6 +37,7 @@ import {
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
 import { ProviderModelDiscoveryService } from '../../../09-llm-providers/data-access/provider-model-discovery.service';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
+import { ChatStreamEvent, ChatTokens } from '../../data-access/chat-stream';
 import {
   choicesOf,
   courseChoicesOf,
@@ -55,6 +57,7 @@ import {
 } from '../../data-access/function-models.models';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
+import { FunctionChatState } from '../../ui/llm-chat-probe/llm-chat-probe.component';
 import {
   CourseFunctionState,
   EvaluatorState,
@@ -78,6 +81,15 @@ function readable(
     return unassigned(error);
   }
   return !resource.isLoading() || resource.value() !== undefined;
+}
+
+/** The function whose test chat is open, and the model it is probing. */
+interface OpenFunctionChat {
+  readonly fn: LlmFunction;
+  readonly ref: string;
+  readonly modelLabel: string;
+  /** Null until a discovered model is registered on the first message; then it is reused. */
+  readonly deploymentId: string | null;
 }
 
 /**
@@ -200,6 +212,35 @@ export class LlmFunctionsPanelComponent {
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
+
+  /** The administrator chat: one function at a time, opened from "Probar en chat". */
+  private readonly chatTarget = signal<OpenFunctionChat | null>(null);
+  private readonly chatMessages = signal<GenericChatMessage[]>([]);
+  private readonly chatSending = signal(false);
+  private readonly chatError = signal<string | null>(null);
+  private readonly chatTokens = signal<ChatTokens | null>(null);
+  /** Platform models are probed by the administration: the same rule as "Probar". */
+  private readonly chatBlocked = signal(false);
+  private chatSubscription: Subscription | null = null;
+  /** Turn counter: every question and reply gets its own id. */
+  private chatTurn = 0;
+  readonly chatStates = computed<Partial<Record<LlmFunction, FunctionChatState>>>(() => {
+    const target = this.chatTarget();
+    if (!target) {
+      return {};
+    }
+    return {
+      [target.fn]: {
+        ref: target.ref,
+        modelLabel: target.modelLabel,
+        messages: this.chatMessages(),
+        sending: this.chatSending(),
+        error: this.chatError(),
+        tokens: this.chatTokens(),
+        blocked: this.chatBlocked(),
+      },
+    };
+  });
   private discoveryContext = '';
   private readonly discoveryRequests = new Map<string, symbol>();
 
@@ -450,6 +491,163 @@ export class LlmFunctionsPanelComponent {
             },
           })),
       });
+  }
+
+  /**
+   * "Probar en chat": opens the test chat of a function and model. The model is registered on the
+   * first message if it only came from discovery.
+   *
+   * @param fn the function whose card is open
+   * @param ref selector value
+   */
+  openChat(fn: LlmFunction, ref: string): void {
+    const choice = this.choices().find(item => item.ref === ref);
+    if (!choice) {
+      return;
+    }
+    this.cancelChat();
+    this.chatTarget.set({
+      fn,
+      ref,
+      modelLabel: `${choice.providerName} · ${choice.modelId}`,
+      deploymentId: choice.deploymentId ?? null,
+    });
+    const platform = choice.credentialId.startsWith('platform:');
+    this.chatBlocked.set(platform);
+    this.chatError.set(null);
+  }
+
+  /** Closes the test chat of a function and drops its conversation. */
+  closeChat(fn: LlmFunction): void {
+    // Another function's chat may be the open one: a stale close must not cancel it.
+    if (this.chatTarget()?.fn !== fn) {
+      return;
+    }
+    this.cancelChat();
+  }
+
+  /**
+   * Sends one test message: registers the model if needed, then streams the provider answer.
+   * Failures stay in the chat as a banner; the rest of the screen keeps working.
+   *
+   * @param message what to ask the model
+   */
+  sendChat(message: string): void {
+    const target = this.chatTarget();
+    const text = message.trim();
+    if (!target || !text || this.chatSending() || this.chatBlocked()) {
+      return;
+    }
+    this.chatSending.set(true);
+    this.chatError.set(null);
+    this.chatTokens.set(null);
+    // Every turn owns its ids: GenericChat tracks by id, and a repeated one would break the log.
+    this.chatTurn += 1;
+    const turn = this.chatTurn;
+    this.chatMessages.update(current => [
+      ...current,
+      { id: `chat-question-${turn}`, text, from: 'me' },
+      { id: `chat-reply-${turn}`, text: '', from: 'them' },
+    ]);
+    this.chatSubscription?.unsubscribe();
+    this.chatSubscription = this.deploymentFor(target)
+      .pipe(
+        switchMap(deploymentId => this.models.chatStream(deploymentId, text)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: event => this.applyChatEvent(event),
+        error: (failure: unknown) => {
+          this.chatSending.set(false);
+          this.chatError.set(this.chatErrorMessage(failure));
+          this.removeEmptyReply();
+        },
+        complete: () => this.chatSending.set(false),
+      });
+  }
+
+  /**
+   * @param target the open chat
+   * @returns the deployment to talk to, registering the model the first time when it only came
+   *          from discovery so later turns reuse it instead of registering it again
+   */
+  private deploymentFor(target: OpenFunctionChat): Observable<string> {
+    if (target.deploymentId) {
+      return of(target.deploymentId);
+    }
+    return this.registered([target.ref]).pipe(
+      map(([deploymentId]) => {
+        this.chatTarget.update(current =>
+          current?.fn === target.fn && current.ref === target.ref
+            ? { ...current, deploymentId }
+            : current,
+        );
+        // The pickers still show the model as discovered: refresh them so saving after a test
+        // chat reuses this deployment instead of registering the model again.
+        this.cards.reload();
+        return deploymentId;
+      }),
+    );
+  }
+
+  private applyChatEvent(event: ChatStreamEvent): void {
+    switch (event.type) {
+      case 'delta':
+        this.chatMessages.update(current => {
+          const last = current[current.length - 1];
+          if (last?.from !== 'them') {
+            return current;
+          }
+          return [...current.slice(0, -1), { ...last, text: last.text + event.text }];
+        });
+        return;
+      case 'done':
+        if (event.tokens) {
+          this.chatTokens.set(event.tokens);
+        }
+        this.fillEmptyReply();
+        this.chatSending.set(false);
+        return;
+      case 'error':
+        this.chatSending.set(false);
+        this.chatError.set(this.i18n.t('admin.llm.functions.chat.error'));
+        this.removeEmptyReply();
+        return;
+    }
+  }
+
+  /** A failed reply with no text left must not keep an empty bubble. */
+  private removeEmptyReply(): void {
+    this.chatMessages.update(current => {
+      const last = current[current.length - 1];
+      return last?.from === 'them' && !last.text ? current.slice(0, -1) : current;
+    });
+  }
+
+  /** A stream that ended without text says so, instead of leaving an empty reply. */
+  private fillEmptyReply(): void {
+    const empty = this.i18n.t('admin.llm.functions.chat.empty');
+    this.chatMessages.update(current => {
+      const last = current[current.length - 1];
+      return last?.from === 'them' && !last.text
+        ? [...current.slice(0, -1), { ...last, text: empty }]
+        : current;
+    });
+  }
+
+  private chatErrorMessage(failure: unknown): string {
+    return this.problemText(toProviderProblem(failure));
+  }
+
+  private cancelChat(): void {
+    this.chatSubscription?.unsubscribe();
+    this.chatSubscription = null;
+    this.chatSending.set(false);
+    this.chatTarget.set(null);
+    this.chatMessages.set([]);
+    this.chatError.set(null);
+    this.chatTokens.set(null);
+    this.chatBlocked.set(false);
   }
 
   /**
@@ -765,17 +963,32 @@ export class LlmFunctionsPanelComponent {
   }
 
   private toastProblem(problem: ProviderProblem, fallbackKey?: string): void {
+    this.toast.error(
+      this.i18n.t('admin.llm.common.failedTitle'),
+      this.problemText(problem, fallbackKey),
+    );
+  }
+
+  /**
+   * The text of a failed call, shared by the toast and the chat banner so both explain the same
+   * failure the same way (the provider limit and the rate limit have their own copy).
+   *
+   * @param problem what failed
+   * @param fallbackKey key to use when nothing more specific applies
+   * @returns the translated message
+   */
+  private problemText(problem: ProviderProblem, fallbackKey?: string): string {
+    if (problem.error === 'model_limit') {
+      return this.i18n.t('admin.llm.functions.limitBody');
+    }
+    if (problem.status === 429) {
+      return this.i18n.t('admin.llm.common.rateLimited');
+    }
     const fallback =
       fallbackKey ??
       (problem.status === 0 || problem.status >= 500
         ? 'admin.llm.common.unavailable'
         : 'admin.llm.common.unexpected');
-    const detail =
-      problem.error === 'model_limit'
-        ? this.i18n.t('admin.llm.functions.limitBody')
-        : problem.status === 429
-          ? this.i18n.t('admin.llm.common.rateLimited')
-          : this.i18n.t(fallback);
-    this.toast.error(this.i18n.t('admin.llm.common.failedTitle'), detail);
+    return this.i18n.t(fallback);
   }
 }

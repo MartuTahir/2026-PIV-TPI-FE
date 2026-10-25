@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import {
   HttpClient,
   HttpContext,
+  HttpEvent,
   HttpHeaders,
   HttpParams,
   HttpResponse,
@@ -120,6 +121,29 @@ export class HttpGenericService {
    */
   put<T, B = unknown>(endpoint: string, body: B, options?: RequestOptions): Observable<T> {
     return this.http.put<T>(this.resolveUrl(endpoint), body, options);
+  }
+
+  /**
+   * POST whose response is a text stream (SSE), read while it arrives. The events are emitted as
+   * `DownloadProgress` with the partial text, so the caller can parse them before the request ends.
+   * Use it for server-sent events that need a request body, which `EventSource` cannot send.
+   */
+  postTextStream<B = unknown>(
+    endpoint: string,
+    body: B,
+    options?: RequestOptions,
+  ): Observable<HttpEvent<string>> {
+    // `HttpClient` types only allow `observe: 'events'` with JSON, but its fetch backend also
+    // delivers `DownloadProgress` with the partial text of a `text` response. The cast keeps that
+    // documented capability without widening the public types of the service.
+    const request = {
+      ...(options ?? {}),
+      body,
+      responseType: 'text',
+      observe: 'events',
+      reportProgress: true,
+    } as unknown as { body: unknown; observe: 'events'; responseType?: 'json' };
+    return this.http.request<string>('POST', this.resolveUrl(endpoint), request);
   }
 
   /**
