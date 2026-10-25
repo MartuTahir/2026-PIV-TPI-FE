@@ -15568,8 +15568,6 @@
         "optional": "Optional",
         "noAttempts": "No attempts yet.",
         "previousAttempts": "Previous attempts ({{ count }})",
-        "telemetry": "View telemetry",
-        "telemetryNamed": "View telemetry for {{ attempt }} in {{ challenge }}",
         "delivery": "View submission",
         "deliveryNamed": "View submission of {{ attempt }} in {{ challenge }}",
         "correct": "Grade submission",
