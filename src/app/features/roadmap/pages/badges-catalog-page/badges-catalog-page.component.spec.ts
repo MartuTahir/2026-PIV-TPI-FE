@@ -232,6 +232,26 @@ describe('BadgesCatalogPageComponent', () => {
     expect(badgesDataMock.getCatalog).not.toHaveBeenCalled();
   });
 
+  it('does not reuse the previous course when retrying a route without an id', async () => {
+    await setup();
+    const store = TestBed.inject(RoadmapStore);
+    const openRoadmap = vi.spyOn(store, 'open');
+    await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    await harness.fixture.whenStable();
+    expect(openRoadmap).toHaveBeenCalledWith(COURSE_ID);
+    openRoadmap.mockClear();
+    badgesDataMock.getCatalog.mockClear();
+
+    component = await harness.navigateByUrl('/badges', BadgesCatalogPageComponent);
+    const page = component as unknown as BadgesCatalogInternals;
+    page.retry();
+    await harness.fixture.whenStable();
+
+    expect(openRoadmap).not.toHaveBeenCalled();
+    expect(badgesDataMock.getCatalog).not.toHaveBeenCalled();
+    expect(page.loadError()).toBe(true);
+  });
+
   it('refreshes the catalog without reopening the roadmap on a regular reload', async () => {
     await setup();
     component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);

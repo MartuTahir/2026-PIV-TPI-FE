@@ -831,6 +831,37 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       },
     );
 
+    it.each(['escape', 'close button'] as const)(
+      'cancels destination loading through the actual drawer %s action',
+      async action => {
+        await open([PRIMARY, PRACTICE]);
+        click('Clonar Práctico');
+        const abandoned = http.expectOne(COURSES_URL);
+        const drawer = Array.from(page().querySelectorAll<HTMLElement>('generic-drawer')).at(-1)!;
+        expect(drawer.querySelector('[role="dialog"]')).not.toBeNull();
+
+        if (action === 'escape') {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        } else {
+          const closeButton = drawer.querySelector<HTMLButtonElement>(
+            'button[aria-label="Cerrar"]',
+          );
+          expect(closeButton).not.toBeNull();
+          closeButton!.click();
+        }
+
+        expect(component().cloneOpen()).toBe(false);
+        expect(abandoned.cancelled).toBe(true);
+        // Neither close route may retain its old request until the next render.
+        component().openClone(PRACTICE);
+        harness.detectChanges();
+        http.expectOne(COURSES_URL).flush({ content: COHORTS });
+        await settle();
+        expect(component().cloneOpen()).toBe(true);
+        expect(component().cloneCoursesState()).toBe('ready');
+      },
+    );
+
     function fillAndSubmit(target: string, name = 'Práctico B'): void {
       component().cloneTarget.set(target);
       component().cloneName.set(name);
