@@ -1376,7 +1376,8 @@
         "correctionErrorBody": "Todavía no hay una corrección disponible para consultar con tu acceso actual. Esto no indica que el alumno haya fallado.",
         "technicalQuality": "Puntaje técnico sobre 100",
         "pending": "Sin resultado publicado",
-        "rubricScope": "Criterios guardados con esta corrección, no la configuración actual del desafío"
+        "rubricScope": "Criterios guardados con esta corrección, no la configuración actual del desafío",
+        "statementRegion": "Consigna del desafío"
       }
     },
     "help": {

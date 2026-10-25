@@ -1376,7 +1376,8 @@
         "correctionErrorBody": "No correction is available to inspect with your current access yet. This does not mean the student failed.",
         "technicalQuality": "Technical quality out of 100",
         "pending": "No result published",
-        "rubricScope": "Criteria stored with this correction, not the current challenge configuration"
+        "rubricScope": "Criteria stored with this correction, not the current challenge configuration",
+        "statementRegion": "Challenge statement"
       }
     },
     "help": {
