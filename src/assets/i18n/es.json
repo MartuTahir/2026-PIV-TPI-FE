@@ -1085,6 +1085,7 @@
     },
     "teacher": {
       "back": "Volver al seguimiento",
+      "crumbTracking": "Seguimiento",
       "openDelivery": "Ver la entrega",
       "tabs": {
         "summary": {
@@ -5501,8 +5502,8 @@
       "searchPlaceholder": "Buscar subasta o ítem…",
       "viewToggle": {
         "group": "Vista de subastas",
-        "cards": "Cards",
-        "cardsTitle": "Ver como cards",
+        "cards": "Tarjetas",
+        "cardsTitle": "Ver como tarjetas",
         "list": "Lista",
         "listTitle": "Ver como lista"
       },
@@ -5657,10 +5658,10 @@
         "retry": "Reintentar",
         "viewToggle": {
           "group": "Vista de metas colectivas",
-          "cards": "Cards",
-          "cardsTitle": "Ver como cards",
-          "list": "Grilla",
-          "listTitle": "Ver como grilla"
+          "cards": "Tarjetas",
+          "cardsTitle": "Ver como tarjetas",
+          "list": "Lista",
+          "listTitle": "Ver como lista"
         },
         "units": {
           "coins": "monedas",
@@ -10196,8 +10197,6 @@
             "chart": "Gráfico",
             "levels": "Por nivel"
           },
-          "captionOne": "{{ course }} · 1 alumno, {{ calculated }} con riesgo calculado; según sus días sin actividad y los desafíos que reprobó",
-          "captionMany": "{{ course }} · {{ count }} alumnos, {{ calculated }} con riesgo calculado; según sus días sin actividad y los desafíos que reprobaron",
           "chartCaption": "Alumnos con riesgo calculado",
           "levelLink": "{{ level }}: ver {{ count }} en el panel docente",
           "share": "{{ share }} % de los alumnos con riesgo calculado",
@@ -10336,7 +10335,8 @@
             "occurredAt": "Cuándo",
             "user": "Usuario",
             "event": "Evento",
-            "resource": "Recurso y detalle"
+            "resource": "Recurso y detalle",
+            "actions": "Acciones"
           },
           "emptyTitle": "Sin registros de auditoría",
           "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
@@ -20496,6 +20496,8 @@
     "pageStatus": "Página {{ page }} de {{ pages }}",
     "generate": "Generar con IA",
     "newQuestion": "Nueva pregunta",
+    "newQuestionByHand": "Escribirla a mano",
+    "newQuestionMenu": "Cómo crear la pregunta",
     "created": "Pregunta creada",
     "close": "Cerrar",
     "searchLabel": "Buscar por enunciado",
@@ -23866,7 +23868,69 @@
       "tabs": {
         "pending": "Pendientes",
         "resolved": "Resueltos",
-        "dismissed": "Rechazados"
+        "dismissed": "Rechazados",
+        "audit": "Auditoría"
+      },
+      "audit": {
+        "title": "Auditoría de moderación",
+        "subtitle": "Historial inmutable de acciones de moderación de la cohorte",
+        "emptyTitle": "Sin registros de auditoría",
+        "emptyDescription": "No se han registrado acciones de moderación en esta cohorte todavía.",
+        "filterActionLabel": "Acción",
+        "filterActionAll": "Todas las acciones",
+        "filterModeratorLabel": "Moderador",
+        "filterModeratorAll": "Todos los moderadores",
+        "filterReset": "Limpiar filtros",
+        "filteredEmptyTitle": "Sin resultados para los filtros seleccionados",
+        "filteredEmptyDescription": "Probá cambiando los filtros de acción o moderador.",
+        "table": {
+          "caption": "Historial de auditoría de moderación",
+          "date": "Fecha",
+          "moderator": "Moderador",
+          "role": "Rol",
+          "delegated": "Por delegación",
+          "action": "Acción",
+          "target": "Objetivo",
+          "reason": "Motivo"
+        },
+        "delegated": {
+          "yes": "Sí",
+          "no": "No"
+        },
+        "actions": {
+          "HIDE_CONTENT": "Ocultar contenido",
+          "RESTORE_CONTENT": "Restaurar contenido",
+          "CLOSE_QUESTION": "Cerrar pregunta",
+          "REOPEN": "Reabrir pregunta",
+          "LOCK": "Bloquear",
+          "UNLOCK": "Desbloquear",
+          "DUPLICATE": "Marcar duplicado",
+          "FEATURE": "Destacar",
+          "DISMISS_REPORT": "Desestimar reporte"
+        },
+        "roles": {
+          "STUDENT": "Alumno",
+          "PROFESSOR": "Docente",
+          "PROFESSOR_READ_ONLY": "Docente (solo lectura)",
+          "GESTOR": "Gestor",
+          "ADMIN": "Administrador"
+        },
+        "target": {
+          "viewPost": "Ver pregunta",
+          "viewAnswer": "Ver respuesta",
+          "viewComment": "Ver comentario",
+          "unknown": "Ver objetivo"
+        },
+        "pagination": {
+          "noun": "registros",
+          "showing": "Mostrando",
+          "of": "de",
+          "pageSize": "Por página",
+          "nav": "Paginación de auditoría",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "page": "Página"
+        }
       },
       "column": {
         "content": "Contenido",

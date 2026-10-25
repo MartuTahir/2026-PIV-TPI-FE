@@ -1,8 +1,7 @@
-import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, switchMap } from 'rxjs';
 
-import { environment } from '../../../../../environments/environment';
+import { HttpGenericService } from '../../../../core/http';
 
 import { TheoryTranslate } from './theory-translate';
 import { DraftQuestion, DraftQuestionBlank, DraftView } from './question-generator.models';
@@ -301,7 +300,7 @@ export const summarizeImport = (results: ImportResult[]): ImportSummary => ({
  */
 @Injectable({ providedIn: 'root' })
 export class QuestionImportService {
-  private readonly http = inject(HttpClient);
+  private readonly http = inject(HttpGenericService);
 
   /**
    * Imports one question.
@@ -311,8 +310,7 @@ export class QuestionImportService {
    */
   importItem(request: ImportedItemRequest, cohortId: string): Observable<ImportedItem> {
     return this.http
-      .post<ImportedTheoryItem>(`${environment.apiUrl}${ITEMS_PATH}`, request, {
-        observe: 'response',
+      .postResponse<ImportedTheoryItem>(ITEMS_PATH, request, {
         params: { [COHORT_PARAM]: cohortId },
       })
       .pipe(
@@ -350,11 +348,9 @@ export class QuestionImportService {
     if (wanted.length === current.length) {
       return of(true);
     }
-    return this.http
-      .put(`${environment.apiUrl}${ITEMS_PATH}/${item.itemId}/categories`, { categoryIds: wanted })
-      .pipe(
-        map(() => true),
-        catchError(() => of(false)),
-      );
+    return this.http.put(`${ITEMS_PATH}/${item.itemId}/categories`, { categoryIds: wanted }).pipe(
+      map(() => true),
+      catchError(() => of(false)),
+    );
   }
 }

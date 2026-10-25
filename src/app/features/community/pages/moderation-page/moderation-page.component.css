@@ -34,8 +34,22 @@
 }
 
 .moderation-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.moderation-title {
   display: grid;
   gap: var(--space-1);
+  min-width: 0;
+}
+
+.moderation-head a[genericButton] {
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 /* A grid item stretches to the column: the entry link would span the whole page. */

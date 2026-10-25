@@ -31,7 +31,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PROFILE_HELP_TOPICS } from '../../help-topics';
-import { formatRelative } from '../../data-access/relative-time';
+import { formatRelativeTime } from '../../../../core/format/relative-time';
 import { TrustedDevice, TrustedDevicesList } from '../../data-access/trusted-devices.api';
 
 /** What the confirmation modal is about: one device, or all of them. */
@@ -124,7 +124,7 @@ export class TrustedDevicesCardComponent {
           timeStyle: 'short',
         }),
         location: [device.city, device.country].filter(Boolean).join(', '),
-        lastUsedRelative: formatRelative(lastUsed, locale, now),
+        lastUsedRelative: formatRelativeTime(lastUsed, { locale, now }),
         lastUsedExact: lastUsed.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }),
       };
     });
