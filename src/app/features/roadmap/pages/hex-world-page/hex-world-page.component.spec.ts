@@ -2,7 +2,9 @@ import { Injectable, Type, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { GenericTooltip } from '@2026-p4-fe/ui';
 import { Observable, Subject, delayWhen, map, of, throwError } from 'rxjs';
 import { HexWorldPageComponent } from './hex-world-page.component';
 import type {
@@ -2026,7 +2028,13 @@ describe('PlayComponent', () => {
       // Its tooltip opens toward the inside of the panel, which clips what leaves it.
       close.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
-      expect(heading.querySelector('[role="tooltip"]')?.classList).toContain('pos-left');
+      // The bubble lives in the CDK overlay and its side is resolved from real geometry (jsdom has
+      // none), so the requested side is what the page controls.
+      const tooltip = fixture.debugElement
+        .queryAll(By.directive(GenericTooltip))
+        .find(node => node.nativeElement === heading.lastElementChild);
+      expect(tooltip?.injector.get(GenericTooltip).position()).toBe('left');
+      expect(document.querySelector('[role="tooltip"]')).not.toBeNull();
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       expect(panel.id).toBe(toggle.getAttribute('aria-controls'));
 
@@ -2498,7 +2506,7 @@ describe('PlayComponent', () => {
       tip.querySelector('button')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
 
-      expect(tip.querySelector('[role="tooltip"]')?.classList).toContain('pos-bottom');
+      expect(document.querySelector('[role="tooltip"]')?.classList).toContain('pos-bottom');
     });
 
     it('keeps the bar alive when the progress request fails, instead of breaking the world', async () => {

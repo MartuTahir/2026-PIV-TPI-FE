@@ -258,7 +258,7 @@ describe('IngestionMonitorPageComponent', () => {
     // THEN
     expect(cardLight).toBe('Con errores');
     expect(trigger?.textContent?.trim()).toBe(cardLight);
-    expect(element().querySelector('.view-head [role="tooltip"]')?.textContent).toBe(
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
       'Con errores: más del 5 % de los eventos recibidos fallaron (histórico).',
     );
   });
