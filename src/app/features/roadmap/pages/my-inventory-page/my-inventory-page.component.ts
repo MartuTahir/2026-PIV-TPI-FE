@@ -171,6 +171,9 @@ export class MyInventoryPageComponent {
         next: saved => {
           this._saving.set(false);
           this._savesEnded.update(count => count + 1);
+          // The student moved to another course while this one was saving: its answer is not
+          // about what is on screen now.
+          if (this.courseId() !== courseId) return;
           if (!saved) {
             // Something was equipped elsewhere meanwhile and the team no longer fits.
             this._equipError.set('inventoryRm.equipTooMany');
@@ -191,6 +194,7 @@ export class MyInventoryPageComponent {
         error: (error: unknown) => {
           this._saving.set(false);
           this._savesEnded.update(count => count + 1);
+          if (this.courseId() !== courseId) return;
           this._equipError.set(equipmentSaveErrorKey(error));
           this.load();
         },

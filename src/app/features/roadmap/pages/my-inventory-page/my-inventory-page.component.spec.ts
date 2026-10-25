@@ -4,7 +4,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, defer, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, defer, Observable, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -470,6 +470,27 @@ describe('MyInventoryPageComponent', () => {
       await pickFirstAndEquip(fixture);
       expect(saves[0].itemInstanceIds).toEqual([HINT]);
       expect(text(fixture)).toContain('Alguna unidad ya no estaba disponible');
+    });
+
+    it('ignores the answer of a save that ends after the student moved to another course', async () => {
+      const late = new Subject<BackendEquipSelection>();
+      saveAnswer = late;
+      const fixture = await render();
+      await pickFirstAndEquip(fixture);
+      expect(saves).toHaveLength(1);
+
+      port.inventory = of(view({ courseId: OTHER_COURSE_ID }));
+      queryParams.next(convertToParamMap({ course: OTHER_COURSE_ID }));
+      await settle(fixture);
+      const before = (hudOf(fixture).componentInstance as InventoryHudComponent).view();
+
+      late.next({ equipped: [], unequipped: [], rejected: [] });
+      late.complete();
+      await settle(fixture);
+
+      const after = (hudOf(fixture).componentInstance as InventoryHudComponent).view();
+      expect(after.items).toEqual(before.items);
+      expect(text(fixture)).not.toContain('No pudimos');
     });
 
     it('does not save, and says so, when what was equipped elsewhere leaves no room', async () => {
