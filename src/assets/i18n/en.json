@@ -12502,7 +12502,8 @@
           "title": "Pick a group",
           "hint": "This student is in more than one group. Pick one to see their progress on the map.",
           "label": "Group",
-          "placeholder": "Pick a group"
+          "placeholder": "Pick a group",
+          "waiting": "Pick a group to see the progress on the map."
         },
         "risk": {
           "title": "Academic risk",

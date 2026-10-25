@@ -18,6 +18,7 @@
 
     <app-student-progress-view
       audience="staff"
+      [awaitingGroup]="needsGroup()"
       [studentName]="studentName()"
       [view]="view()"
       [courseName]="courseName()"

@@ -73,6 +73,9 @@ export class StudentProgressViewComponent {
   /** Name of the student, shown in the title when a professor reads someone else's progress. */
   readonly studentName = input<string>('');
 
+  /** Whether the roadmap section is waiting for the user to pick a group. */
+  readonly awaitingGroup = input<boolean>(false);
+
   /** Whether the progress is read by staff about someone else. */
   protected readonly isStaff = computed<boolean>(() => this.audience() === 'staff');
 

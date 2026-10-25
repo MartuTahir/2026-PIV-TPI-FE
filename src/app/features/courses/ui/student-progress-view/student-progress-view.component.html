@@ -34,7 +34,14 @@
             </generic-callout>
           }
           @case ('empty') {
-            <generic-empty-state [description]="'dashboard.studentProgress.roadmap.empty' | t" />
+            <generic-empty-state
+              [description]="
+                (awaitingGroup()
+                  ? 'dashboard.studentProgress.staff.group.waiting'
+                  : 'dashboard.studentProgress.roadmap.empty'
+                ) | t
+              "
+            />
           }
           @default {
             @if (view().roadmap; as roadmap) {

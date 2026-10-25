@@ -399,6 +399,8 @@ describe('StaffStudentProgressPageComponent', () => {
       expect(progressRef()).toBeUndefined();
       expect(select()).not.toBeNull();
       expect(text()).toContain('dashboard.studentProgress.staff.group.title');
+      expect(text()).toContain('dashboard.studentProgress.staff.group.waiting');
+      expect(text()).not.toContain('dashboard.studentProgress.roadmap.empty');
       // Nothing else waits for the group.
       expect(levelRef()).toEqual({ courseId: 'cohort-1', studentId: 'u1' });
     });

@@ -12502,7 +12502,8 @@
           "title": "Elegí un grupo",
           "hint": "Este alumno está en más de un grupo. Elegí uno para ver su avance en el mapa.",
           "label": "Grupo",
-          "placeholder": "Elegí un grupo"
+          "placeholder": "Elegí un grupo",
+          "waiting": "Elegí un grupo para ver el avance en el mapa."
         },
         "risk": {
           "title": "Riesgo académico",
