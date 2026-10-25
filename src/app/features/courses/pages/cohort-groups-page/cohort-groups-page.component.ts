@@ -15,6 +15,7 @@ import { catchError, finalize, forkJoin, map, Observable, of } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericDropdown,
   GenericEmptyState,
   GenericIcon,
@@ -30,6 +31,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   CohortGroup,
   CohortParticipant,
+  cohortParticipantName,
   participantBelongsToGroup,
 } from '../../data-access/cohort-groups.models';
 import {
@@ -73,6 +75,14 @@ interface MembershipChangeResult {
   error?: HttpErrorResponse;
 }
 
+interface PendingMembershipMove {
+  group: CohortGroup;
+  participantIds: readonly string[];
+  conflictingParticipantIds: readonly string[];
+  nonConflictingParticipantIds: readonly string[];
+  description: string;
+}
+
 /** Id of the delete entry of the group actions menu. */
 const DELETE_GROUP_ACTION = 'delete';
 
@@ -86,6 +96,7 @@ const DELETE_GROUP_ACTION = 'delete';
   imports: [
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericDropdown,
     GenericEmptyState,
     GenericIcon,
@@ -304,6 +315,16 @@ const DELETE_GROUP_ACTION = 'delete';
         (finished)="closeRoadmapAssignment($event)"
       />
     }
+
+    <generic-confirm-modal
+      [(open)]="moveConfirmOpen"
+      [title]="'courses.groups.moveConfirmTitle' | t"
+      [message]="moveConfirmMessage()"
+      [confirmLabel]="'courses.groups.moveConfirmAction' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
+      (confirmed)="confirmPendingMove()"
+      (cancelled)="cancelPendingMove()"
+    />
   `,
   styles: `
     .groups-page {
@@ -481,8 +502,20 @@ export class CohortGroupsPageComponent {
   readonly isDeletingGroup = signal(false);
   readonly deleteError = signal('');
   readonly isMutatingMembership = signal(false);
+  readonly pendingMembershipMove = signal<PendingMembershipMove | null>(null);
+  readonly moveConfirmOpen = signal(false);
   readonly actionError = signal('');
   readonly successMessage = signal('');
+  readonly moveConfirmMessage = computed(() => {
+    const pending = this.pendingMembershipMove();
+    if (!pending) return '';
+    return this.i18n.t(
+      pending.conflictingParticipantIds.length === 1
+        ? 'courses.groups.moveConfirmBody'
+        : 'courses.groups.moveConfirmBodyMultiple',
+      { students: pending.description, group: pending.group.name },
+    );
+  });
 
   constructor() {
     effect(() => {
@@ -647,14 +680,77 @@ export class CohortGroupsPageComponent {
   }
 
   addParticipants(participantIds: readonly string[]): void {
-    this.changeMemberships(participantIds, true);
+    const group = this.selectedGroup();
+    if (!group || this.isMutatingMembership()) return;
+
+    const conflictingParticipantIds = participantIds.filter(participantId =>
+      this.participants().some(
+        participant =>
+          participant.id === participantId &&
+          (participant.groups ?? []).some(existingGroup => existingGroup.id !== group.id),
+      ),
+    );
+    if (conflictingParticipantIds.length === 0) {
+      this.changeMemberships(participantIds, true);
+      return;
+    }
+
+    const conflictDetails = conflictingParticipantIds.flatMap(participantId => {
+      const participant = this.participants().find(candidate => candidate.id === participantId);
+      if (!participant) return [];
+      const previousGroupNames = (participant.groups ?? [])
+        .filter(existingGroup => existingGroup.id !== group.id)
+        .map(existingGroup => existingGroup.name);
+      return previousGroupNames.length > 0
+        ? [
+            this.i18n.t('courses.groups.moveStudentDescription', {
+              name: cohortParticipantName(participant),
+              commission: previousGroupNames.join(', '),
+            }),
+          ]
+        : [];
+    });
+    const nonConflictingParticipantIds = participantIds.filter(
+      participantId => !conflictingParticipantIds.includes(participantId),
+    );
+    this.pendingMembershipMove.set({
+      group,
+      participantIds,
+      conflictingParticipantIds,
+      nonConflictingParticipantIds,
+      description: conflictDetails.join('; '),
+    });
+    this.moveConfirmOpen.set(true);
+  }
+
+  confirmPendingMove(): void {
+    const pending = this.pendingMembershipMove();
+    this.pendingMembershipMove.set(null);
+    if (!pending) return;
+    this.changeMemberships(
+      pending.participantIds,
+      true,
+      new Set(pending.conflictingParticipantIds),
+    );
+  }
+
+  cancelPendingMove(): void {
+    const pending = this.pendingMembershipMove();
+    this.pendingMembershipMove.set(null);
+    if (pending?.nonConflictingParticipantIds.length) {
+      this.changeMemberships(pending.nonConflictingParticipantIds, true);
+    }
   }
 
   removeParticipants(participantIds: readonly string[]): void {
     this.changeMemberships(participantIds, false);
   }
 
-  private changeMemberships(participantIds: readonly string[], add: boolean): void {
+  private changeMemberships(
+    participantIds: readonly string[],
+    add: boolean,
+    moveParticipantIds: ReadonlySet<string> = new Set(),
+  ): void {
     const cohortId = this.activeCohortId();
     const group = this.selectedGroup();
     if (
@@ -672,7 +768,9 @@ export class CohortGroupsPageComponent {
     this.successMessage.set('');
     const requests: Observable<MembershipChangeResult>[] = participantIds.map(participantId => {
       const request = add
-        ? this.service.addStudentToGroup(cohortId, participantId, group.id)
+        ? moveParticipantIds.has(participantId)
+          ? this.service.moveStudentToGroup(cohortId, participantId, group.id)
+          : this.service.addStudentToGroup(cohortId, participantId, group.id)
         : this.service.removeStudentFromGroup(cohortId, participantId, group.id);
       return request.pipe(
         map<CohortParticipant, MembershipChangeResult>(participant => ({ participant })),

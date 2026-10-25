@@ -13509,7 +13509,12 @@
       "memberCount": "{{ count }} integrantes",
       "memberCountOne": "1 integrante",
       "moreActions": "Más acciones de {{ name }}",
-      "layoutAria": "Grupos e integrantes"
+      "layoutAria": "Grupos e integrantes",
+      "moveConfirmTitle": "¿Mover estudiantes a otra comisión?",
+      "moveConfirmBody": "{{ students }} ya pertenece a otra comisión. ¿Querés moverlo a “{{ group }}”? La XP que ya ganó se mantiene.",
+      "moveConfirmBodyMultiple": "Estos estudiantes ya pertenecen a otras comisiones: {{ students }}. ¿Querés moverlos a “{{ group }}”? La XP que ya ganaron se mantiene.",
+      "moveConfirmAction": "Mover estudiantes",
+      "moveStudentDescription": "“{{ name }}” (comisión “{{ commission }}”)"
     },
     "groupCreate": {
       "subtitle": "Definí un nombre para organizar estudiantes dentro de este curso.",

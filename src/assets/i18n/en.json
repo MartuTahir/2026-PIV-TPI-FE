@@ -13509,7 +13509,12 @@
       "memberCount": "{{ count }} members",
       "memberCountOne": "1 member",
       "moreActions": "More actions for {{ name }}",
-      "layoutAria": "Groups and members"
+      "layoutAria": "Groups and members",
+      "moveConfirmTitle": "Move students to another commission?",
+      "moveConfirmBody": "{{ students }} already belongs to another commission. Do you want to move them to “{{ group }}”? The XP they have already earned will stay with them.",
+      "moveConfirmBodyMultiple": "These students already belong to other commissions: {{ students }}. Do you want to move them to “{{ group }}”? The XP they have already earned will stay with them.",
+      "moveConfirmAction": "Move students",
+      "moveStudentDescription": "“{{ name }}” (commission “{{ commission }}”)"
     },
     "groupCreate": {
       "subtitle": "Choose a name to organize students within this course.",
