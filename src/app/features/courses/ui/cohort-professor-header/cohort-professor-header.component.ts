@@ -16,6 +16,7 @@ import {
   GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
+import { formatIsoDay } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
@@ -217,11 +218,6 @@ export class CohortProfessorHeaderComponent {
 
   private formatDate(dateStr: string): string {
     if (!dateStr) return '—';
-    const parts = dateStr.split('-');
-    if (parts.length === 3) {
-      const [year, month, day] = parts;
-      return `${day}/${month}/${year}`;
-    }
-    return dateStr;
+    return formatIsoDay(dateStr, this.i18n.locale()) ?? dateStr;
   }
 }

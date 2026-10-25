@@ -14,7 +14,21 @@ import {
 
 const CATALOG_SESSION = new HttpContextToken<string | null>(() => null);
 
-function parseCatalog(value: unknown): readonly LanguageDescriptor[] {
+function normalizeFrontendKinds(raw: unknown): readonly string[] {
+  if (
+    !Array.isArray(raw) ||
+    !raw.every((item: unknown): item is string => typeof item === 'string')
+  ) {
+    return ['none'];
+  }
+  const unique = Array.from(new Set(raw));
+  if (!unique.includes('none')) {
+    return ['none', ...unique];
+  }
+  return unique;
+}
+
+export function parseCatalog(value: unknown): readonly LanguageDescriptor[] {
   if (!Array.isArray(value)) throw new Error('Invalid language catalog');
   const entries: unknown[] = value;
   const valid = entries.every(entry => {
@@ -33,7 +47,15 @@ function parseCatalog(value: unknown): readonly LanguageDescriptor[] {
     );
   });
   if (!valid) throw new Error('Invalid language catalog entry');
-  return entries as readonly LanguageDescriptor[];
+  return entries.map(entry => {
+    const record = entry as Record<string, unknown>;
+    return {
+      ...(record as unknown as LanguageDescriptor),
+      availableFrontendKinds: normalizeFrontendKinds(
+        record['availableFrontendKinds'] ?? record['available_frontend_kinds'],
+      ),
+    };
+  });
 }
 
 /** A root resource shares one request across the authenticated app session. Failure stays Java-only. */

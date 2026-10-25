@@ -1,0 +1,149 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { I18nPort } from '../../../../core/i18n';
+import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
+import { StudentAuctionItem } from '../../data-access/course-auctions-student.models';
+import { StudentAuctionCardComponent } from './student-auction-card.component';
+
+describe('StudentAuctionCardComponent', () => {
+  let fixture: ComponentFixture<StudentAuctionCardComponent>;
+
+  const mockAuction: StudentAuctionItem = {
+    id: 'auction-1',
+    status: 'OPEN',
+    mode: 'VISIBLE',
+    startsAt: '2026-10-24T12:00:00Z',
+    endsAt: '2026-10-25T12:00:00Z',
+    bestBid: 50,
+    inFinalPhase: false,
+    baseAmount: 10,
+    minIncrement: 5,
+    lot: {
+      templateId: 'shield-1',
+      itemType: 'SHIELD',
+      name: 'Escudo de Roble',
+      description: 'Absorbe 2 fallos en desafíos.',
+    },
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [StudentAuctionCardComponent],
+      providers: [{ provide: I18nPort, useValue: new FakeI18nPort() }],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(StudentAuctionCardComponent);
+    fixture.componentRef.setInput('auction', mockAuction);
+    fixture.componentRef.setInput('balance', 100);
+    fixture.detectChanges();
+  });
+
+  it('renders auction title and lot details', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Escudo de Roble');
+    expect(el.textContent).toContain('Absorbe 2 fallos en desafíos.');
+  });
+
+  it('calculates minBid correctly for VISIBLE mode without own bid', () => {
+    // bestBid = 50, minIncrement = 5 -> minBid = 55
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const inputEl = el.querySelector('input');
+    if (inputEl) {
+      expect(inputEl.placeholder).toBe('55');
+    }
+  });
+
+  it('allows base amount as minBid when no prior bids exist in VISIBLE auction', () => {
+    fixture.componentRef.setInput('auction', {
+      ...mockAuction,
+      bestBid: null,
+      baseAmount: 15,
+      minIncrement: 5,
+    });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const inputEl = el.querySelector('input');
+    if (inputEl) {
+      expect(inputEl.placeholder).toBe('15');
+    }
+  });
+
+  it('indicates LEADING state when own bid is highest in VISIBLE auction', () => {
+    fixture.componentRef.setInput('myBid', 50);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('marketplace.studentAuctions.my.LEADING');
+  });
+
+  it('indicates OUTBID state when own bid was surpassed', () => {
+    fixture.componentRef.setInput('myBid', 40);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('marketplace.studentAuctions.my.OUTBID');
+  });
+
+  it('locks out bidding during final blind phase if student has no prior bid', () => {
+    fixture.componentRef.setInput('auction', {
+      ...mockAuction,
+      inFinalPhase: true,
+    });
+    fixture.componentRef.setInput('myBid', undefined);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('marketplace.studentAuctions.lockedFinal');
+    expect(el.querySelector('input')).toBeNull();
+  });
+
+  it('renders withdraw button for BLIND auction with active own bid and emits withdraw on click', () => {
+    let withdrawEmitted = false;
+    fixture.componentInstance.withdraw.subscribe(() => {
+      withdrawEmitted = true;
+    });
+
+    fixture.componentRef.setInput('auction', {
+      ...mockAuction,
+      mode: 'BLIND',
+    });
+    fixture.componentRef.setInput('myBid', 30);
+    fixture.componentRef.setInput('canWithdraw', true);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const buttons = el.querySelectorAll('generic-button');
+    expect(buttons.length).toBe(2);
+
+    const withdrawBtn = Array.from(buttons).find(b =>
+      b.textContent?.includes('marketplace.studentAuctions.withdraw'),
+    );
+    expect(withdrawBtn).toBeTruthy();
+
+    const nativeBtn = withdrawBtn?.querySelector('button');
+    nativeBtn?.click();
+    expect(withdrawEmitted).toBe(true);
+  });
+
+  it('does not render withdraw button for VISIBLE auction', () => {
+    fixture.componentRef.setInput('auction', {
+      ...mockAuction,
+      mode: 'VISIBLE',
+    });
+    fixture.componentRef.setInput('myBid', 50);
+    fixture.componentRef.setInput('canWithdraw', true);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const buttons = el.querySelectorAll('generic-button');
+    expect(buttons.length).toBe(1);
+    expect(el.textContent).not.toContain('marketplace.studentAuctions.withdraw');
+  });
+
+  it('renders in row layout mode without errors', () => {
+    fixture.componentRef.setInput('layout', 'row');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.auction.is-row')).toBeTruthy();
+  });
+});

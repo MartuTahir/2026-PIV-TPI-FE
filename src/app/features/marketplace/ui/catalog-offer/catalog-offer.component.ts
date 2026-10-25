@@ -173,6 +173,9 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
       <!-- TODO(ui-kit#pending): GenericOfferCard names the offer with a fixed <h3> and has no
            heading level input; under the page's <h1> the list view uses <h2>. -->
       <generic-offer-card
+        [dealLabel]="'kit.offer.deal' | t"
+        [wasTerm]="'kit.offer.was' | t"
+        [discountTerm]="'kit.offer.discount' | t"
         [name]="offer().name"
         [typeLabel]="offer().typeLabel"
         [effect]="offer().effect"
@@ -251,7 +254,7 @@ export class CatalogOfferComponent {
   /** Shop mode: the student wants to buy the offer. */
   readonly buy = output<number>();
 
-  protected readonly artSize = computed(() => (this.view() === 'list' ? 56 : 76));
+  protected readonly artSize = computed(() => (this.view() === 'list' ? 36 : 76));
   protected readonly toneClass = computed(() => `tone-${this.offer().tone}`);
   /** Starts with the visible label, then names the offer so every card's button is distinct. */
   protected readonly toggleLabel = computed(() => {

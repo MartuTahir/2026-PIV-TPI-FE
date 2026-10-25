@@ -211,6 +211,6 @@ export class PresetsPageComponent {
 
   /** @param iso instant @returns the date in the active language */
   date(iso: string): string {
-    return formatDate(iso, 'dd/MM/yyyy', this.i18n.locale());
+    return formatDate(iso, 'shortDate', this.i18n.locale());
   }
 }

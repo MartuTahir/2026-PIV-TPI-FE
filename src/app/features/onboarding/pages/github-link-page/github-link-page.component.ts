@@ -183,7 +183,7 @@ export class GithubLinkPageComponent {
               return;
             }
             // Without a confirmed first_login=false the gate stays: the button retries.
-            this.errorMessage.set('No pudimos confirmar el onboarding. Probá de nuevo.');
+            this.errorMessage.set(this.i18n.t('onboarding.errors.confirm'));
           },
         });
       },
@@ -191,8 +191,8 @@ export class GithubLinkPageComponent {
         this.loading.set(false);
         this.errorMessage.set(
           error instanceof ApiError && error.slug === 'validation'
-            ? 'No pudimos registrar el tour. Probá de nuevo.'
-            : 'No pudimos completar el onboarding. Probá de nuevo.',
+            ? this.i18n.t('onboarding.errors.tour')
+            : this.i18n.t('onboarding.errors.complete'),
         );
       },
     });
