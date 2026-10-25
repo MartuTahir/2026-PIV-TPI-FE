@@ -562,11 +562,11 @@ export interface RevokeModeratorRequest {
 }
 
 /**
- * Activity numbers of a community (`GET /community/cohorts/{id}/stats`). The case converter leaves
+ * Activity numbers of a community (`GET /community/cohorts/{id}/summary`, open to any member). The case converter leaves
  * `_7d` as it is, so the active participants arrive as `activeParticipants_7d`.
  */
 export interface CohortStats {
-  /** Null when the community has no posts yet (not computable, never 0). */
+  /** Counts are never null from `/summary` (0 when empty); null is tolerated defensively. */
   posts: number | null;
   questionsUnanswered: number | null;
   activeParticipants_7d?: number;

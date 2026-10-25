@@ -158,7 +158,7 @@ export class CommunityService {
   }
 
   /**
-   * Activity numbers of a cohort. The side block shows its own failure, so there is no global toast.
+   * Activity numbers of a cohort (`/summary`, open to any member). The side block shows its own failure, so there is no global toast.
    *
    * @param cohortId Signal with the cohort, or `undefined` to keep it idle.
    * @returns Resource with the stats.
@@ -168,7 +168,7 @@ export class CommunityService {
       const current = cohortId();
       if (!current) return undefined;
       return {
-        url: `${COMMUNITY_BASE}/cohorts/${current}/stats`,
+        url: `${COMMUNITY_BASE}/cohorts/${current}/summary`,
         params: new HttpParams(),
         context: INLINE_FAILURE.context,
       };

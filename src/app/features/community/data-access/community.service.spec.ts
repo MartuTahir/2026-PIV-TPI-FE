@@ -815,7 +815,7 @@ describe('CommunityService', () => {
     const requestOf = (call: number): (() => Request) =>
       httpMock.resource.mock.calls[call][0] as () => Request;
 
-    it('asks for the stats of the cohort without a toast', () => {
+    it('asks for the summary of the cohort without a toast', () => {
       const cohortId = signal<string | undefined>(undefined);
       service.stats(cohortId);
 
@@ -823,7 +823,7 @@ describe('CommunityService', () => {
 
       cohortId.set(mockCohortId);
       const request = requestOf(0)();
-      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/stats`);
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/summary`);
       expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 

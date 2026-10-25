@@ -14,7 +14,7 @@ import { FeedPage, FeedPost, FeedTag } from './feed.models';
 
 const COHORT = 'c1';
 const TAGS_URL = `/api/community/cohorts/${COHORT}/tags`;
-const STATS_URL = `/api/community/cohorts/${COHORT}/stats`;
+const STATS_URL = `/api/community/cohorts/${COHORT}/summary`;
 const POSTS_URL = `/api/community/cohorts/${COHORT}/posts`;
 
 const tag = (name: string): FeedTag => ({
