@@ -459,11 +459,12 @@ export class TeacherPanelPageComponent {
    * search sees everyone.
    */
   readonly searchNote = computed(() => {
+    this.i18n.lang();
     if (!this.searching()) {
       return '';
     }
     if (this.userLookup.pending()) {
-      return 'Cargando los nombres de los alumnos.';
+      return this.i18n.t('admin.teacherPanel.page.loadingNames');
     }
     const identities = this.identities();
     const missing = this.students().filter(student => !identities.has(student.studentId)).length;
@@ -471,8 +472,8 @@ export class TeacherPanelPageComponent {
       return '';
     }
     return missing === 1
-      ? 'La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.'
-      : `La búsqueda no incluye a ${missing} alumnos cuyos nombres no se pudieron leer.`;
+      ? this.i18n.t('admin.teacherPanel.page.searchMissingOne')
+      : this.i18n.t('admin.teacherPanel.page.searchMissingMany', { count: missing });
   });
 
   /**
@@ -621,17 +622,23 @@ export class TeacherPanelPageComponent {
    * reach some students it says that too.
    */
   readonly status = computed(() => {
+    this.i18n.lang();
     const panel = this.panel();
     if (!panel) {
-      return this.panelResource.isLoading() ? 'Cargando el panel del curso.' : '';
+      return this.panelResource.isLoading()
+        ? this.i18n.t('admin.teacherPanel.page.loadingPanel')
+        : '';
     }
     if (this.refreshFailure()) {
-      return 'No se pudo actualizar el panel. Se muestran los últimos datos.';
+      return this.i18n.t('admin.teacherPanel.page.statusRefreshFailed');
     }
     if (this.searchPending()) {
       return this.searchNote();
     }
-    const shown = `Panel cargado. Mostrando ${this.rows().length} de ${panel.students.length} alumnos.`;
+    const shown = this.i18n.t('admin.teacherPanel.page.statusLoaded', {
+      shown: this.rows().length,
+      total: panel.students.length,
+    });
     const note = this.searchNote();
     return note ? `${shown} ${note}` : shown;
   });

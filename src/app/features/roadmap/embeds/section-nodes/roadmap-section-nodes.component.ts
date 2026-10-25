@@ -296,13 +296,14 @@ export class RoadmapSectionNodesComponent {
   readonly removeResource = output<string>();
 
   /**
-   * Roadmap unit of the section. OWN roadmaps identify their cards by roadmap id, while the
-   * primary roadmap still pairs Courses sections with units by name.
+   * Roadmap unit or zone of the section. OWN roadmaps identify their cards by roadmap id; the
+   * primary roadmap pairs a Courses section with its unit or zone by `courseSectionId`, and by
+   * name only when the id is missing and the name is unique.
    */
   readonly unit = computed(() => {
     const unitId = this.roadmapUnitId();
     if (this.roadmapOnly()) return unitId ? this.store.sectionById(unitId) : undefined;
-    return this.store.unitOfCourseSection(this.sectionTitle());
+    return this.store.unitOfCourseSection(this.sectionTitle(), this.courseSectionId());
   });
 
   /** Name of each node type, written under the node's name in its row. */

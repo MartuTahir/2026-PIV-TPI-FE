@@ -4974,32 +4974,19 @@
       },
       "icon": {
         "label": "Icon",
-        "changeAria": "Change icon (current: {{ name }})",
+        "changeAria": "Change icon (current: shape {{ shape }}, {{ color }})",
         "panelTitle": "Choose the icon",
-        "panelNote": "Local icon preview; it is not saved or shown in the shop yet.",
+        "panelNote": "It is saved with the offer and looks the same across the Market.",
+        "shapeTitle": "Shape",
+        "colorTitle": "Colour",
+        "shapeOption": "Shape {{ n }}",
         "variants": {
-          "classic": "Classic",
-          "ruby": "Ruby",
-          "rose": "Rose",
-          "amber": "Amber",
-          "gold": "Gold",
-          "emerald": "Emerald",
-          "turquoise": "Turquoise",
-          "sapphire": "Sapphire",
+          "default": "Classic",
+          "azure": "Azure",
           "amethyst": "Amethyst",
-          "frost": "Frost",
-          "obsidian": "Obsidian",
-          "neon": "Neon",
-          "silver": "Silver",
-          "oak": "Oak",
-          "iron": "Iron",
-          "pirate": "Pirate",
-          "ebony": "Ebony and silver",
-          "crystal": "Crystal",
-          "arcane": "Arcane",
-          "dragon": "Dragon",
-          "lava": "Lava",
-          "royal": "Royal"
+          "amber": "Amber",
+          "emerald": "Emerald",
+          "crimson": "Crimson"
         }
       }
     },
@@ -10792,6 +10779,12 @@
         "sending": "Sending..."
       },
       "page": {
+        "loadingNames": "Loading the students’ names.",
+        "searchMissingOne": "The search does not include 1 student whose name could not be read.",
+        "searchMissingMany": "The search does not include {{ count }} students whose names could not be read.",
+        "loadingPanel": "Loading the course panel.",
+        "statusRefreshFailed": "The panel could not be refreshed. The latest data is shown.",
+        "statusLoaded": "Panel loaded. Showing {{ shown }} of {{ total }} students.",
         "title": "Teacher panel",
         "context": "The students of the course with their risk level, to know who to support first.",
         "freshnessUnknown": "Freshness not reported",
@@ -17112,15 +17105,16 @@
   "practicalFrontend": {
     "label": "Frontend",
     "options": {
-      "none": "No frontend",
+      "none": "None",
       "angular": "Angular",
       "typescript": "TypeScript",
       "javascript": "JavaScript",
-      "static": "Static (HTML/CSS)"
+      "static": "Static"
     },
     "rejected": "The selected frontend can only be used with Java challenges. Choose Java or \"No frontend\".",
     "badge": "Frontend: {{ kind }}",
-    "emptyFolder": "The challenge uses {{ kind }} but does not have any files in frontend/ yet. Create the frontend files inside that folder."
+    "emptyFolder": "The challenge uses {{ kind }} but does not have any files in frontend/ yet. Create the frontend files inside that folder.",
+    "hint": "Frontend framework or technology used with the selected language."
   },
   "writeError": {
     "http": "{{ action }} failed (HTTP {{ status }}).",
@@ -18517,9 +18511,23 @@
     "positionEnd": "Last in the unit (after “{{ name }}”)"
   },
   "courseMap": {
+    "zoneInCourses": "This subsection comes from General: its name is edited and it is deleted there.",
+    "newNodeHereZone": "+ Node in this subsection",
+    "subsectionBadge": "Subsection",
+    "backToSection": "Back to {{ name }}",
+    "subsectionsTitle": "Subsections ({{ n }})",
+    "subsectionsAria": "Subsections of {{ name }}",
+    "subsectionsEmpty": "It has no subsections yet.",
+    "subsectionMeta": "Nodes: {{ nodes }} · Subsections: {{ zones }}",
+    "renameZone": "Edit name",
+    "renameZoneOf": "Edit the name of {{ name }}",
+    "saveZoneName": "Save name",
+    "zoneDeleteTitle": "Delete the subsection?",
+    "zoneDeleteMessage": "«{{ name }}» and its nodes are removed.",
+    "zoneDeleteInnerFirst": "To delete it, first delete the subsections inside it.",
     "zoneRules": "Rules",
     "zoneRulesOf": "Rules of the zone {{ name }}",
-    "newZone": "+ Zone",
+    "newZone": "+ Subsection",
     "newZoneOf": "New zone of {{ name }}",
     "zoneName": "Zone name",
     "zoneNameHint": "Between {{ min }} and {{ max }} characters",
@@ -24261,6 +24269,8 @@
     },
     "respond": {
       "sectionLabel": "Section {{ n }}",
+      "subtitle": "{{ subject }} • UTN FRC",
+      "subtitleFallback": "National Technological University",
       "successAllToastBody": "Thank you for your evaluation. You have completed all the mandatory surveys.",
       "title": "Satisfaction Survey",
       "loading": "Loading evaluation form...",
@@ -24966,7 +24976,8 @@
         "retiredLanguage": "The imported language is retired; choose a current one before saving.",
         "retiredModality": "The imported modality is retired; choose a current one before saving.",
         "unknownLanguage": "The imported language is not in the catalog; choose a current language before saving.",
-        "unknownModality": "The imported modality is not in the catalog; choose a current modality before saving."
+        "unknownModality": "The imported modality is not in the catalog; choose a current modality before saving.",
+        "unknownFrontend": "The imported frontend is not available for this language; no frontend was selected."
       },
       "dropTitle": "Drop the .json here",
       "dropOrChoose": "or choose it",

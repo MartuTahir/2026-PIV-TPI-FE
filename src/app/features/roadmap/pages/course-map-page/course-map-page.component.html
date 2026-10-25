@@ -586,7 +586,12 @@
       } @else if (selected(); as s) {
         <div class="side-head">
           <generic-badge tone="neutral" appearance="outline" size="sm">
-            {{ kindLabel[s.kind] | t }}
+            {{
+              (s.kind === 'section' && zoneParentOf(s.id)
+                ? 'courseMap.subsectionBadge'
+                : kindLabel[s.kind]
+              ) | t
+            }}
           </generic-badge>
           <generic-button
             iconOnly
@@ -602,6 +607,12 @@
         <generic-title [level]="2" class="side-title">
           {{ emojiFor(s) }} {{ s.label }}
         </generic-title>
+        @if (s.kind === 'section' && zoneParentOf(s.id); as parent) {
+          <!-- A zone (HU-58): back to the section that holds it -->
+          <generic-button variant="ghost" size="sm" (click)="select(parent.id)">
+            ↩ {{ 'courseMap.backToSection' | t: { name: parent.name } }}
+          </generic-button>
+        }
         @if (s.kind === 'node' && s.challengeUnavailable) {
           <generic-badge tone="danger" size="sm">
             {{ 'courseMap.challengeUnavailable' | t }}
@@ -632,6 +643,49 @@
             <p>{{ 'courseMap.nodesCount' | t: { n: countsFor(s.id).nodes } }}</p>
             <p>{{ 'courseMap.visitedCount' | t: { n: countsFor(s.id).done } }}</p>
           </div>
+
+          <!-- Its zones (HU-58), one row each: a row opens that zone's own panel -->
+          <section
+            class="side-nodes"
+            [attr.aria-label]="'courseMap.subsectionsAria' | t: { name: s.label }"
+          >
+            <h3 class="side-nodes-title">
+              {{ 'courseMap.subsectionsTitle' | t: { n: subsectionRows(s.id).length } }}
+            </h3>
+            @if (subsectionRows(s.id).length === 0) {
+              <p class="side-text">{{ 'courseMap.subsectionsEmpty' | t }}</p>
+            } @else {
+              <ul class="side-node-list">
+                @for (zone of subsectionRows(s.id); track zone.id) {
+                  <li>
+                    <generic-list-item
+                      [title]="zone.name"
+                      [meta]="zone.meta"
+                      [clickable]="true"
+                      (itemClick)="select(zone.id)"
+                    />
+                  </li>
+                }
+              </ul>
+            }
+            @if (zoneDepthOf(s.id) < zoneMaxDepth) {
+              @if (zoneParent() === s.id) {
+                <ng-container
+                  [ngTemplateOutlet]="zoneForm"
+                  [ngTemplateOutletContext]="{ parentId: s.id, parentName: s.label }"
+                />
+              } @else {
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [ariaLabel]="'courseMap.newZoneOf' | t: { name: s.label }"
+                  (click)="openNewZone(s.id)"
+                >
+                  {{ 'courseMap.newZone' | t }}
+                </generic-button>
+              }
+            }
+          </section>
         }
 
         @if (s.kind === 'node' && s.url) {
@@ -716,7 +770,9 @@
           }
 
           @if (s.kind === 'section') {
-            <p class="side-text wide">{{ 'courseMap.unitInCourses' | t }}</p>
+            @if (!zoneParentOf(s.id)) {
+              <p class="side-text wide">{{ 'courseMap.unitInCourses' | t }}</p>
+            }
             <p class="side-text wide">{{ requirementsSummary('section', s.id) }}</p>
             <a
               genericButton
@@ -728,33 +784,67 @@
               {{ 'requirementsPicker.open' | t }}
             </a>
             <generic-button variant="gold" size="sm" class="wide" (click)="openNewNode(s.id)">
-              {{ 'courseMap.newNodeHere' | t }}
+              {{ (zoneParentOf(s.id) ? 'courseMap.newNodeHereZone' : 'courseMap.newNodeHere') | t }}
             </generic-button>
-            @if (subsectionsOf(s.id); as subsections) {
-              <!-- Subsections of the unit (HU-58): a challenge can go straight into one of them,
-                   and a zone may hold zones of its own -->
-              <ul class="side-subsections wide" [attr.aria-label]="'courseMap.subsections' | t">
-                <ng-container
-                  [ngTemplateOutlet]="zoneRows"
-                  [ngTemplateOutletContext]="{ $implicit: subsections, depth: 1 }"
-                />
-              </ul>
-            }
-            <!-- A new zone of the unit (HU-58): zones are made here, Courses only brings units -->
-            @if (zoneParent() !== s.id) {
+            @if (zoneParentOf(s.id)) {
+              <!-- A zone is the roadmap's own (HU-58): it is edited and removed here, not in
+                   Courses -->
               <generic-button
                 variant="secondary"
                 size="sm"
                 class="wide"
-                (click)="openNewZone(s.id)"
+                [ariaLabel]="'courseMap.zoneRulesOf' | t: { name: s.label }"
+                (click)="zoneRulesId.set(s.id)"
               >
-                {{ 'courseMap.newZone' | t }}
+                {{ 'courseMap.zoneRules' | t }}
               </generic-button>
-            } @else {
-              <ng-container
-                [ngTemplateOutlet]="zoneForm"
-                [ngTemplateOutletContext]="{ parentId: s.id, parentName: s.label }"
-              />
+              @if (managedInCourses(s.id)) {
+                <!-- A subsection made in General (HU-58): its name and its removal live there, and
+                     the next sync would undo a change made here -->
+                <p class="side-text wide">{{ 'courseMap.zoneInCourses' | t }}</p>
+              } @else if (zoneRename()?.id === s.id) {
+                <form
+                  class="side-zone-form wide"
+                  [attr.aria-label]="'courseMap.renameZoneOf' | t: { name: s.label }"
+                  (submit)="saveZoneRename($event)"
+                >
+                  <generic-input
+                    autocomplete="off"
+                    [required]="true"
+                    [label]="'courseMap.zoneName' | t"
+                    [hint]="'courseMap.zoneNameHint' | t: { min: zoneNameMin, max: zoneNameMax }"
+                    [maxlength]="zoneNameMax"
+                    [error]="zoneError()"
+                    [value]="zoneRename()?.draft ?? ''"
+                    (valueChange)="zoneRename.set({ id: s.id, draft: $event })"
+                  />
+                  <div class="side-zone-actions">
+                    <generic-button type="submit" variant="primary" size="sm">
+                      {{ 'courseMap.saveZoneName' | t }}
+                    </generic-button>
+                    <generic-button variant="ghost" size="sm" (click)="cancelZoneRename()">
+                      {{ 'courseMap.cancelZone' | t }}
+                    </generic-button>
+                  </div>
+                </form>
+              } @else {
+                <generic-button variant="secondary" size="sm" (click)="openZoneRename(s.id)">
+                  {{ 'courseMap.renameZone' | t }}
+                </generic-button>
+              }
+              @if (!managedInCourses(s.id)) {
+                <generic-button
+                  variant="danger"
+                  size="sm"
+                  [disabled]="subsectionRows(s.id).length > 0"
+                  (click)="requestRemoveZone(s.id)"
+                >
+                  {{ 'courseMap.delete' | t }}
+                </generic-button>
+                @if (subsectionRows(s.id).length > 0) {
+                  <p class="side-text wide">{{ 'courseMap.zoneDeleteInnerFirst' | t }}</p>
+                }
+              }
             }
             <generic-button variant="ghost" size="sm" class="wide" (click)="toggleCollapse(s.id)">
               {{ (isCollapsed(s.id) ? 'courseMap.expandBranch' : 'courseMap.collapseBranch') | t }}
@@ -823,59 +913,6 @@
       (completed)="onRulesSave(nodeId, $event)"
     />
   }
-
-  <!-- One row per zone, and inside it the rows of its own zones (HU-58) -->
-  <ng-template #zoneRows let-zones let-depth="depth">
-    @for (sub of zones; track sub.id) {
-      <li class="side-subsection">
-        <span class="side-text">
-          {{ 'courseMap.subsectionNodes' | t: { name: sub.name, n: sub.activities.length } }}
-        </span>
-        <span class="side-zone-buttons">
-          <generic-button
-            variant="secondary"
-            size="sm"
-            [ariaLabel]="'courseMap.newNodeInSubsectionOf' | t: { name: sub.name }"
-            (click)="openNewNode(sub.id)"
-          >
-            {{ 'courseMap.newNodeInSubsection' | t }}
-          </generic-button>
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [ariaLabel]="'courseMap.zoneRulesOf' | t: { name: sub.name }"
-            (click)="zoneRulesId.set(sub.id)"
-          >
-            {{ 'courseMap.zoneRules' | t }}
-          </generic-button>
-          @if (depth < zoneMaxDepth) {
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [ariaLabel]="'courseMap.newZoneOf' | t: { name: sub.name }"
-              (click)="openNewZone(sub.id)"
-            >
-              {{ 'courseMap.newZone' | t }}
-            </generic-button>
-          }
-        </span>
-        @if (zoneParent() === sub.id) {
-          <ng-container
-            [ngTemplateOutlet]="zoneForm"
-            [ngTemplateOutletContext]="{ parentId: sub.id, parentName: sub.name }"
-          />
-        }
-        @if (subsectionsOf(sub.id); as inner) {
-          <ul class="side-subsections side-subsections-inner">
-            <ng-container
-              [ngTemplateOutlet]="zoneRows"
-              [ngTemplateOutletContext]="{ $implicit: inner, depth: depth + 1 }"
-            />
-          </ul>
-        }
-      </li>
-    }
-  </ng-template>
 
   <!-- A new zone inside a unit or inside another zone (HU-58) -->
   <ng-template #zoneForm let-parentId="parentId" let-parentName="parentName">
@@ -1053,6 +1090,18 @@
     </a>
   </generic-empty-state>
 }
+
+<!-- Deleting a zone (HU-58): it takes its nodes with it -->
+<generic-confirm-modal
+  destructive
+  [title]="'courseMap.zoneDeleteTitle' | t"
+  [message]="'courseMap.zoneDeleteMessage' | t: { name: zoneRemoveTarget()?.label ?? '' }"
+  [confirmLabel]="'courseMap.delete' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  [open]="zoneRemoveTarget() !== null"
+  (confirmed)="confirmRemoveZone()"
+  (cancelled)="zoneRemoveTarget.set(null)"
+/>
 
 <generic-confirm-modal
   destructive

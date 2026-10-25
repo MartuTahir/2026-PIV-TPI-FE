@@ -4974,32 +4974,19 @@
       },
       "icon": {
         "label": "Ícono",
-        "changeAria": "Cambiar ícono (actual: {{ name }})",
+        "changeAria": "Cambiar ícono (actual: forma {{ shape }}, {{ color }})",
         "panelTitle": "Elegí el ícono",
-        "panelNote": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
+        "panelNote": "Se guarda con la oferta y se ve igual en todo el Mercado.",
+        "shapeTitle": "Forma",
+        "colorTitle": "Color",
+        "shapeOption": "Forma {{ n }}",
         "variants": {
-          "classic": "Clásico",
-          "ruby": "Rubí",
-          "rose": "Rosa",
-          "amber": "Ámbar",
-          "gold": "Oro",
-          "emerald": "Esmeralda",
-          "turquoise": "Turquesa",
-          "sapphire": "Zafiro",
+          "default": "Clásico",
+          "azure": "Azul",
           "amethyst": "Amatista",
-          "frost": "Escarcha",
-          "obsidian": "Obsidiana",
-          "neon": "Neón",
-          "silver": "Plata",
-          "oak": "Roble",
-          "iron": "Hierro",
-          "pirate": "Pirata",
-          "ebony": "Ébano y plata",
-          "crystal": "Cristal",
-          "arcane": "Arcano",
-          "dragon": "Dragón",
-          "lava": "Lava",
-          "royal": "Real"
+          "amber": "Ámbar",
+          "emerald": "Esmeralda",
+          "crimson": "Carmesí"
         }
       }
     },
@@ -10792,6 +10779,12 @@
         "sending": "Enviando..."
       },
       "page": {
+        "loadingNames": "Cargando los nombres de los alumnos.",
+        "searchMissingOne": "La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.",
+        "searchMissingMany": "La búsqueda no incluye a {{ count }} alumnos cuyos nombres no se pudieron leer.",
+        "loadingPanel": "Cargando el panel del curso.",
+        "statusRefreshFailed": "No se pudo actualizar el panel. Se muestran los últimos datos.",
+        "statusLoaded": "Panel cargado. Mostrando {{ shown }} de {{ total }} alumnos.",
         "title": "Panel docente",
         "context": "Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero.",
         "freshnessUnknown": "Frescura no informada",
@@ -17112,15 +17105,16 @@
   "practicalFrontend": {
     "label": "Frontend",
     "options": {
-      "none": "Sin frontend",
+      "none": "Ninguno",
       "angular": "Angular",
       "typescript": "TypeScript",
       "javascript": "JavaScript",
-      "static": "Estático (HTML/CSS)"
+      "static": "Estático"
     },
     "rejected": "El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».",
     "badge": "Frontend: {{ kind }}",
-    "emptyFolder": "El desafío usa {{ kind }} pero todavía no tiene archivos en frontend/. Creá los archivos del frontend dentro de esa carpeta."
+    "emptyFolder": "El desafío usa {{ kind }} pero todavía no tiene archivos en frontend/. Creá los archivos del frontend dentro de esa carpeta.",
+    "hint": "Framework o tecnología de frontend que se usa con el lenguaje seleccionado."
   },
   "writeError": {
     "http": "{{ action }} falló (HTTP {{ status }}).",
@@ -18517,9 +18511,23 @@
     "positionEnd": "Último de la unidad (después de «{{ name }}»)"
   },
   "courseMap": {
+    "zoneInCourses": "Esta subsección viene de General: su nombre se edita y se borra allá.",
+    "newNodeHereZone": "+ Nodo en esta subsección",
+    "subsectionBadge": "Subsección",
+    "backToSection": "Volver a {{ name }}",
+    "subsectionsTitle": "Subsecciones ({{ n }})",
+    "subsectionsAria": "Subsecciones de {{ name }}",
+    "subsectionsEmpty": "Todavía no tiene subsecciones.",
+    "subsectionMeta": "Nodos: {{ nodes }} · Subsecciones: {{ zones }}",
+    "renameZone": "Editar nombre",
+    "renameZoneOf": "Editar el nombre de {{ name }}",
+    "saveZoneName": "Guardar nombre",
+    "zoneDeleteTitle": "¿Borrar la subsección?",
+    "zoneDeleteMessage": "Se dan de baja «{{ name }}» y sus nodos.",
+    "zoneDeleteInnerFirst": "Para borrarla, primero borrá las subsecciones que tiene adentro.",
     "zoneRules": "Reglas",
     "zoneRulesOf": "Reglas de la zona {{ name }}",
-    "newZone": "+ Zona",
+    "newZone": "+ Subsección",
     "newZoneOf": "Nueva zona de {{ name }}",
     "zoneName": "Nombre de la zona",
     "zoneNameHint": "Entre {{ min }} y {{ max }} caracteres",
@@ -24261,6 +24269,8 @@
     },
     "respond": {
       "sectionLabel": "Sección {{ n }}",
+      "subtitle": "{{ subject }} • UTN FRC",
+      "subtitleFallback": "Universidad Tecnológica Nacional",
       "successAllToastBody": "Muchas gracias por tu evaluación. Has completado todas las encuestas obligatorias.",
       "title": "Encuesta de Satisfacción",
       "loading": "Cargando formulario de evaluación...",
@@ -24966,7 +24976,8 @@
         "retiredLanguage": "El lenguaje importado está retirado; elegí uno vigente antes de guardar.",
         "retiredModality": "La modalidad importada está retirada; elegí una vigente antes de guardar.",
         "unknownLanguage": "El lenguaje importado no está en el catálogo; elegí uno vigente antes de guardar.",
-        "unknownModality": "La modalidad importada no está en el catálogo; elegí una vigente antes de guardar."
+        "unknownModality": "La modalidad importada no está en el catálogo; elegí una vigente antes de guardar.",
+        "unknownFrontend": "El frontend importado no está disponible para este lenguaje; se seleccionó «Ninguno»."
       },
       "dropTitle": "Arrastrá el .json acá",
       "dropOrChoose": "o elegilo",
