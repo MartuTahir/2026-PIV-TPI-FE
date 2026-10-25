@@ -11532,7 +11532,8 @@
         "xpUnit": "XP",
         "max": "Maximum level",
         "next": "{{ xp }} XP left for the next level.",
-        "empty": "Your level is not available yet."
+        "empty": "Your level is not available yet.",
+        "progress": "{{ current }} of {{ required }} XP to complete this level."
       },
       "account": {
         "title": "Course economy",
