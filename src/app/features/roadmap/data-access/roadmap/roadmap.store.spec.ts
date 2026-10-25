@@ -1672,6 +1672,23 @@ describe('RoadmapStore', () => {
       expect(store.connections().some(c => c.nodeOriginId === first.id)).toBe(true);
     });
 
+    it('swaps two siblings by order only, never their rules (R05)', () => {
+      const { section, first, second } = openUnit();
+      const flat = vi.spyOn(port, 'updateRules');
+      const tree = vi.spyOn(port, 'updateRuleTree');
+      const before = store.connections().map(c => [c.nodeOriginId, c.nodeDestinationId]);
+      const ok = vi.fn();
+
+      store.swapSiblingOrder(section.id, first.id, second.id, ok);
+
+      expect(ok).toHaveBeenCalledOnce();
+      expect(flat).not.toHaveBeenCalled();
+      expect(tree).not.toHaveBeenCalled();
+      expect(store.connections().map(c => [c.nodeOriginId, c.nodeDestinationId])).toEqual(before);
+      const order = store.sectionById(section.id)?.activities.map(activity => activity.id) ?? [];
+      expect(order.indexOf(second.id)).toBeLessThan(order.indexOf(first.id));
+    });
+
     it('shows the new activity order immediately while the server request is pending', () => {
       const { section, first, second, third } = openUnit();
       const request = new Subject<void>();

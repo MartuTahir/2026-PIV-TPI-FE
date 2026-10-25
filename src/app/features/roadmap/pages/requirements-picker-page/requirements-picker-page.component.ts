@@ -35,15 +35,24 @@ import type {
 } from '../../data-access/roadmap/roadmap.models';
 import { prerequisiteModeOf, withSubsections } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import {
+  describePrerequisiteRejection,
+  type PrerequisiteRejection,
+  type PrerequisiteVerdict,
+} from '../../domain/prerequisite-policy';
 import { combinedRuleOf, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import {
+  applyCandidateBatch,
+  canvasVerdictOf,
   dissolveDraftGroup,
   draftFromRule,
   draftGroupIds,
+  draftHasGroup,
   draftLeafIds,
   draftToRule,
   emptyRequirementDraft,
   groupMarkedOperands,
+  invalidDraftLeafIds,
   invalidMinXpGroupIds,
   isInternalUrl,
   lastGroupId,
@@ -54,7 +63,9 @@ import {
   requirementSummary,
   setDraftMinXp,
   setDraftOp,
-  toggleDraftLeaf,
+  toggleBatchCandidate,
+  type BatchApplyMode,
+  type BatchRejection,
   type RequirementDraft,
   type RequirementOwner,
   type RequirementRef,
@@ -72,10 +83,12 @@ const ROOT_GROUP = 0;
  * Screen that picks the prerequisites of a node or a unit over a simplified canvas
  * (`teacher/course/:id/requirements?owner=node|section&id=…&returnUrl=…`).
  *
- * The canvas draws each unit as a big shape with its nodes inside; only the elements that come
- * before the owner can be picked, because the order is strict and the backend does not enforce it.
- * What is picked becomes the rule: a flat list, or groups of AND / OR with their own minimum XP
- * (`A y (B o C) · 200 XP`), nesting as deep as the teacher needs. `Guardar y volver` saves it with
+ * The canvas draws each unit as a big shape with its nodes inside. Eligibility comes from the
+ * shared prerequisite policy, never from display order: refused elements say why. The owner is
+ * fixed by the route; marking candidates fills a batch kept apart from the draft, and applying it
+ * revalidates the whole batch and adds it, all or nothing, to the active group or wraps it in a new
+ * AND / OR group there (`A y (B o C) · 200 XP`). Saved prerequisites the policy now refuses stay
+ * visible and removable, and the save waits until they are removed. `Guardar y volver` saves with
  * the node or unit rules endpoint the store already uses and returns to `returnUrl`, where the
  * editor reads the rule again; `Volver` leaves without saving.
  *
@@ -167,8 +180,21 @@ export class RequirementsPickerPageComponent {
 
   /** Units and nodes the canvas draws; `null` while loading or when the owner is not in the roadmap. */
   readonly canvas = computed(() =>
-    requirementCanvasOf(this.store.sections(), this.owner(), this.ownerId()),
+    requirementCanvasOf(
+      this.store.sections(),
+      this.owner(),
+      this.ownerId(),
+      this.store.connections(),
+    ),
   );
+
+  /** The policy's verdict per candidate, for the batch apply and the save boundary. */
+  private readonly verdictOf = computed(() => {
+    const canvas = this.canvas();
+    return canvas
+      ? canvasVerdictOf(canvas, this.owner())
+      : (): PrerequisiteVerdict => ({ allowed: false, reasons: ['missing'] });
+  });
 
   private readonly ownerElement = computed<Activity | Section | undefined>(() => {
     const id = this.ownerId();
@@ -198,7 +224,7 @@ export class RequirementsPickerPageComponent {
     };
   });
 
-  /** Elements the owner may require: only the ones that come before it, never itself. */
+  /** Elements the policy lets the owner require, never itself. */
   private readonly selectableIds = computed(() => {
     const canvas = this.canvas();
     if (!canvas) return new Set<string>();
@@ -212,12 +238,12 @@ export class RequirementsPickerPageComponent {
   });
 
   /**
-   * The saved rule read into the draft. Leaves that are gone, or that no longer come before the
-   * owner, are left out and counted in `dropped`: the screen says so before the teacher saves.
+   * The saved rule read into the draft. Leaves the policy now refuses, or that are gone, stay in
+   * the draft where they were: the screen marks them and the save waits until they are removed.
    */
-  private readonly initial = computed<{ draft: RequirementDraft; dropped: string[] }>(() => {
+  private readonly initial = computed<{ draft: RequirementDraft; invalid: string[] }>(() => {
     const saved = this.savedRule();
-    if (!saved) return { draft: emptyRequirementDraft(), dropped: [] };
+    if (!saved) return { draft: emptyRequirementDraft(), invalid: [] };
     return draftFromRule(saved, this.selectableIds());
   });
 
@@ -227,8 +253,10 @@ export class RequirementsPickerPageComponent {
     computation: (): RequirementDraft | null => null,
   });
   readonly draft = computed(() => this.edited() ?? this.initial().draft);
-  readonly droppedCount = computed(() => this.initial().dropped.length);
   readonly leafIds = computed(() => draftLeafIds(this.draft()));
+
+  /** Leaves of the current draft the policy refuses: shown, removable, never saved. */
+  readonly invalidLeafIds = computed(() => invalidDraftLeafIds(this.draft(), this.verdictOf()));
 
   /** Names and units, for the picked list and the summary. */
   private readonly details = computed(() => {
@@ -238,17 +266,58 @@ export class RequirementsPickerPageComponent {
     if (this.owner() === 'section') {
       canvas.units.forEach(unit => map.set(unit.id, { name: unit.name, unitName: '' }));
     } else {
-      const unit = canvas.units[0];
-      unit?.items.forEach(item => map.set(item.id, { name: item.name, unitName: unit.name }));
+      canvas.units.forEach(unit =>
+        unit.items.forEach(item => map.set(item.id, { name: item.name, unitName: unit.name })),
+      );
     }
     return map;
   });
 
-  readonly pickedRows = computed(() =>
-    this.leafIds().map(id => {
+  readonly pickedRows = computed(() => {
+    const invalid = new Set(this.invalidLeafIds());
+    return this.leafIds().map(id => {
       const detail = this.details().get(id);
-      return { id, name: detail?.name ?? id, unitName: detail?.unitName ?? '' };
-    }),
+      return {
+        id,
+        name: detail?.name ?? id,
+        unitName: detail?.unitName ?? '',
+        invalidNote: invalid.has(id)
+          ? this.i18n.t('requirementsPicker.invalidNote', {
+              reason: this.reasonText(this.verdictOf()(id).reasons),
+            })
+          : '',
+      };
+    });
+  });
+
+  /**
+   * Candidates marked on the canvas, in marking order. They are not part of the rule until
+   * applied; reloading another owner starts an empty batch.
+   */
+  readonly batch = linkedSignal({ source: this.ownerKey, computation: (): string[] => [] });
+
+  /** Group the batch goes into: the root (0) until the teacher picks another one. */
+  readonly activeGroup = linkedSignal({ source: this.ownerKey, computation: () => ROOT_GROUP });
+
+  /** Why the last apply was refused, so the teacher sees every reason; empty when it was not. */
+  readonly batchRejected = linkedSignal({
+    source: this.ownerKey,
+    computation: (): readonly BatchRejection[] => [],
+  });
+  readonly batchGroupMissing = linkedSignal({ source: this.ownerKey, computation: () => false });
+
+  readonly batchRows = computed(() =>
+    this.batch().map(id => ({ id, name: this.details().get(id)?.name ?? id })),
+  );
+
+  readonly rejectedRows = computed(() =>
+    this.batchRejected().map(rejection => ({
+      id: rejection.id,
+      text: this.i18n.t('requirementsPicker.batch.rejectedRow', {
+        name: this.details().get(rejection.id)?.name ?? rejection.id,
+        reason: rejection.reasons.map(reason => this.reasonText([reason])).join('; '),
+      }),
+    })),
   );
 
   /** Position of each element, so the saved rule keeps course order. */
@@ -351,17 +420,85 @@ export class RequirementsPickerPageComponent {
     );
   }
 
-  /** A click on the canvas: the element goes into the rule or comes out of it. */
+  /** A click on the canvas marks or unmarks a candidate of the batch; the rule does not change. */
   onToggled(pick: RequirementPick): void {
-    this.commit(toggleDraftLeaf(this.draft(), pick.id));
+    const batch = toggleBatchCandidate(this.batch(), pick.id);
+    this.batch.set(batch);
+    this.batchRejected.set([]);
+    this.batchGroupMissing.set(false);
     this.announcement.set(
       this.i18n.t(
-        pick.selected
-          ? 'requirementsPicker.announce.picked'
-          : 'requirementsPicker.announce.unpicked',
-        { name: pick.name },
+        batch.includes(pick.id)
+          ? 'requirementsPicker.announce.batchMarked'
+          : 'requirementsPicker.announce.batchUnmarked',
+        { name: pick.name, n: batch.length },
       ),
     );
+  }
+
+  clearBatch(): void {
+    this.batch.set([]);
+    this.batchRejected.set([]);
+    this.batchGroupMissing.set(false);
+  }
+
+  /** Picks the group the next apply targets; it never edits the rule by itself. */
+  setActiveGroup(groupId: number): void {
+    this.activeGroup.set(groupId);
+    this.announcement.set(
+      this.i18n.t('requirementsPicker.announce.activeGroup', { group: this.groupTitle(groupId) }),
+    );
+  }
+
+  protected isActiveGroup(groupId: number): boolean {
+    return this.activeGroup() === groupId;
+  }
+
+  protected activeGroupTitle(): string {
+    return this.groupTitle(this.activeGroup());
+  }
+
+  /**
+   * Revalidates the whole batch against the latest draft and applies it all or nothing: to the
+   * active group, or wrapped in a new AND / OR group inside it. A refusal leaves the draft as it
+   * was and lists every reason.
+   */
+  applyBatch(mode: BatchApplyMode): void {
+    const target = this.activeGroup();
+    const result = applyCandidateBatch(this.draft(), this.batch(), target, mode, this.verdictOf());
+    if (!result.ok) {
+      this.batchRejected.set(result.rejected);
+      this.batchGroupMissing.set(result.cause === 'group-missing');
+      if (result.cause !== 'empty') {
+        this.announcement.set(
+          this.i18n.t(
+            result.cause === 'group-missing'
+              ? 'requirementsPicker.batch.groupMissing'
+              : 'requirementsPicker.announce.batchRejected',
+          ),
+        );
+      }
+      return;
+    }
+    this.batch.set([]);
+    this.batchRejected.set([]);
+    this.batchGroupMissing.set(false);
+    if (result.added.length === 0) {
+      this.announcement.set(this.i18n.t('requirementsPicker.announce.batchNothing'));
+      return;
+    }
+    this.commit(result.draft);
+    this.announcement.set(
+      this.i18n.t('requirementsPicker.announce.batchApplied', {
+        count: result.added.length,
+        group: this.groupTitle(result.groupId ?? target),
+      }),
+    );
+  }
+
+  /** The policy's reasons in words, for notes and refusals. */
+  private reasonText(reasons: readonly PrerequisiteRejection[]): string {
+    return describePrerequisiteRejection(reasons, (key, params) => this.i18n.t(key, params));
   }
 
   /** Takes an element out of the rule from the picked list or from a group. */
@@ -408,6 +545,13 @@ export class RequirementsPickerPageComponent {
    */
   save(): void {
     if (this.saving()) return;
+    // The final mutation boundary revalidates every leaf: a refused one is never resent.
+    if (this.invalidLeafIds().length > 0) {
+      this.saveError.set(this.i18n.t('requirementsPicker.invalidBlock'));
+      this.announcement.set(this.i18n.t('requirementsPicker.invalidBlock'));
+      this.focusHeading('requirements-picked-title');
+      return;
+    }
     const invalid = invalidMinXpGroupIds(this.draft());
     if (invalid.length > 0) {
       this.invalidGroup.set(invalid[0]);
@@ -457,6 +601,9 @@ export class RequirementsPickerPageComponent {
     this.edited.set(draft);
     const existing = new Set(draftGroupIds(draft));
     this.markedGroups.set(this.markedGroups().filter(id => existing.has(id)));
+    // A removed group can no longer receive the batch: the root takes over, announced on apply.
+    if (!draftHasGroup(draft, this.activeGroup())) this.activeGroup.set(ROOT_GROUP);
+    if (this.invalidLeafIds().length === 0 && this.saveError()) this.saveError.set('');
   }
 
   /**

@@ -16,6 +16,26 @@ export interface PrerequisiteVerdict {
   readonly reasons: readonly PrerequisiteRejection[];
 }
 
+/** Dictionary key of one reason, a fragment that completes «… cannot be a prerequisite: it …». */
+export function prerequisiteReasonKey(reason: PrerequisiteRejection): string {
+  return `prerequisitePolicy.reason.${reason}`;
+}
+
+/**
+ * The primary reason in words, followed by how many other reasons apply, so a disabled candidate
+ * always says why. `translate` is the caller's `I18nPort.t`; empty when nothing was refused.
+ */
+export function describePrerequisiteRejection(
+  reasons: readonly PrerequisiteRejection[],
+  translate: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  if (reasons.length === 0) return '';
+  const first = translate(prerequisiteReasonKey(reasons[0]));
+  return reasons.length === 1
+    ? first
+    : translate('prerequisitePolicy.reasonList', { first, n: reasons.length - 1 });
+}
+
 interface IndexedNode {
   readonly activity: Activity;
   readonly sectionId: string;

@@ -27,7 +27,6 @@ import {
   NewSection,
   PrerequisiteMode,
   RuleGroup,
-  type RuleSaveRequest,
   isEditableActivity,
   prerequisiteModeOf,
   Progress,
@@ -1163,16 +1162,14 @@ export class RoadmapStore {
   }
 
   /**
-   * Drops a node on a sibling: both exchange their place and their unlock rules. The rules are
-   * saved one after the other, so the second one is validated against the first, and the roadmap
-   * is read once at the end.
+   * Drops a node on a sibling: both exchange their display order and nothing else. Rules and
+   * connections stay with their nodes (R05), so no rule is saved and nothing is unlinked; the
+   * roadmap is read once at the end.
    */
-  swapSiblings(
+  swapSiblingOrder(
     sectionId: string,
     firstActivityId: string,
     secondActivityId: string,
-    firstRule: RuleSaveRequest,
-    secondRule: RuleSaveRequest,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
   ): void {
@@ -1181,16 +1178,8 @@ export class RoadmapStore {
       onError(new Error('roadmap.closed'));
       return;
     }
-    const save = (nodeId: string, choice: RuleSaveRequest): Observable<unknown> =>
-      choice.rule
-        ? this.port.updateRuleTree(courseCohortId, nodeId, choice.rule)
-        : this.port.updateRules(courseCohortId, nodeId, choice.mode, choice.prerequisiteIds);
     this.port
       .swapActivityOrder(courseCohortId, sectionId, firstActivityId, secondActivityId)
-      .pipe(
-        switchMap(() => save(firstActivityId, firstRule)),
-        switchMap(() => save(secondActivityId, secondRule)),
-      )
       .subscribe({
         next: () => {
           this.reload();

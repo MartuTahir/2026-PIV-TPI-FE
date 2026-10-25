@@ -17516,7 +17516,7 @@
     "dragOnSibling": "Soltá para intercambiar con «{{ name }}»",
     "dragOnUnit": "Soltá para mover el nodo a «{{ name }}»",
     "draggingNode": "Moviendo «{{ name }}»",
-    "swapSaved": "Intercambiamos los nodos y sus prerrequisitos",
+    "swapSaved": "Intercambiamos el orden de los nodos; sus prerrequisitos no cambiaron",
     "swapFailed": "No pudimos intercambiar los nodos",
     "moveSaved": "El nodo se movió de unidad",
     "moveFailed": "No pudimos mover el nodo",
@@ -17622,7 +17622,9 @@
     "subsections": "Subsecciones de la unidad",
     "subsectionNodes": "{{ name }} · Nodos: {{ n }}",
     "newNodeInSubsection": "+ Desafío",
-    "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}"
+    "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}",
+    "cannotConnectReason": "No se puede crear el prerrequisito: el nodo de origen {{ reason }}.",
+    "moveRejected": "No se puede mover el nodo: {{ reason }}."
   },
   "entityEditor": {
     "challengeList": {
@@ -18303,8 +18305,8 @@
   "requirementsPicker": {
     "headingNode": "Prerrequisitos del nodo «{{ name }}»",
     "headingUnit": "Prerrequisitos de la unidad «{{ name }}»",
-    "subtitleNode": "Elegí los nodos que el alumno tiene que completar antes. Solo los que vienen antes en la unidad pueden ser prerrequisito.",
-    "subtitleUnit": "Elegí las unidades que el alumno tiene que completar antes. Solo las unidades anteriores pueden ser prerrequisito.",
+    "subtitleNode": "Elegí los nodos que el alumno tiene que completar antes. Pueden ser de cualquier unidad: el orden en el mapa no limita la elección.",
+    "subtitleUnit": "Elegí las unidades que el alumno tiene que completar antes. Puede ser cualquier unidad que no contenga a esta ni forme un ciclo.",
     "back": "Volver",
     "open": "Elegir prerrequisitos",
     "loading": "Cargando el mapa del curso…",
@@ -18314,13 +18316,11 @@
     "notFoundTitle": "No se encontró el elemento",
     "notFoundBody": "El nodo o la unidad ya no está en el curso. Volvé al editor.",
     "canvasTitle": "Mapa simplificado",
-    "canvasHintNode": "Unidades y nodos del curso. Marcá los nodos que vienen antes; los que vienen después no se pueden elegir.",
-    "canvasHintUnit": "Unidades del curso en orden. Marcá las que el alumno tiene que completar antes.",
-    "noneTitle": "No hay nada antes",
-    "noneBody": "Este elemento no tiene otros antes: no puede pedir prerrequisitos.",
+    "canvasHintNode": "Unidades y nodos del curso. Marcá uno o varios nodos y agregalos juntos a la regla; los que no se pueden elegir dicen por qué.",
+    "canvasHintUnit": "Unidades del curso. Marcá una o varias y agregalas juntas a la regla; las que no se pueden elegir dicen por qué.",
+    "noneTitle": "No hay candidatos",
+    "noneBody": "Ningún otro elemento del curso puede ser prerrequisito de este.",
     "sideTitle": "Regla de prerrequisitos",
-    "droppedTitle": "Se quitaron prerrequisitos guardados",
-    "droppedBody": "{{ n }} elementos de la regla guardada ya no vienen antes del elemento o ya no existen. No se van a guardar.",
     "picked": "Marcados ({{ n }})",
     "pickedEmpty": "Todavía no marcaste ninguno.",
     "remove": "Quitar",
@@ -18354,9 +18354,10 @@
     "canvas": {
       "label": "Elementos que pueden ser prerrequisito",
       "self": "Es este mismo: no puede ser prerrequisito",
-      "later": "Va después: no puede ser prerrequisito",
-      "blocked": "«{{ name }}» va después del elemento: no puede ser prerrequisito.",
-      "focus": "Foco en «{{ name }}»."
+      "blocked": "«{{ name }}» no puede ser prerrequisito: {{ reason }}.",
+      "focus": "Foco en «{{ name }}».",
+      "inRule": "Ya está en la regla",
+      "refused": "No se puede: {{ reason }}"
     },
     "announce": {
       "picked": "«{{ name }}» marcado como prerrequisito.",
@@ -18364,7 +18365,33 @@
       "grouped": "Grupo {{ n }} creado con {{ count }} elementos.",
       "groupRemoved": "Grupo {{ n }} quitado; sus elementos quedan en la regla.",
       "groupMarked": "Grupo {{ n }} marcado para agrupar.",
-      "groupUnmarked": "Grupo {{ n }} desmarcado."
+      "groupUnmarked": "Grupo {{ n }} desmarcado.",
+      "batchMarked": "«{{ name }}» agregado a la selección ({{ n }} marcados).",
+      "batchUnmarked": "«{{ name }}» quitado de la selección ({{ n }} marcados).",
+      "batchApplied": "{{ count }} elementos agregados a «{{ group }}».",
+      "batchNothing": "Los elementos marcados ya estaban en la regla: no cambió nada.",
+      "batchRejected": "No se agregó nada: hay elementos que no se pueden pedir.",
+      "activeGroup": "«{{ group }}» es ahora el grupo activo."
+    },
+    "invalidTitle": "Hay prerrequisitos guardados que ya no son válidos",
+    "invalidBody": "{{ n }} elementos de la regla guardada ya no se pueden pedir. Siguen en la regla, marcados como no válidos: quitalos para poder guardar.",
+    "invalidBlock": "Quitá los prerrequisitos no válidos antes de guardar.",
+    "invalidNote": "No válido: {{ reason }}",
+    "activeGroup": "Grupo activo",
+    "useAsActive": "Agregar acá",
+    "useAsActiveAria": "Usar «{{ group }}» como grupo activo de la selección",
+    "batch": {
+      "title": "Selección ({{ n }})",
+      "empty": "Marcá elementos en el mapa para agregarlos juntos a la regla.",
+      "target": "Se agregan a: {{ group }}",
+      "applyActive": "Agregar al grupo activo",
+      "applyAnd": "Agregar como grupo Y",
+      "applyOr": "Agregar como grupo O",
+      "clear": "Limpiar selección",
+      "rejectedTitle": "No se agregó nada",
+      "rejectedBody": "Estos elementos no se pueden pedir y la regla no cambió:",
+      "rejectedRow": "«{{ name }}»: {{ reason }}",
+      "groupMissing": "El grupo activo ya no existe. Elegí otro grupo y volvé a aplicar."
     }
   },
   "inventoryRm": {
@@ -23007,5 +23034,16 @@
       "valueAxisLabel": "Eje de valores",
       "categoryAxisLabel": "Categorías"
     }
+  },
+  "prerequisitePolicy": {
+    "reason": {
+      "missing": "ya no existe en el curso",
+      "self": "es este mismo elemento",
+      "optional": "es opcional y el alumno puede saltearlo",
+      "boundary": "es un inicio o fin de unidad que arma el sistema",
+      "containment": "contiene a este elemento o está dentro de él",
+      "cycle": "formaría un ciclo de prerrequisitos"
+    },
+    "reasonList": "{{ first }} (y {{ n }} motivos más)"
   }
 }

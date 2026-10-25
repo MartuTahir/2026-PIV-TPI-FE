@@ -17516,7 +17516,7 @@
     "dragOnSibling": "Drop to swap with “{{ name }}”",
     "dragOnUnit": "Drop to move the node to “{{ name }}”",
     "draggingNode": "Moving “{{ name }}”",
-    "swapSaved": "The nodes and their prerequisites were swapped",
+    "swapSaved": "The nodes swapped places; their prerequisites did not change",
     "swapFailed": "The nodes could not be swapped",
     "moveSaved": "The node moved to another unit",
     "moveFailed": "The node could not be moved",
@@ -17622,7 +17622,9 @@
     "subsections": "Subsections of the unit",
     "subsectionNodes": "{{ name }} · Nodes: {{ n }}",
     "newNodeInSubsection": "+ Challenge",
-    "newNodeInSubsectionOf": "Add a challenge to the subsection {{ name }}"
+    "newNodeInSubsectionOf": "Add a challenge to the subsection {{ name }}",
+    "cannotConnectReason": "The prerequisite cannot be created: the source node {{ reason }}.",
+    "moveRejected": "The node cannot be moved: {{ reason }}."
   },
   "entityEditor": {
     "challengeList": {
@@ -18303,8 +18305,8 @@
   "requirementsPicker": {
     "headingNode": "Prerequisites of the node “{{ name }}”",
     "headingUnit": "Prerequisites of the unit “{{ name }}”",
-    "subtitleNode": "Pick the nodes the student has to complete first. Only the ones before it in the unit can be a prerequisite.",
-    "subtitleUnit": "Pick the units the student has to complete first. Only the units before it can be a prerequisite.",
+    "subtitleNode": "Choose the nodes the student has to complete first. They can come from any unit: the order on the map does not limit the choice.",
+    "subtitleUnit": "Choose the units the student has to complete first. Any unit that does not contain this one or close a cycle can be chosen.",
     "back": "Back",
     "open": "Pick prerequisites",
     "loading": "Loading the course map…",
@@ -18314,13 +18316,11 @@
     "notFoundTitle": "The element was not found",
     "notFoundBody": "The node or unit is no longer in the course. Go back to the editor.",
     "canvasTitle": "Simplified map",
-    "canvasHintNode": "Units and nodes of the course. Pick the nodes before this one; the ones after it cannot be picked.",
-    "canvasHintUnit": "Units of the course in order. Pick the ones the student has to complete first.",
-    "noneTitle": "Nothing comes before",
-    "noneBody": "This element has nothing before it: it cannot ask for prerequisites.",
+    "canvasHintNode": "Units and nodes of the course. Mark one or more nodes and add them to the rule together; the ones that cannot be chosen say why.",
+    "canvasHintUnit": "Units of the course. Mark one or more and add them to the rule together; the ones that cannot be chosen say why.",
+    "noneTitle": "No candidates",
+    "noneBody": "No other element of the course can be a prerequisite of this one.",
     "sideTitle": "Prerequisite rule",
-    "droppedTitle": "Saved prerequisites were left out",
-    "droppedBody": "{{ n }} elements of the saved rule no longer come before this element or no longer exist. They will not be saved.",
     "picked": "Picked ({{ n }})",
     "pickedEmpty": "Nothing picked yet.",
     "remove": "Remove",
@@ -18354,9 +18354,10 @@
     "canvas": {
       "label": "Elements that can be a prerequisite",
       "self": "This is the element itself: it cannot be a prerequisite",
-      "later": "It comes after: it cannot be a prerequisite",
-      "blocked": "“{{ name }}” comes after the element: it cannot be a prerequisite.",
-      "focus": "Focus on “{{ name }}”."
+      "blocked": "“{{ name }}” cannot be a prerequisite: it {{ reason }}.",
+      "focus": "Focus on “{{ name }}”.",
+      "inRule": "Already in the rule",
+      "refused": "Not allowed: it {{ reason }}"
     },
     "announce": {
       "picked": "“{{ name }}” picked as a prerequisite.",
@@ -18364,7 +18365,33 @@
       "grouped": "Group {{ n }} created with {{ count }} elements.",
       "groupRemoved": "Group {{ n }} removed; its elements stay in the rule.",
       "groupMarked": "Group {{ n }} marked to be grouped.",
-      "groupUnmarked": "Group {{ n }} unmarked."
+      "groupUnmarked": "Group {{ n }} unmarked.",
+      "batchMarked": "“{{ name }}” added to the selection ({{ n }} marked).",
+      "batchUnmarked": "“{{ name }}” removed from the selection ({{ n }} marked).",
+      "batchApplied": "{{ count }} elements added to “{{ group }}”.",
+      "batchNothing": "The marked elements were already in the rule: nothing changed.",
+      "batchRejected": "Nothing was added: some elements cannot be required.",
+      "activeGroup": "“{{ group }}” is now the active group."
+    },
+    "invalidTitle": "Some saved prerequisites are no longer valid",
+    "invalidBody": "{{ n }} elements of the saved rule can no longer be required. They stay in the rule, marked as invalid: remove them to save.",
+    "invalidBlock": "Remove the invalid prerequisites before saving.",
+    "invalidNote": "Invalid: {{ reason }}",
+    "activeGroup": "Active group",
+    "useAsActive": "Add here",
+    "useAsActiveAria": "Use “{{ group }}” as the active group of the selection",
+    "batch": {
+      "title": "Selection ({{ n }})",
+      "empty": "Mark elements on the map to add them to the rule together.",
+      "target": "They go into: {{ group }}",
+      "applyActive": "Add to the active group",
+      "applyAnd": "Add as an AND group",
+      "applyOr": "Add as an OR group",
+      "clear": "Clear selection",
+      "rejectedTitle": "Nothing was added",
+      "rejectedBody": "These elements cannot be required and the rule did not change:",
+      "rejectedRow": "“{{ name }}”: it {{ reason }}",
+      "groupMissing": "The active group no longer exists. Choose another group and apply again."
     }
   },
   "inventoryRm": {
@@ -23007,5 +23034,16 @@
       "valueAxisLabel": "Value axis",
       "categoryAxisLabel": "Categories"
     }
+  },
+  "prerequisitePolicy": {
+    "reason": {
+      "missing": "no longer exists in the course",
+      "self": "is this same element",
+      "optional": "is optional, so the student may skip it",
+      "boundary": "is a unit start or end wired by the system",
+      "containment": "contains this element or sits inside it",
+      "cycle": "would close a prerequisite cycle"
+    },
+    "reasonList": "{{ first }} (and {{ n }} more reasons)"
   }
 }

@@ -846,7 +846,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       const fixture = await create();
       const component = fixture.componentInstance;
 
-      const offered = component.zoneCandidates('zone-1').map(candidate => candidate.id);
+      const offered = component
+        .zoneCandidates('zone-1')
+        .filter(candidate => !candidate.blocked)
+        .map(candidate => candidate.id);
 
       expect(offered).toContain(component.sections()[0].id);
       expect(offered).not.toContain(unitId);
@@ -1010,7 +1013,9 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     component.select(src);
     component.startConnectMode();
     component.confirmConnect(src);
-    expect(component.liveAnnouncement()).toBe('No se puede crear la relación: formaría un ciclo');
+    expect(component.liveAnnouncement()).toBe(
+      'No se puede crear el prerrequisito: el nodo de origen es este mismo elemento.',
+    );
 
     // Error from store / API
     const storeSpy = vi

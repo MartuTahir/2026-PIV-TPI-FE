@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Activity, RuleGroup, Section } from '../data-access/roadmap/roadmap.models';
+import type { PrerequisiteRejection, PrerequisiteVerdict } from './prerequisite-policy';
 import { needsRuleTree } from './rule-tree';
 import {
   addDraftLeaf,
+  applyCandidateBatch,
+  canvasVerdictOf,
   dissolveDraftGroup,
   draftFromRule,
   draftGroupIds,
@@ -12,6 +15,7 @@ import {
   draftToRule,
   emptyRequirementDraft,
   groupMarkedOperands,
+  invalidDraftLeafIds,
   invalidMinXpGroupIds,
   isInternalUrl,
   lastGroupId,
@@ -22,9 +26,11 @@ import {
   requirementSummary,
   setDraftMinXp,
   setDraftOp,
+  toggleBatchCandidate,
   toggleDraftLeaf,
   type RequirementDraft,
   type RequirementGroupDraft,
+  type RequirementLeafDraft,
   type RequirementRef,
   type RequirementWords,
 } from './requirement-picker';
@@ -78,33 +84,63 @@ describe('requirementCanvasOf', () => {
     unit('u3', []),
   ];
 
-  it('offers a node only the nodes above it in its own unit, never itself', () => {
+  it('offers a node every other node of the course, whatever its position or unit', () => {
     const canvas = requirementCanvasOf(sections, 'node', 'b');
 
     expect(canvas).not.toBeNull();
     expect(canvas?.ownerName).toBe('Nodo b');
-    expect(canvas?.units.map(item => item.id)).toEqual(['u1']);
-    expect(canvas?.units[0].items.map(item => item.id)).toEqual(['a', 'b']);
-    expect(canvas?.units[0].items.map(item => item.eligible)).toEqual([true, false]);
+    expect(canvas?.ownerUnitId).toBe('u1');
+    expect(canvas?.units.map(item => item.id)).toEqual(['u1', 'u2', 'u3']);
+    expect(requirementItemsOf(canvas!).map(item => [item.id, item.eligible])).toEqual([
+      ['a', true],
+      ['b', false],
+      ['c', true],
+      ['d', true],
+    ]);
+    expect(requirementItemsOf(canvas!).map(item => item.index)).toEqual([0, 1, 2, 3]);
     expect(canvas?.units[0].items[1].self).toBe(true);
+    expect(canvas?.units[0].items[1].reasons).toEqual(['self']);
+  });
+
+  it('lets a node require one placed after it (order is not a rule)', () => {
+    const canvas = requirementCanvasOf(sections, 'node', 'a');
+
+    expect(requirementItemsOf(canvas!).find(item => item.id === 'b')?.eligible).toBe(true);
+  });
+
+  it('refuses an optional node and a cycle, saying why', () => {
+    const withOptional = [
+      unit('u1', [node('a'), node('b', { isMandatory: false })]),
+      unit('u2', [node('c', { rule: { op: 'AND', operands: [{ elementId: 'a' }] } })]),
+    ];
+    const canvas = requirementCanvasOf(withOptional, 'node', 'a');
+    const items = requirementItemsOf(canvas!);
+
+    expect(items.find(item => item.id === 'b')?.reasons).toEqual(['optional']);
+    expect(items.find(item => item.id === 'c')?.reasons).toEqual(['cycle']);
+    expect(canvasVerdictOf(canvas!, 'node')('ghost')).toEqual({
+      allowed: false,
+      reasons: ['missing'],
+    });
   });
 
   it('skips the boundary nodes the system wires to the unit', () => {
     const canvas = requirementCanvasOf(sections, 'node', 'a');
 
-    expect(requirementItemsOf(canvas!).map(item => item.id)).toEqual(['a', 'b']);
+    expect(canvas?.units[0].items.map(item => item.id)).toEqual(['a', 'b']);
     expect(requirementItemsOf(canvas!)[0].self).toBe(true);
   });
 
-  it('offers a unit only the units before it, in course order', () => {
+  it('offers a unit every other unit of the course, before or after it', () => {
     const canvas = requirementCanvasOf(sections, 'section', 'u2');
 
     expect(canvas?.ownerName).toBe('Unidad u2');
     expect(canvas?.units.map(item => [item.id, item.eligible])).toEqual([
       ['u1', true],
       ['u2', false],
-      ['u3', false],
+      ['u3', true],
     ]);
+    expect(canvas?.units[1].reasons).toEqual(['self']);
     expect(canvas?.units[0].nodeNames).toEqual(['Nodo a', 'Nodo b']);
   });
 
@@ -300,21 +336,32 @@ describe('draftFromRule', () => {
         { op: 'OR', operands: [{ elementId: 'b' }, { elementId: 'c' }] },
       ],
     };
-    const { draft, dropped } = draftFromRule(rule, new Set(['a', 'b', 'c']));
+    const { draft, invalid } = draftFromRule(rule, new Set(['a', 'b', 'c']));
 
-    expect(dropped).toEqual([]);
+    expect(invalid).toEqual([]);
     expect(draft.op).toBe('AND');
     expect(draftGroupIds(draft)).toEqual([1]);
     expect(draftLeafIds(draft)).toEqual(['a', 'b', 'c']);
     expect(draftToRule(draft)).toEqual(rule);
   });
 
-  it('drops the leaves the canvas does not know and reports them', () => {
-    const rule: RuleGroup = { op: 'OR', operands: [{ elementId: 'a' }, { elementId: 'ghost' }] };
-    const { draft, dropped } = draftFromRule(rule, new Set(['a']));
+  it('keeps the leaves the policy refuses where they were and reports them', () => {
+    const rule: RuleGroup = {
+      op: 'AND',
+      operands: [
+        { elementId: 'a' },
+        { op: 'OR', operands: [{ elementId: 'ghost' }, { elementId: 'b' }] },
+      ],
+    };
+    const { draft, invalid } = draftFromRule(rule, new Set(['a', 'b']));
 
-    expect(dropped).toEqual(['ghost']);
-    expect(draftLeafIds(draft)).toEqual(['a']);
+    expect(invalid).toEqual(['ghost']);
+    expect(draftLeafIds(draft)).toEqual(['a', 'ghost', 'b']);
+    expect(draftToRule(draft)).toEqual(rule);
+    const verdict = (id: string): PrerequisiteVerdict =>
+      id === 'ghost' ? { allowed: false, reasons: ['missing'] } : { allowed: true, reasons: [] };
+    expect(invalidDraftLeafIds(draft, verdict)).toEqual(['ghost']);
+    expect(invalidDraftLeafIds(removeDraftLeaf(draft, 'ghost'), verdict)).toEqual([]);
   });
 });
 
@@ -395,7 +442,7 @@ describe('isInternalUrl', () => {
 });
 
 describe('subsection requirement candidates', () => {
-  it('finds a node in a subsection and only offers earlier siblings', () => {
+  it('finds a node in a subsection and offers its siblings in any position', () => {
     const parent = unit('parent');
     parent.subsections = [unit('sub', [node('a'), node('b'), node('c')])];
     const canvas = requirementCanvasOf([parent], 'node', 'b');
@@ -405,6 +452,77 @@ describe('subsection requirement candidates', () => {
         requirementItemsOf(canvas)
           .filter(item => item.eligible)
           .map(item => item.id),
-    ).toEqual(['a']);
+    ).toEqual(['a', 'c']);
+  });
+});
+
+describe('applyCandidateBatch', () => {
+  const leaf = (id: string): RequirementLeafDraft => ({ kind: 'leaf', itemId: id });
+  const allow =
+    (refused: Record<string, PrerequisiteRejection> = {}) =>
+    (id: string): PrerequisiteVerdict =>
+      refused[id] ? { allowed: false, reasons: [refused[id]] } : { allowed: true, reasons: [] };
+  const base: RequirementDraft = {
+    op: 'AND',
+    minXpText: '200',
+    operands: [leaf('a'), { kind: 'group', id: 1, op: 'OR', minXpText: '', operands: [leaf('b')] }],
+  };
+
+  it('adds the whole batch to the active group and nothing else', () => {
+    const result = applyCandidateBatch(base, ['c', 'd'], 1, 'active', allow());
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.added).toEqual(['c', 'd']);
+    expect(result.draft.minXpText).toBe('200');
+    expect(groupOf(result.draft, 1)?.operands).toEqual([leaf('b'), leaf('c'), leaf('d')]);
+    expect(result.draft.operands[0]).toEqual(leaf('a'));
+  });
+
+  it('wraps the batch in a new AND or OR group inside the active one', () => {
+    const result = applyCandidateBatch(base, ['c', 'd'], 0, 'or', allow());
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.groupId).toBe(2);
+    expect(groupOf(result.draft, 2)).toEqual({
+      kind: 'group',
+      id: 2,
+      op: 'OR',
+      minXpText: '',
+      operands: [leaf('c'), leaf('d')],
+    });
+    expect(groupOf(result.draft, 1)).toEqual(groupOf(base, 1));
+  });
+
+  it('rejects the whole batch when one element is refused, with every reason', () => {
+    const result = applyCandidateBatch(base, ['c', 'x'], 0, 'active', allow({ x: 'cycle' }));
+
+    expect(result).toEqual({
+      ok: false,
+      cause: 'rejected',
+      rejected: [{ id: 'x', reasons: ['cycle'] }],
+    });
+  });
+
+  it('skips elements already in the draft and refuses a group that is gone', () => {
+    const again = applyCandidateBatch(base, ['a', 'b'], 0, 'and', allow());
+    expect(again.ok && again.draft).toBe(base);
+
+    expect(applyCandidateBatch(base, ['c'], 9, 'active', allow())).toEqual({
+      ok: false,
+      cause: 'group-missing',
+      rejected: [],
+    });
+    expect(applyCandidateBatch(base, [], 0, 'active', allow())).toEqual({
+      ok: false,
+      cause: 'empty',
+      rejected: [],
+    });
+  });
+
+  it('toggles a candidate in the batch keeping the marking order', () => {
+    expect(toggleBatchCandidate(['a'], 'b')).toEqual(['a', 'b']);
+    expect(toggleBatchCandidate(['a', 'b'], 'a')).toEqual(['b']);
   });
 });

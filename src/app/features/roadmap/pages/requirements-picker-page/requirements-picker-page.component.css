@@ -93,6 +93,19 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Said in words, not only in colour: the note names the reason. */
+.picked-invalid {
+  display: block;
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--tpi-danger);
+}
+
+.group-active {
+  font-weight: 400;
+  color: var(--tpi-text-secondary);
+}
+
 .group-actions {
   display: flex;
   flex-wrap: wrap;

@@ -11,11 +11,12 @@ const NODE_UNITS: RequirementUnit[] = [
     name: 'Unidad 1',
     order: 0,
     eligible: false,
+    reasons: [],
     nodeNames: ['A', 'B', 'Este'],
     items: [
-      { id: 'a', name: 'A', eligible: true, self: false, index: 0 },
-      { id: 'b', name: 'B', eligible: false, self: false, index: 1 },
-      { id: 'c', name: 'Este', eligible: false, self: true, index: 2 },
+      { id: 'a', name: 'A', eligible: true, self: false, index: 0, reasons: [] },
+      { id: 'b', name: 'B', eligible: false, self: false, index: 1, reasons: ['optional'] },
+      { id: 'c', name: 'Este', eligible: false, self: true, index: 2, reasons: ['self'] },
     ],
   },
 ];
@@ -26,6 +27,7 @@ const UNIT_UNITS: RequirementUnit[] = [
     name: 'Unidad 1',
     order: 0,
     eligible: true,
+    reasons: [],
     nodeNames: ['A', 'B'],
     items: [],
   },
@@ -34,6 +36,7 @@ const UNIT_UNITS: RequirementUnit[] = [
     name: 'Unidad 2',
     order: 1,
     eligible: false,
+    reasons: ['containment'],
     nodeNames: ['C'],
     items: [],
   },
@@ -77,7 +80,7 @@ describe('RequirementsCanvasComponent', () => {
     expect(buttons()[0].textContent).toContain('✓');
   });
 
-  it('says why a node that comes after the owner cannot be picked and does not pick it', () => {
+  it('says why the policy refuses a node and does not mark it', () => {
     const component = open('node', NODE_UNITS);
     const picked: RequirementPick[] = [];
     const blocked: string[] = [];
@@ -88,7 +91,7 @@ describe('RequirementsCanvasComponent', () => {
 
     expect(picked).toEqual([]);
     expect(blocked).toEqual(['B']);
-    expect(buttons()[1].textContent).toContain('Va después');
+    expect(buttons()[1].textContent).toContain('es opcional');
   });
 
   it('emits a pick for an eligible node', () => {
@@ -99,6 +102,17 @@ describe('RequirementsCanvasComponent', () => {
     buttons()[0].click();
 
     expect(picked).toEqual([{ id: 'a', name: 'A', selected: true }]);
+  });
+
+  it('says when an eligible node is already in the rule', () => {
+    fixture = TestBed.createComponent(RequirementsCanvasComponent);
+    fixture.componentRef.setInput('mode', 'node');
+    fixture.componentRef.setInput('units', NODE_UNITS);
+    fixture.componentRef.setInput('inRule', ['a']);
+    fixture.detectChanges();
+
+    expect(buttons()[0].getAttribute('aria-pressed')).toBe('false');
+    expect(buttons()[0].textContent).toContain('Ya está en la regla');
   });
 
   it('moves the focus with the arrow keys along the buttons', () => {
@@ -118,5 +132,6 @@ describe('RequirementsCanvasComponent', () => {
     expect(buttons()[0].getAttribute('aria-pressed')).toBe('true');
     expect(buttons()[1].getAttribute('aria-disabled')).toBe('true');
     expect(buttons()[1].textContent).toContain('Unidad 2');
+    expect(buttons()[1].textContent).toContain('contiene a este elemento');
   });
 });

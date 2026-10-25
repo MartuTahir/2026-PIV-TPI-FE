@@ -1,18 +1,22 @@
 import type {
+  Connection,
   PrerequisiteMode,
   RuleGroup,
   RuleNode,
   Section,
 } from '../data-access/roadmap/roadmap.models';
 import { isEditableActivity, withSubsections } from '../data-access/roadmap/roadmap.models';
+import {
+  prerequisitePolicy,
+  type PrerequisiteRejection,
+  type PrerequisiteVerdict,
+} from './prerequisite-policy';
 import { isRuleGroup, isValidMinXp, parseMinXp } from './rule-tree';
 
 /**
- * What the requirements picker edits: the prerequisites of a node (the nodes above it in its own
- * unit) or of a unit (the units before it in the course). The order is strict — only an element
- * with a lower index can be a prerequisite — and the backend does not enforce it, so the screen
- * does: {@link requirementCanvasOf} offers nothing that comes later, and {@link RequirementItem}
- * says whether it can be picked.
+ * What the requirements picker edits: the prerequisites of a node or of a unit. Eligibility comes
+ * from {@link prerequisitePolicy} only — display order, canvas position and unit never decide it —
+ * and every refused element says why through {@link RequirementItem.reasons}.
  */
 export type RequirementOwner = 'node' | 'section';
 
@@ -20,12 +24,14 @@ export type RequirementOwner = 'node' | 'section';
 export interface RequirementItem {
   readonly id: string;
   readonly name: string;
-  /** It comes before the owner, so it can be a prerequisite. */
+  /** The shared policy allows it as a new prerequisite of the owner. */
   readonly eligible: boolean;
   /** The owner itself: shown to place it, never selectable. */
   readonly self: boolean;
-  /** 0-based position among the items of its unit, used to keep the rule in course order. */
+  /** 0-based position in course order across every unit, used to keep the rule stable. */
   readonly index: number;
+  /** Why the policy refuses it; empty when eligible. The first one is the primary reason. */
+  readonly reasons: readonly PrerequisiteRejection[];
 }
 
 /** A unit of the canvas: a big shape with its nodes inside. */
@@ -33,11 +39,13 @@ export interface RequirementUnit {
   readonly id: string;
   readonly name: string;
   readonly order: number;
-  /** The unit comes before the owner unit, so a unit rule can require it. */
+  /** A unit rule may require this unit. Always false for a node owner. */
   readonly eligible: boolean;
+  /** Why a unit owner cannot require it; empty when eligible or when the owner is a node. */
+  readonly reasons: readonly PrerequisiteRejection[];
   /** Names of the unit's nodes, only to draw them inside the shape. */
   readonly nodeNames: readonly string[];
-  /** What the rule can require inside this unit: only a node owner has targets. */
+  /** What a node rule can require inside this unit: only a node owner has targets. */
   readonly items: readonly RequirementItem[];
 }
 
@@ -45,62 +53,103 @@ export interface RequirementUnit {
 export interface RequirementCanvas {
   readonly ownerName: string;
   readonly units: readonly RequirementUnit[];
-  /** Owner unit, when the owner is a node: the only unit with selectable nodes. */
+  /** Owner unit, when the owner is a node. */
   readonly ownerUnitId?: string;
 }
 
+const SELF: PrerequisiteVerdict = { allowed: false, reasons: ['self'] };
+
 /**
- * Builds the canvas of a node or a unit. A node sees its own unit, with every node marked as
- * eligible or not; a unit sees the whole course, with the units before it eligible. Nothing after
- * the owner and the owner itself are ever offered as a prerequisite.
+ * Builds the canvas of a node or a unit. Both owners see every unit of the course (subsections
+ * included, once each); a node owner sees every editable node as a target, a unit owner every unit.
+ * The owner is shown but never selectable. `connections` feed the cycle check of the policy.
  */
 export function requirementCanvasOf(
   sections: readonly Section[],
   owner: RequirementOwner,
   ownerId: string,
+  connections: readonly Connection[] = [],
 ): RequirementCanvas | null {
-  sections = withSubsections(sections);
+  const all = [
+    ...new Map(withSubsections(sections).map(section => [section.id, section])).values(),
+  ];
+  const validate = prerequisitePolicy(all, connections);
   if (owner === 'section') {
-    const index = sections.findIndex(section => section.id === ownerId);
-    if (index < 0) return null;
+    const own = all.find(section => section.id === ownerId);
+    if (!own) return null;
     return {
-      ownerName: sections[index].name,
-      units: sections.map((section, order) => ({
+      ownerName: own.name,
+      units: all.map((section, order) => {
+        const verdict =
+          section.id === ownerId
+            ? SELF
+            : validate({ kind: 'section', id: ownerId }, { kind: 'section', id: section.id });
+        return {
+          id: section.id,
+          name: section.name,
+          order,
+          eligible: verdict.allowed,
+          reasons: verdict.reasons,
+          nodeNames: section.activities.filter(isEditableActivity).map(node => node.name),
+          items: [],
+        };
+      }),
+    };
+  }
+  const ownerUnit = all.find(section => section.activities.some(node => node.id === ownerId));
+  const ownerNode = ownerUnit?.activities.find(node => node.id === ownerId);
+  if (!ownerUnit || !ownerNode || !isEditableActivity(ownerNode)) return null;
+  let position = 0;
+  return {
+    ownerName: ownerNode.name,
+    ownerUnitId: ownerUnit.id,
+    units: all.map((section, order) => {
+      const nodes = section.activities.filter(isEditableActivity);
+      return {
         id: section.id,
         name: section.name,
         order,
-        eligible: order < index,
-        nodeNames: section.activities.filter(isEditableActivity).map(node => node.name),
-        items: [],
-      })),
-    };
-  }
-  for (const section of sections) {
-    const nodes = section.activities.filter(isEditableActivity);
-    const index = nodes.findIndex(node => node.id === ownerId);
-    if (index < 0) continue;
-    return {
-      ownerName: nodes[index].name,
-      ownerUnitId: section.id,
-      units: [
-        {
-          id: section.id,
-          name: section.name,
-          order: 0,
-          eligible: false,
-          nodeNames: nodes.map(node => node.name),
-          items: nodes.map((node, position) => ({
+        eligible: false,
+        reasons: [],
+        nodeNames: nodes.map(node => node.name),
+        items: nodes.map(node => {
+          const self = node.id === ownerId;
+          const verdict = self
+            ? SELF
+            : validate({ kind: 'node', id: ownerId }, { kind: 'node', id: node.id });
+          return {
             id: node.id,
             name: node.name,
-            eligible: position < index,
-            self: position === index,
-            index: position,
-          })),
-        },
-      ],
-    };
+            eligible: verdict.allowed,
+            self,
+            index: position++,
+            reasons: verdict.reasons,
+          };
+        }),
+      };
+    }),
+  };
+}
+
+/**
+ * The verdict of the policy for each candidate of a canvas, which the batch apply and the save
+ * boundary revalidate. An id the canvas does not know is `missing`, never silently allowed.
+ */
+export function canvasVerdictOf(
+  canvas: RequirementCanvas,
+  owner: RequirementOwner,
+): (id: string) => PrerequisiteVerdict {
+  const verdicts = new Map<string, PrerequisiteVerdict>();
+  if (owner === 'section') {
+    canvas.units.forEach(unit =>
+      verdicts.set(unit.id, { allowed: unit.eligible, reasons: unit.reasons }),
+    );
+  } else {
+    requirementItemsOf(canvas).forEach(item =>
+      verdicts.set(item.id, { allowed: item.eligible, reasons: item.reasons }),
+    );
   }
-  return null;
+  return id => verdicts.get(id) ?? { allowed: false, reasons: ['missing'] };
 }
 
 /** The items of a canvas in course order, the owner included: used to look names and positions up. */
@@ -438,21 +487,21 @@ function groupOf(
 }
 
 /**
- * Reads a saved rule into the draft. Leaves the rule names but the canvas does not know are
- * dropped and reported in `dropped`, so the screen can warn before saving something different.
+ * Reads a saved rule into the draft without losing anything: a leaf the policy no longer allows,
+ * or one the canvas does not know at all, stays in the draft where it was and is reported in
+ * `invalid`, so the screen shows it as removable and the save boundary refuses to resend it.
  */
 export function draftFromRule(
   rule: RuleGroup,
-  known: ReadonlySet<string>,
-): { draft: RequirementDraft; dropped: string[] } {
-  const dropped: string[] = [];
+  allowed: ReadonlySet<string>,
+): { draft: RequirementDraft; invalid: string[] } {
+  const invalid: string[] = [];
   let nextId = 0;
   const build = (operands: readonly RuleNode[]): RequirementDraftNode[] =>
     operands.flatMap<RequirementDraftNode>(operand => {
       if (!isRuleGroup(operand)) {
-        if (!known.has(operand.elementId)) {
-          dropped.push(operand.elementId);
-          return [];
+        if (!allowed.has(operand.elementId) && !invalid.includes(operand.elementId)) {
+          invalid.push(operand.elementId);
         }
         return [requirementLeaf(operand.elementId)];
       }
@@ -476,8 +525,110 @@ export function draftFromRule(
       minXpText: rule.minXp === undefined ? '' : String(rule.minXp),
       operands,
     },
-    dropped,
+    invalid,
   };
+}
+
+/** Leaves of the draft the policy refuses: a saved one may stay visible, but it cannot be sent. */
+export function invalidDraftLeafIds(
+  draft: RequirementDraft,
+  verdictOf: (id: string) => PrerequisiteVerdict,
+): string[] {
+  return draftLeafIds(draft).filter(id => !verdictOf(id).allowed);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Candidate batch: elements marked on the canvas, kept apart from the draft until applied. The
+// owner is fixed when the picker opens; marking never edits the rule, applying does it at once.
+// ---------------------------------------------------------------------------------------------
+
+/** Where a batch goes: into the active group, or wrapped in a new AND / OR group inside it. */
+export type BatchApplyMode = 'active' | 'and' | 'or';
+
+/** One refused element of a batch with every reason the policy gave. */
+export interface BatchRejection {
+  readonly id: string;
+  readonly reasons: readonly PrerequisiteRejection[];
+}
+
+export type BatchApplyResult =
+  | {
+      readonly ok: true;
+      readonly draft: RequirementDraft;
+      /** Elements the draft did not have yet, in batch order. */
+      readonly added: readonly string[];
+      /** Id of the group created by an AND / OR apply, when one was created. */
+      readonly groupId?: number;
+    }
+  | {
+      readonly ok: false;
+      readonly cause: 'rejected' | 'group-missing' | 'empty';
+      readonly rejected: readonly BatchRejection[];
+    };
+
+/** Marks or unmarks one candidate, keeping the batch in the order the teacher marked it. */
+export function toggleBatchCandidate(batch: readonly string[], id: string): string[] {
+  return batch.includes(id) ? batch.filter(item => item !== id) : [...batch, id];
+}
+
+/** Whether the group exists: the root (0) always does. */
+export function draftHasGroup(draft: RequirementDraft, groupId: number): boolean {
+  return groupId === 0 || draftGroupIds(draft).includes(groupId);
+}
+
+/** Appends operands to the root (0) or to one group, leaving every other group untouched. */
+function appendToGroup(
+  draft: RequirementDraft,
+  groupId: number,
+  extra: readonly RequirementDraftNode[],
+): RequirementDraft {
+  if (groupId === 0) return { ...draft, operands: [...draft.operands, ...extra] };
+  const visit = (node: RequirementDraftNode): RequirementDraftNode => {
+    if (node.kind === 'leaf') return node;
+    return {
+      ...node,
+      operands: node.id === groupId ? [...node.operands, ...extra] : node.operands.map(visit),
+    };
+  };
+  return { ...draft, operands: draft.operands.map(visit) };
+}
+
+/**
+ * Applies a batch to the draft all or nothing. Every element is revalidated with `verdictOf`
+ * against the latest state; one refusal rejects the whole batch with every reason, and a target
+ * group that no longer exists rejects it too. Elements already required anywhere in the draft are
+ * skipped, so applying twice never duplicates a leaf; when nothing new is left the draft is
+ * returned unchanged. `and` / `or` wrap the new elements in a new group inside the active one.
+ */
+export function applyCandidateBatch(
+  draft: RequirementDraft,
+  batch: readonly string[],
+  groupId: number,
+  mode: BatchApplyMode,
+  verdictOf: (id: string) => PrerequisiteVerdict,
+): BatchApplyResult {
+  const ids = [...new Set(batch)];
+  if (ids.length === 0) return { ok: false, cause: 'empty', rejected: [] };
+  const rejected = ids.flatMap(id => {
+    const verdict = verdictOf(id);
+    return verdict.allowed ? [] : [{ id, reasons: verdict.reasons }];
+  });
+  if (rejected.length > 0) return { ok: false, cause: 'rejected', rejected };
+  if (!draftHasGroup(draft, groupId)) return { ok: false, cause: 'group-missing', rejected: [] };
+  const present = new Set(draftLeafIds(draft));
+  const added = ids.filter(id => !present.has(id));
+  if (added.length === 0) return { ok: true, draft, added };
+  const leaves = added.map(requirementLeaf);
+  if (mode === 'active') return { ok: true, draft: appendToGroup(draft, groupId, leaves), added };
+  const created = lastGroupId(draft) + 1;
+  const group: RequirementGroupDraft = {
+    kind: 'group',
+    id: created,
+    op: mode === 'or' ? 'OR' : 'AND',
+    minXpText: '',
+    operands: leaves,
+  };
+  return { ok: true, draft: appendToGroup(draft, groupId, [group]), added, groupId: created };
 }
 
 /**

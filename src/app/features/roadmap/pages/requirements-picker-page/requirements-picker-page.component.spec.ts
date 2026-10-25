@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import type { Activity, Section } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import type { RequirementPick } from '../../ui/requirements-canvas/requirements-canvas.component';
 import { RequirementsPickerPageComponent } from './requirements-picker-page.component';
 
 function mount(): {
@@ -23,8 +24,13 @@ function mount(): {
     positionX: 0,
     positionY: 0,
   }));
+  const other: Activity[] = [
+    { id: 'd', name: 'd', type: 'theory', isMandatory: false, positionX: 0, positionY: 0 },
+    { id: 'e', name: 'e', type: 'theory', isMandatory: true, positionX: 0, positionY: 0 },
+  ];
   const sections: Section[] = [
     { id: 'unit', name: 'Unit', order: 0, xpThreshold: 0, activities: nodes },
+    { id: 'other', name: 'Other', order: 1, xpThreshold: 0, activities: other },
   ];
   const params = new BehaviorSubject(convertToParamMap({ id: 'course-1' }));
   const query = new BehaviorSubject(convertToParamMap({ owner: 'node', id: 'b' }));
@@ -49,6 +55,7 @@ function mount(): {
           connections: signal([
             { id: 'ab', nodeOriginId: 'a', nodeDestinationId: 'b' },
             { id: 'bc', nodeOriginId: 'b', nodeDestinationId: 'c' },
+            { id: 'dc', nodeOriginId: 'd', nodeDestinationId: 'c' },
           ]),
           ensureOpen: vi.fn(),
           saveRules,
@@ -74,7 +81,8 @@ describe('RequirementsPickerPageComponent route reuse', () => {
 
     query.next(convertToParamMap({ owner: 'node', id: 'c' }));
 
-    expect(page.leafIds()).toEqual(['b']);
+    expect(page.leafIds()).toEqual(['b', 'd']);
+    page.removeLeaf('d');
     expect(page.draft().minXpText).toBe('');
     expect(page.markedGroups()).toEqual([]);
     expect(page.saveError()).toBe('');
@@ -104,5 +112,78 @@ describe('RequirementsPickerPageComponent route reuse', () => {
 
     expect(saveRules).not.toHaveBeenCalled();
     expect(page.saving()).toBe(false);
+  });
+});
+
+describe('RequirementsPickerPageComponent candidate batch', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const pick = (id: string): RequirementPick => ({ id, name: id, selected: true });
+
+  it('applies a batch from another unit to the active group without touching the rest', () => {
+    const { page, saveRules } = mount();
+    page.onToggled(pick('e'));
+    page.onToggled(pick('a'));
+
+    expect(page.leafIds()).toEqual(['a']);
+    page.applyBatch('or');
+
+    expect(page.batch()).toEqual([]);
+    expect(page.leafIds()).toEqual(['a', 'e']);
+    expect(page.draft().operands[1]).toMatchObject({ kind: 'group', op: 'OR' });
+    page.save();
+    expect(saveRules).toHaveBeenCalledWith(
+      'b',
+      expect.objectContaining({ prerequisiteIds: ['a', 'e'] }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('rejects the whole batch when one candidate closes a cycle, with no partial edit', () => {
+    const { page } = mount();
+    page.onToggled(pick('e'));
+    page.onToggled(pick('c'));
+
+    page.applyBatch('active');
+
+    expect(page.leafIds()).toEqual(['a']);
+    expect(page.batch()).toEqual(['e', 'c']);
+    expect(page.rejectedRows().map(row => row.id)).toEqual(['c']);
+  });
+
+  it('keeps an invalid saved prerequisite visible and saves only after it is removed', () => {
+    const { page, query, saveRules } = mount();
+    query.next(convertToParamMap({ owner: 'node', id: 'c' }));
+
+    expect(page.invalidLeafIds()).toEqual(['d']);
+    expect(page.pickedRows().find(row => row.id === 'd')?.invalidNote).not.toBe('');
+    page.save();
+    expect(saveRules).not.toHaveBeenCalled();
+    expect(page.saveError()).not.toBe('');
+
+    page.removeLeaf('d');
+    page.save();
+    expect(saveRules).toHaveBeenCalledWith(
+      'c',
+      { mode: 'AND', prerequisiteIds: ['b'] },
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('moves the batch target with the active group and falls back to the root when it goes', () => {
+    const { page } = mount();
+    page.onToggled(pick('e'));
+    page.applyBatch('and');
+    expect(page.activeGroup()).toBe(0);
+
+    page.setActiveGroup(1);
+    page.onToggled(pick('a'));
+    page.applyBatch('active');
+    expect(page.activeGroup()).toBe(1);
+
+    page.removeGroup(1);
+    expect(page.activeGroup()).toBe(0);
   });
 });

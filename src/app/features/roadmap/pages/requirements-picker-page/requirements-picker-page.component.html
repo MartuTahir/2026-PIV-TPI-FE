@@ -47,7 +47,8 @@
         <app-requirements-canvas
           [mode]="owner()"
           [units]="current.units"
-          [selected]="leafIds()"
+          [selected]="batch()"
+          [inRule]="leafIds()"
           (toggled)="onToggled($event)"
         />
       }
@@ -58,11 +59,87 @@
         {{ 'requirementsPicker.sideTitle' | t }}
       </h2>
 
-      @if (droppedCount() > 0) {
-        <generic-callout tone="warning" [title]="'requirementsPicker.droppedTitle' | t">
-          {{ 'requirementsPicker.droppedBody' | t: { n: droppedCount() } }}
+      @if (invalidLeafIds().length > 0) {
+        <generic-callout tone="warning" [title]="'requirementsPicker.invalidTitle' | t">
+          {{ 'requirementsPicker.invalidBody' | t: { n: invalidLeafIds().length } }}
         </generic-callout>
       }
+
+      <section class="block" aria-labelledby="requirements-batch-title">
+        <h3 id="requirements-batch-title" class="block-title">
+          {{ 'requirementsPicker.batch.title' | t: { n: batchRows().length } }}
+        </h3>
+        @if (batchRows().length === 0) {
+          <p class="hint">{{ 'requirementsPicker.batch.empty' | t }}</p>
+        } @else {
+          <ul class="picked-list">
+            @for (row of batchRows(); track row.id) {
+              <li class="picked-row">
+                <span class="picked-name">{{ row.name }}</span>
+              </li>
+            }
+          </ul>
+        }
+        <p class="hint">
+          {{ 'requirementsPicker.batch.target' | t: { group: activeGroupTitle() } }}
+        </p>
+        <div class="group-actions">
+          <button
+            type="button"
+            genericButton
+            variant="primary"
+            size="sm"
+            [disabled]="batchRows().length === 0"
+            (click)="applyBatch('active')"
+          >
+            {{ 'requirementsPicker.batch.applyActive' | t }}
+          </button>
+          <button
+            type="button"
+            genericButton
+            variant="secondary"
+            size="sm"
+            [disabled]="batchRows().length === 0"
+            (click)="applyBatch('and')"
+          >
+            {{ 'requirementsPicker.batch.applyAnd' | t }}
+          </button>
+          <button
+            type="button"
+            genericButton
+            variant="secondary"
+            size="sm"
+            [disabled]="batchRows().length === 0"
+            (click)="applyBatch('or')"
+          >
+            {{ 'requirementsPicker.batch.applyOr' | t }}
+          </button>
+          <button
+            type="button"
+            genericButton
+            variant="quiet"
+            size="sm"
+            [disabled]="batchRows().length === 0"
+            (click)="clearBatch()"
+          >
+            {{ 'requirementsPicker.batch.clear' | t }}
+          </button>
+        </div>
+        @if (batchGroupMissing()) {
+          <generic-callout tone="danger" [title]="'requirementsPicker.batch.rejectedTitle' | t">
+            {{ 'requirementsPicker.batch.groupMissing' | t }}
+          </generic-callout>
+        } @else if (rejectedRows().length > 0) {
+          <generic-callout tone="danger" [title]="'requirementsPicker.batch.rejectedTitle' | t">
+            <p>{{ 'requirementsPicker.batch.rejectedBody' | t }}</p>
+            <ul class="picked-list">
+              @for (row of rejectedRows(); track row.id) {
+                <li>{{ row.text }}</li>
+              }
+            </ul>
+          </generic-callout>
+        }
+      </section>
 
       <section class="block" aria-labelledby="requirements-picked-title">
         <h3 id="requirements-picked-title" class="block-title" tabindex="-1">
@@ -78,6 +155,9 @@
                   {{ row.name }}
                   @if (row.unitName) {
                     <span class="picked-unit">· {{ row.unitName }}</span>
+                  }
+                  @if (row.invalidNote) {
+                    <span class="picked-invalid">{{ row.invalidNote }}</span>
                   }
                 </span>
                 <generic-button
@@ -132,7 +212,23 @@
             <header class="group-head">
               <h4 class="group-title" [id]="'requirements-group-' + group.id">
                 {{ groupTitle(group.id) }}
+                @if (isActiveGroup(group.id)) {
+                  <span class="group-active">· {{ 'requirementsPicker.activeGroup' | t }}</span>
+                }
               </h4>
+              <button
+                type="button"
+                genericButton
+                size="sm"
+                [variant]="isActiveGroup(group.id) ? 'primary' : 'quiet'"
+                [attr.aria-pressed]="isActiveGroup(group.id)"
+                [attr.aria-label]="
+                  'requirementsPicker.useAsActiveAria' | t: { group: groupTitle(group.id) }
+                "
+                (click)="setActiveGroup(group.id)"
+              >
+                {{ 'requirementsPicker.useAsActive' | t }}
+              </button>
               @if (group.id !== 0) {
                 <generic-button
                   variant="ghost"

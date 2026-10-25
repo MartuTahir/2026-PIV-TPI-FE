@@ -43,8 +43,14 @@ import {
 } from '../../../marketplace/data-access/catalog-manage.service';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
+import {
+  describePrerequisiteRejection,
+  prerequisitePolicy,
+  type PrerequisiteVerdict,
+} from '../../domain/prerequisite-policy';
 import { combinedRuleOf, flatRule, needsRuleTree } from '../../domain/rule-tree';
 import { draftFromRule, requirementSummary } from '../../domain/requirement-picker';
+import { nodeMoveViolations } from '../../domain/semantic-move';
 import {
   nodeRuleCandidates,
   prerequisitesOf,
@@ -86,14 +92,7 @@ import {
   type Point,
   type UnitSeed,
 } from './map-layout';
-import {
-  planNodeDrop,
-  swapRuleChoices,
-  type DropNode,
-  type DropPlan,
-  type DropUnit,
-  type NodeRuleState,
-} from './map-drag';
+import { planNodeDrop, type DropNode, type DropPlan, type DropUnit } from './map-drag';
 import {
   EntityEditorDialogComponent,
   type EditorResult,
@@ -1163,7 +1162,7 @@ export class CourseMapPageComponent {
     else this.moveNodeToUnit(node, plan.targetSectionId);
   }
 
-  /** Drops a node on a sibling: they exchange their place and their unlock rules. */
+  /** Drops a node on a sibling: they exchange their display order only; rules stay put (R05). */
   private swapWithSibling(node: N, targetNodeId: string): void {
     const sectionId = node.sectionId;
     if (!sectionId) return;
@@ -1171,21 +1170,40 @@ export class CourseMapPageComponent {
     const first = activities.find(activity => activity.id === node.id);
     const second = activities.find(activity => activity.id === targetNodeId);
     if (!first || !second) return;
-    const choices = swapRuleChoices(this.ruleStateOf(first), this.ruleStateOf(second));
-    this.store.swapSiblings(
+    this.store.swapSiblingOrder(
       sectionId,
       first.id,
       second.id,
-      choices.first,
-      choices.second,
       () => this.liveAnnouncement.set(this.i18n.t('courseMap.swapSaved')),
       () => this.liveAnnouncement.set(this.i18n.t('courseMap.swapFailed')),
     );
   }
 
-  /** Drops a node inside another unit: it moves there, with its rules untouched. */
+  /**
+   * Drops a node inside another unit: an explicit membership change. It is checked first against
+   * every saved rule; a move that would break one is rejected as a whole, nothing is unlinked and
+   * the node bounces back. Otherwise it moves there with its rules untouched.
+   */
   private moveNodeToUnit(node: N, targetSectionId: string): void {
     if (!node.sectionId || node.sectionId === targetSectionId || node.boundary) return;
+    const violations = nodeMoveViolations(
+      this.store.sections(),
+      this.store.connections(),
+      node.id,
+      targetSectionId,
+    );
+    if (violations === null || violations.length > 0) {
+      this.bounceNodeId.set(node.id);
+      window.setTimeout(() => this.bounceNodeId.set(null), 450);
+      this.liveAnnouncement.set(
+        this.i18n.t('courseMap.moveRejected', {
+          reason: describePrerequisiteRejection(violations?.[0]?.reasons ?? ['missing'], (key, p) =>
+            this.i18n.t(key, p),
+          ),
+        }),
+      );
+      return;
+    }
     this.store.moveActivityToSection(
       node.id,
       targetSectionId,
@@ -1195,16 +1213,6 @@ export class CourseMapPageComponent {
       },
       () => this.liveAnnouncement.set(this.i18n.t('courseMap.moveFailed')),
     );
-  }
-
-  /** Rules of a node as the swap reads them: the tree when it has one, else mode plus edges. */
-  private ruleStateOf(activity: Activity): NodeRuleState {
-    return {
-      id: activity.id,
-      rule: combinedRuleOf(activity),
-      mode: prerequisiteModeOf(activity),
-      prerequisiteIds: prerequisitesOf(this.store.connections(), activity.id),
-    };
   }
 
   /** Id of the roadmap connection behind a `requires` edge, so the map can remove it. */
@@ -1924,7 +1932,21 @@ export class CourseMapPageComponent {
     if (!src || !dst || src.kind !== 'node' || dst.kind !== 'node') return false;
     // A start/end boundary is wired by the system: it is never the source or the target of a link.
     if (src.boundary || dst.boundary) return false;
+    // `requires` edits the target's rule, so it passes the same policy as the picker and wizard.
+    if (relationType === 'REQUIRES' && !this.requiresVerdict(sourceId, targetId).allowed) {
+      return false;
+    }
     return validateGraphConnection(sourceId, targetId, all, this.relationLinks(), relationType);
+  }
+
+  /** Shared prerequisite policy, rebuilt only when the rules or the hierarchy change. */
+  private readonly prerequisiteCheck = computed(() =>
+    prerequisitePolicy(withSubsections(this.sections()), this.store.connections()),
+  );
+
+  /** Whether `sourceId` may become a prerequisite of `targetId`, with every reason when not. */
+  private requiresVerdict(sourceId: string, targetId: string): PrerequisiteVerdict {
+    return this.prerequisiteCheck()({ kind: 'node', id: targetId }, { kind: 'node', id: sourceId });
   }
 
   startConnectMode(): void {
@@ -1965,10 +1987,18 @@ export class CourseMapPageComponent {
     if (!srcId) return;
     const relationType = this.connectRelationType();
     if (!this.canConnect(srcId, targetId, relationType)) {
+      const verdict =
+        relationType === 'REQUIRES' ? this.requiresVerdict(srcId, targetId) : undefined;
       const cycle =
         relationType === 'REQUIRES' && closesRequiresCycle(srcId, targetId, this.relationLinks());
       this.liveAnnouncement.set(
-        this.i18n.t(cycle ? 'courseMap.cycleError' : 'courseMap.cannotConnect'),
+        verdict && !verdict.allowed
+          ? this.i18n.t('courseMap.cannotConnectReason', {
+              reason: describePrerequisiteRejection(verdict.reasons, (key, params) =>
+                this.i18n.t(key, params),
+              ),
+            })
+          : this.i18n.t(cycle ? 'courseMap.cycleError' : 'courseMap.cannotConnect'),
       );
       this.connectSourceId.set(null);
       return;
