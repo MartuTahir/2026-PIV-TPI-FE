@@ -6682,6 +6682,7 @@
       "replaceMessage": "Lo que escribiste se reemplaza por la rúbrica «{{ title }}». Después podés editarla.",
       "replaceConfirm": "Reemplazar",
       "proposalTooLong": "La propuesta supera los {{ max }} caracteres del campo, así que no se puede usar tal cual. Pedí otra o descartala.",
+      "proposalStale": "La propuesta se pidió con otro enunciado o criterio, así que quedó vieja. Pedí otra o descartala.",
       "catalogFailedTitle": "No pudimos traer las rúbricas predefinidas",
       "catalogFailedBody": "Podés escribir el criterio a mano y guardar la pregunta igual.",
       "hints": {

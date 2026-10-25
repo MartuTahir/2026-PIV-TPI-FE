@@ -79,11 +79,14 @@
         {{ 'theoretical.rubric.proposalTooLong' | t: { max: maxLength } }}
       </p>
     }
+    @if (proposalStale()) {
+      <p class="muted" role="status">{{ 'theoretical.rubric.proposalStale' | t }}</p>
+    }
     <div class="proposal-actions">
       <generic-button
         variant="primary"
         size="sm"
-        [disabled]="proposalTooLong()"
+        [disabled]="proposalTooLong() || proposalStale()"
         (click)="useSuggestion()"
       >
         {{ 'theoretical.rubric.useProposal' | t }}

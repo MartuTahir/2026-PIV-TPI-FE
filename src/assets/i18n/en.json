@@ -6682,6 +6682,7 @@
       "replaceMessage": "What you wrote is replaced by the rubric \"{{ title }}\". You can edit it afterwards.",
       "replaceConfirm": "Replace",
       "proposalTooLong": "The proposal is longer than the {{ max }} characters of the field, so it cannot be used as it is. Ask for another one or discard it.",
+      "proposalStale": "The proposal was asked with a different statement or criterion, so it is out of date. Ask for another one or discard it.",
       "catalogFailedTitle": "We could not load the predefined rubrics",
       "catalogFailedBody": "You can write the criterion by hand and save the question anyway.",
       "hints": {

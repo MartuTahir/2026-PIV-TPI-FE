@@ -254,6 +254,42 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
       expect(fixture.componentInstance.text()).toBe('Mi criterio');
     });
 
+    it('does not apply a proposal once the criterion changed after asking for it', () => {
+      setup({ text: 'Mi criterio' });
+
+      click('Mejorar con IA');
+      answer.next({
+        gradingInstructions: 'Criterio mejorado',
+        rationale: '',
+        model: 'm',
+        promptVersion: 'p',
+      });
+      fixture.componentInstance.text.set('Mi criterio editado');
+      fixture.detectChanges();
+      click('Usar esta');
+
+      expect(text()).toContain('quedó vieja');
+      expect(fixture.componentInstance.text()).toBe('Mi criterio editado');
+    });
+
+    it('does not apply a proposal once the statement changed after asking for it', () => {
+      setup({ text: 'Mi criterio' });
+
+      click('Mejorar con IA');
+      fixture.componentRef.setInput('statement', 'Explique el polimorfismo');
+      answer.next({
+        gradingInstructions: 'Criterio mejorado',
+        rationale: '',
+        model: 'm',
+        promptVersion: 'p',
+      });
+      fixture.detectChanges();
+      click('Usar esta');
+
+      expect(text()).toContain('quedó vieja');
+      expect(fixture.componentInstance.text()).toBe('Mi criterio');
+    });
+
     it('discards the proposal and keeps the criterion', () => {
       setup({ text: 'Mi criterio' });
 

@@ -127,6 +127,17 @@ export class OpenAnswerCriterionComponent {
   protected readonly proposalTooLong = computed(
     () => (this.suggestion()?.gradingInstructions.length ?? 0) > this.maxLength,
   );
+  /** What the proposal was asked from: the statement and the criterion the professor had then. */
+  private readonly askedFrom = signal<{ statement: string; text: string } | null>(null);
+
+  /** The professor changed the statement or the criterion after asking, so the proposal is old. */
+  protected readonly proposalStale = computed(() => {
+    const asked = this.askedFrom();
+    return (
+      asked !== null &&
+      (asked.statement !== this.statement().trim() || asked.text !== this.text().trim())
+    );
+  });
   protected readonly failure = signal<GeneratorErrorView | null>(null);
   private request: Subscription | null = null;
 
@@ -232,6 +243,7 @@ export class OpenAnswerCriterionComponent {
       return;
     }
     const current = this.text().trim();
+    this.askedFrom.set({ statement: this.statement().trim(), text: current });
     this.suggesting.set(true);
     this.suggestion.set(null);
     this.failure.set(null);
@@ -266,7 +278,7 @@ export class OpenAnswerCriterionComponent {
   /** The professor takes the proposal as their criterion. It is no longer a predefined rubric. */
   protected useSuggestion(): void {
     const suggestion = this.suggestion();
-    if (suggestion && !this.proposalTooLong()) {
+    if (suggestion && !this.proposalTooLong() && !this.proposalStale()) {
       this.text.set(suggestion.gradingInstructions);
       this.rubricRef.set(null);
       this.suggestion.set(null);
