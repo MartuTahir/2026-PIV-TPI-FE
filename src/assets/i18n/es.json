@@ -23344,12 +23344,9 @@
         "subtitle": "El estudiante va a poder moderar la comunidad de esta cohorte.",
         "closeLabel": "Cerrar el panel de asignar moderador",
         "requiredText": "Completá los campos marcados como obligatorios.",
-        "searchLabel": "Buscar estudiante",
-        "searchHint": "Escribí un nombre para acotar la lista. Solo se muestran las primeras 20 coincidencias.",
-        "searchPlaceholder": "Nombre del estudiante",
-        "studentLabel": "Estudiante (obligatorio)",
-        "studentHint": "Solo aparecen los estudiantes que todavía no son moderadores activos.",
-        "studentPlaceholder": "Elegí un estudiante",
+        "studentLabel": "Estudiante",
+        "studentPlaceholder": "Buscá un estudiante por nombre",
+        "studentNumber": "Legajo {{ number }}",
         "reasonLabel": "Motivo (opcional)",
         "reasonHint": "Por qué asignás a este estudiante. Hasta 1000 caracteres.",
         "reasonPlaceholder": "Por ejemplo: participa mucho y ayuda en los foros",
@@ -23401,8 +23398,7 @@
           "assigned": "Moderador asignado.",
           "revoked": "Designación revocada."
         },
-        "entryLink": "Gestionar moderadores",
-        "back": "Volver a moderación"
+        "entryLink": "Gestionar moderadores"
       }
     },
     "markdown": {
@@ -24470,8 +24466,7 @@
     "management": {
       "title": "Gestión",
       "moderation": "Moderación",
-      "moderators": "Moderadores",
-      "back": "Volver a la comunidad"
+      "moderators": "Moderadores"
     },
     "tagExplorer": {
       "viewAll": "Ver todos ({{ count }})",

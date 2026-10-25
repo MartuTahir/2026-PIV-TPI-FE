@@ -31,6 +31,12 @@ const STUDENT_SEARCH_DEBOUNCE_MS = 300;
 
 const FIELD_KEY_PREFIX = 'community.errors.field.';
 
+/** The text without surrounding spaces, or `null` when nothing is left of it. */
+function nonBlank(value: string | undefined): string | null {
+  const text = value?.trim();
+  return text === undefined || text === '' ? null : text;
+}
+
 /**
  * State of the moderators screen: the assignment history, the cohort students and the
  * errors of the assign and revoke calls. The page provides this store, so leaving the
@@ -115,7 +121,13 @@ export class CohortModeratorsStore {
     );
     return this.studentResults()
       .filter(s => !taken.has(s.userId))
-      .map(s => ({ value: s.userId, label: s.fullName ?? '' }));
+      .map(s => ({
+        value: s.userId,
+        label: s.fullName ?? '',
+        // What tells two students with the same name apart in the picker.
+        studentNumber: nonBlank(s.studentNumber),
+        email: nonBlank(s.email),
+      }));
   });
 
   constructor() {
