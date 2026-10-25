@@ -293,7 +293,12 @@
                   <h3 id="csat-title">{{ 'admin.backoffice.home.csatChart.title' | t }}</h3>
                   <app-help-hint [topic]="help.courseSatisfaction" />
                 </div>
-                <a genericButton variant="secondary" size="sm" [routerLink]="scopePath('/admin/reports/kpis')">
+                <a
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  [routerLink]="scopePath('/admin/reports/kpis')"
+                >
                   {{ 'admin.backoffice.home.csatChart.link' | t }}
                 </a>
                 <span class="meta sub">{{ 'admin.backoffice.home.csatChart.caption' | t }}</span>
@@ -416,12 +421,16 @@
         <ul class="quick-links">
           @if (canManageUsers) {
             <li>
-              <a [routerLink]="scopePath('/admin/users')">{{ 'admin.backoffice.sections.users' | t }}</a>
+              <a [routerLink]="scopePath('/admin/users')">
+                {{ 'admin.backoffice.sections.users' | t }}
+              </a>
             </li>
           }
           @if (canManageWhitelist) {
             <li>
-              <a [routerLink]="scopePath('/admin/whitelist')">{{ 'admin.backoffice.sections.whitelist' | t }}</a>
+              <a [routerLink]="scopePath('/admin/whitelist')">
+                {{ 'admin.backoffice.sections.whitelist' | t }}
+              </a>
             </li>
           }
         </ul>
