@@ -124,12 +124,6 @@ import { SearchableSelectComponent } from '../../../../shared/ui/searchable-sele
               {{ 'courses.grades.toolbar.corrections' | t }}
             </a>
           }
-          @if (appealsLink(); as link) {
-            <a genericButton variant="ghost" size="sm" class="button-content" [routerLink]="link">
-              <generic-icon name="inbox" [size]="14" label="" />
-              {{ 'courses.grades.toolbar.appeals' | t }}
-            </a>
-          }
           @if (submissionItems().length) {
             <generic-popover
               [(open)]="submissionsOpen"
@@ -241,8 +235,6 @@ export class CohortGradesToolbarComponent {
   readonly challengeOptions = input.required<GenericSelectOption[]>();
   /** Link to the manual correction queue; null hides it (only professors may correct). */
   readonly correctionsLink = input<string | null>(null);
-  /** Link to the professor's appeals (HU122); null hides it, like the corrections one. */
-  readonly appealsLink = input<string | null>(null);
   /** One entry per challenge, to open its submission tracking; empty hides the menu. */
   readonly submissionItems = input<GenericMenuItem[]>([]);
   /** False when the filters leave no student, so there is nothing to export. */

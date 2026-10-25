@@ -94,6 +94,20 @@ describe('AppealQueuePageComponent (HU122)', () => {
     expect(text()).toContain('1 apelación pendiente');
   });
 
+  it('narrows the inbox to one content when it is embedded with a contentId', () => {
+    pending.set([
+      pendingAppeal({ appealId: 'ap-here', contentId: 'content-1' }),
+      pendingAppeal({ appealId: 'ap-elsewhere', contentId: 'content-9' }),
+    ]);
+    fixture = TestBed.createComponent(AppealQueuePageComponent);
+    fixture.componentRef.setInput('contentId', 'content-1');
+    fixture.detectChanges();
+
+    expect(host().querySelector('[data-appeal="ap-here"]')).not.toBeNull();
+    expect(host().querySelector('[data-appeal="ap-elsewhere"]')).toBeNull();
+    expect(text()).toContain('1 apelación pendiente');
+  });
+
   it('never shows who appealed, even if the response carried it', () => {
     render([
       {

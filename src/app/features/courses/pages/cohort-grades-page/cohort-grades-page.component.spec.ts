@@ -443,7 +443,6 @@ describe('CohortGradesPageComponent', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     expect(page.correctionsLink()).toBe('/courses/cohort-1/grades/corrections');
-    expect(page.appealsLink()).toBe('/courses/cohort-1/grades/appeals');
     expect(page.submissionItems()).toEqual([{ id: 'c1', label: 'Loops TP' }]);
     page.openSubmissions('c1');
 
@@ -457,7 +456,6 @@ describe('CohortGradesPageComponent', () => {
     await render();
 
     expect(fixture.componentInstance.correctionsLink()).toBeNull();
-    expect(fixture.componentInstance.appealsLink()).toBeNull();
     expect(fixture.componentInstance.submissionItems()).toEqual([]);
   });
 

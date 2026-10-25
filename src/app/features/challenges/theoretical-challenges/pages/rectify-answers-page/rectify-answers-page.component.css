@@ -36,6 +36,12 @@
   min-width: 0;
 }
 
+/* Alone, the status filter stays at the right end, where it sits next to the other three. */
+.filters-appealed {
+  grid-template-columns: minmax(0, 16rem);
+  justify-content: end;
+}
+
 .actions-bar {
   display: flex;
   align-items: center;

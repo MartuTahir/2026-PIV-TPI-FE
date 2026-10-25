@@ -2827,7 +2827,7 @@
     "finished": "Finalizados",
     "finishedHint": "Incluye anulados, vencidos y abandonados",
     "notStarted": "Sin empezar",
-    "appealedQuestions": "Preguntas apeladas",
+    "appealedQuestions": "Preguntas con apelación",
     "appealsTooltip": "Apelaciones de alumnos pendientes de revisar en este cuestionario",
     "appealsError": "No se pudieron consultar las apelaciones",
     "appealsNoContent": "Sin cuestionario asociado",
@@ -15627,7 +15627,6 @@
         "submissions": "Ver entregas",
         "section": "Sección",
         "allSections": "Todas las secciones",
-        "appeals": "Apelaciones",
         "type": "Tipo de desafío",
         "allTypes": "Todos los tipos",
         "typePractical": "Prácticos",
@@ -25817,6 +25816,11 @@
   },
   "rectifyAnswers": {
     "filters": {
+      "status": "Estado",
+      "statusOptions": {
+        "none": "Sin apelación",
+        "appealed": "Con apelación"
+      },
       "question": "Pregunta",
       "allQuestions": "Todas las preguntas",
       "questionOption": "Pregunta {{ number }}: {{ statement }} ({{ count }})",

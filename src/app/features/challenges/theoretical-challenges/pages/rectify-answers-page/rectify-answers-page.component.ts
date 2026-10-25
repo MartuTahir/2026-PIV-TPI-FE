@@ -63,10 +63,12 @@ import {
   SettledCorrectionsService,
 } from '../../data-access/settled-corrections.service';
 import { CorrectionCardComponent } from '../../ui/correction-card/correction-card.component';
+import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page.component';
 
 @Component({
   selector: 'app-rectify-answers-page',
   imports: [
+    AppealQueuePageComponent,
     BackLinkComponent,
     CorrectionCardComponent,
     ErrorStateComponent,
@@ -130,6 +132,14 @@ export class RectifyAnswersPageComponent {
     ),
   );
   readonly filteredItems = computed(() => filterSettledCorrections(this.items(), this.filters()));
+  /** `appealed` swaps the settled answers for the appeals still waiting in this content (HU122). */
+  readonly status = computed<'' | 'appealed'>(() =>
+    this.query().get('status') === 'appealed' ? 'appealed' : '',
+  );
+  readonly statusOptions = computed<GenericSelectOption[]>(() => [
+    { value: '', label: this.i18n.t('rectifyAnswers.filters.statusOptions.none') },
+    { value: 'appealed', label: this.i18n.t('rectifyAnswers.filters.statusOptions.appealed') },
+  ]);
   readonly questionOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('rectifyAnswers.filters.allQuestions') },
     ...settledQuestionChoices(this.items()).map(question => ({
@@ -278,6 +288,20 @@ export class RectifyAnswersPageComponent {
 
   setFilter(key: keyof SettledCorrectionFilters, value: string): void {
     this.navigateFilters({ ...this.filters(), [key]: value });
+  }
+
+  setStatus(value: string): void {
+    // The settled-answer filters mean nothing for appeals, so they go with the switch.
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        status: value === 'appealed' ? value : null,
+        question: null,
+        result: null,
+        graded_by: null,
+      },
+      queryParamsHandling: 'merge',
+    });
   }
 
   clearFilters(): void {

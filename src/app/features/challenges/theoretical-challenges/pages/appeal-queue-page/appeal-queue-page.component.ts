@@ -5,6 +5,7 @@ import {
   Injector,
   computed,
   inject,
+  input,
   signal,
 } from '@angular/core';
 
@@ -107,8 +108,15 @@ export class AppealQueuePageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly service = inject(AppealQueueService);
 
+  /** Narrows the inbox to one content, when the page embeds it (the rectify screen); empty shows all. */
+  readonly contentId = input<string | undefined>();
+
   protected readonly pending = this.service.pending;
-  protected readonly items = computed(() => this.pending.value() ?? []);
+  protected readonly items = computed(() => {
+    const contentId = this.contentId();
+    const all = this.pending.value() ?? [];
+    return contentId ? all.filter(appeal => appeal.contentId === contentId) : all;
+  });
 
   protected readonly countLabel = computed(() => {
     this.i18n.lang();

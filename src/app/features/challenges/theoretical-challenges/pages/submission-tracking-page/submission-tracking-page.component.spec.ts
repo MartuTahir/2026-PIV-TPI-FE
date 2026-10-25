@@ -236,7 +236,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(statsText).toContain('Esperando corrección');
     expect(statsText).toContain('Finalizados');
     expect(statsText).toContain('Sin empezar');
-    expect(statsText).toContain('Preguntas apeladas');
+    expect(statsText).toContain('Preguntas con apelación');
   });
 
   it('muestra el número de preguntas apeladas y tono de atención si pending > 0', () => {

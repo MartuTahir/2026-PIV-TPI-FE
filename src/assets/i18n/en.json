@@ -2827,7 +2827,7 @@
     "finished": "Finished",
     "finishedHint": "Includes cancelled, expired and abandoned",
     "notStarted": "Not started",
-    "appealedQuestions": "Appealed questions",
+    "appealedQuestions": "Questions with appeal",
     "appealsTooltip": "Student appeals pending review for this questionnaire",
     "appealsError": "Could not check appeals",
     "appealsNoContent": "No questionnaire associated",
@@ -15627,7 +15627,6 @@
         "submissions": "View submissions",
         "section": "Section",
         "allSections": "All sections",
-        "appeals": "Appeals",
         "type": "Challenge type",
         "allTypes": "All types",
         "typePractical": "Practical",
@@ -25817,6 +25816,11 @@
   },
   "rectifyAnswers": {
     "filters": {
+      "status": "Status",
+      "statusOptions": {
+        "none": "No appeal",
+        "appealed": "With appeal"
+      },
       "question": "Question",
       "allQuestions": "All questions",
       "questionOption": "Question {{ number }}: {{ statement }} ({{ count }})",

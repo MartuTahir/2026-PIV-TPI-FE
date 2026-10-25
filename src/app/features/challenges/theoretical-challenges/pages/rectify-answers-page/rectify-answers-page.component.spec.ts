@@ -14,6 +14,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericSelect } from '@2026-p4-fe/ui';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { AppealQueueService } from '../../data-access/appeal-queue.service';
+import { PendingAppeal } from '../../data-access/appeal.models';
 import {
   CorrectionHistoryEntry,
   SettledCorrection,
@@ -43,6 +45,21 @@ const answer = (overrides: Partial<SettledCorrectionAnswer> = {}): SettledCorrec
   currentScore: 20,
   gradedBy: 'AI',
   suggestion: null,
+  ...overrides,
+});
+
+const appeal = (overrides: Partial<PendingAppeal> = {}): PendingAppeal => ({
+  appealId: 'ap-1',
+  correctionId: 'corr-1',
+  contentId: 'content-1',
+  statement: 'Explique la herencia',
+  instructions: null,
+  answer: 'Reutiliza comportamiento',
+  points: 25,
+  previousPoints: 10,
+  gradeScale: 100,
+  reason: 'Mencioné la reutilización',
+  createdAt: '2026-10-24T12:00:00Z',
   ...overrides,
 });
 
@@ -209,8 +226,13 @@ describe('RectifyAnswersPageComponent', () => {
       'Pregunta',
       'Resultado',
       'Quién puso la nota',
+      'Estado',
     ]);
-    expect(selects.map(select => select.value())).toEqual(['7', 'partial', 'AI']);
+    expect(selects.map(select => select.value())).toEqual(['7', 'partial', 'AI', '']);
+    expect(selects[3].options().map(option => option.label)).toEqual([
+      'Sin apelación',
+      'Con apelación',
+    ]);
     expect(selects[0].options().map(option => option.label)).toEqual([
       'Todas las preguntas',
       'Pregunta 3: Explique herencia (4)',
@@ -267,6 +289,48 @@ describe('RectifyAnswersPageComponent', () => {
         queryParamsHandling: 'merge',
       });
     }
+  });
+
+  it('cambia a "Con apelación" limpiando los filtros de respuestas corregidas', () => {
+    queryParams.next(convertToParamMap({ question: '7', result: 'partial', graded_by: 'AI' }));
+    const fixture = render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const status = fixture.debugElement
+      .queryAll(By.directive(GenericSelect))
+      .map(element => element.componentInstance as GenericSelect)[3];
+
+    status.value.set('appealed');
+
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      relativeTo: TestBed.inject(ActivatedRoute),
+      queryParams: { status: 'appealed', question: null, result: null, graded_by: null },
+      queryParamsHandling: 'merge',
+    });
+  });
+
+  it('con apelación muestra solo las apelaciones de este contenido y oculta lo demás', () => {
+    const pending = signal<PendingAppeal[]>([
+      appeal({ appealId: 'ap-here', contentId: 'content-1' }),
+      appeal({ appealId: 'ap-elsewhere', contentId: 'content-9' }),
+    ]);
+    TestBed.overrideProvider(AppealQueueService, {
+      useValue: {
+        pending: { value: pending, isLoading: signal(false), error: signal(undefined) },
+        reload: vi.fn(),
+      },
+    });
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', status: 'appealed' }));
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelectorAll('[data-appeal]').length).toBe(1);
+    expect(host.querySelector('[data-appeal="ap-here"]')).not.toBeNull();
+    expect(host.querySelector('[data-correction]')).toBeNull();
+    const labels = fixture.debugElement
+      .queryAll(By.directive(GenericSelect))
+      .map(element => (element.componentInstance as GenericSelect).label());
+    expect(labels).toEqual(['Estado']);
+    expect(host.innerHTML).not.toContain('ap-elsewhere');
   });
 
   it('ignora parámetros inválidos y reacciona al historial de navegación', () => {
