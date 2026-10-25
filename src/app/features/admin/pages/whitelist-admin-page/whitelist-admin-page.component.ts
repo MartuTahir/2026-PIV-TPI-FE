@@ -13,6 +13,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { LocalDayPipe, LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { errorSlug } from '../../data-access/user-facing-error';
 import {
@@ -28,6 +29,8 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericEmptyState,
+  GenericFilterChipOption,
+  GenericFilterChips,
   GenericModal,
   GenericPagination,
   GenericSearchField,
@@ -38,6 +41,7 @@ import {
   GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
+  GenericTablePaginationLabels,
   GenericTableRow,
   GenericTextarea,
   GenericTitle,
@@ -56,6 +60,8 @@ type WhitelistView = 'enabled' | 'pending' | 'done';
 export const SEARCH_DEBOUNCE_MS = 300;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SKELETON_LINES = 5;
+/** Roles an entry can be filtered by; ADMIN only for whoever may see admin entries. */
+const FILTER_ROLES: readonly WhitelistableRole[] = ['PROFESSOR', 'GESTOR', 'ADMIN'];
 /** Columns the backend can order the whitelist by. */
 type EntrySortKey = NonNullable<WhitelistListQuery['sort']>;
 const ENTRY_SORT_KEYS: readonly string[] = ['email', 'createdAt'] satisfies EntrySortKey[];
@@ -78,6 +84,7 @@ const STATUS_TONES: Record<string, 'success' | 'danger' | 'neutral'> = {
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
+    GenericFilterChips,
     GenericModal,
     GenericPagination,
     GenericSearchField,
@@ -99,6 +106,7 @@ export class WhitelistAdminPageComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly perms = inject(PermissionsService);
   private entriesRequest?: Subscription;
   private searchTimer?: ReturnType<typeof setTimeout>;
   /** A deadline rejection is authoritative even before the scheduler updates stored status. */
@@ -113,6 +121,8 @@ export class WhitelistAdminPageComponent {
 
   protected readonly view = signal<WhitelistView>('enabled');
   protected readonly query = signal('');
+  /** Roles the enabled list is narrowed to by the backend; empty means every role. */
+  protected readonly roles = signal<WhitelistableRole[]>([]);
   /** Order the backend sorts the enabled list by; `null` keeps its default (newest first). */
   private readonly entrySort = signal<Pick<WhitelistListQuery, 'sort' | 'direction'> | null>(null);
 
@@ -203,7 +213,8 @@ export class WhitelistAdminPageComponent {
    */
   protected readonly proposedEmail = computed(() => {
     const email = this.query().trim();
-    if (!EMAIL_PATTERN.test(email)) return null;
+    // A role filter hides entries, so an empty answer proves nothing about the email.
+    if (!EMAIL_PATTERN.test(email) || this.roles().length) return null;
     if (this.searchedEmail() !== email || this.entriesLoading()) return null;
     const entries = this.entries();
     if (!entries || this.totalPages() > 1) return null;
@@ -214,6 +225,34 @@ export class WhitelistAdminPageComponent {
   protected readonly showPager = computed(
     () => this.view() === 'enabled' && !!this.entries() && this.totalPages() > 1,
   );
+
+  protected readonly roleOptions = computed<GenericFilterChipOption[]>(() => {
+    this.i18n.lang();
+    const seesAdmins = this.perms.canEditUser({ role: 'ADMIN' });
+    return FILTER_ROLES.filter(role => role !== 'ADMIN' || seesAdmins).map(role => ({
+      value: role,
+      label: this.i18n.t(`navbar.roles.${role}`),
+    }));
+  });
+
+  /** Texts of the pager the request tables draw themselves, in the active language. */
+  protected readonly requestsPagination = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    return {
+      noun: this.i18n.t('admin.whitelist.nounRequests'),
+      showingLabel: this.i18n.t('common.pagination.showing'),
+      ofLabel: this.i18n.t('common.pagination.of'),
+      pageSizeLabel: this.i18n.t('common.pagination.pageSize'),
+      navLabel: this.i18n.t('common.pagination.nav'),
+      previousLabel: this.i18n.t('common.pagination.previous'),
+      nextLabel: this.i18n.t('common.pagination.next'),
+      pageLabel: this.i18n.t('common.pagination.page'),
+    };
+  });
+
+  /** Announcement of the visible range of a request table. */
+  protected readonly requestsRange = (range: { from: number; to: number; total: number }): string =>
+    this.i18n.t('admin.whitelist.requestsRange', range);
 
   protected readonly enabledColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -340,6 +379,13 @@ export class WhitelistAdminPageComponent {
     this.searchTimer = undefined;
     this.query.set('');
     this.searchedEmail.set('');
+  }
+
+  /** Narrows the enabled list to these roles, asking the backend for the first page. */
+  protected setRoles(value: string[]): void {
+    this.roles.set(value as WhitelistableRole[]);
+    this.page.set(0);
+    this.loadEntries(false, false, 0);
   }
 
   /** Orders the enabled list on the backend, so the order holds across every page. */
@@ -492,7 +538,7 @@ export class WhitelistAdminPageComponent {
 
   /** What the backend is asked to filter and order the enabled list by. */
   private entriesQuery(): WhitelistListQuery {
-    return { email: this.searchedEmail() || undefined, ...this.entrySort() };
+    return { email: this.searchedEmail() || undefined, roles: this.roles(), ...this.entrySort() };
   }
 
   private entriesFailure(error: unknown): Observable<null> {

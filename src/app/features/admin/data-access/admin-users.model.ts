@@ -62,6 +62,8 @@ export type WhitelistableRole = 'ADMIN' | 'GESTOR' | 'PROFESSOR';
 export interface WhitelistListQuery {
   /** Literal contains over the whole whitelist. */
   email?: string;
+  /** Keeps the entries of any of these roles. */
+  roles?: readonly WhitelistableRole[];
   sort?: 'createdAt' | 'email';
   direction?: 'asc' | 'desc';
 }

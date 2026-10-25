@@ -68,9 +68,9 @@ export class AdminUsersService {
 
   /**
    * ADMIN/GESTOR whitelist page — GET /api/users/whitelist.
-   * @param query optional email search and order, applied by the backend across the whole whitelist
-   *   before counting and paging. Blank ones are left out, so a plain page request stays the
-   *   legacy `page`/`size` call.
+   * @param query optional email search, roles and order, applied by the backend across the whole
+   *   whitelist before counting and paging. Blank or empty ones are left out, so a plain page
+   *   request stays the legacy `page`/`size` call.
    * The page explains the failure itself, so there is no global toast.
    */
   listWhitelist(
@@ -81,6 +81,7 @@ export class AdminUsersService {
     const params: Record<string, string | number> = { page, size };
     const email = query.email?.trim();
     if (email) params['email'] = email;
+    if (query.roles?.length) params['role'] = query.roles.join(',');
     if (query.sort) {
       params['sort'] = query.sort;
       params['direction'] = query.direction ?? 'asc';

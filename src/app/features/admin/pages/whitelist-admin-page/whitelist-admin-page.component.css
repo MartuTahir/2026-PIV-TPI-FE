@@ -75,6 +75,12 @@
   color: var(--tpi-text, #1a1a2e);
 }
 
+/* Role filter under the field, only in the enabled view. */
+.filters {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
 /* List first, pagination right below it. */
 .results {
   display: flex;

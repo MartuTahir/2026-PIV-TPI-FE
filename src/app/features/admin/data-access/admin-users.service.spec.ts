@@ -262,6 +262,18 @@ describe('AdminUsersService whitelist pagination', () => {
     request.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
   });
 
+  it('sends the roles as one comma-separated parameter and leaves an empty selection out', () => {
+    service.listWhitelist(0, 10, { roles: ['PROFESSOR', 'GESTOR'] }).subscribe();
+    const request = http.expectOne(item => item.url === API.whitelist);
+    expect(request.request.params.get('role')).toBe('PROFESSOR,GESTOR');
+    request.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
+
+    service.listWhitelist(0, 10, { roles: [] }).subscribe();
+    const plain = http.expectOne(`${API.whitelist}?page=0&size=10`);
+    expect(plain.request.params.has('role')).toBe(false);
+    plain.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
+  });
+
   it('sends the order as sort and direction, defaulting the direction to ascending', () => {
     service.listWhitelist(0, 10, { sort: 'email', direction: 'desc' }).subscribe();
     const first = http.expectOne(item => item.url === API.whitelist);

@@ -19,6 +19,17 @@
     />
   </div>
 
+  @if (view() === 'enabled') {
+    <generic-filter-chips
+      class="filters"
+      [label]="'admin.whitelist.columns.role' | t"
+      [multiple]="true"
+      [options]="roleOptions()"
+      [value]="roles()"
+      (valueChange)="setRoles($event)"
+    />
+  }
+
   @if (proposedEmail(); as email) {
     <div class="propose" role="group" [attr.aria-label]="'admin.whitelist.proposeGroup' | t">
       <p class="propose-text">
@@ -99,11 +110,13 @@
                   </span>
                 </ng-template>
               </generic-table>
-            } @else if (searching()) {
+            } @else if (searching() || roles().length) {
               @if (!proposedEmail()) {
                 <generic-empty-state
                   [title]="'admin.whitelist.noMatchEnabled.title' | t"
-                  [description]="'admin.whitelist.noMatchEnabled.description' | t"
+                  [description]="
+                    roles().length ? '' : ('admin.whitelist.noMatchEnabled.description' | t)
+                  "
                 />
               }
             } @else {
@@ -133,6 +146,13 @@
             <generic-pagination
               appAnnouncePagination
               [noun]="'admin.whitelist.noun' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
               [page]="page()"
               [pageSize]="pageSize"
               [pageSizeOptions]="[]"
@@ -169,6 +189,8 @@
           [pageSize]="pageSize"
           [actionsHeader]="'admin.whitelist.columns.actions' | t"
           [actions]="pendingActions()"
+          [paginationLabels]="requestsPagination()"
+          [rangeLabel]="requestsRange"
           (actionClick)="onPendingAction($event.row, $event.action.id)"
         >
           <ng-template genericTableCell="createdAt" let-row>
@@ -207,6 +229,8 @@
           [rows]="doneRows()"
           [searchable]="false"
           [pageSize]="pageSize"
+          [paginationLabels]="requestsPagination()"
+          [rangeLabel]="requestsRange"
         >
           <ng-template genericTableCell="result" let-row>
             <generic-badge

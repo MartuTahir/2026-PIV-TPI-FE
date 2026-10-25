@@ -532,6 +532,69 @@ describe('WhitelistAdminPageComponent pagination', () => {
     });
   });
 
+  describe('role filter', () => {
+    function chooseRoles(roles: string[]): void {
+      fixture.debugElement
+        .query(By.css('generic-filter-chips'))
+        .triggerEventHandler('valueChange', roles);
+      fixture.detectChanges();
+    }
+
+    function expectQuery(params: Record<string, string>): TestRequest {
+      return http.expectOne(
+        item =>
+          item.url === API.whitelist &&
+          Object.entries(params).every(([key, value]) => item.params.get(key) === value),
+      );
+    }
+
+    it('offers the roles an entry can have, named in the active language', () => {
+      loadPage(0);
+      show('Habilitados');
+      const chips = Array.from(
+        compiled.querySelectorAll<HTMLButtonElement>('generic-filter-chips button'),
+      ).map(item => normalize(item.textContent));
+      expect(chips).toContain('Profesor');
+      expect(chips).toContain('Gestor');
+    });
+
+    it('asks the backend for the chosen roles from the first page, keeping the table mounted', () => {
+      loadPage(0);
+      show('Habilitados');
+      goNext();
+      loadPage(1);
+      chooseRoles(['GESTOR', 'PROFESSOR']);
+      expect(compiled.querySelector('generic-skeleton')).toBeNull();
+      expectQuery({ page: '0', role: 'GESTOR,PROFESSOR' }).flush(pageResponse(0, 3));
+      fixture.detectChanges();
+      expect(status()).toBe('Página 1 de 1 · 3 emails');
+    });
+
+    it('drops the role from the request when every chip is cleared', () => {
+      loadPage(0);
+      show('Habilitados');
+      chooseRoles(['GESTOR']);
+      expectQuery({ role: 'GESTOR' }).flush(pageResponse(0, 3));
+      chooseRoles([]);
+      const request = expectQuery({ page: '0' });
+      expect(request.request.params.has('role')).toBe(false);
+      request.flush(pageResponse(0));
+    });
+
+    it('does not offer to enable an email that a role filter may be hiding', () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      loadPage(0);
+      show('Habilitados');
+      chooseRoles(['GESTOR']);
+      expectQuery({ role: 'GESTOR' }).flush(pageResponse(0, 3));
+      typeQuery('someone@utn.edu.ar');
+      expectQuery({ email: 'someone@utn.edu.ar', role: 'GESTOR' }).flush(searchResponse([]));
+      fixture.detectChanges();
+      expect(compiled.textContent).not.toContain('no está en la lista');
+      expect(compiled.textContent).toContain('Ningún email habilitado coincide.');
+    });
+  });
+
   describe('order', () => {
     function sortBy(key: string, direction: 'asc' | 'desc'): void {
       fixture.debugElement
@@ -1310,5 +1373,34 @@ describe('WhitelistAdminPageComponent in English', () => {
     expect(text).toContain('Approve');
     expect(text).not.toContain('Aprobar');
     expect(text).not.toContain('Pendiente');
+  });
+
+  it('words the pager of the request tables in English', async () => {
+    await TestBed.configureTestingModule({
+      imports: [WhitelistAdminPageComponent],
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideEnglishI18n(),
+        { provide: AuthService, useValue: {} },
+        { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } },
+      ],
+    }).compileComponents();
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(WhitelistAdminPageComponent);
+    http.expectOne(API.whitelistRequests).flush(
+      Array.from({ length: 11 }, (_, index) => ({
+        id: `request-${index}`,
+        email: `requested-${index}@example.com`,
+        status: 'PENDING',
+      })),
+    );
+    http.expectOne(`${API.whitelist}?page=0&size=${PAGE_SIZE}`).flush(pageResponse(0, 0));
+    fixture.detectChanges();
+    const text = normalize((fixture.nativeElement as HTMLElement).textContent);
+
+    expect(text).toContain('Showing 1–10 of 11 requests');
+    expect(text).not.toContain('Mostrando');
   });
 });
