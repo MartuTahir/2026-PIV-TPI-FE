@@ -56,6 +56,8 @@ describe('course-content.models', () => {
       expect(mimeTypeFor('a.pdf')).toBe('application/pdf');
       expect(mimeTypeFor('a.csv')).toBe('text/csv');
       expect(mimeTypeFor('a.txt')).toBe('text/plain');
+      expect(mimeTypeFor('guia.md')).toBe('text/markdown');
+      expect(mimeTypeFor('guia.markdown')).toBe('text/markdown');
       expect(mimeTypeFor('a.docx')).toContain('wordprocessingml');
       expect(mimeTypeFor('a.xlsx')).toContain('spreadsheetml');
       expect(mimeTypeFor('a.pptx')).toContain('presentationml');
@@ -78,7 +80,9 @@ describe('course-content.models', () => {
 
   describe('CONTENT_FILE_ACCEPT', () => {
     it('lists every accepted extension for the file picker', () => {
-      expect(CONTENT_FILE_ACCEPT).toBe('.pdf,.docx,.xlsx,.pptx,.csv,.txt,.png,.jpg,.jpeg,.webp');
+      expect(CONTENT_FILE_ACCEPT).toBe(
+        '.pdf,.docx,.xlsx,.pptx,.csv,.txt,.md,.markdown,.png,.jpg,.jpeg,.webp',
+      );
     });
   });
 
@@ -89,6 +93,10 @@ describe('course-content.models', () => {
           maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024),
         }),
       ).toBe('');
+    });
+
+    it('accepts a valid markdown file', () => {
+      expect(validateContentFile(fileOfSize('guia.md', 100))).toBe('');
     });
 
     it('accepts a file of exactly 20 MB', () => {
@@ -116,6 +124,9 @@ describe('course-content.models', () => {
     });
 
     it('rejects a type that is not allowed', () => {
+      expect(validateContentFile(fileOfSize('guia.exe', 10))).toBe(
+        'courses.content.errors.fileType',
+      );
       expect(
         es.t(validateContentFile(fileOfSize('virus.exe', 10)), {
           maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024),

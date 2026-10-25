@@ -1,5 +1,4 @@
 import { DOCUMENT } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,6 +16,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericDropdown,
@@ -31,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 
@@ -40,12 +41,13 @@ import {
   UpdateParameterPayload,
 } from '../../../02-parameter-mutation/data-access/parameter-mutation.models';
 import { ParameterMutationService } from '../../../02-parameter-mutation/data-access/parameter-mutation.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
 import {
   EXTERNAL_PARAMETERS,
   GlobalParameter,
   PARAMETERS_EDITED_IN_SETTINGS,
+  isDynamicParameterKey,
 } from '../../data-access/global-parameter.model';
 import {
   PARAMETER_CSV_COLUMNS,
@@ -60,9 +62,16 @@ import {
   withHistoryAuthors,
 } from '../../../04-parameter-history/data-access/parameter-history.view';
 import { ParameterHistoryPanelComponent } from '../../../04-parameter-history/ui/parameter-history-panel/parameter-history-panel.component';
+import { historyLoadErrorMessage } from '../../../04-parameter-history/data-access/history-load-error';
+import { parameterErrorMessage } from '../../data-access/parameter-error-message';
 import { ParameterCreateDrawerComponent } from '../../ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
-import { ParameterDefinitionRequest } from '../../data-access/parameter-definition-creation.models';
+import {
+  ParameterCapability,
+  ParameterDefinitionRequest,
+  ParameterRejection,
+} from '../../data-access/parameter-definition-creation.models';
+import { PARAMETER_CATALOG_HELP_TOPICS } from '../../help-topics';
 
 /** Rows per page of the catalog table. */
 const PAGE_SIZE = 10;
@@ -84,6 +93,7 @@ const COLUMNS: GenericTableColumn[] = [
   selector: 'app-parameter-catalog-page',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDropdown,
@@ -92,6 +102,7 @@ const COLUMNS: GenericTableColumn[] = [
     GenericTable,
     GenericTableCell,
     GenericTitle,
+    HelpHintComponent,
     ParameterCreateDrawerComponent,
     ParameterEditModalComponent,
     ParameterHistoryPanelComponent,
@@ -116,6 +127,9 @@ export class ParameterCatalogPageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** Help beside the page heading (HC-05). */
+  protected readonly help = PARAMETER_CATALOG_HELP_TOPICS;
 
   readonly parametersResource = this.parametersService.parametersResource();
 
@@ -143,7 +157,7 @@ export class ParameterCatalogPageComponent {
 
   /**
    * The registry the backend returned, without the parameters the system settings screen edits
-   * (PAR-27): they are shown there, not listed twice.
+   * (PAR-26 and PAR-27): they are shown there, not listed twice.
    */
   private readonly registryParameters = computed(() =>
     (this.parametersResource.value() ?? []).filter(
@@ -169,6 +183,30 @@ export class ParameterCatalogPageComponent {
 
   /** Controls visibility of the create parameter definition drawer (S3-07). */
   readonly isCreateDrawerOpen = signal(false);
+  readonly capabilityOwner = signal('T12_BACKOFFICE');
+  readonly capabilitiesResource = this.parametersService.capabilitiesResource(() =>
+    this.isCreateDrawerOpen() ? this.capabilityOwner() : undefined,
+  );
+  readonly capabilitiesFailed = computed(() => this.capabilitiesResource.error() !== undefined);
+  readonly capabilitiesLoading = computed(() => {
+    if (this.capabilitiesFailed()) return false;
+    const response = this.capabilitiesResource.value();
+    return (
+      this.capabilitiesResource.isLoading() ||
+      this.capabilitiesResource.status() === 'idle' ||
+      (response !== undefined && response.owner_microservice !== this.capabilityOwner())
+    );
+  });
+  readonly capabilities = computed<ParameterCapability[]>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner() ? response.parameters : [];
+  });
+  readonly rejectedCapabilities = computed<ParameterRejection[]>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner() ? (response.rejected ?? []) : [];
+  });
   readonly isCreating = signal(false);
   readonly createError = signal<string | null>(null);
 
@@ -195,24 +233,26 @@ export class ParameterCatalogPageComponent {
     this.userLookup.request(historyAuthorIds(this.historyEntries()));
   });
   /** Newest version first with its author; the first one is the value in force. */
-  readonly historyVersions = computed(() =>
-    withHistoryAuthors(this.historyEntries(), {
-      users: this.userLookup.users(),
-      unknown: this.userLookup.unknown(),
-      failed: this.userLookup.failed(),
-    }),
-  );
+  readonly historyVersions = computed(() => {
+    this.i18n.lang();
+    return withHistoryAuthors(
+      this.historyEntries(),
+      {
+        users: this.userLookup.users(),
+        unknown: this.userLookup.unknown(),
+        failed: this.userLookup.failed(),
+      },
+      {
+        loading: this.i18n.t('admin.backoffice.parameters.history.authorLoading'),
+        unknown: this.i18n.t('admin.backoffice.parameters.history.authorUnknown'),
+      },
+    );
+  });
   readonly historyError = computed(() => {
-    // t() translates once: reading the language makes the fallback follow a language switch.
+    // t() translates once: reading the language makes the text follow a language switch.
     this.i18n.lang();
     const error = this.historyResource.error();
-    if (!error) {
-      return null;
-    }
-    const body = error instanceof HttpErrorResponse ? (error.error as { message?: unknown }) : null;
-    return typeof body?.message === 'string' && body.message
-      ? body.message
-      : this.i18n.t('admin.backoffice.parameters.history.loadError');
+    return error ? historyLoadErrorMessage(error, this.i18n) : null;
   });
 
   /** Key of the parameter open in a drawer, to edit or to read; marks its row in the table. */
@@ -235,11 +275,11 @@ export class ParameterCatalogPageComponent {
 
   readonly isReadOnly = computed(() => !this.permissions.can('editGlobalConfig'));
 
-  readonly errorMessage = computed(() =>
-    this.parametersResource.error()
-      ? describeError(this.parametersResource.error(), 'No se pudieron cargar los parámetros.')
-      : null,
-  );
+  readonly errorMessage = computed(() => {
+    this.i18n.lang();
+    const error = this.parametersResource.error();
+    return error ? parameterErrorMessage(error, this.i18n) : null;
+  });
 
   readonly allParameters = computed<GlobalParameter[]>(() => {
     const combined = [...this.registryParameters()];
@@ -264,6 +304,11 @@ export class ParameterCatalogPageComponent {
       key: param.key,
       name: param.name ?? param.key,
       description: param.description ?? '',
+      dynamic: param.dynamic ?? isDynamicParameterKey(param.key),
+      origin: param.origin ?? null,
+      readiness: param.readiness ?? null,
+      drift: param.drift ?? false,
+      ownerMicroservice: param.ownerMicroservice ?? null,
     })),
   );
 
@@ -333,7 +378,13 @@ export class ParameterCatalogPageComponent {
       return;
     }
     this.createError.set(null);
+    this.capabilityOwner.set('T12_BACKOFFICE');
     this.isCreateDrawerOpen.set(true);
+  }
+
+  /** Retries the capability lookup after a recoverable transport failure. */
+  retryCapabilities(): void {
+    this.capabilitiesResource.reload();
   }
 
   /** Closes the create parameter drawer when not submitting. */
@@ -368,20 +419,12 @@ export class ParameterCatalogPageComponent {
         },
         error: (error: unknown) => {
           this.isCreating.set(false);
-          let msg = this.i18n.t('admin.backoffice.parameters.create.errorFallback');
-          if (error instanceof HttpErrorResponse) {
-            if (error.status === 403) {
-              msg = this.i18n.t('admin.backoffice.parameters.create.forbidden');
-            } else if (error.status === 409) {
-              msg = this.i18n.t('admin.backoffice.parameters.create.conflict');
-            } else {
-              const body = error.error as { message?: unknown } | null;
-              if (typeof body?.message === 'string' && body.message) {
-                msg = body.message;
-              }
-            }
-          }
-          this.createError.set(msg);
+          this.createError.set(
+            parameterErrorMessage(error, this.i18n, {
+              403: 'admin.backoffice.parameters.create.forbidden',
+              409: 'admin.backoffice.parameters.create.conflict',
+            }),
+          );
         },
       });
   }
@@ -431,7 +474,11 @@ export class ParameterCatalogPageComponent {
         },
         error: (error: unknown) => {
           this.saving.set(false);
-          this.saveError.set(describeError(error, 'No se pudo guardar el cambio.'));
+          this.saveError.set(
+            parameterErrorMessage(error, this.i18n, {
+              403: 'admin.backoffice.parameters.edit.forbidden',
+            }),
+          );
         },
       });
   }
@@ -492,18 +539,4 @@ export function matchesQuery(param: GlobalParameter, query: string): boolean {
   return [param.key, param.name, param.description].some(
     text => text?.toLowerCase().includes(query) ?? false,
   );
-}
-
-/** Message for the admin: the backend ErrorApi message when present, a fixed text otherwise. */
-function describeError(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse) {
-    if (error.status === 403) {
-      return 'No tenés permisos para modificar parámetros.';
-    }
-    const body = error.error as { message?: unknown } | null;
-    if (typeof body?.message === 'string' && body.message) {
-      return body.message;
-    }
-  }
-  return fallback;
 }

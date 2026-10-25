@@ -18,11 +18,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
   imports: [GenericButton, GenericCallout, TPipe],
   template: `
     @let sync = store.sectionSync();
-    @if (sync.status === 'syncing') {
-      <p class="sync-status" aria-live="polite">
-        {{ 'courseEditor.syncing' | t }}
-      </p>
-    }
+    <!-- The sync runs quietly in the background: only an error is shown. -->
     @if (sync.status === 'error') {
       <generic-callout class="sync-error" tone="danger" [title]="'courseEditor.syncErrorTitle' | t">
         <p>{{ sync.message }}</p>
@@ -60,29 +56,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
       </generic-callout>
     }
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    :host:empty {
-      display: none;
-    }
-    .sync-status {
-      min-height: 1.25rem;
-      margin: var(--space-2) 0 0;
-      font-size: 0.875rem;
-      opacity: 0.7;
-    }
-    .sync-error,
-    .retired-units {
-      display: block;
-      margin-top: var(--space-3);
-    }
-    .retired-list {
-      margin: var(--space-2) 0 0;
-      padding-left: 1.25rem;
-    }
-  `,
+  styleUrl: './roadmap-course-status.component.css',
 })
 export class RoadmapCourseStatusComponent {
   readonly store = inject(RoadmapStore);

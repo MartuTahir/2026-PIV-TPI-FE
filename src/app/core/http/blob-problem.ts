@@ -5,15 +5,17 @@ import { catchError, from, map, Observable, of, switchMap, throwError } from 'rx
 import type { I18nPort } from '../i18n/i18n.port';
 import {
   ApiError,
-  problemTypeSlug,
+  problemSlug,
   ProblemDetails,
-  translatedAgreedMessage,
+  resolveErrorMessage,
+  toProblemDetails,
 } from '../models/problem-details.model';
 
 /**
  * Blob downloads receive error bodies as a Blob, so the interceptor cannot read
- * the problem+json. Reads it here and rethrows an `ApiError`, with its agreed message in the
- * language of `i18n`; any other failure is rethrown untouched.
+ * the problem+json. Reads it here and rethrows an `ApiError` whose message is resolved like the
+ * interceptor's (`resolveErrorMessage`, in the language of `i18n`); any other failure is rethrown
+ * untouched.
  */
 export function mapBlobProblem<T>(
   source: Observable<T>,
@@ -29,8 +31,10 @@ export function mapBlobProblem<T>(
         catchError(() => of(null)),
         switchMap(problem => {
           if (!problem) return throwError(() => error);
-          const slug = problemTypeSlug(problem);
-          return throwError(() => new ApiError(problem, slug, translatedAgreedMessage(i18n, slug)));
+          const slug = problemSlug(problem);
+          return throwError(
+            () => new ApiError(problem, slug, resolveErrorMessage(i18n, problem, slug)),
+          );
         }),
       );
     }),
@@ -41,11 +45,12 @@ function parseProblem(text: string): ProblemDetails | null {
   const body: unknown = JSON.parse(text);
   if (typeof body !== 'object' || body === null) return null;
   const raw = body as Record<string, unknown>;
-  if (typeof raw['type'] !== 'string' || typeof raw['status'] !== 'number') return null;
+  const problem = toProblemDetails(raw);
+  if (!problem) return null;
+  // Blob bodies skip the case converter, so the snake_case keys are read by hand.
   return {
-    type: raw['type'],
+    ...problem,
     title: typeof raw['title'] === 'string' ? raw['title'] : '',
-    status: raw['status'],
     detail: typeof raw['detail'] === 'string' ? raw['detail'] : '',
     instance: typeof raw['instance'] === 'string' ? raw['instance'] : '',
     requestId: typeof raw['request_id'] === 'string' ? raw['request_id'] : '',

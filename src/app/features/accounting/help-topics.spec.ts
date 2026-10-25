@@ -25,9 +25,12 @@ function textOf(dictionary: unknown, key: string): string {
 describe('ACCOUNTING_HELP_TOPICS', () => {
   const topics = Object.values(ACCOUNTING_HELP_TOPICS);
 
-  it('has a help for coins, lives, movements and items, and none for XP', () => {
+  it('has a help for coins, lives, movements, items, available items, equipping and item use, and none for XP', () => {
     expect(Object.keys(ACCOUNTING_HELP_TOPICS).sort()).toEqual([
+      'available',
       'coins',
+      'equip',
+      'itemUse',
       'items',
       'lives',
       'movements',

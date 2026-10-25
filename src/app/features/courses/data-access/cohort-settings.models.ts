@@ -88,8 +88,6 @@ export interface UpdateCohortConfigurationRequest {
   startDate?: string;
   endDate?: string;
   aiEnabled?: boolean;
-  organization?: string;
-  gitOrganization?: string;
   settings?: CohortSettingsChanges;
 }
 

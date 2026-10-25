@@ -1,12 +1,11 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   ChannelMuteState,
-  ChatAppealSubmissionRequest,
-  ChatAppealSubmissionResponse,
   ChannelMessagePage,
   ChatMessageDto,
   ChatRoom,
@@ -14,13 +13,33 @@ import {
   Conversation,
   ConversationOffer,
   CourseChannel,
+  CreateBroadcastRequest,
+  CreateFriendGroupRequest,
+  CreateMessageRequest,
   DirectoryRequest,
+  GroupInvitation,
+  MessageRequest,
+  MessageRequestFolder,
+  MessageRequestOutcome,
+  MessageRequestPage,
   OpenConversationRequest,
   SendChatMessageRequest,
   normalizeCourseChannel,
 } from './chat.models';
 
 const CHAT_API = '/notifications/chat';
+/** `HttpGenericService` prefixes `/api`, so this is `POST /api/notifications/chat/broadcasts`. */
+const BROADCASTS_PATH = `${CHAT_API}/broadcasts`;
+
+/**
+ * Context of the calls that the chat panel makes for its own sake (badges, channel lookup,
+ * directory) and whose failure it already absorbs: the person did not ask for them, so a toast
+ * about a channel they never opened only gets in the way.
+ */
+const QUIET_FAILURE = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+
+/** Most message requests the panel reads in one go; the folder total says if there are more. */
+const MESSAGE_REQUESTS_PAGE_SIZE = 50;
 
 /** Lines asked for around one message: 15 before, the message and 15 after (HU3/16). */
 export const AROUND_PAGE_SIZE = 31;
@@ -101,7 +120,11 @@ export class ChatService {
 
   /** People the caller may open a room with. This does not create the room. */
   directory(request: DirectoryRequest): Observable<ConversationOffer[]> {
-    return this.http.post<ConversationOffer[], DirectoryRequest>(`${CHAT_API}/directory`, request);
+    return this.http.post<ConversationOffer[], DirectoryRequest>(
+      `${CHAT_API}/directory`,
+      request,
+      QUIET_FAILURE,
+    );
   }
 
   /** Opens one offered room and returns it. */
@@ -134,6 +157,7 @@ export class ChatService {
     return this.http.post<unknown, Record<string, never>>(
       `${CHAT_API}/channels/${channelId}/read`,
       {},
+      QUIET_FAILURE,
     );
   }
 
@@ -152,21 +176,12 @@ export class ChatService {
     );
   }
 
-  /** Submits a student appeal for a persisted blocked message. */
-  submitAppeal(messageId: string, appealReason: string): Observable<ChatAppealSubmissionResponse> {
-    const payload: ChatAppealSubmissionRequest = { appealReason };
-    return this.http.post<ChatAppealSubmissionResponse, ChatAppealSubmissionRequest>(
-      `${CHAT_API}/messages/${messageId}/appeals`,
-      payload,
-    );
-  }
-
   /**
    * Per-channel unread counts for the signed-in person.
    * `GET /api/notifications/chat/unread`.
    */
   unreadBreakdown(): Observable<ChatUnreadBreakdown> {
-    return this.http.get<ChatUnreadBreakdown>(`${CHAT_API}/unread`);
+    return this.http.get<ChatUnreadBreakdown>(`${CHAT_API}/unread`, QUIET_FAILURE);
   }
 
   /**
@@ -175,7 +190,100 @@ export class ChatService {
    */
   fetchCourseChannel(courseId: string): Observable<CourseChannel> {
     return this.http
-      .get<unknown>(`${CHAT_API}/courses/${courseId}/channel`)
+      .get<unknown>(`${CHAT_API}/courses/${courseId}/channel`, QUIET_FAILURE)
       .pipe(map(normalizeCourseChannel));
+  }
+
+  /**
+   * Hides all messages of a room for the signed-in person only.
+   * Messages after clearing remain visible.
+   */
+  clearRoom(roomId: string): Observable<void> {
+    return this.http.post<void, Record<string, never>>(`${CHAT_API}/rooms/${roomId}/clear`, {});
+  }
+
+  /**
+   * Message requests the signed-in person received in one folder, newest first
+   * (`GET /api/notifications/chat/requests?folder=`). Read for the panel's own sake.
+   */
+  messageRequests(folder: MessageRequestFolder): Observable<MessageRequestPage> {
+    return this.http.get<MessageRequestPage>(
+      `${CHAT_API}/requests?folder=${folder.toLowerCase()}&size=${MESSAGE_REQUESTS_PAGE_SIZE}`,
+      QUIET_FAILURE,
+    );
+  }
+
+  /** Accepts a message request: both people may write in its room from now on. */
+  acceptMessageRequest(requestId: string): Observable<MessageRequestOutcome> {
+    return this.http.post<MessageRequestOutcome, Record<string, never>>(
+      `${CHAT_API}/requests/${requestId}/accept`,
+      {},
+    );
+  }
+
+  /**
+   * Asks someone the caller has never written to (`POST /api/notifications/chat/requests`).
+   * The room opens for both only after that person accepts.
+   */
+  createMessageRequest(request: CreateMessageRequest): Observable<MessageRequest> {
+    return this.http.post<MessageRequest, CreateMessageRequest>(`${CHAT_API}/requests`, request);
+  }
+
+  /** Declines a message request. The requester is never told. */
+  declineMessageRequest(requestId: string): Observable<void> {
+    return this.http.post<void, Record<string, never>>(
+      `${CHAT_API}/requests/${requestId}/decline`,
+      {},
+    );
+  }
+
+  /**
+   * Invitations to friend groups waiting for the signed-in person, newest first
+   * (`GET /api/notifications/chat/groups/invitations`, HU-06 T03). Read for the panel's own sake.
+   */
+  groupInvitations(): Observable<GroupInvitation[]> {
+    return this.http.get<GroupInvitation[]>(`${CHAT_API}/groups/invitations`, QUIET_FAILURE);
+  }
+
+  /** Accepts an invitation: the signed-in person joins the group and gets the room back. */
+  acceptGroupInvitation(invitationId: string): Observable<Conversation> {
+    return this.http.post<Conversation, Record<string, never>>(
+      `${CHAT_API}/groups/invitations/${invitationId}/accept`,
+      {},
+    );
+  }
+
+  /** Declines an invitation. Nobody is told, and the person can be invited again. */
+  declineGroupInvitation(invitationId: string): Observable<void> {
+    return this.http.post<void, Record<string, never>>(
+      `${CHAT_API}/groups/invitations/${invitationId}/decline`,
+      {},
+    );
+  }
+
+  /**
+   * Creates a friend group (`POST /api/notifications/chat/groups`, HU-06): the caller joins it
+   * and every person named gets an invitation. A blank title is stored as "Grupo".
+   */
+  /** Sends one private text to many people (`POST /api/notifications/chat/broadcasts`). */
+  createBroadcast(request: CreateBroadcastRequest): Observable<void> {
+    return this.http.post<void, CreateBroadcastRequest>(BROADCASTS_PATH, request);
+  }
+
+  createFriendGroup(request: CreateFriendGroupRequest): Observable<Conversation> {
+    return this.http.post<Conversation, CreateFriendGroupRequest>(`${CHAT_API}/groups`, request);
+  }
+
+  /** Invites more people to a friend group the caller belongs to. Members are skipped. */
+  inviteToFriendGroup(groupId: string, memberIds: readonly string[]): Observable<Conversation> {
+    return this.http.post<Conversation, { memberIds: readonly string[] }>(
+      `${CHAT_API}/groups/${groupId}/members`,
+      { memberIds },
+    );
+  }
+
+  /** The caller leaves a friend group. */
+  leaveFriendGroup(groupId: string): Observable<void> {
+    return this.http.delete<void>(`${CHAT_API}/groups/${groupId}/members/me`);
   }
 }

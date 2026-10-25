@@ -19,7 +19,7 @@
             [style.background]="'linear-gradient(135deg, ' + preset.hex + ', ' + preset.to + ')'"
             aria-hidden="true"
           ></span>
-          <span class="palette-label">{{ preset.label }}</span>
+          <span class="palette-label">{{ preset.labelKey | t }}</span>
         </button>
       }
     </div>
@@ -84,15 +84,16 @@
               (input)="onHexInput($event)"
             />
           </label>
-          <input
-            type="color"
-            class="native-picker"
-            [disabled]="disabled()"
-            [value]="activeColor()"
-            [title]="'courses.colorPicker.eyedropper' | t"
-            [attr.aria-label]="'courses.colorPicker.eyedropper' | t"
-            (input)="onNativePicker($event)"
-          />
+          <generic-tooltip [text]="'courses.colorPicker.eyedropper' | t">
+            <input
+              type="color"
+              class="native-picker"
+              [disabled]="disabled()"
+              [value]="activeColor()"
+              [attr.aria-label]="'courses.colorPicker.eyedropper' | t"
+              (input)="onNativePicker($event)"
+            />
+          </generic-tooltip>
         </div>
         @if (!hexValid()) {
           <p class="hex-error" [id]="hexErrorId">

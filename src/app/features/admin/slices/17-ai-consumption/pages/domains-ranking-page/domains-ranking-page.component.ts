@@ -1,75 +1,70 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
-  GenericCheckbox,
   GenericInput,
+  GenericSearchField,
   GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 
 import {
   ConsumptionFilters,
+  DomainConsumption,
+  isAiDomain,
   normalizeConsumptionFilters,
   withAllDomains,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
+import { domainLabel } from '../../data-access/ai-domain-labels';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
+import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
-import { DomainCostShareChartComponent } from '../../ui/domain-cost-share-chart/domain-cost-share-chart.component';
 import { DomainsRankingCardsComponent } from '../../ui/domains-ranking-cards/domains-ranking-cards.component';
 import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/domains-ranking-table.component';
-import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
 
 /**
- * Container page for the AI consumption ranking by functional domain (Prompt 3).
- * Manages query parameters, reactive filters and delegates visual presentation
- * to presentational components (chart, table, cards, states).
+ * Container page for the AI consumption ranking by functional domain.
+ * Manages query parameters, 1-week default date filters with validations,
+ * unified toolbar with search, date filters and view toggle,
+ * contextual help-hint ("i") for estimated amounts,
+ * and the domain ranking table/cards, whose detail opens its own page (`domains/:domain`).
  */
 @Component({
   selector: 'app-domains-ranking-page',
   standalone: true,
   imports: [
-    GenericCheckbox,
     GenericInput,
+    GenericSearchField,
     GenericTitle,
     GenericViewToggle,
+    HelpHintComponent,
     TPipe,
     ConsumptionStateComponent,
-    DomainCostShareChartComponent,
     DomainsRankingCardsComponent,
     DomainsRankingTableComponent,
-    EstimatedAmountsNoteComponent,
   ],
   template: `
     <section class="domains-ranking-page" aria-labelledby="domains-page-title">
       <header class="page-header">
         <div>
-          <generic-title id="domains-page-title" [level]="1">
-            {{ 'admin.aiConsumption.domainsRanking.title' | t }}
-          </generic-title>
-          <p class="page-subtitle">
-            {{ 'admin.aiConsumption.domainsRanking.subtitle' | t }}
-          </p>
-        </div>
-
-        <div class="header-actions">
-          <generic-view-toggle
-            [mode]="viewMode()"
-            (modeChange)="onViewModeChange($event)"
-            [groupLabel]="'admin.aiConsumption.domainsRanking.viewMode' | t"
-            [cardsLabel]="'admin.aiConsumption.domainsRanking.viewCards' | t"
-            [listLabel]="'admin.aiConsumption.domainsRanking.viewList' | t"
-          />
+          <div class="title-row">
+            <generic-title id="domains-page-title" [level]="1">
+              {{ 'admin.aiConsumption.domainsRanking.title' | t }}
+            </generic-title>
+            <app-help-hint [topic]="help.domainUsage" />
+          </div>
         </div>
       </header>
 
       <div
-        class="filters-bar"
+        class="toolbar-row"
         role="search"
         [attr.aria-label]="'admin.aiConsumption.domainsRanking.filtersAria' | t"
       >
@@ -88,14 +83,26 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
           [label]="'admin.aiConsumption.domainsRanking.filterTo' | t"
           [value]="to() ?? ''"
           [min]="from() ?? ''"
+          [max]="today"
           (valueChange)="onToChange($event)"
         />
 
-        <div class="filter-checkbox-field">
-          <generic-checkbox
-            [label]="'admin.aiConsumption.domainsRanking.includeNonAi' | t"
-            [checked]="includeNonAi()"
-            (checkedChange)="onIncludeNonAiChange($event)"
+        <div class="search-field">
+          <generic-search-field
+            class="domain-search"
+            [label]="'admin.aiConsumption.domainsRanking.searchPlaceholder' | t"
+            [placeholder]="'admin.aiConsumption.domainsRanking.searchPlaceholder' | t"
+            [(value)]="searchTerm"
+          />
+        </div>
+
+        <div class="view-toggle">
+          <generic-view-toggle
+            [mode]="viewMode()"
+            (modeChange)="onViewModeChange($event)"
+            [groupLabel]="'admin.aiConsumption.domainsRanking.viewMode' | t"
+            [cardsLabel]="'admin.aiConsumption.domainsRanking.viewCards' | t"
+            [listLabel]="'admin.aiConsumption.domainsRanking.viewList' | t"
           />
         </div>
       </div>
@@ -108,21 +115,19 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
         [emptyDescriptionKey]="'admin.aiConsumption.domainsRanking.emptyDescription'"
         (retry)="query.reload()"
       >
-        <app-estimated-amounts-note />
-
-        <app-domain-cost-share-chart [items]="items()" />
-
         @if (viewMode() === 'list') {
           <app-domains-ranking-table
-            [items]="items()"
+            [items]="filteredItems()"
             [filters]="filters()"
             [viewMode]="viewMode()"
+            (detailRequested)="openDetail($event)"
           />
         } @else {
           <app-domains-ranking-cards
-            [items]="items()"
+            [items]="filteredItems()"
             [filters]="filters()"
             [viewMode]="viewMode()"
+            (detailRequested)="openDetail($event)"
           />
         }
       </app-consumption-state>
@@ -135,12 +140,18 @@ export class DomainsRankingPageComponent {
   private readonly service = inject(AiConsumptionService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
+
+  protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
 
   private readonly queryParamMap = toSignal(this.route.queryParamMap, { requireSync: true });
 
-  readonly from = computed(() => this.queryParamMap().get('from') ?? undefined);
-  readonly to = computed(() => this.queryParamMap().get('to') ?? undefined);
-  readonly includeNonAi = computed(() => this.queryParamMap().get('include_non_ai') === 'true');
+  readonly today = todayIsoDate();
+  readonly defaultFrom = weekAgoIsoDate();
+
+  readonly from = computed(() => this.queryParamMap().get('from') ?? this.defaultFrom);
+  readonly to = computed(() => this.queryParamMap().get('to') ?? this.today);
+  readonly searchTerm = signal<string>(this.queryParamMap().get('q') ?? '');
   readonly viewMode = computed<ViewMode>(() => {
     const v = this.queryParamMap().get('view');
     return v === 'cards' ? 'cards' : 'list';
@@ -150,7 +161,7 @@ export class DomainsRankingPageComponent {
     return normalizeConsumptionFilters({
       from: this.from(),
       to: this.to(),
-      includeNonAi: this.includeNonAi(),
+      includeNonAi: false,
     });
   });
 
@@ -164,10 +175,41 @@ export class DomainsRankingPageComponent {
   /** Every domain of the closed list: the ones without usage come in zero, after the rest. */
   readonly items = computed(() => withAllDomains(this.usedItems()));
 
+  readonly filteredItems = computed<readonly DomainConsumption[]>(() => {
+    this.i18n.lang();
+    const term = this.searchTerm().trim().toLowerCase();
+    const all = this.items();
+    if (!term) {
+      return all;
+    }
+    return all.filter(item => {
+      const label = domainLabel(item.domain, this.i18n).toLowerCase();
+      return label.includes(term) || item.domain.toLowerCase().includes(term);
+    });
+  });
+
   readonly problem = computed(() => {
     const error = this.query.error();
     return error ? toConsumptionProblem(error) : null;
   });
+
+  /**
+   * The detail is its own page, so the browser Back button and the page's back link both work. The
+   * query (period, filters, view, search) goes along so the way back restores the ranking as it was.
+   */
+  openDetail(domain: string): void {
+    if (isAiDomain(domain)) {
+      // The search box does not write to the URL, so the current term is merged in here.
+      void this.router.navigate(['/admin/ai-consumption/domains', domain], {
+        queryParams: { q: this.searchTerm().trim() || null },
+        queryParamsHandling: 'merge',
+      });
+    }
+  }
+
+  onSearchChange(term: string): void {
+    this.searchTerm.set(term);
+  }
 
   onViewModeChange(mode: ViewMode): void {
     void this.router.navigate([], {
@@ -178,35 +220,49 @@ export class DomainsRankingPageComponent {
     });
   }
 
-  onFromChange(val: string): void {
+  onFromChange(value: string): void {
+    let val = value;
+    if (!val) {
+      return;
+    }
+    if (val > this.today) {
+      val = this.today;
+    }
     const currentTo = this.to();
-    const newTo = val && currentTo && val > currentTo ? val : currentTo;
+    let newTo = currentTo;
+    if (val > currentTo) {
+      newTo = val;
+    }
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
-        from: val ? val : null,
-        ...(newTo !== currentTo ? { to: newTo } : {}),
+        from: val,
+        to: newTo,
       },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
   }
 
-  onToChange(val: string): void {
+  onToChange(value: string): void {
+    let val = value;
+    if (!val) {
+      return;
+    }
+    if (val > this.today) {
+      val = this.today;
+    }
     const currentFrom = this.from();
-    const newTo = val && currentFrom && currentFrom > val ? currentFrom : val;
+    let newFrom = currentFrom;
+    if (val < currentFrom) {
+      newFrom = val;
+    }
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { to: newTo ? newTo : null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
-  }
-
-  onIncludeNonAiChange(checked: boolean): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { include_non_ai: checked ? 'true' : null },
+      queryParams: {
+        from: newFrom,
+        to: val,
+      },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

@@ -18,6 +18,27 @@
   gap: var(--space-1, 0.25rem);
 }
 
+.limit-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem);
+}
+
+.limit-row > generic-input {
+  width: 7rem;
+}
+
+.limit-max {
+  margin-inline-start: var(--space-2, 0.5rem);
+  font-weight: 400;
+  color: var(--tpi-text-secondary);
+}
+
+.limit-msg {
+  min-height: 1.4rem;
+}
+
 .execution-limits-form-label {
   font-size: var(--fs-small);
   font-weight: 500;
@@ -37,8 +58,7 @@
   color: var(--tpi-danger);
 }
 
-.execution-limits-form-hint {
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
+/* The refusal takes its own row under the fields, so it never reflows them. */
+.execution-limits-form-notice {
+  flex: 1 0 100%;
 }

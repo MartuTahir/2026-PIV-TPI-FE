@@ -1,11 +1,12 @@
 /**
  * A resource of a Courses section as the roadmap nodes list shows it. Every resource is a reading
- * node of the unit: a file is linked to its node by `contentId`, a link or video by its URL.
+ * node of the unit: resources are linked to their node by `contentId`; the URL remains available
+ * for opening external resources.
  * The page that embeds the list builds these from its own content, so the roadmap does not depend
  * on the Courses contracts.
  */
 export interface SectionResource {
-  /** Courses content id: the `contentId` of the reading node of a file. */
+  /** Courses content id used by the reading node for files, links, and external videos. */
   readonly id: string;
   readonly title: string;
   readonly kind: 'FILE' | 'LINK' | 'VIDEO';
@@ -15,4 +16,6 @@ export interface SectionResource {
   readonly detail: string;
   /** Address of a link or video; null for a file, which is opened through Courses. */
   readonly url: string | null;
+  /** Source format a teacher can edit in the node drawer. */
+  readonly richContentFormat?: 'html' | 'markdown';
 }

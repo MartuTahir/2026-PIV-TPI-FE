@@ -1,8 +1,16 @@
 import { I18nPort } from '../../../../core/i18n';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { RubricRef } from './open-answer-rubric.models';
+import {
+  ApiError,
+  errorCodeMessageKey,
+  errorStatusMessageKey,
+  ProblemDetails,
+  resolveErrorMessage,
+} from '../../../../core/models/problem-details.model';
 import { isGenericProblemDetail } from '../../data-access/challenge-error-message';
 
 import { ItemCategorySummary } from './item-category.models';
+import { TheoryTranslate } from './theory-translate';
 
 /**
  * Question types of the theory bank, as the theoretical-challenge service
@@ -88,7 +96,7 @@ export interface TheoryItem extends TheoryItemBase {
 /** Questions per page of the bank in the composer: five fit the drawer without scrolling (1 to 50). */
 export const BANK_PAGE_SIZE = 5;
 
-/** Questions per page of the bank page: eight rows fit the screen without scrolling. */
+/** Questions per page of the bank page until it measures how many fit the window. */
 export const BANK_LIST_PAGE_SIZE = 8;
 
 /** Largest page the service serves for the bank (`size` up to 50). */
@@ -215,11 +223,17 @@ export interface OpenAnswerPayload {
 }
 
 /**
- * `OPEN_ANSWER` (HU13): the optional rubric. It guides the professor who
- * grades the answer and never reaches the student.
+ * `OPEN_ANSWER` (HU13, D19): how the answer is graded. None of it reaches the student.
+ *
+ * `rubric` is what the professor reads on the correction queue (HU13) and `gradingInstructions`
+ * is what the AI corrector applies (D19): two separate texts, so saving one never overwrites the
+ * other. `rubricRef` says which predefined rubric `gradingInstructions` still is; the back needs
+ * it complete and it only travels with that text.
  */
 export interface OpenAnswerCriterion {
   rubric?: string;
+  gradingInstructions?: string;
+  rubricRef?: RubricRef;
 }
 
 /** The subtypes a blank of a `CLOZE` question can have in this front (the service accepts more). */
@@ -285,6 +299,95 @@ export const countClozeBlanks = (text: string): number => text.split(CLOZE_BLANK
  * @returns the text parts, in order
  */
 export const splitClozeText = (text: string): string[] => text.split(CLOZE_BLANK);
+
+/**
+ * A blank as the professor types it: a run of three or more underscores anywhere (the
+ * marker as it always was), or one or two underscores standing alone, with no letter,
+ * digit or underscore touching them. So `_`, `__` and `___` are all one blank, while
+ * `null_answer`, `_id` and `__init__` stay plain text. Only the editor reads this
+ * pattern: the student and the service always get the canonical {@link CLOZE_BLANK}.
+ */
+const TYPED_BLANK_PATTERN = /_{3,}|(?<![\p{L}\p{N}_])_{1,2}(?![\p{L}\p{N}_])/gu;
+
+/**
+ * Number of blanks in a text as the professor typed it: each run of underscores
+ * that {@link TYPED_BLANK_PATTERN} takes for a blank.
+ * @param text the text in the editor
+ * @returns how many blanks it has
+ */
+export const countTypedBlanks = (text: string): number =>
+  (text.match(TYPED_BLANK_PATTERN) ?? []).length;
+
+/**
+ * Where each blank of a text starts and ends, as the professor typed them.
+ * @param text the text in the editor
+ * @returns one range per blank, in reading order
+ */
+const typedBlankRanges = (text: string): { start: number; end: number }[] =>
+  Array.from(text.matchAll(TYPED_BLANK_PATTERN), match => ({
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
+
+/**
+ * Keeps what the form holds for each blank with its own blank when the text changes (HU122): a
+ * blank typed before the others brings a new empty row and the later rows stay with their blank,
+ * instead of every row sliding one place. Only the stretch that changed is paired in order, so
+ * typing or deleting a blank at the end of the text works as it always did.
+ * @param before the text before the edit
+ * @param after  the text after the edit
+ * @param rows   what the form holds for each blank of `before`
+ * @param fresh  a row with nothing in it yet
+ * @returns one row per blank of `after`
+ */
+export const alignRowsToTypedBlanks = <T>(
+  before: string,
+  after: string,
+  rows: readonly T[],
+  fresh: () => T,
+): T[] => {
+  const was = typedBlankRanges(before);
+  const now = typedBlankRanges(after).length;
+  if (rows.length !== was.length) {
+    // The rows were not written for this text (a saved question, say): all that is left is the order.
+    return Array.from({ length: now }, (_, i) => rows[i] ?? fresh());
+  }
+  const shortest = Math.min(before.length, after.length);
+  let prefix = 0;
+  while (prefix < shortest && before[prefix] === after[prefix]) {
+    prefix++;
+  }
+  let suffix = 0;
+  while (
+    suffix < shortest - prefix &&
+    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
+  ) {
+    suffix++;
+  }
+  // A blank is untouched when the character that decides it, the one after it (before it, for
+  // the tail), is also in the stretch both texts share: then the same blank is in `after`.
+  const head = was.filter(blank => blank.end < prefix).length;
+  const tail = Math.min(
+    was.filter(blank => blank.start > before.length - suffix).length,
+    Math.max(0, now - head),
+  );
+  const changed = Math.max(0, now - head - tail);
+  const changedRows = rows.slice(head, rows.length - tail);
+  return [
+    ...rows.slice(0, head),
+    ...Array.from({ length: changed }, (_, i) => changedRows[i] ?? fresh()),
+    ...rows.slice(rows.length - tail),
+  ];
+};
+
+/**
+ * Rewrites every blank the professor typed to the canonical {@link CLOZE_BLANK}, which is
+ * the only marker the service and the student's view understand.
+ * @param text the text in the editor
+ * @returns the text to send, with one `___` per blank
+ */
+export const normalizeTypedBlanks = (text: string): string =>
+  text.replace(TYPED_BLANK_PATTERN, CLOZE_BLANK);
 
 /** Most variables a calculated question declares (`CalculatedDefinitionRules`). */
 export const CALCULATED_MAX_VARIABLES = 10;
@@ -680,11 +783,75 @@ export const ERROR_CODES: readonly string[] = [
 const ERROR_CODE_SET: ReadonlySet<string> = new Set(ERROR_CODES);
 
 /**
- * Text of a backend problem in the active language: the dictionary text when the message is one
- * of the known keys, the message itself otherwise.
+ * Text of a field problem in the active language. The bank still sends dotted codes
+ * (`item.statement.required`), which the shared `errors.byCode` catalog cannot hold (Transloco
+ * resolves dot paths and the dictionary enforces `SCREAMING_SNAKE_CASE`), so its catalog stays
+ * here until the service adopts the common contract code. Anything else becomes
+ * `theoryBank.invalidField`: a validator key, a database error or Java text never reaches the
+ * screen. With no translation port the message comes back untouched, so the detection channel
+ * (`hasBackendProblem`, `backendProblemValue`) can compare it.
  */
-const translateProblem = (i18n: I18nPort | null, message: string): string =>
-  i18n && ERROR_CODE_SET.has(message) ? i18n.t(`theoryBank.errors.${message}`) : message;
+const translateFieldProblem = (i18n: I18nPort | null, message: string): string => {
+  if (!i18n) return message;
+  if (ERROR_CODE_SET.has(message)) return i18n.t(`theoryBank.errors.${message}`);
+  const centralKey = errorCodeMessageKey(message);
+  return i18n.has(centralKey) ? i18n.t(centralKey) : i18n.t('theoryBank.invalidField');
+};
+
+/** Text of an HTTP status, resolved by the shared catalog (`errors.byStatus`, `errors.unexpected`). */
+const statusText = (i18n: I18nPort | null, status: number | undefined): string | undefined => {
+  if (!i18n?.has('errors.unexpected')) return undefined;
+  const key = errorStatusMessageKey(status ?? 0);
+  return i18n.has(key) ? i18n.t(key) : i18n.t('errors.unexpected');
+};
+
+/** Builds the problem shape the shared resolver reads from one code and its HTTP status. */
+const contractProblem = (code: string, status: number | undefined): ProblemDetails => ({
+  type: 'about:blank',
+  title: '',
+  status: status ?? 0,
+  detail: '',
+  instance: '',
+  requestId: '',
+  code,
+  params: {},
+});
+
+/**
+ * Text of a general problem in the active language: a code of the bank catalog keeps its text,
+ * and any other value is resolved by the shared catalog (contract `code`, then HTTP status), so an
+ * arbitrary server string is never handed to the UI.
+ */
+const translateGeneralProblem = (
+  i18n: I18nPort | null,
+  message: string,
+  status: number | undefined,
+): string => {
+  if (!i18n) return message;
+  if (ERROR_CODE_SET.has(message)) return i18n.t(`theoryBank.errors.${message}`);
+  const central = resolveErrorMessage(i18n, contractProblem(message, status), null);
+  return central ?? statusText(i18n, status) ?? message;
+};
+
+/**
+ * Translates the known rejection codes of a backend message (UUID-015). The bank answers with
+ * `field: code; field: code`; each code the catalog covers becomes its dictionary text, and codes
+ * outside the catalog are dropped — the raw server string never reaches the user.
+ * @param t translation function, read in the active language
+ * @param message the raw `message` the backend answered with
+ * @returns the translated reasons joined with `; `, or null when no part names a known code
+ */
+export function translateProblemCodes(t: TheoryTranslate, message: string): string | null {
+  const translated: string[] = [];
+  for (const part of message.split(';')) {
+    const colonIndex = part.indexOf(':');
+    const code = (colonIndex > 0 ? part.slice(colonIndex + 1) : part).trim();
+    if (code !== '' && ERROR_CODE_SET.has(code)) {
+      translated.push(t(`theoryBank.errors.${code}`));
+    }
+  }
+  return translated.length > 0 ? translated.join('; ') : null;
+}
 
 /**
  * The 409 of `FORWARD_ONLY` (HU74): the draft changes or drops an answer already saved. It
@@ -726,18 +893,74 @@ export interface ParsedBackendError {
   generalError?: string;
 }
 
+/** One entry of the `errors[]` of the common error contract, as it arrives from the service. */
+interface RawFieldError {
+  field?: unknown;
+  code?: unknown;
+}
+
+/**
+ * Joins the general problems without repeating one, and keeps a status text when the error had
+ * content but no usable part.
+ */
+function parsedWith(
+  fieldErrors: FieldErrors,
+  generalParts: readonly string[],
+  fallback: string | undefined,
+): ParsedBackendError {
+  if (generalParts.length) {
+    return { fieldErrors, generalError: [...new Set(generalParts)].join('; ') };
+  }
+  if (Object.keys(fieldErrors).length) return { fieldErrors };
+  return { fieldErrors, generalError: fallback };
+}
+
 /** Parses the problems of an error; without a translation port the known keys stay as they came. */
 function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendError {
   const fieldErrors: FieldErrors = {};
   if (!error || typeof error !== 'object') {
-    return { fieldErrors, generalError: i18n?.t('theoryBank.unexpected') };
+    return { fieldErrors, generalError: statusText(i18n, undefined) };
   }
 
   const errObj = error as {
     error?: BackendErrorApi | string;
+    errors?: readonly RawFieldError[];
     message?: string;
     status?: number;
   };
+  const status =
+    error instanceof ApiError
+      ? error.problem.status
+      : typeof errObj.status === 'number'
+        ? errObj.status
+        : undefined;
+
+  const body =
+    typeof errObj.error === 'object' && errObj.error !== null
+      ? (errObj.error as { errors?: readonly RawFieldError[]; message?: unknown })
+      : null;
+  const structured = error instanceof ApiError ? error.errors : (body?.errors ?? errObj.errors);
+  if (structured?.length) {
+    const generalParts: string[] = [];
+    for (const entry of structured) {
+      const code = typeof entry.code === 'string' ? entry.code : '';
+      if (!code) continue;
+      const field = typeof entry.field === 'string' ? entry.field.trim() : '';
+      if (field) {
+        fieldErrors[field] = translateFieldProblem(i18n, code);
+        continue;
+      }
+      // A code the bank catalog and the shared one do not know would only add a generic status
+      // text next to a precise reason; when nothing else comes, the message path falls back.
+      if (!i18n || ERROR_CODE_SET.has(code) || i18n.has(errorCodeMessageKey(code))) {
+        generalParts.push(translateGeneralProblem(i18n, code, status));
+      }
+    }
+    if (Object.keys(fieldErrors).length || generalParts.length) {
+      return parsedWith(fieldErrors, generalParts, statusText(i18n, status));
+    }
+    // No entry named a field: fall through and read the top-level message.
+  }
 
   let rawMessage = '';
   if (error instanceof ApiError) {
@@ -758,7 +981,7 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
   }
 
   if (!rawMessage) {
-    return { fieldErrors, generalError: i18n?.t('theoryBank.serverValidation') };
+    return parsedWith(fieldErrors, [], statusText(i18n, status));
   }
 
   const parts = rawMessage
@@ -772,19 +995,13 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
     const field = colonIndex > 0 ? part.substring(0, colonIndex).trim() : '';
     if (FIELD_PATH.test(field)) {
       const message = part.substring(colonIndex + 1).trim();
-      fieldErrors[field] = translateProblem(i18n, message);
+      fieldErrors[field] = translateFieldProblem(i18n, message);
     } else {
-      generalParts.push(translateProblem(i18n, part));
+      generalParts.push(translateGeneralProblem(i18n, part, status));
     }
   }
 
-  if (Object.keys(fieldErrors).length === 0) {
-    return { fieldErrors, generalError: translateProblem(i18n, rawMessage) };
-  }
-
-  return generalParts.length
-    ? { fieldErrors, generalError: generalParts.join('; ') }
-    : { fieldErrors };
+  return parsedWith(fieldErrors, generalParts, statusText(i18n, status));
 }
 
 /**
@@ -796,4 +1013,18 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
  */
 export function hasBackendProblem(error: unknown, field: string, key: string): boolean {
   return parseProblems(null, error).fieldErrors[field] === key;
+}
+
+/**
+ * Raw value the backend sent for one `field: value` problem, without translation (UUID-013).
+ *
+ * Some problems carry data the screen computes with — e.g. `sum: 90.00` next to the
+ * `content.points.total_mismatch` key. That value must stay untouched: the translated
+ * view would replace it with generic copy.
+ * @param error the error of the call
+ * @param field the field the problem names, in snake_case as it travels
+ * @returns the raw value, or undefined when the backend did not name that field
+ */
+export function backendProblemValue(error: unknown, field: string): string | undefined {
+  return parseProblems(null, error).fieldErrors[field];
 }

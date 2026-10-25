@@ -209,6 +209,38 @@ describe('CourseChannelViewComponent', () => {
     expect(emitted).toHaveBeenCalledWith(true);
   });
 
+  describe('clear chat', () => {
+    const clearButton = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'button.channel__clear',
+      );
+
+    it('offers a named clear control and asks the container to clear', () => {
+      fixture.detectChanges();
+      const emitted = vi.fn();
+      fixture.componentInstance.clearRequested.subscribe(emitted);
+
+      expect(clearButton()?.getAttribute('aria-label')).toBe('Vaciar chat');
+      clearButton()?.click();
+
+      expect(emitted).toHaveBeenCalledTimes(1);
+    });
+
+    it('disables the control while the clear is in flight', () => {
+      fixture.componentRef.setInput('clearBusy', true);
+      fixture.detectChanges();
+
+      expect(clearButton()?.disabled).toBe(true);
+    });
+
+    it('hides the control when the room is read-only', () => {
+      fixture.componentRef.setInput('readOnly', true);
+      fixture.detectChanges();
+
+      expect(clearButton()).toBeNull();
+    });
+  });
+
   it('renders the send error when the broker rejects a message', () => {
     fixture.componentRef.setInput('sendError', 'No se pudo enviar el mensaje.');
     fixture.detectChanges();
@@ -228,6 +260,49 @@ describe('CourseChannelViewComponent', () => {
 
     expect(emitted).toHaveBeenCalledWith({ text: 'hola', mentions: [] });
     expect(fixture.componentInstance.draft()).toBe('');
+  });
+
+  describe('emojis the chat accepts', () => {
+    function field(): HTMLInputElement {
+      return (fixture.nativeElement as HTMLElement).querySelector('generic-input input')!;
+    }
+
+    function typeIn(text: string): void {
+      field().value = text;
+      field().dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+    }
+
+    it('takes a refused emoji out of what is typed and says why', () => {
+      fixture.detectChanges();
+
+      typeIn('hola 🦄');
+
+      expect(field().value).toBe('hola ');
+      expect(fixture.componentInstance.draft()).toBe('hola ');
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'Solo se permiten los emojis del selector',
+      );
+    });
+
+    it('keeps an emoji of the agreed list', () => {
+      fixture.detectChanges();
+
+      typeIn('hola 👍');
+
+      expect(fixture.componentInstance.draft()).toBe('hola 👍');
+    });
+
+    it('sends the text without a refused emoji even when it reached the draft some other way', () => {
+      fixture.detectChanges();
+      const emitted = vi.fn();
+      fixture.componentInstance.send.subscribe(emitted);
+      fixture.componentInstance.draft.set('hola 🦄');
+
+      fixture.componentInstance.submit();
+
+      expect(emitted).toHaveBeenCalledWith({ text: 'hola', mentions: [] });
+    });
   });
 
   describe('mentions (HU3/16)', () => {
@@ -537,6 +612,54 @@ describe('CourseChannelViewComponent', () => {
 
       expect(document.activeElement).toBe(element().querySelector('input'));
       element().remove();
+    });
+  });
+
+  describe('the course @agente', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('announces that the agent is preparing an answer from a region that is always there', () => {
+      fixture.detectChanges();
+      const region = host().querySelector('.channel__agent-status');
+      expect(region?.getAttribute('role')).toBe('status');
+      expect(region?.textContent?.trim()).toBe('');
+
+      fixture.componentRef.setInput('agentThinking', true);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.channel__agent-status')?.textContent).toContain(
+        'El agente está preparando una respuesta',
+      );
+    });
+
+    it('explains why the agent did not answer, with the wait in minutes, until dismissed', () => {
+      const dismissed = vi.fn();
+      fixture.componentInstance.agentNoticeDismiss.subscribe(dismissed);
+      fixture.componentRef.setInput('agentNotice', {
+        reason: 'QUOTA_EXCEEDED',
+        retryAfterSeconds: 61,
+      });
+      fixture.detectChanges();
+
+      const notice = host().querySelector('generic-callout')!;
+      expect(notice.textContent).toContain('Llegaste al límite de consultas al agente por hoy.');
+      expect(notice.textContent).toContain('Probá de nuevo en 2 min.');
+      // The live region says it, hidden; the notice is not live, so its button is not read out.
+      const region = host().querySelector('.channel__agent-status span');
+      expect(region?.textContent).toContain('Llegaste al límite de consultas al agente por hoy.');
+      expect(region?.classList.contains('channel__sr-only')).toBe(true);
+      expect(notice.querySelector('[role="status"]')).toBeNull();
+
+      notice.querySelector<HTMLButtonElement>('button')!.click();
+      expect(dismissed).toHaveBeenCalled();
+    });
+
+    it('does not promise a wait when the service gave none', () => {
+      fixture.componentRef.setInput('agentNotice', { reason: 'FAILED', retryAfterSeconds: null });
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('El agente no está disponible ahora.');
+      expect(host().textContent).not.toContain('Probá de nuevo en');
     });
   });
 });

@@ -30,10 +30,18 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import {
+  addMonthsIso,
+  DEFAULT_CLASS_END_TIME,
+  DEFAULT_CLASS_START_TIME,
+  DEFAULT_COHORT_LENGTH_MONTHS,
+  formatDisplayDate,
+  parseDisplayDate,
+} from '../../data-access/cohort-dates';
+import {
   COHORT_COLOR_OPTIONS,
-  COHORT_VISIBILITY_OPTIONS,
   cohortDisplayName,
   DISPLAY_NAME_MAX_LENGTH,
   LONG_DESCRIPTION_MAX_LENGTH,
@@ -79,6 +87,7 @@ function cohortYear(startDate: string): number {
   ],
   template: `
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="modalTitle()"
       [subtitle]="'courses.cohortForm.subtitle' | t"
@@ -99,6 +108,14 @@ function cohortYear(startDate: string): number {
         @if (requestError()) {
           <generic-callout tone="danger" [title]="'courses.cohortForm.errorTitle' | t">
             <p>{{ requestError() }}</p>
+          </generic-callout>
+        }
+        @if (loadError()) {
+          <generic-callout tone="danger" [title]="'courses.cohortForm.loadErrorTitle' | t">
+            <p>{{ loadError() }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="loadRetried.emit()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
           </generic-callout>
         }
 
@@ -373,27 +390,39 @@ function cohortYear(startDate: string): number {
                 <label class="field-label" for="course-search-input">
                   {{ 'courses.cohortForm.subjectLabel' | t }}
                 </label>
-                <div class="search-inner">
-                  <input
-                    id="course-search-input"
-                    class="arcade-search-input"
-                    type="text"
-                    [placeholder]="'courses.cohortForm.subjectPlaceholder' | t"
-                    autocomplete="off"
-                    [disabled]="submitting()"
-                    [value]="courseBaseSearch()"
-                    (input)="onCourseSearchInput($event)"
-                    (focus)="isCourseDropdownOpen.set(true)"
-                  />
-                  <button
-                    type="button"
-                    class="dropdown-arrow"
-                    [attr.aria-label]="'courses.cohortForm.subjectToggle' | t"
-                    [disabled]="submitting()"
-                    (click)="toggleCourseDropdown()"
-                  >
-                    ▼
-                  </button>
+                <div class="subject-input-row">
+                  <div class="search-inner">
+                    <input
+                      id="course-search-input"
+                      class="arcade-search-input"
+                      type="text"
+                      [placeholder]="'courses.cohortForm.subjectPlaceholder' | t"
+                      autocomplete="off"
+                      [disabled]="submitting()"
+                      [value]="courseBaseSearch()"
+                      (input)="onCourseSearchInput($event)"
+                      (focus)="isCourseDropdownOpen.set(true)"
+                    />
+                    <button
+                      type="button"
+                      class="dropdown-arrow"
+                      [attr.aria-label]="'courses.cohortForm.subjectToggle' | t"
+                      [disabled]="submitting()"
+                      (click)="toggleCourseDropdown()"
+                    >
+                      ▼
+                    </button>
+                  </div>
+                  @if (canCreateCourseBase()) {
+                    <generic-button
+                      type="button"
+                      variant="secondary"
+                      [disabled]="submitting()"
+                      (click)="requestCreateCourseBase()"
+                    >
+                      {{ 'courses.cohortForm.createSubject' | t }}
+                    </generic-button>
+                  }
                 </div>
 
                 @if (courseBaseIdError()) {
@@ -516,13 +545,17 @@ function cohortYear(startDate: string): number {
                   }
                 </div>
 
-                <generic-select
-                  [label]="'courses.cohortForm.visibility' | t"
-                  [options]="visibilityOptions()"
-                  [disabled]="submitting()"
-                  [value]="selectsReady() ? visibility() : ''"
-                  (valueChange)="onVisibilityChange($event)"
-                />
+                <div class="field-box" role="group" aria-labelledby="visible-to-students-label">
+                  <span class="field-label" id="visible-to-students-label">
+                    {{ 'courses.cohortForm.visibility' | t }}
+                  </span>
+                  <generic-switch
+                    [label]="'courses.cohortForm.visibilityStudents' | t"
+                    [disabled]="submitting()"
+                    [checked]="visibility() === 'PUBLIC'"
+                    (checkedChange)="onVisibleToStudentsChange($event)"
+                  />
+                </div>
               </div>
 
               <!-- Tags / Etiquetas -->
@@ -649,44 +682,31 @@ function cohortYear(startDate: string): number {
         @if (currentStep() === 1) {
           <div class="step-content">
             @if (creationMode() === 'NEW') {
+              <!-- TODO(ui-kit#207): replace with GenericDateField (date picker shown as dd/mm/yyyy) -->
               <div class="grid-2">
-                <div class="field-box">
-                  <label class="field-label" for="start-date-input">
-                    {{ 'courses.cohortForm.startDate' | t }}
-                  </label>
-                  <input
-                    id="start-date-input"
-                    class="arcade-search-input"
-                    [class.has-error]="startDateError()"
-                    type="date"
-                    [min]="todayIso"
-                    [disabled]="submitting()"
-                    [value]="startDate()"
-                    (input)="onStartDateInput($event)"
-                  />
-                  @if (startDateError()) {
-                    <span class="error-msg">{{ startDateError() }}</span>
-                  }
-                </div>
+                <generic-input
+                  inputmode="numeric"
+                  [label]="'courses.cohortForm.startDate' | t"
+                  [placeholder]="'courses.cohortForm.datePlaceholder' | t"
+                  [hint]="'courses.cohortForm.startDateHint' | t"
+                  [error]="startDateError()"
+                  [maxlength]="10"
+                  [disabled]="submitting()"
+                  [value]="startDateText()"
+                  (valueChange)="onStartDateText($event)"
+                />
 
-                <div class="field-box">
-                  <label class="field-label" for="end-date-input">
-                    {{ 'courses.cohortForm.endDate' | t }}
-                  </label>
-                  <input
-                    id="end-date-input"
-                    class="arcade-search-input"
-                    [class.has-error]="endDateError()"
-                    type="date"
-                    [min]="startDate() || todayIso"
-                    [disabled]="submitting()"
-                    [value]="endDate()"
-                    (input)="onEndDateInput($event)"
-                  />
-                  @if (endDateError()) {
-                    <span class="error-msg">{{ endDateError() }}</span>
-                  }
-                </div>
+                <generic-input
+                  inputmode="numeric"
+                  [label]="'courses.cohortForm.endDate' | t"
+                  [placeholder]="'courses.cohortForm.datePlaceholder' | t"
+                  [hint]="'courses.cohortForm.endDateHint' | t"
+                  [error]="endDateError()"
+                  [maxlength]="10"
+                  [disabled]="submitting()"
+                  [value]="endDateText()"
+                  (valueChange)="onEndDateText($event)"
+                />
               </div>
 
               <div class="grid-gap">
@@ -729,6 +749,7 @@ function cohortYear(startDate: string): number {
                 <generic-input
                   type="time"
                   [label]="'courses.cohortForm.startTime' | t"
+                  [hint]="'courses.cohortForm.startTimeHint' | t"
                   [placeholder]="'courses.cohortForm.startTimePlaceholder' | t"
                   [disabled]="submitting()"
                   [(value)]="startTime"
@@ -737,6 +758,7 @@ function cohortYear(startDate: string): number {
                 <generic-input
                   type="time"
                   [label]="'courses.cohortForm.endTime' | t"
+                  [hint]="'courses.cohortForm.endTimeHint' | t"
                   [placeholder]="'courses.cohortForm.endTimePlaceholder' | t"
                   [disabled]="submitting()"
                   [(value)]="endTime"
@@ -751,43 +773,30 @@ function cohortYear(startDate: string): number {
               />
             } @else {
               <div class="clone-date-fields">
+                <!-- TODO(ui-kit#207): replace with GenericDateField (date picker shown as dd/mm/yyyy) -->
                 <div class="grid-2">
-                  <div class="field-box">
-                    <label class="field-label" for="clone-start-date-input">
-                      {{ 'courses.cohortForm.startDate' | t }}
-                    </label>
-                    <input
-                      id="clone-start-date-input"
-                      class="arcade-search-input"
-                      [class.has-error]="startDateError()"
-                      type="date"
-                      [min]="todayIso"
-                      [disabled]="submitting()"
-                      [value]="startDate()"
-                      (input)="onStartDateInput($event)"
-                    />
-                    @if (startDateError()) {
-                      <span class="error-msg">{{ startDateError() }}</span>
-                    }
-                  </div>
-                  <div class="field-box">
-                    <label class="field-label" for="clone-end-date-input">
-                      {{ 'courses.cohortForm.endDate' | t }}
-                    </label>
-                    <input
-                      id="clone-end-date-input"
-                      class="arcade-search-input"
-                      [class.has-error]="endDateError()"
-                      type="date"
-                      [min]="startDate() || todayIso"
-                      [disabled]="submitting()"
-                      [value]="endDate()"
-                      (input)="onEndDateInput($event)"
-                    />
-                    @if (endDateError()) {
-                      <span class="error-msg">{{ endDateError() }}</span>
-                    }
-                  </div>
+                  <generic-input
+                    inputmode="numeric"
+                    [label]="'courses.cohortForm.startDate' | t"
+                    [placeholder]="'courses.cohortForm.datePlaceholder' | t"
+                    [hint]="'courses.cohortForm.startDateHint' | t"
+                    [error]="startDateError()"
+                    [maxlength]="10"
+                    [disabled]="submitting()"
+                    [value]="startDateText()"
+                    (valueChange)="onStartDateText($event)"
+                  />
+                  <generic-input
+                    inputmode="numeric"
+                    [label]="'courses.cohortForm.endDate' | t"
+                    [placeholder]="'courses.cohortForm.datePlaceholder' | t"
+                    [hint]="'courses.cohortForm.endDateHint' | t"
+                    [error]="endDateError()"
+                    [maxlength]="10"
+                    [disabled]="submitting()"
+                    [value]="endDateText()"
+                    (valueChange)="onEndDateText($event)"
+                  />
                 </div>
                 <div class="card-box">
                   <h3 class="summary-title">{{ 'courses.cohortForm.cloneSummaryTitle' | t }}</h3>
@@ -943,7 +952,7 @@ function cohortYear(startDate: string): number {
                   <span class="summary-val">
                     {{
                       'courses.cohortForm.summary.periodValue'
-                        | t: { start: startDate(), end: endDate() }
+                        | t: { start: startDateText(), end: endDateText() }
                     }}
                   </span>
                 </div>
@@ -1174,6 +1183,15 @@ function cohortYear(startDate: string): number {
     .search-inner {
       display: flex;
       align-items: center;
+    }
+    .subject-input-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .subject-input-row .search-inner {
+      flex: 1;
+      min-width: 0;
     }
     .arcade-search-input {
       width: 100%;
@@ -1406,8 +1424,15 @@ export class CourseCohortFormModalComponent {
   readonly initialCourseBaseId = input<string>('');
   readonly submitting = input(false);
   readonly requestError = input('');
+  /** Why part of the form's options could not be loaded; the form stays usable without them. */
+  readonly loadError = input('');
   /** True when the backend rejected the last submit because the course name is taken. */
   readonly nameConflict = input(false);
+  /** Shows the "new subject" action next to the subject picker; the parent opens the subject form. */
+  readonly canCreateCourseBase = input(false);
+  readonly createCourseBaseRequested = output<void>();
+  /** The user asked to load the options of `loadError` again. */
+  readonly loadRetried = output<void>();
   readonly submitted = output<CreateCourseCohortRequest>();
   readonly cloneSubmitted = output<{ originCohortId: string; payload: CloneCourseCohortRequest }>();
   readonly cancelled = output<void>();
@@ -1424,6 +1449,7 @@ export class CourseCohortFormModalComponent {
   /** Last automatic clone name, to tell it apart from a name the user typed. */
   private lastSuggestedCloneName = '';
   private autoAssignedProfessor = false;
+  private scheduleDefaultsApplied = false;
   readonly inheritSettings = signal(true);
   readonly settingsInheritanceMode = signal<'ALL' | 'CUSTOM'>('ALL');
   readonly inheritModality = signal(true);
@@ -1511,6 +1537,11 @@ export class CourseCohortFormModalComponent {
   // Paso 1: Período y Modalidad
   readonly startDate = signal('');
   readonly endDate = signal('');
+  /** What the date fields show (dd/mm/yyyy); follows the ISO dates and keeps partial typing. */
+  readonly startDateText = linkedSignal(() => formatDisplayDate(this.startDate()));
+  readonly endDateText = linkedSignal(() => formatDisplayDate(this.endDate()));
+  /** True while the end date is the start + 6 months suggestion, so a new start moves it too. */
+  private endDateSuggested = false;
   readonly modality = signal<CohortModality>('VIRTUAL');
   readonly startTime = signal('');
   readonly endTime = signal('');
@@ -1541,14 +1572,6 @@ export class CourseCohortFormModalComponent {
             label: this.i18n.t('courses.options.color.custom', { value: current }),
           },
         ];
-  });
-
-  readonly visibilityOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return COHORT_VISIBILITY_OPTIONS.map(option => ({
-      ...option,
-      label: this.i18n.t(option.label),
-    }));
   });
 
   readonly canAddSelf = computed(() => {
@@ -1645,7 +1668,7 @@ export class CourseCohortFormModalComponent {
     const conflicting = this.conflictingName();
     if (conflicting === null || conflicting !== this.submittedName()) return '';
     this.i18n.lang();
-    return this.i18n.t('courses.list.errors.duplicateCourseName');
+    return this.i18n.t(errorCodeMessageKey('COURSE_COHORT_NAME_TAKEN'));
   });
 
   private submittedName(): string {
@@ -1755,6 +1778,9 @@ export class CourseCohortFormModalComponent {
 
   readonly startDateError = computed(() => {
     this.i18n.lang();
+    if (this.isDateTextInvalid(this.startDateText())) {
+      return this.i18n.t('courses.cohortForm.errors.dateFormat');
+    }
     const start = this.startDate().trim();
     if (start && start < this.todayIso) {
       return this.i18n.t('courses.cohortForm.errors.startBeforeToday');
@@ -1768,6 +1794,9 @@ export class CourseCohortFormModalComponent {
     const start = this.startDate().trim();
     const end = this.endDate().trim();
     this.i18n.lang();
+    if (this.isDateTextInvalid(this.endDateText())) {
+      return this.i18n.t('courses.cohortForm.errors.dateFormat');
+    }
     if (start && end && start >= end) {
       return this.i18n.t('courses.cohortForm.errors.endBeforeStart');
     }
@@ -1887,6 +1916,11 @@ export class CourseCohortFormModalComponent {
           this.courseBaseSearch.set(single.name);
         }
 
+        if (!this.scheduleDefaultsApplied) {
+          untracked(() => this.applyScheduleDefaults());
+          this.scheduleDefaultsApplied = true;
+        }
+
         if (!this.autoAssignedProfessor) {
           const user = this.authService?.currentUser();
           if (user) {
@@ -1979,12 +2013,36 @@ export class CourseCohortFormModalComponent {
     this.toggleAllSettings(mode === 'ALL');
   }
 
-  onStartDateInput(event: Event): void {
-    this.startDate.set((event.target as HTMLInputElement).value);
+  /**
+   * Keeps the typed dd/mm/yyyy text and, once it is a full valid date, the ISO start date. The end
+   * date follows at start + DEFAULT_COHORT_LENGTH_MONTHS while it is empty or still holds that
+   * suggestion.
+   */
+  /** A new cohort starts today, lasts the usual length and has the usual class hours. */
+  private applyScheduleDefaults(): void {
+    if (!this.startDate()) {
+      this.onStartDateText(formatDisplayDate(this.todayIso));
+    }
+    if (!this.startTime()) this.startTime.set(DEFAULT_CLASS_START_TIME);
+    if (!this.endTime()) this.endTime.set(DEFAULT_CLASS_END_TIME);
   }
 
-  onEndDateInput(event: Event): void {
-    this.endDate.set((event.target as HTMLInputElement).value);
+  onStartDateText(text: string): void {
+    this.startDateText.set(text);
+    const iso = parseDisplayDate(text);
+    if (iso === null) return;
+    this.startDate.set(iso);
+    if (iso && (!this.endDate().trim() || this.endDateSuggested)) {
+      this.endDate.set(addMonthsIso(iso, DEFAULT_COHORT_LENGTH_MONTHS));
+      this.endDateSuggested = true;
+    }
+  }
+
+  onEndDateText(text: string): void {
+    this.endDateText.set(text);
+    this.endDateSuggested = false;
+    const iso = parseDisplayDate(text);
+    if (iso !== null) this.endDate.set(iso);
   }
 
   onMaxStudentsInput(event: Event): void {
@@ -2048,6 +2106,11 @@ export class CourseCohortFormModalComponent {
     }
   }
 
+  requestCreateCourseBase(): void {
+    this.isCourseDropdownOpen.set(false);
+    this.createCourseBaseRequested.emit();
+  }
+
   selectCourseBase(course: CourseBaseResponse): void {
     this.courseBaseId.set(course.id);
     this.courseBaseSearch.set(course.name);
@@ -2090,8 +2153,8 @@ export class CourseCohortFormModalComponent {
     this.assignedProfessors.update(list => list.filter(p => p.id !== profId));
   }
 
-  onVisibilityChange(val: string): void {
-    this.visibility.set(val === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE');
+  onVisibleToStudentsChange(visible: boolean): void {
+    this.visibility.set(visible ? 'PUBLIC' : 'PRIVATE');
   }
 
   private isStep0Valid(): boolean {
@@ -2101,7 +2164,15 @@ export class CourseCohortFormModalComponent {
     return Boolean(this.courseBaseId());
   }
 
+  /** A dd/mm/yyyy text that is not a date: flagged once complete or after a submit attempt. */
+  private isDateTextInvalid(text: string): boolean {
+    if (parseDisplayDate(text) !== null) return false;
+    return this.hasSubmitted() || text.trim().length >= 10;
+  }
+
   private isStep1Valid(): boolean {
+    if (parseDisplayDate(this.startDateText()) === null) return false;
+    if (parseDisplayDate(this.endDateText()) === null) return false;
     const start = this.startDate().trim();
     const end = this.endDate().trim();
     return Boolean(start && start >= this.todayIso && end && start < end);

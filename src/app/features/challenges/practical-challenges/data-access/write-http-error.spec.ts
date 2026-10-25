@@ -181,31 +181,73 @@ describe('toWriteHttpError', () => {
 describe('describeWriteHttpError', () => {
   const i18n = spanishI18n();
 
+  it.each([
+    [
+      'FRONTEND_KIND_UNKNOWN',
+      'El frontend elegido no está disponible. Recargá la página y elegí una opción del listado.',
+    ],
+    [
+      'FRONTEND_KIND_REQUIRES_JAVA',
+      'El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».',
+    ],
+  ])('uses the central dictionary for %s without exposing backend text', (code, expected) => {
+    const error = new WriteHttpError(
+      400,
+      'raw frontend message',
+      details({
+        code,
+        title: 'raw title',
+        detail: 'private backend details',
+      }),
+    );
+    expect(describeWriteHttpError(i18n, error, 'Crear')).toBe(expected);
+  });
+
+  it('does not infer a frontend rejection from raw backend text', () => {
+    const error = new WriteHttpError(
+      400,
+      'frontend failure',
+      details({
+        code: 'UNRECOGNIZED_CODE',
+        detail: 'frontend configuration failed',
+      }),
+    );
+    const message = describeWriteHttpError(i18n, error, 'Crear');
+    expect(message).not.toContain('solo se puede usar');
+    expect(message).not.toContain('frontend configuration failed');
+  });
+
   it('returns undefined for a non WriteHttpError', () => {
     expect(describeWriteHttpError(i18n, new Error('boom'), 'Guardar')).toBeUndefined();
   });
 
-  it('joins the title and the detail, and states the status', () => {
-    const message = describeWriteHttpError(
+  it('never renders the backend title or detail, only action and status (UUID-012)', () => {
+    const withBackendText = describeWriteHttpError(
       i18n,
       new WriteHttpError(400, 'msg', details({ title: 'Titulo', detail: 'Detalle' })),
       'Guardar',
     );
+    const withoutBackendText = describeWriteHttpError(
+      i18n,
+      new WriteHttpError(400, 'msg', details()),
+      'Guardar',
+    );
 
-    expect(message).toContain('Guardar');
-    expect(message).toContain('Titulo');
-    expect(message).toContain('Detalle');
-    expect(message).toContain('(HTTP 400)');
+    expect(withBackendText).toContain('Guardar falló (HTTP 400).');
+    expect(withBackendText).not.toContain('Titulo');
+    expect(withBackendText).not.toContain('Detalle');
+    // The copy does not depend on what the backend chose to write.
+    expect(withBackendText).toBe(withoutBackendText);
   });
 
-  it('falls back to the HTTP message when there is no title nor detail', () => {
+  it('states a server failure from the status alone', () => {
     const message = describeWriteHttpError(
       i18n,
       new WriteHttpError(500, 'msg', details()),
       'Guardar',
     );
 
-    expect(message).toContain('Error HTTP 500');
+    expect(message).toContain('Guardar falló (HTTP 500).');
   });
 
   it('appends the problem type and the retry wait when present', () => {

@@ -1,0 +1,150 @@
+import { DOCUMENT, Location } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+
+import { GenericBadge, GenericButtonStyle, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { ToastService } from '../../../../core/services/toast.service';
+import { VoteValue } from '../../data-access/community.models';
+import { FeedCard, FeedCardStatus } from '../../data-access/feed-view';
+import { CommunityAuthorComponent } from '../community-author/community-author.component';
+import { VoteButtonsComponent } from '../vote-buttons/vote-buttons.component';
+
+/** Kit tone of each status badge: text always says the status, the tone only supports it. */
+const STATUS_TONE: Record<FeedCardStatus, 'success' | 'primary' | 'neutral'> = {
+  resolved: 'success',
+  answered: 'primary',
+  unanswered: 'neutral',
+};
+
+/**
+ * Kit tones a tag can take. `danger` is left out on purpose (red reads as an error, not as a topic),
+ * `neutral` is the status of an unanswered post and `secondary` renders exactly like `primary` in
+ * the kit, so it would only skew the draw. The `outline` appearance is not an option either: it
+ * ignores the tone and paints every badge grey. What is left is three hues, and two of them
+ * (`primary` and `success`) are also the colors of the answered and resolved status badges: the
+ * text of the status always says it, but a categorical palette would need a kit issue.
+ */
+const TAG_TONES = ['primary', 'success', 'gold'] as const;
+
+type TagTone = (typeof TAG_TONES)[number];
+
+/**
+ * Tone of a tag. It comes from the name, not from the position, so a tag has the same color in
+ * every card. The back sends no color for tags: this is presentation only.
+ * @param name the name of the tag
+ * @returns the kit tone for that name
+ */
+export function tagTone(name: string): TagTone {
+  let hash = 0;
+  for (const char of name.trim().toLowerCase()) {
+    hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
+  }
+  return TAG_TONES[hash % TAG_TONES.length] ?? 'primary';
+}
+
+/**
+ * One post of the feed, as a list row: a vote column on the left and, on the right, the meta row
+ * (avatar, author, time), the title (the one link of the card, stretched over it), the status and
+ * «Destacada» badges, at most two tags plus "+N", the excerpt when there is one and an actions row
+ * (answers count, «Destacar» for who may feature questions, «Compartir»). The color of the cohort
+ * goes only on a top strip (prototype rules, `FRONTEND.md` §6.1).
+ *
+ * ```html
+ * <app-community-post-card [card]="card" [cohortId]="cohortId()" (vote)="vote(card.id, $event)" />
+ * ```
+ */
+@Component({
+  selector: 'app-community-post-card',
+  imports: [
+    CommunityAuthorComponent,
+    GenericBadge,
+    GenericButtonStyle,
+    GenericIcon,
+    GenericTooltip,
+    RouterLink,
+    TPipe,
+    VisionColorPipe,
+    VoteButtonsComponent,
+  ],
+  templateUrl: './community-post-card.component.html',
+  styleUrl: './community-post-card.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CommunityPostCardComponent {
+  readonly card = input.required<FeedCard>();
+
+  /** Cohort of the community, for the link to the thread. */
+  readonly cohortId = input.required<string>();
+
+  /** Color of the cohort for the top strip, or null for the neutral border. */
+  readonly accentColor = input<string | null>(null);
+
+  /** The viewer may vote in this community (permission and not read only). */
+  readonly canVote = input(false);
+
+  /** The signed-in person: nobody votes their own post. */
+  readonly currentUserId = input('');
+
+  /** A vote of this post is on its way. */
+  readonly voting = input(false);
+
+  /** The viewer may feature questions (permission and not read only). */
+  readonly canFeature = input(false);
+
+  /** A tag the person touched, to filter the feed by it. */
+  readonly tagSelected = output<string>();
+
+  /** The vote button the person clicked. */
+  readonly vote = output<VoteValue>();
+
+  /** «Destacar» or «Quitar destacado» clicked: the host asks the reason the backend requires. */
+  readonly featureRequested = output<void>();
+
+  private readonly router = inject(Router);
+  private readonly appLocation = inject(Location);
+  private readonly document = inject(DOCUMENT);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+
+  protected readonly isOwn = computed(() => this.card().authorUserId === this.currentUserId());
+
+  protected readonly showFeature = computed(
+    () => this.canFeature() && this.card().postType === 'QUESTION',
+  );
+
+  protected readonly titleId = computed(() => `community-post-${this.card().id}-title`);
+
+  protected readonly statusTone = computed(() => STATUS_TONE[this.card().status]);
+
+  protected readonly tags = computed(() =>
+    this.card().tags.map(label => ({ label, tone: tagTone(label) })),
+  );
+
+  protected readonly statusKey = computed(() => `community.feed.status.${this.card().status}`);
+
+  // The thread route belongs to HU-C2.4-T3; the path is the one the community routes will mount.
+  protected readonly threadLink = computed(() => [
+    '/courses',
+    this.cohortId(),
+    'community',
+    'posts',
+    this.card().id,
+  ]);
+
+  /** Copies the absolute link of the thread and says whether it worked. */
+  protected async share(): Promise<void> {
+    const path = this.appLocation.prepareExternalUrl(
+      this.router.serializeUrl(this.router.createUrlTree(this.threadLink())),
+    );
+    try {
+      await navigator.clipboard.writeText(new URL(path, this.document.location.origin).href);
+      this.toast.success(this.i18n.t('community.feed.card.shareCopied'));
+    } catch {
+      // No clipboard in an insecure context, or the browser refused it.
+      this.toast.error(this.i18n.t('community.feed.card.shareFailed'));
+    }
+  }
+}

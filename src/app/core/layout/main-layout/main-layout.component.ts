@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -16,18 +17,15 @@ import { filter, fromEvent, skip } from 'rxjs';
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { AuthService } from '../../auth/auth.service';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
+import { NotificationsService } from '../../../features/notifications/data-access/services/notifications.service';
 import { TPipe } from '../../i18n';
 import { PermissionsService } from '../../services/permissions.service';
-import { pollEvery } from '../../utils/poll-every';
 import { TokenStoreService } from '../../services/token-store.service';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { NavIconSpriteComponent } from '../nav-icon-sprite/nav-icon-sprite.component';
 import { navigationFor, primaryRole } from '../navigation/navigation';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
-
-/** How often the shell asks whether the terms have news; quiet, and paused while the tab is hidden. */
-const TERMS_SYNC_MS = 60_000;
 
 /**
  * Shell for every authenticated route, as in the redesign mock: full-height icon rail
@@ -101,11 +99,7 @@ const TERMS_SYNC_MS = 60_000;
     `
       :host {
         --shell-header-height: 3.5rem;
-        /* Pages that run edge to edge (the arcade attempt) cancel these instead of repeating them. */
         --shell-rail-width: 64px;
-        --shell-pad-top: 22px;
-        --shell-pad-inline: 32px;
-        --shell-pad-bottom: 32px;
         /* Gap between the top-level blocks of a page (the Ranking margins); pages inherit it. */
         --page-gap: 1.25rem;
         display: block;
@@ -231,6 +225,8 @@ const TERMS_SYNC_MS = 60_000;
         transform: none;
       }
 
+      /* Shell breakpoint. The mobile --shell-pad-* values in src/styles.css use the same 820px:
+         change both. */
       @media (width <= 820px) {
         .shell {
           display: block;
@@ -238,9 +234,6 @@ const TERMS_SYNC_MS = 60_000;
 
         :host {
           --shell-rail-width: 0px;
-          --shell-pad-top: 18px;
-          --shell-pad-inline: 16px;
-          --shell-pad-bottom: 84px;
         }
 
         .shell:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) .content {
@@ -272,6 +265,7 @@ export class MainLayoutComponent {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly permissions = inject(PermissionsService);
   private readonly termsSync = inject(TermsNoticeSyncService);
+  private readonly notifications = inject(NotificationsService);
   private readonly router = inject(Router);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly topbar = viewChild('topbar', { read: ElementRef<HTMLElement> });
@@ -336,12 +330,14 @@ export class MainLayoutComponent {
   });
 
   constructor() {
-    // An admin scheduling a version must reach people who are already inside: read the flag
-    // again, silently, so the dots show up without a reload.
-    this.termsSync.check();
-    pollEvery(() => this.termsSync.check(), {
-      intervalMs: TERMS_SYNC_MS,
-      isBusy: this.termsSync.isBusy,
+    // An admin scheduling a version must reach people who are already inside, so the dots show up
+    // without a reload. No timer: read the flag when the shell starts, when the live notifications
+    // stream (re)connects (it may have missed something while it was down) and the moment a terms
+    // notice arrives on it.
+    effect(() => {
+      this.notifications.termsNotices();
+      this.notifications.streamOpens();
+      untracked(() => this.termsSync.check());
     });
     if (typeof globalThis.matchMedia === 'function') {
       const marketViewport = globalThis.matchMedia(MARKET_FIXED_VIEWPORT_QUERY);

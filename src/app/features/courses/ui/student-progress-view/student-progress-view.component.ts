@@ -1,0 +1,95 @@
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericEmptyState,
+  GenericGradeBadge,
+  GenericLevelBadge,
+  GenericProgress,
+  GenericSkeleton,
+  GenericStat,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+
+import { CourseGradeStatus } from '../../data-access/cohort-grades.models';
+import { StudentProgressView } from '../../data-access/student-progress.view';
+import { Zone } from '../../../ranking/data-access/ranking.models';
+
+/**
+ * Read-only "Mi progreso" screen: one card per source, each with its own loading, error and empty
+ * state. The page owns the data; this component only draws it and asks for a retry.
+ */
+@Component({
+  selector: 'app-student-progress-view',
+  imports: [
+    RouterLink,
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericEmptyState,
+    GenericGradeBadge,
+    GenericLevelBadge,
+    GenericProgress,
+    GenericSkeleton,
+    GenericStat,
+    GenericTitle,
+    TPipe,
+  ],
+  templateUrl: './student-progress-view.component.html',
+  styleUrl: './student-progress-view.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class StudentProgressViewComponent {
+  private readonly i18n = inject(I18nPort);
+
+  /** Accessible XP amount in the current language. */
+  readonly xpLabel = (current: number, required: number): string => {
+    this.i18n.lang();
+    return this.i18n.t('dashboard.studentProgress.level.progress', { current, required });
+  };
+
+  /** Screen model built by the page. */
+  readonly view = input.required<StudentProgressView>();
+
+  /** Course name, shown as context above the sections. */
+  readonly courseName = input.required<string>();
+
+  /** Cohort id used by the links back to the course. */
+  readonly cohortId = input.required<string>();
+
+  /** Asks the page to reload every failed section. */
+  readonly retry = output<void>();
+
+  /** i18n key of the grade status. */
+  protected gradeStatusKey(status: CourseGradeStatus): string {
+    switch (status) {
+      case 'APPROVED':
+        return 'dashboard.studentProgress.grade.statusApproved';
+      case 'FAILED':
+        return 'dashboard.studentProgress.grade.statusFailed';
+      case 'IN_PROGRESS':
+        return 'dashboard.studentProgress.grade.statusInProgress';
+      case 'NOT_STARTED':
+        return 'dashboard.studentProgress.grade.statusNotStarted';
+    }
+  }
+
+  /** i18n key of the ranking zone. */
+  protected zoneKey(zone: Zone): string {
+    switch (zone) {
+      case 'p90':
+        return 'dashboard.studentProgress.ranking.zoneP90';
+      case 'p10':
+        return 'dashboard.studentProgress.ranking.zoneP10';
+      case 'none':
+        return 'dashboard.studentProgress.ranking.zoneNone';
+    }
+  }
+}

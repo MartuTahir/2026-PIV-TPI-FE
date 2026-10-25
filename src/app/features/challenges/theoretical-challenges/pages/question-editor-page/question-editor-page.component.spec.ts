@@ -22,8 +22,11 @@ import {
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { ItemCategory } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
+import { I18nPort } from '../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../../core/services/toast.service';
+import { provideOpenAnswerRubricStub } from '../../ui/open-answer-criterion/open-answer-criterion.testing';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 
 import { QuestionEditorPageComponent } from './question-editor-page.component';
@@ -49,6 +52,11 @@ describe('QuestionEditorPageComponent', () => {
     assign,
     reload: reloadCategories,
   };
+
+  /** What a save confirms: the editor says it in a toast and goes back to the bank. */
+  const toastSuccess = vi.fn();
+  const toastError = vi.fn();
+  const toastStub = { success: toastSuccess, error: toastError };
 
   let fixture: ComponentFixture<QuestionEditorPageComponent>;
   let navigateSpy: MockInstance<Router['navigate']>;
@@ -89,19 +97,24 @@ describe('QuestionEditorPageComponent', () => {
   const badRequest = (message: string): HttpErrorResponse =>
     new HttpErrorResponse({ status: 400, error: { status: 400, message } });
 
-  const render = (itemId?: string): QuestionEditorPageComponent => {
+  const render = (itemId?: string, from?: string): QuestionEditorPageComponent => {
     fixture = TestBed.createComponent(QuestionEditorPageComponent);
     if (itemId) {
       fixture.componentRef.setInput('itemId', itemId);
+    }
+    if (from) {
+      fixture.componentRef.setInput('from', from);
     }
     fixture.detectChanges();
     return fixture.componentInstance;
   };
 
-  /** The shared statement and type-specific form rendered by the page. */
+  /** The form of the type being written: the page keeps one per type visited (HU122). */
   const form = (): TheoryItemFormComponent =>
-    fixture.debugElement.query(By.directive(TheoryItemFormComponent))
-      .componentInstance as TheoryItemFormComponent;
+    fixture.debugElement
+      .queryAll(By.directive(TheoryItemFormComponent))
+      .map(debug => debug.componentInstance as TheoryItemFormComponent)
+      .find(candidate => candidate.type() === fixture.componentInstance.selectedType())!;
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
@@ -125,14 +138,25 @@ describe('QuestionEditorPageComponent', () => {
   const typeByPlaceholder = (placeholder: string, value: string): void =>
     typeInto(query<HTMLInputElement>(`input[placeholder="${placeholder}"]`), value);
 
-  const selectValue = (select: HTMLSelectElement, value: string): void => {
-    select.value = value;
-    select.dispatchEvent(new Event('change'));
+  /** Picks a type in the panel, turning its pages when the type is not on the one shown. */
+  const chooseType = (type: string): void => {
+    const label = TestBed.inject(I18nPort).t(`myQuiz.types.${type}`);
+    const row = (): HTMLButtonElement | undefined =>
+      Array.from(
+        host().querySelectorAll<HTMLButtonElement>('app-question-type-picker .type-row'),
+      ).find(candidate => candidate.querySelector('.type-title')?.textContent?.trim() === label);
+    for (const control of ['Página siguiente', 'Página anterior', 'Página anterior']) {
+      if (row()) break;
+      query<HTMLButtonElement>(`generic-pagination button[aria-label="${control}"]`).click();
+      fixture.detectChanges();
+    }
+    const target = row();
+    if (!target) {
+      throw new Error(`Type not offered by the panel: ${type}`);
+    }
+    target.click();
     fixture.detectChanges();
   };
-
-  const chooseType = (type: string): void =>
-    selectValue(query<HTMLSelectElement>('generic-select select'), type);
 
   const buttonsWithText = (text: string, scope: ParentNode = host()): HTMLButtonElement[] =>
     Array.from(scope.querySelectorAll<HTMLButtonElement>('button')).filter(button =>
@@ -148,10 +172,24 @@ describe('QuestionEditorPageComponent', () => {
     fixture.detectChanges();
   };
 
+  /** Marks option n (1-based) as correct. Its mark is an icon, so it is found by its label. */
+  const markCorrect = (n: number): void => {
+    query<HTMLButtonElement>(`button[aria-label="Opción ${n} correcta"]`).click();
+    fixture.detectChanges();
+  };
+
+  /** Row n (1-based) of a short answer: the rows past the first share one placeholder. */
+  const shortAnswerRow = (n: number): HTMLInputElement =>
+    query<HTMLInputElement>(`ol.row-list > li.row:nth-child(${n}) input`);
+
+  /** The save button of the panel: the last one of its footer. */
+  const saveButton = (): HTMLButtonElement => {
+    const buttons = host().querySelectorAll<HTMLButtonElement>('.editor-foot button');
+    return buttons[buttons.length - 1];
+  };
+
   const submitForm = (): void => {
-    query<HTMLFormElement>('form.editor-form').dispatchEvent(
-      new Event('submit', { cancelable: true }),
-    );
+    saveButton().click();
     fixture.detectChanges();
   };
 
@@ -177,14 +215,18 @@ describe('QuestionEditorPageComponent', () => {
         of(CATEGORIES.filter(category => ids.includes(category.id))),
       );
     reloadCategories.mockReset();
+    toastSuccess.mockReset();
+    toastError.mockReset();
     courseParams = new BehaviorSubject(convertToParamMap({ cohortId: 'course-1' }));
 
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        ...provideOpenAnswerRubricStub(),
         { provide: TheoryBankService, useValue: serviceStub },
         { provide: ItemCategoryService, useValue: categoryStub },
+        { provide: ToastService, useValue: toastStub },
         // HU111: the editor is mounted inside a course, under /courses/:cohortId/question-bank.
         { provide: ActivatedRoute, useValue: { pathFromRoot: [{ paramMap: courseParams }] } },
       ],
@@ -197,12 +239,13 @@ describe('QuestionEditorPageComponent', () => {
   describe('one editor per question type (CA1)', () => {
     it('creates a multiple-choice question with its options and the marked correct option', () => {
       render();
+      chooseType('MULTIPLE_CHOICE');
       typeInto(query('generic-textarea textarea'), '  Which one is a JVM language?  ');
-      clickButton('+ Agregar Opción');
+      clickButton('+ Agregar opción');
       typeByPlaceholder('Texto de la opción 1', 'Python');
       typeByPlaceholder('Texto de la opción 2', 'Go');
       typeByPlaceholder('Texto de la opción 3', 'Kotlin');
-      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(3)'));
+      markCorrect(3);
 
       submitForm();
 
@@ -217,14 +260,16 @@ describe('QuestionEditorPageComponent', () => {
 
     it('keeps the correct index inside the options when the last option is removed', () => {
       render();
-      clickButton('+ Agregar Opción');
-      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(3)'));
+      chooseType('MULTIPLE_CHOICE');
+      clickButton('+ Agregar opción');
+      markCorrect(3);
       expect(form().mcCorrectIndex()).toBe(2);
 
       const deleteButton = query<HTMLButtonElement>(
         '.options-list .option-row:nth-child(3) button[aria-label="Eliminar la opción 3"]',
       );
-      expect(deleteButton.textContent?.trim()).toBe('Eliminar');
+      // An icon button now: the trash icon stands for "Eliminar", whose label is the aria-label.
+      expect(deleteButton.querySelector('generic-icon')).not.toBeNull();
       deleteButton.click();
       fixture.detectChanges();
 
@@ -234,9 +279,9 @@ describe('QuestionEditorPageComponent', () => {
 
     it('creates a true/false question with the chosen answer as its key', () => {
       render();
-      typeInto(query('generic-textarea textarea'), 'TCP is connection-oriented');
       chooseType('TRUE_FALSE');
-      clickButton('Falso', query('generic-segmented'));
+      typeInto(query('generic-textarea textarea'), 'TCP is connection-oriented');
+      clickButton('Falso', query('.tf-choices'));
 
       submitForm();
 
@@ -250,55 +295,55 @@ describe('QuestionEditorPageComponent', () => {
 
     it('creates a matching question with both columns and the assigned pairs', () => {
       render();
-      typeInto(query('generic-textarea textarea'), 'Match each protocol with its port');
       chooseType('MATCHING');
+      typeInto(query('generic-textarea textarea'), 'Match each protocol with its port');
       typeByPlaceholder('Concepto 1', 'HTTP');
+      typeByPlaceholder('Respuesta 1', '80');
       typeByPlaceholder('Concepto 2', 'SSH');
-      typeByPlaceholder('Definición 1', '22');
-      typeByPlaceholder('Definición 2', '80');
-
-      const pairSelects = host().querySelectorAll<HTMLSelectElement>('select.pair-select');
-      expect(pairSelects.length).toBe(2);
-      selectValue(pairSelects[0], '80');
-      selectValue(pairSelects[1], '22');
+      typeByPlaceholder('Respuesta 2', '22');
 
       submitForm();
 
-      expect(sentRequest(createItem)).toEqual({
-        statement: 'Match each protocol with its port',
-        type: 'MATCHING',
-        payload: { left: ['HTTP', 'SSH'], right: ['22', '80'] },
-        criterion: {
-          pairs: [
-            { left: 'HTTP', right: '80' },
-            { left: 'SSH', right: '22' },
-          ],
-        },
+      const request = sentRequest(createItem);
+      const payload = request.payload as { left: string[]; right: string[] };
+      expect(request.statement).toBe('Match each protocol with its port');
+      expect(request.type).toBe('MATCHING');
+      expect(request.criterion).toEqual({
+        pairs: [
+          { left: 'HTTP', right: '80' },
+          { left: 'SSH', right: '22' },
+        ],
       });
+      expect(payload.left).toEqual(['HTTP', 'SSH']);
+      // The answers go out shuffled, so the check is on which answers are sent, not their order.
+      expect([...payload.right].sort()).toEqual(['22', '80']);
     });
 
     it('keeps a pair in sync when its left element is renamed', () => {
       render();
       chooseType('MATCHING');
       typeByPlaceholder('Concepto 1', 'HTTP');
-      typeByPlaceholder('Definición 1', '80');
-      selectValue(query<HTMLSelectElement>('select.pair-select'), '80');
+      typeByPlaceholder('Respuesta 1', '80');
 
       typeByPlaceholder('Concepto 1', 'HTTPS');
 
-      expect(form().matchingPairs()).toEqual([{ left: 'HTTPS', right: '80' }]);
+      // A new matching question starts with two empty pairs, so the second one is listed too.
+      expect(form().matchingPairs()).toEqual([
+        { left: 'HTTPS', right: '80' },
+        { left: '', right: '' },
+      ]);
     });
 
     it('creates an ordering question with four elements in their correct order', () => {
       render();
-      typeInto(query('generic-textarea textarea'), 'Order the TCP handshake steps');
       chooseType('ORDERING');
-      clickButton('+ Agregar Elemento');
-      clickButton('+ Agregar Elemento');
-      typeByPlaceholder('Elemento en la posición 1', 'SYN');
-      typeByPlaceholder('Elemento en la posición 2', 'SYN-ACK');
-      typeByPlaceholder('Elemento en la posición 3', 'ACK');
-      typeByPlaceholder('Elemento en la posición 4', 'Data');
+      typeInto(query('generic-textarea textarea'), 'Order the TCP handshake steps');
+      clickButton('+ Agregar elemento');
+      clickButton('+ Agregar elemento');
+      typeByPlaceholder('Elemento 1', 'SYN');
+      typeByPlaceholder('Elemento 2', 'SYN-ACK');
+      typeByPlaceholder('Elemento 3', 'ACK');
+      typeByPlaceholder('Elemento 4', 'Data');
 
       submitForm();
 
@@ -314,10 +359,10 @@ describe('QuestionEditorPageComponent', () => {
     it('reorders the ordering list with the move up and move down buttons', () => {
       render();
       chooseType('ORDERING');
-      clickButton('+ Agregar Elemento');
-      typeByPlaceholder('Elemento en la posición 1', 'A');
-      typeByPlaceholder('Elemento en la posición 2', 'B');
-      typeByPlaceholder('Elemento en la posición 3', 'C');
+      clickButton('+ Agregar elemento');
+      typeByPlaceholder('Elemento 1', 'A');
+      typeByPlaceholder('Elemento 2', 'B');
+      typeByPlaceholder('Elemento 3', 'C');
 
       const upButtons = (): HTMLButtonElement[] =>
         Array.from(
@@ -342,19 +387,73 @@ describe('QuestionEditorPageComponent', () => {
 
     it('goes back to the bank with created param once the question is created', () => {
       render();
+      chooseType('MULTIPLE_CHOICE');
       typeInto(query('generic-textarea textarea'), 'Any statement');
 
       submitForm();
 
       expect(createItem).toHaveBeenCalledWith(expect.anything(), 'course-1');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta creada');
       expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
         queryParams: { created: 99 },
       });
     });
 
+    it('has a single save button, with no "Crear y cargar otra", when creating and when editing', () => {
+      render();
+      chooseType('MULTIPLE_CHOICE');
+      expect(buttonsWithText('Crear y cargar otra')).toHaveLength(0);
+      expect(buttonsWithText('Crear pregunta')).toHaveLength(1);
+    });
+
+    it('does not offer "Crear y cargar otra" when editing a question', () => {
+      render('7');
+
+      expect(buttonsWithText('Crear y cargar otra')).toHaveLength(0);
+    });
+
+    it('starts a new question as a copy of another one, which is not an unsaved change', () => {
+      getItem.mockReturnValue(
+        of({ ...EXISTING_ITEM, categories: [{ id: 8, name: CATEGORIES[1].name }] }),
+      );
+      const page = render(undefined, '7');
+
+      expect(getItem).toHaveBeenCalledWith(7);
+      expect(form().statement()).toBe('What does HTTP stand for?');
+      expect(page.selectedCategoryIds()).toEqual([8]);
+      expect(query('app-question-workspace .types-head p').textContent).toContain(
+        'Copia de una pregunta existente',
+      );
+      expect(pageText()).not.toContain('#7');
+      expect(page.hasUnsavedChanges()).toBe(false);
+
+      submitForm();
+
+      expect(createItem).toHaveBeenCalledWith(
+        expect.objectContaining({ statement: 'What does HTTP stand for?', categoryIds: [8] }),
+        'course-1',
+      );
+      expect(updateItem).not.toHaveBeenCalled();
+    });
+
+    it('starts from scratch, and says so in a toast, when the question to copy cannot be loaded', () => {
+      getItem.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      const page = render(undefined, '7');
+
+      // The panel opens blank, so the message is not in a callout it would hide.
+      expect(toastError).toHaveBeenCalledWith(
+        'No pudimos cargar la pregunta a duplicar. Podés cargarla desde cero.',
+      );
+      expect(page.workspaceOpen()).toBe(true);
+      expect(page.selectedType()).toBeNull();
+      chooseType('MULTIPLE_CHOICE');
+      expect(form().statement()).toBe('');
+    });
+
     it('HU111 - outside a course it creates nothing, since a question belongs to a course', () => {
       courseParams.next(convertToParamMap({}));
       render();
+      chooseType('MULTIPLE_CHOICE');
       typeInto(query('generic-textarea textarea'), 'Any statement');
 
       submitForm();
@@ -363,50 +462,216 @@ describe('QuestionEditorPageComponent', () => {
     });
   });
 
-  describe('fixed layout with a scrolling form', () => {
+  describe('the panel of types (HU122)', () => {
+    const rows = (): HTMLButtonElement[] =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('app-question-type-picker .type-row'));
+
     for (const [mode, itemId] of [
       ['new', undefined],
       ['edit', '7'],
     ] as const) {
-      it(`scrolls only the form fields and keeps the actions outside them (${mode})`, () => {
+      it(`scrolls only the form fields and keeps the actions in the footer (${mode})`, () => {
         render(itemId);
-        const body = query<HTMLElement>('form.editor-form .editor-body');
+        if (!itemId) chooseType('MULTIPLE_CHOICE');
+        const card = query<HTMLElement>('app-question-workspace .editor-card');
+        const foot = query<HTMLElement>('.editor-foot', card);
 
-        expect(body.querySelector('generic-select')).not.toBeNull();
-        expect(body.querySelector('app-theory-item-form')).not.toBeNull();
-        expect(body.querySelector('.form-actions-footer')).toBeNull();
-        expect(query('form.editor-form > .form-actions-footer')).not.toBeNull();
-        expect(host().querySelector('.editor-body .editor-header')).toBeNull();
+        expect(query('.editor-body', card).querySelector('app-theory-item-form')).not.toBeNull();
+        expect(foot.querySelector('app-theory-item-form')).toBeNull();
+        // Cancel and, when editing, the retirement on the left; the save on the right.
+        expect(foot.querySelectorAll('button')).toHaveLength(itemId ? 3 : 2);
       });
 
-      it(`puts the type and the statement on the left and the answer on the right (${mode})`, () => {
+      it(`puts the statement on the left and the answer on the right, with no type select (${mode})`, () => {
         render(itemId);
+        if (!itemId) chooseType('MULTIPLE_CHOICE');
         const itemForm = query<HTMLElement>('app-theory-item-form');
         const lead = query<HTMLElement>('.item-form-lead', itemForm);
         const answer = query<HTMLElement>('.item-form-answer', itemForm);
 
         expect(itemForm.classList.contains('columns')).toBe(true);
-        expect(lead.querySelector('generic-select')).not.toBeNull();
+        expect(lead.querySelector('generic-select')).toBeNull();
         expect(lead.querySelector('generic-textarea')).not.toBeNull();
         expect(answer.querySelector('.options-list')).not.toBeNull();
       });
     }
+
+    it('starts a new question without a type: the professor picks it in the panel', () => {
+      const page = render();
+
+      expect(page.selectedType()).toBeNull();
+      expect(host().querySelector('app-theory-item-form')).toBeNull();
+      expect(page.typeChoices()).toHaveLength(12);
+      // The first page holds the six most used; none is marked yet.
+      expect(rows()).toHaveLength(6);
+      expect(rows().every(row => row.getAttribute('aria-pressed') === 'false')).toBe(true);
+    });
+
+    it('shows the form of the picked type and marks it in the panel', () => {
+      const page = render();
+      chooseType('TRUE_FALSE');
+
+      expect(page.selectedType()).toBe('TRUE_FALSE');
+      expect(
+        query('app-question-type-picker [aria-pressed="true"] .type-title').textContent?.trim(),
+      ).toBe('Verdadero o falso');
+      expect(form().type()).toBe('TRUE_FALSE');
+    });
+
+    it('reaches the types of the second page', () => {
+      const page = render();
+      chooseType('CLOZE');
+
+      expect(page.selectedType()).toBe('CLOZE');
+      expect(form().type()).toBe('CLOZE');
+    });
+
+    it('keeps what was written in a type when the professor goes to another and comes back', () => {
+      render();
+      chooseType('MULTIPLE_CHOICE');
+      form().statement.set('Written in multiple choice');
+      fixture.detectChanges();
+
+      chooseType('TRUE_FALSE');
+      expect(form().statement()).toBe('');
+      chooseType('MULTIPLE_CHOICE');
+
+      expect(form().statement()).toBe('Written in multiple choice');
+    });
+
+    it('hides the wrapper of the type left out of sight, and shows the one being written (HU122)', () => {
+      render();
+      chooseType('MULTIPLE_CHOICE');
+      chooseType('TRUE_FALSE');
+
+      // Each form sits in its own wrapper: the [hidden] lives there, not on the form (its
+      // :host display rules would win over the attribute).
+      const wrapperOf = (type: string): HTMLElement => {
+        const form = fixture.debugElement
+          .queryAll(By.directive(TheoryItemFormComponent))
+          .find(debug => (debug.componentInstance as TheoryItemFormComponent).type() === type)!;
+        return (form.nativeElement as HTMLElement).parentElement!;
+      };
+
+      expect(wrapperOf('MULTIPLE_CHOICE').hasAttribute('hidden')).toBe(true);
+      expect(wrapperOf('TRUE_FALSE').hasAttribute('hidden')).toBe(false);
+    });
+
+    it('sends only the type being written, not the ones the professor left', () => {
+      render();
+      chooseType('MULTIPLE_CHOICE');
+      form().statement.set('Left behind');
+      chooseType('TRUE_FALSE');
+      form().statement.set('The one that stays');
+      fixture.detectChanges();
+
+      submitForm();
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect(sentRequest(createItem)).toEqual(
+        expect.objectContaining({ statement: 'The one that stays', type: 'TRUE_FALSE' }),
+      );
+    });
+
+    it('asks before leaving when a type the professor left holds edits', () => {
+      const page = render();
+      chooseType('MULTIPLE_CHOICE');
+      form().statement.set('Left behind');
+      chooseType('TRUE_FALSE');
+      fixture.detectChanges();
+
+      expect(page.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('keeps the type of a saved question: the other rows of the panel cannot be picked', () => {
+      const page = render('7');
+
+      const enabled = rows().filter(row => !row.disabled);
+      expect(enabled).toHaveLength(1);
+      expect(enabled[0].getAttribute('aria-pressed')).toBe('true');
+      // A click on a locked row is not an event, and the page ignores it as well.
+      page.chooseType('TRUE_FALSE');
+      expect(page.selectedType()).toBe('MULTIPLE_CHOICE');
+    });
+
+    it('copies into the form of the copied type only; the other types start blank', () => {
+      render(undefined, '7');
+      expect(form().statement()).toBe('What does HTTP stand for?');
+
+      chooseType('TRUE_FALSE');
+      expect(form().statement()).toBe('');
+      chooseType('MULTIPLE_CHOICE');
+      expect(form().statement()).toBe('What does HTTP stand for?');
+    });
+
+    it('closes back to the bank with the close button of the panel', () => {
+      render('7');
+
+      query<HTMLButtonElement>(
+        'app-question-workspace button[aria-label="Cerrar el editor"]',
+      ).click();
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank']);
+    });
+
+    it('goes back to the bank with Cancel, in the footer of the panel', () => {
+      render('7');
+
+      clickButton('Cancelar', query('.editor-foot'));
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank']);
+    });
+
+    it('steps aside while a dialog asks and comes back with the form as it was', () => {
+      const page = render('7');
+      form().statement.set('Edited statement');
+      fixture.detectChanges();
+
+      clickButton('Dar de baja');
+      expect(page.workspaceOpen()).toBe(false);
+      expect(host().querySelector('app-question-workspace .editor-card')).toBeNull();
+
+      clickButton('Cancelar', query('[role="alertdialog"]'));
+
+      expect(page.workspaceOpen()).toBe(true);
+      expect(form().statement()).toBe('Edited statement');
+    });
+
+    it('keeps the panel shut when the question cannot be loaded, and offers the way back', () => {
+      getItem.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      const page = render('7');
+
+      expect(page.workspaceOpen()).toBe(false);
+      expect(host().querySelector('app-question-workspace [role="dialog"]')).toBeNull();
+      expect(query('generic-callout').textContent).toContain('La pregunta no existe o no es tuya');
+      expect(query<HTMLAnchorElement>('a[href="/courses/course-1/question-bank"]')).not.toBeNull();
+    });
   });
 
   describe('no redundant text', () => {
-    it('titles a new question plainly and lets the type selector speak for itself', () => {
+    it('titles a new question plainly and says where it is saved', () => {
       render();
+      chooseType('MULTIPLE_CHOICE');
 
-      expect(query('.page-title').textContent?.trim()).toBe('Nueva pregunta');
+      expect(query('app-question-workspace .types-head h2').textContent?.trim()).toBe(
+        'Nueva pregunta',
+      );
+      expect(query('app-question-workspace .types-head p').textContent?.trim()).toBe(
+        'Se guarda en el banco de preguntas de este curso.',
+      );
       expect(pageText()).not.toContain('autocorregibles');
-      expect(pageText().match(/tipo de pregunta/gi)?.length).toBe(1);
       expect(buttonsWithText('Crear pregunta')).toHaveLength(1);
     });
 
     it('names the version an edit will create instead of explaining it', () => {
       render('7');
 
-      expect(query('.page-title').textContent?.trim()).toBe('Editar pregunta');
+      expect(query('app-question-workspace .types-head h2').textContent?.trim()).toBe(
+        'Editar pregunta',
+      );
+      expect(query('app-question-workspace .types-head p').textContent?.trim()).toBe(
+        'Versión 1 de 1. El tipo no se puede cambiar.',
+      );
       expect(pageText()).not.toContain('HU10');
       expect(pageText()).not.toContain('inmutable');
       expect(buttonsWithText('Guardar como v2')).toHaveLength(1);
@@ -420,8 +685,13 @@ describe('QuestionEditorPageComponent', () => {
       expect(getItem).toHaveBeenCalledWith(7);
       expect(form().statement()).toBe('What does HTTP stand for?');
       expect(form().mcOptions()).toEqual(['HyperText Transfer Protocol', 'High Transfer Protocol']);
-      expect(query<HTMLSelectElement>('generic-select select').disabled).toBe(true);
-      expect(pageText()).toContain('v1 de 1');
+      const enabled = Array.from(
+        host().querySelectorAll<HTMLButtonElement>('app-question-type-picker .type-row'),
+      ).filter(row => !row.disabled);
+      expect(enabled).toHaveLength(1);
+      expect(enabled[0].getAttribute('aria-pressed')).toBe('true');
+      expect(pageText()).toContain('El tipo no se puede cambiar');
+      expect(pageText()).toContain('Versión 1 de 1');
     });
 
     it('sends the edit with PUT and shows the new version number', () => {
@@ -446,8 +716,10 @@ describe('QuestionEditorPageComponent', () => {
         criterion: { correctIndex: 0 },
       });
       expect(createItem).not.toHaveBeenCalled();
-      expect(pageText()).toContain('v2 de 2');
-      expect(pageText()).toContain('Nueva versión creada: v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
+        queryParams: { highlight: '7' },
+      });
     });
 
     it('loads the key of an ordering question from its criterion', () => {
@@ -504,6 +776,40 @@ describe('QuestionEditorPageComponent', () => {
         );
       }),
     );
+
+    it('ERR-057 - explains a failed load with our own copy, never the server text', () => {
+      // A problem whose parts are all field paths leaves no general message, so the load
+      // falls back to the copy of the page.
+      getItem.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 500,
+              error: { status: 500, message: 'statement: item.statement.required' },
+            }),
+        ),
+      );
+      render('7');
+
+      expect(query('generic-callout').textContent).toContain(
+        'No pudimos cargar los datos de la pregunta. Verificá el identificador o probá de nuevo.',
+      );
+    });
+
+    it('ERR-057 - an uncataloged load failure shows localized copy, not the raw detail', () => {
+      getItem.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 500,
+              error: { status: 500, message: 'Item could not be fetched by id: 7' },
+            }),
+        ),
+      );
+      render('7');
+
+      expect(query('generic-callout').textContent).not.toContain('Item could not be fetched');
+    });
   });
 
   describe('backend errors next to the failing field (CA4, CA5)', () => {
@@ -512,6 +818,7 @@ describe('QuestionEditorPageComponent', () => {
         throwError(() => badRequest('statement: item.statement.required')),
       );
       const page = render();
+      chooseType('MULTIPLE_CHOICE');
 
       submitForm();
 
@@ -532,6 +839,7 @@ describe('QuestionEditorPageComponent', () => {
         ),
       );
       render();
+      chooseType('MULTIPLE_CHOICE');
 
       submitForm();
 
@@ -553,11 +861,11 @@ describe('QuestionEditorPageComponent', () => {
       chooseType('MATCHING');
       typeByPlaceholder('Concepto 1', 'HTTP');
       typeByPlaceholder('Concepto 2', 'SSH');
-      typeByPlaceholder('Definición 1', '80');
+      typeByPlaceholder('Respuesta 1', '80');
 
       submitForm();
 
-      const pairsSection = query('.pairs-definition-section');
+      const pairsSection = query('app-theory-matching-editor');
       expect(query('.field-error-banner p', pairsSection).textContent?.trim()).toBe(
         'Todos los elementos izquierdos deben estar emparejados',
       );
@@ -574,11 +882,12 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      const [leftColumn, rightColumn] = Array.from(host().querySelectorAll('.matching-col'));
-      expect(query('.field-error-banner p', leftColumn).textContent?.trim()).toBe(
+      // One banner for both columns now: the error of the right column must not show here.
+      const section = query('app-theory-matching-editor');
+      expect(query('.field-error-banner p', section).textContent?.trim()).toBe(
         'Existen elementos duplicados en la columna izquierda',
       );
-      expect(rightColumn.querySelector('.field-error-banner p')).toBeNull();
+      expect(section.textContent).not.toContain('columna derecha');
     });
 
     it('shows a repeated right element error in the right column', () => {
@@ -592,11 +901,11 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      const [leftColumn, rightColumn] = Array.from(host().querySelectorAll('.matching-col'));
-      expect(query('.field-error-banner p', rightColumn).textContent?.trim()).toBe(
+      const section = query('app-theory-matching-editor');
+      expect(query('.field-error-banner p', section).textContent?.trim()).toBe(
         'Existen elementos duplicados en la columna derecha',
       );
-      expect(leftColumn.querySelector('.field-error-banner p')).toBeNull();
+      expect(section.textContent).not.toContain('columna izquierda');
     });
 
     it('shows a non-text matching element error in the matching section', () => {
@@ -656,7 +965,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(query('.field-error-banner p').textContent?.trim()).toBe(
         'La opción correcta seleccionada no es válida',
       );
-      expect(pageText()).toContain('v1 de 1');
+      expect(pageText()).toContain('Versión 1 de 1');
     });
 
     it('clears the previous errors when saving again', () => {
@@ -664,6 +973,7 @@ describe('QuestionEditorPageComponent', () => {
         throwError(() => badRequest('statement: item.statement.required')),
       );
       render();
+      chooseType('MULTIPLE_CHOICE');
       submitForm();
       expect(host().querySelector('generic-textarea .tpi-err')).not.toBeNull();
 
@@ -673,15 +983,19 @@ describe('QuestionEditorPageComponent', () => {
       expect(host().querySelector('generic-textarea .tpi-err')).toBeNull();
     });
 
-    it('shows an error without a field as a general message', () => {
+    it('shows an error without a field as generic localized copy, not the raw string (UUID-013)', () => {
       createItem.mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 500, error: 'Internal failure' })),
       );
       render();
+      chooseType('MULTIPLE_CHOICE');
 
       submitForm();
 
-      expect(query('generic-callout').textContent).toContain('Internal failure');
+      expect(query('generic-callout').textContent).toContain(
+        'El servicio no está respondiendo bien en este momento. No es algo que hayas hecho vos; probá de nuevo en unos minutos.',
+      );
+      expect(query('generic-callout').textContent).not.toContain('Internal failure');
     });
 
     // HU48: the 409s name a field the form has no place for, so they must reach the banner.
@@ -700,7 +1014,7 @@ describe('QuestionEditorPageComponent', () => {
         'Una opción cambió a la vez su texto y si es correcta',
       );
       expect(page.fieldErrors()).toEqual({});
-      expect(pageText()).toContain('v1 de 1');
+      expect(pageText()).toContain('Versión 1 de 1');
     });
 
     it('shows the immediate content 409 of an edit as a general message', () => {
@@ -774,7 +1088,7 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(dialog()).toBeNull();
       expect(sentRequest(updateItem).recalculationConfirmed).toBeUndefined();
-      expect(pageText()).toContain('Nueva versión creada: v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
 
     it('scenario 1: a key change answered by twenty students warns that it recalculates 20 submissions', () => {
@@ -800,7 +1114,8 @@ describe('QuestionEditorPageComponent', () => {
         item.textContent?.replace(/\s+/g, ' ').trim(),
       );
       expect(items).toEqual([
-        'Contenido 1 · curso 786b5411 12 entregas',
+        // The cohort id is never shown, not even shortened (UUID-008).
+        'Contenido 1 · curso sin identificar 12 entregas',
         'Contenido 2 · curso sin identificar 8 entregas',
       ]);
     });
@@ -841,7 +1156,7 @@ describe('QuestionEditorPageComponent', () => {
         reason: 'la correcta era la B',
       });
       expect(dialog()).toBeNull();
-      expect(pageText()).toContain('Nueva versión creada: v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
 
     it('confirming without a reason sends no reason', () => {
@@ -982,7 +1297,8 @@ describe('QuestionEditorPageComponent', () => {
       [
         428,
         'recalculation_confirmed: item.edit.recalculation_confirmation_required',
-        'Este cambio recalcula notas y hay que confirmarlo',
+        // ERR-058: a 428 always means the same thing, so it gets its own copy.
+        'Esta modificación requiere recalcular los puntajes de intentos previos',
       ],
     ] as const)(
       'shows a %s wrapped by the auth interceptor as a general message (R5)',
@@ -1056,8 +1372,9 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
+      // ERR-058: the 428 no longer shows the parsed parts, it has its own message.
       expect(query('generic-callout').textContent).toContain(
-        'Este cambio recalcula notas y hay que confirmarlo',
+        'Esta modificación requiere recalcular los puntajes de intentos previos',
       );
     });
   });
@@ -1068,6 +1385,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('does not offer deletion for a question that is still being created', () => {
       render();
+      chooseType('MULTIPLE_CHOICE');
 
       expect(buttonsWithText('Dar de baja')).toHaveLength(0);
     });
@@ -1114,7 +1432,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank']);
     });
 
-    it('stays on the page and shows the error when the deletion fails', () => {
+    it('stays on the page and shows generic localized copy when the deletion fails (UUID-013)', () => {
       deleteItem.mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 403, error: 'Forbidden' })),
       );
@@ -1125,7 +1443,10 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(dialog()).toBeNull();
       expect(navigateSpy).not.toHaveBeenCalled();
-      expect(query('generic-callout').textContent).toContain('Forbidden');
+      expect(query('generic-callout').textContent).toContain(
+        'No tenés permiso para hacer esto. Si creés que es un error, consultalo con un docente o un administrador.',
+      );
+      expect(query('generic-callout').textContent).not.toContain('Forbidden');
     });
 
     it('does not ask again while the deletion is in progress, and says so on the trigger', () => {
@@ -1146,7 +1467,7 @@ describe('QuestionEditorPageComponent', () => {
     it('lets the professor leave an untouched question without asking', () => {
       const page = render('7');
 
-      expect(page.canLeave('/challenges/theoretical/bank')).toBe(true);
+      expect(page.canLeave('/courses/course-1/question-bank')).toBe(true);
       expect(dialog()).toBeNull();
     });
 
@@ -1154,7 +1475,7 @@ describe('QuestionEditorPageComponent', () => {
       const page = render('7');
       typeInto(query('generic-textarea textarea'), 'A changed statement');
 
-      expect(page.canLeave('/challenges/theoretical/bank')).toBe(false);
+      expect(page.canLeave('/courses/course-1/question-bank')).toBe(false);
       fixture.detectChanges();
 
       expect(dialog()?.textContent).toContain('¿Salir sin guardar los cambios?');
@@ -1162,6 +1483,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('stays with the edits when the professor keeps editing', () => {
       const page = render();
+      chooseType('MULTIPLE_CHOICE');
       typeInto(query('generic-textarea textarea'), 'Draft statement');
       page.canLeave('/dashboard');
       fixture.detectChanges();
@@ -1176,6 +1498,7 @@ describe('QuestionEditorPageComponent', () => {
       const router = TestBed.inject(Router);
       const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       const page = render();
+      chooseType('MULTIPLE_CHOICE');
       typeInto(query('generic-textarea textarea'), 'Draft statement');
       page.canLeave('/dashboard');
       fixture.detectChanges();
@@ -1188,12 +1511,13 @@ describe('QuestionEditorPageComponent', () => {
 
     it('does not ask after a successful creation', () => {
       const page = render();
+      chooseType('MULTIPLE_CHOICE');
       typeInto(query('generic-textarea textarea'), 'Any statement');
 
       submitForm();
 
       expect(navigateSpy).toHaveBeenCalled();
-      expect(page.canLeave('/challenges/theoretical/bank')).toBe(true);
+      expect(page.canLeave('/courses/course-1/question-bank')).toBe(true);
     });
 
     it('does not ask after a saved edit, which becomes the new starting point', () => {
@@ -1206,7 +1530,7 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(page.hasUnsavedChanges()).toBe(false);
-      expect(page.canLeave('/challenges/theoretical/bank')).toBe(true);
+      expect(page.canLeave('/courses/course-1/question-bank')).toBe(true);
     });
   });
 
@@ -1215,13 +1539,14 @@ describe('QuestionEditorPageComponent', () => {
     const fillOptions = (...texts: string[]): void => {
       typeInto(query('generic-textarea textarea'), 'Which ones are JVM languages?');
       for (let i = 2; i < texts.length; i++) {
-        clickButton('+ Agregar Opción');
+        clickButton('+ Agregar opción');
       }
       texts.forEach((text, i) => typeByPlaceholder(`Texto de la opción ${i + 1}`, text));
     };
 
     it('creates a weighted question: right ones add up to 100 and wrong ones subtract -200 in total', () => {
       render();
+      chooseType('MULTIPLE_CHOICE');
       fillOptions('Kotlin', 'Scala', 'Go', 'Rust', 'Python');
       form().setMcMode('WEIGHTED');
       [50, 50, -70, -70, -60].forEach((weight, i) => form().updateMcWeight(i, weight));
@@ -1229,7 +1554,8 @@ describe('QuestionEditorPageComponent', () => {
       fixture.detectChanges();
 
       expect(form().mcWeightsValid()).toBe(true);
-      expect(pageText()).toContain('Marcar todas las incorrectas resta 200 %');
+      // The bar of the weights says what the right ones add up to and what the wrong ones take away.
+      expect(pageText()).toContain('Correctas: 100 % · incorrectas: −200 %');
 
       submitForm();
 
@@ -1247,6 +1573,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('blocks submission when the right options do not add up to 100', () => {
       const page = render();
+      chooseType('MULTIPLE_CHOICE');
       fillOptions('A', 'B');
       form().setMcMode('WEIGHTED');
       form().updateMcWeight(0, 60);
@@ -1263,6 +1590,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('blocks submission when a weight is out of range (-100 to 100)', () => {
       const page = render();
+      chooseType('MULTIPLE_CHOICE');
       fillOptions('A', 'B');
       form().setMcMode('WEIGHTED');
       form().updateMcWeight(0, 150);
@@ -1278,6 +1606,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('blocks submission when a weight has decimals, as the service only stores whole numbers', () => {
       const page = render();
+      chooseType('MULTIPLE_CHOICE');
       fillOptions('A', 'B', 'C');
       form().setMcMode('WEIGHTED');
       form().updateMcWeight(0, 50);
@@ -1295,12 +1624,13 @@ describe('QuestionEditorPageComponent', () => {
 
     it('splits the 100 evenly among the right options, keeping what the wrong ones subtract', () => {
       render();
+      chooseType('MULTIPLE_CHOICE');
       fillOptions('A', 'B', 'C', 'D');
       form().setMcMode('WEIGHTED');
       [10, 30, 0, -20].forEach((weight, i) => form().updateMcWeight(i, weight));
       fixture.detectChanges();
 
-      clickButton('Repartir equitativamente');
+      clickButton('Repartir', query('.grading-rules'));
 
       expect(form().mcWeights()).toEqual([50, 50, 0, -20]);
       expect(form().mcWeightsValid()).toBe(true);
@@ -1308,23 +1638,25 @@ describe('QuestionEditorPageComponent', () => {
 
     it('marking another right option with weights splits the 100 again', () => {
       render();
+      chooseType('MULTIPLE_CHOICE');
       fillOptions('A', 'B', 'C');
       form().setMcMode('WEIGHTED');
       fixture.detectChanges();
 
-      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(2)'));
-      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(3)'));
+      markCorrect(2);
+      markCorrect(3);
 
       expect(form().mcWeights()).toEqual([34, 33, 33]);
     });
 
     it('creates an all-or-nothing question that takes away its worth on a wrong option', () => {
       render();
+      chooseType('MULTIPLE_CHOICE');
       fillOptions('Kotlin', 'Go', 'Scala');
       form().setMcMode('ALL_OR_NOTHING');
       form().penalty.set(true);
       fixture.detectChanges();
-      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(3)'));
+      markCorrect(3);
 
       submitForm();
 
@@ -1341,6 +1673,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('creates a partial question where a wrong option cancels it, without penalty', () => {
       render();
+      chooseType('MULTIPLE_CHOICE');
       fillOptions('A', 'B', 'C');
       form().setMcMode('PARTIAL_WRONG_CANCELS');
       form().toggleMcCorrectOption(1);
@@ -1357,6 +1690,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('sends the scoring of a single-answer question only when it has a penalty', () => {
       render();
+      chooseType('MULTIPLE_CHOICE');
       fillOptions('A', 'B');
       form().penalty.set(true);
       fixture.detectChanges();
@@ -1372,6 +1706,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('orders the right options as numbers, so option 3 and not 11 takes the leftover point', () => {
       render();
+      chooseType('MULTIPLE_CHOICE');
       form().toggleMcCorrectOption(2);
       form().setMcMode('WEIGHTED');
       for (let i = 2; i < 11; i++) {
@@ -1387,8 +1722,9 @@ describe('QuestionEditorPageComponent', () => {
 
     it('keeps the right options when the mode changes', () => {
       render();
+      chooseType('MULTIPLE_CHOICE');
       fillOptions('A', 'B', 'C');
-      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(2)'));
+      markCorrect(2);
 
       form().setMcMode('ALL_OR_NOTHING');
       expect(form().mcCorrectSet()).toEqual([1]);
@@ -1399,6 +1735,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('says what is missing when no option is marked right', () => {
       const page = render();
+      chooseType('MULTIPLE_CHOICE');
       fillOptions('A', 'B');
       form().setMcMode('ALL_OR_NOTHING');
       form().toggleMcCorrectOption(0);
@@ -1445,7 +1782,7 @@ describe('QuestionEditorPageComponent', () => {
     it('creates a true/false question that takes away its worth when answered wrong', () => {
       render();
       chooseType('TRUE_FALSE');
-      typeInto(query('.tf-statement input'), 'TCP is connection-oriented');
+      typeInto(query('generic-textarea textarea'), 'TCP is connection-oriented');
       form().penalty.set(true);
       fixture.detectChanges();
 
@@ -1460,7 +1797,7 @@ describe('QuestionEditorPageComponent', () => {
     it('keeps the key it always had when there is no penalty', () => {
       render();
       chooseType('TRUE_FALSE');
-      typeInto(query('.tf-statement input'), 'TCP is connection-oriented');
+      typeInto(query('generic-textarea textarea'), 'TCP is connection-oriented');
 
       submitForm();
 
@@ -1468,8 +1805,7 @@ describe('QuestionEditorPageComponent', () => {
     });
   });
   describe('open answer (HU13)', () => {
-    const INSTRUCTIONS =
-      'Qué tiene que hacer el alumno, por ejemplo: «Explicalo con un ejemplo propio»';
+    const INSTRUCTIONS = 'Ej.: «Explicalo con un ejemplo propio»';
     const RUBRIC = 'Qué vas a mirar al corregir. El alumno no la ve.';
 
     const OPEN_ITEM: TheoryItem = {
@@ -1486,10 +1822,9 @@ describe('QuestionEditorPageComponent', () => {
     it('offers the open answer among the question types', () => {
       const page = render();
 
-      expect(page.typeOptions()).toContainEqual({
-        value: 'OPEN_ANSWER',
-        label: 'Respuesta abierta',
-      });
+      expect(page.typeChoices()).toContainEqual(
+        expect.objectContaining({ type: 'OPEN_ANSWER', title: 'Respuesta abierta' }),
+      );
     });
 
     it('creates an open answer with its instructions and rubric', () => {
@@ -1553,7 +1888,7 @@ describe('QuestionEditorPageComponent', () => {
         type: 'OPEN_ANSWER',
         payload: { instructions: 'Use an example of your own' },
       });
-      expect(pageText()).toContain('Nueva versión creada: v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
 
     it('shows a missing instructions error from the backend under the instructions', () => {
@@ -1570,7 +1905,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(pageText()).toContain('Falta la consigna');
     });
 
-    it('shows the 422 of a deferred type under the type selector (CA2)', () => {
+    it('shows the 422 of a deferred type as a general message, since the type is picked in the panel (CA2)', () => {
       createItem.mockReturnValue(
         throwError(
           () =>
@@ -1581,6 +1916,7 @@ describe('QuestionEditorPageComponent', () => {
         ),
       );
       render();
+      chooseType('MULTIPLE_CHOICE');
 
       submitForm();
 
@@ -1618,25 +1954,23 @@ describe('QuestionEditorPageComponent', () => {
       createdAt: '2026-09-01T10:00:00Z',
     };
 
-    it('offers SHORT_ANSWER and NUMERIC in typeOptions', () => {
+    it('offers SHORT_ANSWER and NUMERIC in the panel of types', () => {
       const page = render();
-      expect(page.typeOptions()).toContainEqual({
-        value: 'SHORT_ANSWER',
-        label: 'Respuesta corta',
-      });
-      expect(page.typeOptions()).toContainEqual({
-        value: 'NUMERIC',
-        label: 'Numérica',
-      });
+      expect(page.typeChoices()).toContainEqual(
+        expect.objectContaining({ type: 'SHORT_ANSWER', title: 'Respuesta corta' }),
+      );
+      expect(page.typeChoices()).toContainEqual(
+        expect.objectContaining({ type: 'NUMERIC', title: 'Numérica' }),
+      );
     });
 
     it('creates a short answer question with accepted answers', () => {
       render();
       chooseType('SHORT_ANSWER');
       typeInto(query('generic-textarea textarea'), 'Capital of Argentina?');
-      typeByPlaceholder('Variante de respuesta 1', 'Buenos Aires');
-      clickButton('+ Agregar Variante');
-      typeByPlaceholder('Variante de respuesta 2', 'CABA');
+      typeInto(shortAnswerRow(1), 'Buenos Aires');
+      clickButton('+ Agregar respuesta');
+      typeInto(shortAnswerRow(2), 'CABA');
 
       submitForm();
 
@@ -1652,7 +1986,7 @@ describe('QuestionEditorPageComponent', () => {
       render();
       chooseType('SHORT_ANSWER');
       typeInto(query('generic-textarea textarea'), 'Capital of Argentina?');
-      typeByPlaceholder('Variante de respuesta 1', '   ');
+      typeInto(shortAnswerRow(1), '   ');
 
       expect(form().problems()).toEqual(['Ingrese al menos una respuesta válida.']);
     });
@@ -1690,14 +2024,10 @@ describe('QuestionEditorPageComponent', () => {
       updateItem.mockReturnValue(of({ ...SHORT_ITEM, versionNumber: 2, totalVersions: 2 }));
       render('8');
 
-      expect(query<HTMLInputElement>('input[placeholder="Variante de respuesta 1"]').value).toBe(
-        'Buenos Aires',
-      );
-      expect(query<HTMLInputElement>('input[placeholder="Variante de respuesta 2"]').value).toBe(
-        'CABA',
-      );
+      expect(shortAnswerRow(1).value).toBe('Buenos Aires');
+      expect(shortAnswerRow(2).value).toBe('CABA');
 
-      typeByPlaceholder('Variante de respuesta 1', 'BsAs');
+      typeInto(shortAnswerRow(1), 'BsAs');
       submitForm();
 
       expect(updateItem).toHaveBeenCalledWith(8, {
@@ -1750,19 +2080,18 @@ describe('QuestionEditorPageComponent', () => {
       createdAt: '2026-09-01T10:00:00Z',
     };
 
-    it('offers MISSING_WORD in typeOptions', () => {
+    it('offers MISSING_WORD in the panel of types', () => {
       const page = render();
-      expect(page.typeOptions()).toContainEqual({
-        value: 'MISSING_WORD',
-        label: 'Palabra faltante',
-      });
+      expect(page.typeChoices()).toContainEqual(
+        expect.objectContaining({ type: 'MISSING_WORD', title: 'Palabra faltante' }),
+      );
     });
 
     it('creates a missing word question with text and gap options', () => {
       render();
       chooseType('MISSING_WORD');
       typeInto(
-        query('textarea[placeholder="Escriba aquí la consigna detallada..."]'),
+        query('textarea[placeholder="Escribí el enunciado de la pregunta…"]'),
         'Complete the sentence',
       );
       typeInto(query(`textarea[placeholder="${MW_PLACEHOLDER}"]`), 'The sky is ___');
@@ -1787,26 +2116,26 @@ describe('QuestionEditorPageComponent', () => {
     it('inserts a marker and adds a gap when clicking the button', () => {
       render();
       chooseType('MISSING_WORD');
-      clickButton('+ Insertar marcador «___»');
+      clickButton('+ Insertar hueco «___»');
 
       const textarea = query<HTMLTextAreaElement>(`textarea[placeholder="${MW_PLACEHOLDER}"]`);
       expect(textarea.value).toContain('___');
       expect(form().mwGaps().length).toBeGreaterThanOrEqual(1);
     });
 
-    it('warns when missing word text is missing or markers mismatch gaps', () => {
+    it('warns when the missing word text has no marker, so there is no gap to set up', () => {
       render();
       chooseType('MISSING_WORD');
       typeInto(
-        query('textarea[placeholder="Escriba aquí la consigna detallada..."]'),
+        query('textarea[placeholder="Escribí el enunciado de la pregunta…"]'),
         'Complete the sentence',
       );
       typeInto(query(`textarea[placeholder="${MW_PLACEHOLDER}"]`), 'No markers here');
 
-      expect(form().problems()).toContain('El texto debe contener al menos un marcador «___».');
-      expect(form().problems()).toContain(
-        'La cantidad de marcadores «___» (0) no coincide con los huecos configurados (1).',
-      );
+      // The gaps follow the markers of the text: without one there are no gaps to configure.
+      expect(form().mwGaps().length).toBe(0);
+      expect(form().problems()).toContain('El texto debe contener al menos un marcador «_».');
+      expect(form().problems()).toContain('Debe configurar al menos un hueco.');
     });
 
     it('opens and edits a saved missing word item', () => {
@@ -1838,6 +2167,7 @@ describe('QuestionEditorPageComponent', () => {
   describe('HU110 - categories of the question', () => {
     it('CA2 - a new question is created with the chosen categories', () => {
       const page = render();
+      chooseType('MULTIPLE_CHOICE');
       typeInto(query('generic-textarea textarea'), 'What is a signal?');
       typeByPlaceholder('Texto de la opción 1', 'A reactive value');
       typeByPlaceholder('Texto de la opción 2', 'A DOM event');
@@ -1861,6 +2191,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('CA2 - a new question without categories does not send the field', () => {
       render();
+      chooseType('MULTIPLE_CHOICE');
       typeInto(query('generic-textarea textarea'), 'What is a signal?');
       typeByPlaceholder('Texto de la opción 1', 'A reactive value');
       typeByPlaceholder('Texto de la opción 2', 'A DOM event');
@@ -1881,7 +2212,9 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(assign).toHaveBeenCalledWith(7, [7, 8]);
       expect(updateItem).not.toHaveBeenCalled();
-      expect(pageText()).toContain('La pregunta sigue en la versión 1');
+      expect(toastSuccess).toHaveBeenCalledWith(
+        expect.stringContaining('La pregunta sigue en la versión 1'),
+      );
       expect(page.hasUnsavedChanges()).toBe(false);
     });
 
@@ -1917,6 +2250,21 @@ describe('QuestionEditorPageComponent', () => {
       expect(assign).toHaveBeenCalledWith(7, [7]);
     });
 
+    it('says the version was saved when only its categories fail', () => {
+      updateItem.mockReturnValue(of({ ...EXISTING_ITEM, versionNumber: 2, totalVersions: 2 }));
+      assign.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      const page = render('7');
+
+      typeInto(query('generic-textarea textarea'), 'What does HTTPS stand for?');
+      page.selectedCategoryIds.set([7]);
+      submitForm();
+
+      expect(updateItem).toHaveBeenCalled();
+      expect(page.generalError()).toContain('Pregunta guardada como v2');
+      expect(page.generalError()).toContain('las categorías no se guardaron');
+      expect(navigateSpy).not.toHaveBeenCalled();
+    });
+
     it('CA2 - opening a question shows the categories it already has', () => {
       getItem.mockReturnValue(
         of({ ...EXISTING_ITEM, categories: [{ id: 8, name: CATEGORIES[1].name }] }),
@@ -1938,7 +2286,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(updateItem).toHaveBeenCalledTimes(1);
       expect(sentRequest(updateItem)).not.toHaveProperty('categoryIds');
       expect(assign).toHaveBeenCalledWith(7, [7]);
-      expect(pageText()).toContain('Nueva versión creada: v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
   });
 });

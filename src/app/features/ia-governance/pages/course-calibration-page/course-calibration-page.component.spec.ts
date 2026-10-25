@@ -3,7 +3,10 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { textOf } from '../../../../testing/dom.testing';
+import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
+import { UserLookup, UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { CourseCalibration } from '../../data-access/ia-governance.models';
 import { IaGovernanceService } from '../../data-access/ia-governance.service';
 import { CourseCalibrationPageComponent } from './course-calibration-page.component';
@@ -60,6 +63,29 @@ class IaGovernanceServiceStub {
   }
 }
 
+class CourseLookupStub {
+  readonly requested: string[] = [];
+
+  request(ids: Iterable<string>): void {
+    this.requested.push(...ids);
+  }
+
+  label(id: string): string {
+    return id === 'course-1' ? 'Programación IV - 2026' : 'Curso sin nombre';
+  }
+}
+
+class UserLookupStub {
+  readonly requested: string[] = [];
+  readonly users = signal<ReadonlyMap<string, UserLookup>>(new Map());
+  readonly unknown = signal<ReadonlySet<string>>(new Set());
+  readonly failed = signal<ReadonlySet<string>>(new Set());
+
+  request(ids: Iterable<string>): void {
+    this.requested.push(...ids);
+  }
+}
+
 function httpError(status: number): HttpErrorResponse {
   return new HttpErrorResponse({ status, url: '/api/notifications/admin/courses/course-1' });
 }
@@ -67,14 +93,31 @@ function httpError(status: number): HttpErrorResponse {
 describe('CourseCalibrationPageComponent', () => {
   let fixture: ComponentFixture<CourseCalibrationPageComponent>;
   let serviceStub: IaGovernanceServiceStub;
+  let courseLookup: CourseLookupStub;
+  let userLookup: UserLookupStub;
 
   beforeEach(async () => {
     serviceStub = new IaGovernanceServiceStub();
+    courseLookup = new CourseLookupStub();
+    userLookup = new UserLookupStub();
 
     await TestBed.configureTestingModule({
       imports: [CourseCalibrationPageComponent],
-      providers: [provideRouter([]), { provide: IaGovernanceService, useValue: serviceStub }],
-    }).compileComponents();
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: IaGovernanceService, useValue: serviceStub },
+      ],
+    })
+      .overrideComponent(CourseCalibrationPageComponent, {
+        set: {
+          providers: [
+            { provide: CourseLookupService, useValue: courseLookup },
+            { provide: UserLookupService, useValue: userLookup },
+          ],
+        },
+      })
+      .compileComponents();
 
     fixture = TestBed.createComponent(CourseCalibrationPageComponent);
     fixture.componentRef.setInput('courseId', 'course-1');
@@ -83,6 +126,39 @@ describe('CourseCalibrationPageComponent', () => {
 
   it('reads the calibration of the course named by the route', () => {
     expect(serviceStub.requestedCourseId()).toBe('course-1');
+  });
+
+  it('names the course instead of showing its id', () => {
+    expect(courseLookup.requested).toContain('course-1');
+    expect(textOf(fixture)).toContain('Programación IV - 2026');
+    expect(textOf(fixture)).not.toContain('course-1');
+  });
+
+  it('names the docentes instead of showing their ids', () => {
+    serviceStub.valueSignal.set({
+      ...CALIBRATION,
+      status: 'APROBADA',
+      approvedAt: '2026-03-10T12:00:00Z',
+      approvedByDocenteId: 'docente-2',
+    });
+    fixture.detectChanges();
+    expect(userLookup.requested).toContain('docente-1');
+    expect(userLookup.requested).toContain('docente-2');
+    expect(textOf(fixture)).toContain('...');
+
+    userLookup.users.set(
+      new Map([
+        ['docente-1', { id: 'docente-1', firstNames: 'Ana', lastNames: 'Pérez', email: null }],
+      ]),
+    );
+    userLookup.unknown.set(new Set(['docente-2']));
+    fixture.detectChanges();
+
+    const text = textOf(fixture);
+    expect(text).toContain('Ana Pérez');
+    expect(text).toContain('Docente sin nombre');
+    expect(text).not.toContain('docente-1');
+    expect(text).not.toContain('docente-2');
   });
 
   it('renders the calibration status and the projected lifecycle status', () => {
@@ -129,5 +205,79 @@ describe('CourseCalibrationPageComponent', () => {
     fixture.componentInstance.onRetry();
 
     expect(serviceStub.reloadCalled).toBe(true);
+  });
+});
+
+describe('CourseCalibrationPageComponent in English', () => {
+  let fixture: ComponentFixture<CourseCalibrationPageComponent>;
+  let serviceStub: IaGovernanceServiceStub;
+  let userLookup: UserLookupStub;
+
+  beforeEach(async () => {
+    serviceStub = new IaGovernanceServiceStub();
+    userLookup = new UserLookupStub();
+
+    await TestBed.configureTestingModule({
+      imports: [CourseCalibrationPageComponent],
+      providers: [
+        provideRouter([]),
+        provideEnglishI18n(),
+        { provide: IaGovernanceService, useValue: serviceStub },
+      ],
+    })
+      .overrideComponent(CourseCalibrationPageComponent, {
+        set: {
+          providers: [
+            { provide: CourseLookupService, useValue: new CourseLookupStub() },
+            { provide: UserLookupService, useValue: userLookup },
+          ],
+        },
+      })
+      .compileComponents();
+
+    fixture = TestBed.createComponent(CourseCalibrationPageComponent);
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.detectChanges();
+  });
+
+  it('renders the calibration card in English', () => {
+    const text = textOf(fixture);
+
+    expect(fixture.componentInstance.statusLabel()).toBe('Not calibrated');
+    expect(text).toContain('Course calibration');
+    expect(text).toContain('Last measured deviation');
+    expect(text).toContain('In preparation');
+    expect(text).toContain('Not approved');
+    expect(text).not.toContain('Sin calibrar');
+    expect(text).not.toContain('iaGovernance.');
+  });
+
+  it('names an unknown docente in English', () => {
+    userLookup.unknown.set(new Set(['docente-1']));
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('Unnamed teacher');
+  });
+
+  it('explains the 403 and the missing projection in English', () => {
+    serviceStub.valueSignal.set(undefined);
+    serviceStub.errorSignal.set(httpError(403));
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('reserved for platform administrators');
+
+    serviceStub.errorSignal.set(httpError(404));
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('No calibration data');
+  });
+
+  it('tells a network failure from a server failure in English', () => {
+    serviceStub.valueSignal.set(undefined);
+    serviceStub.errorSignal.set(httpError(0));
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain("We couldn't reach the calibration server");
+
+    serviceStub.errorSignal.set(httpError(500));
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('The calibration server is not responding');
   });
 });

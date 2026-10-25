@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
+  GenericButton,
   GenericProgress,
   GenericStatusIcon,
   GenericStatusTone,
@@ -8,6 +9,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { PercentString } from '../../data-access/ai-consumption.models';
 import {
@@ -16,7 +18,8 @@ import {
   barValueOf,
   ceilingLevelOf,
 } from '../../data-access/ceiling-level';
-import { DecimalUsd, formatPercent, formatUsd } from '../../data-access/decimal-usd';
+import { DecimalUsd, formatPercent, formatUsdRounded } from '../../data-access/decimal-usd';
+import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 
 /** Tones a `GenericProgress` bar accepts for each level of the ceiling. */
 const BAR_TONE: Readonly<Record<CeilingLevel, 'success' | 'gold' | 'danger' | 'primary'>> = {
@@ -39,8 +42,9 @@ const ICON_TONE: Readonly<Record<CeilingLevel, GenericStatusTone>> = {
 const SUMMARY = 'admin.aiConsumption.summary';
 
 /**
- * How much of the monthly ceiling the month has used: a bar and, beside it, the level in words with
- * an icon (normal, warning, critical, exceeded) and the amounts behind the percentage. The service
+ * The strip that opens the screen: what the month cost against its monthly ceiling. The cost is
+ * written large, with the bar under it, the level in words with an icon (normal, warning,
+ * critical, exceeded) beside the title, and the amounts behind the percentage. The service
  * only sends the percentage; the level comes from the thresholds in `ceiling-level`. The bar is
  * named by what it measures and by its amounts, and it is left out when there is no percentage to
  * draw: an empty bar would read as a usage of 0 %.
@@ -48,12 +52,40 @@ const SUMMARY = 'admin.aiConsumption.summary';
 @Component({
   selector: 'app-ceiling-usage',
   standalone: true,
-  imports: [GenericProgress, GenericStatusIcon, GenericTitle, TPipe],
+  imports: [
+    GenericButton,
+    GenericProgress,
+    GenericStatusIcon,
+    GenericTitle,
+    HelpHintComponent,
+    TPipe,
+  ],
   template: `
     <section class="ceiling" aria-labelledby="ceiling-usage-title">
-      <generic-title id="ceiling-usage-title" [level]="2">
-        {{ summary + '.ceiling.title' | t }}
-      </generic-title>
+      <div class="head">
+        <div class="title-row">
+          <generic-title id="ceiling-usage-title" [level]="2">
+            {{ summary + '.ceiling.title' | t }}
+          </generic-title>
+          <app-help-hint [topic]="help.ceilingUsage" />
+          <generic-button variant="secondary" size="sm" (click)="editRequested.emit()">
+            {{ summary + '.ceiling.edit.button' | t }}
+          </generic-button>
+        </div>
+        <p class="cost">
+          <span class="cost-label">{{ summary + '.month.cost' | t }}</span>
+          <span class="cost-figure">{{ costText() }}</span>
+        </p>
+        <p class="level" [attr.data-level]="level()">
+          <span aria-hidden="true"><generic-status-icon [tone]="iconTone()" /></span>
+          <strong>{{ levelKey() | t }}</strong>
+          <span>
+            {{
+              summary + '.ceiling.percent' | t: { percent: percentText(), ceiling: ceilingText() }
+            }}
+          </span>
+        </p>
+      </div>
       @if (level() !== 'unknown') {
         <!--
           TODO(ui-kit#85): GenericProgress has no aria-valuetext, so aria-valuenow follows the
@@ -65,14 +97,10 @@ const SUMMARY = 'admin.aiConsumption.summary';
           [value]="barValue()"
           [max]="fullBar"
           [tone]="barTone()"
+          size="lg"
           [label]="summary + '.ceiling.barLabel' | t: { cost: costText(), ceiling: ceilingText() }"
         />
       }
-      <p class="level" [attr.data-level]="level()">
-        <span aria-hidden="true"><generic-status-icon [tone]="iconTone()" /></span>
-        <strong>{{ levelKey() | t }}</strong>
-        <span>{{ summary + '.ceiling.percent' | t: { percent: percentText() } }}</span>
-      </p>
     </section>
   `,
   styleUrl: './ceiling-usage.component.css',
@@ -87,11 +115,15 @@ export class CeilingUsageComponent {
   /** Cost of the month. */
   readonly costUsd = input.required<DecimalUsd>();
 
+  /** The admin asked to change the ceiling. */
+  readonly editRequested = output<void>();
+
   /** Monthly ceiling. */
   readonly ceilingUsd = input.required<DecimalUsd>();
 
   protected readonly summary = SUMMARY;
   protected readonly fullBar = FULL_BAR;
+  protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
 
   protected readonly level = computed(() => ceilingLevelOf(this.usedPct()));
   protected readonly barValue = computed(() => barValueOf(this.usedPct()));
@@ -103,6 +135,10 @@ export class CeilingUsageComponent {
   protected readonly percentText = computed(() =>
     formatPercent(this.level() === 'unknown' ? null : this.usedPct(), this.i18n.locale()),
   );
-  protected readonly costText = computed(() => formatUsd(this.costUsd(), this.i18n.locale()));
-  protected readonly ceilingText = computed(() => formatUsd(this.ceilingUsd(), this.i18n.locale()));
+  protected readonly costText = computed(() =>
+    formatUsdRounded(this.costUsd(), this.i18n.locale()),
+  );
+  protected readonly ceilingText = computed(() =>
+    formatUsdRounded(this.ceilingUsd(), this.i18n.locale()),
+  );
 }

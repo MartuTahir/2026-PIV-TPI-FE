@@ -3,17 +3,28 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
 import { MyAttempt } from '../../data-access/my-attempts.models';
-import { Correction, FeedbackItem, MotorAttemptResult } from './attempt-feedback.models';
+import {
+  Correction,
+  FeedbackItem,
+  MotorAttemptResult,
+  MotorAttemptReview,
+  NodeCountedAttempt,
+  RefactoringEvidence,
+} from './attempt-feedback.models';
 import {
   attemptsOfChallenge,
+  correctionOfReview,
+  countedAttemptView,
   dimensionRows,
   feedbackKind,
   formatDuration,
   groupFindings,
   qualityOf,
   readFailure,
+  refactoringEvidenceView,
   resultGate,
   rubricView,
+  technicalFailureOf,
   technicalState,
   telemetryOf,
   toNumber,
@@ -255,5 +266,331 @@ describe('attempt list helpers', () => {
     expect(formatDuration(42_000)).toBe('42 s');
     expect(formatDuration(125_000)).toBe('2 min 05 s');
     expect(formatDuration(3_900_000)).toBe('1 h 05 min');
+  });
+});
+
+const review = (patch: Partial<MotorAttemptReview> = {}): MotorAttemptReview => ({
+  attemptId: 'a1',
+  challengeId: 'c1',
+  correctionId: 'corr-1',
+  feedbackState: 'AVAILABLE',
+  result: result(),
+  correction: {
+    status: 'COMPLETED',
+    technicalVerdict: 'PASSED',
+    technicalQuality: 90,
+    scoreMax: 100,
+    reason: null,
+    feedback: ['ok'],
+    feedbackItems: [{ severity: 'WARNING', code: 'STATIC_NESTING', message: 'Too nested' }],
+    dimensions: [
+      {
+        dimension: 'CORRECTNESS',
+        state: 'COMPLETED',
+        subScore: 100,
+        weight: 100,
+        contribution: 100,
+      },
+    ],
+    rubric: null,
+    submittedSha: 'abc123',
+    evaluatedAt: '2026-10-20T10:00:00Z',
+  },
+  ...patch,
+});
+
+const refactoringEvidence = (patch: Partial<RefactoringEvidence> = {}): RefactoringEvidence => ({
+  behavior: { preserved: true, testsPassed: 8, testsTotal: 8 },
+  maintainability: {
+    baseline: {
+      complexityScore: 40,
+      styleScore: 60,
+      cyclomaticComplexity: 12,
+      maxNestingDepth: 4,
+    },
+    submitted: {
+      complexityScore: 50,
+      styleScore: 58,
+      cyclomaticComplexity: 9,
+      maxNestingDepth: 3,
+    },
+    delta: { complexityImprovementPct: 25, styleRegressionPct: 3.33 },
+    thresholds: { minComplexityImprovementPct: 10, maxStyleRegressionPct: 5 },
+    improved: true,
+  },
+  policyVersion: 1,
+  testsSha: 'abcdef1234567890',
+  ...patch,
+});
+
+const counted = (patch: Partial<NodeCountedAttempt> = {}): NodeCountedAttempt => ({
+  state: 'COUNTED',
+  countedAttemptId: 'a1',
+  countedScore: 85,
+  verdict: 'PASSED',
+  countedAttemptRule: 'BEST',
+  attemptsUsed: 2,
+  attemptsLeft: 1,
+  ...patch,
+});
+
+describe('refactoringEvidenceView', () => {
+  it('keeps the gates and the measurements of the correction', () => {
+    const view = refactoringEvidenceView(refactoringEvidence());
+    expect(view).not.toBeNull();
+    expect(view?.behavior).toEqual({ preserved: true, testsPassed: 8, testsTotal: 8 });
+    expect(view?.maintainability?.improved).toBe(true);
+    expect(view?.maintainability?.rows).toEqual([
+      { key: 'complexityScore', baseline: 40, submitted: 50 },
+      { key: 'styleScore', baseline: 60, submitted: 58 },
+      { key: 'cyclomaticComplexity', baseline: 12, submitted: 9 },
+      { key: 'maxNestingDepth', baseline: 4, submitted: 3 },
+    ]);
+    expect(view?.maintainability?.complexityImprovementPct).toBe(25);
+    expect(view?.maintainability?.styleRegressionPct).toBe(3.33);
+    expect(view?.maintainability?.minComplexityImprovementPct).toBe(10);
+    expect(view?.maintainability?.maxStyleRegressionPct).toBe(5);
+    expect(view?.hasMetrics).toBe(true);
+    expect(view?.policyVersion).toBe(1);
+    expect(view?.testsSha).toBe('abcdef1234567890');
+  });
+
+  it('keeps an unreported behavior as unknown instead of a failure', () => {
+    const view = refactoringEvidenceView(
+      refactoringEvidence({ behavior: { testsPassed: 3, testsTotal: 4 } }),
+    );
+
+    expect(view?.behavior).toEqual({ preserved: null, testsPassed: 3, testsTotal: 4 });
+  });
+
+  it('reads numbers sent as decimal strings', () => {
+    const view = refactoringEvidenceView(
+      refactoringEvidence({
+        maintainability: {
+          ...refactoringEvidence().maintainability,
+          delta: { complexityImprovementPct: '25.00', styleRegressionPct: '6.00' },
+        },
+      }),
+    );
+    expect(view?.maintainability?.complexityImprovementPct).toBe(25);
+    expect(view?.maintainability?.styleRegressionPct).toBe(6);
+  });
+
+  it('does not invent metrics when the correction sends none', () => {
+    const view = refactoringEvidenceView(
+      refactoringEvidence({
+        maintainability: {
+          baseline: {},
+          submitted: {},
+          delta: {},
+          thresholds: {},
+          improved: false,
+        },
+      }),
+    );
+    expect(view?.hasMetrics).toBe(false);
+    expect(view?.maintainability?.rows).toEqual([]);
+    expect(view?.maintainability?.complexityImprovementPct).toBeNull();
+    expect(view?.maintainability?.styleRegressionPct).toBeNull();
+  });
+
+  it('returns null without evidence', () => {
+    expect(refactoringEvidenceView(null)).toBeNull();
+  });
+});
+
+describe('correctionOfReview', () => {
+  it('reads the technical detail Motor composed as the correction the screen already shows', () => {
+    const correction = correctionOfReview(review());
+    expect(correction?.attemptId).toBe('a1');
+    expect(correction?.challengeId).toBe('c1');
+    expect(correction?.correctionId).toBe('corr-1');
+    expect(correction?.status).toBe('COMPLETED');
+    expect(correction?.submittedSha).toBe('abc123');
+    expect(correction?.evaluatedAt).toBe('2026-10-20T10:00:00Z');
+  });
+
+  it('keeps the technical quality apart from the academic grade', () => {
+    const correction = correctionOfReview(review({ result: result({ score: 40 }) }));
+    expect(correction?.quality).toBe(90);
+    expect(correction && qualityOf(correction)).toBe(90);
+  });
+
+  it('maps the technical verdict, not the academic one', () => {
+    const base = review();
+    const failed = review({
+      result: result({ verdict: 'PASSED' }),
+      correction: { ...base.correction!, technicalVerdict: 'FAILED' },
+    });
+    expect(correctionOfReview(failed)?.verdict).toBe('FAILED');
+  });
+
+  it('passes the findings through so they group like a Practical correction', () => {
+    const correction = correctionOfReview(review())!;
+    expect(correction.feedbackItems).toHaveLength(1);
+    expect(feedbackKind(correction)).toBe('items');
+    expect(groupFindings(correction).length).toBeGreaterThan(0);
+  });
+
+  it('keeps legacy feedback lines when there are no structured findings', () => {
+    const base = review();
+    const legacy = review({
+      correction: { ...base.correction!, feedbackItems: null, feedback: ['Line one'] },
+    });
+    const correction = correctionOfReview(legacy)!;
+    expect(feedbackKind(correction)).toBe('legacy');
+  });
+
+  it('passes not applicable dimensions of a JavaScript challenge without breaking the breakdown', () => {
+    const base = review();
+    const javascript = review({
+      correction: {
+        ...base.correction!,
+        dimensions: [
+          {
+            dimension: 'CORRECTNESS',
+            state: 'COMPLETED',
+            subScore: 80,
+            weight: 100,
+            contribution: 80,
+          },
+          {
+            dimension: 'PERFORMANCE',
+            state: 'NOT_APPLICABLE',
+            subScore: null,
+            weight: 0,
+            contribution: null,
+          },
+          {
+            dimension: 'COMPLEXITY',
+            state: 'NOT_APPLICABLE',
+            subScore: null,
+            weight: 0,
+            contribution: null,
+          },
+          {
+            dimension: 'STYLE',
+            state: 'NOT_APPLICABLE',
+            subScore: null,
+            weight: 0,
+            contribution: null,
+          },
+        ],
+      },
+    });
+    const correction = correctionOfReview(javascript)!;
+    expect(correction.dimensions).toHaveLength(4);
+    expect(() => dimensionRows(correction)).not.toThrow();
+    expect(correction.dimensions?.filter(row => row.state === 'NOT_APPLICABLE')).toHaveLength(3);
+  });
+
+  it('turns absent optional fields into null', () => {
+    const correction = correctionOfReview(
+      review({
+        correctionId: undefined,
+        correction: { status: 'NO_COMPILE', technicalQuality: 0 },
+      }),
+    )!;
+    expect(correction.correctionId).toBeNull();
+    expect(correction.verdict).toBeNull();
+    expect(correction.feedbackItems).toBeNull();
+    expect(correction.dimensions).toBeNull();
+    expect(correction.rubric).toBeNull();
+    expect(technicalState(correction)).toBe('noCompile');
+  });
+
+  for (const state of [
+    'WITHHELD_BY_POLICY',
+    'NOT_CORRECTED',
+    'NO_HISTORICAL_REFERENCE',
+    'TEMPORARILY_UNAVAILABLE',
+    'NOT_PRACTICAL',
+  ]) {
+    it(`has no correction while the review is ${state}`, () => {
+      expect(correctionOfReview(review({ feedbackState: state }))).toBeUndefined();
+    });
+  }
+
+  it('has no correction when Motor sends AVAILABLE without its detail', () => {
+    expect(correctionOfReview(review({ correction: null }))).toBeUndefined();
+  });
+
+  it('has no correction without a review', () => {
+    expect(correctionOfReview(undefined)).toBeUndefined();
+  });
+});
+
+describe('technicalFailureOf', () => {
+  it('lets the student retry when Practical is temporarily unavailable', () => {
+    expect(technicalFailureOf('TEMPORARILY_UNAVAILABLE')).toBe('serviceDown');
+  });
+
+  it('says there is no feedback for an attempt without a correction reference', () => {
+    expect(technicalFailureOf('NO_HISTORICAL_REFERENCE')).toBe('unavailable');
+  });
+
+  it('says there is no feedback for a challenge that is not practical', () => {
+    expect(technicalFailureOf('NOT_PRACTICAL')).toBe('unavailable');
+  });
+
+  it('treats a state it does not know as unavailable, never as a crash', () => {
+    expect(technicalFailureOf('SOMETHING_NEW')).toBe('unavailable');
+  });
+
+  for (const state of ['AVAILABLE', 'WITHHELD_BY_POLICY', 'NOT_CORRECTED', undefined]) {
+    it(`reports no technical failure for ${String(state)}`, () => {
+      expect(technicalFailureOf(state)).toBeNull();
+    });
+  }
+});
+
+describe('countedAttemptView', () => {
+  it('says the reviewed attempt is the one that counts', () => {
+    const view = countedAttemptView(counted(), 'a1');
+    expect(view?.isThisAttempt).toBe(true);
+    expect(view?.otherAttemptId).toBeNull();
+  });
+
+  it('points to the other attempt when another one counts', () => {
+    const view = countedAttemptView(counted({ countedAttemptId: 'a3' }), 'a1');
+    expect(view?.isThisAttempt).toBe(false);
+    expect(view?.otherAttemptId).toBe('a3');
+  });
+
+  it('reads a counted score sent as a decimal string', () => {
+    expect(countedAttemptView(counted({ countedScore: '76.50' }), 'a1')?.countedScore).toBe(76.5);
+  });
+
+  it('keeps the attempts left Motor resolved for the node', () => {
+    expect(countedAttemptView(counted({ attemptsLeft: 0 }), 'a1')?.attemptsLeft).toBe(0);
+  });
+
+  for (const rule of ['BEST', 'LAST', 'FIRST_PASSED']) {
+    it(`keeps the ${rule} rule`, () => {
+      expect(countedAttemptView(counted({ countedAttemptRule: rule }), 'a1')?.rule).toBe(rule);
+    });
+  }
+
+  it('drops a rule it does not know instead of showing a raw code', () => {
+    expect(countedAttemptView(counted({ countedAttemptRule: 'AVERAGE' }), 'a1')?.rule).toBeNull();
+  });
+
+  for (const state of ['IN_PROGRESS', 'PENDING_CORRECTION', 'NO_RESULT', 'NO_ATTEMPTS']) {
+    it(`says nothing while the node is ${state}`, () => {
+      expect(countedAttemptView(counted({ state, countedAttemptId: null }), 'a1')).toBeNull();
+    });
+  }
+
+  it('says nothing when COUNTED comes without an attempt id', () => {
+    expect(countedAttemptView(counted({ countedAttemptId: null }), 'a1')).toBeNull();
+  });
+
+  it('says nothing before Motor answers', () => {
+    expect(countedAttemptView(undefined, 'a1')).toBeNull();
+    expect(countedAttemptView(null, 'a1')).toBeNull();
+  });
+
+  it('never marks an attempt as counted when the route has no attempt', () => {
+    expect(countedAttemptView(counted(), null)?.isThisAttempt).toBe(false);
   });
 });

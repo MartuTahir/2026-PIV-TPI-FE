@@ -6,6 +6,7 @@ import {
   input,
   output,
   signal,
+  inject,
 } from '@angular/core';
 
 import {
@@ -24,7 +25,8 @@ import {
 
 import { StudentRowView, UNKNOWN_STUDENT_NAME } from '../../data-access/teacher-panel.view';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { TeacherPanelLivesHeartsComponent } from '../lives-hearts/lives-hearts.component';
 
 /**
  * Cross-student comparator (HU16 / Taiga #11598):
@@ -45,6 +47,7 @@ import { TPipe } from '../../../../../../core/i18n';
     GenericProgress,
     GenericSelect,
     GenericXpBar,
+    TeacherPanelLivesHeartsComponent,
     TPipe,
   ],
   templateUrl: './student-comparator.component.html',
@@ -52,6 +55,8 @@ import { TPipe } from '../../../../../../core/i18n';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TeacherPanelStudentComparatorComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Whether the comparator drawer is open. */
   readonly open = input<boolean>(false);
 
@@ -87,11 +92,34 @@ export class TeacherPanelStudentComparatorComponent {
     });
   }
 
+  /**
+   * Label of each student in the selects: name and legajo. Students without account data are
+   * numbered in the order listed, so they can be told apart without showing their id.
+   */
+  private readonly labels = computed(() => {
+    let unknown = 0;
+    const unknownName = this.unknownName();
+    return new Map(
+      this.students().map(s => [
+        s.studentId,
+        s.name !== unknownName && s.name !== UNKNOWN_STUDENT_NAME
+          ? `${s.name} (${s.legajo})`
+          : `${unknownName} (${++unknown})`,
+      ]),
+    );
+  });
+
+  /** Name of a student without an account, in the active language. */
+  private readonly unknownName = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('admin.teacherPanel.unknownStudent');
+  });
+
   /** Options for student A select dropdown. */
   readonly optionsForA = computed<GenericSelectOption[]>(() =>
     this.students().map(s => ({
       value: s.studentId,
-      label: s.name !== UNKNOWN_STUDENT_NAME ? `${s.name} (${s.legajo})` : s.studentId,
+      label: this.labels().get(s.studentId) ?? this.unknownName(),
       disabled: s.studentId === this.selectedStudentBId(),
     })),
   );
@@ -100,7 +128,7 @@ export class TeacherPanelStudentComparatorComponent {
   readonly optionsForB = computed<GenericSelectOption[]>(() =>
     this.students().map(s => ({
       value: s.studentId,
-      label: s.name !== UNKNOWN_STUDENT_NAME ? `${s.name} (${s.legajo})` : s.studentId,
+      label: this.labels().get(s.studentId) ?? this.unknownName(),
       disabled: s.studentId === this.selectedStudentAId(),
     })),
   );

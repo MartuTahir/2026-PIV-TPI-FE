@@ -3,17 +3,23 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  untracked,
+  viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { switchMap } from 'rxjs';
+import { filter, switchMap } from 'rxjs';
+import { NavigationStart, Router } from '@angular/router';
 
 import {
   GenericButton,
+  GenericCallout,
   GenericEmptyState,
   GenericPagination,
   GenericSkeleton,
@@ -21,8 +27,10 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { userErrorMessage } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   LlmScope,
   needsKey,
@@ -30,15 +38,16 @@ import {
   ProviderCard,
   ProviderProblem,
   ProviderProtocol,
+  ProviderTestState,
   toProviderProblem,
   usageLabel,
 } from '../../data-access/llm-provider.models';
 import { FIXED_DESTINATIONS, hostOf } from '../../data-access/llm-provider-presets';
 import { LlmProvidersService } from '../../data-access/llm-providers.service';
+import { LLM_PROVIDERS_HELP_TOPICS } from '../../help-topics';
 import {
   LlmProviderCardComponent,
   ProviderCardAction,
-  ProviderTestState,
 } from '../../ui/llm-provider-card/llm-provider-card.component';
 import {
   DrawerError,
@@ -46,11 +55,29 @@ import {
   ProviderChanges,
   ProviderDrawerMode,
 } from '../../ui/llm-provider-drawer/llm-provider-drawer.component';
+import { LlmProviderDetailDrawerComponent } from '../../ui/llm-provider-detail-drawer/llm-provider-detail-drawer.component';
 import { LlmRemoveProviderModalComponent } from '../../ui/llm-remove-provider-modal/llm-remove-provider-modal.component';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { KeyFundsDrawerComponent } from '../../../17-ai-consumption/ui/key-funds-drawer/key-funds-drawer.component';
 
-/** Open overlay: a drawer (add, edit, rotate) or the remove confirmation. */
+/** What the admin was doing when a call failed: it picks the screen text of the failure. */
+type ProviderAction = ProviderDrawerMode | 'test' | 'remove';
+
+/** Screen text of a failure with no more specific explanation, per action. */
+const FAILURE_KEYS: Readonly<Record<ProviderAction, string>> = {
+  add: 'admin.llm.providers.errors.saveFailed',
+  edit: 'admin.llm.providers.errors.saveFailed',
+  rotate: 'admin.llm.providers.errors.rotateFailed',
+  test: 'admin.llm.providers.errors.testFailed',
+  remove: 'admin.llm.providers.errors.removeFailed',
+};
+
+/**
+ * Open overlay: the read-only detail, a drawer (add, edit, rotate) or the remove confirmation.
+ * The detail keeps only the provider id: it always shows the provider as the list has it now.
+ */
 type Overlay =
+  | { readonly kind: 'detail'; readonly id: string }
   | { readonly kind: ProviderDrawerMode; readonly card: ProviderCard | null }
   | { readonly kind: 'remove'; readonly card: ProviderCard; readonly usages: readonly string[] };
 
@@ -108,16 +135,25 @@ const PANEL_COPY: Readonly<
   },
 };
 
+/** Key of llm-service's test protocol, which answers canned replies. */
+const FAKE_PROTOCOL = 'fake';
+/** Embeddings inside llm-service: a personal key only answers chat, so it is not offered there. */
+const ONNX_PROTOCOL = 'onnx-local';
+
 @Component({
   selector: 'app-llm-providers-panel',
   imports: [
     AnnouncePaginationDirective,
     GenericButton,
+    GenericCallout,
     GenericEmptyState,
     GenericPagination,
     GenericSkeleton,
     GenericViewToggle,
+    HelpHintComponent,
+    KeyFundsDrawerComponent,
     LlmProviderCardComponent,
+    LlmProviderDetailDrawerComponent,
     LlmProviderDrawerComponent,
     LlmRemoveProviderModalComponent,
     TPipe,
@@ -131,6 +167,8 @@ export class LlmProvidersPanelComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router, { optional: true });
+  private scopePath: string | undefined;
 
   readonly scope = input.required<LlmScope>();
   /** "Ir a Modelos LLM" from the remove confirmation. */
@@ -139,6 +177,8 @@ export class LlmProvidersPanelComponent {
   readonly changed = output<void>();
 
   readonly cards = this.service.cardsResource(() => this.scope());
+  private readonly keyFunds = viewChild.required(KeyFundsDrawerComponent);
+  private readonly providerCards = viewChildren(LlmProviderCardComponent);
   readonly protocols = this.service.protocolsResource(() => this.scope());
   readonly status = this.service.statusResource(() => this.scope());
 
@@ -166,6 +206,9 @@ export class LlmProvidersPanelComponent {
   readonly isCourse = computed(() => this.scope().kind === 'course');
   /** Copy of the panel for each scope: platform, course keys or the teacher's own keys. */
   readonly copy = computed(() => PANEL_COPY[this.scope().kind]);
+  /** What this list is, behind the "i" beside the title (the scope picks the topic). */
+  readonly introHelp = computed(() => LLM_PROVIDERS_HELP_TOPICS[this.scope().kind]);
+  readonly vaultHelp = LLM_PROVIDERS_HELP_TOPICS.vault;
   readonly vaultDown = computed(() => this.status.value()?.reachable === false);
   readonly total = computed(() => this.cards.value().length);
   readonly visible = computed(() =>
@@ -173,6 +216,19 @@ export class LlmProvidersPanelComponent {
   );
   readonly keyCount = computed(
     () => this.cards.value().filter(card => this.needsKeyFor(card)).length,
+  );
+  /**
+   * llm-service's test protocol ("Fake (modo de prueba)") is not offered as a real provider, and
+   * personal keys do not offer the local embeddings one.
+   */
+  readonly addableProtocols = computed(() =>
+    this.protocols
+      .value()
+      .filter(
+        protocol =>
+          protocol.key !== FAKE_PROTOCOL &&
+          (this.scope().kind !== 'mine' || protocol.key !== ONNX_PROTOCOL),
+      ),
   );
   /** Built-in protocols already present cannot be added again. */
   readonly present = computed(() =>
@@ -183,7 +239,29 @@ export class LlmProvidersPanelComponent {
       .filter(key => this.cards.value().some(card => card.providerKey === key)),
   );
 
-  readonly overlayCard = computed(() => this.overlay()?.card ?? null);
+  /** Id of the provider whose detail is open. */
+  readonly detailId = computed(() => {
+    const overlay = this.overlay();
+    return overlay?.kind === 'detail' ? overlay.id : null;
+  });
+  /** The provider of the open detail as the list has it now, or null once it is gone. */
+  readonly detailCard = computed(() => {
+    const id = this.detailId();
+    return id === null ? null : (this.cards.value().find(card => card.id === id) ?? null);
+  });
+  /** A provider removed while its detail is open (a reload, another tab) closes the detail. */
+  private readonly closeGoneDetail = effect(() => {
+    if (this.detailId() !== null && !this.cards.isLoading() && this.detailCard() === null) {
+      untracked(() => this.overlay.set(null));
+    }
+  });
+  readonly overlayCard = computed(() => {
+    const overlay = this.overlay();
+    if (!overlay) {
+      return null;
+    }
+    return overlay.kind === 'detail' ? this.detailCard() : overlay.card;
+  });
   readonly overlayUsedBy = computed(() => [
     ...new Set((this.overlayCard()?.usage ?? []).map(usage => usage.function)),
   ]);
@@ -191,6 +269,38 @@ export class LlmProvidersPanelComponent {
     const overlay = this.overlay();
     return overlay?.kind === 'remove' ? overlay.usages : [];
   });
+
+  constructor() {
+    this.router?.events
+      ?.pipe(
+        filter(event => event instanceof NavigationStart),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.closePanels());
+
+    effect(() => {
+      const path = LlmProvidersService.basePath(this.scope());
+      if (this.scopePath !== undefined && this.scopePath !== path) {
+        untracked(() => {
+          this.closePanels();
+          this.tests.set({});
+        });
+      }
+      this.scopePath = path;
+    });
+  }
+
+  /** Remove route-local overlays before navigation, including a reused course panel. */
+  private closePanels(): void {
+    for (const card of this.providerCards()) {
+      card.closeMenu();
+    }
+    this.overlay.set(null);
+    this.drawerTest.set(null);
+    this.drawerError.set(null);
+    this.fieldErrors.set({});
+    this.keyFunds().close();
+  }
 
   /**
    * @param key protocol key
@@ -223,6 +333,7 @@ export class LlmProvidersPanelComponent {
 
   /** @param mode cards or list, remembered for this screen */
   setMode(mode: ViewMode): void {
+    this.closePanels();
     this.mode.set(mode);
     try {
       localStorage.setItem(VIEW_KEY, mode);
@@ -241,8 +352,23 @@ export class LlmProvidersPanelComponent {
    */
   onAction(card: ProviderCard, action: ProviderCardAction): void {
     switch (action) {
+      case 'detail':
+        this.openOverlay({ kind: 'detail', id: card.id });
+        return;
       case 'test':
         this.testExisting(card);
+        return;
+      case 'topUp':
+      case 'correctFunds':
+        this.keyFunds().openFor(
+          {
+            scope: this.scope(),
+            credentialId: card.id,
+            displayName: card.displayName,
+            funds: card.funds ?? null,
+          },
+          action === 'topUp' ? 'TOP_UP' : 'SET',
+        );
         return;
       case 'remove':
         this.openOverlay({
@@ -254,6 +380,12 @@ export class LlmProvidersPanelComponent {
       default:
         this.openOverlay({ kind: action, card });
     }
+  }
+
+  /** A balance was loaded: the cards show it, and whoever shows the same keys refreshes. */
+  onFundsUpdated(): void {
+    this.cards.reload();
+    this.changed.emit();
   }
 
   closeOverlay(): void {
@@ -272,7 +404,7 @@ export class LlmProvidersPanelComponent {
         error: (failure: unknown) => {
           const problem = toProviderProblem(failure);
           this.drawerTest.set({ status: 'error', message: this.shortReason(problem) });
-          this.showDrawerProblem(problem, 'add');
+          this.showDrawerProblem(problem, 'add', failure, 'test');
         },
       });
   }
@@ -384,7 +516,7 @@ export class LlmProvidersPanelComponent {
             return;
           }
           this.overlay.set(null);
-          this.toastProblem(problem);
+          this.toastProblem(problem, failure, 'remove');
           if (problem.status === 404) {
             this.refresh();
           }
@@ -408,7 +540,7 @@ export class LlmProvidersPanelComponent {
   private testExisting(card: ProviderCard): void {
     this.tests.update(current => ({ ...current, [card.id]: { status: 'running' } }));
     this.service
-      .testExisting(this.scope(), card.id)
+      .testExisting(this.scope(), card.id, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result =>
@@ -447,10 +579,15 @@ export class LlmProvidersPanelComponent {
     if (problem.status === 422 && mode === 'add') {
       this.drawerTest.set({ status: 'error', message: this.shortReason(problem) });
     }
-    this.showDrawerProblem(problem, mode);
+    this.showDrawerProblem(problem, mode, failure, mode);
   }
 
-  private showDrawerProblem(problem: ProviderProblem, mode: ProviderDrawerMode): void {
+  private showDrawerProblem(
+    problem: ProviderProblem,
+    mode: ProviderDrawerMode,
+    failure: unknown,
+    action: ProviderAction,
+  ): void {
     if (problem.error === 'credential_duplicated') {
       const field = problem.field === 'baseUrl' ? 'baseUrl' : 'displayName';
       this.fieldErrors.set({
@@ -464,17 +601,22 @@ export class LlmProvidersPanelComponent {
     }
     if (problem.status === 404) {
       this.overlay.set(null);
-      this.toastProblem(problem);
+      this.toastProblem(problem, failure, action);
       this.refresh();
       return;
     }
-    this.drawerError.set(this.drawerProblem(problem, mode));
+    this.drawerError.set(this.drawerProblem(problem, mode, failure, action));
     if (problem.error === 'secret_store_unavailable') {
       this.status.reload();
     }
   }
 
-  private drawerProblem(problem: ProviderProblem, mode: ProviderDrawerMode): DrawerError {
+  private drawerProblem(
+    problem: ProviderProblem,
+    mode: ProviderDrawerMode,
+    failure: unknown,
+    action: ProviderAction,
+  ): DrawerError {
     if (problem.error === 'secret_store_unavailable') {
       return {
         title: this.i18n.t('admin.llm.providers.errors.vaultDownTitle'),
@@ -493,16 +635,20 @@ export class LlmProvidersPanelComponent {
           }
         : {
             title: this.i18n.t('admin.llm.providers.errors.rejectedTitle'),
-            body: this.i18n.t('admin.llm.providers.errors.rejectedBody', {
-              detail: problem.detail ?? '',
-            }),
+            body: this.i18n.t('admin.llm.providers.errors.rejectedBody'),
           };
     }
-    return { title: this.i18n.t('admin.llm.common.failedTitle'), body: this.generic(problem) };
+    return {
+      title: this.i18n.t('admin.llm.common.failedTitle'),
+      body: this.generic(problem, failure, action),
+    };
   }
 
-  private toastProblem(problem: ProviderProblem): void {
-    this.toast.error(this.i18n.t('admin.llm.common.failedTitle'), this.generic(problem));
+  private toastProblem(problem: ProviderProblem, failure: unknown, action: ProviderAction): void {
+    this.toast.error(
+      this.i18n.t('admin.llm.common.failedTitle'),
+      this.generic(problem, failure, action),
+    );
   }
 
   private shortReason(problem: ProviderProblem): string {
@@ -514,14 +660,21 @@ export class LlmProvidersPanelComponent {
       : this.i18n.t('admin.llm.providers.errors.unreachableShort');
   }
 
-  /** What the user reads for any other failure: the back's own text, or a plain one by status. */
-  private generic(problem: ProviderProblem): string {
+  /**
+   * Safe, localized text for failures that do not have a recognized client-side explanation: the
+   * text of the contract code or of an agreed type, else what failed for this action. Never the
+   * backend `detail`.
+   */
+  private generic(problem: ProviderProblem, failure: unknown, action: ProviderAction): string {
     if (problem.status === 429) {
       return this.i18n.t('admin.llm.common.rateLimited');
     }
     if (problem.status === 0 || problem.status >= 500) {
-      return problem.detail ?? this.i18n.t('admin.llm.common.unavailable');
+      return this.i18n.t('admin.llm.providers.errors.serviceUnavailable');
     }
-    return problem.detail ?? this.i18n.t('admin.llm.common.unexpected');
+    if (problem.status === 404) {
+      return this.i18n.t('admin.llm.providers.errors.providerNotFound');
+    }
+    return userErrorMessage(failure, this.i18n, this.i18n.t(FAILURE_KEYS[action]));
   }
 }

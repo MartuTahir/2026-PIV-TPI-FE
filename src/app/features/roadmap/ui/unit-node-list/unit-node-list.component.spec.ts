@@ -13,6 +13,7 @@ import { NODE_BLOCK_REASON_LABEL } from '../labels';
 import { UnitNodeListComponent } from './unit-node-list.component';
 
 describe('UnitNodeListComponent', () => {
+  const fixtures = new WeakMap<HTMLElement, ComponentFixture<UnitNodeListComponent>>();
   const reasonText = (reason: NodeBlockReason): string =>
     spanishI18n().t(NODE_BLOCK_REASON_LABEL[reason]);
 
@@ -60,11 +61,22 @@ describe('UnitNodeListComponent', () => {
     fixture.componentRef.setInput('unitName', unitName);
     if (nodeNames) fixture.componentRef.setInput('nodeNames', nodeNames);
     fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
+    const element = fixture.nativeElement as HTMLElement;
+    fixtures.set(element, fixture);
+    return element;
+  }
+
+  function showCompletedNodes(el: HTMLElement): void {
+    [...el.querySelectorAll('button')]
+      .find(button => button.textContent?.includes('Leídos y completados'))
+      ?.click();
+    fixtures.get(el)?.detectChanges();
   }
 
   it('writes title, type, obligation and status in text for visible content nodes (HU-05)', () => {
-    const text = render([read, pending]).textContent ?? '';
+    const el = render([read, pending]);
+    showCompletedNodes(el);
+    const text = el.textContent ?? '';
 
     expect(text).toContain('Variables y tipos');
     expect(text).toContain('Leído');
@@ -75,25 +87,49 @@ describe('UnitNodeListComponent', () => {
     expect(text).toContain('Contenido');
   });
 
-  it('renders a semantic list with one item per node', () => {
+  it('marks the next node with words only, inside the kit card and with no frame of its own', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [pending]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput('nextNodeId', pending.id);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('.node-next')?.textContent).toContain('Siguiente paso');
+    expect(el.querySelector('.node-card-next')).toBeNull();
+    expect(el.querySelector('generic-card .node-card')).toBeTruthy();
+  });
+
+  it('groups nodes into named semantic lists', () => {
     const el = render([read, pending, locked('n-3', 'no_lives', 'practical-challenge')]);
 
-    expect(el.querySelector('ul')?.getAttribute('aria-label')).toBe('Nodos de la unidad');
-    expect(el.querySelectorAll('ul > li').length).toBe(3);
+    expect(el.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
+      'Nodos de la unidad',
+    );
+    expect([...el.querySelectorAll('ul')].map(list => list.getAttribute('aria-label'))).toEqual([
+      'Para hacer ahora',
+      'Bloqueados',
+    ]);
+    expect(el.querySelectorAll('ul > li').length).toBe(2);
   });
 
   it('links every enabled or completed node to its place in the unit world', () => {
-    const links = [...render([read, pending, locked('n-3', 'no_lives')]).querySelectorAll('a')];
+    const el = render([read, pending, locked('n-3', 'no_lives')]);
+    showCompletedNodes(el);
+    const links = [...el.querySelectorAll('a')];
 
     expect(links.map(a => a.getAttribute('href'))).toEqual([
-      '/roadmap/play/course-1/u1?node=n-1',
       '/roadmap/play/course-1/u1?node=n-2',
+      '/roadmap/play/course-1/u1?node=n-1',
     ]);
   });
 
   it('keeps the query params already in the URL, like a ?biome= preview', async () => {
     await TestBed.inject(Router).navigateByUrl('/?biome=space');
-    const links = [...render([read]).querySelectorAll('a')];
+    const el = render([read]);
+    showCompletedNodes(el);
+    const links = [...el.querySelectorAll('a')];
 
     expect(links.map(a => a.getAttribute('href'))).toEqual([
       '/roadmap/play/course-1/u1?biome=space&node=n-1',
@@ -111,7 +147,11 @@ describe('UnitNodeListComponent', () => {
     const picked: string[] = [];
     fixture.componentInstance.picked.subscribe(id => picked.push(id));
 
-    const [first, second] = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')];
+    const element = fixture.nativeElement as HTMLElement;
+    showCompletedNodes(element);
+    fixture.detectChanges();
+    const first = element.querySelector<HTMLAnchorElement>('a[href$="n-1"]')!;
+    const second = element.querySelector<HTMLAnchorElement>('a[href$="n-2"]')!;
     first.click();
     first.click();
     second.click();
@@ -120,23 +160,24 @@ describe('UnitNodeListComponent', () => {
   });
 
   it('shows non-content nodes with their type and written status', () => {
-    const text =
-      render([
-        {
-          id: 'q-1',
-          type: 'theoretical-challenge',
-          status: 'enabled',
-          title: 'Quiz de la unidad',
-          isMandatory: true,
-        },
-        {
-          id: 'p-1',
-          type: 'practical-challenge',
-          status: 'completed',
-          title: 'Ejercicio',
-          isMandatory: false,
-        },
-      ]).textContent ?? '';
+    const el = render([
+      {
+        id: 'q-1',
+        type: 'theoretical-challenge',
+        status: 'enabled',
+        title: 'Quiz de la unidad',
+        isMandatory: true,
+      },
+      {
+        id: 'p-1',
+        type: 'practical-challenge',
+        status: 'completed',
+        title: 'Ejercicio',
+        isMandatory: false,
+      },
+    ]);
+    showCompletedNodes(el);
+    const text = el.textContent ?? '';
 
     expect(text).toContain('Quiz de la unidad');
     expect(text).toContain('Desafío teórico');
@@ -149,10 +190,84 @@ describe('UnitNodeListComponent', () => {
   it('only says that a locked content node exists: no title and no link, but its reason (HU-05 CA2)', () => {
     const el = render([locked('n-3', 'prerequisite_pending')]);
 
-    expect(el.textContent).toContain('Contenido 1 · bloqueado');
+    expect(el.textContent).toContain('Contenido 1');
     expect(el.textContent).toContain('Bloqueado');
     expect(el.textContent).toContain(reasonText('prerequisite_pending'));
     expect(el.querySelector('a')).toBeNull();
+  });
+
+  it('keeps a hidden blocker unnamed when its id is known from the fog', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [
+      locked('hidden', 'prerequisite_pending'),
+      locked('waiting', 'prerequisite_pending'),
+    ]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput(
+      'fogged',
+      new Map([['waiting', { blockerId: 'hidden', blockerName: 'Título privado' }]]),
+    );
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Contenido 1');
+    expect(el.textContent).toContain('Contenido 2');
+    expect(el.textContent).not.toContain('Título privado');
+    expect(el.querySelector('a')).toBeNull();
+  });
+
+  it('says in which unit the blocker is when it is not this one, in the text and in the button', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [
+      {
+        id: 'waiting',
+        type: 'theoretical-challenge',
+        status: 'available',
+        title: 'Quiz',
+        isMandatory: true,
+      },
+    ]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput(
+      'fogged',
+      new Map([
+        ['waiting', { blockerId: 'far', blockerName: 'aaa', blockerUnit: 'Unidad VI - Japon' }],
+      ]),
+    );
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('completá primero «aaa», en Unidad VI - Japon, para llegar');
+    expect(text).toContain('Ir a aaa (Unidad VI - Japon)');
+  });
+
+  it('keeps the plain text when the blocker is in this same unit', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [
+      {
+        id: 'waiting',
+        type: 'theoretical-challenge',
+        status: 'available',
+        title: 'Quiz',
+        isMandatory: true,
+      },
+    ]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput(
+      'fogged',
+      new Map([['waiting', { blockerId: 'near', blockerName: 'aaa' }]]),
+    );
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('completá primero «aaa» para llegar');
+    expect(text).toContain('Ir a aaa');
+    expect(text).not.toContain('(');
   });
 
   const reasons: NodeBlockReason[] = [
@@ -223,28 +338,30 @@ describe('UnitNodeListComponent', () => {
         locked('c', 'no_lives', 'theoretical-challenge'),
       ]).textContent ?? '';
 
-    expect(text).toContain('Desafío teórico 1 · bloqueado');
-    expect(text).toContain('Contenido 1 · bloqueado');
-    expect(text).toContain('Desafío teórico 2 · bloqueado');
+    expect(text).toContain('Desafío teórico 1');
+    expect(text).toContain('Contenido 1');
+    expect(text).toContain('Desafío teórico 2');
   });
 
   describe('accessibility (HU-14, T-14.3)', () => {
     it('names the list after the unit when its name is known', () => {
       expect(
-        render([read], undefined, 'Unidad 1').querySelector('ul')?.getAttribute('aria-label'),
+        render([read], undefined, 'Unidad 1')
+          .querySelector('[role="group"]')
+          ?.getAttribute('aria-label'),
       ).toBe('Nodos de Unidad 1');
     });
 
     it('falls back to a generic list name when the unit has none', () => {
-      expect(render([read], undefined, '  ').querySelector('ul')?.getAttribute('aria-label')).toBe(
-        'Nodos de la unidad',
-      );
+      expect(
+        render([read], undefined, '  ').querySelector('[role="group"]')?.getAttribute('aria-label'),
+      ).toBe('Nodos de la unidad');
     });
 
     it('writes the status of every node as text, never only as a color or an icon', () => {
-      const items = [
-        ...render([read, pending, locked('n-3', 'no_lives')]).querySelectorAll('ul > li'),
-      ];
+      const el = render([read, pending, locked('n-3', 'no_lives')]);
+      showCompletedNodes(el);
+      const items = [...el.querySelectorAll('ul > li')];
 
       expect(items).toHaveLength(3);
       for (const item of items) {
@@ -253,24 +370,32 @@ describe('UnitNodeListComponent', () => {
     });
 
     it('keeps the reason in the same list item as its locked node', () => {
-      const items = render([read, locked('n-3', 'no_lives')]).querySelectorAll('ul > li');
+      const el = render([read, locked('n-3', 'no_lives')]);
+      showCompletedNodes(el);
+      const lockedItem = el.querySelector('ul[aria-label="Bloqueados"] > li');
+      const doneItem = el.querySelector('ul[aria-label="Leídos y completados"] > li');
 
-      expect(items[1].textContent).toContain('Contenido 1 · bloqueado');
-      expect(items[1].textContent).toContain(`Motivo: ${reasonText('no_lives')}`);
-      expect(items[1].textContent).toContain('Bloqueado');
-      expect(items[0].textContent).not.toContain('Motivo');
+      expect(lockedItem?.textContent).toContain('Contenido 1');
+      expect(lockedItem?.textContent).toContain(`Motivo: ${reasonText('no_lives')}`);
+      expect(lockedItem?.textContent).toContain('Bloqueado');
+      expect(doneItem?.textContent).not.toContain('Motivo');
     });
 
     it('lets the keyboard reach every link and none of the locked rows', () => {
       const el = render([read, pending, locked('n-3', 'no_lives')]);
 
+      showCompletedNodes(el);
       const links = [...el.querySelectorAll('a')];
       expect(links).toHaveLength(2);
       for (const link of links) {
         expect(link.tabIndex).toBe(0);
         expect(link.hasAttribute('tabindex')).toBe(false);
       }
-      expect(el.querySelectorAll('ul > li')[2].querySelector('a, button, [tabindex]')).toBeNull();
+      expect(
+        el
+          .querySelector('ul[aria-label="Bloqueados"] > li')
+          ?.querySelector('a, button, [tabindex]'),
+      ).toBeNull();
     });
 
     it('marks only the selected node as the current location', () => {

@@ -1,7 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-
-import { GenericStat } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
@@ -31,14 +28,12 @@ describe('FundsBalanceComponent', () => {
   }
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
-  const stats = (): GenericStat[] =>
-    fixture.debugElement
-      .queryAll(By.directive(GenericStat))
-      .map(node => node.componentInstance as GenericStat);
-  const valueOf = (label: string): string | number | undefined =>
+  const stats = (): HTMLElement[] => Array.from(element().querySelectorAll('ul.stats li'));
+  const valueOf = (label: string): string | undefined =>
     stats()
-      .find(stat => stat.label() === label)
-      ?.value();
+      .find(li => li.querySelector('.k')?.textContent?.trim() === label)
+      ?.querySelector('.v')
+      ?.textContent?.trim();
 
   it('shows what was funded, what was consumed and what remains', () => {
     // GIVEN the total balance of the providers with usage
@@ -91,7 +86,7 @@ describe('FundsBalanceComponent', () => {
 
     // THEN what was consumed still shows, and the remainder is not read as a deficit
     expect(valueOf('Aportado')).toBe('US$ 0,00');
-    expect(valueOf('Consumido')).toBe('US$ 0,0758');
+    expect(valueOf('Consumido')).toBe('US$ 0,08');
     expect(valueOf('Restante')).toBe('Sin fondos aportados');
   });
 
@@ -130,5 +125,17 @@ describe('FundsBalanceComponent', () => {
 
     // THEN
     expect(valueOf('Restante')).toBe('US$ 0,00');
+  });
+
+  it('has its help beside the heading, out of the heading itself', () => {
+    // GIVEN / WHEN
+    render();
+
+    // THEN
+    const button = element().querySelector<HTMLButtonElement>(
+      'app-help-hint button[aria-haspopup]',
+    );
+    expect(button?.getAttribute('aria-label')).toBe('Ayuda: Saldo total de proveedores');
+    expect(button?.closest("h1, h2, h3, [role='heading']")).toBeNull();
   });
 });

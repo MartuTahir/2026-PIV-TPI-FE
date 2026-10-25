@@ -25,6 +25,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { loadOpensAdventure, saveOpensAdventure } from '../../data-access/card-mode-preference';
 import { getCourseAccessTimestamps } from '../../data-access/course-access.util';
 import {
@@ -56,13 +58,17 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
     GenericText,
     GenericTitle,
     GenericSegmented,
+    HelpHintComponent,
     StudentCourseCardComponent,
     TPipe,
   ],
   template: `
     <div class="page-head">
       <div>
-        <generic-title [level]="1">{{ 'courses.list.title' | t }}</generic-title>
+        <div class="title-row">
+          <generic-title [level]="1">{{ 'courses.list.title' | t }}</generic-title>
+          <app-help-hint [topic]="help.studentCourses" />
+        </div>
         <generic-text [muted]="true">{{ 'courses.student.subtitles.' + tab() | t }}</generic-text>
       </div>
     </div>
@@ -80,9 +86,8 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
           [clearLabel]="'courses.list.searchClear' | t"
           [(value)]="search"
         />
-        <div class="toolbar-sort">
+        <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
           <generic-select
-            [ariaLabel]="'courses.list.sortAria' | t"
             [options]="sortOptions()"
             [value]="sort()"
             (valueChange)="onSortChange($event)"
@@ -115,8 +120,11 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
         @for (course of visible(); track course.id) {
           <app-student-course-card
             [course]="course"
+            [view]="view()"
+            [enterLabel]="enterLabel()"
             [opensAdventure]="opensAdventure()"
             (opened)="opened.emit($event)"
+            (chatOpened)="chatOpened.emit($event)"
             (openRoadmap)="openRoadmap.emit($event)"
           />
         }
@@ -126,8 +134,11 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
         @for (course of visible(); track course.id) {
           <app-student-course-card
             [course]="course"
+            [view]="view()"
+            [enterLabel]="enterLabel()"
             [opensAdventure]="opensAdventure()"
             (opened)="opened.emit($event)"
+            (chatOpened)="chatOpened.emit($event)"
             (openRoadmap)="openRoadmap.emit($event)"
           />
         }
@@ -146,6 +157,13 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       gap: 1.5rem;
       flex-wrap: wrap;
       margin: 1rem 0 1.25rem;
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
     }
 
     .tabs-nav {
@@ -205,11 +223,14 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentCoursesComponent {
+  protected readonly help = COURSES_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
 
   readonly courses = input.required<readonly StudentCourse[]>();
+  readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
+  readonly chatOpened = output<string>();
   /** The student opens a course in Adventure Mode (the 3D roadmap). */
   readonly openRoadmap = output<string>();
 
@@ -266,6 +287,7 @@ export class StudentCoursesComponent {
       this.sort(),
       this.search(),
       getCourseAccessTimestamps(),
+      this.i18n.locale(),
     ),
   );
 

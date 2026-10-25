@@ -1,6 +1,11 @@
 import { provideHttpClient } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { throwError } from 'rxjs';
+import { it, vi } from 'vitest';
+import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { HttpInventoryAdapter, InventoryApiError } from './inventory-http.adapter';
 import type { InventoryItemView, InventoryView } from './inventory.models';
@@ -49,6 +54,62 @@ describe('HttpInventoryAdapter', () => {
   afterEach(() => {
     httpMock.verify();
   });
+
+  it('cancels an obsolete course read, clears a disabled query and supports retry', async () => {
+    const course = signal<string | undefined>(undefined);
+    const query = TestBed.runInInjectionContext(() => adapter.inventoryResource(course));
+    TestBed.tick();
+    httpMock.expectNone('/api/roadmap/courses/c1/inventory');
+    course.set('c1');
+    TestBed.tick();
+    const oldRead = httpMock.expectOne('/api/roadmap/courses/c1/inventory');
+    course.set('c2');
+    TestBed.tick();
+    expect(oldRead.cancelled).toBe(true);
+    httpMock
+      .expectOne('/api/roadmap/courses/c2/inventory')
+      .flush({ data: { ...view(), courseId: 'c2' }, success: true, timestamp: '' });
+    await Promise.resolve();
+    expect(query.value()?.courseId).toBe('c2');
+    query.reload();
+    TestBed.tick();
+    httpMock.expectOne('/api/roadmap/courses/c2/inventory').flush(view());
+    await Promise.resolve();
+    course.set(undefined);
+    TestBed.tick();
+    expect(query.hasValue()).toBe(false);
+  });
+
+  it.each([
+    [403, 'not-enrolled'],
+    [503, 'unavailable'],
+  ] as const)(
+    'preserves status %s when the shared interceptor wraps the failure',
+    (status, kind) => {
+      const wrapped = new ApiError(
+        {
+          type: 'about:blank',
+          title: '',
+          status,
+          detail: 'SQL secret',
+          instance: '',
+          requestId: '',
+          code: 'SERVICE_UNAVAILABLE',
+        },
+        null,
+      );
+      vi.spyOn(TestBed.inject(HttpGenericService), 'get').mockReturnValue(
+        throwError(() => wrapped),
+      );
+      let failure: InventoryApiError | undefined;
+      adapter
+        .getInventory('c1')
+        .subscribe({ error: (error: InventoryApiError) => (failure = error) });
+      expect(failure?.status).toBe(status);
+      expect(failure?.kind).toBe(kind);
+      expect(failure?.message).not.toContain('SQL');
+    },
+  );
 
   it('maps the response to InventoryView (bare record)', () => {
     const payload = view();
@@ -116,7 +177,7 @@ describe('HttpInventoryAdapter', () => {
     expect(error).toBeInstanceOf(InventoryApiError);
     expect(error?.status).toBe(403);
     expect(error?.kind).toBe('not-enrolled');
-    expect(error?.message).toBe('Student not enrolled in course');
+    expect(error?.message).toBe('Inventory could not be loaded');
   });
 
   it('classifies 503 as unavailable even though the backend sends type=about:blank', () => {
@@ -137,7 +198,7 @@ describe('HttpInventoryAdapter', () => {
     expect(error).toBeInstanceOf(InventoryApiError);
     expect(error?.status).toBe(503);
     expect(error?.kind).toBe('unavailable');
-    expect(error?.message).toBe('El proveedor de inventario no respondió');
+    expect(error?.message).toBe('Inventory could not be loaded');
   });
 
   it('falls back to unknown for any other status', () => {

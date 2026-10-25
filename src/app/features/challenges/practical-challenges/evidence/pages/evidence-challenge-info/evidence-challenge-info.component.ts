@@ -1,31 +1,21 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  linkedSignal,
-  untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericEmptyState,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { HttpGenericService } from '../../../../../../core/http';
 
 import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
-import { SubmissionFiles } from '../../../../practical-review/data-access/attempt-feedback.models';
-import { attemptEndpoint } from '../../../data-access/practical-challenges.service';
 import {
   dimensionRows,
   readFailure,
   technicalState,
 } from '../../../../practical-review/data-access/attempt-feedback.rules';
-import {
-  SubmittedCodeComponent,
-  CodeState,
-} from '../../../../practical-review/ui/submitted-code/submitted-code.component';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 import { DimensionBreakdownComponent } from '../../../../practical-review/ui/dimension-breakdown/dimension-breakdown.component';
 
@@ -33,11 +23,12 @@ import { DimensionBreakdownComponent } from '../../../../practical-review/ui/dim
 @Component({
   selector: 'app-evidence-challenge-info',
   imports: [
+    RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
     GenericSkeleton,
     TPipe,
-    SubmittedCodeComponent,
     DimensionBreakdownComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -139,15 +130,25 @@ import { DimensionBreakdownComponent } from '../../../../practical-review/ui/dim
             <p>{{ 'evidencePanel.tabs.info.notSubmitted' | t }}</p>
           }
         }
+        <!-- The code is reviewed in one place: the teacher review shows the changes like GitHub,
+             with line comments and the grade. Embedded in that review, it is the Entrega tab. -->
         @if (!submission.isLoading() && !submission.error() && submissionData()?.filesAvailable) {
-          <app-submitted-code
-            [state]="codeState()"
-            [failure]="codeFailure()"
-            [files]="filesList()"
-            [selectedPath]="selectedPath()"
-            (selected)="selectedPath.set($event)"
-            (retry)="files.reload()"
-          />
+          @if (embedded()) {
+            <p>{{ 'evidencePanel.tabs.info.reviewInTab' | t }}</p>
+          } @else {
+            <p>{{ 'evidencePanel.tabs.info.openReviewHint' | t }}</p>
+            <div>
+              <a
+                genericButton
+                variant="primary"
+                size="sm"
+                [routerLink]="['/challenges/practical', 'attempts', attemptId(), 'review']"
+                [queryParams]="reviewQueryParams()"
+              >
+                {{ 'evidencePanel.tabs.info.openReview' | t }}
+              </a>
+            </div>
+          }
         }
       </section>
       <section
@@ -225,10 +226,13 @@ import { DimensionBreakdownComponent } from '../../../../practical-review/ui/dim
 })
 export class EvidenceChallengeInfoComponent {
   private readonly info = inject(EvidenceAttemptInfoService);
-  private readonly http = inject(HttpGenericService);
   private readonly i18n = inject(I18nPort);
   readonly attemptId = input.required<string>();
   readonly summaryOnly = input(false);
+  /** Inside the teacher review the delivery is its own tab, so there is nothing to open. */
+  readonly embedded = input(false);
+  /** Context the teacher review needs to go back where the evidence page was opened from. */
+  readonly reviewQueryParams = input<Readonly<Record<string, string | undefined>> | null>(null);
   readonly context = this.info.context;
   readonly attempt = computed(() =>
     this.context.hasValue() && this.context.value()?.id === this.attemptId()
@@ -261,48 +265,10 @@ export class EvidenceChallengeInfoComponent {
     const data = this.correctionData();
     return data ? dimensionRows(data) : [];
   });
-  readonly files = this.http.resource<SubmissionFiles>(() =>
-    !this.summaryOnly() && this.submissionData()?.filesAvailable
-      ? `${attemptEndpoint(this.attemptId())}/submission/files`
-      : undefined,
-  );
-  readonly filesList = computed(() =>
-    this.files.hasValue() && this.files.value()?.attemptId === this.attemptId()
-      ? (this.files.value()?.files ?? [])
-      : [],
-  );
-  readonly selectedPath = linkedSignal({
-    source: this.filesList,
-    computation: files => files[0]?.path ?? '',
-  });
-  readonly codeFailure = computed(() =>
-    this.files.error() ? readFailure(this.files.error()) : null,
-  );
-  readonly codeState = computed<CodeState>(() =>
-    this.files.isLoading()
-      ? 'loading'
-      : this.files.error()
-        ? this.codeFailure() === 'unavailable'
-          ? 'unavailable'
-          : 'failed'
-        : this.filesList().length
-          ? 'ready'
-          : 'unavailable',
-  );
   timestamp(value: string | null | undefined): string {
     return formatEvidenceTimestamp(value, this.i18n.locale());
   }
   constructor() {
-    let previousAttemptId: string | undefined;
-    effect(() => {
-      const id = this.attemptId();
-      // Angular's idle request branch discards late values but does not abort a pending load.
-      // An explicit local reset cancels it before another attempt can be inspected.
-      if (previousAttemptId !== undefined && previousAttemptId !== id) {
-        untracked(() => this.files.set(undefined));
-      }
-      previousAttemptId = id;
-      this.info.select(id);
-    });
+    effect(() => this.info.select(this.attemptId()));
   }
 }

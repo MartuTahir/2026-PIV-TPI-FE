@@ -1,4 +1,5 @@
 import { ChallengeType } from './practical-challenges.models';
+import { SqlItemFeedback, SqlItemFeedbackWire, toSqlItemFeedback } from './sql-attempt.models';
 
 /**
  * Models of the inline attempts (G05): bug hunting and code completion, solved
@@ -20,6 +21,8 @@ export interface InlineAnswer {
   readonly bugRanges: readonly LineRange[];
   /** Option picked for each blank, by blank id (code completion). */
   readonly blanks: Readonly<Record<string, string>>;
+  /** Script of an SQL attempt; absent in the other types. */
+  readonly sql?: string | null;
 }
 
 /** How the student answers a blank: picking an option or writing it. */
@@ -61,6 +64,8 @@ export interface InlineAttemptView {
 export interface InlineItemResult {
   readonly itemId: string;
   readonly correct: boolean;
+  /** Verdict and detail of a dataset; only SQL attempts carry it. */
+  readonly feedback?: SqlItemFeedback;
 }
 
 /** Grade of an inline attempt. */
@@ -82,6 +87,7 @@ export interface InlineAnswerSaved {
 export interface InlineAnswerWire {
   readonly bug_ranges?: readonly LineRange[] | null;
   readonly blanks?: Readonly<Record<string, string>> | null;
+  readonly sql?: string | null;
 }
 
 /** Wire form of {@link InlineAttemptView}. */
@@ -113,7 +119,11 @@ export interface InlineResultWire {
   readonly status: 'IN_PROGRESS' | 'GRADED';
   readonly quality?: number | null;
   readonly submitted_at?: string | null;
-  readonly items?: readonly { item_id: string; correct: boolean }[];
+  readonly items?: readonly {
+    item_id: string;
+    correct: boolean;
+    feedback?: SqlItemFeedbackWire | null;
+  }[];
 }
 
 /** Wire form of {@link InlineAnswerSaved}. */
@@ -136,17 +146,22 @@ export const EMPTY_ANSWER: InlineAnswer = { bugRanges: [], blanks: {} };
 export const toInlineAnswer = (wire: InlineAnswerWire | null | undefined): InlineAnswer => ({
   bugRanges: [...(wire?.bug_ranges ?? [])],
   blanks: { ...(wire?.blanks ?? {}) },
+  ...(wire?.sql != null ? { sql: wire.sql } : {}),
 });
 
 /**
- * Maps an answer to its wire form.
+ * Maps an answer to its wire form. The answer of an SQL attempt is its script
+ * alone: the ranges and the blanks do not apply to it.
  * @param answer the answer
  * @returns the answer as it travels
  */
-export const toInlineAnswerWire = (answer: InlineAnswer): InlineAnswerWire => ({
-  bug_ranges: answer.bugRanges,
-  blanks: answer.blanks,
-});
+export const toInlineAnswerWire = (answer: InlineAnswer): InlineAnswerWire =>
+  answer.sql != null
+    ? { sql: answer.sql }
+    : {
+        bug_ranges: answer.bugRanges,
+        blanks: answer.blanks,
+      };
 
 /**
  * Maps the wire view.
@@ -185,7 +200,11 @@ export const toInlineResult = (wire: InlineResultWire): InlineResult => ({
   status: wire.status,
   quality: wire.quality ?? null,
   submittedAt: wire.submitted_at ?? null,
-  items: (wire.items ?? []).map(item => ({ itemId: item.item_id, correct: item.correct })),
+  items: (wire.items ?? []).map(item => ({
+    itemId: item.item_id,
+    correct: item.correct,
+    ...(item.feedback ? { feedback: toSqlItemFeedback(item.feedback) } : {}),
+  })),
 });
 
 /**
@@ -195,6 +214,15 @@ export const toInlineResult = (wire: InlineResultWire): InlineResult => ({
  */
 export const isInlineType = (type: ChallengeType | string | null | undefined): boolean =>
   type === ChallengeType.BugHunting || type === ChallengeType.CodeCompletion;
+
+/**
+ * Tells whether a challenge type is authored with an answer key instead of a project: the inline
+ * types and the SQL query, whose key (not a test suite) is what grades the attempt.
+ * @param type challenge type
+ * @returns true when the setup page edits the key and the project editor stays out
+ */
+export const isKeyAuthoredType = (type: ChallengeType | string | null | undefined): boolean =>
+  isInlineType(type) || type === ChallengeType.SqlQuery;
 
 /**
  * Splits code into its lines, ignoring a trailing line break.

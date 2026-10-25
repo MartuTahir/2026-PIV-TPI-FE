@@ -5,6 +5,7 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { AttendanceMark } from '../../../data-access/attendance/attendance-marks';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import {
@@ -185,6 +186,65 @@ describe('AttendanceQrPageComponent', () => {
     expect(liveCall).toHaveBeenCalledTimes(3);
   });
 
+  it('skips a poll tick while the previous live read is still pending', async () => {
+    const pending = new Subject<ReturnType<typeof live>>();
+    liveCall.mockReturnValueOnce(pending);
+    create();
+    await advance(0);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    await advance(9000);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    pending.next(live());
+    pending.complete();
+    await advance(3000);
+    expect(liveCall).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not poll while the tab is hidden and reads again when it comes back', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    create();
+    await advance(0);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    await advance(9000);
+    expect(liveCall).toHaveBeenCalledTimes(1);
+
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(liveCall).toHaveBeenCalledTimes(2);
+    visibility.mockRestore();
+  });
+
+  it('shows a sync warning after a failed poll and clears it after a successful refresh', async () => {
+    liveCall
+      .mockReturnValueOnce(throwError(() => new Error('request failed')))
+      .mockReturnValue(of(live()));
+    create();
+    await advance(0);
+
+    expect(text()).toContain('No se pudo actualizar la asistencia en vivo.');
+    expect(text()).toContain('La lista puede estar desactualizada.');
+
+    await advance(3000);
+
+    expect(text()).not.toContain('No se pudo actualizar la asistencia en vivo.');
+    expect(liveCall).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the sync warning when a manual refresh fails and clears it on retry', async () => {
+    liveCall.mockReturnValueOnce(throwError(() => new Error('request failed')));
+    create('CLOSED');
+    await advance(0);
+
+    expect(text()).toContain('No se pudo actualizar la asistencia en vivo.');
+    button('Reintentar').click();
+    await advance(0);
+
+    expect(text()).not.toContain('No se pudo actualizar la asistencia en vivo.');
+  });
+
   it('reads a class that is closed once instead of polling it', async () => {
     liveCall.mockReturnValue(of(live({ classStatus: 'CLOSED' })));
     create('CLOSED');
@@ -291,13 +351,13 @@ describe('AttendanceQrPageComponent', () => {
     expect(rows[1].textContent).not.toContain('Sin marcar');
   });
 
-  it('explains the roster in a "?" next to its title and not in a paragraph', async () => {
+  it('explains the roster in a "?" next to the status labels and not in a paragraph', async () => {
     create();
     await advance(0);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('section.roster .title-row app-attendance-help')).not.toBeNull();
+    expect(host.querySelector('section.roster .legend-group app-attendance-help')).not.toBeNull();
     expect(host.querySelector('section.roster p.hint')).toBeNull();
     expect(host.textContent).not.toContain('Letras:');
   });
@@ -354,7 +414,6 @@ describe('AttendanceQrPageComponent', () => {
   interface PageWithMarks {
     onMarkChange(change: { studentId: string; mark: AttendanceMark }): void;
     marks(): Record<string, AttendanceMark>;
-    feedback(): string;
   }
 
   it('sends the saves one at a time, the next one starting from the edit that is pending', async () => {
@@ -421,6 +480,7 @@ describe('AttendanceQrPageComponent', () => {
       .mockReturnValueOnce(throwError(() => new Error('rejected')))
       .mockReturnValueOnce(of(detail('OPEN')));
     const page = fixture.componentInstance as unknown as PageWithMarks;
+    const failed = vi.spyOn(TestBed.inject(ToastService), 'error');
 
     page.onMarkChange({
       studentId: 's2',
@@ -429,7 +489,7 @@ describe('AttendanceQrPageComponent', () => {
     await advance(0);
 
     expect(page.marks()['s2'].tagIds).toEqual([]);
-    expect(page.feedback()).not.toBe('');
+    expect(failed).toHaveBeenCalledTimes(1);
 
     page.onMarkChange({ studentId: 's2', mark: { present: true, tagIds: [], observation: '' } });
     await advance(0);

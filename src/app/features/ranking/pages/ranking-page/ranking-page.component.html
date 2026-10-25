@@ -1,74 +1,68 @@
 <section class="ranking-page">
-  <header class="page-head">
-    <div class="page-title-group">
-      <generic-title [level]="1">{{ 'ranking.page.title' | t }}</generic-title>
-      @if (courseName()) {
-        <span class="head-separator" aria-hidden="true">/</span>
-      }
-      @if (courseId()) {
-        <div class="head-meta">
-          @if (courseName()) {
-            <span class="course-chip">
-              <span class="visually-hidden">{{ 'ranking.page.course.label' | t }}:</span>
-              {{ courseName() }}
-            </span>
-            @if (groupName()) {
-              <span class="group-chip">
-                <span class="visually-hidden">{{ 'ranking.page.group.label' | t }}:</span>
-                {{ groupName() }}
-              </span>
-            }
-          }
-          <span class="order-chip">
-            <span class="visually-hidden">{{ 'ranking.page.order.label' | t }}:</span>
-            {{
-              (currentOrder() === 'SCORE'
-                ? 'ranking.page.order.activeScore'
-                : 'ranking.page.order.activeXp'
-              ) | t
-            }}
-          </span>
-        </div>
-      }
-    </div>
-    @if (staff() && roadmapId()) {
-      <div class="head-controls">
-        <app-ranking-order-selector
-          [currentOrder]="currentOrder()"
-          [saving]="isOrderSaving()"
-          [error]="orderError()"
-          (orderSelected)="onOrderSelected($event)"
-          (retry)="onOrderRetry()"
-          (cancelled)="onOrderCancel()"
-        />
+  <!-- Like the wallet: the course picker on the row of the title, a short description below.
+       The order of the ranking is a filter-bar field (staff). -->
+  <header class="page-header">
+    <div class="head-row">
+      <div class="title-row">
+        <generic-title [level]="1">{{ 'ranking.page.title' | t }}</generic-title>
+        <app-help-hint [topic]="helpTopics.promo" />
       </div>
-    }
+      <div class="head-actions">
+        @if (courseId(); as id) {
+          @if (courseName(); as name) {
+            <app-course-switcher
+              [courses]="choices()"
+              [courseId]="id"
+              [currentName]="name"
+              (courseChange)="onCourseChange($event)"
+            />
+          }
+        }
+      </div>
+    </div>
+    <generic-subtitle class="subtitle">
+      {{ (isStudent() ? 'ranking.page.subtitle.student' : 'ranking.page.subtitle.staff') | t }}
+    </generic-subtitle>
   </header>
 
   <!-- Toolbar: Search + Standing filter + Group filter + Cards/List view toggle. It stays on
        screen while the ranking loads or fails, so the filters do not jump (T-45.9). -->
   @if (courseId()) {
+    <!-- Staff search by name or file number; a student sees the others anonymous (RF-RNK-03). -->
     <div
       class="ranking-toolbar"
-      role="search"
-      [attr.aria-label]="'ranking.page.filter.searchLabel' | t"
+      [class.bare]="!staff()"
+      [attr.role]="staff() ? 'search' : null"
+      [attr.aria-label]="staff() ? ('ranking.page.filter.searchLabel' | t) : null"
     >
       <div class="toolbar-filters">
-        <generic-search-field
-          class="filter-search"
-          [label]="'ranking.page.filter.searchLabel' | t"
-          [placeholder]="'ranking.page.filter.searchPlaceholder' | t"
-          [value]="searchQuery()"
-          (valueChange)="onSearchChange($event)"
-        />
-        <generic-select
-          class="filter-select"
-          [label]="'ranking.page.filter.standingLabel' | t"
-          [options]="standingOptions()"
-          [value]="standingFilter()"
-          (valueChange)="onStandingChange($event)"
-        />
-        @if (groupOptions().length > 0) {
+        @if (staff()) {
+          <generic-search-field
+            [clearLabel]="'kit.search.clear' | t"
+            class="filter-search"
+            [label]="'ranking.page.filter.searchLabel' | t"
+            [showLabel]="true"
+            [placeholder]="
+              (groupsMode()
+                ? 'ranking.groups.searchPlaceholder'
+                : 'ranking.page.filter.searchPlaceholder'
+              ) | t
+            "
+            [value]="searchQuery()"
+            (valueChange)="onSearchChange($event)"
+          />
+          @if (!groupsMode()) {
+            <generic-select
+              class="filter-select"
+              [label]="'ranking.page.filter.standingLabel' | t"
+              [options]="standingOptions()"
+              [value]="standingFilter()"
+              (valueChange)="onStandingChange($event)"
+            />
+          }
+        }
+        <!-- The ranking of groups compares the whole course: no group filter there. -->
+        @if (groupOptions().length > 0 && !groupsMode()) {
           <generic-select
             class="filter-select group-select"
             [label]="'ranking.page.group.label' | t"
@@ -77,39 +71,71 @@
             (valueChange)="onGroupChange($event)"
           />
         }
-        @if (!staff() && me()) {
-          <div class="scope-toggle" role="group" [attr.aria-label]="'ranking.page.view.label' | t">
-            <button
-              type="button"
-              genericButton
-              [variant]="studentScope() === 'nearby' ? 'primary' : 'ghost'"
-              size="sm"
-              (click)="setStudentScope('nearby')"
-            >
-              {{ 'ranking.page.scopeNearby' | t }}
-            </button>
-            <button
-              type="button"
-              genericButton
-              [variant]="studentScope() === 'full' ? 'primary' : 'ghost'"
-              size="sm"
-              (click)="setStudentScope('full')"
-            >
-              {{ 'ranking.page.scopeFull' | t }}
-            </button>
-          </div>
+        @if (
+          roadmapRankingChoices().length > 0 && (!isStudent() || roadmapRankingChoices().length > 1)
+        ) {
+          <generic-select
+            class="filter-select"
+            [label]="'ranking.page.roadmap.label' | t"
+            [options]="roadmapRankOptions()"
+            [value]="isStudent() ? rankingRoadmapId() : selectedRoadmapId()"
+            (valueChange)="selectedRoadmapId.set($event)"
+          />
+        }
+        <!-- Staff only, and only for whoever picks it: the course order (students) stays. -->
+        @if (staff()) {
+          <app-ranking-order-selector
+            class="filter-select"
+            [currentOrder]="currentOrder()"
+            (orderSelected)="onOrderSelected($event)"
+          />
+        }
+        @if (staff()) {
+          <generic-button
+            class="clear-filters"
+            variant="ghost"
+            size="sm"
+            [disabled]="!hasActiveFilters()"
+            (click)="clearFilters()"
+          >
+            {{ 'ranking.page.filter.clear' | t }}
+          </generic-button>
         }
       </div>
-      <generic-view-toggle
-        class="view-toggle"
-        [mode]="viewMode()"
-        (modeChange)="setViewMode($event)"
-        [groupLabel]="'ranking.page.view.label' | t"
-        [cardsLabel]="'ranking.page.view.cards' | t"
-        [cardsTitle]="'ranking.page.view.cards' | t"
-        [listLabel]="'ranking.page.view.list' | t"
-        [listTitle]="'ranking.page.view.list' | t"
-      />
+      <div class="toolbar-end">
+        <!-- Staff look at the students, or at the groups the professor set up, by their averages. -->
+        @if (hasGroupRanking()) {
+          <generic-segmented
+            size="sm"
+            [label]="'ranking.groups.viewLabel' | t"
+            [options]="groupModeOptions()"
+            [value]="groupsMode() ? 'groups' : 'students'"
+            (valueChange)="onGroupsMode($event)"
+          />
+        }
+        @if (staff()) {
+          <generic-button
+            class="export-btn"
+            variant="secondary"
+            size="sm"
+            [disabled]="lines().length === 0"
+            (click)="exportCsv()"
+          >
+            {{ 'ranking.page.export.csv' | t }}
+          </generic-button>
+        }
+        @if (!groupsMode()) {
+          <generic-view-toggle
+            [mode]="viewMode()"
+            (modeChange)="setViewMode($event)"
+            [groupLabel]="'ranking.page.view.label' | t"
+            [cardsLabel]="'ranking.page.view.cards' | t"
+            [cardsTitle]="''"
+            [listLabel]="'ranking.page.view.list' | t"
+            [listTitle]="''"
+          />
+        }
+      </div>
     </div>
   }
 
@@ -136,167 +162,13 @@
         [description]="'ranking.picker.emptyBody' | t"
       />
     } @else {
-      <nav class="course-pick" [attr.aria-label]="'ranking.picker.choose' | t">
-        <div class="course-pick-toolbar">
-          <div class="course-pick-filters">
-            <generic-search-field
-              class="course-pick-search"
-              [label]="'ranking.picker.searchLabel' | t"
-              [placeholder]="'ranking.picker.searchPlaceholder' | t"
-              [value]="coursePickerSearch()"
-              (valueChange)="coursePickerSearch.set($event)"
-            />
-            <generic-select
-              class="course-pick-sort"
-              [label]="'ranking.picker.sortLabel' | t"
-              [options]="coursePickerSortOptions()"
-              [value]="coursePickerSort()"
-              (valueChange)="onCoursePickerSortChange($event)"
-            />
-            @if (!isStudent()) {
-              <div class="course-pick-archived-toggle">
-                <generic-switch
-                  [checked]="coursePickerShowArchived()"
-                  (checkedChange)="coursePickerShowArchived.set($event)"
-                  [label]="'ranking.picker.showArchived' | t"
-                />
-              </div>
-            }
-          </div>
-
-          <generic-view-toggle
-            [mode]="coursePickerViewMode()"
-            (modeChange)="setCoursePickerViewMode($event)"
-            [groupLabel]="'ranking.page.view.label' | t"
-            [cardsLabel]="'ranking.page.view.cards' | t"
-            [cardsTitle]="'ranking.page.view.cards' | t"
-            [listLabel]="'ranking.page.view.list' | t"
-            [listTitle]="'ranking.page.view.list' | t"
-          />
-        </div>
-
-        @if (filteredChoices().length === 0) {
-          <generic-empty-state
-            [title]="'ranking.picker.emptySearchTitle' | t"
-            [description]="'ranking.picker.emptySearchBody' | t"
-          >
-            <generic-button
-              action
-              variant="secondary"
-              size="sm"
-              (click)="coursePickerSearch.set('')"
-            >
-              {{ 'ranking.picker.clearSearch' | t }}
-            </generic-button>
-          </generic-empty-state>
-        } @else {
-          <div class="course-pick-groups">
-            @for (group of groupedChoices(); track group.year) {
-              <section
-                class="course-year-group"
-                [attr.aria-labelledby]="'year-heading-' + group.year"
-              >
-                <div class="course-year-header">
-                  <h2 [id]="'year-heading-' + group.year" class="course-year-title">
-                    {{ group.year }}
-                  </h2>
-                  <span class="course-year-count">
-                    {{ 'ranking.picker.studentsCount' | t: { count: group.items.length } }}
-                  </span>
-                </div>
-
-                @if (coursePickerViewMode() === 'cards') {
-                  <ul class="course-pick-grid" role="list">
-                    @for (course of group.items; track course.id) {
-                      <li class="course-pick-item">
-                        <a
-                          class="course-card-link"
-                          [routerLink]="['/ranking', course.id]"
-                          (click)="openCourse($event, course.id)"
-                        >
-                          <generic-card padding="sm" class="course-card">
-                            <div class="course-card-body">
-                              <div class="course-card-top">
-                                <h3 class="course-card-title" [title]="course.name">
-                                  {{ course.name }}
-                                </h3>
-                                <div class="course-card-badges">
-                                  @if (course.year) {
-                                    <generic-badge tone="neutral" size="sm">
-                                      {{ course.year }}
-                                    </generic-badge>
-                                  }
-                                  @if (course.commission) {
-                                    <generic-badge tone="secondary" size="sm">
-                                      {{ course.commission }}
-                                    </generic-badge>
-                                  }
-                                  @if (course.status === 'ARCHIVED') {
-                                    <generic-badge tone="neutral" size="sm">
-                                      {{ 'courses.tabs.ARCHIVED' | t }}
-                                    </generic-badge>
-                                  }
-                                </div>
-                              </div>
-                              <div class="course-card-actions">
-                                <span class="course-card-arrow" aria-hidden="true">
-                                  {{ 'ranking.picker.viewRanking' | t }} →
-                                </span>
-                              </div>
-                            </div>
-                          </generic-card>
-                        </a>
-                      </li>
-                    }
-                  </ul>
-                } @else {
-                  <ul class="course-pick-rows" role="list">
-                    @for (course of group.items; track course.id) {
-                      <li class="course-row-item">
-                        <a
-                          class="course-row-link"
-                          [routerLink]="['/ranking', course.id]"
-                          (click)="openCourse($event, course.id)"
-                        >
-                          <div class="course-row-body">
-                            <div class="course-row-main">
-                              <h3 class="course-row-title" [title]="course.name">
-                                {{ course.name }}
-                              </h3>
-                              <div class="course-row-badges">
-                                @if (course.year) {
-                                  <generic-badge tone="neutral" size="sm">
-                                    {{ course.year }}
-                                  </generic-badge>
-                                }
-                                @if (course.commission) {
-                                  <generic-badge tone="secondary" size="sm">
-                                    {{ course.commission }}
-                                  </generic-badge>
-                                }
-                                @if (course.status === 'ARCHIVED') {
-                                  <generic-badge tone="neutral" size="sm">
-                                    {{ 'courses.tabs.ARCHIVED' | t }}
-                                  </generic-badge>
-                                }
-                              </div>
-                            </div>
-                            <div class="course-row-actions">
-                              <span class="course-row-arrow" aria-hidden="true">
-                                {{ 'ranking.picker.viewRanking' | t }} →
-                              </span>
-                            </div>
-                          </div>
-                        </a>
-                      </li>
-                    }
-                  </ul>
-                }
-              </section>
-            }
-          </div>
-        }
-      </nav>
+      <app-ranking-course-picker
+        [courses]="myCourses.value()?.content ?? []"
+        [student]="isStudent()"
+        [params]="queryParams()"
+        (stateChange)="onPickerChange($event)"
+        (opened)="onCourseChange($event)"
+      />
     }
   } @else if (loading()) {
     <div aria-busy="true">
@@ -353,716 +225,335 @@
       </generic-callout>
     }
 
-    <!-- Requisito de promoción visible y resumen pedagógico -->
-    <generic-card padding="md" class="promo-overview-card">
-      <div class="promo-overview-content">
-        <div class="promo-overview-header">
-          <div class="title-row">
-            <generic-title [level]="2" class="promo-overview-title">
-              {{ 'ranking.page.promoSummary' | t }}
-            </generic-title>
-            <app-help-hint [topic]="helpTopics.promo" />
-          </div>
-        </div>
-        @if (me(); as m) {
-          <div class="promo-personal-progress">
-            <div class="promo-progress-label">
-              <span>{{ 'ranking.page.personalProgress' | t: { pct: m.mandatoryPct } }}</span>
-              <generic-badge [tone]="m.mandatoryPct >= 100 ? 'success' : 'neutral'" size="sm">
-                {{ m.mandatoryPct >= 100 ? '100% ✓' : m.mandatoryPct + '%' }}
-              </generic-badge>
-            </div>
-            <generic-progress
-              [value]="m.mandatoryPct"
-              [max]="100"
-              [tone]="m.mandatoryPct >= 100 ? 'success' : 'primary'"
-              size="sm"
-              [label]="'ranking.page.personalProgress' | t: { pct: m.mandatoryPct }"
-              [valueText]="m.mandatoryPct + '%'"
-            />
-          </div>
-        }
-      </div>
-    </generic-card>
-
-    @if (me(); as m) {
-      <generic-callout
-        class="me-callout"
-        [tone]="m.standing === 'risk' ? 'danger' : m.standing === 'promo' ? 'success' : 'info'"
-        [title]="meTitle() | t"
-      >
-        <div class="me-card">
-          <span class="me-pos">
-            {{ m.position }}
-            <small>/ {{ total() }}</small>
-          </span>
-          <div class="me-summary">
-            <div class="me-stats">
-              @if (currentOrder() === 'SCORE') {
-                @if (m.avgScore !== null) {
-                  <strong class="me-xp">
-                    {{ 'ranking.page.meScore' | t: { score: m.avgScore } }}
-                  </strong>
-                } @else {
-                  <strong class="me-xp">{{ 'ranking.page.noScore' | t }}</strong>
-                }
-              } @else {
-                <strong class="me-xp" [title]="'ranking.page.metricTooltip.xp' | t">
-                  {{ 'ranking.page.meXp' | t: { xp: m.xp } }}
-                </strong>
-              }
-              @if (m.level !== null) {
-                <generic-badge
-                  tone="primary"
-                  size="sm"
-                  [title]="'ranking.page.metricTooltip.level' | t"
-                >
-                  {{ 'ranking.page.meLevel' | t: { level: m.level } }}
-                </generic-badge>
-              }
-              <generic-badge
-                [tone]="
-                  m.standing === 'promo' ? 'success' : m.standing === 'risk' ? 'danger' : 'neutral'
-                "
-                size="sm"
-              >
-                {{
-                  m.standing === 'promo'
-                    ? ('ranking.page.state.promo' | t)
-                    : m.standing === 'risk'
-                      ? ('ranking.page.state.risk' | t)
-                      : ('ranking.page.state.regular' | t)
-                }}
-              </generic-badge>
-            </div>
-            @if (meBar(); as bar) {
-              @if (currentOrder() === 'SCORE') {
-                <generic-progress
-                  [value]="m.avgScore ?? 0"
-                  [max]="bar.target"
-                  [tone]="bar.done ? 'success' : 'primary'"
-                  size="sm"
-                  [label]="'ranking.page.meBarScore' | t"
-                  [valueText]="
-                    'ranking.page.meBarScoreValue'
-                      | t: { score: m.avgScore ?? 0, target: bar.target }
-                  "
-                />
-              } @else {
-                <generic-progress
-                  [value]="m.xp"
-                  [max]="bar.target"
-                  [tone]="bar.done ? 'success' : 'primary'"
-                  size="sm"
-                  [label]="'ranking.page.meBar' | t"
-                  [valueText]="'ranking.page.meBarValue' | t: { xp: m.xp, target: bar.target }"
-                />
-              }
-            }
-            @if (meGap(); as gap) {
-              <span class="me-gap">
-                @switch (gap.kind) {
-                  @case ('top') {
-                    {{ 'ranking.page.gap.top' | t }}
-                  }
-                  @case ('tied') {
-                    @if (currentOrder() === 'SCORE') {
-                      {{ 'ranking.page.gap.tiedScore' | t: { position: gap.position } }}
-                    } @else {
-                      {{ 'ranking.page.gap.tied' | t: { position: gap.position } }}
-                    }
-                  }
-                  @case ('behind') {
-                    @if (currentOrder() === 'SCORE') {
-                      {{
-                        'ranking.page.gap.behindScore'
-                          | t: { score: gap.score ?? 0, position: gap.position }
-                      }}
-                    } @else {
-                      {{
-                        'ranking.page.gap.behind' | t: { xp: gap.xp ?? 0, position: gap.position }
-                      }}
-                    }
-                  }
-                }
-              </span>
-            }
-          </div>
-          <generic-button variant="ghost" size="sm" (click)="goToMe()">
-            {{ 'ranking.page.goToMe' | t }}
-          </generic-button>
-          <generic-button variant="ghost" size="sm" (click)="openDetail(m)">
-            {{ 'ranking.detail.openMine' | t }}
-          </generic-button>
-        </div>
-      </generic-callout>
-    }
-
-    <!-- How the zones and the promotion work (RF-RNK-05/06/09), for students and staff alike. -->
-    <generic-disclosure class="how-promo" [title]="'ranking.page.howPromo.summary' | t">
-      <p>{{ 'ranking.page.howPromo.intro' | t }}</p>
-      <ul>
-        <li>{{ 'ranking.page.howPromo.zone' | t }}</li>
-        <li>{{ 'ranking.page.howPromo.lives' | t }}</li>
-        <li>{{ 'ranking.page.howPromo.mandatory' | t }}</li>
-      </ul>
-      <p>{{ 'ranking.page.howPromo.risk' | t }}</p>
-      @if (currentOrder() === 'SCORE') {
-        <p>{{ 'ranking.tiebreak.legendScore' | t }}</p>
-      } @else {
-        <p>{{ 'ranking.tiebreak.legend' | t }}</p>
-      }
-      <p class="muted">{{ 'ranking.page.howPromo.min' | t }}</p>
-    </generic-disclosure>
-
-    @if (!zonesActive()) {
-      <p class="zones-off">{{ 'ranking.page.zonesOff' | t }}</p>
-    }
-
-    @if (filteredLines().length === 0) {
-      <generic-empty-state
-        [title]="'ranking.page.emptyFiltered.title' | t"
-        [description]="'ranking.page.emptyFiltered.description' | t"
-      >
-        <generic-button action variant="secondary" size="sm" (click)="clearFilters()">
-          {{ 'ranking.page.emptyFiltered.clear' | t }}
-        </generic-button>
-      </generic-empty-state>
+    @if (groupsMode()) {
+      <app-ranking-groups
+        [groups]="rankedGroups()"
+        [order]="currentOrder()"
+        (opened)="openGroup.set($event)"
+      />
     } @else {
-      @if (viewMode() === 'cards') {
-        <!-- Podium for top 3 positions when on first page with no filters -->
-        @if (topThree().length === 3) {
+      @if (me(); as m) {
+        <generic-callout
+          class="me-callout"
+          [tone]="m.standing === 'risk' ? 'danger' : m.standing === 'promo' ? 'success' : 'info'"
+          [title]="meTitle() | t"
+        >
+          <div class="me-card">
+            <span class="me-pos">
+              {{ m.position }}
+              <small>/ {{ total() }}</small>
+            </span>
+            <div class="me-summary">
+              <div class="me-stats">
+                @if (currentOrder() === 'SCORE') {
+                  @if (m.avgScore !== null) {
+                    <strong class="me-xp">
+                      {{ 'ranking.page.meScore' | t: { score: m.avgScore } }}
+                    </strong>
+                  } @else {
+                    <strong class="me-xp">{{ 'ranking.page.noScore' | t }}</strong>
+                  }
+                } @else {
+                  <generic-tooltip #meXpTip [text]="'ranking.page.metricTooltip.xp' | t">
+                    <strong
+                      class="me-xp"
+                      tabindex="0"
+                      [attr.aria-describedby]="meXpTip.visible() ? meXpTip.tooltipId : null"
+                    >
+                      {{ 'ranking.page.meXp' | t: { xp: m.xp } }}
+                    </strong>
+                  </generic-tooltip>
+                }
+                @if (m.level !== null) {
+                  <generic-tooltip #meLevelTip [text]="'ranking.page.metricTooltip.level' | t">
+                    <span
+                      class="me-level"
+                      tabindex="0"
+                      [attr.aria-describedby]="meLevelTip.visible() ? meLevelTip.tooltipId : null"
+                    >
+                      <generic-badge tone="primary" size="sm">
+                        {{ 'ranking.page.meLevel' | t: { level: m.level } }}
+                      </generic-badge>
+                    </span>
+                  </generic-tooltip>
+                }
+                <generic-badge
+                  [tone]="
+                    m.standing === 'promo'
+                      ? 'success'
+                      : m.standing === 'risk'
+                        ? 'danger'
+                        : 'neutral'
+                  "
+                  size="sm"
+                >
+                  {{
+                    m.standing === 'promo'
+                      ? ('ranking.page.state.promo' | t)
+                      : m.standing === 'risk'
+                        ? ('ranking.page.state.risk' | t)
+                        : ('ranking.page.state.regular' | t)
+                  }}
+                </generic-badge>
+              </div>
+              @if (meBar(); as bar) {
+                @if (currentOrder() === 'SCORE') {
+                  <generic-progress
+                    [value]="m.avgScore ?? 0"
+                    [max]="bar.target"
+                    [tone]="bar.done ? 'success' : 'primary'"
+                    size="sm"
+                    [label]="'ranking.page.meBarScore' | t"
+                    [valueText]="
+                      'ranking.page.meBarScoreValue'
+                        | t: { score: m.avgScore ?? 0, target: bar.target }
+                    "
+                  />
+                } @else {
+                  <generic-progress
+                    [value]="m.xp"
+                    [max]="bar.target"
+                    [tone]="bar.done ? 'success' : 'primary'"
+                    size="sm"
+                    [label]="'ranking.page.meBar' | t"
+                    [valueText]="'ranking.page.meBarValue' | t: { xp: m.xp, target: bar.target }"
+                  />
+                }
+              }
+              @if (meGap(); as gap) {
+                <span class="me-gap">
+                  @switch (gap.kind) {
+                    @case ('top') {
+                      {{ 'ranking.page.gap.top' | t }}
+                    }
+                    @case ('tied') {
+                      @if (currentOrder() === 'SCORE') {
+                        {{ 'ranking.page.gap.tiedScore' | t: { position: gap.position } }}
+                      } @else {
+                        {{ 'ranking.page.gap.tied' | t: { position: gap.position } }}
+                      }
+                    }
+                    @case ('behind') {
+                      @if (currentOrder() === 'SCORE') {
+                        {{
+                          'ranking.page.gap.behindScore'
+                            | t: { score: gap.score ?? 0, position: gap.position }
+                        }}
+                      } @else {
+                        {{
+                          'ranking.page.gap.behind' | t: { xp: gap.xp ?? 0, position: gap.position }
+                        }}
+                      }
+                    }
+                  }
+                </span>
+              }
+              @if (meZoneGap(); as zoneGap) {
+                <span class="me-gap">{{ 'ranking.page.zoneGap.behind' | t: { xp: zoneGap } }}</span>
+              } @else if (meZoneGap() === 0) {
+                <span class="me-gap">{{ 'ranking.page.zoneGap.level' | t }}</span>
+              }
+              <generic-progress
+                class="me-mandatory"
+                [value]="m.mandatoryPct"
+                [max]="100"
+                [tone]="m.mandatoryPct >= 100 ? 'success' : 'primary'"
+                size="sm"
+                [label]="'ranking.page.mandatoryShort' | t: { pct: m.mandatoryPct }"
+                [valueText]="m.mandatoryPct + ' %'"
+              />
+            </div>
+          </div>
+        </generic-callout>
+      }
+
+      @if (!zonesActive()) {
+        <p class="zones-off">{{ 'ranking.page.zonesOff' | t }}</p>
+      }
+
+      @if (filteredLines().length === 0) {
+        <generic-empty-state
+          [title]="'ranking.page.emptyFiltered.title' | t"
+          [description]="'ranking.page.emptyFiltered.description' | t"
+        ></generic-empty-state>
+      } @else {
+        <!--
+          Podium of the first three places of the course (first page, no filters), above the cards
+          and the table alike: a real step each, gold in the middle and the highest, with the
+          student's 3D character (and pet) above the own step and the photo or initials above the
+          others. A tie shares its step, so the third step may be the 4th place; a step nobody
+          reached yet stays, empty.
+        -->
+        @if (celebrating()) {
+          <app-confetti />
+        }
+        @if (podium().length > 0) {
           <section class="podium-section" [attr.aria-label]="'ranking.page.topThree.title' | t">
             <h2 class="visually-hidden">{{ 'ranking.page.topThree.title' | t }}</h2>
-            <div class="podium-compact-strip">
-              <!-- 1st place: Gold -->
-              <generic-card padding="md" class="podium-card gold" [class.me]="topThree()[0].isMe">
-                <div class="podium-card-content">
-                  <div class="podium-top-bar">
-                    <div class="podium-medal-tag">
-                      <generic-badge tone="gold" size="sm">
-                        {{ 'ranking.page.topThree.first' | t }}
-                      </generic-badge>
-                    </div>
-                    <div class="podium-xp-pill" [title]="'ranking.page.metricTooltip.xp' | t">
-                      <strong class="podium-xp-num">{{ topThree()[0].xp }}</strong>
-                      <span class="podium-xp-unit">XP</span>
-                    </div>
-                  </div>
-                  <div class="podium-user-section">
-                    <generic-avatar
-                      size="lg"
-                      [src]="photoOf(topThree()[0])"
-                      [name]="topThree()[0].isMe ? ('ranking.page.you' | t) : topThree()[0].label"
-                    />
-                    <div class="podium-user-info">
-                      <h3 class="podium-name">
-                        {{ topThree()[0].isMe ? ('ranking.page.you' | t) : topThree()[0].label }}
-                      </h3>
-                      @if (topThree()[0].isMe) {
-                        <generic-badge tone="primary" size="sm">
-                          {{ 'ranking.page.you' | t }}
+            <div class="podium-stage">
+              <ol class="podium-strip" role="list">
+                @for (step of podium(); track step.tier) {
+                  <li class="podium-step" [class]="'step-' + step.tier">
+                    <div
+                      class="podium-card"
+                      [class]="step.tier"
+                      [class.me]="step.lead?.isMe ?? false"
+                      [class.empty]="!step.lead"
+                    >
+                      <!-- Only the character stands above the step. -->
+                      <div class="podium-character">
+                        @if (step.lead; as lead) {
+                          @if (lead.isMe) {
+                            <app-ranking-own-character [height]="step.tier === 'gold' ? 150 : 128">
+                              <generic-avatar size="xl" [src]="photoOf(lead)" [name]="lead.label" />
+                            </app-ranking-own-character>
+                          } @else {
+                            <generic-avatar size="xl" [src]="photoOf(lead)" [name]="lead.label" />
+                          }
+                        }
+                      </div>
+                      <!-- The step itself: medal, place, who holds it, the XP and the detail. -->
+                      <div class="podium-block">
+                        <span class="podium-medal-icon" aria-hidden="true">
+                          {{ step.emoji }}
+                        </span>
+                        <span class="podium-place" aria-hidden="true">
+                          {{ step.position ?? '–' }}
+                        </span>
+                        <generic-badge [tone]="step.tone" size="sm">
+                          @if (step.position) {
+                            {{
+                              'ranking.page.topThree.place'
+                                | t: { position: step.position, medal: (step.medal | t) }
+                            }}
+                          } @else {
+                            {{ step.medal | t }}
+                          }
                         </generic-badge>
-                      }
-                    </div>
-                  </div>
-                  <div class="podium-card-footer">
-                    <button
-                      type="button"
-                      genericButton
-                      variant="primary"
-                      size="sm"
-                      class="podium-action-btn"
-                      (click)="openDetail(topThree()[0])"
-                    >
-                      {{ 'ranking.page.card.openDetail' | t }}
-                    </button>
-                  </div>
-                </div>
-              </generic-card>
-
-              <!-- 2nd place: Silver -->
-              <generic-card padding="md" class="podium-card silver" [class.me]="topThree()[1].isMe">
-                <div class="podium-card-content">
-                  <div class="podium-top-bar">
-                    <div class="podium-medal-tag">
-                      <generic-badge tone="secondary" size="sm">
-                        {{ 'ranking.page.topThree.second' | t }}
-                      </generic-badge>
-                    </div>
-                    <div class="podium-xp-pill" [title]="'ranking.page.metricTooltip.xp' | t">
-                      <strong class="podium-xp-num">{{ topThree()[1].xp }}</strong>
-                      <span class="podium-xp-unit">XP</span>
-                    </div>
-                  </div>
-                  <div class="podium-user-section">
-                    <generic-avatar
-                      size="lg"
-                      [src]="photoOf(topThree()[1])"
-                      [name]="topThree()[1].isMe ? ('ranking.page.you' | t) : topThree()[1].label"
-                    />
-                    <div class="podium-user-info">
-                      <h3 class="podium-name">
-                        {{ topThree()[1].isMe ? ('ranking.page.you' | t) : topThree()[1].label }}
-                      </h3>
-                      @if (topThree()[1].isMe) {
-                        <generic-badge tone="primary" size="sm">
-                          {{ 'ranking.page.you' | t }}
-                        </generic-badge>
-                      }
-                    </div>
-                  </div>
-                  <div class="podium-card-footer">
-                    <button
-                      type="button"
-                      genericButton
-                      variant="secondary"
-                      size="sm"
-                      class="podium-action-btn"
-                      (click)="openDetail(topThree()[1])"
-                    >
-                      {{ 'ranking.page.card.openDetail' | t }}
-                    </button>
-                  </div>
-                </div>
-              </generic-card>
-
-              <!-- 3rd place: Bronze -->
-              <generic-card padding="md" class="podium-card bronze" [class.me]="topThree()[2].isMe">
-                <div class="podium-card-content">
-                  <div class="podium-top-bar">
-                    <div class="podium-medal-tag">
-                      <generic-badge tone="neutral" size="sm">
-                        {{ 'ranking.page.topThree.third' | t }}
-                      </generic-badge>
-                    </div>
-                    <div class="podium-xp-pill" [title]="'ranking.page.metricTooltip.xp' | t">
-                      <strong class="podium-xp-num">{{ topThree()[2].xp }}</strong>
-                      <span class="podium-xp-unit">XP</span>
-                    </div>
-                  </div>
-                  <div class="podium-user-section">
-                    <generic-avatar
-                      size="lg"
-                      [src]="photoOf(topThree()[2])"
-                      [name]="topThree()[2].isMe ? ('ranking.page.you' | t) : topThree()[2].label"
-                    />
-                    <div class="podium-user-info">
-                      <h3 class="podium-name">
-                        {{ topThree()[2].isMe ? ('ranking.page.you' | t) : topThree()[2].label }}
-                      </h3>
-                      @if (topThree()[2].isMe) {
-                        <generic-badge tone="primary" size="sm">
-                          {{ 'ranking.page.you' | t }}
-                        </generic-badge>
-                      }
-                    </div>
-                  </div>
-                  <div class="podium-card-footer">
-                    <button
-                      type="button"
-                      genericButton
-                      variant="secondary"
-                      size="sm"
-                      class="podium-action-btn"
-                      (click)="openDetail(topThree()[2])"
-                    >
-                      {{ 'ranking.page.card.openDetail' | t }}
-                    </button>
-                  </div>
-                </div>
-              </generic-card>
-            </div>
-          </section>
-        }
-
-        <!-- Leaderboard Board (grouped into zone enclosures with distinct neon / state accents) -->
-        <div class="leaderboard-stream">
-          @for (group of pageZoneGroups(); track group.standing + '-' + $index) {
-            <section
-              class="zone-enclosure"
-              [class]="'zone-' + group.standing"
-              [attr.aria-label]="group.zoneLabel ? (group.zoneLabel | t) : null"
-            >
-              @if (group.zoneLabel) {
-                <header class="zone-enclosure-header" [class]="'header-' + group.standing">
-                  <div class="zone-enclosure-title">
-                    <span class="zone-neon-dot" aria-hidden="true"></span>
-                    <span class="zone-icon" aria-hidden="true">
-                      @if (group.standing === 'promo') {
-                        🌟
-                      } @else if (group.standing === 'risk') {
-                        ⚠️
-                      } @else {
-                        🎯
-                      }
-                    </span>
-                    <h3 class="zone-heading">{{ group.zoneLabel | t }}</h3>
-                  </div>
-                  <div class="zone-enclosure-badge">
-                    <generic-badge
-                      [tone]="
-                        group.standing === 'promo'
-                          ? 'success'
-                          : group.standing === 'risk'
-                            ? 'danger'
-                            : 'neutral'
-                      "
-                      size="sm"
-                    >
-                      {{
-                        group.standing === 'promo'
-                          ? ('ranking.page.zoneBadgePromo' | t: { count: group.rows.length })
-                          : group.standing === 'risk'
-                            ? ('ranking.page.zoneBadgeRisk' | t: { count: group.rows.length })
-                            : ('ranking.page.zoneBadgeRegular' | t: { count: group.rows.length })
-                      }}
-                    </generic-badge>
-                  </div>
-                </header>
-              }
-
-              <ol class="zone-rows-list" role="list">
-                @for (row of group.rows; track row.line.position + row.line.label) {
-                  <li
-                    class="leaderboard-row"
-                    [class]="'standing-' + row.line.standing"
-                    [class.me]="row.line.isMe"
-                  >
-                    <div class="row-rank">
-                      <generic-badge
-                        [tone]="
-                          row.line.position === 1
-                            ? 'gold'
-                            : row.line.position === 2
-                              ? 'secondary'
-                              : 'neutral'
-                        "
-                        size="sm"
-                      >
-                        #{{ row.line.position }}
-                      </generic-badge>
-                    </div>
-
-                    <div class="row-who">
-                      <generic-avatar
-                        size="md"
-                        [src]="photoOf(row.line)"
-                        [name]="row.line.isMe ? ('ranking.page.you' | t) : row.line.label"
-                      />
-                      <div class="row-identity">
-                        <div class="row-name-line">
+                        @if (step.lead; as lead) {
+                          <h3 class="podium-name">{{ lead.label }}</h3>
+                          @if (step.others > 0) {
+                            <span class="podium-shared">
+                              {{ 'ranking.page.topThree.shared' | t: { count: step.others } }}
+                            </span>
+                          }
+                          @if (currentOrder() === 'SCORE') {
+                            <div class="podium-xp-pill">
+                              <strong class="podium-xp-num">{{ lead.avgScore }}</strong>
+                              <span class="podium-xp-unit">
+                                {{ 'ranking.page.col.score' | t }}
+                              </span>
+                            </div>
+                          } @else {
+                            <generic-tooltip #xpTip [text]="'ranking.page.metricTooltip.xp' | t">
+                              <div
+                                class="podium-xp-pill"
+                                tabindex="0"
+                                [attr.aria-describedby]="xpTip.visible() ? xpTip.tooltipId : null"
+                              >
+                                <strong class="podium-xp-num">{{ lead.xp }}</strong>
+                                <span class="podium-xp-unit">
+                                  {{ 'ranking.page.col.xp' | t }}
+                                </span>
+                              </div>
+                            </generic-tooltip>
+                          }
                           <button
                             type="button"
                             genericButton
-                            variant="link"
-                            class="row-name-btn"
-                            [attr.aria-label]="
-                              'ranking.detail.open'
-                                | t
-                                  : {
-                                      name: row.line.isMe
-                                        ? ('ranking.page.you' | t)
-                                        : row.line.label,
-                                    }
-                            "
-                            (click)="openDetail(row.line)"
+                            variant="secondary"
+                            size="sm"
+                            class="podium-action-btn"
+                            (click)="openDetail(lead)"
                           >
-                            {{ row.line.isMe ? ('ranking.page.you' | t) : row.line.label }}
+                            {{ 'ranking.page.card.openDetail' | t }}
                           </button>
-                          @if (row.line.isMe) {
-                            <generic-badge tone="primary" size="sm">
-                              {{ 'ranking.page.you' | t }}
-                            </generic-badge>
-                          }
-                          @if (row.line.tiebreakKey; as key) {
-                            <span class="tiebreak">{{ key | t }}</span>
-                          }
-                        </div>
-                        @if (staff() && row.line.fileNumber) {
-                          <span class="row-filenumber">
-                            {{
-                              'ranking.page.card.fileNumber'
-                                | t: { fileNumber: row.line.fileNumber }
-                            }}
-                          </span>
-                        }
-                      </div>
-                    </div>
-
-                    @if (zonesActive()) {
-                      <div class="row-status">
-                        @if (row.line.standing === 'promo') {
-                          <generic-badge tone="success" size="sm">
-                            <span aria-hidden="true">★</span>
-                            {{ 'ranking.page.state.promo' | t }}
-                          </generic-badge>
-                        } @else if (row.line.standing === 'risk') {
-                          <generic-badge tone="danger" size="sm">
-                            <span aria-hidden="true">▲</span>
-                            {{ 'ranking.page.state.risk' | t }}
-                          </generic-badge>
                         } @else {
-                          <generic-badge tone="neutral" size="sm">
-                            <span aria-hidden="true">●</span>
-                            {{ 'ranking.page.state.regular' | t }}
-                          </generic-badge>
+                          <p class="podium-empty">{{ 'ranking.page.topThree.empty' | t }}</p>
                         }
                       </div>
-                    }
-
-                    <div class="row-metrics">
-                      @if (row.line.level !== null) {
-                        <span class="metric-pill" [title]="'ranking.page.metricTooltip.level' | t">
-                          <span class="metric-label">{{ 'ranking.page.col.level' | t }}</span>
-                          <strong class="metric-val">{{ row.line.level }}</strong>
-                        </span>
-                      }
-                      <span class="metric-pill" [title]="'ranking.page.metricTooltip.badges' | t">
-                        <span class="metric-label">{{ 'ranking.page.col.badges' | t }}</span>
-                        <strong class="metric-val">🏅 {{ row.line.badges }}</strong>
-                      </span>
-                      @if (staff()) {
-                        <span
-                          class="metric-pill"
-                          [title]="'ranking.page.metricTooltip.mandatory' | t"
-                        >
-                          <span class="metric-label">{{ 'ranking.page.col.mandatory' | t }}</span>
-                          <strong class="metric-val">{{ row.line.mandatoryPct }}%</strong>
-                        </span>
-                      }
-                      <div class="row-xp" [title]="'ranking.page.metricTooltip.xp' | t">
-                        <strong class="row-xp-val">{{ row.line.xp }}</strong>
-                        <span class="row-xp-label">XP</span>
-                      </div>
-                    </div>
-
-                    <div class="row-actions">
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        class="row-detail-btn"
-                        (click)="openDetail(row.line)"
-                      >
-                        {{ 'ranking.page.card.openDetail' | t }}
-                      </generic-button>
                     </div>
                   </li>
                 }
               </ol>
-            </section>
-          }
-        </div>
-      } @else {
-        <!-- Table view -->
-        <div class="table-wrap">
-          <table [attr.aria-label]="'ranking.page.title' | t">
-            <thead>
-              <tr>
-                <th scope="col" class="center" [attr.aria-sort]="sortAria('pos')">
-                  <button
-                    type="button"
-                    genericButton
-                    variant="ghost"
-                    size="sm"
-                    class="th-sort-btn center"
-                    (click)="toggleSort('pos')"
-                  >
-                    #
-                    <span class="sort-icon" aria-hidden="true">{{ sortIcon('pos') }}</span>
-                  </button>
-                </th>
-                <th scope="col" [attr.aria-sort]="sortAria('name')">
-                  <button
-                    type="button"
-                    genericButton
-                    variant="ghost"
-                    size="sm"
-                    class="th-sort-btn"
-                    (click)="toggleSort('name')"
-                  >
-                    {{
-                      (staff() ? 'ranking.page.col.staffStudent' : 'ranking.page.col.student') | t
-                    }}
-                    <span class="sort-icon" aria-hidden="true">{{ sortIcon('name') }}</span>
-                  </button>
-                </th>
-                @if (staff()) {
-                  <th scope="col" [attr.aria-sort]="sortAria('fileNumber')">
-                    <button
-                      type="button"
-                      genericButton
-                      variant="ghost"
-                      size="sm"
-                      class="th-sort-btn"
-                      (click)="toggleSort('fileNumber')"
-                    >
-                      {{ 'ranking.page.col.fileNumber' | t }}
-                      <span class="sort-icon" aria-hidden="true">{{ sortIcon('fileNumber') }}</span>
-                    </button>
-                  </th>
+            </div>
+          </section>
+        }
+
+        @if (viewMode() === 'cards') {
+          <!-- The rows in order, with a mark at the P90 and P10 cutoffs (RF-RNK-04). -->
+          <div class="leaderboard-stream">
+            <ol class="zone-rows-list" role="list">
+              @for (row of pageRows(); track row.line.position + row.line.label) {
+                @if (row.gapBefore) {
+                  <li class="rank-gap" aria-hidden="true"></li>
                 }
-                <th scope="col" class="num" [attr.aria-sort]="sortAria('level')">
-                  <button
-                    type="button"
-                    genericButton
-                    variant="ghost"
-                    size="sm"
-                    class="th-sort-btn right"
-                    (click)="toggleSort('level')"
-                  >
-                    {{ 'ranking.page.col.level' | t }}
-                    <span class="sort-icon" aria-hidden="true">{{ sortIcon('level') }}</span>
-                  </button>
-                </th>
-                <th scope="col" class="num" [attr.aria-sort]="sortAria('xp')">
-                  <button
-                    type="button"
-                    genericButton
-                    variant="ghost"
-                    size="sm"
-                    class="th-sort-btn right"
-                    (click)="toggleSort('xp')"
-                  >
-                    @if (currentOrder() === 'SCORE') {
-                      {{ 'ranking.page.col.score' | t }}
-                    } @else {
-                      {{ 'ranking.page.col.xp' | t }}
-                    }
-                    <span class="sort-icon" aria-hidden="true">{{ sortIcon('xp') }}</span>
-                  </button>
-                </th>
-                <th scope="col" class="num" [attr.aria-sort]="sortAria('badges')">
-                  <button
-                    type="button"
-                    genericButton
-                    variant="ghost"
-                    size="sm"
-                    class="th-sort-btn right"
-                    (click)="toggleSort('badges')"
-                  >
-                    {{ 'ranking.page.col.badges' | t }}
-                    <span class="sort-icon" aria-hidden="true">{{ sortIcon('badges') }}</span>
-                  </button>
-                </th>
-                @if (staff()) {
-                  <th scope="col" class="num" [attr.aria-sort]="sortAria('mandatory')">
-                    <button
-                      type="button"
-                      genericButton
-                      variant="ghost"
-                      size="sm"
-                      class="th-sort-btn right"
-                      (click)="toggleSort('mandatory')"
-                    >
-                      {{ 'ranking.page.col.mandatory' | t }}
-                      <span class="sort-icon" aria-hidden="true">{{ sortIcon('mandatory') }}</span>
-                    </button>
-                  </th>
-                  <th scope="col" class="num" [attr.aria-sort]="sortAria('lostLives')">
-                    <button
-                      type="button"
-                      genericButton
-                      variant="ghost"
-                      size="sm"
-                      class="th-sort-btn right"
-                      (click)="toggleSort('lostLives')"
-                    >
-                      {{ 'ranking.page.col.lostLives' | t }}
-                      <span class="sort-icon" aria-hidden="true">{{ sortIcon('lostLives') }}</span>
-                    </button>
-                  </th>
+                @if (row.cut; as cut) {
+                  <li class="cut" [class]="'cut-' + cut">
+                    <span class="cut-rule">{{ 'ranking.page.cut.' + cut | t }}</span>
+                  </li>
                 }
-                @if (zonesActive()) {
-                  <th scope="col" class="center" [attr.aria-sort]="sortAria('standing')">
-                    <button
-                      type="button"
-                      genericButton
-                      variant="ghost"
+                <li
+                  class="leaderboard-row"
+                  [class]="'standing-' + row.line.standing"
+                  [class.me]="row.line.isMe"
+                >
+                  <div class="row-rank">
+                    <generic-badge
+                      [tone]="
+                        row.line.position === 1
+                          ? 'gold'
+                          : row.line.position === 2
+                            ? 'secondary'
+                            : 'neutral'
+                      "
                       size="sm"
-                      class="th-sort-btn center"
-                      (click)="toggleSort('standing')"
                     >
-                      {{ 'ranking.page.col.state' | t }}
-                      <span class="sort-icon" aria-hidden="true">{{ sortIcon('standing') }}</span>
-                    </button>
-                  </th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of pageRows(); track $index) {
-                @if (row.zone) {
-                  <tr class="zone" [class]="row.line.standing">
-                    <td [attr.colspan]="columns()">
-                      <span class="table-zone-neon" aria-hidden="true"></span>
-                      {{ row.zone | t }}
-                    </td>
-                  </tr>
-                }
-                <tr [class.me]="row.line.isMe" [class]="'row-standing-' + row.line.standing">
-                  <td class="center num">{{ row.line.position }}</td>
-                  <td>
-                    <span class="who">
-                      <generic-avatar
-                        size="sm"
-                        [src]="photoOf(row.line)"
-                        [name]="row.line.isMe ? ('ranking.page.you' | t) : row.line.label"
-                      />
-                      <span class="who-text">
-                        <!-- Opens the row detail (RF-RNK-07) in the side drawer. -->
+                      #{{ row.line.position }}
+                    </generic-badge>
+                  </div>
+
+                  <div class="row-who">
+                    <generic-avatar size="md" [src]="photoOf(row.line)" [name]="row.line.label" />
+                    <div class="row-identity">
+                      <div class="row-name-line">
                         <button
                           type="button"
                           genericButton
                           variant="link"
-                          class="who-open"
+                          class="row-name-btn"
                           [attr.aria-label]="
                             'ranking.detail.open'
                               | t
                                 : {
-                                    name: row.line.isMe ? ('ranking.page.you' | t) : row.line.label,
+                                    name: row.line.label,
                                   }
                           "
                           (click)="openDetail(row.line)"
                         >
-                          {{ row.line.isMe ? ('ranking.page.you' | t) : row.line.label }}
+                          {{ row.line.label }}
                         </button>
+                        @if (row.line.isMe) {
+                          <generic-badge tone="primary" size="sm">
+                            {{ 'ranking.page.you' | t }}
+                          </generic-badge>
+                        }
                         @if (row.line.tiebreakKey; as key) {
                           <span class="tiebreak">{{ key | t }}</span>
                         }
-                      </span>
-                    </span>
-                  </td>
-                  @if (staff()) {
-                    <td>{{ row.line.fileNumber ?? '—' }}</td>
-                  }
-                  <td class="num" [title]="'ranking.page.metricTooltip.level' | t">
-                    {{ row.line.level ?? '—' }}
-                  </td>
-                  <td class="num" [title]="'ranking.page.metricTooltip.xp' | t">
-                    @if (currentOrder() === 'SCORE') {
-                      {{
-                        row.line.avgScore !== null
-                          ? row.line.avgScore
-                          : ('ranking.page.noScore' | t)
-                      }}
-                    } @else {
-                      {{ row.line.xp }}
-                    }
-                  </td>
-                  <td class="num" [title]="'ranking.page.metricTooltip.badges' | t">
-                    {{ row.line.badges }}
-                  </td>
-                  @if (staff()) {
-                    <td class="num" [title]="'ranking.page.metricTooltip.mandatory' | t">
-                      {{ row.line.mandatoryPct }} %
-                    </td>
-                    <td class="num" [title]="'ranking.page.metricTooltip.lostLives' | t">
-                      {{ row.line.lostLives ?? '—' }}
-                    </td>
-                  }
+                      </div>
+                      @if (staff() && row.line.fileNumber) {
+                        <span class="row-filenumber">
+                          {{
+                            'ranking.page.card.fileNumber' | t: { fileNumber: row.line.fileNumber }
+                          }}
+                        </span>
+                      }
+                    </div>
+                  </div>
+
                   @if (zonesActive()) {
-                    <td class="center">
+                    <div class="row-status">
                       @if (row.line.standing === 'promo') {
                         <generic-badge tone="success" size="sm">
                           <span aria-hidden="true">★</span>
@@ -1079,32 +570,442 @@
                           {{ 'ranking.page.state.regular' | t }}
                         </generic-badge>
                       }
-                    </td>
+                    </div>
                   }
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
 
-      <div class="pagination">
-        <generic-pagination
-          appAnnouncePagination
-          [(page)]="page"
-          [total]="filteredLines().length"
-          [pageSize]="pageSize"
-          [pageSizeOptions]="[]"
-          [noun]="'ranking.page.noun' | t"
-          [showingLabel]="'common.pagination.showing' | t"
-          [ofLabel]="'common.pagination.of' | t"
-          [pageSizeLabel]="'common.pagination.pageSize' | t"
-          [navLabel]="'common.pagination.nav' | t"
-          [previousLabel]="'common.pagination.previous' | t"
-          [nextLabel]="'common.pagination.next' | t"
-          [pageLabel]="'common.pagination.page' | t"
+                  <div class="row-metrics">
+                    @if (row.line.level !== null) {
+                      <generic-tooltip #levelTip [text]="'ranking.page.metricTooltip.level' | t">
+                        <span
+                          class="metric-pill"
+                          tabindex="0"
+                          [attr.aria-describedby]="levelTip.visible() ? levelTip.tooltipId : null"
+                        >
+                          <span class="metric-label">{{ 'ranking.page.col.level' | t }}</span>
+                          <strong class="metric-val">{{ row.line.level }}</strong>
+                        </span>
+                      </generic-tooltip>
+                    }
+                    <generic-tooltip #badgesTip [text]="'ranking.page.metricTooltip.badges' | t">
+                      <span
+                        class="metric-pill"
+                        tabindex="0"
+                        [attr.aria-describedby]="badgesTip.visible() ? badgesTip.tooltipId : null"
+                      >
+                        <span class="metric-label">{{ 'ranking.page.col.badges' | t }}</span>
+                        <strong class="metric-val">🏅 {{ row.line.badges }}</strong>
+                      </span>
+                    </generic-tooltip>
+                    @if (staff()) {
+                      <generic-tooltip
+                        #mandatoryTip
+                        [text]="'ranking.page.metricTooltip.mandatory' | t"
+                      >
+                        <span
+                          class="metric-pill"
+                          tabindex="0"
+                          [attr.aria-describedby]="
+                            mandatoryTip.visible() ? mandatoryTip.tooltipId : null
+                          "
+                        >
+                          <span class="metric-label">{{ 'ranking.page.col.mandatory' | t }}</span>
+                          <strong class="metric-val">{{ row.line.mandatoryPct }}%</strong>
+                        </span>
+                      </generic-tooltip>
+                    }
+                    @if (zonesActive()) {
+                      <generic-tooltip
+                        #percentileTip
+                        [text]="'ranking.page.metricTooltip.percentile' | t"
+                      >
+                        <span
+                          class="metric-pill"
+                          tabindex="0"
+                          [attr.aria-describedby]="
+                            percentileTip.visible() ? percentileTip.tooltipId : null
+                          "
+                        >
+                          <span class="metric-label">
+                            {{ 'ranking.page.col.percentile' | t }}
+                          </span>
+                          <strong class="metric-val">{{ row.line.percentile }}</strong>
+                        </span>
+                      </generic-tooltip>
+                    }
+                    @if (currentOrder() === 'SCORE') {
+                      <div class="row-xp">
+                        <strong class="row-xp-val">{{ row.line.avgScore ?? '—' }}</strong>
+                        <span class="row-xp-label">{{ 'ranking.page.col.score' | t }}</span>
+                      </div>
+                    } @else {
+                      <generic-tooltip #rowXpTip [text]="'ranking.page.metricTooltip.xp' | t">
+                        <div
+                          class="row-xp"
+                          tabindex="0"
+                          [attr.aria-describedby]="rowXpTip.visible() ? rowXpTip.tooltipId : null"
+                        >
+                          <strong class="row-xp-val">{{ row.line.xp }}</strong>
+                          <span class="row-xp-label">{{ 'ranking.page.col.xp' | t }}</span>
+                        </div>
+                      </generic-tooltip>
+                    }
+                  </div>
+                </li>
+              }
+            </ol>
+          </div>
+        } @else {
+          <!-- Table view -->
+          <div class="table-wrap">
+            <!-- ui-kit#216: GenericTable needs row tones, full-width separators and external paging. -->
+            <table [attr.aria-label]="'ranking.page.title' | t">
+              <thead>
+                <!-- Staff sort by any column. A student's ranking only goes by XP, so its headers
+                   are plain titles. -->
+                @if (staff()) {
+                  <tr>
+                    <th scope="col" class="center" [attr.aria-sort]="sortAria('pos')">
+                      <button
+                        type="button"
+                        genericButton
+                        variant="ghost"
+                        size="sm"
+                        class="th-sort-btn center"
+                        (click)="toggleSort('pos')"
+                      >
+                        #
+                        <span class="sort-icon" aria-hidden="true">{{ sortIcon('pos') }}</span>
+                      </button>
+                    </th>
+                    <th scope="col" [attr.aria-sort]="sortAria('name')">
+                      <button
+                        type="button"
+                        genericButton
+                        variant="ghost"
+                        size="sm"
+                        class="th-sort-btn"
+                        (click)="toggleSort('name')"
+                      >
+                        {{ 'ranking.page.col.staffStudent' | t }}
+                        <span class="sort-icon" aria-hidden="true">{{ sortIcon('name') }}</span>
+                      </button>
+                    </th>
+                    <th scope="col" [attr.aria-sort]="sortAria('fileNumber')">
+                      <button
+                        type="button"
+                        genericButton
+                        variant="ghost"
+                        size="sm"
+                        class="th-sort-btn"
+                        (click)="toggleSort('fileNumber')"
+                      >
+                        {{ 'ranking.page.col.fileNumber' | t }}
+                        <span class="sort-icon" aria-hidden="true">
+                          {{ sortIcon('fileNumber') }}
+                        </span>
+                      </button>
+                    </th>
+                    <th scope="col" class="num" [attr.aria-sort]="sortAria('level')">
+                      <button
+                        type="button"
+                        genericButton
+                        variant="ghost"
+                        size="sm"
+                        class="th-sort-btn right"
+                        (click)="toggleSort('level')"
+                      >
+                        {{ 'ranking.page.col.level' | t }}
+                        <span class="sort-icon" aria-hidden="true">{{ sortIcon('level') }}</span>
+                      </button>
+                    </th>
+                    <th scope="col" class="num" [attr.aria-sort]="sortAria('xp')">
+                      <button
+                        type="button"
+                        genericButton
+                        variant="ghost"
+                        size="sm"
+                        class="th-sort-btn right"
+                        (click)="toggleSort('xp')"
+                      >
+                        @if (currentOrder() === 'SCORE') {
+                          {{ 'ranking.page.col.score' | t }}
+                        } @else {
+                          {{ 'ranking.page.col.xp' | t }}
+                        }
+                        <span class="sort-icon" aria-hidden="true">{{ sortIcon('xp') }}</span>
+                      </button>
+                    </th>
+                    <th scope="col" class="num" [attr.aria-sort]="sortAria('badges')">
+                      <button
+                        type="button"
+                        genericButton
+                        variant="ghost"
+                        size="sm"
+                        class="th-sort-btn right"
+                        (click)="toggleSort('badges')"
+                      >
+                        {{ 'ranking.page.col.badges' | t }}
+                        <span class="sort-icon" aria-hidden="true">{{ sortIcon('badges') }}</span>
+                      </button>
+                    </th>
+                    <th scope="col" class="num" [attr.aria-sort]="sortAria('mandatory')">
+                      <button
+                        type="button"
+                        genericButton
+                        variant="ghost"
+                        size="sm"
+                        class="th-sort-btn right"
+                        (click)="toggleSort('mandatory')"
+                      >
+                        {{ 'ranking.page.col.mandatory' | t }}
+                        <span class="sort-icon" aria-hidden="true">
+                          {{ sortIcon('mandatory') }}
+                        </span>
+                      </button>
+                    </th>
+                    <th scope="col" class="num" [attr.aria-sort]="sortAria('lostLives')">
+                      <button
+                        type="button"
+                        genericButton
+                        variant="ghost"
+                        size="sm"
+                        class="th-sort-btn right"
+                        (click)="toggleSort('lostLives')"
+                      >
+                        {{ 'ranking.page.col.lostLives' | t }}
+                        <span class="sort-icon" aria-hidden="true">
+                          {{ sortIcon('lostLives') }}
+                        </span>
+                      </button>
+                    </th>
+                    @if (zonesActive()) {
+                      <th scope="col" class="num" [attr.aria-sort]="sortAria('percentile')">
+                        <!-- What the percentile counts, and why an exact 90 is not in P90. -->
+                        <generic-tooltip
+                          #staffPercentileTip
+                          class="th-tip"
+                          [text]="'ranking.page.metricTooltip.percentile' | t"
+                        >
+                          <button
+                            type="button"
+                            genericButton
+                            variant="ghost"
+                            size="sm"
+                            class="th-sort-btn right"
+                            [attr.aria-describedby]="
+                              staffPercentileTip.visible() ? staffPercentileTip.tooltipId : null
+                            "
+                            (click)="toggleSort('percentile')"
+                          >
+                            {{ 'ranking.page.col.percentile' | t }}
+                            <span class="sort-icon" aria-hidden="true">
+                              {{ sortIcon('percentile') }}
+                            </span>
+                          </button>
+                        </generic-tooltip>
+                      </th>
+                      <th scope="col" class="center" [attr.aria-sort]="sortAria('standing')">
+                        <button
+                          type="button"
+                          genericButton
+                          variant="ghost"
+                          size="sm"
+                          class="th-sort-btn center"
+                          (click)="toggleSort('standing')"
+                        >
+                          {{ 'ranking.page.col.state' | t }}
+                          <span class="sort-icon" aria-hidden="true">
+                            {{ sortIcon('standing') }}
+                          </span>
+                        </button>
+                      </th>
+                    }
+                  </tr>
+                } @else {
+                  <!-- Same look as the staff headers, as plain text: these do not sort. -->
+                  <tr>
+                    <th scope="col" class="center"><span class="th-label">#</span></th>
+                    <th scope="col">
+                      <span class="th-label">{{ 'ranking.page.col.student' | t }}</span>
+                    </th>
+                    <th scope="col" class="num">
+                      <span class="th-label">{{ 'ranking.page.col.level' | t }}</span>
+                    </th>
+                    <th scope="col" class="num">
+                      <span class="th-label">{{ 'ranking.page.col.xp' | t }}</span>
+                    </th>
+                    <th scope="col" class="num">
+                      <span class="th-label">{{ 'ranking.page.col.badges' | t }}</span>
+                    </th>
+                    @if (zonesActive()) {
+                      <th scope="col" class="num">
+                        <generic-tooltip
+                          #percentileHeadTip
+                          class="th-tip"
+                          [text]="'ranking.page.metricTooltip.percentile' | t"
+                        >
+                          <span
+                            class="th-label"
+                            tabindex="0"
+                            [attr.aria-describedby]="
+                              percentileHeadTip.visible() ? percentileHeadTip.tooltipId : null
+                            "
+                          >
+                            {{ 'ranking.page.col.percentile' | t }}
+                          </span>
+                        </generic-tooltip>
+                      </th>
+                      <th scope="col" class="center">
+                        <span class="th-label">{{ 'ranking.page.col.state' | t }}</span>
+                      </th>
+                    }
+                  </tr>
+                }
+              </thead>
+              <tbody>
+                @for (row of pageRows(); track $index) {
+                  @if (row.gapBefore) {
+                    <tr class="rank-gap" aria-hidden="true">
+                      <td [attr.colspan]="columns()"></td>
+                    </tr>
+                  }
+                  @if (row.cut; as cut) {
+                    <tr class="cut" [class]="'cut-' + cut">
+                      <td [attr.colspan]="columns()">
+                        <span class="cut-rule">{{ 'ranking.page.cut.' + cut | t }}</span>
+                      </td>
+                    </tr>
+                  }
+                  <tr [class.me]="row.line.isMe" [class]="'row-standing-' + row.line.standing">
+                    <td class="center num">{{ row.line.position }}</td>
+                    <td>
+                      <span class="who">
+                        <generic-avatar
+                          size="sm"
+                          [src]="photoOf(row.line)"
+                          [name]="row.line.label"
+                        />
+                        <span class="who-text">
+                          <!-- Opens the row detail (RF-RNK-07) in the side drawer; anonymous for
+                               a student, except the own. -->
+                          <button
+                            type="button"
+                            genericButton
+                            variant="link"
+                            class="who-open"
+                            [attr.aria-label]="
+                              'ranking.detail.open'
+                                | t
+                                  : {
+                                      name: row.line.label,
+                                    }
+                            "
+                            (click)="openDetail(row.line)"
+                          >
+                            {{ row.line.label }}
+                          </button>
+                          @if (row.line.isMe) {
+                            <generic-badge tone="primary" size="sm">
+                              {{ 'ranking.page.you' | t }}
+                            </generic-badge>
+                          }
+                          @if (row.line.tiebreakKey; as key) {
+                            <span class="tiebreak">{{ key | t }}</span>
+                          }
+                        </span>
+                      </span>
+                    </td>
+                    @if (staff()) {
+                      <td>{{ row.line.fileNumber ?? '—' }}</td>
+                    }
+                    <td class="num">
+                      {{ row.line.level ?? '—' }}
+                    </td>
+                    <td class="num">
+                      @if (currentOrder() === 'SCORE') {
+                        {{
+                          row.line.avgScore !== null
+                            ? row.line.avgScore
+                            : ('ranking.page.noScore' | t)
+                        }}
+                      } @else {
+                        {{ row.line.xp }}
+                      }
+                    </td>
+                    <td class="num">
+                      {{ row.line.badges }}
+                    </td>
+                    @if (staff()) {
+                      <td class="num">{{ row.line.mandatoryPct }} %</td>
+                      <td class="num">
+                        {{ row.line.lostLives ?? '—' }}
+                      </td>
+                    }
+                    @if (zonesActive()) {
+                      <td class="num">{{ row.line.percentile }}</td>
+                      <td class="center">
+                        @if (row.line.standing === 'promo') {
+                          <generic-badge tone="success" size="sm">
+                            <span aria-hidden="true">★</span>
+                            {{ 'ranking.page.state.promo' | t }}
+                          </generic-badge>
+                        } @else if (row.line.standing === 'risk') {
+                          <generic-badge tone="danger" size="sm">
+                            <span aria-hidden="true">▲</span>
+                            {{ 'ranking.page.state.risk' | t }}
+                          </generic-badge>
+                        } @else {
+                          <generic-badge tone="neutral" size="sm">
+                            <span aria-hidden="true">●</span>
+                            {{ 'ranking.page.state.regular' | t }}
+                          </generic-badge>
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @if (filteredLines().length > pageSize) {
+          <div class="pagination">
+            <generic-pagination
+              appAnnouncePagination
+              [(page)]="page"
+              [total]="filteredLines().length"
+              [pageSize]="pageSize"
+              [pageSizeOptions]="[]"
+              [noun]="'ranking.page.noun' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
+            />
+          </div>
+        }
+      }
+    }
+
+    @if (openGroup(); as group) {
+      <generic-drawer
+        side="right"
+        size="md"
+        [open]="true"
+        [title]="'ranking.groups.detailTitle' | t"
+        [closeLabel]="'ranking.detail.close' | t"
+        (closed)="openGroup.set(null)"
+      >
+        <app-ranking-group-detail
+          [group]="group"
+          [total]="rankedGroups().length"
+          [order]="currentOrder()"
         />
-      </div>
+      </generic-drawer>
     }
 
     @if (selectedRow(); as sel) {
@@ -1122,6 +1023,7 @@
           [gap]="selectedGap()"
           [streak]="selectedStreakInput()"
           [maxLives]="selectedMaxLives()"
+          [coins]="selectedCoins()"
           [order]="currentOrder()"
         />
       </generic-drawer>

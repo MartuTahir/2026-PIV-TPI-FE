@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Routes, Router, UrlTree } from '@angular/router';
+import { ActivatedRouteSnapshot, Routes, Router, UrlTree } from '@angular/router';
 
 import { I18nPort } from '../../../core/i18n';
 import { GENERATOR_ENABLED } from './generator-flag';
@@ -7,6 +7,7 @@ import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 
 import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
+import { COHORT_PARAM, GENERATOR_COURSE_PARAM, generatorUrl } from './data-access/course-bank';
 
 /**
  * Lets in only the given platform role. It reads the session claims
@@ -21,16 +22,23 @@ export const localRoleGuard =
 
 /**
  * The AI generator (HU85) and the review of its drafts (HU86/HU87) are mounted only
- * when `GENERATOR_ENABLED`, until they work in production. Their pages and services stay
- * in the code, so they are only left out of the routes, not deleted.
+ * when `GENERATOR_ENABLED` (on since HU120). Turned off, their pages and services stay in
+ * the code: they are only left out of the routes, not deleted.
  */
 export const GENERATOR_ROUTES: Routes = [
   // The generator hangs from the bank and the draft review from the generator: the group names the
-  // generator in the top bar and sends its crumb to the generator screen.
+  // generator in the top bar and sends its crumb to the generator of the same course (HU120), read
+  // from the review route or from the generator's own `?course=`.
   {
     path: '',
     title: () => inject(I18nPort).t('theoretical.generator.title'),
-    data: { breadcrumbPath: '/challenges/theoretical/generator' },
+    data: {
+      breadcrumbPath: (route: ActivatedRouteSnapshot): string =>
+        generatorUrl(
+          route.firstChild?.paramMap.get(COHORT_PARAM) ??
+            route.queryParamMap.get(GENERATOR_COURSE_PARAM),
+        ),
+    },
     children: [
       // HU85: el profesor pide preguntas al generador de LLM (Tema 07) y sigue el pedido.
       {
@@ -63,37 +71,9 @@ export const GENERATOR_ROUTES: Routes = [
 export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   // Sin pestaña de listado, la entrada por defecto es la corrección pendiente.
   { path: '', pathMatch: 'full', redirectTo: 'corrections' },
-  {
-    // Banco de preguntas › Generador › Revisión, and the editor of a question: the group names the bank
-    // in the top bar and sends its crumb to the bank screen.
-    path: '',
-    title: () => inject(I18nPort).t('theoryBankUi.title'),
-    data: { breadcrumbPath: '/challenges/theoretical/bank' },
-    children: [
-      {
-        path: 'bank',
-        canActivate: [localRoleGuard('PROFESSOR')],
-        title: () => inject(I18nPort).t('theoryBankUi.title'),
-        loadComponent: () =>
-          import('./pages/theory-bank-page/theory-bank-page.component').then(
-            m => m.TheoryBankPageComponent,
-          ),
-      },
-      ...(GENERATOR_ENABLED ? GENERATOR_ROUTES : []),
-      // HU111: no `questions/new` here. A question of the bank is created only inside a course
-      // (`/courses/:cohortId/question-bank/questions/new`); this bank lists them all and edits them.
-      {
-        path: 'questions/:itemId/edit',
-        canActivate: [localRoleGuard('PROFESSOR')],
-        canDeactivate: [unsavedChangesGuard],
-        title: () => inject(I18nPort).t('theoryBankUi.editor.editTitle'),
-        loadComponent: () =>
-          import('./pages/question-editor-page/question-editor-page.component').then(
-            m => m.QuestionEditorPageComponent,
-          ),
-      },
-    ],
-  },
+  // The question bank and its editor live only in the course (`/courses/:cohortId/question-bank`,
+  // see courses.routes.ts): there is no bank of every course here.
+  ...(GENERATOR_ENABLED ? GENERATOR_ROUTES : []),
   {
     path: '',
     title: () => inject(I18nPort).t('myQuizzes.title'),
@@ -163,6 +143,24 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/manual-correction-page/manual-correction-page.component').then(
         m => m.ManualCorrectionPageComponent,
+      ),
+  },
+  {
+    path: 'integrity',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('integrity.title'),
+    loadComponent: () =>
+      import('./pages/integrity-review-page/integrity-review-page.component').then(
+        m => m.IntegrityReviewPageComponent,
+      ),
+  },
+  {
+    path: 'integrity/:evaluationId',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('integrity.detailTitleShort'),
+    loadComponent: () =>
+      import('./pages/integrity-review-detail-page/integrity-review-detail-page.component').then(
+        m => m.IntegrityReviewDetailPageComponent,
       ),
   },
 ];

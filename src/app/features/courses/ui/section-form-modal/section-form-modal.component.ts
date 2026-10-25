@@ -60,6 +60,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
   ],
   template: `
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="modalTitle()"
       [subtitle]="modalSubtitle()"
@@ -69,7 +70,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="red" [title]="errorTitle()">
+          <generic-callout tone="danger" [title]="errorTitle()">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }

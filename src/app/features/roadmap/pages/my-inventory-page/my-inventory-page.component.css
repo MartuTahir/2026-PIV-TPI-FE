@@ -11,15 +11,12 @@
 }
 
 .bar-title {
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
   letter-spacing: 0.05em;
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+.loading {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6) 0;
 }

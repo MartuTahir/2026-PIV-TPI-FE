@@ -4,6 +4,7 @@ import {
   HttpContext,
   HttpHeaders,
   HttpParams,
+  HttpResponse,
   httpResource,
   HttpResourceOptions,
   HttpResourceRef,
@@ -90,6 +91,13 @@ export class HttpGenericService {
   }
 
   /**
+   * GET returning the full response, so callers can read the headers next to the body.
+   */
+  getResponse<T>(endpoint: string, options?: RequestOptions): Observable<HttpResponse<T>> {
+    return this.http.get<T>(this.resolveUrl(endpoint), { ...(options ?? {}), observe: 'response' });
+  }
+
+  /**
    * GET returning the raw response body as a Blob.
    * Used for binary downloads (CSV template, roster exports, attachments).
    */
@@ -126,5 +134,17 @@ export class HttpGenericService {
    */
   delete<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     return this.http.delete<T>(this.resolveUrl(endpoint), options);
+  }
+
+  /**
+   * DELETE request that carries a JSON body, e.g. the password and 2FA code that confirm the
+   * deletion of an account. Plain `delete` takes no body.
+   */
+  deleteWithBody<T, B = unknown>(
+    endpoint: string,
+    body: B,
+    options?: RequestOptions,
+  ): Observable<T> {
+    return this.http.request<T>('delete', this.resolveUrl(endpoint), { ...(options ?? {}), body });
   }
 }

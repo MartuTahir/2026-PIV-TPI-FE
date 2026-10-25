@@ -1,9 +1,13 @@
 import { computed, Injectable, signal } from '@angular/core';
 
+import { redactTechnicalIds } from '../../../utils/redact-technical-ids.util';
 import { isErrorApi } from './error-api.adapter';
 import { AdminNotification, ErrorApi } from './error-api.model';
 
 let fallbackIdCounter = 0;
+
+/** Shown when a message was nothing but a technical id. */
+const DEFAULT_MESSAGE = 'Ocurrió un error inesperado.';
 
 /**
  * Generates a unique identifier for notifications across runtime environments.
@@ -52,6 +56,15 @@ export class AdminErrorNotificationService {
       null,
   );
 
+  /** Banners on screen right now: a Backoffice page shows one, any other page none. */
+  private readonly outlets = signal(0);
+
+  /**
+   * Whether a banner is on screen to show a notification. Outside the Backoffice layout there is
+   * none, so a failure there must still be told some other way (the global toast).
+   */
+  readonly hasOutlet = computed(() => this.outlets() > 0);
+
   /**
    * Pushes an error notification into the active queue.
    * Accepts either an adapted `ErrorApi` or a direct string message.
@@ -65,7 +78,8 @@ export class AdminErrorNotificationService {
       id: generateNotificationId(),
       type: 'error',
       title: title ?? (isErrorObject ? error.error : 'Error'),
-      message: isErrorObject ? error.message : error,
+      // The text may come from the backend, which writes it for developers: no id reaches the user.
+      message: redactTechnicalIds(isErrorObject ? error.message : error, DEFAULT_MESSAGE),
       status: isErrorObject ? error.status : undefined,
       timestamp: isErrorObject ? error.timestamp : new Date().toISOString(),
     };
@@ -90,5 +104,17 @@ export class AdminErrorNotificationService {
    */
   clear(): void {
     this.notifications.set([]);
+  }
+
+  /** Tells the service a banner is on screen; the returned function says it left. */
+  attachOutlet(): () => void {
+    this.outlets.update(count => count + 1);
+    let attached = true;
+    return () => {
+      if (attached) {
+        attached = false;
+        this.outlets.update(count => Math.max(0, count - 1));
+      }
+    };
   }
 }

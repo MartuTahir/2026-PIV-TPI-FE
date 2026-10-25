@@ -1,6 +1,11 @@
+import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { it, vi } from 'vitest';
+import { throwError } from 'rxjs';
+import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import { NewBadge, StudentBadges } from '../badges/badges.models';
@@ -12,6 +17,54 @@ describe('HttpBadgesAdapter', () => {
   let httpTesting: HttpTestingController;
 
   const COURSE_ID = 'course-uuid-123';
+
+  it('uses a reactive catalog and cancels the previous course request', async () => {
+    const course = signal<string | undefined>('old-course');
+    const query = TestBed.runInInjectionContext(() => adapter.catalogResource(course));
+    TestBed.tick();
+    const oldRead = httpTesting.expectOne('/api/roadmap/courses/old-course/badges');
+    course.set('new-course');
+    TestBed.tick();
+    expect(oldRead.cancelled).toBe(true);
+    httpTesting
+      .expectOne('/api/roadmap/courses/new-course/badges')
+      .flush({ data: [], success: true, timestamp: '' });
+    await Promise.resolve();
+    expect(query.value()).toEqual([]);
+    course.set(undefined);
+    TestBed.tick();
+    expect(query.hasValue()).toBe(false);
+  });
+
+  it.each([401, 403, 404, 409, 422, 500])(
+    'preserves status %s from an intercepted ApiError without copying server text',
+    status => {
+      const problem = new ApiError(
+        {
+          status,
+          type: 'about:blank',
+          title: 'PRIVATE TITLE',
+          detail: 'PRIVATE DETAIL',
+          instance: '/test',
+          requestId: 'test-request',
+          code: 'BADGE_CODE',
+        },
+        null,
+      );
+      vi.spyOn(TestBed.inject(HttpGenericService), 'get').mockReturnValueOnce(
+        throwError(() => problem),
+      );
+      let failure: BadgesApiError | undefined;
+      adapter.getCatalog(COURSE_ID).subscribe({
+        error: (error: BadgesApiError) => {
+          failure = error;
+        },
+      });
+      expect(failure?.status).toBe(status);
+      expect(failure?.code).toBe('BADGE_CODE');
+      expect(failure?.message).not.toContain('PRIVATE');
+    },
+  );
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -76,7 +129,6 @@ describe('HttpBadgesAdapter', () => {
           description: 'Completar sección',
           type: 'CROSS_CUTTING',
           origin: 'SYSTEM',
-          pendingIcon: true,
           criterion: 'SECTION_NO_LIVES_LOST',
           valueCriterion: undefined,
           nodeId: undefined,
@@ -88,7 +140,6 @@ describe('HttpBadgesAdapter', () => {
           description: 'Insignia por nodo',
           type: 'PER_NODE',
           origin: 'TEACHER',
-          pendingIcon: false,
           criterion: 'SPECIFIC_MANDATORY_NODE',
           valueCriterion: undefined,
           nodeId: 'node-uuid-456',
@@ -150,7 +201,6 @@ describe('HttpBadgesAdapter', () => {
         description: 'XP mínimo acumulado: 500',
         type: 'CROSS_CUTTING',
         origin: 'TEACHER',
-        pendingIcon: true,
         criterion: 'MIN_XP',
         valueCriterion: 500,
         nodeId: undefined,

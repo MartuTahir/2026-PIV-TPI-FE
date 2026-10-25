@@ -1,0 +1,300 @@
+import { BugFixBaseline, BugFixPreview } from './challenge-authoring.models';
+import { httpStatus } from './attempt-workspace.state';
+import { WorkspaceFileDto } from './practical-challenges.models';
+import { WriteHttpError } from './write-http-error';
+
+/** How often a pending run against the original code is read again, in milliseconds. */
+export const BUG_FIX_BASELINE_POLL_MS = 4000;
+
+/** Stop waiting after five minutes and let the professor retry a missing or stuck run. */
+export const BUG_FIX_BASELINE_TIMEOUT_MS = 5 * 60 * 1000;
+
+/** Where the grading configuration of a draft sits, inside the private tests wrapper. */
+export const BUG_FIX_GRADING_PATH = 'tests/grading.yml';
+
+/** Source root of the private Java tests, inside the wrapper. */
+const PRIVATE_JAVA_ROOT = 'tests/src/test/java/';
+
+/** Most files a draft preview may send, as the backend accepts them. */
+export const BUG_FIX_PREVIEW_MAX_FILES = 100;
+
+/** Most UTF-8 bytes of source a draft preview may send, as the backend accepts them. */
+export const BUG_FIX_PREVIEW_MAX_BYTES = 512 * 1024;
+
+/** Dictionary prefix of the notices. */
+const KEY = 'practicalAuthoringV2.bugFixBaseline';
+
+/** Maps authoritative save refusals to localized recovery instructions. */
+export function bugFixSaveRequestProblem(failure: unknown): string | undefined {
+  if (!(failure instanceof WriteHttpError)) return undefined;
+  const code = (failure.code ?? failure.type)?.split('/').pop()?.toUpperCase().replaceAll('-', '_');
+  switch (code?.replace(/^PRACTICAL_/, '')) {
+    case 'BUG_FIX_PREVIEW_REQUIRED':
+      return `${KEY}.saveGate.required`;
+    case 'BUG_FIX_PREVIEW_STALE':
+      return `${KEY}.saveGate.stale`;
+    case 'BUG_FIX_PREVIEW_PENDING':
+      return `${KEY}.saveGate.pending`;
+    case 'BUG_FIX_PREVIEW_INVALID':
+      return `${KEY}.saveGate.invalid`;
+    case 'BUG_FIX_PREVIEW_FAILED':
+    case 'BUG_FIX_PREVIEW_GRADING_UNAVAILABLE':
+      return `${KEY}.saveGate.failed`;
+    case 'BUG_FIX_PREVIEW_GRADING_INVALID':
+      return `${KEY}.previewGradingInvalid`;
+    case 'TEST_SOURCE_MISPLACED':
+    case 'MISPLACED_TEST_SOURCE':
+      return `${KEY}.saveGate.misplaced`;
+    case 'CHALLENGE_CONTENT_INCOMPLETE':
+    case 'INCOMPLETE_CHALLENGE_CONTENT':
+      return `${KEY}.saveGate.incomplete`;
+    default:
+      return undefined;
+  }
+}
+
+/** Maps stable preview rejection codes to recovery instructions in the active language. */
+export function bugFixPreviewRequestProblem(failure: unknown): string {
+  if (failure instanceof WriteHttpError) {
+    const code = (failure.code ?? failure.type)
+      ?.split('/')
+      .pop()
+      ?.toUpperCase()
+      .replaceAll('-', '_');
+    if (
+      code === 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_INVALID' ||
+      code === 'BUG_FIX_PREVIEW_GRADING_INVALID'
+    )
+      return `${KEY}.previewGradingInvalid`;
+    if (
+      code === 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_UNAVAILABLE' ||
+      code === 'BUG_FIX_PREVIEW_GRADING_UNAVAILABLE'
+    )
+      return `${KEY}.previewGradingUnavailable`;
+  }
+  return httpStatus(failure) === 400 ? `${KEY}.previewRejected` : `${KEY}.previewRequestFailed`;
+}
+
+export interface BugFixRunStatusView {
+  readonly labelKey: string;
+  readonly tone: 'primary' | 'gold' | 'success' | 'danger' | 'neutral';
+  readonly appearance: 'soft' | 'outline';
+}
+
+/**
+ * Maps the saved validation (the run against the original code that opens the attempts) to
+ * localized badge data. A draft preview never changes it: the backend keeps both apart.
+ * @param baseline the last saved run, or null when there is none
+ * @param notRun whether the template was never saved, so there is no run
+ * @param loadFailed whether reading the run failed
+ * @param awaitingRun whether a save or retry is still waiting for its own run
+ * @returns the badge of the saved validation
+ */
+export function bugFixRunStatus(
+  baseline: BugFixBaseline | null,
+  notRun: boolean,
+  loadFailed: boolean,
+  awaitingRun = false,
+): BugFixRunStatusView {
+  if (awaitingRun && !loadFailed) return statusView('PENDING');
+  if (!baseline) {
+    return {
+      labelKey: `${KEY}.status.${loadFailed && !notRun ? 'UNAVAILABLE' : 'NOT_RUN'}`,
+      tone: 'neutral',
+      appearance: 'outline',
+    };
+  }
+  return statusView(baseline.status);
+}
+
+/**
+ * Maps the last preview of the draft to localized badge data, apart from the saved validation.
+ * @param preview the last preview, or null when there is none
+ * @param loadFailed whether reading the preview failed
+ * @returns the badge of the draft preview, or null when no preview was requested
+ */
+export function bugFixPreviewStatus(
+  preview: BugFixPreview | null,
+  loadFailed: boolean,
+): BugFixRunStatusView | null {
+  if (loadFailed) {
+    return { labelKey: `${KEY}.status.UNAVAILABLE`, tone: 'neutral', appearance: 'outline' };
+  }
+  return preview ? statusView(preview.status) : null;
+}
+
+function statusView(status: BugFixBaseline['status']): BugFixRunStatusView {
+  switch (status) {
+    case 'PENDING':
+      return { labelKey: `${KEY}.status.PENDING`, tone: 'primary', appearance: 'soft' };
+    case 'READY':
+      return { labelKey: `${KEY}.status.READY`, tone: 'success', appearance: 'soft' };
+    case 'INVALID':
+      return { labelKey: `${KEY}.status.INVALID`, tone: 'gold', appearance: 'soft' };
+    case 'FAILED':
+      return { labelKey: `${KEY}.status.FAILED`, tone: 'danger', appearance: 'soft' };
+  }
+}
+
+/** Normalizes a repository path the way the backend reads it. */
+const normalizePath = (path: string): string => path.replaceAll('\\', '/');
+
+/** Whether a draft path belongs to the private tests wrapper. */
+const isPrivatePath = (path: string): boolean =>
+  normalizePath(path).toLowerCase().startsWith('tests/');
+
+/** Whether a draft path is a test source outside the wrapper: the Maven test tree. */
+const isVisibleTestPath = (path: string): boolean =>
+  `/${normalizePath(path).toLowerCase()}`.includes('/src/test/');
+
+/**
+ * Checks a draft preview against what the backend needs, so the professor is told what to change
+ * instead of a generic failure: between 1 and 100 files, at most 512 KiB, at least one production
+ * Java file, one private test under `tests/src/test/java/` and a non-blank `tests/grading.yml`.
+ * Production packages that merely contain a `tests` directory count as production code.
+ * @param files the complete draft files the preview would send
+ * @returns the dictionary key of the problem, or null when the backend accepts the files
+ */
+export function bugFixPreviewProblem(files: readonly WorkspaceFileDto[]): string | null {
+  if (files.length === 0 || files.length > BUG_FIX_PREVIEW_MAX_FILES) {
+    return `${KEY}.previewLimits.files`;
+  }
+  const encoder = new TextEncoder();
+  const bytes = files.reduce((total, file) => total + encoder.encode(file.content).length, 0);
+  if (bytes > BUG_FIX_PREVIEW_MAX_BYTES) return `${KEY}.previewLimits.size`;
+  const production = files.some(
+    file =>
+      normalizePath(file.path).endsWith('.java') &&
+      !isPrivatePath(file.path) &&
+      !isVisibleTestPath(file.path),
+  );
+  if (!production) return `${KEY}.previewLimits.java`;
+  const privateTest = files.some(
+    file =>
+      normalizePath(file.path).startsWith(PRIVATE_JAVA_ROOT) &&
+      normalizePath(file.path).endsWith('.java'),
+  );
+  if (!privateTest) return `${KEY}.previewLimits.privateTests`;
+  const grading = files.some(
+    file =>
+      normalizePath(file.path).toLowerCase() === BUG_FIX_GRADING_PATH && file.content.trim() !== '',
+  );
+  return grading ? null : `${KEY}.previewLimits.grading`;
+}
+
+/**
+ * A stable fingerprint of the files a preview was requested with: the same files in any order and
+ * with either path separator give the same key, any edit gives another. Comparing it with the
+ * current editor files tells whether a result still refers to what the editor holds.
+ * @param files the files of a snapshot
+ * @returns the fingerprint
+ */
+export function bugFixSnapshotKey(files: readonly WorkspaceFileDto[]): string {
+  return JSON.stringify(
+    files
+      .map(file => [normalizePath(file.path), file.content] as const)
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)),
+  );
+}
+
+/** A toast that tells how the run of the tests against the original code ended. */
+export interface BugFixBaselineNotice {
+  /** Identity of what it tells: the same run and outcome is told once. */
+  readonly key: string;
+  readonly kind: 'success' | 'warning' | 'error';
+  readonly titleKey: string;
+  readonly detailKey: string;
+  readonly params: Readonly<Record<string, string | number>>;
+}
+
+/**
+ * What to tell the professor about the last run against the original code of a bug-fixing
+ * challenge: green when the tests detect the bug, a warning when none does, an error when the run
+ * or its read failed. A run still pending, or none at all, tells nothing yet.
+ * @param baseline the last run, or null when there is none
+ * @param loadFailed whether reading the run failed
+ * @returns the notice, or null when there is nothing to tell
+ */
+export function bugFixBaselineNotice(
+  baseline: BugFixBaseline | null,
+  loadFailed: boolean,
+): BugFixBaselineNotice | null {
+  if (loadFailed) {
+    return notice('LOAD_FAILED', 'error', 'LOAD_FAILED', {});
+  }
+  if (!baseline || baseline.status === 'PENDING') return null;
+  const key = `${baseline.baselineId}:${baseline.status}`;
+  switch (baseline.status) {
+    case 'READY':
+      return notice(key, 'success', 'READY', {
+        passing: baseline.passingTests.length,
+        failing: baseline.failingTests.length,
+      });
+    case 'INVALID':
+      return notice(key, 'warning', 'INVALID', {});
+    default:
+      return notice(key, 'error', 'FAILED', {});
+  }
+}
+
+/** Uses app translations for preview outcomes instead of displaying backend-owned reason text. */
+export function bugFixPreviewNotice(preview: BugFixPreview | null): BugFixBaselineNotice | null {
+  if (!preview || preview.status === 'PENDING') return null;
+  const key = `${preview.previewId}:${preview.status}`;
+  switch (preview.status) {
+    case 'READY':
+      return {
+        key,
+        kind: 'success',
+        titleKey: `${KEY}.previewFinished`,
+        detailKey: `${KEY}.previewSummary`,
+        params: { passing: preview.passingTests.length, failing: preview.failingTests.length },
+      };
+    case 'INVALID':
+      return {
+        key,
+        kind: 'warning',
+        titleKey: `${KEY}.previewInvalidTitle`,
+        detailKey: onlyVisibleFail(preview)
+          ? `${KEY}.previewInvalidVisibleOnly`
+          : `${KEY}.previewInvalid`,
+        params: {},
+      };
+    default:
+      return {
+        key,
+        kind: 'error',
+        titleKey: `${KEY}.previewFinished`,
+        detailKey:
+          preview.reason ===
+          'Complete draft previews require Sandbox; local execution cannot apply grading.yml'
+            ? `${KEY}.previewLocalUnsupported`
+            : preview.reason?.startsWith('The original code or its tests do not compile:')
+              ? `${KEY}.previewCompilationFailed`
+              : preview.reason === 'No private test ran; add at least one private test'
+                ? `${KEY}.previewNoPrivateTests`
+                : `${KEY}.previewFailed`,
+        params: {},
+      };
+  }
+}
+
+/** Whether a preview failed only in tests visible to students, which prove nothing about the bug. */
+function onlyVisibleFail(preview: BugFixPreview): boolean {
+  return (preview.visibleTests?.failing.length ?? 0) > 0 && !preview.privateTests?.failing.length;
+}
+
+function notice(
+  key: string,
+  kind: BugFixBaselineNotice['kind'],
+  outcome: string,
+  params: Record<string, string | number>,
+): BugFixBaselineNotice {
+  return {
+    key,
+    kind,
+    titleKey: `${KEY}.title.${outcome}`,
+    detailKey: `${KEY}.body.${outcome}`,
+    params,
+  };
+}

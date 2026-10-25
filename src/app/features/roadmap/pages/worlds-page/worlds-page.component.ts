@@ -16,36 +16,57 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, catchError, map, of } from 'rxjs';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
+import { UnlockBaselineStore } from '../../data-access/roadmap/unlock-baseline.store';
 import type { Biome, Section } from '../../domain/world-gen/world-types';
+import {
+  UnlockCelebrationRunner,
+  type UnlockSnapshot,
+  type UnlockTarget,
+} from '../../domain/unlock-celebration';
 import { VisitService } from '../../data-access/roadmap/visit.service';
-import { isContentStretch, worldSectionOf } from '../../domain/world-gen/from-nodes';
+import { zonesComplete, zonesOf } from '../../data-access/roadmap/roadmap.models';
+import { archipelagoSectionsOf, isContentStretch } from '../../domain/world-gen/from-nodes';
 import {
   sectionLockState,
   unitLockMessage,
   unitLockOf,
   unitLockReasonKey,
 } from '../../domain/unlock-rules';
+import { unitOverviewsOf } from '../../domain/unit-overview';
+import {
+  unitRouteStopsOf,
+  unitRouteStateKey,
+  type UnitRouteStop,
+} from '../../domain/world-gen/unit-route';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
-import {
-  Archipelago3dService,
-  type ArchipelagoSection,
-  type ArchipelagoAtmosphere,
-} from '../../engine/archipelago-3d.service';
+import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
+import { StreakComponent } from '../../ui/streak/streak.component';
+import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.component';
+import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
 import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
+import type { CourseRoadmap } from '../../data-access/course-roadmaps/course-roadmaps.models';
+import { rankingRoadmapSelection } from '../../data-access/course-roadmaps/roadmap-selection';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
+  GenericIcon,
+  GenericIconButton,
   GenericPageLoading,
-  GenericSegmented,
-  type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
+
+/** How long the sign of an unlock stays when there is no 3D to anchor it (no ring, no camera). */
+const UNLOCK_BANNER_MS = 3000;
 
 /** Whether the browser can draw the 3D archipelago; without WebGL the page shows a notice. */
 function supportsWebgl(): boolean {
@@ -71,39 +92,77 @@ function supportsWebgl(): boolean {
     RouterLink,
     IslandHoverCardComponent,
     IslandDockCardComponent,
+    LevelHudComponent,
+    StreakComponent,
+    UnlockBannerComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
+    GenericIcon,
+    GenericIconButton,
     GenericPageLoading,
-    GenericSegmented,
     GenericSelect,
     TPipe,
   ],
   template: `
     @if (course()) {
       <div class="worlds rm-dark" data-theme="dark">
-        <!-- Top HUD Header -->
-        <header class="worlds-header">
-          <div class="worlds-heading">
-            <a routerLink="/courses" class="worlds-back" [title]="'worldsPage.backTitle' | t">
-              {{ 'worldsPage.back' | t }}
-            </a>
-            <div>
+        <!-- One integrated game band: navigation on the left, student status on the right. It
+             fades into the map instead of drawing two cards over it. -->
+        <header class="worlds-hud-layer">
+          <div class="worlds-hud-left">
+            <div class="worlds-heading">
+              <a
+                [routerLink]="courseLink()"
+                genericIconButton
+                size="sm"
+                class="worlds-back"
+                [attr.aria-label]="'worldsPage.backTitle' | t"
+              >
+                <generic-icon name="arrow-left" [size]="18" />
+              </a>
               <h1 class="worlds-title">
-                {{ 'worldsPage.title' | t: { name: courseName() } }}
+                <generic-icon class="worlds-map-icon" name="map" [size]="28" aria-hidden="true" />
+                <span class="worlds-title-label">
+                  {{
+                    courseName() === null
+                      ? ('worldsPage.titleUnknown' | t)
+                      : ('worldsPage.title' | t: { name: courseName() ?? '' })
+                  }}
+                </span>
               </h1>
             </div>
+            @if (groupOptions().length > 1) {
+              <!-- A student in several groups picks which one to see (HU-44, T-33.1). -->
+              <div class="worlds-group">
+                <generic-select
+                  [label]="'worldsPage.groupLabel' | t"
+                  [options]="groupOptions()"
+                  [value]="store.selectedGroupId() ?? ''"
+                  (valueChange)="store.selectGroup($event)"
+                />
+              </div>
+            }
+            @if (roadmapOptions().length > 1) {
+              <div class="worlds-group">
+                <generic-select
+                  [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
+                  [options]="roadmapOptions()"
+                  [value]="activeRoadmapId()"
+                  (valueChange)="selectRoadmap($event)"
+                />
+              </div>
+            }
           </div>
-          @if (groupOptions().length > 1) {
-            <!-- A student in several groups picks which one to see (HU-44, T-33.1). -->
-            <div class="worlds-group">
-              <generic-select
-                [label]="'worldsPage.groupLabel' | t"
-                [options]="groupOptions()"
-                [value]="store.selectedGroupId() ?? ''"
-                (valueChange)="store.selectGroup($event)"
-              />
+
+          <div class="worlds-hud-right">
+            <div class="worlds-status">
+              <app-level-hud class="worlds-level" [level]="level()" [xpTotal]="xpTotal()" />
+              @if (store.progress()) {
+                <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
+              }
             </div>
-          }
+          </div>
         </header>
 
         <!-- Main Navigation Area -->
@@ -114,21 +173,6 @@ function supportsWebgl(): boolean {
               <canvas #cv3d class="worlds-canvas"></canvas>
               <div class="worlds-hint">
                 {{ 'worldsPage.hint' | t }}
-              </div>
-
-              <!-- Atmosphere Floating Controls HUD -->
-              <div
-                class="worlds-atmosphere-overlay"
-                role="toolbar"
-                [attr.aria-label]="'worldsPage.controlsAria' | t"
-              >
-                <generic-segmented
-                  size="sm"
-                  [label]="'worldsPage.atmosphereAria' | t"
-                  [options]="atmosphereOptions()"
-                  [value]="atmosphere()"
-                  (valueChange)="onAtmosphereChange($event)"
-                />
               </div>
 
               <!-- Glassmorphism Floating Card on Hover over the Island -->
@@ -142,12 +186,49 @@ function supportsWebgl(): boolean {
                   [x]="hoverPosClamped().x"
                   [y]="hoverPosClamped().y"
                   [above]="!hoverPosClamped().flipY"
+                  [orderLabel]="routeOrderLabel(hu.id)"
+                  [lockMessage]="lockMessage(hu.id)"
                 />
               }
             </div>
-          } @else {
-            <generic-empty-state [title]="'worldsPage.no3d' | t" />
           }
+          <!-- The same keyboard-operable route is available with and without WebGL. -->
+          <div class="worlds-route-fallback" [class.worlds-route-compact]="webgl">
+            <p class="worlds-route-hint">{{ 'worldsPage.routeHint' | t }}</p>
+            <div class="worlds-route-scroll">
+              <div class="worlds-route" role="group" [attr.aria-label]="'worldsPage.routeAria' | t">
+                @for (stop of routeStops(); track stop.id) {
+                  <button
+                    type="button"
+                    genericButton
+                    variant="quiet"
+                    class="route-stop"
+                    [class.route-stop-locked]="stop.state === 'locked'"
+                    [class.route-stop-complete]="stop.state === 'complete'"
+                    [attr.aria-current]="chosenId() === stop.id ? 'true' : null"
+                    [attr.aria-label]="routeStopLabel(stop)"
+                    (click)="choose(stop.id, true)"
+                  >
+                    <span class="route-marker" aria-hidden="true">
+                      @if (stop.isStart) {
+                        <generic-icon class="route-end-icon" name="map" [size]="18" />
+                      } @else if (stop.isGoal) {
+                        <generic-icon class="route-end-icon" name="trophy" [size]="18" />
+                      }
+                      <span class="route-order">{{ stop.order }}</span>
+                    </span>
+                    <span class="route-name">{{ stop.name }}</span>
+                    <span class="route-state">{{ routeStateLabel(stop) }}</span>
+                    @if (stop.isStart || stop.isGoal) {
+                      <span class="route-end">
+                        {{ (stop.isStart ? 'worldsPage.routeStart' : 'worldsPage.routeGoal') | t }}
+                      </span>
+                    }
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
         </main>
 
         <!-- Floating Glassmorphism Arcade Card (Bottom) -->
@@ -160,7 +241,9 @@ function supportsWebgl(): boolean {
             [total]="attachmentsOf(u.id)"
             [docking]="docking()"
             [label]="enterLabel(u.id)"
+            [orderLabel]="routeOrderLabel(u.id)"
             [lockedMessage]="lockMessage(u.id)"
+            [nextStep]="nextStep(u.id)"
             (enter)="enter()"
           />
         }
@@ -171,7 +254,28 @@ function supportsWebgl(): boolean {
             <span>{{ toast() }}</span>
           </div>
         }
+
+        <!-- Unlock celebration: the readable sign of the camera trip and the gold ring. -->
+        @if (celebrationBanner(); as banner) {
+          <app-unlock-banner
+            [kind]="banner.kind"
+            [name]="banner.name"
+            [unitName]="banner.unitName"
+            [x]="banner.x"
+            [y]="banner.y"
+            (closed)="closeCelebration()"
+          />
+        }
       </div>
+    } @else if (student() && !roadmapChoicesResource.isLoading() && roadmapChoices().length === 0) {
+      <generic-empty-state
+        [title]="'courses.general.noRoadmapTitle' | t"
+        [description]="'courses.general.noRoadmapDescription' | t"
+      >
+        <a action genericButton variant="primary" size="sm" [routerLink]="courseLink()">
+          {{ 'worldsPage.backToClasses' | t }}
+        </a>
+      </generic-empty-state>
     } @else if (store.roadmapStatus() === 'group-required') {
       <div class="worlds-group-pick">
         <generic-empty-state
@@ -188,13 +292,16 @@ function supportsWebgl(): boolean {
       </div>
     } @else if (store.roadmapStatus() === 'missing') {
       <generic-empty-state [title]="'worldsPage.notFound' | t">
-        <generic-button action variant="primary" size="sm" routerLink="/courses">
+        <a action genericButton variant="primary" size="sm" routerLink="/courses">
           {{ 'worldsPage.backToClasses' | t }}
-        </generic-button>
+        </a>
       </generic-empty-state>
     } @else if (store.roadmapStatus() === 'error') {
-      <generic-empty-state [title]="'worldsPage.loadError' | t">
-        <generic-button action variant="secondary" size="sm" (click)="store.reload()">
+      <generic-empty-state
+        [title]="'worldsPage.loadError' | t"
+        [description]="'worldsPage.loadErrorHint' | t"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="store.reload()">
           {{ 'worldsPage.retry' | t }}
         </generic-button>
       </generic-empty-state>
@@ -202,186 +309,37 @@ function supportsWebgl(): boolean {
       <generic-page-loading [title]="'worldsPage.loading' | t" [level]="1" />
     }
   `,
-  styles: `
-    :host {
-      display: block;
-      flex: 1;
-      width: 100%;
-      height: 100%;
-      min-height: 0;
-    }
-
-    .worlds {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: var(--tpi-bg);
-      color: var(--tpi-text);
-      user-select: none;
-    }
-
-    .worlds-header {
-      position: relative;
-      z-index: 20;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-3);
-      padding: 0.625rem 1rem;
-      background: color-mix(in srgb, var(--tpi-surface) 90%, transparent);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
-    }
-
-    .worlds-group {
-      min-width: 12rem;
-    }
-
-    .worlds-group-pick {
-      display: grid;
-      gap: 1rem;
-      max-width: 28rem;
-      margin: 0 auto;
-      padding: 3rem 1.5rem;
-    }
-
-    .worlds-heading {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-    }
-
-    .worlds-back {
-      padding: var(--space-1) var(--space-2);
-      border-radius: var(--tpi-radius-sm, 0.25rem);
-      font-family: var(--font-ui);
-      font-size: var(--fs-body-sm);
-      line-height: 1;
-      color: var(--tpi-text-secondary);
-      text-decoration: none;
-    }
-
-    .worlds-back:hover {
-      color: var(--tpi-text);
-      background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
-    }
-
-    .worlds-title {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      font-family: var(--font-display);
-      font-size: var(--fs-h4);
-      font-weight: 700;
-      color: var(--accent-gold-fill);
-    }
-
-    .worlds-stage {
-      position: relative;
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
-    }
-
-    .worlds-3d {
-      position: relative;
-      width: 100%;
-      height: 100%;
-    }
-
-    .worlds-canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      cursor: crosshair;
-    }
-
-    .worlds-canvas:active {
-      cursor: grabbing;
-    }
-
-    .worlds-hint {
-      position: absolute;
-      top: var(--tpi-space-3, 0.75rem);
-      left: var(--tpi-space-3, 0.75rem);
-      z-index: 10;
-      padding: var(--tpi-space-1, 0.25rem) var(--tpi-space-3, 0.625rem);
-      border-radius: var(--tpi-radius-md, 0.5rem);
-      background: color-mix(in srgb, var(--tpi-bg) 60%, transparent);
-      backdrop-filter: blur(4px);
-      font-family: var(--font-ui);
-      font-size: var(--fs-micro);
-      color: color-mix(in srgb, var(--tpi-text) 80%, transparent);
-      pointer-events: none;
-    }
-
-    .worlds-atmosphere-overlay {
-      position: absolute;
-      top: var(--tpi-space-3, 0.75rem);
-      right: var(--tpi-space-3, 0.75rem);
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      gap: var(--tpi-space-2, 0.5rem);
-      pointer-events: auto;
-    }
-
-    .toast {
-      position: fixed;
-      top: 4rem;
-      left: 50%;
-      z-index: 50;
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      padding: var(--space-2) var(--space-4);
-      border: 1px solid color-mix(in srgb, var(--tpi-text) 20%, transparent);
-      border-radius: var(--tpi-radius-lg, 0.75rem);
-      background: var(--accent-primary-fill);
-      box-shadow: var(--shadow-card);
-      backdrop-filter: blur(4px);
-      font-size: var(--fs-micro);
-      font-weight: 700;
-      color: var(--text-primary);
-      transform: translateX(-50%);
-      animation: toast-bounce 1s infinite;
-    }
-
-    /* Bounces with a transform so it never triggers layout. Each step repeats the
-       horizontal centering of .toast, which the animation would otherwise replace. */
-    @keyframes toast-bounce {
-      0%,
-      100% {
-        transform: translate(-50%, -0.25rem);
-      }
-      50% {
-        transform: translate(-50%, 0);
-      }
-    }
-    /* The global reduced-motion baseline cannot override the animation shorthand above
-       (WCAG 2.2.2 / 2.3.3). The toast stays centred through its base transform. */
-    @media (prefers-reduced-motion: reduce) {
-      .toast {
-        animation: none;
-      }
-    }
-    @media (min-width: 640px) {
-      .worlds-header {
-        padding-inline: var(--space-5);
-      }
-      .worlds-title {
-        font-size: var(--fs-h3);
-      }
-    }
-  `,
+  styleUrl: './worlds-page.component.css',
 })
 export class WorldsPageComponent implements OnDestroy {
   private readonly i18n = inject(I18nPort);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+  private readonly courseRoadmaps = inject(CourseRoadmapsService);
   readonly store = inject(RoadmapStore);
+  protected readonly student = computed(() => this.auth.currentUser()?.role === 'STUDENT');
+  protected readonly activeRoadmapId = signal('');
+  protected readonly roadmapChoicesResource = this.courseRoadmaps.listResource(() =>
+    this.student() ? this.courseId : '',
+  );
+  protected readonly roadmapChoices = computed<CourseRoadmap[]>(
+    () => this.roadmapChoicesResource.value() ?? [],
+  );
+  protected readonly roadmapOptions = computed<GenericSelectOption[]>(() =>
+    this.roadmapChoices().map(roadmap => ({ value: roadmap.roadmapId, label: roadmap.name })),
+  );
+  /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
+  protected readonly level = this.store.level;
+  /** Total XP from the progress, used when the level endpoint is not available. */
+  protected readonly xpTotal = computed(() => this.store.progress()?.xpTotal ?? null);
+  /**
+   * Current streak of consecutive days with activity (HU-73, T-73.3), read from the progress the
+   * store already loads. 0 while the progress is not available, so the flame stays inactive.
+   */
+  protected readonly streak = computed(() => this.store.progress()?.currentStreak ?? 0);
+  /** Longest streak reached in the cohort (HU-73, T-73.3); 0 while the progress is not available. */
+  protected readonly maxStreak = computed(() => this.store.progress()?.maxStreak ?? 0);
   /** Groups of the student, as options of the selector (HU-44, T-33.1). */
   protected readonly groupOptions = computed<GenericSelectOption[]>(() =>
     this.store.availableGroups().map(group => ({ value: group.id, label: group.name })),
@@ -396,25 +354,40 @@ export class WorldsPageComponent implements OnDestroy {
       ? {
           id: roadmap.courseCohortId,
           name: roadmap.name,
-          sections: roadmap.sections.map(worldSectionOf),
+          // Each unit, then a small island per zone next to it, reached through a portal (HU-58)
+          sections: archipelagoSectionsOf(roadmap.sections),
         }
       : null;
   });
+  /** Returns to the course that opened this archipelago; standalone entry points fall back to the catalog. */
+  protected readonly courseLink = computed(() => {
+    const courseId = this.course()?.id ?? this.courseId;
+    return courseId ? ['/courses', courseId] : ['/courses'];
+  });
   private readonly visits = inject(VisitService);
-  private readonly router = inject(Router);
   protected readonly archipelago3d = inject(Archipelago3dService);
   private readonly syncChannel = inject(SyncChannelService);
   /** Where the boat was docked: coming back from a unit puts it there, not at the start. */
   private readonly docks = inject(ArchipelagoDockService);
+  /** Last unlock state of this screen, so coming back from a unit still celebrates what opened. */
+  private readonly unlockBaselines = inject(UnlockBaselineStore);
 
   private readonly cv3d = viewChild<ElementRef<HTMLCanvasElement>>('cv3d');
 
   protected readonly courseId: string;
+  protected readonly roadmapId: string | null;
+  private readonly groupId: string | null;
+
+  /** Query of a unit route: the active roadmap (it changes with the selector) and the group. */
+  protected unitQuery(): { roadmap?: string; group?: string } | undefined {
+    const roadmap = this.activeRoadmapId();
+    if (!roadmap && !this.groupId) return undefined;
+    return { ...(roadmap ? { roadmap } : {}), ...(this.groupId ? { group: this.groupId } : {}) };
+  }
   /** Without WebGL the 3D archipelago cannot be drawn: the page shows a notice instead. */
   protected readonly webgl = supportsWebgl();
-  /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives. */
-  protected readonly courseName: Signal<string>;
-  protected readonly atmosphere = signal<ArchipelagoAtmosphere>('day');
+  /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives, `null` if Courses fails. */
+  protected readonly courseName: Signal<string | null>;
   protected readonly docking = signal(false);
   protected readonly toast = signal<string | null>(null);
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -423,6 +396,37 @@ export class WorldsPageComponent implements OnDestroy {
   private engineStarted = false;
   // What the 3D engine last drew (see `progressKey`), to skip rebuilding identical islands.
   private drawnProgressKey = '';
+
+  /** Sign of the unlock celebration on screen, over its island when the 3D knows the screen point. */
+  protected readonly celebrationBanner = signal<{
+    kind: 'unit' | 'node';
+    name: string;
+    unitName: string | null;
+    x: number | null;
+    y: number | null;
+  } | null>(null);
+  /** Pending finish of the celebration on screen; null when none is playing (or it was cancelled). */
+  private celebrationDone: (() => void) | null = null;
+  private celebrationTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Unlocks of the units of this roadmap and commission, played one by one. The runner owns the
+   * baseline (nothing on load), the context filter and the queue; the page only says how to play
+   * one celebration in this world.
+   */
+  private readonly celebrations = new UnlockCelebrationRunner<UnlockTarget>({
+    play: (target, done): boolean => this.playCelebration(target, done),
+    cancel: (): void => {
+      this.archipelago3d.cancelUnlockCelebration();
+      this.celebrationBanner.set(null);
+    },
+    readBaseline: (context): UnlockSnapshot | null => this.unlockBaselines.read('unit', context),
+    writeBaseline: (snapshot): void => this.unlockBaselines.write('unit', snapshot),
+  });
+  /** The tab came back (or left): the queue is held while the student cannot see it. */
+  private readonly onUnlockVisibility = (): void => {
+    if (document.visibilityState === 'visible') this.celebrations.resume();
+    else this.celebrations.suspend();
+  };
 
   protected readonly chosenId = signal<string | null>(null);
   protected readonly chosen = computed(
@@ -446,18 +450,43 @@ export class WorldsPageComponent implements OnDestroy {
   });
 
   constructor() {
-    const id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
+    const route = this.route.snapshot;
+    const id = route.paramMap.get('id') ?? '';
     this.courseId = id;
+    this.roadmapId = route.queryParamMap.get('roadmap');
+    this.groupId = route.queryParamMap.get('group');
+    const cohortFacade = inject(CohortContextFacade, { optional: true });
+    const cachedCohort = cohortFacade?.cohort();
+    const cachedName = cachedCohort?.id === id ? cohortDisplayName(cachedCohort) : null;
     this.courseName = toSignal(
-      inject(CoursesService)
-        .getCohortById(id)
-        .pipe(
-          map(cohort => cohortDisplayName(cohort)),
-          catchError(() => of('')),
-        ),
+      cachedName !== null
+        ? of(cachedName)
+        : inject(CoursesService)
+            .getCohortById(id)
+            .pipe(
+              map(cohort => cohortDisplayName(cohort)),
+              catchError(() => of(null)),
+            ),
       { initialValue: '' },
     );
-    this.store.open(id);
+    this.store.open(id, this.roadmapId);
+    this.activeRoadmapId.set(this.roadmapId ?? '');
+    effect(() => {
+      if (!this.student() || this.roadmapId) return;
+      const choices = this.roadmapChoices();
+      if (!choices.length) return;
+      const selected = rankingRoadmapSelection(choices, true, '');
+      if (!selected) return;
+      this.activeRoadmapId.set(selected);
+      untracked(() => this.store.open(this.courseId, selected));
+      if (choices.length > 1) {
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: { roadmap: selected },
+          queryParamsHandling: 'merge',
+        });
+      }
+    });
     this.chosenId.set(this.startingIsland());
 
     // Listen to section updates emitted by the teacher in real time
@@ -484,6 +513,9 @@ export class WorldsPageComponent implements OnDestroy {
     // islands show actually changed, not on every progress refetch.
     effect(() => {
       this.store.completedNodeIds();
+      // Unlocking also comes from XP, not only from completed nodes: the fog of a unit leaves the
+      // island as soon as the progress says it is open.
+      this.store.progress();
       this.i18n.lang();
       // Switching groups brings another roadmap: when it lands after the progress, the islands of
       // the previous group must not stay on screen (T-33.1).
@@ -497,16 +529,137 @@ export class WorldsPageComponent implements OnDestroy {
         this.archipelago3d.updateSections(sections);
       });
     });
+
+    // Unlock celebration of a unit: only a unit of THIS roadmap and commission that was locked when
+    // the screen opened and opened later. A reload of another roadmap or another commission never
+    // animates, and neither does anything already open on arrival.
+    effect(() => {
+      const roadmap = this.store.roadmap();
+      const progress = this.store.progress();
+      const groupId = this.store.selectedGroupId();
+      const roadmapId = this.store.roadmapId() ?? this.store.courseCohortId();
+      // A name for the course (the unit's context in the sign) comes from Courses and may arrive later.
+      const courseName = this.courseName();
+      // Only a settled roadmap: while it reloads the islands (and their lock state) are not final.
+      if (!roadmap || !progress || !roadmapId || this.store.roadmapStatus() !== 'ready') return;
+      const context = { roadmapId, groupId, unitId: null };
+      const entries = roadmap.sections.map(section => ({
+        id: section.id,
+        locked: this.isLocked(section.id),
+      }));
+      untracked(() => {
+        this.celebrations.update(context, entries, id => {
+          const section = roadmap.sections.find(candidate => candidate.id === id);
+          if (!section) return null;
+          return {
+            id,
+            kind: 'unit' as const,
+            name: section.name,
+            // A failed (null) or pending ('') course name falls back to the roadmap's.
+            unitName: (courseName ?? '') || roadmap.name || null,
+          };
+        });
+      });
+    });
+
+    document.addEventListener('visibilitychange', this.onUnlockVisibility);
+    // With a 3D archipelago the celebration needs it drawn: the camera trip and the ring are the
+    // point. `startEngine3d` releases the queue; without WebGL the sign plays on its own.
+    if (this.webgl) this.celebrations.suspend();
+    if (document.visibilityState !== 'visible') this.celebrations.suspend();
+  }
+
+  protected selectRoadmap(roadmapId: string): void {
+    if (!this.roadmapChoices().some(roadmap => roadmap.roadmapId === roadmapId)) return;
+    this.activeRoadmapId.set(roadmapId);
+    this.store.open(this.courseId, roadmapId);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { roadmap: roadmapId },
+      queryParamsHandling: 'merge',
+    });
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('visibilitychange', this.onUnlockVisibility);
     this.syncSub?.unsubscribe();
     if (this.toastTimer) clearTimeout(this.toastTimer);
+    if (this.celebrationTimer) clearTimeout(this.celebrationTimer);
+    this.celebrationDone = null;
     this.archipelago3d.destroy();
   }
 
+  /**
+   * Plays one unlock of the archipelago: the engine takes the camera to the island and pulses the
+   * gold ring, and the sign shows when the camera arrives. Without WebGL there is no ring or trip,
+   * but the sign still says what opened and closes on its own.
+   */
+  private playCelebration(target: UnlockTarget, done: () => void): boolean {
+    this.celebrationDone = done;
+    const finish = (): void => {
+      // Cancelled (Escape, another roadmap): the runner is the one that moved on, nothing to do.
+      if (!this.celebrationDone) return;
+      this.celebrationDone = null;
+      if (this.celebrationTimer) clearTimeout(this.celebrationTimer);
+      this.celebrationTimer = null;
+      this.celebrationBanner.set(null);
+      done();
+    };
+    if (!this.engineStarted) {
+      this.showCelebration(target);
+      this.celebrationTimer = setTimeout(finish, UNLOCK_BANNER_MS);
+      return true;
+    }
+    return this.archipelago3d.celebrateUnlockUnit(target.id, {
+      onArrive: () => this.showCelebration(target),
+      onDone: finish,
+    });
+  }
+
+  /** Shows the sign, anchored over its island when the camera can say where it is on screen. */
+  private showCelebration(target: UnlockTarget): void {
+    const anchor = this.engineStarted ? this.archipelago3d.unlockBannerAnchor() : null;
+    this.celebrationBanner.set({
+      kind: target.kind,
+      name: target.name,
+      unitName: target.unitName,
+      x: anchor ? this.clampBannerX(anchor.x) : null,
+      // The sign grows upwards from its anchor: keep it inside the stage at the top.
+      y: anchor ? Math.max(120, anchor.y) : null,
+    });
+  }
+
+  /** Keeps the anchored sign inside the screen on narrow windows. */
+  private clampBannerX(x: number): number {
+    if (typeof window === 'undefined') return x;
+    const width = window.innerWidth || 0;
+    if (width <= 0) return x;
+    return Math.min(Math.max(x, 140), width - 140);
+  }
+
+  /** Closes the sign on screen; the rest of the queue keeps playing (Escape drops it). */
+  protected closeCelebration(): void {
+    const finish = this.celebrationDone;
+    if (!finish) return;
+    // The engine owns the ring and the trip: stopping it calls `finish` through its onDone.
+    this.archipelago3d.cancelUnlockCelebration();
+    if (this.celebrationDone) finish();
+  }
+
+  /** Escape drops the celebration on screen and every one still queued. Returns whether it did. */
+  private cancelCelebrations(): boolean {
+    if (!this.celebrations.isBusy) return false;
+    // First forget the pending finish, so the engine's own callback does not move the queue.
+    this.celebrationDone = null;
+    if (this.celebrationTimer) clearTimeout(this.celebrationTimer);
+    this.celebrationTimer = null;
+    this.celebrationBanner.set(null);
+    this.celebrations.cancel();
+    return true;
+  }
+
   private reloadCourseHot(): void {
-    this.store.open(this.courseId);
+    this.store.open(this.courseId, this.activeRoadmapId() || null);
     const currentSections = this.course()?.sections ?? [];
 
     if (this.engineStarted) {
@@ -556,6 +709,8 @@ export class WorldsPageComponent implements OnDestroy {
       // The chosen island, or the one the boat was docked at before entering a unit
       this.chosenId() ?? this.docks.lastOf(this.courseId),
     );
+    // The world is drawn: the unlock celebration held since the route opened can play now.
+    if (document.visibilityState === 'visible') this.celebrations.resume();
   }
 
   @HostListener('window:resize')
@@ -563,6 +718,16 @@ export class WorldsPageComponent implements OnDestroy {
     const canvas = this.cv3d()?.nativeElement;
     if (canvas && this.engineStarted) {
       this.archipelago3d.resize(canvas.clientWidth, canvas.clientHeight);
+    }
+    // The sign is anchored over its island: follow the new framing instead of leaving it elsewhere.
+    const banner = this.celebrationBanner();
+    if (banner) {
+      const anchor = this.engineStarted ? this.archipelago3d.unlockBannerAnchor() : null;
+      this.celebrationBanner.set({
+        ...banner,
+        x: anchor ? this.clampBannerX(anchor.x) : null,
+        y: anchor ? Math.max(120, anchor.y) : null,
+      });
     }
   }
 
@@ -579,6 +744,8 @@ export class WorldsPageComponent implements OnDestroy {
     } else if (e.key === 'Enter') {
       this.enter();
     } else if (e.key === 'Escape') {
+      // The unlock celebration is the topmost layer: Escape drops it (and the queue) first.
+      if (this.cancelCelebrations()) return;
       this.closeCard();
     }
   }
@@ -622,16 +789,18 @@ export class WorldsPageComponent implements OnDestroy {
     // Without the 3D engine there is no boat to sail: the dock card enters the island directly.
     if (this.engineStarted) {
       if (this.archipelago3d.isDockedIn(uid)) {
-        void this.router.navigate(['/roadmap/play', a.id, uid]);
+        void this.router.navigate(['/roadmap/play', a.id, uid], { queryParams: this.unitQuery() });
       } else {
         this.docking.set(true);
         this.archipelago3d.sailYDock(uid, () => {
           this.docking.set(false);
-          void this.router.navigate(['/roadmap/play', a.id, uid]);
+          void this.router.navigate(['/roadmap/play', a.id, uid], {
+            queryParams: this.unitQuery(),
+          });
         });
       }
     } else {
-      void this.router.navigate(['/roadmap/play', a.id, uid]);
+      void this.router.navigate(['/roadmap/play', a.id, uid], { queryParams: this.unitQuery() });
     }
   }
 
@@ -660,26 +829,55 @@ export class WorldsPageComponent implements OnDestroy {
     return this.lockMessage(sectionId) !== null;
   }
 
-  protected readonly atmosphereOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'day', label: this.i18n.t('worldsPage.day') },
-      { value: 'sunset', label: this.i18n.t('worldsPage.sunset') },
-      { value: 'night', label: this.i18n.t('worldsPage.night') },
-    ];
+  /**
+   * Units of the course in their explicit order (`Section.order`), with the state the student sees
+   * and, for a locked one, why it is closed and what to do next. The order is the one the course
+   * list edits, so the student reads which unit comes before which instead of guessing it.
+   */
+  protected readonly unitOrder = computed(() => {
+    const roadmap = this.store.roadmap();
+    const progress = this.store.progress();
+    return roadmap && progress ? unitOverviewsOf(roadmap.sections, roadmap, progress) : [];
   });
 
-  protected onAtmosphereChange(value: string): void {
-    if (value === 'day' || value === 'sunset' || value === 'night') {
-      this.setAtmosphere(value);
-    }
+  /** What the student has to do to open the unit, or null when it is open or complete. */
+  protected nextStep(sectionId: string): string | null {
+    this.i18n.lang();
+    const unit = this.unitOrder().find(candidate => candidate.id === sectionId);
+    if (!unit?.nextStep) return null;
+    return this.i18n.t(unit.nextStep.key, unit.nextStep.params);
   }
 
-  protected setAtmosphere(mode: ArchipelagoAtmosphere): void {
-    this.atmosphere.set(mode);
-    if (this.engineStarted) {
-      this.archipelago3d.setAtmosphere(mode);
-    }
+  /**
+   * Stops of the route the map draws, in the order the course list edits, with the first unit as
+   * the start and the last one as the goal. It feeds both the 3D path and the DOM one.
+   */
+  protected readonly routeStops = computed(() => unitRouteStopsOf(this.unitOrder()));
+
+  /** "Unit 3 of 5": the place on the route, read in words and never by colour or fog alone. */
+  protected routeOrderLabel(sectionId: string): string | null {
+    this.i18n.lang();
+    const stop = this.routeStops().find(candidate => candidate.id === sectionId);
+    if (!stop) return null;
+    return this.i18n.t('worldsPage.routePosition', {
+      position: stop.order,
+      total: this.routeStops().length,
+    });
+  }
+
+  /** State of a stop in words, for the DOM route (the map's fog is not a label). */
+  protected routeStateLabel(stop: UnitRouteStop): string {
+    this.i18n.lang();
+    return this.i18n.t(unitRouteStateKey(stop.state));
+  }
+
+  /** Accessible name of a DOM route stop: its number, its name, its state and whether it starts. */
+  protected routeStopLabel(stop: UnitRouteStop): string {
+    this.i18n.lang();
+    const parts = [this.routeOrderLabel(stop.id) ?? '', stop.name, this.routeStateLabel(stop)];
+    if (stop.isStart) parts.push(this.i18n.t('worldsPage.routeStart'));
+    if (stop.isGoal) parts.push(this.i18n.t('worldsPage.routeGoal'));
+    return parts.filter(Boolean).join('. ');
   }
 
   private section(id: string): Section | undefined {
@@ -710,15 +908,36 @@ export class WorldsPageComponent implements OnDestroy {
 
   /** Islands as the 3D engine draws them, with the student's current progress. */
   private sections3d(): ArchipelagoSection[] {
-    return (this.course()?.sections ?? []).map(u => ({
-      id: u.id,
-      title: u.title,
-      biome: u.biome,
-      attachments: this.attachmentsOf(u.id),
-      visited: this.visitedOf(u.id),
-      complete: this.complete(u.id),
-      locked: this.isLocked(u.id),
-    }));
+    // The engine draws the units in array order and numbers them with `order`, so the path
+    // follows the order the course list edits, not the order the backend happened to send them
+    // in. The zones keep floating next to their unit (HU-58), after it.
+    const sections = this.course()?.sections ?? [];
+    const units = sections
+      .filter(section => !section.parentId)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+      .map((u, index) => ({
+        id: u.id,
+        title: u.title,
+        biome: u.biome,
+        attachments: this.attachmentsOf(u.id),
+        visited: this.visitedOf(u.id),
+        complete: this.complete(u.id),
+        locked: this.isLocked(u.id),
+        order: u.order ?? index + 1,
+      }));
+    const zones = sections
+      .filter(section => section.parentId)
+      .map(u => ({
+        id: u.id,
+        title: u.title,
+        biome: u.biome,
+        attachments: this.attachmentsOf(u.id),
+        visited: this.visitedOf(u.id),
+        complete: this.complete(u.id),
+        locked: this.isLocked(u.id),
+        ...(u.parentId ? { parentId: u.parentId } : {}),
+      }));
+    return [...units, ...zones];
   }
 
   /** Fingerprint of the islands as drawn: equal keys mean `updateSections` would change nothing. */
@@ -750,7 +969,8 @@ export class WorldsPageComponent implements OnDestroy {
   /**
    * Same rule as inside the island (hex-world-page `allComplete`): every chest read and every
    * tower passed. Counting only the chests marked an island complete after its readings, with its
-   * challenges still pending.
+   * challenges still pending. Its zones count too (HU-58): their challenges are on their own
+   * islands, but a unit with a pending zone is not complete.
    */
   protected complete(sectionId: string): boolean {
     const a = this.course();
@@ -758,12 +978,18 @@ export class WorldsPageComponent implements OnDestroy {
       this.section(sectionId)
         ?.modules.map(m => m.id)
         .filter(id => !isContentStretch(id)) ?? [];
+    const nodes = this.store.sectionById(sectionId);
+    const hasZones = !!nodes && zonesOf(nodes).length > 0;
     // A unit without challenges completes by reading its chests: it has none to pass.
-    if (!a || (towers.length === 0 && this.attachmentsOf(sectionId) === 0)) return false;
+    if (!a || (towers.length === 0 && this.attachmentsOf(sectionId) === 0 && !hasZones)) {
+      return false;
+    }
     const passed = new Set([...this.visits.passed(a.id), ...this.store.completedNodeIds()]);
+    const done = new Set([...passed, ...this.visits.list(a.id)]);
     return (
       this.visitedOf(sectionId) >= this.attachmentsOf(sectionId) &&
-      towers.every(id => passed.has(id))
+      towers.every(id => passed.has(id)) &&
+      (!nodes || zonesComplete(nodes, done))
     );
   }
 }

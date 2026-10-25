@@ -1,27 +1,33 @@
-<app-auth-shell title="Reenviar activación" subtitle="Te mandamos un nuevo enlace a tu email">
+<app-auth-shell
+  [title]="'auth.resendActivation.title' | t"
+  [subtitle]="'auth.resendActivation.subtitle' | t"
+>
   @if (sent()) {
     <div class="notice">
-      <div class="notice-icon">📨</div>
-      <p>Si el email está registrado, vas a recibir un nuevo enlace de activación en breve.</p>
+      <div class="notice-icon" aria-hidden="true">📨</div>
+      <p>{{ 'auth.resendActivation.successText' | t }}</p>
     </div>
-    <a genericButton variant="ghost" class="submit" routerLink="/login">Volver a iniciar sesión</a>
+    <a genericButton variant="ghost" class="submit" routerLink="/login">
+      {{ 'auth.resendActivation.backToLogin' | t }}
+    </a>
   } @else {
     <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
       <generic-input
-        label="Email"
+        [label]="'auth.resendActivation.email' | t"
         type="email"
+        [required]="true"
         [value]="form.controls.email.value"
         (valueChange)="form.controls.email.setValue($event)"
         (focusout)="form.controls.email.markAsTouched()"
         [error]="
           form.controls.email.invalid && form.controls.email.touched
-            ? 'Ingresá un email válido.'
+            ? ('auth.resendActivation.emailValid' | t)
             : ''
         "
       />
 
-      @if (errorMessage()) {
-        <div role="alert" class="alert alert-danger">{{ errorMessage() }}</div>
+      @if (errorMessage(); as message) {
+        <generic-callout tone="danger">{{ message | t }}</generic-callout>
       }
 
       <generic-button
@@ -31,11 +37,11 @@
         [disabled]="loading()"
         class="submit"
       >
-        {{ loading() ? 'Enviando...' : 'Reenviar enlace' }}
+        {{ (loading() ? 'auth.resendActivation.sending' : 'auth.resendActivation.send') | t }}
       </generic-button>
     </form>
     <p class="footer-line">
-      <a routerLink="/login">Volver a iniciar sesión</a>
+      <a routerLink="/login">{{ 'auth.resendActivation.backToLogin' | t }}</a>
     </p>
   }
 </app-auth-shell>

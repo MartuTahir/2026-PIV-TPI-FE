@@ -1,9 +1,23 @@
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { merge, Observable, switchMap, takeWhile, throwError, timer } from 'rxjs';
+import {
+  catchError,
+  EMPTY,
+  exhaustMap,
+  merge,
+  Observable,
+  switchMap,
+  takeWhile,
+  throwError,
+  timer,
+} from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 
 import {
+  isPlatformOnly,
   isTerminalExportStatus,
   ReportExportFormat,
   ReportExportJob,
@@ -19,14 +33,39 @@ export const EXPORT_POLL_INTERVAL_MS = 2_000;
 /** How long a running export is followed before giving up. */
 export const EXPORT_POLL_TIMEOUT_MS = 300_000;
 
-/** Message of an export still running when the follow-up gives up. */
-export const EXPORT_STILL_RUNNING_MESSAGE =
-  'El export sigue en proceso. Volvé a generarlo en unos minutos.';
+/** Raised when the follow-up gives up on an export that is still running. */
+export class ExportFollowTimeoutError extends Error {
+  constructor() {
+    super('The export is still running after the follow-up timeout');
+    this.name = 'ExportFollowTimeoutError';
+  }
+}
+
+/**
+ * Whether a failed status check is worth waiting out: a network error, a server error, a request
+ * timeout or a rate limit. The error is either the raw `HttpErrorResponse` or the `ApiError` the
+ * auth interceptor builds from a problem+json body.
+ */
+function isTransientStatusError(error: unknown): boolean {
+  const status =
+    error instanceof HttpErrorResponse
+      ? error.status
+      : error instanceof ApiError
+        ? error.problem.status
+        : null;
+  return status !== null && (status === 0 || status >= 500 || status === 408 || status === 429);
+}
+
+// The panel shows each failure in place: the global toast would repeat it.
+function quiet(): { context: HttpContext } {
+  return { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+}
 
 /**
  * Data access of the asynchronous report exports (HU09, 09-T2): requests an
- * export, follows it until it ends and downloads the CSV. The endpoint speaks
- * snake_case: the global case converter translates the bodies.
+ * export, follows it until it ends and downloads the generated file (CSV, PDF
+ * or XLSX). The endpoint speaks snake_case: the global case converter
+ * translates the bodies.
  */
 @Injectable({ providedIn: 'root' })
 export class ReportExportService {
@@ -35,18 +74,22 @@ export class ReportExportService {
   /**
    * Asks the backend for an export; it answers 202 with the job PENDING.
    *
-   * @param request report type, format (CSV when absent) and, when it needs one, the course
+   * @param request report type, format (CSV when absent), the course when it needs one and, for
+   *   the parameters audit, its filters
    * @returns the accepted job
    */
   request(request: ReportExportRequest): Observable<ReportExportJob> {
-    const courseId = request.courseId?.trim();
+    const courseId = isPlatformOnly(request.exportType) ? undefined : request.courseId?.trim();
+    const filters = request.exportType === 'PARAMETERS_AUDIT' ? request.filters : undefined;
     return this.http.post<ReportExportJob, ReportExportRequest & { format: ReportExportFormat }>(
       REPORT_EXPORTS_ENDPOINT,
       {
         exportType: request.exportType,
         format: request.format ?? 'CSV',
         ...(courseId ? { courseId } : {}),
+        ...(filters ? { filters } : {}),
       },
+      quiet(),
     );
   }
 
@@ -57,12 +100,14 @@ export class ReportExportService {
    * @returns the job
    */
   status(jobId: string): Observable<ReportExportJob> {
-    return this.http.get<ReportExportJob>(this.jobUrl(jobId));
+    return this.http.get<ReportExportJob>(this.jobUrl(jobId), quiet());
   }
 
   // Emits every state read and completes with the first terminal one
-  // (COMPLETED, FAILED or EXPIRED). A job still running after
-  // EXPORT_POLL_TIMEOUT_MS ends the follow-up with an error.
+  // (COMPLETED, FAILED or EXPIRED). A tick never cancels a slow status request (exhaustMap). A
+  // transient failure (network, 5xx, 408, 429) only skips that tick: the next one asks again, so a
+  // gateway or deploy blip never ends the follow-up. Any other error ends it, and so does a job
+  // still running after EXPORT_POLL_TIMEOUT_MS (ExportFollowTimeoutError).
   /**
    * Follows an export job until it ends.
    *
@@ -70,9 +115,17 @@ export class ReportExportService {
    * @returns the job states, the last one terminal
    */
   track(jobId: string): Observable<ReportExportJob> {
-    const polling = timer(0, EXPORT_POLL_INTERVAL_MS).pipe(switchMap(() => this.status(jobId)));
+    const polling = timer(0, EXPORT_POLL_INTERVAL_MS).pipe(
+      exhaustMap(() =>
+        this.status(jobId).pipe(
+          catchError((error: unknown) =>
+            isTransientStatusError(error) ? EMPTY : throwError(() => error),
+          ),
+        ),
+      ),
+    );
     const deadline = timer(EXPORT_POLL_TIMEOUT_MS).pipe(
-      switchMap(() => throwError(() => new Error(EXPORT_STILL_RUNNING_MESSAGE))),
+      switchMap(() => throwError(() => new ExportFollowTimeoutError())),
     );
     return merge(polling, deadline).pipe(
       takeWhile(job => !isTerminalExportStatus(job.status), true),
@@ -80,13 +133,13 @@ export class ReportExportService {
   }
 
   /**
-   * Downloads the CSV of a completed export.
+   * Downloads the file of a completed export (CSV, PDF or XLSX).
    *
    * @param jobId the job id
    * @returns the file content
    */
   download(jobId: string): Observable<Blob> {
-    return this.http.getBlob(`${this.jobUrl(jobId)}/download`);
+    return this.http.getBlob(`${this.jobUrl(jobId)}/download`, quiet());
   }
 
   private jobUrl(jobId: string): string {

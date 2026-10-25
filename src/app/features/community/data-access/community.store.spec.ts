@@ -66,6 +66,33 @@ describe('CommunityStore', () => {
     expect(store.isReadOnly()).toBe(false);
   });
 
+  describe('cohortColor', () => {
+    it('is null while there is no community, and when the cohort has no color', () => {
+      expect(store.cohortColor()).toBeNull();
+
+      store.setCommunity(mockCommunity);
+      expect(store.cohortColor()).toBeNull();
+
+      store.setCommunity({ ...mockCommunity, cohortColor: null });
+      expect(store.cohortColor()).toBeNull();
+    });
+
+    it('is the color the back sends', () => {
+      store.setCommunity({ ...mockCommunity, cohortColor: '#3A86FF' });
+
+      expect(store.cohortColor()).toBe('#3A86FF');
+    });
+
+    it.each(['blue', '#FFF', '3A86FF', '#3A86FFAA', ' #3A86FF', 'url(//evil.test/x)', '#3A86FF;x'])(
+      'ignores %s: it ends in a style binding, so only #RRGGBB goes through',
+      value => {
+        store.setCommunity({ ...mockCommunity, cohortColor: value });
+
+        expect(store.cohortColor()).toBeNull();
+      },
+    );
+  });
+
   it('updates state and reacts to read-only status', () => {
     store.setCohortId(mockCohortId);
     store.setCommunity(mockCommunity);
@@ -223,6 +250,7 @@ describe('CommunityStore', () => {
 
     const withCreateForums = (isReadOnly: boolean): CohortMe => ({
       ...mockMe,
+      cohortRole: 'PROFESSOR',
       isReadOnly,
       permissions: { ...mockMe.permissions, canCreateForums: true },
     });
@@ -253,6 +281,19 @@ describe('CommunityStore', () => {
 
       store.setMe(mockMe);
       expect(store.canManageForums()).toBe(false);
+    });
+
+    it('never lets a student manage forums, even if the permission arrives as true', () => {
+      store.setMe({
+        ...mockMe,
+        cohortRole: 'STUDENT',
+        permissions: { ...mockMe.permissions, canCreateForums: true },
+      });
+      store.setCommunity(mockCommunity);
+
+      expect(store.isStaff()).toBe(false);
+      expect(store.canManageForums()).toBe(false);
+      expect(store.canCreateForums()).toBe(false);
     });
 
     it('selectedForum falls back to the first forum when every forum is archived', () => {

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  model,
+  output,
+} from '@angular/core';
 
 import { GenericBadge, GenericCard, GenericItemIcon, GenericModal } from '@2026-p4-fe/ui';
 
@@ -13,8 +21,10 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 /**
  * Purchase confirmation modal of the student shop: what is being bought, what it
  * costs and what is left, on a card the mascot peeks over (as on the login). The offer's
- * full detail lives on its page. It only confirms: the page closes it once the order is
- * accepted and announces how the order ended by toast and its tracking bar. Purely
+ * full detail lives on its page. It stays open while the order processes, then changes
+ * to its success step (`success`) when the purchase is confirmed, which
+ * has no footer and is announced politely because the page closes it by itself once its check has
+ * drawn itself (`successAnimationDone`). Purely
  * presentational: the purchase itself lives in the projected `[footer]` content.
  */
 @Component({
@@ -30,60 +40,103 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     TPipe,
   ],
   template: `
-    <generic-modal [(open)]="open" [title]="title()" size="md">
+    <generic-modal
+      [closeLabel]="'common.actions.close' | t"
+      [(open)]="open"
+      [title]="title()"
+      size="md"
+    >
       @if (shop(); as current) {
         <div class="detail">
           <!-- Same staging as the login: the mascot peeks over the top edge of the card. -->
           <div class="rig">
             <app-mascot [mood]="mood()" />
             <generic-card padding="md">
-              <div class="item" [class]="'tone-' + current.view.tone">
-                <div class="art">
-                  <generic-item-icon
-                    [kind]="current.view.kind"
-                    [tier]="current.view.tier"
-                    [size]="44"
-                  />
+              @if (success(); as done) {
+                <div class="result" role="status" aria-live="polite" aria-atomic="true">
+                  <!-- The ring draws itself, then the tick; the short pop after it is the hold
+                       whose end tells the page to close. The text carries the meaning. The ring
+                       is a rect so its corners follow the appearance (square in arcade, round in
+                       sober) from CSS. -->
+                  <svg
+                    class="check"
+                    viewBox="0 0 52 52"
+                    aria-hidden="true"
+                    focusable="false"
+                    (animationend)="onCheckAnimationEnd($event)"
+                  >
+                    <rect class="check-ring" x="3" y="3" width="46" height="46" pathLength="1" />
+                    <path class="check-tick" d="M15 27 l7.5 7.5 L37 19" pathLength="1" />
+                  </svg>
+                  <h3 class="tpi-offer-name">{{ done.name }}</h3>
+                  <p>{{ 'marketplace.shop.purchaseSuccessDetail' | t: { name: done.name } }}</p>
                 </div>
-                <div class="item-text">
-                  <generic-badge size="sm" appearance="soft" [tone]="current.view.tone">
-                    {{ current.view.typeLabel }}
-                  </generic-badge>
+              } @else if (processing()) {
+                <div class="result" role="status" aria-live="polite" aria-atomic="true">
                   <h3 class="tpi-offer-name">{{ current.offer.name }}</h3>
-                  <p>
-                    {{ current.offer.description || ('marketplace.shop.noDescription' | t) }}
-                  </p>
+                  <p>{{ 'marketplace.shop.processing' | t }}</p>
                 </div>
-              </div>
+              } @else {
+                <div class="item" [class]="'tone-' + current.view.tone">
+                  <div class="art">
+                    <generic-item-icon
+                      [kind]="current.view.kind"
+                      [tier]="current.view.tier"
+                      [size]="44"
+                    />
+                  </div>
+                  <div class="item-text">
+                    <generic-badge size="sm" appearance="soft" [tone]="current.view.tone">
+                      {{ current.view.typeLabel }}
+                    </generic-badge>
+                    <h3 class="tpi-offer-name">{{ current.offer.name }}</h3>
+                    <p>
+                      {{ current.offer.description || ('marketplace.shop.noDescription' | t) }}
+                    </p>
+                    @if (partialLives(); as count) {
+                      <p class="partial-lives-notice">
+                        {{
+                          (count === 1
+                            ? 'marketplace.shop.partialLivesNoticeOne'
+                            : 'marketplace.shop.partialLivesNoticeMany'
+                          ) | t: { count }
+                        }}
+                      </p>
+                    }
+                  </div>
+                </div>
+              }
             </generic-card>
           </div>
 
           <!-- The effect and the stock are on the card and the detail page. The compact card shows
                the validity only for an unlimited offer, so the confirmation keeps it. -->
-          @if (current.view.publicationExpiry; as expiry) {
-            <dl class="facts">
-              <div>
-                <dt>{{ 'marketplace.shop.validityTerm' | t }}</dt>
-                <dd>{{ expiry }}</dd>
-              </div>
-            </dl>
-          }
+          @if (!success() && !processing()) {
+            @if (current.view.publicationExpiry; as expiry) {
+              <dl class="facts">
+                <div>
+                  <dt>{{ 'marketplace.shop.validityTerm' | t }}</dt>
+                  <dd>{{ expiry }}</dd>
+                </div>
+              </dl>
+            }
 
-          @if (money(); as money) {
-            <dl class="balance">
-              <dt>{{ 'marketplace.shop.yourBalance' | t }}</dt>
-              <dd>{{ money.balance }}</dd>
-              <dt>{{ 'marketplace.shop.priceTerm' | t }}</dt>
-              <dd class="neg">
-                <span class="visually-hidden">{{ 'marketplace.shop.minus' | t }}</span>
-                <span aria-hidden="true">−</span>
-                {{ money.price }}
-              </dd>
-              <dt>
-                {{ money.short ? money.words.verb : ('marketplace.shop.youHaveLeft' | t) }}
-              </dt>
-              <dd [class.neg]="money.short">{{ money.rest }}</dd>
-            </dl>
+            @if (money(); as money) {
+              <dl class="balance">
+                <dt>{{ 'marketplace.shop.yourBalance' | t }}</dt>
+                <dd>{{ money.balance }}</dd>
+                <dt>{{ 'marketplace.shop.priceTerm' | t }}</dt>
+                <dd class="neg">
+                  <span class="visually-hidden">{{ 'marketplace.shop.minus' | t }}</span>
+                  <span aria-hidden="true">−</span>
+                  {{ money.price }}
+                </dd>
+                <dt>
+                  {{ money.short ? money.words.verb : ('marketplace.shop.youHaveLeft' | t) }}
+                </dt>
+                <dd [class.neg]="money.short">{{ money.rest }}</dd>
+              </dl>
+            }
           }
         </div>
       }
@@ -106,14 +159,41 @@ export class PurchaseConfirmModalComponent {
   /** True while the last purchase request failed (the mascot reacts to it). */
   readonly failed = input(false);
 
+  /** Waiting for the request or the final order confirmation. */
+  readonly processing = input(false);
+
+  /** When buying a LIFE offer that exceeds the cap, partial credit notice. */
+  readonly partialLives = input<number | null>(null);
+
+  /** Item of the confirmed purchase; turns the dialog into its success step (no footer). */
+  readonly success = input<{ readonly name: string } | null>(null);
+
   readonly open = model(false);
+
+  /** The success check finished drawing itself and its hold; the page closes the dialog then. */
+  readonly successAnimationDone = output<void>();
+
+  /** Only the hold of the check itself counts: the ring and tick animations bubble up to it. */
+  protected onCheckAnimationEnd(event: AnimationEvent): void {
+    if (event.target === event.currentTarget) {
+      this.successAnimationDone.emit();
+    }
+  }
 
   protected readonly title = computed(() => {
     this.i18n.lang();
-    return this.i18n.t('marketplace.shop.confirmPurchase');
+    return this.i18n.t(
+      this.success() ? 'marketplace.shop.purchaseSuccessTitle' : 'marketplace.shop.confirmPurchase',
+    );
   });
 
-  protected readonly mood = computed<MascotMood>(() => (this.failed() ? 'oops' : 'idle'));
+  protected readonly mood = computed<MascotMood>(() => {
+    if (this.success()) {
+      return 'happy';
+    }
+    if (this.processing()) return 'thinking';
+    return this.failed() ? 'oops' : 'idle';
+  });
 
   protected readonly shop = computed<ShopOffer | null>(() => {
     const offer = this.offer();

@@ -3,13 +3,7 @@ import { Routes } from '@angular/router';
 import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
 
-import type { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
 import { unsavedSettingsGuard } from './slices/18-system-settings/data-access/unsaved-settings.guard';
-
-const loadPlaceholder = (): Promise<typeof AdminRoutePlaceholderComponent> =>
-  import('./slices/08-resilience-error-api/ui/admin-route-placeholder.component').then(
-    m => m.AdminRoutePlaceholderComponent,
-  );
 
 // Final stub list agreed by the team: each owner only swaps the `loadComponent` of their own line.
 export const ADMIN_ROUTES: Routes = [
@@ -69,6 +63,14 @@ export const ADMIN_ROUTES: Routes = [
       },
       // 11-admin-audit (ADMIN-only, as GET /backoffice/audit)
       {
+        path: 'dashboards',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/15-admin-dashboards/pages/admin-dashboards-page/admin-dashboards-page.component').then(
+            m => m.AdminDashboardsPageComponent,
+          ),
+      },
+      {
         path: 'audit',
         canMatch: [permissionGuard('editGlobalConfig')],
         loadComponent: () =>
@@ -94,14 +96,36 @@ export const ADMIN_ROUTES: Routes = [
             m => m.LlmModelsPageComponent,
           ),
       },
-      // Placeholder, ADMIN-only; golden set test cases will live in 12-golden-set-cases
+      // 12-golden-set-cases (ADMIN-only): the institutional golden set, llm-service
+      // /api/llm/admin/golden-sets. Under golden-set so the "Calibración" tab stays selected.
       {
         path: 'llm/golden-set/cases',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
-        data: { sectionTitle: 'Casos del golden set' },
+        loadComponent: () =>
+          import('./slices/12-golden-set-cases/pages/golden-set-cases-page/golden-set-cases-page.component').then(
+            m => m.GoldenSetCasesPageComponent,
+          ),
+        data: { sectionTitle: 'Golden set institucional' },
       },
-      // 12-golden-set-profile (ADMIN-only, read only; T07 owns the institutional profile)
+      {
+        path: 'llm/golden-set/cases/:versionId',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/12-golden-set-cases/pages/golden-set-version-page/golden-set-version-page.component').then(
+            m => m.GoldenSetVersionPageComponent,
+          ),
+        data: { sectionTitle: 'Versión del golden set institucional' },
+      },
+      {
+        path: 'llm/golden-set/cases/:versionId/cases/:caseId',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/12-golden-set-cases/pages/golden-set-case-page/golden-set-case-page.component').then(
+            m => m.GoldenSetCasePageComponent,
+          ),
+        data: { sectionTitle: 'Caso del golden set institucional' },
+      },
+      // 12-golden-set-profile (ADMIN-only; the admin picks the pair, T07 owns the profile)
       {
         path: 'llm/golden-set/profile',
         canMatch: [permissionGuard('editGlobalConfig')],
@@ -120,16 +144,6 @@ export const ADMIN_ROUTES: Routes = [
             m => m.GoldenSetRunsPageComponent,
           ),
         data: { sectionTitle: 'Corridas del golden set' },
-      },
-      // 20-calibration-governance (ADMIN-only): audit trail, drafts and verification policy
-      {
-        path: 'llm/golden-set/governance',
-        canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: () =>
-          import('./slices/20-calibration-governance/pages/calibration-governance-page/calibration-governance-page.component').then(
-            m => m.CalibrationGovernancePageComponent,
-          ),
-        data: { sectionTitle: 'Gobierno de la calibración' },
       },
       // 21-rubric-templates (ADMIN-only): institutional rubric templates, llm-service
       // /api/llm/admin/rubric-templates. Under golden-set so the "Calibración" tab stays selected.
@@ -178,7 +192,7 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/17-ai-consumption/pages/domain-detail-page/domain-detail-page.component').then(
             m => m.DomainDetailPageComponent,
           ),
-        data: { sectionTitle: 'Detalle del dominio' },
+        data: { sectionTitle: 'Detalle de la funcionalidad' },
       },
       {
         path: 'ai-consumption/domains',
@@ -187,7 +201,7 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component').then(
             m => m.DomainsRankingPageComponent,
           ),
-        data: { sectionTitle: 'Dominios' },
+        data: { sectionTitle: 'Funcionalidades' },
       },
       {
         path: 'ai-consumption/timeseries',
@@ -205,7 +219,16 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/17-ai-consumption/pages/ai-consumption-users-page/ai-consumption-users-page.component').then(
             m => m.AiConsumptionUsersPageComponent,
           ),
-        data: { sectionTitle: 'Usuarios y cursos' },
+        data: { sectionTitle: 'Consumo por curso' },
+      },
+      {
+        path: 'ai-consumption/systems',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-consumption-systems-page/ai-consumption-systems-page.component').then(
+            m => m.AiConsumptionSystemsPageComponent,
+          ),
+        data: { sectionTitle: 'Sistemas' },
       },
       // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion). The events
       // of one source have their own path, so the breadcrumb is the way back to the overview.

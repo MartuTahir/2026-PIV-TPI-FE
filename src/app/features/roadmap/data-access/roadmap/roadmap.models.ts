@@ -14,8 +14,40 @@ export type NodeStatus = 'locked' | 'enabled' | 'completed' | 'failed';
 export type NodeType =
   'theory' | 'theoretical-challenge' | 'practical-challenge' | 'boss' | 'milestone';
 
-// Lives policy of a challenge node (mirror of the backend's LivesPolicy, T-15.4).
+/** Runtime values of {@link NodeType}, for validating untrusted data. */
+export const NODE_TYPES = [
+  'theory',
+  'theoretical-challenge',
+  'practical-challenge',
+  'boss',
+  'milestone',
+] as const satisfies readonly NodeType[];
+
+// Boundary the system creates at each end of a unit (HU-64, backend `NodeType.START`/`END`). It is
+// deliberately NOT a `NodeType`: that catalog is the editable one the wizard, the editor and the XP
+// rules work with, and a boundary is none of those things.
+export type NodeBoundary = 'start' | 'end';
+
+// Effects of an item a challenge lets the student use (Motor's AllowedItemEffect). Life items are
+// absent on purpose: they are consumables used outside the attempt.
+export type ItemEffect = 'ABSORB_FAILURE' | 'XP_MULTIPLIER' | 'COIN_MULTIPLIER';
+
+/** Runtime values of {@link ItemEffect}, for validating untrusted data. */
+export const ITEM_EFFECTS = [
+  'ABSORB_FAILURE',
+  'XP_MULTIPLIER',
+  'COIN_MULTIPLIER',
+] as const satisfies readonly ItemEffect[];
+
+/** Lives policy of a challenge node (mirror of the backend's LivesPolicy, T-15.4). */
 export type LivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
+
+/** Runtime values of {@link LivesPolicy}, for validating untrusted data. */
+export const LIVES_POLICIES = [
+  'STANDARD',
+  'RECOVERY',
+  'LLM',
+] as const satisfies readonly LivesPolicy[];
 
 // Closed catalog of icons a challenge can show (HU-43, P-15): same keys as GENERIC_ICONS
 // (ui/badge-icons/generic-icons.ts) — kept as plain strings here so this data-access layer
@@ -30,6 +62,18 @@ export type IconKey =
   | 'generic_key'
   | 'generic_skull';
 
+/** Runtime values of {@link IconKey}, for validating untrusted data. */
+export const ICON_KEYS = [
+  'generic_star',
+  'generic_gem',
+  'generic_sword',
+  'generic_book',
+  'generic_lightning',
+  'generic_medal',
+  'generic_key',
+  'generic_skull',
+] as const satisfies readonly IconKey[];
+
 // Type of external resource the teacher uploads for a 'theory' node — the project has no
 // file-upload backend, so the "content" is always a link (YouTube,
 // Google Drive, OneDrive, etc.), never a file of its own.
@@ -37,6 +81,12 @@ export type ResourceTheoryType = 'pdf' | 'video' | 'ppt';
 
 // PAR-01: base XP by difficulty (100 / 250 / 500). Mirror of the backend's Difficulty.
 export type Difficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
+/** Runtime values of {@link Difficulty}, for validating untrusted data. */
+export const DIFFICULTIES = [
+  'BASIC',
+  'MEDIUM',
+  'ADVANCED',
+] as const satisfies readonly Difficulty[];
 // Single source of truth for XP by difficulty — used both by the editor (to show the
 // teacher how much the challenge will be worth) and by the student's map (to actually award it).
 export const XP_BY_DIFFICULTY: Record<Difficulty, number> = {
@@ -85,9 +135,13 @@ export function defaultIconKeyOf(type: NodeType): IconKey {
 export interface Activity {
   id: string;
   name: string;
-  type: NodeType;
+  // Editable type of the node. Absent on a boundary node (`boundary`): a start/end is not an
+  // activity of the catalog, so it carries no type to edit, evaluate or award XP for.
+  type?: NodeType;
   isMandatory: boolean;
-  allowedRetries: number; // 0-3 (RF-DES-07)
+  // Attempts the Motor allows for this node's challenge (backend `allowed_retries`). Absent means
+  // the node sets no override and the Motor applies its own default (P-23): it is not "zero".
+  allowedRetries?: number;
   challengeId?: string;
   description?: string;
   // Evaluated and awards XP (every type except 'milestone' and 'theory').
@@ -114,6 +168,9 @@ export interface Activity {
   livesPolicy?: LivesPolicy;
   // Visible but not startable when false (backend T-01.4). Absent means available.
   available?: boolean;
+  // Effects of the items the challenge lets the student use. Absent means no override (the Motor
+  // decides with the challenge's own settings); an empty list means none.
+  allowedItemEffects?: ItemEffect[];
   // The Motor archived its challenge (T-32.1, HU-01 CA8): the backend turned the node off and the
   // teacher has to pick another challenge and turn it on again (T-32.2). Absent means false.
   challengeUnavailable?: boolean;
@@ -121,8 +178,38 @@ export interface Activity {
   iconKey?: IconKey;
   // Visual biome key for the 3D world (T-41.2, owned by the backend, stored verbatim).
   biome?: Biome;
+  // Availability window of the node, as the backend keeps it: ISO-8601 instants normalized to UTC
+  // (the editor works with them verbatim, it never re-parses the date). Absent means no bound.
+  availableFrom?: string;
+  availableUntil?: string;
+  // Time limit of the node's challenge in minutes (backend `time_limit_minutes`); absent means none.
+  timeLimitMinutes?: number | null;
+  // Whether the node uses the platform AI (backend `uses_ai`). Absent means false: a node does not
+  // use the AI until the teacher turns it on, and the course can forbid it.
+  usesAi?: boolean;
   // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
   contentId?: string;
+  // Start or end node the system creates per unit (HU-64), with no `type`. A boundary is read-only
+  // for every front flow: it is never created, edited, moved, deleted or connected here. Absent on
+  // every editable node.
+  boundary?: NodeBoundary;
+}
+
+/** Whether a node is a start/end boundary the system owns (HU-64), never an editable activity. */
+export function isBoundaryNode(node: Pick<Activity, 'boundary'>): boolean {
+  return node.boundary === 'start' || node.boundary === 'end';
+}
+
+/**
+ * An activity the front can draw, edit and evaluate: it is not a boundary and it always carries
+ * its catalog type. Every screen that lists, types or indexes nodes works on this shape, so a
+ * boundary cannot reach it.
+ */
+export type EditableActivity = Activity & { type: NodeType };
+
+/** Narrows an activity to one the front may draw or edit; a boundary (or an untyped node) is not. */
+export function isEditableActivity(node: Activity): node is EditableActivity {
+  return !isBoundaryNode(node) && node.type !== undefined;
 }
 
 /** A Courses file a content node can be linked to (HU-04). */
@@ -204,6 +291,17 @@ export interface RuleGroup {
 /** A rule tree as the backend sends and receives it: leaves are nodes, groups combine them. */
 export type RuleNode = RuleLeaf | RuleGroup;
 
+/**
+ * Payload that saves the unlock rules of a node: the flat body (mode plus prerequisites) or the
+ * tree when it needs one. An empty list with no tree clears the rules.
+ */
+export interface RuleSaveRequest {
+  mode: PrerequisiteMode;
+  prerequisiteIds: string[];
+  /** Only when the rule has groups or a minimum XP a flat list would lose. */
+  rule?: RuleGroup;
+}
+
 /** Effective unlock rules of a node after saving — mirror of the backend's RulesResponse. */
 export interface NodeRules {
   nodeId: string;
@@ -225,14 +323,20 @@ export interface CourseOverview extends CourseSummary {
   nodes: number;
   /** Biome of the first section, for the course cover; absent when it has no sections. */
   firstBiome?: Biome;
+  /** The roadmap could not be read (not a 404): `sections` and `nodes` are unknown, not zero. */
+  loadFailed?: boolean;
 }
 
 /** Creation/edition of an activity from the teacher's editor (Phase 2). */
 export interface NewActivity {
+  /** Item effects are persisted after creation through their dedicated endpoint. */
+  allowedItemEffects?: ItemEffect[];
   name: string;
   type: NodeType;
   isMandatory: boolean;
-  allowedRetries: number;
+  // Attempts the challenge allows (backend `allowed_retries`). Absent sends no override, so the
+  // Motor keeps deciding (P-23); it is not the same as zero attempts.
+  allowedRetries?: number | null;
   description?: string;
   difficulty?: Difficulty;
   resourceUrl?: string;
@@ -250,6 +354,14 @@ export interface NewActivity {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
+  // Availability window of the node, ISO-8601 instants (the backend normalizes them to UTC).
+  // Absent on a create leaves the node without a bound; the editor has no field for them yet.
+  availableFrom?: string;
+  availableUntil?: string;
+  // Time limit of the node's challenge in minutes (backend `time_limit_minutes`). Absent means none.
+  timeLimitMinutes?: number | null;
+  // Whether the node uses the platform AI (backend `uses_ai`). Absent keeps it off.
+  usesAi?: boolean;
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
   contentId?: string | null;
 }
@@ -273,6 +385,83 @@ export interface Section {
   // The same rule as a tree, only when it says more than mode + units: a minimum XP (HU-58).
   // Absent for no rule or a flat one, which is read from the two fields above.
   rule?: RuleGroup;
+  // Availability window of the unit, ISO-8601 instants as the backend normalizes them to UTC.
+  // Absent means the unit has no bound.
+  availableFrom?: string;
+  availableUntil?: string;
+  // Subsections of the section (HU-58), nested as the backend sends them: a subsection may
+  // have its own, like in Courses. Absent when it has none.
+  subsections?: Section[];
+  // Section that holds this subsection (HU-58); absent on a unit.
+  parentSectionId?: string;
+}
+
+/**
+ * The units and, after each one, its subsections at any depth (HU-58): every section that can hold
+ * nodes, each zone before its own zones.
+ */
+export function withSubsections(sections: readonly Section[]): Section[] {
+  return sections.flatMap(section => [section, ...withSubsections(section.subsections ?? [])]);
+}
+
+/** Activities of units and zones, in section order and then activity order. */
+export function activitiesOf(sections: readonly Section[]): Activity[] {
+  return withSubsections(sections).flatMap(section => section.activities);
+}
+
+/** Zones (direct subsections) of a section in their order among siblings (HU-58). */
+export function zonesOf(section: Section): Section[] {
+  return [...(section.subsections ?? [])].sort((a, b) => a.order - b.order);
+}
+
+/**
+ * A section with the nodes of all its zones at any depth (HU-58): its own nodes first, then each
+ * zone's in order. A section is complete only with every zone inside it, so its counts and its
+ * completion use these. A section without zones comes back as is.
+ */
+export function unitWithZoneNodes(section: Section): Section {
+  const zones = zonesOf(section);
+  if (zones.length === 0) return section;
+  return {
+    ...section,
+    activities: [
+      ...section.activities,
+      ...zones.flatMap(zone => unitWithZoneNodes(zone).activities),
+    ],
+  };
+}
+
+/** Direct zone of a section that holds a node at any depth; undefined for the section's own. */
+export function zoneOfNode(section: Section, nodeId: string): Section | undefined {
+  return zonesOf(section).find(zone =>
+    unitWithZoneNodes(zone).activities.some(activity => activity.id === nodeId),
+  );
+}
+
+/**
+ * Whether the zones of a section are done (HU-58), like the backend's completion: every mandatory
+ * node inside them, at any depth, is completed. True for a section without zones. A section is
+ * complete only with its zones, even though their challenges are not drawn on its island.
+ */
+export function zonesComplete(section: Section, completedIds: ReadonlySet<string>): boolean {
+  return zonesOf(section).every(zone =>
+    unitWithZoneNodes(zone).activities.every(
+      activity => !activity.isMandatory || completedIds.has(activity.id),
+    ),
+  );
+}
+
+/**
+ * Sections from a unit down to the one asked (HU-58): `[unit, zone, …, section]`, empty when it is
+ * not in the roadmap. A unit's path is just itself.
+ */
+export function sectionPath(sections: readonly Section[], sectionId: string): Section[] {
+  for (const section of sections) {
+    if (section.id === sectionId) return [section];
+    const below = sectionPath(section.subsections ?? [], sectionId);
+    if (below.length > 0) return [section, ...below];
+  }
+  return [];
 }
 
 export interface Roadmap {
@@ -282,6 +471,11 @@ export interface Roadmap {
   // Prerequisites between nodes (connection graph, RF-CUR graphic editor). Kept
   // as a DAG: the adapter rejects self-loops, cycles and duplicates — mirrors POST /conexiones.
   connections: Connection[];
+  /**
+   * Typed relations stored for this roadmap (HU-65). Absent in roadmaps saved before they existed:
+   * the mock migrates them to an empty list when it loads one.
+   */
+  relations?: RoadmapRelation[];
   /** Flag indicating whether the cohort is archived (read-only for roadmap and ranking). */
   archived?: boolean;
   /**
@@ -310,6 +504,8 @@ export interface NewSection {
   biome?: Biome;
   /** Visible description of the unit; the backend does not store it yet (kept in the form). */
   description?: string;
+  /** Unit the new section goes into as a zone (HU-58); only on create, absent for a unit. */
+  parentSectionId?: string;
 }
 
 /** Prerequisite: `nodeDestinationId` cannot be entered without completing `nodeOriginId`. */
@@ -317,6 +513,32 @@ export interface Connection {
   id: string;
   nodeOriginId: string;
   nodeDestinationId: string;
+}
+
+/**
+ * Closed catalog of relation types defined by DEC-018 (HU-65). `REQUIRES` is the only one that
+ * blocks the target; the other four are informative.
+ */
+export type CatalogRelationType =
+  'REQUIRES' | 'RECOMMENDS' | 'BELONGS_TO' | 'PART_OF' | 'RELATED_TO';
+
+/**
+ * A persisted typed relation of the roadmap (HU-65): any of the five catalog types, between two
+ * nodes or two units. `requires` is read from the node or unit rules, so it is never created here.
+ */
+export interface RoadmapRelation {
+  id: string;
+  sourceId: string;
+  targetId: string;
+  relationType: CatalogRelationType;
+  /** Own name of the edge; absent means the translated name of its type. */
+  label?: string | null;
+  /** Whether the student sees the edge; the teacher always does. */
+  visible: boolean;
+  /** True only for `requires`, the type that unlocks the target (HU-65 CA4). */
+  affectsUnlock: boolean;
+  /** Level the relation was stored at; the node map only draws the node ones. */
+  element?: 'node' | 'section';
 }
 
 /**

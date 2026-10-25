@@ -2,66 +2,49 @@
   display: block;
 }
 
-/* Same fixed frame as the quiz composition: the whole question fits the window. */
-.question-editor-container {
+/* What the page shows behind the panel: the loading, or the reason there is nothing to write. */
+.page-state {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  height: calc(100vh - 7.5rem);
-  max-height: calc(100vh - 7.5rem);
-  box-sizing: border-box;
-  overflow: hidden;
+  align-items: flex-start;
+  gap: var(--space-3);
 }
 
-/* Header: a single line */
-.editor-header {
-  flex: none;
+/*
+ * The forms of the types the professor left keep what was written, out of sight (HU122). The
+ * wrapper carries the hidden state: the form has its own display rules, which would win over it.
+ */
+.editor-slot {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 2px solid var(--tpi-border);
+  flex-direction: column;
 }
 
-.page-title {
-  margin: 0;
-  font-size: 1.375rem;
-  font-weight: 700;
-  color: var(--text-primary);
+.editor-slot[hidden] {
+  display: none;
 }
 
-.delete-action {
-  margin-left: auto;
-}
-
-/* Form: the two columns fill the space between the header and the actions */
 .editor-form {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-height: 0;
-}
-
-.editor-body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
 }
 
-.editor-body > app-theory-item-form {
-  height: auto;
-}
-
-/* Footer Actions */
-.form-actions-footer {
-  flex: none;
+/* Cancel and the deletion on the left of the footer, the save on the right. */
+.foot-start {
   display: flex;
-  justify-content: flex-end;
   align-items: center;
-  gap: 1rem;
-  border-top: 2px solid var(--tpi-border);
-  padding-top: 0.75rem;
+  gap: var(--space-3);
+}
+
+/* The error takes the focus programmatically; the callout itself shows where it is. */
+.alert-container:focus {
+  outline: none;
+}
+
+.alert-container:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 /* Statement of the question being retired, inside the confirmation. */
@@ -77,14 +60,5 @@
 }
 
 .editor-categories {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
   min-width: 0;
-}
-
-.editor-categories-title {
-  margin: 0;
-  font-size: var(--fs-body);
-  font-weight: 600;
 }

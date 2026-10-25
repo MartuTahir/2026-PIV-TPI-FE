@@ -13,6 +13,7 @@
     <div class="form-row">
       <generic-input
         [label]="'invitation.register.firstNames' | t"
+        [required]="true"
         [value]="form.controls.firstNames.value"
         (valueChange)="form.controls.firstNames.setValue($event)"
         (focusout)="form.controls.firstNames.markAsTouched()"
@@ -24,6 +25,7 @@
       />
       <generic-input
         [label]="'invitation.register.lastNames' | t"
+        [required]="true"
         [value]="form.controls.lastNames.value"
         (valueChange)="form.controls.lastNames.setValue($event)"
         (focusout)="form.controls.lastNames.markAsTouched()"
@@ -37,6 +39,7 @@
 
     <generic-input
       [label]="'invitation.register.studentNumber' | t"
+      [required]="true"
       [value]="form.controls.legajo.value"
       (valueChange)="form.controls.legajo.setValue($event)"
       (focusout)="form.controls.legajo.markAsTouched()"
@@ -49,7 +52,10 @@
 
     <div class="field">
       <generic-input
+        [revealLabel]="'auth.login.showPassword' | t"
+        [hideLabel]="'auth.login.hidePassword' | t"
         [label]="'invitation.register.password' | t"
+        [required]="true"
         type="password"
         [revealable]="true"
         [value]="form.controls.password.value"
@@ -69,7 +75,10 @@
     </div>
 
     <generic-input
+      [revealLabel]="'auth.login.showPassword' | t"
+      [hideLabel]="'auth.login.hidePassword' | t"
       [label]="'invitation.register.confirmPassword' | t"
+      [required]="true"
       type="password"
       [revealable]="true"
       [value]="form.controls.confirmPassword.value"
@@ -120,7 +129,6 @@
 
     <app-terms-acceptance
       role="STUDENT"
-      [compact]="true"
       [checked]="form.controls.acceptTerms.value"
       (checkedChange)="form.controls.acceptTerms.setValue($event)"
       (checkboxBlur)="form.controls.acceptTerms.markAsTouched()"

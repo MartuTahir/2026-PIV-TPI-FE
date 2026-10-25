@@ -11,13 +11,16 @@ import {
   GenericCallout,
   GenericCard,
   GenericEmptyState,
-  GenericSkeleton,
+  GenericIcon,
+  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { StatusView, statusView } from '../../../../core/ui/status/status-tone';
 import { CohortStatus, MyCohortSummary } from '../../../courses/data-access/course-cohort.models';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { isSessionFailure } from '../../data-access/load-failure';
 import type { CourseOverview } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 
@@ -27,6 +30,11 @@ const COHORT_STATUS_ORDER: readonly CohortStatus[] = ['ACTIVE', 'DRAFT', 'ARCHIV
 /** A course of the teacher with the size of its roadmap and its Courses lifecycle status. */
 interface TeacherCourse extends CourseOverview {
   status: CohortStatus;
+}
+
+/** Whether a roadmap read failed because the course has no roadmap yet (the only "really 0"). */
+function isMissingRoadmap(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && 'status' in err && err.status === 404;
 }
 
 /**
@@ -46,7 +54,8 @@ interface TeacherCourse extends CourseOverview {
     GenericCallout,
     GenericCard,
     GenericEmptyState,
-    GenericSkeleton,
+    GenericIcon,
+    GenericSpinner,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,6 +73,9 @@ export class TeacherHomePageComponent {
 
   /** Whether the course list is loading, loaded, or failed to load. */
   readonly loadState = signal<'loading' | 'ready' | 'error'>('loading');
+
+  /** Whether the list failed because the session is gone, so the message says to sign in again. */
+  readonly sessionFailed = signal(false);
 
   constructor() {
     this.load();
@@ -90,8 +102,9 @@ export class TeacherHomePageComponent {
           this.courses.set(courses);
           this.loadState.set('ready');
         },
-        error: () => {
+        error: (error: unknown) => {
           this.courses.set([]);
+          this.sessionFailed.set(isSessionFailure(error));
           this.loadState.set('error');
         },
       });
@@ -110,7 +123,14 @@ export class TeacherHomePageComponent {
         nodes: roadmap.sections.reduce((n, s) => n + s.activities.length, 0),
         firstBiome: roadmap.sections[0]?.biome,
       })),
-      catchError(() => of({ ...base, sections: 0, nodes: 0 })),
+      // A course without a roadmap yet is really empty; any other failure must not read as "0".
+      catchError((err: unknown) =>
+        of(
+          isMissingRoadmap(err)
+            ? { ...base, sections: 0, nodes: 0 }
+            : { ...base, sections: 0, nodes: 0, loadFailed: true },
+        ),
+      ),
     );
   }
 
@@ -123,15 +143,9 @@ export class TeacherHomePageComponent {
     return this.i18n.has(key) ? key : status;
   }
 
-  protected statusTone(status: CohortStatus): 'green' | 'gold' | 'neutral' {
-    switch (status) {
-      case 'ACTIVE':
-        return 'green';
-      case 'DRAFT':
-        return 'gold';
-      default:
-        return 'neutral';
-    }
+  /** Tone, appearance and icon of the course badge: a current course is done, the rest idle (§12). */
+  protected statusBadge(status: CohortStatus): StatusView {
+    return statusView(status === 'ACTIVE' ? 'done' : 'idle');
   }
 }
 

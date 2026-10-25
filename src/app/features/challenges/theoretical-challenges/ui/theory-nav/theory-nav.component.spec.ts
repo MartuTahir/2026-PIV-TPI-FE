@@ -21,14 +21,16 @@ describe('TheoryNavComponent', () => {
     });
   });
 
-  it('renders only Corrección pendiente (HU36) while Generar con IA (HU85) is hidden', () => {
+  it('renders correction and integrity review, without the generator of one course (HU120)', () => {
     const { fixture } = render();
     const root = fixture.nativeElement as HTMLElement;
     const links = root.querySelectorAll('nav a');
 
-    expect(links.length).toBe(1);
+    expect(links.length).toBe(2);
     expect(links[0]?.textContent?.trim()).toBe('Corrección pendiente');
     expect(links[0]?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
+    expect(links[1]?.textContent?.trim()).toBe('Revisión de integridad');
+    expect(links[1]?.getAttribute('href')).toBe('/challenges/theoretical/integrity');
   });
 
   it('no longer offers the quiz list or the question bank as tabs', () => {

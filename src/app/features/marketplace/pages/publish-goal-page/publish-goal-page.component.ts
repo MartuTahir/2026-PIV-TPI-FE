@@ -15,13 +15,15 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericSkeleton,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { FormLeave } from '../../data-access/form-leave';
-import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalCreateRequest, GoalUpdateRequest } from '../../data-access/course-goals-manage.models';
@@ -38,6 +40,8 @@ import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalFormComponent } from '../../ui/goal-form/goal-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
 /**
  * Container page for creating a collective goal (either as draft or immediately published).
  * US-9480, Taiga #9545.
@@ -50,6 +54,8 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     GenericCallout,
     GenericSkeleton,
     GenericConfirmModal,
+    GenericTitle,
+    BackLinkComponent,
     CourseClosedNoticeComponent,
     GoalFormComponent,
     ManageForbiddenStateComponent,
@@ -62,7 +68,13 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
       <section class="editor-page">
         <div class="head-block">
           <header>
-            <h1>{{ 'marketplace.goals.manage.createTitle' | t }}</h1>
+            <app-back-link
+              [to]="link(courseId(), 'goals')"
+              [label]="'marketplace.professor.goals.backToSection' | t"
+            />
+            <generic-title [level]="1">
+              {{ 'marketplace.goals.manage.createTitle' | t }}
+            </generic-title>
             <p class="subtitle">{{ subtitle() }}</p>
           </header>
         </div>
@@ -145,7 +157,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
   styleUrl: './publish-goal-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PublishGoalPageComponent implements FormLeaveConfirmable {
+export class PublishGoalPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly catalogManage = inject(CatalogManageService);
@@ -153,6 +165,8 @@ export class PublishGoalPageComponent implements FormLeaveConfirmable {
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
   private readonly context = inject(CourseMarketContextService);
+
+  protected readonly link = injectManageMarketLink();
 
   readonly courseId = input.required<string>();
 
@@ -253,7 +267,7 @@ export class PublishGoalPageComponent implements FormLeaveConfirmable {
   }
 
   goBack(): void {
-    void this.router.navigate(['/marketplace/manage', this.courseId(), 'goals']);
+    void this.router.navigate(this.link(this.courseId(), 'goals'));
   }
 
   onSubmit(event: { request: GoalCreateRequest | GoalUpdateRequest; asDraft: boolean }): void {
@@ -291,7 +305,7 @@ export class PublishGoalPageComponent implements FormLeaveConfirmable {
               : 'marketplace.goals.manage.toasts.published',
           ),
         );
-        this.leave.leaveAfterSave(['/marketplace/manage', this.courseId(), 'goals']);
+        this.leave.leaveAfterSave(this.link(this.courseId(), 'goals'));
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);
@@ -307,7 +321,7 @@ export class PublishGoalPageComponent implements FormLeaveConfirmable {
               this.i18n.t('marketplace.goals.manage.toasts.createError'),
             ),
           );
-          this.fieldErrors.set(mapGoalApiError(err).fieldErrors);
+          this.fieldErrors.set(mapGoalApiError(err, this.i18n).fieldErrors);
         }
       },
     });

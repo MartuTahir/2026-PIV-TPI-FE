@@ -1,5 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
+import type {
+  CourseContent,
+  CourseContentDraft,
+  SectionContentPublishRequest,
+} from '../../../courses/data-access/course-content.models';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
@@ -46,6 +51,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
   async function create(
     sections: Section[] = UNITS,
     initialSectionId = '',
+    pool: ChallengePoolCatalog = POOL,
   ): Promise<ComponentFixture<NodeCreationWizardComponent>> {
     await TestBed.configureTestingModule({
       imports: [NodeCreationWizardComponent],
@@ -53,7 +59,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     }).compileComponents();
     const fixture = TestBed.createComponent(NodeCreationWizardComponent);
     fixture.componentRef.setInput('sections', sections);
-    fixture.componentRef.setInput('challengePool', POOL);
+    fixture.componentRef.setInput('challengePool', pool);
     if (initialSectionId) fixture.componentRef.setInput('initialSectionId', initialSectionId);
     fixture.detectChanges();
     return fixture;
@@ -164,6 +170,35 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(component.challengeTitle()).toBe('Quiz de memoria');
   });
 
+  it('never shows the id of a challenge that is not in the pool', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.challengeId.set('99999999-9999-9999-9999-999999999999');
+
+    expect(component.challengeTitle()).toBe(es.challengePool.currentMissing);
+    expect(component.challengeTitle()).not.toContain('9999');
+  });
+
+  it('labels a challenge without title with a neutral text, in the selector and in the review', async () => {
+    const id = '33333333-3333-3333-3333-333333333333';
+    const fixture = await create(UNITS, '', {
+      ...POOL,
+      THEORETICAL: {
+        status: 'ready',
+        challenges: [{ ...POOL.THEORETICAL.challenges[0], challengeId: id, title: '' }],
+      },
+    });
+    const component = fixture.componentInstance;
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.challengeId.set(id);
+
+    expect(component.challengeOptions().map(option => option.label)).toEqual([
+      es.challengePool.untitled,
+    ]);
+    expect(component.challengeTitle()).toBe(es.challengePool.untitled);
+  });
+
   it('announces the loading, empty and error states with aria-live', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;
@@ -181,12 +216,19 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
       (fixture.nativeElement as HTMLElement).querySelector('[aria-live="polite"]'),
     ).toBeTruthy();
 
+    // The live line exists before the notice, so the notice is read when it appears.
+    const live = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'p.tpi-sr-only[aria-live="polite"]',
+    );
+    expect(live?.textContent?.trim()).toBe('');
+
     fixture.componentRef.setInput('challengePool', {
       PRACTICAL: { status: 'empty', challenges: [] },
       THEORETICAL: { status: 'empty', challenges: [] },
     });
     fixture.detectChanges();
     expect(text(fixture)).toContain('Sin desafíos disponibles');
+    expect(live?.textContent).toContain('Sin desafíos disponibles');
 
     fixture.componentRef.setInput('challengePool', {
       PRACTICAL: { status: 'error', challenges: [] },
@@ -194,6 +236,9 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     });
     fixture.detectChanges();
     expect(text(fixture)).toContain('No se pudieron cargar los desafíos');
+    expect(text(fixture)).toContain('El servicio de desafíos no respondió');
+    expect(text(fixture)).not.toMatch(/Motor|backend/i);
+    expect(live?.textContent).toContain('No se pudieron cargar los desafíos');
   });
 
   it('asks to read the challenge pool again from the error message', async () => {
@@ -275,6 +320,20 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(text(fixture)).toContain(es.entityEditor.materialRequired);
     component.goToStep('review');
     expect(component.activeStepId()).toBe('detail');
+  });
+
+  it('words the material load failure for a new node, without Materias nor "modify" (audit ERR-318)', async () => {
+    const fixture = await create();
+    fixture.componentRef.setInput('materialsOf', () => ({ status: 'error', materials: [] }));
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.goToStep('detail');
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('No pudimos cargar los materiales disponibles');
+    expect(text(fixture)).toContain('Intentá nuevamente para poder asociar un recurso');
+    expect(text(fixture)).not.toMatch(/Materias|se modifica|Motor/i);
   });
 
   it('does not create a reading when the unit materials could not be listed', async () => {
@@ -544,5 +603,131 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     component.goToStep('sectionForm');
     fixture.detectChanges();
     expect(text(fixture)).not.toContain('¿Dónde va la unidad en el curso?');
+  });
+
+  it('offers consuming or recovering a life on a challenge, never the LLM', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.nodeTypeValue = 'practical-challenge';
+    component.goToStep('detail');
+    fixture.detectChanges();
+
+    expect(component.livesOptions().map(option => option.label)).toEqual([
+      'Consume vida',
+      'Recuperación de vida',
+    ]);
+    expect(text(fixture)).not.toContain('LLM');
+
+    component.livesPolicyValue = 'RECOVERY';
+    let result: NodeWizardResult | undefined;
+    component.completed.subscribe(r => (result = r));
+    component.name.set('Práctica');
+    component.challengeId.set('11111111-1111-1111-1111-111111111111');
+    component.create();
+
+    expect(result?.node.livesPolicy).toBe('RECOVERY');
+  });
+
+  it('locks the AI switch off when the course has the AI disabled', async () => {
+    const fixture = await create();
+    fixture.componentRef.setInput('materialsOf', () => ({
+      status: 'ready',
+      materials: [{ contentId: 'm1', title: 'Video de punteros' }],
+    }));
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('aiEnabled', false);
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.goToStep('detail');
+    fixture.detectChanges();
+
+    expect(component.aiAllowed()).toBe(false);
+    expect(text(fixture)).toContain(es.entityEditor.usesAiDisabledHint);
+
+    component.usesAi.set(true);
+    let result: NodeWizardResult | undefined;
+    component.completed.subscribe(r => (result = r));
+    component.name.set('Lectura');
+    component.contentId.set('m1');
+    component.create();
+
+    expect(result?.node.usesAi).toBe(false);
+  });
+  describe('uploading material directly from the wizard (HU-69, #582)', () => {
+    it('offers the segmented toggle between existing and upload when cohort and section are set', async () => {
+      const fixture = await readingOfU1();
+      fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+      fixture.componentRef.setInput('courseSectionId', 'section-1');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.theory-source-toggle generic-segmented')).not.toBeNull();
+    });
+
+    it('links the uploaded content directly, enables review and displays in review step', async () => {
+      const fixture = await readingOfU1();
+      fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+      fixture.componentRef.setInput('courseSectionId', 'section-1');
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      const uploaded: CourseContent = {
+        id: 'new-uploaded-content-1',
+        courseCohortId: 'cohort-1',
+        courseSectionId: 'section-1',
+        type: 'FILE',
+        title: 'Teoría de grafos.pdf',
+        externalUrl: null,
+        fileName: 'grafos.pdf',
+        contentType: 'application/pdf',
+        size: 2048,
+        status: 'READY',
+        createdDatetime: '2026-10-24T10:00:00Z',
+      };
+
+      fixture.componentRef.setInput('uploadedContent', uploaded);
+      fixture.detectChanges();
+
+      expect(component.contentId()).toBe('new-uploaded-content-1');
+      expect(component.name()).toBe('Teoría de grafos.pdf');
+      expect(component.hasMaterial()).toBe(true);
+      expect(component.materialTitle()).toBe('Teoría de grafos.pdf');
+
+      component.goToStep('review');
+      fixture.detectChanges();
+
+      expect(component.activeStepId()).toBe('review');
+      expect(text(fixture)).toContain('Teoría de grafos.pdf');
+
+      let emitted: NodeWizardResult | undefined;
+      component.completed.subscribe(r => {
+        emitted = r;
+      });
+      component.create();
+
+      expect(emitted?.node.contentId).toBe('new-uploaded-content-1');
+      expect(emitted?.node.name).toBe('Teoría de grafos.pdf');
+    });
+
+    it('emits the upload request with the selected course section', async () => {
+      const fixture = await readingOfU1();
+      fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+      fixture.componentRef.setInput('courseSectionId', 'section-1');
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      const draft: CourseContentDraft = {
+        type: 'LINK',
+        title: 'Reference',
+        url: 'https://example.com',
+      };
+      let emitted: SectionContentPublishRequest | undefined;
+      component.contentUploadRequested.subscribe(request => (emitted = request));
+
+      component.onContentUploadRequested(draft);
+
+      expect(emitted).toEqual({ draft, courseSectionId: 'section-1' });
+    });
   });
 });

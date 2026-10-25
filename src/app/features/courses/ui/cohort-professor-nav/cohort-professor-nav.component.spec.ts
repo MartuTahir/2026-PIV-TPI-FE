@@ -20,13 +20,9 @@ describe('CohortProfessorNavComponent', () => {
         provideRouter([
           { path: 'courses/:cohortId/general', component: DummyRouteComponent },
           { path: 'courses/:cohortId/participants', component: DummyRouteComponent },
-          { path: 'courses/:cohortId/roster', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/community', component: DummyRouteComponent },
           { path: 'courses/:cohortId/settings', component: DummyRouteComponent },
-          { path: 'courses/:cohortId/settings/ai', component: DummyRouteComponent },
-          {
-            path: 'courses/:cohortId/general/sections/:sectionId/settings',
-            component: DummyRouteComponent,
-          },
+          { path: 'courses/:cohortId/parameters', component: DummyRouteComponent },
         ]),
       ],
     }).compileComponents();
@@ -34,196 +30,136 @@ describe('CohortProfessorNavComponent', () => {
     router = TestBed.inject(Router);
     fixture = TestBed.createComponent(CohortProfessorNavComponent);
     fixture.componentRef.setInput('cohortId', 'test-cohort-123');
-    fixture.componentRef.setInput('canWrite', true);
+    fixture.componentRef.setInput('aiEnabled', true);
     fixture.detectChanges();
   });
 
-  it('renders navigation bar with accessible role and label', () => {
+  it('renders the main navigation with the administration screens removed from tabs', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const nav = compiled.querySelector('nav');
-    expect(nav?.getAttribute('aria-label')).toBe('Navegación del curso');
+    const links = compiled.querySelectorAll('a.nav-link');
+    const hrefs = Array.from(links).map(link => link.getAttribute('href'));
 
-    const menubar = compiled.querySelector('ul.nav-list');
-    expect(menubar?.getAttribute('role')).toBe('menubar');
-  });
-
-  it('renders all main cohort navigation links with correct labels and user icon for participants', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const links = compiled.querySelectorAll('.nav-link');
     expect(links.length).toBe(7);
+    expect(hrefs).toContain('/courses/test-cohort-123/general');
+    expect(hrefs).toContain('/courses/test-cohort-123/participants');
+    expect(hrefs).toContain('/courses/test-cohort-123/community');
+    expect(hrefs).toContain('/courses/test-cohort-123/ai-consumption');
+    expect(hrefs).not.toContain('/courses/test-cohort-123/settings');
+    expect(hrefs).not.toContain('/courses/test-cohort-123/groups');
+    expect(hrefs).not.toContain('/courses/test-cohort-123/parameters');
+    // The bank moved to the "Administrar curso" menu of the header.
+    expect(hrefs).not.toContain('/courses/test-cohort-123/question-bank');
 
-    const textContent = compiled.textContent;
-    expect(textContent).toContain('General');
-    expect(textContent).not.toContain('Chat');
-    expect(textContent).toContain('Participantes');
-    expect(textContent).not.toContain('Invitaciones');
-    expect(textContent).not.toContain('Secciones');
-    expect(textContent).not.toContain('Padrón de Alumnos');
-    expect(textContent).not.toContain('Solicitudes Pendientes');
-    expect(textContent).toContain('Asistencias');
-    expect(textContent).toContain('Calificaciones');
-    expect(textContent).toContain('Grupos');
-    // HU111: the professor's question bank of the course.
-    expect(textContent).toContain('Banco de preguntas');
-    expect(textContent).toContain('Configuración');
-
-    const participantsLink = Array.from(links).find(l =>
-      l.textContent?.includes('Participantes'),
-    ) as HTMLElement;
-    expect(participantsLink).toBeTruthy();
-    expect(participantsLink.getAttribute('role')).toBe('menuitem');
-    expect(participantsLink.getAttribute('aria-label')).toBe('Participantes');
-  });
-
-  it('constructs correct routerLinks with cohortId including participants', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const links = compiled.querySelectorAll('a.nav-link');
-    const hrefs = Array.from(links).map(l => l.getAttribute('href'));
-
-    expect(hrefs.some(href => href?.includes('/courses/test-cohort-123/general'))).toBe(true);
-    expect(hrefs.some(href => href?.includes('/courses/test-cohort-123/participants'))).toBe(true);
-    expect(hrefs.some(href => href?.includes('/courses/test-cohort-123/question-bank'))).toBe(true);
-  });
-
-  it('highlights the participants tab with active class when navigating to /courses/:cohortId/participants (CA-1)', async () => {
-    await router.navigateByUrl('/courses/test-cohort-123/participants');
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    const links = compiled.querySelectorAll('a.nav-link');
-    const participantsLink = Array.from(links).find(l =>
-      l.textContent?.includes('Participantes'),
-    ) as HTMLElement;
-    const generalLink = Array.from(links).find(l =>
-      l.textContent?.includes('General'),
-    ) as HTMLElement;
-
-    expect(participantsLink.classList.contains('active')).toBe(true);
-    expect(generalLink.classList.contains('active')).toBe(false);
-  });
-
-  it('shows a student content, their own attempts and their own attendance', () => {
-    fixture.componentRef.setInput('isStudent', true);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    const hrefs = Array.from(compiled.querySelectorAll('a.nav-link')).map(l =>
-      l.getAttribute('href'),
-    );
-
-    expect(hrefs).toEqual([
-      '/courses/test-cohort-123/general',
-      '/courses/test-cohort-123/my-attempts',
-      '/courses/test-cohort-123/my-attendance',
-    ]);
     expect(compiled.textContent).toContain('Asistencias');
-    expect(compiled.textContent).toContain('Mis intentos');
+    expect(compiled.textContent).toContain('Calificaciones');
+    expect(compiled.textContent).toContain('Comunidad');
+    expect(compiled.textContent).not.toContain('Banco de preguntas');
+    expect(compiled.textContent).toContain('IA');
+    expect(compiled.textContent).not.toContain('Chat');
+    expect(compiled.textContent).not.toContain('Invitaciones');
+    expect(compiled.textContent).not.toContain('Padrón de Alumnos');
   });
 
-  it('supports accessible keyboard navigation attributes (CA-2)', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const links = compiled.querySelectorAll<HTMLAnchorElement>('a.nav-link');
+  it('links the Market tab to the course market and hides it when read-only or archived', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const hrefs = (): (string | null)[] =>
+      Array.from(el.querySelectorAll('a.nav-link')).map(link => link.getAttribute('href'));
 
-    links.forEach(link => {
+    expect(hrefs()).toContain('/courses/test-cohort-123/market');
+
+    fixture.componentRef.setInput('canWrite', false);
+    fixture.detectChanges();
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/market');
+
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.componentRef.setInput('isArchived', true);
+    fixture.detectChanges();
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/market');
+  });
+
+  it('shows the course name and separator only in sticky mode', () => {
+    fixture.componentRef.setInput('courseName', 'Arquitectura de Sistemas Operativos');
+    fixture.componentRef.setInput('isSticky', false);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.nav-course-identity')).toBeNull();
+
+    fixture.componentRef.setInput('isSticky', true);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.nav-course-name')?.textContent?.trim()).toBe(
+      'Arquitectura de Sistemas Operativos',
+    );
+    expect(compiled.querySelector('.nav-separator')?.textContent?.trim()).toBe('|');
+  });
+
+  it('keeps the navigation accessible and hides AI when disabled', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('nav')?.getAttribute('aria-label')).toBe('Navegación del curso');
+    compiled.querySelectorAll<HTMLAnchorElement>('a.nav-link').forEach(link => {
       expect(link.getAttribute('role')).toBe('menuitem');
       expect(link.getAttribute('aria-label')).toBeTruthy();
       expect(link.tabIndex).toBeGreaterThanOrEqual(0);
     });
+
+    fixture.componentRef.setInput('aiEnabled', false);
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('a[href$="/ai-consumption"]'),
+    ).toBeNull();
   });
 
-  it('does not render course name when not sticky even if courseName is provided', () => {
-    fixture.componentRef.setInput('courseName', 'Arquitectura de Sistemas Operativos');
-    fixture.componentRef.setInput('isSticky', false);
+  it('shows student navigation with community and wellbeing', () => {
+    fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.nav-course-identity')).toBeNull();
+    const hrefs = Array.from(compiled.querySelectorAll<HTMLAnchorElement>('a.nav-link')).map(link =>
+      link.getAttribute('href'),
+    );
+
+    expect(hrefs).toEqual([
+      '/courses/test-cohort-123/general',
+      '/courses/test-cohort-123/progress',
+      '/courses/test-cohort-123/my-attempts',
+      '/courses/test-cohort-123/my-attendance',
+      '/courses/test-cohort-123/community',
+      '/courses/test-cohort-123/wellbeing',
+    ]);
+    expect(compiled.textContent).toContain('Asistencias');
+    expect(compiled.textContent).toContain('Mis intentos');
+    expect(compiled.textContent).toContain('Comunidad');
+    expect(compiled.textContent).toContain('Bienestar');
+    expect(hrefs.some(href => href?.endsWith('/ai-consumption'))).toBe(false);
   });
 
-  it('renders the course name and separator in the navigation bar when sticky and courseName is provided', () => {
-    fixture.componentRef.setInput('courseName', 'Arquitectura de Sistemas Operativos');
-    fixture.componentRef.setInput('isSticky', true);
+  it('highlights only the current remaining tab', async () => {
+    await router.navigateByUrl('/courses/test-cohort-123/participants');
+    fixture.detectChanges();
+
+    const activeLinks = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'a.nav-link.active',
+    );
+    expect(activeLinks.length).toBe(1);
+    expect(activeLinks[0].textContent).toContain('Participantes');
+  });
+
+  it('marks General as the only active tab on the general page', async () => {
+    await router.navigateByUrl('/courses/test-cohort-123/general');
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const nameEl = compiled.querySelector('.nav-course-name');
-    expect(nameEl?.textContent?.trim()).toBe('Arquitectura de Sistemas Operativos');
-    expect(compiled.querySelector('.nav-separator')?.textContent?.trim()).toBe('|');
+    const activeLinks = compiled.querySelectorAll('a.nav-link.active');
+    expect(activeLinks.length).toBe(1);
+    expect(activeLinks[0].textContent).toContain('General');
   });
 
-  describe('settings tab', () => {
-    function link(label: string): HTMLAnchorElement {
-      return Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a.nav-link'),
-      ).find(l => l.textContent?.includes(label))!;
-    }
+  it('marks Community as the only active tab on the community page', async () => {
+    await router.navigateByUrl('/courses/test-cohort-123/community');
+    fixture.detectChanges();
 
-    function activeLinks(): string[] {
-      return Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(
-          'a.nav-link.active',
-        ),
-      ).map(l => l.textContent?.trim() ?? '');
-    }
-
-    it('shows a gear instead of a lock', () => {
-      const settings = link('Configuración');
-
-      expect(settings.querySelector('svg.gear-icon')).toBeTruthy();
-      expect(settings.querySelector('svg.gear-icon')?.getAttribute('aria-hidden')).toBe('true');
-      expect(settings.querySelector('generic-icon')).toBeNull();
-    });
-
-    it('keeps the label as the accessible name of the gear tab', () => {
-      expect(link('Configuración').getAttribute('aria-label')).toBe('Configuración');
-    });
-
-    it('draws the gear only on the settings tab', () => {
-      const gears = (fixture.nativeElement as HTMLElement).querySelectorAll('svg.gear-icon');
-
-      expect(gears.length).toBe(1);
-    });
-
-    it('marks settings as the only active tab on the settings page', async () => {
-      await router.navigateByUrl('/courses/test-cohort-123/settings');
-      fixture.detectChanges();
-
-      expect(activeLinks()).toEqual(['Configuración']);
-      expect(link('Configuración').getAttribute('aria-current')).toBe('page');
-      expect(link('General').classList.contains('active')).toBe(false);
-      expect(link('General').hasAttribute('aria-current')).toBe(false);
-    });
-
-    it('keeps settings active on its inner screens', async () => {
-      await router.navigateByUrl('/courses/test-cohort-123/settings/ai');
-      fixture.detectChanges();
-
-      expect(activeLinks()).toEqual(['Configuración']);
-    });
-
-    it('keeps General inactive on the settings of a content section', async () => {
-      await router.navigateByUrl('/courses/test-cohort-123/general/sections/s-1/settings');
-      fixture.detectChanges();
-
-      expect(link('General').classList.contains('active')).toBe(false);
-      expect(link('Configuración').classList.contains('active')).toBe(false);
-    });
-
-    it('marks only General on the general page', async () => {
-      await router.navigateByUrl('/courses/test-cohort-123/general');
-      fixture.detectChanges();
-
-      expect(activeLinks()).toEqual(['General']);
-      expect(link('Configuración').hasAttribute('aria-current')).toBe(false);
-    });
-
-    it('hides the settings tab and its gear from a student', () => {
-      fixture.componentRef.setInput('isStudent', true);
-      fixture.detectChanges();
-      const compiled = fixture.nativeElement as HTMLElement;
-
-      expect(compiled.querySelector('svg.gear-icon')).toBeNull();
-      expect(compiled.textContent).not.toContain('Configuración');
-    });
+    const compiled = fixture.nativeElement as HTMLElement;
+    const activeLinks = compiled.querySelectorAll('a.nav-link.active');
+    expect(activeLinks.length).toBe(1);
+    expect(activeLinks[0].textContent).toContain('Comunidad');
   });
 });

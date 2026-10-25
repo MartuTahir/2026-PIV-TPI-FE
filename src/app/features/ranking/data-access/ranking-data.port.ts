@@ -1,5 +1,11 @@
 import { Observable } from 'rxjs';
-import { RankingOrder, RankingView } from './ranking.models';
+import { RankingView } from './ranking.models';
+
+/** What the detail reads of the student's Accounting account. */
+export interface RankingAccount {
+  maxLives: number | null;
+  coins: number | null;
+}
 
 /** Why the ranking could not be read; the page has one message per cause (T-45.7). */
 export type RankingFailure = 'forbidden' | 'notFound' | 'unavailable' | 'network' | 'unknown';
@@ -24,7 +30,7 @@ export class RankingLoadError extends Error {
  * and the adapter (Phases 0-2) or the BFF (Phase 3) returns it already filtered by the token.
  *
  * Switching implementation is one line in `ranking.providers.ts`:
- *   { provide: RankingDataPort, useClass: HttpRankingAdapter }  // or InMemoryRankingAdapter
+ *   { provide: RankingDataPort, useClass: HttpRankingAdapter }
  */
 export abstract class RankingDataPort {
   /**
@@ -35,6 +41,9 @@ export abstract class RankingDataPort {
    */
   abstract getRanking(courseCohortId: string, groupId?: string | null): Observable<RankingView>;
 
+  /** Standings scoped to an individual roadmap, optionally filtered to one group. */
+  abstract getRoadmapRanking(roadmapId: string, groupId?: string | null): Observable<RankingView>;
+
   /**
    * Current lives of one identified student (the own row, or any row for staff). The ranking
    * endpoint does not bring lives, so the detail asks for them when it opens. Null when the
@@ -43,18 +52,14 @@ export abstract class RankingDataPort {
   abstract getCurrentLives(courseCohortId: string, studentId: string): Observable<number | null>;
 
   /**
-   * Most lives a student can have in the course (PAR-12), as Backoffice sets it for that course.
-   * Read from the student's account; `isOwn` picks the student's own account or, for staff, the
-   * student's. Null when the source has no value: the detail then shows the lives alone.
+   * The student's account in the course: the most lives they can have (PAR-12, as Backoffice sets
+   * it for that course) and their coins (RF-RNK-07). `isOwn` picks the student's own account or,
+   * for staff, the student's. Null when the account cannot be read; a field the source has no value
+   * for is null too, and the detail then shows the lives alone or a dash for the coins.
    */
-  abstract getMaxLives(
+  abstract getAccount(
     courseCohortId: string,
     studentId: string,
     isOwn: boolean,
-  ): Observable<number | null>;
-
-  /**
-   * Updates the ordering criterion (XP vs SCORE) of the roadmap (T-45.11).
-   */
-  abstract updateRankingOrder(roadmapId: string, order: RankingOrder): Observable<void>;
+  ): Observable<RankingAccount | null>;
 }

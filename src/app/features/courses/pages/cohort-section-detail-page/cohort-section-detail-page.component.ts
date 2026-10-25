@@ -32,6 +32,8 @@ import {
   visibilityConfig,
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
+import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
+import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { SectionResourcesContainerComponent } from '../cohort-general-page/section-resources-container.component';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import {
@@ -58,7 +60,9 @@ import {
     GenericDropdown,
     GenericIcon,
     GenericPageLoading,
+    RichContentComponent,
     SectionFormModalComponent,
+    SectionMarkdownComponent,
     SectionResourcesContainerComponent,
     TPipe,
   ],
@@ -90,11 +94,11 @@ import {
         @if (isLoading()) {
           <!-- The page loading above keeps its live region mounted and shows the state. -->
         } @else if (error()) {
-          <generic-callout tone="red" [title]="'courses.sectionDetail.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.sectionDetail.errorTitle' | t">
             <p>{{ 'courses.sectionDetail.errorBody' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reload()">
-                {{ 'courses.common.retry' | t }}
+                {{ 'common.actions.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -119,14 +123,22 @@ import {
               }
             </header>
 
-            <div
-              class="section-description rich-content"
-              [innerHTML]="
-                current.description ||
-                current.settings.content.html ||
-                ('courses.sectionCard.noDescription' | t)
-              "
-            ></div>
+            @if (markdownBody(); as markdown) {
+              <app-section-markdown
+                class="section-description"
+                [markdown]="markdown"
+                [topHeadingLevel]="2"
+              />
+            } @else {
+              <app-rich-content
+                class="section-description"
+                [html]="
+                  current.description ||
+                  current.settings.content.html ||
+                  ('courses.sectionCard.noDescription' | t)
+                "
+              />
+            }
             @if (canWrite() || current.accessState !== 'LOCKED') {
               <app-section-resources-container
                 [courseCohortId]="current.courseCohortId"
@@ -149,10 +161,10 @@ import {
                       (openChange)="setSubsectionOpen(subsection.id, $event)"
                     >
                       @if (subsection.description) {
-                        <div
-                          class="subsection-description rich-content"
-                          [innerHTML]="subsection.description"
-                        ></div>
+                        <app-rich-content
+                          class="subsection-description"
+                          [html]="subsection.description"
+                        />
                       }
                       @if (canWrite() || subsection.accessState !== 'LOCKED') {
                         <app-section-resources-container
@@ -291,59 +303,6 @@ import {
       line-height: 1.6;
     }
 
-    .rich-content :where(p, ul, ol, pre, blockquote, table) {
-      margin: 0 0 0.75rem;
-    }
-
-    .rich-content :where(h1, h2, h3, h4, h5, h6) {
-      margin: 0 0 0.5rem;
-      color: var(--tpi-text);
-      line-height: 1.25;
-    }
-
-    .rich-content :where(ul, ol) {
-      padding-inline-start: 1.5rem;
-    }
-
-    .rich-content :where(a) {
-      color: var(--tpi-primary);
-      text-decoration: underline;
-      text-underline-offset: 0.15em;
-    }
-
-    .rich-content :where(button) {
-      padding: 0.45rem 0.75rem;
-      color: var(--tpi-text);
-      background: var(--tpi-surface);
-      border: 1px solid var(--tpi-border);
-      border-radius: 0.375rem;
-    }
-
-    .rich-content :where(pre) {
-      max-width: 100%;
-      overflow-x: auto;
-      padding: 0.75rem;
-      background: var(--tpi-bg);
-      border: 1px solid var(--tpi-border);
-      border-radius: 0.375rem;
-    }
-
-    .rich-content :where(table) {
-      width: 100%;
-      border-collapse: collapse;
-    }
-
-    .rich-content :where(th, td) {
-      padding: 0.5rem;
-      text-align: start;
-      border: 1px solid var(--tpi-border);
-    }
-
-    .rich-content :where(th) {
-      color: var(--tpi-text);
-      background: var(--tpi-bg);
-    }
-
     .locked-message {
       margin: 0;
       color: var(--tpi-text-secondary);
@@ -394,6 +353,17 @@ export class CohortSectionDetailPageComponent {
     return (this.sectionsResource.value()?.content ?? []).find(
       item => item.id === this.sectionId(),
     );
+  });
+  /**
+   * The section text when it is shown from `settings.content` and was written in Markdown, so it is
+   * rendered as Markdown here too and not as literal `#` and `**`. A section with a summary keeps
+   * showing the summary first, as before.
+   */
+  readonly markdownBody = computed(() => {
+    const current = this.section();
+    if (!current || current.description) return '';
+    const { format, html } = current.settings.content;
+    return format?.toUpperCase() === 'MARKDOWN' ? html : '';
   });
   readonly isLoading = computed(() =>
     this.facade.canWrite() ? this.resource.isLoading() : this.sectionsResource.isLoading(),
@@ -525,7 +495,10 @@ export class CohortSectionDetailPageComponent {
     const sec = this.section();
     const cohortId = this.facade.cohort()?.id ?? sec?.courseCohortId;
     if (cohortId && sec) {
-      void this.router.navigate(['/roadmap/play', cohortId, sec.id]);
+      const rawRoadmap: unknown = this.router.parseUrl(this.router.url).queryParams['roadmap'];
+      const roadmapId = typeof rawRoadmap === 'string' && rawRoadmap ? rawRoadmap : undefined;
+      const queryParams = roadmapId ? { roadmap: roadmapId } : undefined;
+      void this.router.navigate(['/roadmap/play', cohortId, sec.id], { queryParams });
     }
   }
 

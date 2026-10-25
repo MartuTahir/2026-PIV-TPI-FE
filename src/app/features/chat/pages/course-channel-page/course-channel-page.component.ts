@@ -5,7 +5,6 @@ import {
   computed,
   effect,
   inject,
-  viewChild,
   input,
   linkedSignal,
   signal,
@@ -20,23 +19,29 @@ import { GenericEmptyState } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import {
+  AGENT_CANDIDATE_ID,
+  AGENT_MENTION_NAME,
+  AGENT_ROLE,
+} from '../../../../shared/agent/agent.models';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { ReplyQuoteContext, quoteOf, referenceTo } from '../../data-access/chat-reply.logic';
 import { ChatReplyBarTarget } from '../../ui/chat-reply-bar/chat-reply-bar.component';
 import { ChatMuteService } from '../../data-access/chat-mute.service';
 import { ChatService } from '../../data-access/chat.service';
+import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { CourseChannelStatus, normalizeCourseChannel } from '../../data-access/chat.models';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
 import { MentionCandidate } from '../../data-access/chat-mentions.logic';
 import { PresenceService } from '../../data-access/presence.service';
 import { CourseChannelMessage } from '../../ui/channel-message-item/channel-message-item.component';
-import { ChatAppealDockComponent } from '../../ui/chat-appeal-dock/chat-appeal-dock.component';
 import { ChatReportDockComponent } from '../../ui/chat-report-dock/chat-report-dock.component';
 import {
   CourseChannelDraft,
   CourseChannelViewComponent,
 } from '../../ui/course-channel-view/course-channel-view.component';
+import { ChatClearConfirmComponent } from '../../ui/chat-clear-confirm/chat-clear-confirm.component';
 
 /** Private broker queue where the backend reports send failures (`<status> <CODE>`). */
 const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
@@ -66,8 +71,8 @@ const PRESENCE_OWNER = 'course-channel';
   imports: [
     GenericEmptyState,
     CourseChannelViewComponent,
-    ChatAppealDockComponent,
     ChatReportDockComponent,
+    ChatClearConfirmComponent,
     TPipe,
   ],
   template: `
@@ -79,6 +84,9 @@ const PRESENCE_OWNER = 'course-channel';
     } @else {
       <app-course-channel-view
         [channelName]="channelName()"
+        [channelId]="channelId() ?? null"
+        [selfId]="authorId()"
+        [memberIds]="receiptMembers()"
         [status]="status()"
         [onlineCount]="onlineCount()"
         [messages]="messages()"
@@ -89,22 +97,27 @@ const PRESENCE_OWNER = 'course-channel';
         [sendError]="sendError()"
         [muted]="muted()"
         [muteBusy]="muteBusy()"
+        [clearBusy]="clearing()"
         [mentionCandidates]="mentionCandidates()"
         [showingOlder]="showingOlder()"
         [replyingTo]="replyingTo()"
+        [agentThinking]="agentThinking()"
+        [agentNotice]="agentNotice()"
+        (agentNoticeDismiss)="dismissAgentNotice()"
         (send)="send($event)"
         (reply)="startReply($event)"
         (replyCancel)="cancelReply()"
         (retry)="reload()"
-        (appeal)="appeals.open($event.id)"
         (report)="reports.open($event.id)"
         (mutedChange)="setMuted($event)"
+        (clearRequested)="confirmingClear.set(true)"
         (jumpToLatest)="aroundMessageId.set(null)"
       >
-        <app-chat-appeal-dock #appeals chatComposerTop />
         <app-chat-report-dock #reports chatComposerTop />
       </app-course-channel-view>
     }
+
+    <app-chat-clear-confirm [(open)]="confirmingClear" (confirmed)="clearConversation()" />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -114,11 +127,13 @@ export class CourseChannelPageComponent {
   private readonly channelState = inject(ChatChannelStateService);
   private readonly stomp = inject(ChatStompService);
   private readonly i18n = inject(I18nPort);
+  /** Name of the agent on its lines; follows the language. */
+  private readonly agentName = this.i18n.translate('agent.name');
   private readonly mute = inject(ChatMuteService);
   private readonly toast = inject(ToastService);
   private readonly people = inject(ChatPeopleDirectory);
   private readonly presence = inject(PresenceService);
-  private readonly appealDock = viewChild(ChatAppealDockComponent);
+  private readonly panelData = inject(ChatPanelDataService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
@@ -172,6 +187,10 @@ export class CourseChannelPageComponent {
   /** Set when the broker rejects a send because the course is archived. */
   readonly forcedReadOnly = signal(false);
   readonly sendError = signal<string | null>(null);
+  /** True while the "clear chat" confirmation is open. */
+  readonly confirmingClear = signal(false);
+  /** True while the clear request is in flight. */
+  readonly clearing = signal(false);
 
   readonly status = computed<CourseChannelStatus>(() => this.channel()?.status ?? 'ACTIVE');
   readonly readOnly = computed(
@@ -200,8 +219,18 @@ export class CourseChannelPageComponent {
     return null;
   });
 
-  /** The course name is not part of the channel contract yet, so it stays generic. */
-  readonly channelName = computed(() => this.i18n.t('chat.courseChannel.title'));
+  /** The sala takes the course name. A friend-style title stays on the direct room. */
+  readonly channelName = computed(() => {
+    const courseId = this.courseId();
+    const course = courseId
+      ? this.panelData.courses().find(item => item.id === courseId)
+      : undefined;
+    return course?.name ?? this.i18n.t('chat.courseChannel.title');
+  });
+
+  readonly receiptMembers = computed(() =>
+    (this.channel()?.members ?? []).map(member => member.userId),
+  );
 
   /**
    * Channel whose online count is read. Null while the channel resource is in
@@ -224,12 +253,20 @@ export class CourseChannelPageComponent {
       return [];
     }
     const viewerId = this.authorId();
-    return channel.members.flatMap(member => {
+    const people = channel.members.flatMap(member => {
       const name = member.userId === viewerId ? null : this.people.nameOf(member.userId);
       const role = this.roleFor(member.userId);
       return name && role ? [{ userId: member.userId, name, role }] : [];
     });
+    // The course @agente answers in the channel when someone writes "@agente".
+    return [{ userId: AGENT_CANDIDATE_ID, name: AGENT_MENTION_NAME, role: AGENT_ROLE }, ...people];
   });
+
+  /** True while the agent prepares an answer to a mention of the viewer. */
+  readonly agentThinking = computed(() => this.channelState.agentWaiting().size > 0);
+
+  /** Why the agent did not answer the last mention of the viewer. */
+  readonly agentNotice = this.channelState.agentNotice;
 
   /** How to name the author of an answered message: the viewer reads "Vos" for their own. */
   private readonly quoteContext = computed<ReplyQuoteContext>(() => ({
@@ -248,25 +285,34 @@ export class CourseChannelPageComponent {
     return { authorName: quote.authorName, text: quote.text ?? '' };
   });
 
-  readonly messages = computed<CourseChannelMessage[]>(() =>
-    this.channelState.messages().map(message => ({
+  readonly messages = computed<CourseChannelMessage[]>(() => {
+    const reportedIds = this.channelState.reportedMessageIds();
+    const clearedIds = this.channelState.clearedReportIds();
+    return this.channelState.messages().map(message => ({
       id: message.id || message.clientMessageId,
       text: message.text,
       from: message.from,
-      authorRole: this.roleFor(message.authorId),
-      authorName: this.people.nameOf(message.authorId),
+      authorRole: message.agent ? AGENT_ROLE : this.roleFor(message.authorId),
+      authorName: message.agent ? this.agentName() : this.people.nameOf(message.authorId),
+      agent: message.agent ?? false,
+      citations: message.citations ?? [],
       authorId: message.authorId,
       courseAccent:
         this.roleFor(message.authorId) === 'PROFESSOR' ? courseAccent(this.courseId() ?? '') : null,
       status: message.status,
+      createdAt: message.createdAt,
       displayMessage: message.displayMessage,
-      appealPending: this.appealDock()?.isPending(message.id || message.clientMessageId) ?? false,
-      appealRemoved: this.appealDock()?.isRemoved(message.id || message.clientMessageId) ?? false,
       mentions: (message.mentions ?? []).flatMap(userId => this.people.nameOf(userId) ?? []),
       highlighted: message.id === this.aroundMessageId(),
       replyTo: message.replyTo ? quoteOf(message.replyTo, this.quoteContext()) : undefined,
-    })),
-  );
+      reported: reportedIds.has(message.id || message.clientMessageId),
+      review: reportedIds.has(message.id || message.clientMessageId)
+        ? clearedIds.has(message.id || message.clientMessageId)
+          ? 'cleared'
+          : 'pending'
+        : undefined,
+    }));
+  });
 
   /** True while the feed shows the lines around a mentioned message, not the newest ones. */
   readonly showingOlder = computed(() => this.aroundMessageId() !== null);
@@ -323,7 +369,13 @@ export class CourseChannelPageComponent {
       return;
     }
     this.sendError.set(null);
-    this.channelState.sendMessage(authorId, draft.text, draft.mentions);
+    // The agent is called by "@agente" in the text; only people go as mentions.
+    const people = draft.mentions.filter(userId => userId !== AGENT_CANDIDATE_ID);
+    this.channelState.sendMessage(authorId, draft.text, people);
+  }
+
+  dismissAgentNotice(): void {
+    this.channelState.dismissAgentNotice();
   }
 
   /**
@@ -339,6 +391,34 @@ export class CourseChannelPageComponent {
       .setMuted(channelId, muted)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ error: () => this.toast.error(this.i18n.t('chat.mute.error')) });
+  }
+
+  /**
+   * Clears the conversation for the signed-in person only. The local thread is emptied before the
+   * history is fetched again, since seeding merges what is still on screen.
+   */
+  clearConversation(): void {
+    const channelId = this.channelId();
+    if (!channelId || this.clearing()) {
+      return;
+    }
+    this.clearing.set(true);
+    this.chat
+      .clearRoom(channelId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.channelState.clearLocalMessages();
+          this.historyResource.reload();
+          this.panelData.refreshUnread();
+          this.toast.success(this.i18n.t('chat.clear.success'));
+          this.clearing.set(false);
+        },
+        error: () => {
+          this.toast.error(this.i18n.t('chat.clear.error'));
+          this.clearing.set(false);
+        },
+      });
   }
 
   reload(): void {

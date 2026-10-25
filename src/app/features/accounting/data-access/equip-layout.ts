@@ -9,8 +9,19 @@ export type BagRow = 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS';
 
 export const BAG_ROWS: readonly BagRow[] = ['PRACTICAL_ONLY', 'THEORETICAL_ONLY', 'NO_EXAMS'];
 
-/** Slots of each row; one unit of an item per slot. */
-export const SLOTS_PER_ROW = 3;
+/**
+ * Effects of the items a student can equip, as Mercado sends them in `item_effect`
+ * (`ItemConfirmedPayloadDto.effectCodeFor`; lives are credited, not equipped). No service a
+ * student can call lists them, so this is the one place to add a new effect.
+ */
+export const EQUIPPABLE_EFFECTS = ['ABSORB_FAILURE', 'BOOST_XP', 'BOOST_COINS'] as const;
+
+/**
+ * Slots of each row, one unit of an item per slot: one per effect, since a challenge reserves at
+ * most one equipped item of each effect (Accounting `ChallengeItemSelector`). The help of the
+ * suitcase reads it too, so a new effect grows both.
+ */
+export const SLOTS_PER_ROW = EQUIPPABLE_EFFECTS.length;
 
 /** Instance id in each slot of each row; `null` is a free slot. */
 export type BagLayout = Readonly<Record<BagRow, readonly (string | null)[]>>;
@@ -113,6 +124,19 @@ export function firstFreeSlot(layout: BagLayout, scope: ItemScope): BagSlot | nu
   for (const row of candidateRows(scope, own)) {
     const index = layout[row].indexOf(null);
     if (index >= 0) return { row, index };
+  }
+  return null;
+}
+
+/**
+ * Free slot of the row of `slot`, starting at it and going on to the right, then from the start
+ * of the row; `null` when the row is full. Lets a chosen slot keep taking items one after another.
+ */
+export function freeSlotFrom(layout: BagLayout, slot: BagSlot): BagSlot | null {
+  const cells = layout[slot.row];
+  for (let step = 0; step < cells.length; step++) {
+    const index = (slot.index + step) % cells.length;
+    if (cells[index] === null) return { row: slot.row, index };
   }
   return null;
 }

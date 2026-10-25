@@ -1,5 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericBadge,
@@ -36,7 +44,12 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
   ],
   template: `
     <ng-template #art>
-      <generic-item-icon [kind]="offer().kind" [tier]="offer().tier" [size]="artSize()" />
+      <generic-item-icon
+        class="art-icon"
+        [kind]="offer().kind"
+        [tier]="offer().tier"
+        [size]="artSize()"
+      />
     </ng-template>
 
     <ng-template #coin>
@@ -83,12 +96,9 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
             size="sm"
             [disabled]="busy()"
             [ariaLabel]="toggleLabel()"
-            (click)="toggleActive.emit(offer().id)"
+            (click)="onToggle()"
           >
-            {{
-              (offer().state === 'ACTIVE' ? 'marketplace.shop.pause' : 'marketplace.shop.activate')
-                | t
-            }}
+            {{ toggleText() | t }}
           </generic-button>
         }
         <generic-button
@@ -118,12 +128,16 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
               {{ offer().typeLabel }}
             </generic-badge>
             @if (!shop()) {
-              <span class="tpi-offer-state" [class.tpi-on]="!offer().paused">
+              <generic-badge
+                size="sm"
+                appearance="outline"
+                [tone]="offer().state === 'ACTIVE' ? 'success' : 'neutral'"
+              >
                 {{ offer().statusLabel }}
-              </span>
+              </generic-badge>
             }
           </div>
-          <h3 class="name tpi-offer-name">{{ offer().name }}</h3>
+          <h2 class="name tpi-offer-name">{{ offer().name }}</h2>
           @if (offer().effect) {
             <p class="effect">{{ offer().effect }}</p>
           }
@@ -156,7 +170,12 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
         <div class="actions"><ng-container [ngTemplateOutlet]="actions" /></div>
       </article>
     } @else {
+      <!-- TODO(ui-kit#pending): GenericOfferCard names the offer with a fixed <h3> and has no
+           heading level input; under the page's <h1> the list view uses <h2>. -->
       <generic-offer-card
+        [dealLabel]="'kit.offer.deal' | t"
+        [wasTerm]="'kit.offer.was' | t"
+        [discountTerm]="'kit.offer.discount' | t"
         [name]="offer().name"
         [typeLabel]="offer().typeLabel"
         [effect]="offer().effect"
@@ -207,13 +226,35 @@ export class CatalogOfferComponent {
   /** Quick pause/activate of the offer. */
   readonly toggleActive = output<number>();
 
+  /**
+   * Whether the offer was active when the toggle was pressed: the state may change mid-flight.
+   * `null` until pressed (e.g. the card was recreated while busy): the current state is used.
+   */
+  private readonly toggledFromActive = signal<boolean | null>(null);
+
+  /** @returns the i18n key of the toggle: its action, or the busy text while that change runs */
+  protected toggleText(): string {
+    const active = this.offer().state === 'ACTIVE';
+    if (this.busy()) {
+      return (this.toggledFromActive() ?? active)
+        ? 'marketplace.shop.pausing'
+        : 'marketplace.shop.activating';
+    }
+    return active ? 'marketplace.shop.pause' : 'marketplace.shop.activate';
+  }
+
+  protected onToggle(): void {
+    this.toggledFromActive.set(this.offer().state === 'ACTIVE');
+    this.toggleActive.emit(this.offer().id);
+  }
+
   /** Open the offer in the editor. */
   readonly edit = output<number>();
 
   /** Shop mode: the student wants to buy the offer. */
   readonly buy = output<number>();
 
-  protected readonly artSize = computed(() => (this.view() === 'list' ? 32 : 44));
+  protected readonly artSize = computed(() => (this.view() === 'list' ? 36 : 76));
   protected readonly toneClass = computed(() => `tone-${this.offer().tone}`);
   /** Starts with the visible label, then names the offer so every card's button is distinct. */
   protected readonly toggleLabel = computed(() => {

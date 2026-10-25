@@ -58,6 +58,56 @@ export interface DimensionResult {
   evidence?: DimensionEvidence | null;
 }
 
+/**
+ * Deterministic maintainability metrics of a refactoring attempt, as the correction reports them.
+ * Scores are 0-100 (higher is better); the counts explain them.
+ */
+export interface RefactoringMetricsSnapshot {
+  complexityScore?: number | string | null;
+  styleScore?: number | string | null;
+  cyclomaticComplexity?: number | string | null;
+  maxNestingDepth?: number | string | null;
+}
+
+/** Behavior gate of a refactoring correction: every hidden regression test must pass. */
+export interface RefactoringBehavior {
+  preserved?: boolean | null;
+  testsPassed?: number | string | null;
+  testsTotal?: number | string | null;
+}
+
+/** Percentage comparison of the submitted metrics against the frozen baseline. */
+export interface RefactoringDelta {
+  complexityImprovementPct?: number | string | null;
+  styleRegressionPct?: number | string | null;
+}
+
+/** Policy thresholds the submitted refactoring solution must meet. */
+export interface RefactoringThresholds {
+  minComplexityImprovementPct?: number | string | null;
+  maxStyleRegressionPct?: number | string | null;
+}
+
+/** Maintainability gate of a refactoring correction, compared with the pinned baseline. */
+export interface RefactoringMaintainability {
+  baseline?: RefactoringMetricsSnapshot | null;
+  submitted?: RefactoringMetricsSnapshot | null;
+  delta?: RefactoringDelta | null;
+  thresholds?: RefactoringThresholds | null;
+  improved?: boolean | null;
+}
+
+/**
+ * Deterministic refactoring evidence carried by the correction, absent for other modalities.
+ * The block never exposes hidden test code, inputs or expected outputs.
+ */
+export interface RefactoringEvidence {
+  behavior?: RefactoringBehavior | null;
+  maintainability?: RefactoringMaintainability | null;
+  policyVersion?: number | string | null;
+  testsSha?: string | null;
+}
+
 /** Rubric snapshot of a correction. Absent (`null`) on corrections made before it existed. */
 export interface CorrectionRubric {
   /** `preset` or `custom`. */
@@ -89,6 +139,12 @@ export interface Correction {
   feedback?: string[] | null;
   feedbackItems?: FeedbackItem[] | null;
   dimensions?: DimensionResult[] | null;
+  /** Deterministic refactoring evidence, absent for other modalities. */
+  refactoring?: RefactoringEvidence | null;
+  /** Published LLM feedback; present when the final grade is the LLM one. */
+  gradingFeedback?: unknown;
+  /** Grading plan pinned to the attempt, also part of the LLM path. */
+  gradingPlan?: unknown;
   profileVersion?: number | null;
   rubric?: CorrectionRubric | null;
   engineVersion?: string | null;
@@ -166,11 +222,86 @@ export interface MotorAttemptResult {
   score: number | null;
   verdict: string | null;
   closureReason: string | null;
+  /** Score after the retry penalty; masked together with `score`. */
+  countedScore?: number | null;
+  /** Practical correction that set the grade; masked together with `score`. */
+  correctionId?: string | null;
+  /** Roadmap node the attempt was opened from; null for attempts opened without one. */
+  nodeId?: string | null;
 }
 
-/** Route reference: the attempt and the challenge it belongs to. */
-export interface ReviewRef {
+/**
+ * Why Motor does or does not include the technical feedback. Kept as a plain string on the wire
+ * so a new state never breaks the screen.
+ */
+export const FEEDBACK_STATES = [
+  'AVAILABLE',
+  'WITHHELD_BY_POLICY',
+  'NOT_CORRECTED',
+  'NO_HISTORICAL_REFERENCE',
+  'TEMPORARILY_UNAVAILABLE',
+  'NOT_PRACTICAL',
+] as const;
+export type FeedbackState = (typeof FEEDBACK_STATES)[number];
+
+/** Technical detail of the correction that set the grade, as Motor composes it. */
+export interface MotorReviewCorrection {
+  status: string;
+  technicalVerdict?: string | null;
+  /** Practical's technical quality 0-100. It is NOT the academic grade. */
+  technicalQuality: number | string | null;
+  scoreMax?: number | null;
+  reason?: string | null;
+  feedback?: string[] | null;
+  feedbackItems?: FeedbackItem[] | null;
+  dimensions?: DimensionResult[] | null;
+  rubric?: CorrectionRubric | null;
+  submittedSha?: string | null;
+  evaluatedAt?: string | null;
+}
+
+/**
+ * `GET /engine-challenge/attempts/{attemptId}/review` of Motor: the academic result and the
+ * technical detail of the same correction that set it, read by its `correction_id`.
+ */
+export interface MotorAttemptReview {
   attemptId: string;
+  challengeId: string;
+  correctionId?: string | null;
+  feedbackState: string;
+  result: MotorAttemptResult;
+  /** Present only when `feedbackState` is `AVAILABLE`. */
+  correction?: MotorReviewCorrection | null;
+}
+
+/** States of the counted attempt of a roadmap node. */
+export const NODE_ATTEMPT_STATES = [
+  'COUNTED',
+  'IN_PROGRESS',
+  'PENDING_CORRECTION',
+  'NO_RESULT',
+  'NO_ATTEMPTS',
+] as const;
+
+/**
+ * `GET /engine-challenge/courses/{courseId}/students/me/nodes/{nodeId}/challenges/{challengeId}/counted-attempt`
+ * of Motor: which attempt counts for the node, by the challenge rule, and the attempts left.
+ */
+export interface NodeCountedAttempt {
+  state: string;
+  countedAttemptId?: string | null;
+  countedScore?: number | string | null;
+  verdict?: string | null;
+  /** `BEST`, `LAST` or `FIRST_PASSED`. */
+  countedAttemptRule?: string | null;
+  attemptsUsed: number | null;
+  attemptsLeft: number | null;
+}
+
+/** Where the counted attempt of the reviewed attempt is read from. */
+export interface CountedAttemptRef {
+  courseId: string;
+  nodeId: string;
   challengeId: string;
 }
 

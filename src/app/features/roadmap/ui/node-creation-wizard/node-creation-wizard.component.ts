@@ -2,11 +2,13 @@ import {
   Component,
   ChangeDetectionStrategy,
   computed,
+  effect,
   inject,
   input,
   OnInit,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -14,17 +16,27 @@ import {
   GenericCallout,
   GenericCard,
   GenericCheckbox,
+  GenericDateTimeField,
   GenericInput,
   GenericDrawer,
   GenericRadioGroup,
+  GenericSegmented,
+  type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
   GenericStepper,
+  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  countIsInvalid,
+  countOf,
+  localDateTimeToIso,
+  windowClosesBeforeItOpens,
+} from '../entity-editor-dialog/editor-mappers';
 import {
   challengePoolTypeOf,
   emptyChallengePoolCatalog,
@@ -46,6 +58,17 @@ import type { Biome } from '../../data-access/roadmap/biomes';
 import { type RuleCandidate } from '../../domain/unlock-rules';
 import { BIOME_LABEL } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { SectionContentUploaderComponent } from '../../../courses/ui/section-content-uploader/section-content-uploader.component';
+import type {
+  CourseContent,
+  CourseContentDraft,
+  SectionContentPublishRequest,
+} from '../../../courses/data-access/course-content.models';
+import {
+  CREATABLE_NODE_TYPES,
+  insertionNodesOf,
+  isCreatableNodeType,
+} from './node-creation-wizard.selection';
 
 export type NodeWizardStepId = 'kind' | 'section' | 'type' | 'detail' | 'review' | 'sectionForm';
 
@@ -93,7 +116,7 @@ const STEP_LABEL: Record<NodeWizardStepId, string> = {
   sectionForm: 'nodeWizard.step.sectionForm',
 };
 
-const SELECTABLE_TYPES: NodeType[] = ['theory', 'theoretical-challenge', 'practical-challenge'];
+const SELECTABLE_TYPES: readonly NodeType[] = CREATABLE_NODE_TYPES;
 
 /** Dictionary keys of the labels of the assistant. */
 const TYPE_LABEL: Record<NodeType, string> = {
@@ -142,30 +165,37 @@ const NODE_NAME_MIN = 2;
     GenericCallout,
     GenericCard,
     GenericCheckbox,
+    GenericDateTimeField,
     GenericInput,
     GenericDrawer,
     GenericRadioGroup,
+    GenericSegmented,
     GenericSelect,
     GenericSpinner,
     GenericStepper,
+    GenericSwitch,
     GenericTextarea,
+    SectionContentUploaderComponent,
     TPipe,
   ],
   template: `
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       size="lg"
       [title]="'nodeWizard.title' | t"
       [subtitle]="'nodeWizard.subtitle' | t"
       (closed)="cancelled.emit()"
     >
+      <!-- Always present, so a pool notice that appears later is announced; the callouts are not live. -->
+      <p class="tpi-sr-only" aria-live="polite">{{ poolNotice() }}</p>
       <generic-stepper
         [steps]="steps()"
         [currentIndex]="activeIndex()"
         (stepClick)="onStepClick($event.index)"
       />
 
-      <!-- Paso 1: qué crear (nodo o unidad) -->
+      <!-- Step 1: what to create (node or unit) -->
       @if (activeStepId() === 'kind') {
         <div class="pane">
           <h3>{{ 'nodeWizard.kindQuestion' | t }}</h3>
@@ -187,7 +217,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 2 (unidad): unidad destino -->
+      <!-- Step 2 (unit): destination unit -->
       @if (activeStepId() === 'section') {
         <div class="pane">
           <h3>{{ 'nodeWizard.sectionQuestion' | t }}</h3>
@@ -232,7 +262,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 2 (unidad): datos de la unidad -->
+      <!-- Step 2 (unit): unit details -->
       @if (activeStepId() === 'sectionForm') {
         <div class="pane">
           <h3>{{ 'nodeWizard.sectionFormTitle' | t }}</h3>
@@ -301,7 +331,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 3: tipo de nodo -->
+      <!-- Step 3: node type -->
       @if (activeStepId() === 'type') {
         <div class="pane">
           <h3>{{ 'nodeWizard.typeQuestion' | t }}</h3>
@@ -326,7 +356,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 3: detalle según el tipo -->
+      <!-- Step 3: details by node type -->
       @if (activeStepId() === 'detail') {
         <div class="pane">
           <h3>{{ 'nodeWizard.detailIntro' | t }}</h3>
@@ -343,32 +373,68 @@ const NODE_NAME_MIN = 2;
             [(value)]="description"
           />
           @if (isTheory()) {
-            @switch (materials().status) {
-              @case ('loading') {
-                <generic-spinner size="sm" [label]="'entityEditor.materialsLoading' | t" />
-              }
-              @case ('error') {
-                <generic-callout tone="danger" [title]="'entityEditor.materialsErrorTitle' | t">
-                  {{ 'entityEditor.materialsErrorBody' | t }}
-                  <generic-button action variant="ghost" size="sm" (click)="retryMaterials.emit()">
-                    {{ 'entityEditor.retry' | t }}
-                  </generic-button>
-                </generic-callout>
-              }
-              @case ('unmatched') {
-                <generic-callout tone="warning" [title]="'entityEditor.unmatchedTitle' | t">
-                  {{ 'entityEditor.unmatchedBody' | t }}
-                </generic-callout>
-              }
-              @default {
-                <generic-select
-                  [label]="'entityEditor.material' | t"
-                  [placeholder]="'entityEditor.materialPlaceholder' | t"
-                  [options]="materialOptions()"
-                  [hint]="materialHint()"
-                  [error]="materialError()"
-                  [(value)]="contentId"
+            @if (canUploadDirectly()) {
+              <div class="theory-source-toggle">
+                <generic-segmented
+                  size="sm"
+                  [label]="'courses.resourcesEditor.type' | t"
+                  [options]="theorySourceOptions()"
+                  [value]="theorySource()"
+                  (valueChange)="onTheorySourceChange($event)"
                 />
+              </div>
+            }
+
+            @if (theorySource() === 'upload' && canUploadDirectly()) {
+              <div class="theory-uploader-panel">
+                @if (uploadedContent(); as uploaded) {
+                  <generic-callout
+                    tone="success"
+                    [title]="'nodeWizard.theoryUploadedSuccess' | t: { title: uploaded.title }"
+                  >
+                    <p>{{ uploaded.fileName || uploaded.title }}</p>
+                  </generic-callout>
+                }
+                <app-section-content-uploader
+                  [publishing]="contentUploading()"
+                  [publishError]="contentUploadError()"
+                  [publishedContent]="uploadedContent()"
+                  (publishRequested)="onContentUploadRequested($event)"
+                />
+              </div>
+            } @else {
+              @switch (materials().status) {
+                @case ('loading') {
+                  <generic-spinner size="sm" [label]="'entityEditor.materialsLoading' | t" />
+                }
+                @case ('error') {
+                  <generic-callout tone="danger" [title]="'entityEditor.materialsErrorTitle' | t">
+                    {{ 'entityEditor.wizardMaterialsErrorBody' | t }}
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="retryMaterials.emit()"
+                    >
+                      {{ 'entityEditor.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+                @case ('unmatched') {
+                  <generic-callout tone="warning" [title]="'entityEditor.unmatchedTitle' | t">
+                    {{ 'entityEditor.unmatchedBody' | t }}
+                  </generic-callout>
+                }
+                @default {
+                  <generic-select
+                    [label]="'entityEditor.material' | t"
+                    [placeholder]="'entityEditor.materialPlaceholder' | t"
+                    [options]="materialOptions()"
+                    [hint]="materialHint()"
+                    [error]="materialError()"
+                    [(value)]="contentId"
+                  />
+                }
               }
             }
             <generic-checkbox
@@ -384,34 +450,38 @@ const NODE_NAME_MIN = 2;
                 </div>
               }
               @case ('error') {
-                <div aria-live="polite" role="status">
-                  <generic-callout tone="danger" [title]="'challengePool.errorTitle' | t">
-                    {{ 'challengePool.errorRetry' | t }}
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      (click)="retryChallengePool.emit()"
-                    >
-                      {{ 'challengePool.retry' | t }}
-                    </generic-button>
-                  </generic-callout>
-                </div>
+                <generic-callout
+                  tone="danger"
+                  [live]="false"
+                  [title]="'challengePool.errorTitle' | t"
+                >
+                  {{ 'challengePool.errorRetry' | t }}
+                  <generic-button
+                    action
+                    variant="ghost"
+                    size="sm"
+                    (click)="retryChallengePool.emit()"
+                  >
+                    {{ 'challengePool.retry' | t }}
+                  </generic-button>
+                </generic-callout>
               }
               @case ('empty') {
-                <div aria-live="polite" role="status">
-                  <generic-callout tone="warning" [title]="'challengePool.emptyTitle' | t">
-                    {{ 'challengePool.emptyBody' | t }}
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      (click)="retryChallengePool.emit()"
-                    >
-                      {{ 'challengePool.reload' | t }}
-                    </generic-button>
-                  </generic-callout>
-                </div>
+                <generic-callout
+                  tone="warning"
+                  [live]="false"
+                  [title]="'challengePool.emptyTitle' | t"
+                >
+                  {{ 'challengePool.emptyBody' | t }}
+                  <generic-button
+                    action
+                    variant="ghost"
+                    size="sm"
+                    (click)="retryChallengePool.emit()"
+                  >
+                    {{ 'challengePool.reload' | t }}
+                  </generic-button>
+                </generic-callout>
               }
               @default {
                 <generic-select
@@ -431,12 +501,64 @@ const NODE_NAME_MIN = 2;
             <generic-callout tone="info" [title]="'nodeWizard.rewardTitle' | t">
               {{ 'nodeWizard.rewardBody' | t: { xp: xpPreview() } }}
             </generic-callout>
+            <generic-segmented
+              [label]="'entityEditor.livesPolicy' | t"
+              [options]="livesOptions()"
+              [value]="livesPolicyValue"
+              (valueChange)="livesPolicyValue = $event"
+            />
+            <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
             <generic-checkbox
               [label]="'nodeWizard.challengeMandatoryLabel' | t"
               [description]="'nodeWizard.challengeMandatoryHint' | t"
               [(checked)]="isMandatory"
             />
           }
+          <generic-switch
+            [label]="'entityEditor.usesAi' | t"
+            [hint]="usesAiHint()"
+            [disabled]="!aiAllowed()"
+            [(checked)]="usesAi"
+          />
+          <div class="availability">
+            <h4>{{ 'entityEditor.sections.availability' | t }}</h4>
+            <div class="grid-2">
+              <generic-date-time-field
+                [label]="'entityEditor.availableFrom' | t"
+                [hint]="'entityEditor.windowHint' | t"
+                [dateLabel]="'entityEditor.date' | t"
+                [max]="availableUntilField()"
+                [(value)]="availableFromField"
+              />
+              <generic-date-time-field
+                [label]="'entityEditor.availableUntil' | t"
+                [dateLabel]="'entityEditor.date' | t"
+                [min]="availableFromField()"
+                [error]="windowError()"
+                [(value)]="availableUntilField"
+              />
+            </div>
+            @if (isChallenge()) {
+              <div class="grid-2">
+                <generic-input
+                  type="number"
+                  inputmode="numeric"
+                  [label]="'entityEditor.allowedRetries' | t"
+                  [hint]="'entityEditor.allowedRetriesHint' | t"
+                  [error]="retriesError()"
+                  [(value)]="allowedRetriesField"
+                />
+                <generic-input
+                  type="number"
+                  inputmode="numeric"
+                  [label]="'entityEditor.timeLimit' | t"
+                  [hint]="'entityEditor.timeLimitHint' | t"
+                  [error]="timeLimitError()"
+                  [(value)]="timeLimitField"
+                />
+              </div>
+            }
+          </div>
           <div class="actions">
             <generic-button variant="ghost" (click)="goToStep('type')">
               {{ 'nodeWizard.backType' | t }}
@@ -453,11 +575,11 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 4: revisión y guardado -->
+      <!-- Step 4: review and save -->
       @if (activeStepId() === 'review') {
         <div class="pane">
           <h3>{{ 'nodeWizard.reviewTitle' | t }}</h3>
-          <generic-card tone="default" padding="md">
+          <generic-card padding="md">
             <dl class="review">
               <div>
                 <dt>{{ 'nodeWizard.reviewSection' | t }}</dt>
@@ -533,72 +655,21 @@ const NODE_NAME_MIN = 2;
       }
     </generic-drawer>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .pane {
-      display: grid;
-      gap: var(--space-3);
-      margin-top: var(--space-4);
-    }
-    .pane h3 {
-      margin: 0;
-      font-size: var(--fs-lead);
-    }
-    .actions {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      margin-top: var(--space-1);
-    }
-    .spacer {
-      flex: 1;
-    }
-    .rules-field {
-      display: grid;
-      gap: var(--space-2);
-      margin: 0;
-      padding: var(--space-3);
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--tpi-radius-md);
-    }
-    .rules-field legend {
-      padding: 0 var(--space-1);
-      font-size: var(--fs-small);
-      font-weight: 600;
-    }
-    .field-hint {
-      margin: 0;
-      font-size: var(--fs-micro);
-      color: var(--tpi-text-secondary);
-    }
-    .review {
-      display: grid;
-      gap: 0.375rem;
-      margin: 0;
-    }
-    .review div {
-      display: flex;
-      gap: var(--space-2);
-      font-size: var(--fs-small);
-    }
-    .review dt {
-      min-width: 7rem;
-      opacity: 0.7;
-    }
-    .review dd {
-      margin: 0;
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
-  `,
+  styleUrl: './node-creation-wizard.component.css',
 })
 export class NodeCreationWizardComponent implements OnInit {
   private readonly i18n = inject(I18nPort);
   protected readonly TYPE_LABEL = TYPE_LABEL;
   protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
   protected readonly TYPE_DESCRIPTION = TYPE_DESCRIPTION;
+
+  /** Cohort and section IDs for uploading content directly from the wizard (HU-69, #582). */
+  readonly courseCohortId = input<string>('');
+  readonly courseSectionId = input<string>('');
+  readonly contentUploading = input(false);
+  readonly contentUploadError = input<string | null>(null);
+  readonly uploadedContent = input<CourseContent | null>(null);
+  readonly contentUploadRequested = output<SectionContentPublishRequest>();
 
   /** Units to choose the destination from. */
   readonly sections = input.required<Section[]>();
@@ -614,6 +685,9 @@ export class NodeCreationWizardComponent implements OnInit {
     status: 'unmatched',
     materials: [],
   }));
+
+  /** Whether the course has the platform AI on; with it off, the new node cannot use the AI. */
+  readonly aiEnabled = input(true);
 
   /** Node ready to save, with its unit. */
   readonly completed = output<NodeWizardResult>();
@@ -665,6 +739,32 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly challengeId = signal('');
   readonly difficulty = signal<Difficulty>('MEDIUM');
   readonly isMandatory = signal(true);
+  /** Lives of a challenge node: consumed per attempt or recovered. Never the LLM. */
+  readonly livesPolicy = signal<'STANDARD' | 'RECOVERY'>('STANDARD');
+  /** Whether the new node uses the platform AI; locked off while the course has the AI disabled. */
+  readonly usesAi = signal(false);
+  /** Availability window and challenge limits, as the node editor asks them (T-41.2). */
+  readonly availableFromField = signal('');
+  readonly availableUntilField = signal('');
+  readonly allowedRetriesField = signal('');
+  readonly timeLimitField = signal('');
+
+  /** A node cannot close before it opens. */
+  readonly windowError = computed(() => {
+    const from = localDateTimeToIso(this.availableFromField());
+    const until = localDateTimeToIso(this.availableUntilField());
+    if (!windowClosesBeforeItOpens(from, until)) return '';
+    this.i18n.lang();
+    return this.i18n.t('entityEditor.windowOrder');
+  });
+  readonly retriesError = computed(() => this.countError(this.allowedRetriesField()));
+  readonly timeLimitError = computed(() => this.countError(this.timeLimitField()));
+
+  private countError(value: string): string {
+    if (!countIsInvalid(value)) return '';
+    this.i18n.lang();
+    return this.i18n.t('entityEditor.countInvalid');
+  }
 
   /** Steps of the chosen kind; detail/review stay locked without a valid unit. */
   readonly steps = computed<WizardStep[]>(() => {
@@ -838,8 +938,8 @@ export class NodeCreationWizardComponent implements OnInit {
   });
 
   /** Nodes already in the chosen unit, in the order the student walks them. */
-  readonly unitNodes = computed(
-    () => this.sections().find(s => s.id === this.sectionId())?.activities ?? [],
+  readonly unitNodes = computed(() =>
+    insertionNodesOf(this.sections().find(s => s.id === this.sectionId())),
   );
 
   /**
@@ -881,11 +981,7 @@ export class NodeCreationWizardComponent implements OnInit {
     return this.nodeType();
   }
   set nodeTypeValue(value: string | undefined) {
-    if (
-      value === 'theory' ||
-      value === 'theoretical-challenge' ||
-      value === 'practical-challenge'
-    ) {
+    if (isCreatableNodeType(value)) {
       // A challenge belongs to one modality: changing the type drops the chosen one (HU-47).
       if (value !== this.nodeType()) this.challengeId.set('');
       this.nodeType.set(value);
@@ -894,6 +990,40 @@ export class NodeCreationWizardComponent implements OnInit {
 
   readonly isTheory = computed(() => this.nodeType() === 'theory');
   readonly isChallenge = computed(() => !this.isTheory());
+
+  readonly theorySource = signal<'existing' | 'upload'>('existing');
+
+  private readonly selectUploadedContent = effect(() => {
+    const content = this.uploadedContent();
+    if (!content) return;
+    untracked(() => {
+      this.contentId.set(content.id);
+      if (!this.name().trim()) this.name.set(content.title);
+    });
+  });
+
+  readonly effectiveCourseSectionId = computed(() => this.courseSectionId() || this.sectionId());
+  readonly canUploadDirectly = computed(
+    () => !!this.courseCohortId() && !!this.effectiveCourseSectionId(),
+  );
+
+  readonly theorySourceOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'existing', label: this.i18n.t('nodeWizard.theorySourceExisting') },
+      { value: 'upload', label: this.i18n.t('nodeWizard.theorySourceUpload') },
+    ];
+  });
+
+  onTheorySourceChange(value: string): void {
+    this.theorySource.set(value as 'existing' | 'upload');
+  }
+
+  onContentUploadRequested(draft: CourseContentDraft): void {
+    const courseSectionId = this.effectiveCourseSectionId();
+    if (!this.canUploadDirectly() || !courseSectionId) return;
+    this.contentUploadRequested.emit({ draft, courseSectionId });
+  }
 
   /** Files and links of the chosen unit, as read from Courses (a reading node links to one). */
   readonly materials = computed(() => this.materialsOf()(this.sectionId()));
@@ -908,7 +1038,10 @@ export class NodeCreationWizardComponent implements OnInit {
     }));
     const current = this.contentId();
     if (current && !options.some(option => option.value === current)) {
-      options.push({ value: current, label: this.i18n.t('entityEditor.materialMissing') });
+      options.push({
+        value: current,
+        label: this.uploadedContent()?.title ?? this.i18n.t('entityEditor.materialMissing'),
+      });
     }
     return options;
   });
@@ -928,6 +1061,8 @@ export class NodeCreationWizardComponent implements OnInit {
     this.i18n.lang();
     const current = this.contentId();
     if (!current) return this.i18n.t('entityEditor.noMaterial');
+    const uploaded = this.uploadedContent();
+    if (uploaded?.id === current) return uploaded.title;
     return (
       this.materials().materials.find(m => m.contentId === current)?.title ??
       this.i18n.t('entityEditor.materialMissing')
@@ -945,7 +1080,9 @@ export class NodeCreationWizardComponent implements OnInit {
 
   /** A reading node needs its material: there are no nodes without content. */
   readonly hasMaterial = computed(
-    () => this.materials().status === 'ready' && this.contentId() !== '',
+    () =>
+      (this.materials().status === 'ready' && this.contentId() !== '') ||
+      (this.uploadedContent()?.id === this.contentId() && this.contentId() !== ''),
   );
 
   /** Says the material is missing once the unit's files are listed and none is chosen. */
@@ -973,19 +1110,38 @@ export class NodeCreationWizardComponent implements OnInit {
     return type ? this.challengePool()[type] : { status: 'empty', challenges: [] };
   });
 
+  /**
+   * What the hidden live line reads when the pool of the detail step fails or comes back empty.
+   * The line is always in the wizard, so the change is announced; the callouts are not live
+   * regions themselves (RM-07), since they are created already filled.
+   */
+  readonly poolNotice = computed(() => {
+    this.i18n.lang();
+    if (this.activeStepId() !== 'detail' || this.isTheory()) return '';
+    switch (this.challengePoolChoices().status) {
+      case 'error':
+        return `${this.i18n.t('challengePool.errorTitle')} ${this.i18n.t('challengePool.errorRetry')}`;
+      case 'empty':
+        return `${this.i18n.t('challengePool.emptyTitle')} ${this.i18n.t('challengePool.emptyBody')}`;
+      default:
+        return '';
+    }
+  });
+
   /** Options of the challenge selector: the challenges of the current modality (HU-47). */
-  readonly challengeOptions = computed<GenericSelectOption[]>(() =>
-    this.challengePoolChoices().challenges.map(challenge => ({
+  readonly challengeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.challengePoolChoices().challenges.map(challenge => ({
       value: challenge.challengeId,
-      label: challenge.title || challenge.challengeId,
-    })),
-  );
+      label: challenge.title || this.i18n.t('challengePool.untitled'),
+    }));
+  });
 
   /** Title of the chosen challenge, for the review step. */
   readonly challengeTitle = computed(
     () =>
       this.challengeOptions().find(option => option.value === this.challengeId())?.label ??
-      this.challengeId(),
+      this.i18n.t('challengePool.currentMissing'),
   );
 
   readonly difficultyOptions = computed(() => {
@@ -1008,6 +1164,34 @@ export class NodeCreationWizardComponent implements OnInit {
 
   readonly xpPreview = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
 
+  /** Lives choices of a challenge node; the kit renders them as two exclusive pressed buttons. */
+  readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'STANDARD', label: this.i18n.t('entityEditor.lives.consume') },
+      { value: 'RECOVERY', label: this.i18n.t('entityEditor.lives.recovery') },
+    ];
+  });
+
+  /** Whether the course allows the AI: with it off the switch is locked and off. */
+  readonly aiAllowed = computed(() => this.aiEnabled());
+
+  /** Why the AI switch is where it is: the course forbids it, or what it does for the node. */
+  readonly usesAiHint = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.aiAllowed() ? 'entityEditor.usesAiHint' : 'entityEditor.usesAiDisabledHint',
+    );
+  });
+
+  /** Two-way bridge of the lives control with the union it keeps. */
+  get livesPolicyValue(): string {
+    return this.livesPolicy();
+  }
+  set livesPolicyValue(value: string) {
+    if (value === 'STANDARD' || value === 'RECOVERY') this.livesPolicy.set(value);
+  }
+
   readonly canLeaveSection = computed(
     () => this.sections().length === 0 || this.sectionId() !== '',
   );
@@ -1016,6 +1200,9 @@ export class NodeCreationWizardComponent implements OnInit {
     () =>
       this.name().trim().length >= NODE_NAME_MIN &&
       this.name().trim().length <= NAME_MAX &&
+      !this.windowError() &&
+      !this.retriesError() &&
+      !this.timeLimitError() &&
       (this.isChallenge() ? this.challengeId().trim() !== '' : this.hasMaterial()),
   );
 
@@ -1077,11 +1264,18 @@ export class NodeCreationWizardComponent implements OnInit {
       name,
       type,
       isMandatory: this.isMandatory(),
-      allowedRetries: 1,
       description,
       difficulty: theory ? undefined : this.difficulty(),
       contentId: theory ? this.contentId() : undefined,
       challengeId: theory ? undefined : this.challengeId().trim() || undefined,
+      livesPolicy: theory ? undefined : this.livesPolicy(),
+      // The AI flag is saved on its own endpoint by the store; a course with AI off never turns it on.
+      usesAi: this.aiAllowed() ? this.usesAi() : false,
+      availableFrom: localDateTimeToIso(this.availableFromField()),
+      availableUntil: localDateTimeToIso(this.availableUntilField()),
+      // Retries and the time limit only make sense for a challenge: absent lets the Motor decide.
+      allowedRetries: theory ? undefined : countOf(this.allowedRetriesField()),
+      timeLimitMinutes: theory ? undefined : countOf(this.timeLimitField()),
     };
     this.completed.emit({ sectionId: this.sectionId(), node, position: this.effectivePosition() });
   }

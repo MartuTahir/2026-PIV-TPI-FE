@@ -8,6 +8,7 @@ import {
   TestCardDraft,
   TestCardScoring,
   TestCardVisibility,
+  VISIBILITY_VALUES,
 } from './test-card.model';
 
 /**
@@ -16,13 +17,12 @@ import {
  */
 export interface GradingSuitesRead {
   readonly cards: TestCardDraft[];
+  readonly retiredIds?: string[];
   readonly unsupported: boolean;
 }
 
 /** Card type id of a suite that selects a whole class. */
 const CLASS_CARD_TYPE_ID = 'class';
-
-const VISIBILITIES: readonly TestCardVisibility[] = ['tests', 'status', 'score'];
 
 /**
  * Suite keys `compileSuitesYaml` writes back. The form rewrites only `suites`
@@ -66,9 +66,11 @@ export function readGradingSuites(text: string | null): GradingSuitesRead {
     if (schemaVersion !== undefined && optionalInteger(schemaVersion) !== 1) {
       throw new UnsupportedSuiteError();
     }
+    const retiredNode = root.get('retiredIds', true);
+    const retiredIds = parseRetiredIds(retiredNode);
     const suites = root.get('suites', true);
     if (suites === undefined) {
-      return NO_SUITES;
+      return { cards: [], ...(retiredIds !== undefined ? { retiredIds } : {}), unsupported: false };
     }
     if (!isSeq(suites)) {
       throw new UnsupportedSuiteError();
@@ -78,7 +80,11 @@ export function readGradingSuites(text: string | null): GradingSuitesRead {
     if (root.flow || hasAnchor(suites)) {
       throw new UnsupportedSuiteError();
     }
-    return { cards: suites.items.map(suite => suiteToDraft(suite)), unsupported: false };
+    return {
+      cards: suites.items.map(suite => suiteToDraft(suite)),
+      ...(retiredIds !== undefined ? { retiredIds } : {}),
+      unsupported: false,
+    };
   } catch (error) {
     return error instanceof UnsupportedSuiteError ? UNSUPPORTED : NO_SUITES;
   }
@@ -111,7 +117,7 @@ function suiteToDraft(suite: unknown): TestCardDraft {
     visibility:
       map.get('visibility', true) === undefined
         ? 'tests'
-        : oneOf<TestCardVisibility>(map.get('visibility', true), VISIBILITIES),
+        : oneOf<TestCardVisibility>(map.get('visibility', true), VISIBILITY_VALUES),
     className: classes[0] ?? '',
     methods,
     collapsed: false,
@@ -231,4 +237,22 @@ function oneOf<T extends string>(node: unknown, allowed: readonly T[]): T {
     throw new UnsupportedSuiteError();
   }
   return value as T;
+}
+
+/**
+ * Reads the optional `retiredIds` root key with tolerance: returns the strings when it is a sequence
+ * of strings; returns undefined when missing or when holding any non-string item or other YAML type.
+ */
+function parseRetiredIds(node: unknown): string[] | undefined {
+  if (!isSeq(node)) {
+    return undefined;
+  }
+  const ids: string[] = [];
+  for (const item of node.items) {
+    if (!isScalar(item) || typeof item.value !== 'string') {
+      return undefined;
+    }
+    ids.push(item.value);
+  }
+  return ids;
 }

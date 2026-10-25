@@ -2,6 +2,7 @@ import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
 
 import {
   CorrectionHistoryEntry,
@@ -64,7 +65,8 @@ export class ManualCorrectionService {
 
   /**
    * Settles the grade of one open answer. Grading is an imperative mutation,
-   * so it stays an Observable.
+   * so it stays an Observable. The correction page shows its own error, so the global toast
+   * stays quiet.
    * @param correctionId the answer to grade
    * @param points the grade out of 100
    * @param reason the mandatory reason when re-grading an already settled score (HU34)
@@ -80,6 +82,7 @@ export class ManualCorrectionService {
     return this.httpService.post<SettledCorrection, SettleCorrectionRequest>(
       settleCorrectionEndpoint(correctionId),
       payload,
+      { context: skipErrorToast() },
     );
   }
 

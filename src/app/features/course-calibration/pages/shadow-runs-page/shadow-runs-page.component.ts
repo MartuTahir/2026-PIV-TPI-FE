@@ -268,7 +268,11 @@ export class ShadowRunsPageComponent {
     return STATE_TONE[state];
   }
 
-  /** @param id a rubric version @returns its name and version, when the course lists it */
+  /**
+   * @param id a rubric version
+   * @returns its name and version, or "rubric not available" when the course does not list it;
+   * never a piece of its id
+   */
   rubricName(id: string): string {
     const rubric = this.rubrics.value()?.items.find(item => item.id === id);
     return rubric
@@ -276,7 +280,7 @@ export class ShadowRunsPageComponent {
           name: rubric.name,
           version: rubric.version,
         })
-      : id.slice(0, 8);
+      : this.i18n.t('courses.calibration.shadow.unknownRubric');
   }
 
   /** @param value a number of the summary @returns it with up to two decimals */
@@ -291,7 +295,7 @@ export class ShadowRunsPageComponent {
 
   /** @param iso instant @returns the date in the active language */
   date(iso: string | null | undefined): string {
-    return iso ? formatDate(iso, 'dd/MM/yyyy HH:mm', this.i18n.locale()) : '—';
+    return iso ? formatDate(iso, 'short', this.i18n.locale()) : '—';
   }
 
   retry(): void {

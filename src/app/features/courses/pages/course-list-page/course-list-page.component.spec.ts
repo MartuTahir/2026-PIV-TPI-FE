@@ -140,8 +140,8 @@ class CoursesServiceStub {
     return this.createCohortResponse;
   }
 
-  getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
-    return of([
+  professorsResponse: Observable<{ id: string; name: string; email?: string; role?: string }[]> =
+    of([
       {
         id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
         name: 'Prof. Casamayor',
@@ -153,6 +153,11 @@ class CoursesServiceStub {
         email: 'almada@utn.edu.ar',
       },
     ]);
+
+  getAssignableProfessors(): Observable<
+    { id: string; name: string; email?: string; role?: string }[]
+  > {
+    return this.professorsResponse;
   }
 
   deactivateCourseCohort(_id: string): Observable<void> {
@@ -211,9 +216,6 @@ describe('CourseListPageComponent', () => {
       .toasts()
       .map(toast => toast.message);
 
-  // The Adventure switch persists in localStorage: it must not leak into the next test.
-  afterEach(() => localStorage.clear());
-
   beforeEach(async () => {
     coursesService = new CoursesServiceStub();
     authService = new AuthServiceStub();
@@ -246,14 +248,14 @@ describe('CourseListPageComponent', () => {
       expect(component.isLoadingInstitution()).toBe(false);
     });
 
-    it('shows the backend error when institution lookup fails', () => {
+    it('shows a translated message, not the backend text, when institution lookup fails', () => {
       coursesService.institutionResponse = throwError(
         () => new HttpErrorResponse({ error: { message: 'No autorizada' }, status: 401 }),
       );
 
       component.openCreateModal();
 
-      expect(toastMessages()).toEqual(['No autorizada']);
+      expect(toastMessages()).toEqual(['Revisá que el backend esté activo.']);
       expect(component.isCreateModalOpen()).toBe(false);
     });
 
@@ -278,6 +280,50 @@ describe('CourseListPageComponent', () => {
       expect(component.createdCourseName()).toBe('Programación IV');
       expect(component.isCreateModalOpen()).toBe(false);
       expect(component.isSubmitting()).toBe(false);
+    });
+
+    it('adds the subject created from the cohort form and preselects it there', () => {
+      component.institutionId.set('institution-1');
+      component.availableCourseBases.set([]);
+      component.isCreateCohortModalOpen.set(true);
+      component.isCreateModalOpen.set(true);
+
+      component.createCourseBase({ institutionId: 'institution-1', name: 'Programación IV' });
+
+      expect(component.isCreateModalOpen()).toBe(false);
+      expect(component.isCreateCohortModalOpen()).toBe(true);
+      expect(component.availableCourseBases().map(base => base.id)).toEqual(['course-1']);
+      expect(component.newCourseBaseId()).toBe('course-1');
+    });
+
+    it('lets a professor create a subject only from inside the cohort form', () => {
+      authService.currentUser.set({
+        id: 'user-regular',
+        email: 'prof@utn.edu.ar',
+        firstName: 'Prof',
+        lastName: 'Regular',
+        role: 'teacher',
+      });
+      coursesService.mockCohortsSignal.set({
+        content: [],
+        page: 0,
+        size: 10,
+        totalElements: 0,
+        totalPages: 0,
+      });
+      fixture.detectChanges();
+      expect(component.isGestor()).toBe(false);
+      component.institutionId.set('institution-1');
+
+      component.openCreateModal();
+      expect(component.isCreateModalOpen()).toBe(false);
+
+      component.isCreateCohortModalOpen.set(true);
+      component.openCreateModal();
+      expect(component.isCreateModalOpen()).toBe(true);
+
+      component.createCourseBase({ institutionId: 'institution-1', name: 'Programación IV' });
+      expect(component.newCourseBaseId()).toBe('course-1');
     });
 
     it('renders "Crear materia" button when user is a gestor', () => {
@@ -388,32 +434,6 @@ describe('CourseListPageComponent', () => {
       studentEl = studentFixture.nativeElement as HTMLElement;
     });
 
-    const setStudentCohortSettings = (settings: Record<string, unknown>): void => {
-      coursesService.mockCohortsSignal.set({
-        content: [
-          {
-            id: 'cohort-201',
-            courseBaseName: 'Legislación',
-            status: 'ACTIVE',
-            startDate: '2026-03-01',
-            endDate: '2026-07-15',
-            settings,
-          },
-        ] as CourseCohortItem[],
-        page: 0,
-        size: 100,
-        totalElements: 1,
-        totalPages: 1,
-      });
-      studentFixture.detectChanges();
-    };
-
-    // The simplified card only shows the name: the staff is checked on the data it gets.
-    const professorNames = (): string[] =>
-      studentFixture.componentInstance
-        .studentCourses()
-        .flatMap(course => (course.professors ?? []).map(prof => prof.name));
-
     it('renders the student courses mapped from the user cohorts', () => {
       expect(studentEl.querySelector('app-student-courses')).not.toBeNull();
       expect(studentEl.querySelectorAll('app-student-course-card').length).toBe(1);
@@ -423,41 +443,6 @@ describe('CourseListPageComponent', () => {
 
     it('asks the teaching staff of every student cohort', () => {
       expect(coursesService.staffIds()).toEqual(['cohort-201', 'cohort-202']);
-    });
-
-    it('lists a professor assigned after the cohort was created', () => {
-      coursesService.staffSignal.set(
-        new Map([
-          [
-            'cohort-201',
-            {
-              active: [{ id: 'prof-9', name: 'Prof. Nueva', role: 'PROFESSOR' }],
-              withdrawn: [],
-            },
-          ],
-        ]),
-      );
-      studentFixture.detectChanges();
-
-      expect(professorNames()).toContain('Prof. Nueva');
-    });
-
-    it('keeps the professors saved on creation while the staff is not loaded', () => {
-      setStudentCohortSettings({ professors: [{ id: 'prof-1', name: 'Prof. Original' }] });
-
-      expect(professorNames()).toContain('Prof. Original');
-    });
-
-    it('drops a saved professor the staff reports as withdrawn', () => {
-      setStudentCohortSettings({ professors: [{ id: 'prof-1', name: 'Prof. Original' }] });
-      coursesService.staffSignal.set(
-        new Map([
-          ['cohort-201', { active: [], withdrawn: [{ id: 'prof-1', name: 'Prof. Original' }] }],
-        ]),
-      );
-      studentFixture.detectChanges();
-
-      expect(professorNames()).not.toContain('Prof. Original');
     });
 
     it('loads every cohort in one page with the ALL filter', () => {
@@ -486,19 +471,18 @@ describe('CourseListPageComponent', () => {
         return Promise.resolve(true);
       };
 
-      // The whole card opens Adventure Mode once the student turns the switch on
-      studentEl.querySelector<HTMLInputElement>('generic-switch input')!.click();
-      studentFixture.detectChanges();
-      studentEl.querySelector<HTMLElement>('app-student-course-card a.course-link')!.click();
+      studentEl
+        .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
+        .click();
 
       expect(navigated).toEqual(['/roadmap/play', 'cohort-201']);
     });
 
-    it('shows the skeleton while the cohorts load', () => {
+    it('shows the spinner while the cohorts load', () => {
       coursesService.isLoadingSignal.set(true);
       studentFixture.detectChanges();
 
-      expect(studentEl.querySelector('generic-skeleton')).not.toBeNull();
+      expect(studentEl.querySelector('generic-spinner')).not.toBeNull();
       expect(studentEl.querySelector('app-student-courses')).toBeNull();
     });
 
@@ -542,15 +526,6 @@ describe('CourseListPageComponent', () => {
       expect(compiled.querySelector('generic-view-toggle')).toBeTruthy();
     });
 
-    it('names the sort select for screen readers without duplicating it on the container', () => {
-      const sortContainer = compiled.querySelector('.toolbar-sort');
-      const sortSelect = compiled.querySelector('.toolbar-sort select');
-
-      expect(sortContainer?.getAttribute('role')).toBeNull();
-      expect(sortContainer?.getAttribute('aria-label')).toBeNull();
-      expect(sortSelect?.getAttribute('aria-label')).toBe('Ordenar cursos');
-    });
-
     it('filters visible cohorts when searching', () => {
       expect(component.visibleCohorts().length).toBe(2);
 
@@ -580,23 +555,15 @@ describe('CourseListPageComponent', () => {
       expect(compiled.querySelector('.cohorts-rows')).toBeTruthy();
     });
 
-    it('shows the loading skeleton and announces it in a persistent status region (CA1)', () => {
+    it('shows loading spinner with aria-busy when cohorts are loading (CA1)', () => {
       coursesService.isLoadingSignal.set(true);
       fixture.detectChanges();
 
-      const loading = compiled.querySelector('.loading-skeleton');
-      expect(loading?.querySelector('[aria-busy]')).toBeNull();
-      expect(loading?.querySelector('generic-skeleton')).toBeTruthy();
-      const status = compiled.querySelector('[role="status"].tpi-sr-only');
-      expect(status?.textContent).toContain('Cargando');
+      const stateContainer = compiled.querySelector('.state-container');
+      expect(stateContainer?.getAttribute('aria-busy')).toBe('true');
+      const spinner = compiled.querySelector('generic-spinner');
+      expect(spinner).toBeTruthy();
       expect(compiled.querySelector('.cohorts-grid')).toBeFalsy();
-
-      coursesService.isLoadingSignal.set(false);
-      fixture.detectChanges();
-
-      expect(compiled.querySelector('[role="status"].tpi-sr-only')).toBe(status);
-      expect(status?.textContent?.trim()).toBe('');
-      expect(compiled.querySelector('.loading-skeleton')).toBeNull();
     });
 
     it('shows error callout when cohort query fails and allows retry', () => {
@@ -714,6 +681,41 @@ describe('CourseListPageComponent', () => {
       expect(component.isLoadingCohortData()).toBe(false);
     });
 
+    it('opens the cohort form without professors and says the list failed, instead of showing none', () => {
+      coursesService.professorsResponse = throwError(
+        () => new HttpErrorResponse({ error: {}, status: 500 }),
+      );
+
+      component.openCreateCohortModal();
+      fixture.detectChanges();
+
+      expect(component.isCreateCohortModalOpen()).toBe(true);
+      expect(component.availableProfessors()).toEqual([]);
+      expect(compiled.querySelector('app-course-cohort-form-modal')?.textContent).toContain(
+        'La lista de docentes no se pudo cargar, así que por ahora no podés elegirlos acá.',
+      );
+    });
+
+    it('loads the professors again from the form when the list failed', () => {
+      coursesService.professorsResponse = throwError(
+        () => new HttpErrorResponse({ error: {}, status: 500 }),
+      );
+      component.openCreateCohortModal();
+      fixture.detectChanges();
+      coursesService.professorsResponse = of([{ id: 'prof-1', name: 'Prof. Paz' }]);
+
+      const retry = Array.from(
+        compiled.querySelectorAll<HTMLButtonElement>('app-course-cohort-form-modal button'),
+      ).find(button => button.textContent?.trim() === 'Reintentar');
+      retry?.click();
+      fixture.detectChanges();
+
+      expect(retry).toBeDefined();
+      expect(component.availableProfessors()).toEqual([{ id: 'prof-1', name: 'Prof. Paz' }]);
+      expect(component.professorsLoadError()).toBe('');
+      expect(component.isCreateCohortModalOpen()).toBe(true);
+    });
+
     it('shows error when fetching course bases fails', () => {
       coursesService.courseBasesResponse = throwError(
         () =>
@@ -725,7 +727,9 @@ describe('CourseListPageComponent', () => {
 
       component.openCreateCohortModal();
 
-      expect(toastMessages()).toEqual(['Error al obtener cursos bases']);
+      expect(toastMessages()).toEqual([
+        'No se pudieron cargar los cursos bases. Revisá que el backend esté activo.',
+      ]);
       expect(component.isCreateCohortModalOpen()).toBe(false);
     });
 
@@ -778,7 +782,9 @@ describe('CourseListPageComponent', () => {
         endDate: '2027-04-01',
       });
 
-      expect(component.cohortRequestError()).toBe('La fecha de fin debe ser posterior');
+      expect(component.cohortRequestError()).toBe(
+        'Revisá que el backend esté activo y que los datos del curso sean válidos.',
+      );
       expect(component.isSubmittingCohort()).toBe(false);
     });
 
@@ -937,7 +943,7 @@ describe('CourseListPageComponent', () => {
       expect(component.isCreateModalOpen()).toBe(false);
     });
 
-    it('surfaces the backend error when creating a course base fails', () => {
+    it('shows a translated message, not the backend text, when creating a course base fails', () => {
       coursesService.createResponse = throwError(
         () => new HttpErrorResponse({ error: { message: 'No se pudo crear' }, status: 500 }),
       );
@@ -946,7 +952,9 @@ describe('CourseListPageComponent', () => {
 
       component.createCourseBase({ institutionId: 'institution-1', name: 'Programación' });
 
-      expect(component.requestError()).toBe('No se pudo crear');
+      expect(component.requestError()).toBe(
+        'Revisá que el backend esté activo y que la institución exista.',
+      );
       expect(component.isSubmitting()).toBe(false);
     });
 

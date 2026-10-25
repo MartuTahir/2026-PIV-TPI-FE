@@ -1,0 +1,46 @@
+@if (alerts().length === 0) {
+  <generic-empty-state
+    [title]="'admin.alerts.manual.list.emptyTitle' | t"
+    [description]="'admin.alerts.manual.list.emptyDescription' | t"
+  >
+    <generic-button action variant="primary" size="sm" (click)="create.emit()">
+      {{ 'admin.alerts.manual.create' | t }}
+    </generic-button>
+  </generic-empty-state>
+} @else {
+  <generic-table
+    rowKey="id"
+    [columns]="columns()"
+    [rows]="rows()"
+    [searchable]="false"
+    [pageSize]="rows().length"
+    [caption]="'admin.alerts.manual.list.caption' | t"
+    [emptyMessage]="'admin.alerts.manual.list.emptyTitle' | t"
+  >
+    <!-- The message under its title: what the students read, in the row that names it. -->
+    <ng-template genericTableCell="title" let-row>
+      <span class="alert-title">{{ row.title }}</span>
+      <span class="alert-message">{{ row.message }}</span>
+    </ng-template>
+  </generic-table>
+
+  @if (total() > pageSize) {
+    <div class="pagination">
+      <generic-pagination
+        [page]="page()"
+        (pageChange)="changePage($event)"
+        [pageSize]="pageSize"
+        [pageSizeOptions]="[]"
+        [total]="total()"
+        [noun]="'admin.alerts.manual.list.noun' | t"
+        [showingLabel]="'common.pagination.showing' | t"
+        [ofLabel]="'common.pagination.of' | t"
+        [pageSizeLabel]="'common.pagination.pageSize' | t"
+        [navLabel]="'common.pagination.nav' | t"
+        [previousLabel]="'common.pagination.previous' | t"
+        [nextLabel]="'common.pagination.next' | t"
+        [pageLabel]="'common.pagination.page' | t"
+      />
+    </div>
+  }
+}

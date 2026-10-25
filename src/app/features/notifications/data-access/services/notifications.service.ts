@@ -7,8 +7,15 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
+import { I18nPort } from '../../../../core/i18n';
+import { skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
+import { ApiError, type ErrorTypeSlug } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
+import {
+  NotificationSoundEngineService,
+  resolveSoundKindFromCategory,
+} from '../../../../core/services/notification-sound-engine.service';
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
-import { AppealReviewState } from '../../../chat/data-access/appeal-review-state.service';
 import {
   isNotificationStreamEvent,
   type ExecuteActionResponse,
@@ -20,6 +27,7 @@ import {
   type UserNotification,
   type UserNotificationsPage,
 } from '../models/notification.model';
+import { NotificationMuteService } from '../notification-mute.service';
 import { NotificationFeed } from '../notification-feed';
 import { type NotificationFilters, toFilterParams } from '../notification-filters';
 
@@ -39,6 +47,9 @@ export const NOTIFICATION_EVENT_SOURCE_FACTORY = new InjectionToken<Notification
 
 const NOTIFICATIONS_API = '/api/notifications';
 const NOTIFICATIONS_STREAM = '/api/notifications/stream';
+
+/** Notice types of the terms of service: `TERMS_VERSION_SCHEDULED`, `..._SCHEDULE_CANCELLED`, ... */
+const TERMS_NOTICE_PREFIX = 'TERMS_VERSION_';
 const NOTIFICATIONS_CHANNEL = 'notifications_channel';
 /** Translation key of the history load error; components render it with the `t` pipe. */
 const LOAD_ERROR_KEY = 'notifications.errors.load';
@@ -53,6 +64,14 @@ const STREAM_EVENT_TYPES: readonly NotificationStreamEventType[] = [
 type NotificationBroadcastMessage =
   { type: 'NOTIFICATION_READ'; notificationId: string } | { type: 'ALL_NOTIFICATIONS_READ' };
 
+/** 403s the interceptor answers by moving the person to a gate page, which tells them why. */
+const GATE_SLUGS: ReadonlySet<ErrorTypeSlug> = new Set([
+  'pending-account',
+  'password-change-required',
+  'onboarding-pending',
+  'terms-pending',
+]);
+
 /**
  * Signal state and HTTP/SSE access for the in-app notification bell.
  * REST bodies stay camelCase in the app. The case converter writes snake_case on the wire.
@@ -66,12 +85,30 @@ type NotificationBroadcastMessage =
 export class NotificationsService {
   private readonly http = inject(HttpGenericService);
   private readonly router = inject(Router);
-  private readonly reviews = inject(AppealReviewState);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+  /**
+   * These calls tell their own failures ({@link reportFailure}), so the interceptor's toast is off:
+   * it stays quiet for some answered errors (rate limit, forbidden), and would double the rest.
+   */
+  private get quietOptions(): RequestOptions {
+    return { context: skipErrorToast() };
+  }
+  /** A failed background read is told once, until a read works again. */
+  private unreadCountWarned = false;
+  private categoriesWarned = false;
+  /** Same for marking read; one and all are separate actions, so each is told on its own. */
+  private markReadWarned = false;
+  private markAllReadWarned = false;
   private readonly createEventSource = inject(NOTIFICATION_EVENT_SOURCE_FACTORY);
+  private readonly soundEngine = inject(NotificationSoundEngineService);
+  private readonly mute = inject(NotificationMuteService);
   private readonly channel =
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(NOTIFICATIONS_CHANNEL) : null;
 
   private readonly unreadCountState = signal(0);
+  private readonly termsNoticesState = signal(0);
+  private readonly streamOpensState = signal(0);
   private readonly isPanelOpenState = signal(false);
   private readonly categoriesState = signal<NotificationCategorySummary[]>([]);
   private readonly categoriesLoadedState = signal(false);
@@ -81,6 +118,13 @@ export class NotificationsService {
   private streamSubscribersCount = 0;
 
   readonly unreadCount = this.unreadCountState.asReadonly();
+  /**
+   * Counts the terms notices the live stream delivered (a version scheduled, cancelled, published
+   * or enforced). The terms dots read it to look again right away instead of waiting for a timer.
+   */
+  readonly termsNotices = this.termsNoticesState.asReadonly();
+  /** Counts the times the live stream connected, the first one and every reconnection. */
+  readonly streamOpens = this.streamOpensState.asReadonly();
   readonly notifications = this.bellFeed.items;
   readonly hasMore = this.bellFeed.hasMore;
   readonly currentPage = this.bellFeed.currentPage;
@@ -107,10 +151,17 @@ export class NotificationsService {
   /** Loads `GET /api/notifications/unread-count` into {@link unreadCount}. */
   fetchUnreadCount(): void {
     this.http
-      .get<UnreadCountResponse>(`${NOTIFICATIONS_API}/unread-count`, this.requestOptions())
+      .get<UnreadCountResponse>(`${NOTIFICATIONS_API}/unread-count`, this.quietOptions)
       .subscribe({
-        next: response => this.unreadCountState.set(response.count),
-        error: () => undefined,
+        next: response => {
+          this.unreadCountWarned = false;
+          this.unreadCountState.set(response.count);
+        },
+        error: (error: unknown) => {
+          if (this.unreadCountWarned) return;
+          this.unreadCountWarned = true;
+          this.reportFailure(error, 'notifications.errors.unreadCount');
+        },
       });
   }
 
@@ -155,20 +206,25 @@ export class NotificationsService {
   /** Loads `GET /api/notifications/categories` for the category filter. */
   fetchCategories(): void {
     this.http
-      .get<NotificationCategoriesResponse>(`${NOTIFICATIONS_API}/categories`, this.requestOptions())
+      .get<NotificationCategoriesResponse>(`${NOTIFICATIONS_API}/categories`, this.quietOptions)
       .subscribe({
         next: response => {
           this.categoriesState.set(
             [...(response.categories ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
           );
           this.categoriesLoadedState.set(true);
+          this.categoriesWarned = false;
         },
-        error: () => undefined,
+        error: (error: unknown) => {
+          if (this.categoriesWarned) return;
+          this.categoriesWarned = true;
+          this.reportFailure(error, 'notifications.errors.categories');
+        },
       });
   }
 
   /** Marks one notification read in every feed, updates the counters, then tells other tabs. */
-  markAsRead(id: string): void {
+  markAsRead(id: string, options: { silent?: boolean } = {}): void {
     const snapshots = this.snapshotFeeds();
     const snapshotCount = this.unreadCountState();
     const snapshotCategories = this.categoriesState();
@@ -177,16 +233,22 @@ export class NotificationsService {
       this.unreadCountState.set(Math.max(0, snapshotCount - 1));
     }
 
-    this.http
-      .patch<unknown>(`${NOTIFICATIONS_API}/${id}/read`, {}, this.requestOptions())
-      .subscribe({
-        next: () => this.publish({ type: 'NOTIFICATION_READ', notificationId: id }),
-        error: () => {
-          this.restoreFeeds(snapshots);
-          this.unreadCountState.set(snapshotCount);
-          this.categoriesState.set(snapshotCategories);
-        },
-      });
+    this.http.patch<unknown>(`${NOTIFICATIONS_API}/${id}/read`, {}, this.quietOptions).subscribe({
+      next: () => {
+        this.markReadWarned = false;
+        this.publish({ type: 'NOTIFICATION_READ', notificationId: id });
+      },
+      error: (error: unknown) => {
+        this.restoreFeeds(snapshots);
+        this.unreadCountState.set(snapshotCount);
+        this.categoriesState.set(snapshotCategories);
+        // A read the app made by itself (an open chat) is not worth telling the person about.
+        if (!options.silent && !this.markReadWarned) {
+          this.markReadWarned = true;
+          this.reportFailure(error, 'notifications.errors.markRead');
+        }
+      },
+    });
   }
 
   /** Marks every notification read in every feed, then tells other tabs. */
@@ -197,12 +259,18 @@ export class NotificationsService {
     this.applyAllReadEverywhere();
     this.unreadCountState.set(0);
 
-    this.http.post<unknown>(`${NOTIFICATIONS_API}/read-all`, {}, this.requestOptions()).subscribe({
-      next: () => this.publish({ type: 'ALL_NOTIFICATIONS_READ' }),
-      error: () => {
+    this.http.post<unknown>(`${NOTIFICATIONS_API}/read-all`, {}, this.quietOptions).subscribe({
+      next: () => {
+        this.markAllReadWarned = false;
+        this.publish({ type: 'ALL_NOTIFICATIONS_READ' });
+      },
+      error: (error: unknown) => {
         this.restoreFeeds(snapshots);
         this.unreadCountState.set(snapshotCount);
         this.categoriesState.set(snapshotCategories);
+        if (this.markAllReadWarned) return;
+        this.markAllReadWarned = true;
+        this.reportFailure(error, 'notifications.errors.markAllRead');
       },
     });
   }
@@ -227,6 +295,9 @@ export class NotificationsService {
     if (this.streamSubscribersCount === 1 || !this.eventSource) {
       const source = this.createEventSource(NOTIFICATIONS_STREAM, true);
       this.eventSource = source;
+      source.onopen = (): void => {
+        this.streamOpensState.update(count => count + 1);
+      };
       for (const type of STREAM_EVENT_TYPES) {
         source.addEventListener(type, (event: Event) => {
           this.consumeStreamData(readEventData(event));
@@ -383,27 +454,23 @@ export class NotificationsService {
   }
 
   private handleReceivedNotification(notification: UserNotification): void {
-    this.applyAppealVerdict(notification);
+    if (notification.notificationType?.startsWith(TERMS_NOTICE_PREFIX)) {
+      this.termsNoticesState.update(count => count + 1);
+    }
+    if (!this.mute.isMuted(notification.category)) {
+      const soundKind = resolveSoundKindFromCategory(
+        notification.category,
+        notification.notificationType,
+      );
+      if (soundKind) {
+        this.soundEngine.playSound(soundKind, notification.id);
+      }
+    }
     if (!this.isChatNotification(notification)) {
       return;
     }
     if (this.isActiveFocusedChat(notification)) {
-      this.markAsRead(notification.id);
-    }
-  }
-
-  /**
-   * Passes the verdict of one appeal on to the message it was about. The title and the
-   * body are free text, so the decision uses the fields the backend sets for it; without
-   * them no message is touched.
-   */
-  private applyAppealVerdict(notification: UserNotification): void {
-    const type = notification.notificationType?.trim().toUpperCase() ?? '';
-    const verdict = notification.resolutionStatus;
-    const messageId = notification.messageId;
-    if (type !== 'APPEAL_RESOLUTION' || !messageId) return;
-    if (verdict === 'ACCEPTED' || verdict === 'REJECTED') {
-      this.reviews.resolve(messageId, verdict);
+      this.markAsRead(notification.id, { silent: true });
     }
   }
 
@@ -437,6 +504,23 @@ export class NotificationsService {
 
   private publish(message: NotificationBroadcastMessage): void {
     this.channel?.postMessage(message);
+  }
+
+  /**
+   * Tells the person a request failed. An answered error ({@link ApiError}) already carries its
+   * text, resolved from `errors.byCode`, the type or the status; one that never got an answer
+   * (offline, timeout) gets the message of the action that failed.
+   */
+  private reportFailure(error: unknown, key: string): void {
+    // A lost session already sends the person to /login, and a pending gate to its own page with
+    // its own notice; a toast on top would be noise.
+    if (
+      error instanceof ApiError &&
+      (error.problem.status === 401 || (error.slug !== null && GATE_SLUGS.has(error.slug)))
+    ) {
+      return;
+    }
+    this.toast.warning(error instanceof ApiError ? error.message : this.i18n.t(key));
   }
 
   private requestOptions(params?: RequestOptions['params']): RequestOptions {

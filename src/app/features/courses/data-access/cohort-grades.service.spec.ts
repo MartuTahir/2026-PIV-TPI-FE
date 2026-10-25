@@ -9,6 +9,7 @@ import { ApplicationRef, signal } from '@angular/core';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { CourseGradeBreakdown, GradebookSnapshot } from './cohort-grades.models';
@@ -56,6 +57,7 @@ describe('CohortGradesService', () => {
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
+        provideFakeI18n(),
       ],
     });
     service = TestBed.inject(CohortGradesService);

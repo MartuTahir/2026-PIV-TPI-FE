@@ -2,7 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
-import { CourseCsvDownloadRequest } from '../course-csv-button/course-csv-button.component';
+import { KpiExportRequest } from '../../data-access/kpi-dashboard.service';
+import { KpiExportMenuComponent } from '../kpi-export-menu/kpi-export-menu.component';
 import { CourseKpiCardComponent } from './course-kpi-card.component';
 
 const COURSE_ID = 'CURS-2W2';
@@ -107,46 +108,130 @@ describe('CourseKpiCardComponent', () => {
     expect(text(host(), '.kpi-notice')).toContain('Disponible al cierre del curso');
   });
 
-  describe('CSV download (HU22 / S3-25)', () => {
-    const csvButton = (): HTMLElement | null =>
-      host().querySelector<HTMLElement>('app-course-csv-button');
-    const nativeButton = (): HTMLButtonElement | null =>
-      csvButton()?.querySelector<HTMLButtonElement>('button') ?? null;
+  describe('notice from the status of the KPI', () => {
+    it('states the insufficient sample from the status alone, without the flag', () => {
+      fixture.componentRef.setInput('kpi', {
+        ...HIDDEN_KPI,
+        insufficientSample: false,
+        status: 'INSUFFICIENT_SAMPLE',
+      });
+      fixture.detectChanges();
 
-    it('offers the CSV of its course', () => {
-      expect(csvButton()).not.toBeNull();
-      expect(csvButton()?.textContent).toContain('Descargar CSV');
+      expect(text(host(), '.kpi-notice')).toContain('Muestra insuficiente');
     });
 
-    it('asks for the CSV of its own course for the period on screen', () => {
-      // GIVEN the page passes the period on screen
-      const requests: CourseCsvDownloadRequest[] = [];
+    it('states the wait for the close from the status alone, without the flag', () => {
+      fixture.componentRef.setInput('kpi', {
+        ...HIDDEN_KPI,
+        insufficientSample: false,
+        status: 'AVAILABLE_AFTER_COURSE_CLOSE',
+      });
+      fixture.detectChanges();
+
+      expect(text(host(), '.kpi-notice')).toContain('Disponible al cierre del curso');
+    });
+
+    it('follows the status when a flag says otherwise', () => {
+      fixture.componentRef.setInput('kpi', {
+        ...HIDDEN_KPI,
+        status: 'AVAILABLE_AFTER_COURSE_CLOSE',
+      });
+      fixture.detectChanges();
+
+      expect(host().querySelectorAll('.kpi-notice').length).toBe(1);
+      expect(text(host(), '.kpi-notice')).toContain('Disponible al cierre del curso');
+      expect(host().textContent).not.toContain('Muestra insuficiente');
+    });
+
+    it('shows dashes and hides the notice when the KPI has no data (NO_DATA status)', () => {
+      fixture.componentRef.setInput('kpi', {
+        ...HIDDEN_KPI,
+        status: 'NO_DATA',
+        responses: 0,
+        insufficientSample: false,
+      });
+      fixture.detectChanges();
+
+      expect(items().map(item => text(item, '.kpi-value'))).toEqual(['–', '–', '0', '–']);
+      expect(host().querySelector('.kpi-notice')).toBeNull();
+    });
+
+    it('lists NPS and participation when present in the KPI', () => {
+      fixture.componentRef.setInput('kpi', {
+        ...VISIBLE_KPI,
+        nps: {
+          score: 32.3,
+          promotersPct: 48.4,
+          passivesPct: 32.3,
+          detractorsPct: 19.4,
+          responses: 31,
+          distribution: { '1': 0, '10': 7 },
+        },
+        participation: {
+          eligible: 40,
+          submissions: 31,
+          ratePct: 77.5,
+        },
+      });
+      fixture.detectChanges();
+
+      expect(items().length).toBe(6);
+      expect(
+        items().map(item => [text(item, 'dt'), text(item, '.kpi-value'), text(item, '.kpi-hint')]),
+      ).toEqual([
+        ['Satisfacción (4-5)', '81.2 %', 'Sobre respuestas emitidas'],
+        ['Detractores (1-2)', '6.4 %', 'Sobre respuestas emitidas'],
+        ['Respuestas', '120', 'Sin abstención'],
+        ['Abstenciones', '15', 'Se informan aparte'],
+        ['Net Promoter Score (NPS)', '32.3', 'Escala de -100 a 100'],
+        ['Participación', '77.5 %', 'Envíos sobre alumnos habilitados'],
+      ]);
+    });
+  });
+
+  describe('KPI download (HU22)', () => {
+    const menu = (): HTMLElement | null => host().querySelector<HTMLElement>('app-kpi-export-menu');
+
+    it('offers the download menu of its course', () => {
+      expect(menu()).not.toBeNull();
+      expect(menu()?.textContent).toContain('Descargar');
+      expect(host().querySelector('app-course-csv-button')).toBeNull();
+    });
+
+    it('asks for its own course in the format picked, without any period', () => {
+      // GIVEN
+      const requests: KpiExportRequest[] = [];
       fixture.componentInstance.download.subscribe(request => requests.push(request));
-      fixture.componentRef.setInput('from', '2026-09-21');
-      fixture.componentRef.setInput('to', '2026-10-20');
-      fixture.detectChanges();
 
-      // WHEN the user presses the button
-      nativeButton()?.click();
+      // WHEN the menu of the card asks for the PDF
+      fixture.debugElement
+        .query(debug => debug.name === 'app-kpi-export-menu')
+        .injector.get(KpiExportMenuComponent)
+        .pick({ id: 'PDF', label: 'PDF' });
 
-      // THEN the request names this course and that period
-      expect(requests).toEqual([{ courseId: COURSE_ID, from: '2026-09-21', to: '2026-10-20' }]);
+      // THEN the request names this course and that format only
+      expect(requests).toEqual([{ courseId: COURSE_ID, format: 'PDF' }]);
     });
 
-    it('blocks the download while the period is invalid', () => {
-      fixture.componentRef.setInput('periodInvalid', true);
+    it('blocks the menu while another download runs', () => {
+      const requests: KpiExportRequest[] = [];
+      fixture.componentInstance.download.subscribe(request => requests.push(request));
+      fixture.componentRef.setInput('disabled', true);
       fixture.detectChanges();
 
-      expect(csvButton()).not.toBeNull();
-      expect(nativeButton()?.disabled).toBe(true);
+      fixture.debugElement
+        .query(debug => debug.name === 'app-kpi-export-menu')
+        .injector.get(KpiExportMenuComponent)
+        .pick({ id: 'CSV', label: 'CSV' });
+
+      expect(requests).toEqual([]);
     });
 
     it('says in text that the download is in progress', () => {
       fixture.componentRef.setInput('downloading', true);
       fixture.detectChanges();
 
-      expect(csvButton()?.textContent).toContain('Descargando...');
-      expect(nativeButton()?.disabled).toBe(true);
+      expect(menu()?.textContent).toContain('Descargando…');
     });
   });
 
@@ -163,7 +248,7 @@ describe('CourseKpiCardComponent', () => {
       fixture.detectChanges();
     });
 
-    it('translates the title fallback, the KPIs, the notice and the CSV button', () => {
+    it('translates the title fallback, the KPIs, the notice and the download menu', () => {
       expect(title()).toBe('Unnamed course');
       expect(items().map(item => [text(item, 'dt'), text(item, '.kpi-hint')])).toEqual([
         ['Satisfaction (4-5)', 'Of the answers given'],
@@ -172,7 +257,7 @@ describe('CourseKpiCardComponent', () => {
         ['Abstentions', 'Reported separately'],
       ]);
       expect(text(host(), '.kpi-notice')).toBe('Insufficient sample: percentages are not shown.');
-      expect(host().querySelector('app-course-csv-button')?.textContent).toContain('Download CSV');
+      expect(host().querySelector('app-kpi-export-menu')?.textContent).toContain('Download');
     });
 
     it('translates the notice of a course whose values wait for the close', () => {
@@ -186,6 +271,35 @@ describe('CourseKpiCardComponent', () => {
       expect(text(host(), '.kpi-notice')).toBe(
         'Available when the course closes: percentages are enabled once the course closes.',
       );
+    });
+
+    it('translates NPS and participation when present in the KPI', () => {
+      fixture.componentRef.setInput('kpi', {
+        ...VISIBLE_KPI,
+        nps: {
+          score: 32.3,
+          promotersPct: 48.4,
+          passivesPct: 32.3,
+          detractorsPct: 19.4,
+          responses: 31,
+          distribution: { '1': 0, '10': 7 },
+        },
+        participation: {
+          eligible: 40,
+          submissions: 31,
+          ratePct: 77.5,
+        },
+      });
+      fixture.detectChanges();
+
+      expect(
+        items()
+          .slice(4)
+          .map(item => [text(item, 'dt'), text(item, '.kpi-hint')]),
+      ).toEqual([
+        ['Net Promoter Score (NPS)', 'Scale from -100 to 100'],
+        ['Participation', 'Submissions over eligible students'],
+      ]);
     });
   });
 

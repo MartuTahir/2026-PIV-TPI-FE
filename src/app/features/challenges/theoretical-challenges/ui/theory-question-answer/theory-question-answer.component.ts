@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { IntegrityCaptureDirective } from '../integrity-capture.directive';
 import {
   GenericBadge,
   GenericButton,
@@ -73,12 +74,19 @@ import {
     StatementTextPipe,
     StatementViewComponent,
     TPipe,
+    IntegrityCaptureDirective,
   ],
   template: `
-    <generic-card padding="md">
+    <generic-card
+      padding="md"
+      appIntegrityCapture
+      [integrityItemVersionId]="itemVersionId()"
+      [integritySnapshot]="response()"
+    >
       <header class="question-header">
         <app-statement-view
           class="question-statement"
+          data-integrity-statement
           [prefix]="index() + '. '"
           [statement]="statement()"
         />
@@ -125,6 +133,8 @@ import {
             } @else {
               <!-- The statement names the radio group; the card header already shows it. -->
               <generic-multiple-choice
+                [correctLabel]="'kit.choice.correct' | t"
+                [incorrectLabel]="'kit.choice.incorrect' | t"
                 class="named-choice"
                 [question]="statement() | statementText"
                 [options]="choiceOptions()"
@@ -197,6 +207,8 @@ import {
           @case ('CALCULATED_MULTIPLE_CHOICE') {
             <!-- Las opciones llegan ya sorteadas, como numeros: se muestran con dos decimales. -->
             <generic-multiple-choice
+              [correctLabel]="'kit.choice.correct' | t"
+              [incorrectLabel]="'kit.choice.incorrect' | t"
               class="named-choice"
               [question]="statement() | statementText"
               [options]="calculatedChoices()"
@@ -450,6 +462,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryQuestionAnswerComponent {
+  readonly itemVersionId = input(0);
   private readonly i18n = inject(I18nPort);
 
   /** Position of the question in the attempt, from 1. */
@@ -486,7 +499,9 @@ export class TheoryQuestionAnswerComponent {
   });
 
   /** The points in the scale of the content, e.g. "2,50" for 25 on a scale of 10. */
-  protected readonly pointsLabel = computed(() => formatInScale(this.points(), this.gradeScale()));
+  protected readonly pointsLabel = computed(() =>
+    formatInScale(this.points(), this.gradeScale(), this.i18n.locale()),
+  );
 
   /** `MULTIPLE_CHOICE` options, identified by their index. */
   protected readonly choiceOptions = computed<GenericChoiceOption[]>(() =>

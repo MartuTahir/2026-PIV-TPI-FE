@@ -1,4 +1,9 @@
 <section class="page" aria-labelledby="calibration-history-title">
+  <span class="tpi-sr-only" role="status">
+    @if (firstLoad()) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <div class="title-row">
       <h2 id="calibration-history-title">{{ 'courses.calibration.history.title' | t }}</h2>
@@ -8,7 +13,12 @@
         [disabled]="history.isLoading()"
         (click)="history.reload()"
       >
-        {{ 'courses.calibration.history.refresh' | t }}
+        {{
+          (history.isLoading()
+            ? 'courses.calibration.history.refreshing'
+            : 'courses.calibration.history.refresh'
+          ) | t
+        }}
       </generic-button>
     </div>
     <p class="intro">{{ 'courses.calibration.history.intro' | t }}</p>
@@ -36,7 +46,7 @@
     />
   } @else {
     @if (history.error()) {
-      <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
+      <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
         <p>{{ 'courses.calibration.history.loadError' | t }}</p>
         <generic-button variant="ghost" size="sm" (click)="history.reload()">
           {{ 'courses.calibration.retry' | t }}
@@ -113,6 +123,7 @@
       [nextLabel]="'courses.calibration.history.next' | t"
       [pageLabel]="'courses.calibration.history.pageLabel' | t"
       (pageChange)="setPage($event)"
+      [pageSizeLabel]="'common.pagination.pageSize' | t"
     />
   }
 </section>

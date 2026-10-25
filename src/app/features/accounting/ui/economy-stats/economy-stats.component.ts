@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import {
   GenericButton,
   GenericCard,
+  GenericEmptyState,
   GenericIcon,
   GenericItemIcon,
   GenericProgress,
@@ -33,6 +34,7 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
     TPipe,
     GenericButton,
     GenericCard,
+    GenericEmptyState,
     GenericIcon,
     GenericItemIcon,
     GenericProgress,
@@ -55,6 +57,7 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
             <p class="res-sub">{{ 'accounting.stats.xpUnavailable' | t }}</p>
           } @else {
             <generic-xp-bar
+              [levelLabel]="'kit.level' | t"
               [currentXp]="course().currentXp"
               [levelXp]="course().levelXp"
               [level]="null"
@@ -66,7 +69,12 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
           <div class="xp-recent">
             <h3 class="xp-recent-title">{{ 'accounting.stats.xpRecentTitle' | t }}</h3>
             <!-- Roadmap only reports the XP total of the course, not what added up to it. -->
-            <p class="res-sub">{{ 'accounting.stats.xpRecentUnavailable' | t }}</p>
+            <generic-empty-state
+              [title]="'accounting.stats.xpRecentEmptyTitle' | t"
+              [description]="'accounting.stats.xpRecentUnavailable' | t"
+            >
+              <generic-icon icon name="inbox" [size]="28" />
+            </generic-empty-state>
           </div>
         </div>
       </generic-card>
@@ -131,6 +139,7 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
                 <div class="res-v">
                   <span class="res-num">{{ totalXp() }}</span>
                   <generic-xp-bar
+                    [levelLabel]="'kit.level' | t"
                     class="xp-bar"
                     [currentXp]="course().currentXp"
                     [levelXp]="course().levelXp"

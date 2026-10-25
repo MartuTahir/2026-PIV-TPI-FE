@@ -1,8 +1,9 @@
 import '@angular/compiler';
-import { Component, input, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, Signal, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { Observable, Subject, of } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -22,16 +23,21 @@ import type { MyCohortSummary } from '../../../courses/data-access/course-cohort
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import type {
   ChannelMuteState,
+  ChatRoom,
   ChatUnreadBreakdown,
   Conversation,
   ConversationOffer,
   CourseChannel,
+  GroupInvitation,
   OpenConversationRequest,
 } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
 import { ChatMuteService } from '../../data-access/chat-mute.service';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../data-access/chat-unread-polling.service';
+import { EphemeralNote } from '../../data-access/notes.models';
+import { NotesSessionService } from '../../data-access/notes-session.service';
+import { ChatNotesComponent } from '../chat-notes/chat-notes.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
 import { ChatPanelPageComponent } from './chat-panel-page.component';
@@ -76,6 +82,20 @@ class CoursesServiceStub {
 }
 
 class HttpGenericServiceStub {
+  resource(): {
+    value: Signal<undefined>;
+    isLoading: Signal<boolean>;
+    error: Signal<undefined>;
+    set: (value: undefined) => void;
+  } {
+    return {
+      value: signal(undefined),
+      isLoading: signal(false),
+      error: signal(undefined),
+      set: () => undefined,
+    };
+  }
+
   get<T>(endpoint: string): Observable<T> {
     const content: CohortParticipant[] = endpoint.includes('role=STUDENT')
       ? [
@@ -102,6 +122,21 @@ class ChatServiceStub {
     isLoading: signal(false).asReadonly(),
     reload: (): void => undefined,
   };
+
+  readonly rooms = {
+    value: signal<readonly ChatRoom[]>([]).asReadonly(),
+    error: signal<Error | undefined>(undefined).asReadonly(),
+    isLoading: signal(false).asReadonly(),
+    reload: (): void => undefined,
+  };
+
+  groupInvitations(): Observable<GroupInvitation[]> {
+    return of([]);
+  }
+
+  messageRequests(): Observable<{ content: never[]; totalElements: number }> {
+    return of({ content: [], totalElements: 0 });
+  }
 
   fetchCourseChannel(courseId: string): Observable<CourseChannel> {
     return of({
@@ -170,6 +205,8 @@ describe('Chat panel (student, end to end)', () => {
   let polling: ChatUnreadPollingService;
   let courses: CoursesServiceStub;
   let chat: ChatServiceStub;
+  const noteFeed = signal<readonly EphemeralNote[]>([]);
+  const actorRoles = signal<readonly Role[]>(['STUDENT']);
 
   const settle = async (): Promise<void> => {
     fixture.detectChanges();
@@ -201,6 +238,8 @@ describe('Chat panel (student, end to end)', () => {
     TestBed.resetTestingModule();
     courses = new CoursesServiceStub();
     chat = new ChatServiceStub();
+    noteFeed.set([]);
+    actorRoles.set(['STUDENT']);
     await TestBed.configureTestingModule({
       imports: [ChatPanelPageComponent],
       providers: [
@@ -211,7 +250,7 @@ describe('Chat panel (student, end to end)', () => {
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },
         {
           provide: TokenStoreService,
-          useValue: { userId: signal('me'), roles: signal<readonly Role[]>(['STUDENT']) },
+          useValue: { userId: signal('me'), roles: actorRoles },
         },
         { provide: ToastService, useValue: { error: vi.fn() } },
       ],
@@ -219,6 +258,28 @@ describe('Chat panel (student, end to end)', () => {
       .overrideComponent(ChatPanelPageComponent, {
         remove: { imports: [DirectConversationPageComponent, CourseChannelPageComponent] },
         add: { imports: [DirectConversationPageStub, CourseChannelPageStub] },
+      })
+      .overrideComponent(ChatNotesComponent, {
+        set: {
+          providers: [
+            {
+              provide: NotesSessionService,
+              useValue: {
+                notes: noteFeed,
+                ownNoteKnown: signal(true),
+                authors: signal([]),
+                loading: signal(false),
+                hasMore: signal(false),
+                visibilityPartial: signal(false),
+                readError: signal(null),
+                configure: vi.fn(),
+                touch: vi.fn(),
+                refresh: vi.fn(),
+                loadMore: vi.fn(),
+              },
+            },
+          ],
+        },
       })
       .compileComponents();
 
@@ -237,7 +298,10 @@ describe('Chat panel (student, end to end)', () => {
   it('loads the course, lists the conversation with its unread count and badges the total', async () => {
     await openAndLoad();
 
-    expect(element.textContent).toContain('Matemática');
+    // No course picker: each row carries its course as a chip.
+    expect(
+      rows().every(row => row.querySelector('.conv-course')?.textContent?.trim() === 'MAT'),
+    ).toBe(true);
     expect(rows()).toHaveLength(2);
     const ana = rows().find(row => row.textContent?.includes('Ana'));
     expect(ana?.textContent).toContain('3');
@@ -310,6 +374,126 @@ describe('Chat panel (student, end to end)', () => {
     expect(chat.openRequests).toHaveLength(0);
     expect(state.target()).toEqual({ kind: 'direct', conversationId: 'conv-1' });
   });
+
+  async function showNote(authorId: string): Promise<HTMLButtonElement> {
+    await openAndLoad();
+    noteFeed.set([
+      {
+        id: 'note-' + authorId,
+        authorId,
+        text: 'Full external note 👩🏽‍💻',
+        createdAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+      },
+    ]);
+    await settle();
+    const tile = element.querySelector<HTMLButtonElement>(`[data-note-author="${authorId}"]`);
+    expect(tile).not.toBeNull();
+    return tile!;
+  }
+
+  it.each([
+    ['bruno', 'conv-9', 1],
+    ['ana', 'conv-1', 0],
+  ] as const)(
+    'reads the real %s note immediately and opens Chat only on its next activation',
+    async (authorId, conversationId, requests) => {
+      const tile = await showNote(authorId);
+      tile.dispatchEvent(new PointerEvent('click', { pointerType: 'mouse', detail: 1 }));
+      fixture.detectChanges();
+      expect(element.querySelector('[data-note-viewer]')?.textContent).toContain(
+        'Full external note',
+      );
+      expect(chat.openRequests).toHaveLength(0);
+      expect(state.target()).toBeNull();
+      tile.click();
+      await settle();
+      expect(element.querySelector('[data-note-viewer]')).toBeNull();
+      expect(chat.openRequests).toHaveLength(requests);
+      if (requests) {
+        expect(chat.openRequests[0].actor).toEqual({ id: 'me', role: 'STUDENT' });
+        expect(chat.openRequests[0].peer).toEqual({ id: authorId, role: 'STUDENT' });
+        expect(chat.openRequests[0].course?.id).toBe('c-1');
+      }
+      expect(state.target()).toEqual({ kind: 'direct', conversationId });
+    },
+  );
+
+  it('retains keyboard focus for a second native activation with no viewer Chat action', async () => {
+    const tile = await showNote('bruno');
+    tile.focus();
+    tile.click();
+    await settle();
+    expect(element.querySelector('[data-note-viewer]')?.textContent).toContain(
+      'Full external note 👩🏽‍💻',
+    );
+    expect(chat.openRequests).toHaveLength(0);
+    expect(document.activeElement).toBe(tile);
+    expect(element.querySelector('[data-note-open-chat]')).toBeNull();
+    expect(element.querySelectorAll('[data-note-viewer] button')).toHaveLength(1);
+    tile.click();
+    await settle();
+    expect(chat.openRequests).toHaveLength(1);
+    expect(state.target()).toEqual({ kind: 'direct', conversationId: 'conv-9' });
+  });
+
+  it('preserves exact selection after a server denial and retries on the next activation', async () => {
+    const tile = await showNote('bruno');
+    const open = vi.spyOn(chat, 'openConversation');
+    open.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 403 })));
+    tile.click();
+    await settle();
+    tile.click();
+    await settle();
+    expect(open).toHaveBeenCalledOnce();
+    expect(TestBed.inject(ToastService).error).toHaveBeenCalledWith(
+      'Esa conversación todavía no está habilitada.',
+    );
+    expect(element.querySelector('[data-note-viewer]')).not.toBeNull();
+    expect(tile.getAttribute('aria-expanded')).toBe('true');
+    expect(state.target()).toBeNull();
+    tile.click();
+    await settle();
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(state.target()).toEqual({ kind: 'direct', conversationId: 'conv-9' });
+  });
+
+  it.each(['viewer-close', 'removed', 'replacement', 'panel-close', 'role'])(
+    'cancels the real pending Chat request when %s invalidates selection',
+    async change => {
+      const tile = await showNote('bruno');
+      const response = new Subject<Conversation>();
+      const cancelled = vi.fn();
+      const open = vi.spyOn(chat, 'openConversation').mockReturnValue(
+        new Observable(subscriber => {
+          const subscription = response.subscribe(subscriber);
+          return (): void => {
+            cancelled();
+            subscription.unsubscribe();
+          };
+        }),
+      );
+      tile.click();
+      await settle();
+      tile.click();
+      await settle();
+      expect(open).toHaveBeenCalledOnce();
+      tile.click();
+      expect(open).toHaveBeenCalledOnce();
+      if (change === 'viewer-close')
+        element.querySelector<HTMLButtonElement>('[data-note-viewer] button')!.click();
+      if (change === 'removed') noteFeed.set([]);
+      if (change === 'replacement') noteFeed.update(value => [{ ...value[0], id: 'replacement' }]);
+      if (change === 'panel-close') state.close();
+      if (change === 'role') actorRoles.set(['PROFESSOR']);
+      await settle();
+      expect(cancelled).toHaveBeenCalledOnce();
+      response.next(conversation('late-room', 'c-1', ['me', 'bruno']));
+      expect(state.target()).toBeNull();
+      expect(TestBed.inject(ToastService).error).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.opening()).toBe(false);
+    },
+  );
 
   it('opens the group room of the course from the group tab', async () => {
     await openAndLoad();
@@ -402,19 +586,12 @@ describe('Chat panel (student, end to end)', () => {
       expect(unnamedControls()).toEqual([]);
     });
 
-    it('exposes the tabs as a tablist with one selected tab and its panel', async () => {
+    it('exposes the three tabs as toggle buttons with exactly one pressed', async () => {
       await openAndLoad();
 
-      const tablist = element.querySelector('[role="tablist"]');
-      const tabs = Array.from(element.querySelectorAll('[role="tab"]'));
-      expect(tablist).not.toBeNull();
-      expect(tabs).toHaveLength(2);
-      expect(tabs.filter(tab => tab.getAttribute('aria-selected') === 'true')).toHaveLength(1);
-
-      const selected = tabs.find(tab => tab.getAttribute('aria-selected') === 'true')!;
-      const panel = element.querySelector(`#${selected.getAttribute('aria-controls')}`);
-      expect(panel?.getAttribute('role')).toBe('tabpanel');
-      expect(panel?.getAttribute('aria-labelledby')).toBe(selected.id);
+      const tabs = Array.from(element.querySelectorAll<HTMLButtonElement>('.panel-tabs button'));
+      expect(tabs).toHaveLength(3);
+      expect(tabs.filter(tab => tab.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
     });
 
     it('never forces a custom tab order', async () => {

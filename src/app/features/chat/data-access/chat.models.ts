@@ -4,6 +4,8 @@
  * RF-CHT-12 opacity guidelines, and STOMP messaging contracts.
  */
 
+import { AgentCitation, AgentUnavailableReason } from '../../../shared/agent/agent.models';
+
 /** Maximum character length allowed for a chat message payload. */
 export const CHAT_MESSAGE_MAX_LENGTH = 2000;
 
@@ -18,9 +20,128 @@ export interface ChatRoom {
   readonly name: string;
 }
 
-/** Room kinds stored by the notifications chat API. */
+/**
+ * Room kinds stored by the notifications chat API. `DIRECT` is the global 1:1 chat and
+ * `FRIEND_GROUP` a group the students made themselves, bound to no course (HU-06).
+ */
 export type ConversationKind =
-  'STUDENT_PAIR' | 'STUDENT_TEACHER' | 'STAFF' | 'ADMIN_DIRECT' | 'GROUP';
+  | 'STUDENT_PAIR'
+  | 'STUDENT_TEACHER'
+  | 'STAFF'
+  | 'ADMIN_DIRECT'
+  | 'GROUP'
+  | 'DIRECT'
+  | 'FRIEND_GROUP';
+
+/** Folder of a message request: INBOX when the two share an active course, SPAM otherwise. */
+export type MessageRequestFolder = 'INBOX' | 'SPAM';
+
+/**
+ * A message request waiting for the signed-in person: "{Nombre} quiere enviarte un mensaje"
+ * (`GET /api/notifications/chat/requests`). A request from somebody who shares no active course
+ * lands in SPAM.
+ */
+export interface MessageRequest {
+  readonly requestId: string;
+  readonly channelId: string;
+  readonly requesterId: string;
+  /** Display name of the requester; null when Users cannot name them. */
+  readonly requesterName: string | null;
+  readonly requesterRole: string | null;
+  /** First message of the request, shown before accepting it. */
+  readonly preview: string | null;
+  readonly requestedAt: string;
+  readonly folder: MessageRequestFolder;
+  readonly sharedCourses: readonly { readonly courseId: string; readonly name: string }[];
+}
+
+/** One page of message requests and how many there are in all. */
+export interface MessageRequestPage {
+  readonly content: readonly MessageRequest[];
+  readonly totalElements: number;
+}
+
+/**
+ * Body of `POST /api/notifications/chat/requests`.
+ * Opens a request for someone the caller has not written to yet. The room stays closed
+ * until that person accepts.
+ */
+export interface CreateMessageRequest {
+  readonly peerId: string;
+  readonly courseId: string | null;
+  /** Optional first line shown before the other person accepts. */
+  readonly preview: string | null;
+}
+
+/** Answer to accepting a message request: the room both people may now write in. */
+export interface MessageRequestOutcome {
+  readonly requestId: string;
+  readonly channelId: string;
+}
+
+/** Most characters a friend group name may have. */
+export const FRIEND_GROUP_TITLE_MAX_LENGTH = 120;
+
+/**
+ * Most people a friend group may hold, the creator and the pending invitations included. The
+ * backend refuses more.
+ */
+export const FRIEND_GROUP_MAX_MEMBERS = 50;
+
+/** One person a broadcast reaches, in the course room that person shares with the sender. */
+export interface BroadcastRecipient {
+  readonly userId: string;
+  readonly courseId: string;
+}
+
+/**
+ * Body of `POST /api/notifications/chat/broadcasts`.
+ * Sends the same private text to each recipient and stores it in the history.
+ */
+export interface CreateBroadcastRequest {
+  readonly name: string;
+  readonly body: string;
+  readonly recipients: readonly BroadcastRecipient[];
+}
+
+/** Body of `POST /api/notifications/chat/groups`: a name and the people to invite (HU-06). */
+export interface CreateFriendGroupRequest {
+  /** Name of the group; blank stores "Grupo". */
+  readonly title: string;
+  /** People to invite besides the caller; at least one. */
+  readonly memberIds: readonly string[];
+}
+
+/**
+ * An invitation to a friend group waiting for the signed-in person
+ * (`GET /api/notifications/chat/groups/invitations`, HU-06 T03).
+ */
+export interface GroupInvitation {
+  readonly invitationId: string;
+  readonly channelId: string;
+  readonly groupTitle: string;
+  readonly inviterId: string;
+  /** Display name of the inviter; null when Users cannot name them. */
+  readonly inviterName: string | null;
+  readonly invitedAt: string;
+}
+
+/** Room kinds where a block applies (HU-13): the backend refuses sends there in both ways. */
+export const BLOCKABLE_KINDS: readonly ConversationKind[] = ['STUDENT_PAIR', 'DIRECT'];
+
+/** A block the signed-in person placed (`GET /api/notifications/chat/blocks`, HU-13). */
+export interface ChatUserBlock {
+  readonly blockedUserId: string;
+  readonly createdAt: string;
+  readonly active: boolean;
+}
+
+/**
+ * Who stopped a 1:1 chat, if anyone (HU-13). A block cuts the chat both ways: `BY_ME` when the
+ * viewer blocked the other person, `BY_PEER` when a send was refused because the other person
+ * blocked the viewer.
+ */
+export type ChatBlockState = 'NONE' | 'BY_ME' | 'BY_PEER';
 
 /** Who may read or write a room. */
 export type RoomAccess = 'OPEN' | 'CLOSED' | 'HIDDEN';
@@ -135,6 +256,10 @@ export interface ChannelMessage {
   readonly mentions?: readonly string[];
   /** The message it answers (HU3/22); absent or null when it answers nothing. */
   readonly replyTo?: ChatReplyReference | null;
+  /** `AGENT` when the course @agente wrote it; absent on older backends. */
+  readonly authorType?: 'USER' | 'AGENT';
+  /** Sources of an answer of the agent. */
+  readonly citations?: readonly AgentCitation[];
 }
 
 /** Newest-first page of a channel the caller belongs to. */
@@ -154,6 +279,40 @@ export interface ChatLiveMessage {
   readonly mentions?: readonly string[];
   /** The message it answers (HU3/22); absent or null when it answers nothing. */
   readonly replyTo?: ChatReplyReference | null;
+  /** Role of the author; `AGENT` for the course @agente. */
+  readonly authorRole?: string;
+  /** `AGENT` when the course @agente wrote it. */
+  readonly authorType?: 'USER' | 'AGENT';
+  /** Sources of an answer of the agent. */
+  readonly citations?: readonly AgentCitation[];
+}
+
+/** The course @agente is preparing an answer to a message of the viewer (private feedback). */
+export interface AgentPendingFeedback {
+  readonly eventType: 'AGENT_PENDING';
+  readonly requestId: string;
+  /** Channel of the mention: the queue is the viewer's, not the channel's. Absent on older backends. */
+  readonly channelId?: string;
+  /** Message of the viewer that mentioned the agent. */
+  readonly messageId: string;
+}
+
+/** The course @agente will not answer a message of the viewer (private feedback). */
+export interface AgentUnavailableFeedback {
+  readonly eventType: 'AGENT_UNAVAILABLE';
+  readonly requestId: string;
+  /** Channel of the mention: the queue is the viewer's, not the channel's. Absent on older backends. */
+  readonly channelId?: string;
+  readonly messageId?: string;
+  /** BLOCKED, DISCARDED, QUOTA_EXCEEDED, LOOP_SUSPECTED, FAILED or TIMEOUT. */
+  readonly reason: string;
+  readonly retryAfterSeconds?: number | null;
+}
+
+/** Why the agent did not answer, for the notice above the composer. */
+export interface AgentNotice {
+  readonly reason: AgentUnavailableReason;
+  readonly retryAfterSeconds: number | null;
 }
 
 /** Lifecycle of a channel, as the backend reports it for a course group. */
@@ -254,22 +413,6 @@ export interface ChatMessageDto {
   readonly blocked: boolean;
 }
 
-/** Lifecycle status for a blocked-message appeal. */
-export type ChatAppealStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
-
-/** Request payload for `POST /api/notifications/chat/messages/{messageId}/appeals`. */
-export interface ChatAppealSubmissionRequest {
-  readonly appealReason: string;
-}
-
-/** Response returned after a blocked-message appeal is created. */
-export interface ChatAppealSubmissionResponse {
-  readonly appealId: string;
-  readonly messageId: string;
-  readonly status: ChatAppealStatus;
-  readonly createdAt: string;
-}
-
 /**
  * Client payload for sending a message via HTTP REST command.
  */
@@ -352,6 +495,10 @@ export interface LocalChatMessage {
   readonly mentions?: readonly string[];
   /** The message it answers, kept so a retry sends the same parent again. */
   readonly replyTo?: ChatReplyReference;
+  /** Written by the course @agente. */
+  readonly agent?: boolean;
+  /** Sources of an answer of the agent. */
+  readonly citations?: readonly AgentCitation[];
 }
 
 /**

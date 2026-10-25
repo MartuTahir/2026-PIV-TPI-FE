@@ -224,6 +224,8 @@ export interface ModulePlaced extends Placed {
   iconKey?: IconKey;
   /** Kind of challenge (absent for the synthetic content tower and market/flag modules). */
   challenge?: ChallengeKind;
+  /** Nodes the tower waits for (`Roadmap.connections`); absent when it has no rule of its own. */
+  prerequisites?: readonly string[];
 }
 export interface AttachmentMarker extends Placed {
   sectionId: string;
@@ -232,6 +234,8 @@ export interface AttachmentMarker extends Placed {
   title: string;
   description: string;
   type: AttachmentType;
+  /** Nodes the chest waits for; absent when it has no rule of its own. */
+  prerequisites?: readonly string[];
 }
 /** Where a talking character stands: it patrols between its tile and `patrolTo`. */
 export interface NpcSpot extends TileRef {
@@ -246,6 +250,19 @@ export interface NpcSpot extends TileRef {
 
 /** Id of the librarian's stretch: starts with `__`, so it lives in the always-open start stretch. */
 export const LIBRARY_ID = '__library';
+/** Tiles between two portals of the same island (HU-58), so they never touch. */
+const PORTAL_GAP = 3;
+/**
+ * Portal of the island (HU-58): it stands at the end of a short road from the spawn, facing it. On
+ * a unit it takes the student to a zone's small island; on a zone (`back`), back to its unit.
+ */
+export interface PortalPlaced extends TileRef {
+  /** Island the portal leads to: a zone, or the unit for the way back. */
+  zoneId: string;
+  title: string;
+  rotY: number;
+  back?: boolean;
+}
 export interface Cloud {
   x: number;
   z: number;
@@ -267,6 +284,8 @@ export interface WorldLayout {
   streets: Placed[]; // road pieces laid over the field (zombie only)
   volcanoes: TileRef[]; // ring mountains with an active crater (lava only)
   npcs: NpcSpot[]; // the librarian, the only character in every biome
+  /** Portals to the unit's zones (HU-58); absent or empty for a unit without zones. */
+  portals?: PortalPlaced[];
   /**
    * Space used to hand the annexes through keeper characters, with the chests as scenery and no
    * theoretical towers. Every biome now uses the chests, so this is always false; the flag stays
@@ -429,6 +448,35 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     title: 'Mercado',
   });
 
+  // 2b. The way back of a zone's island (HU-58): next to the spawn, so leaving the zone never means
+  // walking all of it. A road south of the spawn turns west and leaves a spur to the portal. The
+  // portals to a unit's zones go forward on the main road instead (step 3b).
+  const portals: PortalPlaced[] = [];
+  const backPortals = (u.portals ?? []).filter(portal => portal.back);
+  if (backPortals.length) connect(spawn.q, spawn.r, spawn.q, spawn.r + 1, '__start');
+  backPortals.forEach((zone, i) => {
+    const door = { q: spawn.q - PORTAL_GAP * (i + 1), r: spawn.r + 1 };
+    for (let step = 0; step < PORTAL_GAP; step++) {
+      connect(
+        door.q + PORTAL_GAP - step,
+        door.r,
+        door.q + PORTAL_GAP - step - 1,
+        door.r,
+        '__start',
+      );
+    }
+    const spot = { q: door.q, r: door.r + 1 };
+    connect(door.q, door.r, spot.q, spot.r, '__start');
+    taken.add(key(spot.q, spot.r));
+    portals.push({
+      ...spot,
+      zoneId: zone.id,
+      title: zone.title,
+      rotY: faceDoor(spot.q, spot.r, door.q, door.r),
+      ...(zone.back ? { back: true } : {}),
+    });
+  });
+
   // Shuffled building deck
   const homes = [
     'building_tavern',
@@ -522,6 +570,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         title: m.title,
         iconKey: m.iconKey,
         ...(m.challenge ? { challenge: m.challenge } : {}),
+        ...(m.prerequisites?.length ? { prerequisites: m.prerequisites } : {}),
         ...(cyber ? { s: 1.7 } : {}),
       });
     }
@@ -570,6 +619,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         title: x.title,
         description: x.description ?? '',
         type: x.type,
+        ...(x.prerequisites?.length ? { prerequisites: x.prerequisites } : {}),
       });
     });
 
@@ -594,6 +644,32 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       }
     }
   });
+
+  // 3b. Portals to the unit's zones (HU-58): forward on the main road, after the unit's own
+  // challenges and before the castle. The road goes on PORTAL_GAP tiles per zone and leaves a spur
+  // to one side, alternating, so the student meets them while advancing and none touches a tower
+  // or another portal. Always open road: the fog of a locked zone is its own portal's.
+  (u.portals ?? [])
+    .filter(portal => !portal.back)
+    .forEach((zone, i) => {
+      for (let step = 0; step < PORTAL_GAP; step++) {
+        connect(curQ, curR, curQ + 1, curR, '__portals');
+        curQ += 1;
+      }
+      const preferred = i % 2 === 0 ? 1 : -1;
+      const side = taken.has(key(curQ, curR + preferred * 2)) ? -preferred : preferred;
+      const door = { q: curQ, r: curR + side };
+      const spot = { q: curQ, r: curR + side * 2 };
+      connect(curQ, curR, door.q, door.r, '__portals');
+      connect(door.q, door.r, spot.q, spot.r, '__portals');
+      taken.add(key(spot.q, spot.r));
+      portals.push({
+        ...spot,
+        zoneId: zone.id,
+        title: zone.title,
+        rotY: faceDoor(spot.q, spot.r, door.q, door.r),
+      });
+    });
 
   // 4. Final castle: on an hex_road_M finishing tile (Photo 2), with a complete preceding connector (Photo 1)
   connect(curQ, curR, curQ + 1, curR, '__end');
@@ -1260,7 +1336,9 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         !busy.has(k) &&
         !decorKeys.has(k) &&
         !npcTaken.has(k) &&
-        buildings.every(b => dist(t.q - b.q, t.r - b.r) >= gap)
+        buildings.every(b => dist(t.q - b.q, t.r - b.r) >= gap) &&
+        // Never next to a zone's portal (HU-58): the guide and the portal would hide each other
+        portals.every(p => dist(t.q - p.q, t.r - p.r) >= 2)
       );
     };
     /**
@@ -1515,6 +1593,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     streets,
     volcanoes,
     npcs,
+    portals,
     annexesByNpc: false,
     spawn,
     boundR: boundTiles + 2,

@@ -1,10 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
+import { spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
 import {
   functionName,
   hasBaseUrl,
+  keyDateText,
+  modelKindLabel,
   needsKey,
+  providerStateBadge,
+  providerTestBadge,
   ProviderProtocol,
   ProviderUsage,
   toProviderProblem,
@@ -42,6 +48,29 @@ describe('llm-provider.models', () => {
       usages: [],
     });
     expect(toProviderProblem(inUse).usages).toEqual(['TUTOR · principal · llama']);
+  });
+
+  it('toProviderProblem_preservesTheStatusOfAnApiErrorWithoutTrustingItsDetail', () => {
+    const problem: ProblemDetails & { error: string; field: string } = {
+      type: 'https://api.example/errors/provider-rejected',
+      title: 'Unprocessable Entity',
+      status: 422,
+      detail: 'SECRET: credential validation internals',
+      instance: '/llm/admin/providers',
+      requestId: 'req-1',
+      error: 'credential_duplicated',
+      field: 'baseUrl',
+    };
+
+    const result = toProviderProblem(new ApiError(problem, null));
+
+    expect(result).toEqual({
+      status: 422,
+      error: 'credential_duplicated',
+      detail: 'SECRET: credential validation internals',
+      field: 'baseUrl',
+      usages: [],
+    });
   });
 
   it('toProviderProblem_toleratesGatewayErrorsAndNonHttpFailures', () => {
@@ -94,5 +123,72 @@ describe('llm-provider.models', () => {
     expect(usageLabel(usage('EVALUATOR', 'candidato'), i18n)).toBe('Evaluador · candidato');
     expect(usageLabel(usage('SUMMARY', 'otro'), i18n)).toBe('SUMMARY · otro');
     expect(functionName('MODERATOR', i18n)).toBe('MODERATOR');
+  });
+
+  describe('provider status', () => {
+    const i18n = spanishI18n();
+
+    it('providerStateBadge_namesTheKnownStates', () => {
+      expect(providerStateBadge('ACTIVE', i18n)).toEqual({ tone: 'success', text: 'Activo' });
+      expect(providerStateBadge('DISABLED', i18n)).toEqual({
+        tone: 'neutral',
+        text: 'Deshabilitado',
+      });
+    });
+
+    it('providerStateBadge_showsAnUnknownStateAsNeutral_neverAsActive', () => {
+      expect(providerStateBadge('DEGRADED', i18n)).toEqual({
+        tone: 'neutral',
+        text: 'Estado: DEGRADED',
+      });
+      expect(providerStateBadge('', i18n)).toEqual({ tone: 'neutral', text: 'Estado: —' });
+    });
+
+    it('providerTestBadge_isTheFinishedResultOnly', () => {
+      expect(providerTestBadge({ status: 'ok', latencyMs: 90 }, i18n)).toEqual({
+        tone: 'success',
+        text: 'OK · 90 ms',
+      });
+      expect(providerTestBadge({ status: 'error', message: 'No responde' }, i18n)).toEqual({
+        tone: 'danger',
+        text: 'No responde',
+      });
+      expect(providerTestBadge({ status: 'running' }, i18n)).toBeNull();
+      expect(providerTestBadge(null, i18n)).toBeNull();
+    });
+  });
+
+  it('modelKindLabel_namesChatAndEmbeddings_andKeepsAnUnknownTypeAsItComes', () => {
+    const i18n = spanishI18n();
+
+    expect(modelKindLabel('chat', i18n)).toBe('Chat');
+    expect(modelKindLabel('embedding', i18n)).toBe('Embeddings');
+    expect(modelKindLabel('audio', i18n)).toBe('audio');
+    expect(modelKindLabel('', i18n)).toBe('—');
+  });
+
+  describe('keyDateText', () => {
+    const i18n = spanishI18n();
+    const day = (value: string): string => `día(${value})`;
+
+    it('usesTheRotationDateWhenThereIsOne', () => {
+      expect(
+        keyDateText(
+          { createdAt: '2026-08-11T12:00:00Z', rotatedAt: '2026-10-02T09:30:00Z' },
+          i18n,
+          day,
+        ),
+      ).toBe('Rotada el día(2026-10-02T09:30:00Z)');
+    });
+
+    it('usesTheLoadDateOtherwise', () => {
+      expect(keyDateText({ createdAt: '2026-08-11T12:00:00Z', rotatedAt: null }, i18n, day)).toBe(
+        'Cargada el día(2026-08-11T12:00:00Z)',
+      );
+    });
+
+    it('isEmptyWithoutAnyDate', () => {
+      expect(keyDateText({ createdAt: '', rotatedAt: null }, i18n, day)).toBe('');
+    });
   });
 });

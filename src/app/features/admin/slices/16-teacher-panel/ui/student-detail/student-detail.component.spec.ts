@@ -47,13 +47,7 @@ const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
   levelXp: 500,
   lives: 4,
   maxLives: 5,
-  livesHearts: [
-    { filled: true },
-    { filled: true },
-    { filled: true },
-    { filled: true },
-    { filled: false },
-  ],
+  livesSource: 'COHORT',
   coins: 125,
   actions: [
     {
@@ -130,11 +124,13 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(text()).not.toContain('Identificador');
   });
 
-  it('should show the id, and say why, when the account is not in the directory', () => {
-    show(student({ hasAccount: false, name: 'Alumno sin datos de cuenta' }));
+  it('should say the account is not in the directory without ever showing the id', () => {
+    show(student({ hasAccount: false, name: 'Alumno sin datos de cuenta', email: '' }));
 
     expect(text()).toContain('No se encontró la cuenta de este alumno');
-    expect(text()).toContain('3f2b1c00-7d4e-4b8a-9c1d-0e5f6a7b8c00');
+    expect(text()).not.toContain('3f2b1c00');
+    expect(text()).not.toContain('Identificador');
+    expect(dialog()?.outerHTML).not.toContain('3f2b1c00');
   });
 
   it('should use the widest drawer of the kit so the data does not need scrolling', () => {
@@ -200,6 +196,66 @@ describe('TeacherPanelStudentDetailComponent', () => {
 
     expect(text()).toContain('Primera medición');
     expect(text()).not.toContain('pasó a');
+  });
+
+  it('should show Sin cambios on a neutral badge without repeating risk levels when there is no change', () => {
+    show(
+      student({
+        evolution: {
+          trend: 'SAME',
+          words: 'Sin cambios',
+          symbol: '=',
+          from: 'Riesgo bajo',
+          to: 'Riesgo bajo',
+        },
+      }),
+    );
+
+    const trend = dialog()?.querySelector('.trend');
+    expect(trend?.getAttribute('data-trend')).toBe('SAME');
+    expect(trend?.querySelector('generic-badge')?.textContent?.trim()).toBe('Sin cambios');
+    expect(trend?.textContent).not.toContain('pasó a');
+  });
+
+  describe('lives indicator', () => {
+    const partialLives: readonly [string, Partial<StudentRowView>][] = [
+      ['no balance and no maximum', { lives: null, maxLives: null }],
+      ['a balance but no maximum', { lives: 2, maxLives: null }],
+      ['a maximum but no balance', { lives: null, maxLives: 3 }],
+    ];
+
+    for (const [label, lives] of partialLives) {
+      it(`should say the balance was not reported, never that there is no policy, with ${label}`, () => {
+        show(student({ ...lives, livesSource: null, livesExhausted: 0 }));
+
+        expect(text()).toContain('Saldo de vidas no informado');
+        expect(text()).not.toContain('política');
+        expect(dialog()?.querySelector('.lives-unavailable')).not.toBeNull();
+        expect(dialog()?.querySelector('.lives-loss-indicator')).toBeNull();
+      });
+
+      it(`should keep the times the lives ran out as a danger badge with ${label}`, () => {
+        show(
+          student({
+            ...lives,
+            livesSource: null,
+            livesExhausted: 2,
+            livesExhaustedText: '2 veces',
+          }),
+        );
+
+        const badge = dialog()?.querySelector('.lives-loss-indicator generic-badge');
+        expect(badge?.textContent).toContain('Se quedó sin vidas 2 veces.');
+        expect(text()).not.toContain('Saldo de vidas no informado');
+      });
+    }
+
+    it('should draw a badge with the heart when the balance and the maximum are known', () => {
+      show(student({ lives: 3, maxLives: 3, livesExhausted: 0, livesExhaustedText: '0 veces' }));
+
+      expect(dialog()?.querySelector('.lives-loss-indicator generic-badge')).not.toBeNull();
+      expect(dialog()?.querySelector('.lives-unavailable')).toBeNull();
+    });
   });
 
   it('should list the reasons of the status one by one', () => {
@@ -438,13 +494,6 @@ describe('TeacherPanelStudentDetailComponent', () => {
         levelXp: 500,
         lives: 3,
         maxLives: 5,
-        livesHearts: [
-          { filled: true },
-          { filled: true },
-          { filled: true },
-          { filled: false },
-          { filled: false },
-        ],
         coins: 200,
       }),
     );
@@ -546,7 +595,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
         levelXp: null,
         lives: null,
         maxLives: null,
-        livesHearts: [],
+        livesSource: null,
         coins: null,
       }),
     );
@@ -564,7 +613,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
         levelXp: null,
         lives: 3,
         maxLives: null,
-        livesHearts: [],
+        livesSource: null,
         coins: null,
       }),
     );
@@ -576,20 +625,52 @@ describe('TeacherPanelStudentDetailComponent', () => {
 
   it('gamification_whenNonDefaultMaxLivesProvided_rendersExactPoolFromBackend', () => {
     // GIVEN: PAR-12 configured with maxLives = 3
-    show(
-      student({
-        lives: 2,
-        maxLives: 3,
-        livesHearts: [{ filled: true }, { filled: true }, { filled: false }],
-      }),
-    );
+    show(student({ lives: 2, maxLives: 3 }));
 
     // THEN
     const badge = dialog()?.querySelector('.lives-badge-container');
     expect(badge).not.toBeNull();
-    expect(badge?.getAttribute('aria-label')).toBe('2 de 3 vidas');
-    expect(badge?.textContent).toContain('2/3');
-    expect(badge?.querySelectorAll('.detail-heart').length).toBe(3);
+    expect(badge?.querySelector('.tpi-sr-only')?.textContent?.trim()).toBe('2 de 3 vidas');
+    expect(badge?.querySelector('.value')?.textContent?.trim()).toBe('2/3 vidas');
+    expect(badge?.querySelectorAll('generic-icon').length).toBe(3);
+  });
+
+  it('lives_whenCohortHasNoOwnConfig_saysTheHeartsFollowTheGlobalSetting', () => {
+    // GIVEN
+    show(student({ lives: 2, maxLives: 3, livesSource: 'GLOBAL' }));
+
+    // THEN
+    expect(dialog()?.querySelector('.lives-source')?.textContent?.trim()).toBe(
+      'Las vidas siguen la configuración general de la plataforma: este curso no tiene una propia.',
+    );
+  });
+
+  it('lives_whenOnlyTheFactoryDefaultApplies_saysSo', () => {
+    // GIVEN
+    show(student({ lives: 2, maxLives: 3, livesSource: 'FACTORY_DEFAULT' }));
+
+    // THEN
+    expect(dialog()?.querySelector('.lives-source')?.textContent).toContain(
+      'valor predeterminado del sistema',
+    );
+  });
+
+  it('lives_whenTheCohortHasItsOwnConfig_addsNoNote', () => {
+    // GIVEN
+    show(student({ lives: 2, maxLives: 3, livesSource: 'COHORT' }));
+
+    // THEN
+    expect(dialog()?.querySelector('.lives-source')).toBeNull();
+  });
+
+  it('lives_withoutABalance_keepsTheTimesTheyRanOutAndDrawsNoHearts', () => {
+    // GIVEN: T08 sent no balance for the student, even though the cohort says it is GLOBAL
+    show(student({ lives: null, maxLives: 5, livesSource: 'GLOBAL' }));
+
+    // THEN
+    expect(dialog()?.querySelector('app-teacher-panel-lives-hearts')).toBeNull();
+    expect(dialog()?.querySelector('.lives-source')).toBeNull();
+    expect(text()).toContain('Se quedó sin vidas 3 veces.');
   });
 
   it('inlineNotice_whenCancelClicked_resetsFormAndHides', () => {

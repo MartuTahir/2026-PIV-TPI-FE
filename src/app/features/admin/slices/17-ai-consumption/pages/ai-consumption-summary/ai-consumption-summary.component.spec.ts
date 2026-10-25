@@ -7,17 +7,26 @@ import {
 import { ApplicationRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
 
 import { GenericSelect } from '@2026-p4-fe/ui';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
+
+import {
+  CEILING_CRITICAL_PCT,
+  CEILING_EXCEEDED_PCT,
+  CEILING_WARNING_PCT,
+} from '../../data-access/ceiling-level';
+import { MONTHS_OFFERED } from '../../data-access/summary-month';
 
 import { AiConsumptionSummaryComponent } from './ai-consumption-summary.component';
 
 const SUMMARY_URL = '/api/llm/admin/consumption/summary';
+const DOMAINS_URL = '/api/llm/admin/consumption/domains';
 
 /** The summary as the service sends it: snake_case on the wire, amounts as text. */
 function wireSummary(calls = 12345): Record<string, unknown> {
@@ -52,6 +61,7 @@ describe('AiConsumptionSummaryComponent', () => {
       imports: [AiConsumptionSummaryComponent],
       providers: [
         provideSpanishI18n(),
+        provideRouter([]),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
       ],
@@ -60,6 +70,8 @@ describe('AiConsumptionSummaryComponent', () => {
   });
 
   afterEach(() => {
+    // The share chart asks for the domains of the month; these tests are about the summary.
+    answerDomains();
     controller.verify();
     vi.useRealTimers();
   });
@@ -71,9 +83,17 @@ describe('AiConsumptionSummaryComponent', () => {
     TestBed.tick();
   }
 
+  /** Answers the domains request of the share chart, which the summary tests do not look at. */
+  function answerDomains(): void {
+    for (const request of controller.match(candidate => candidate.url === DOMAINS_URL)) {
+      request.flush({ period: { from: '', to: '' }, include_non_ai: false, items: [] });
+    }
+  }
+
   /** Lets the page publish the answer it just received. */
   async function settle(): Promise<void> {
     TestBed.tick();
+    answerDomains();
     await TestBed.inject(ApplicationRef).whenStable();
     fixture.detectChanges();
   }
@@ -103,6 +123,159 @@ describe('AiConsumptionSummaryComponent', () => {
     request.flush(wireSummary());
   });
 
+  it('explains the page and each block with one help beside its heading', async () => {
+    // GIVEN
+    // WHEN the page shows the month
+    open();
+    expectSummary().flush(wireSummary());
+    await settle();
+
+    // THEN
+    const buttons = Array.from(
+      element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+    );
+    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Ayuda: Resumen del mes',
+      'Ayuda: Uso del límite mensual',
+      'Ayuda: Datos del mes',
+      'Ayuda: Saldo total de proveedores',
+    ]);
+    for (const button of buttons) {
+      expect(button.closest('h1, h2, h3, [role="heading"]')).toBeNull();
+    }
+  });
+
+  describe('help texts', () => {
+    /** Opens the help of a button and reads its three steps; the cross of the last one closes it. */
+    async function readSteps(label: string): Promise<string[]> {
+      const button = Array.from(
+        element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+      ).find(candidate => candidate.getAttribute('aria-label') === label);
+      expect(button).toBeDefined();
+      button?.click();
+      await settle();
+      const steps: string[] = [];
+      for (let index = 0; index < 3; index++) {
+        steps.push(document.querySelector('[role="dialog"] .step')?.textContent?.trim() ?? '');
+        const navigation = document.querySelectorAll<HTMLButtonElement>(
+          '[role="dialog"] .nav button',
+        );
+        const closeCross = document.querySelector<HTMLButtonElement>(
+          '[role="dialog"] button[aria-label="Cerrar la ayuda"]',
+        );
+        (index < 2 ? navigation[navigation.length - 1] : closeCross)?.click();
+        await settle();
+      }
+      return steps;
+    }
+
+    async function showMonth(): Promise<void> {
+      open();
+      expectSummary().flush(wireSummary());
+      await settle();
+    }
+
+    it('reads in Spanish the three steps of each help', async () => {
+      // GIVEN the month on screen
+      await showMonth();
+
+      // WHEN each help is opened and read to the end
+      const month = await readSteps('Ayuda: Resumen del mes');
+      const metrics = await readSteps('Ayuda: Datos del mes');
+      const ceiling = await readSteps('Ayuda: Uso del límite mensual');
+      const balance = await readSteps('Ayuda: Saldo total de proveedores');
+
+      // THEN
+      expect(month).toEqual([
+        'Cuánto gastó la IA en el mes elegido, cuánto queda del límite mensual y el saldo de los proveedores. Elegís el mes en curso o uno de los once anteriores. Los meses se miden en UTC.',
+        'El mes en curso es parcial: cuenta desde el día 1 hasta hoy. Un mes cerrado cuenta todos sus días.',
+        'No se cuentan los cursos con la IA desactivada. Los importes son estimados: se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor.',
+      ]);
+      expect(metrics).toEqual([
+        'Costo del mes es el gasto estimado de la IA y Llamadas, las veces que se la usó.',
+        'Tokens de entrada son lo que se le envía al modelo; los de salida, lo que responde.',
+        'La proyección de cierre es lineal (costo ÷ días transcurridos × días del mes) y solo aparece en el mes en curso.',
+      ]);
+      expect(ceiling).toEqual([
+        'El límite mensual es el monto contra el que se mide el gasto de IA; llegar a él no corta el uso. El porcentaje puede pasar de 100 %.',
+        'Uso normal, por debajo de 70 %; Atención, desde 70 %; Crítico, desde 90 %; Límite alcanzado o superado, desde 100 %.',
+        'La barra se llena como máximo hasta 100 %, aunque el uso sea mayor.',
+      ]);
+      expect(balance).toEqual([
+        'Suma los proveedores que tuvieron uso. Aportado es lo declarado; Consumido, el gasto estimado; Restante, la diferencia.',
+        'Son totales acumulados, no del mes que elijas. Consumido no incluye los cursos con la IA desactivada.',
+        'Si el consumo supera lo aportado, el restante queda negativo; si lo aportado es cero, se lee "Sin fondos aportados".',
+      ]);
+    });
+
+    it('keeps the thresholds and the months of the help in line with the code', async () => {
+      // GIVEN the month on screen
+      await showMonth();
+
+      // WHEN the help of the ceiling and the one of the month are read
+      const ceiling = await readSteps('Ayuda: Uso del límite mensual');
+      const month = await readSteps('Ayuda: Resumen del mes');
+
+      // THEN the numbers of the text are the ones the screen applies
+      expect(ceiling[1]).toContain(`por debajo de ${CEILING_WARNING_PCT} %`);
+      expect(ceiling[1]).toContain(`Atención, desde ${CEILING_WARNING_PCT} %`);
+      expect(ceiling[1]).toContain(`Crítico, desde ${CEILING_CRITICAL_PCT} %`);
+      expect(ceiling[1]).toContain(`desde ${CEILING_EXCEEDED_PCT} %`);
+      expect(ceiling[2]).toContain(`hasta ${CEILING_EXCEEDED_PCT} %`);
+      expect(MONTHS_OFFERED - 1).toBe(11);
+      expect(month[0]).toContain('once anteriores');
+    });
+
+    describe('in English', () => {
+      beforeEach(() => {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          imports: [AiConsumptionSummaryComponent],
+          providers: [
+            provideEnglishI18n(),
+            provideRouter([]),
+            provideHttpClient(withInterceptors([caseConverterInterceptor])),
+            provideHttpClientTesting(),
+          ],
+        });
+        controller = TestBed.inject(HttpTestingController);
+      });
+
+      it('reads in English the three steps of each help', async () => {
+        // GIVEN the month on screen
+        await showMonth();
+
+        // WHEN each help is opened and read to the end
+        const month = await readSteps('Help: Month summary');
+        const metrics = await readSteps('Help: Month data');
+        const ceiling = await readSteps('Help: Monthly ceiling usage');
+        const balance = await readSteps('Help: Total balance of the providers');
+
+        // THEN
+        expect(month).toEqual([
+          "How much the AI spent in the chosen month, how much of the monthly limit is left and the providers' balance. You can pick the current month or any of the eleven before it. Months are measured in UTC.",
+          'The current month is partial: it counts from day 1 up to today. A closed month counts all its days.',
+          "Courses with AI turned off are not counted. Amounts are estimated from tokens and a price table, so they may differ from the provider's invoice.",
+        ]);
+        expect(metrics).toEqual([
+          'Cost of the month is the estimated AI spending and Calls, the number of times it was used.',
+          'Input tokens are what is sent to the model; output tokens, what it answers.',
+          'The projected month-end cost is linear (cost ÷ days elapsed × days in the month) and only appears in the current month.',
+        ]);
+        expect(ceiling).toEqual([
+          'The monthly ceiling is the amount AI spending is measured against; reaching it does not cut off use. The percentage can exceed 100%.',
+          'Normal usage, below 70%; Warning, from 70%; Critical, from 90%; Ceiling reached or exceeded, from 100%.',
+          'The bar fills up to 100% at most, even if usage is higher.',
+        ]);
+        expect(balance).toEqual([
+          'It adds up the providers that had usage. Funded is what was declared; Consumed, the estimated spend; Remaining, the difference.',
+          'They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.',
+          'If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads "No funds provided".',
+        ]);
+      });
+    });
+  });
+
   it('opens with its own title and groups the filters in a fieldset with a legend', async () => {
     // GIVEN
     // WHEN
@@ -116,7 +289,7 @@ describe('AiConsumptionSummaryComponent', () => {
       'Filtros del resumen',
     );
     expect(element().querySelector('[role="group"]')).toBeNull();
-    expect(select().label()).toBe('Mes');
+    expect(select().ariaLabel()).toBe('Mes');
   });
 
   it('render_filtersLegend_hidesItWithTheKitScreenReaderClass', async () => {
@@ -180,18 +353,36 @@ describe('AiConsumptionSummaryComponent', () => {
     expect(element().textContent).toContain('US$ 100,00');
   });
 
-  it('labels the amounts as estimated while loading and once loaded', async () => {
+  it('shows the cost share by domain of the month once the service answers it', async () => {
     // GIVEN
     open();
-
-    // WHEN
-    const whileLoading = element().querySelector('app-estimated-amounts-note');
     expectSummary().flush(wireSummary());
+
+    // WHEN the domains of the same month arrive
+    const request = controller.expectOne(candidate => candidate.url === DOMAINS_URL);
+    expect(request.request.params.get('include_non_ai')).toBe('false');
+    request.flush({
+      period: { from: '2026-10-01', to: '2026-10-12' },
+      include_non_ai: false,
+      estimated: true,
+      items: [
+        {
+          domain: 'tutor',
+          calls: 3,
+          tokens_in: 10,
+          tokens_out: 5,
+          cost_usd: '3.0000',
+          avg_cost_per_call_usd: '1.0000',
+          errors: 0,
+          error_rate_pct: '0.00',
+        },
+      ],
+    });
     await settle();
 
     // THEN
-    expect(whileLoading).not.toBeNull();
-    expect(element().textContent).toContain('Importes estimados');
+    expect(element().querySelector('app-domain-cost-ranking .donut')).not.toBeNull();
+    expect(element().textContent).toContain('Tutor');
   });
 
   it('says there is no usage when the month had no calls, instead of showing zeros', async () => {

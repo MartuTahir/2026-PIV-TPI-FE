@@ -24,7 +24,7 @@ const CASES: readonly (readonly [string, ValidationTarget])[] = [
   ['suites[0].select.methods', { kind: 'card', cardUid: 'uid-a', field: 'methods' }],
   ['suites[0].select', { kind: 'card', cardUid: 'uid-a', field: 'select' }],
   ['suites[0]', { kind: 'card', cardUid: 'uid-a', field: 'card' }],
-  ['suites[1].visibility', { kind: 'card', cardUid: 'uid-b', field: 'card' }],
+  ['suites[1].visibility', { kind: 'card', cardUid: 'uid-b', field: 'visibility' }],
   ['suites[0].weight', { kind: 'card', cardUid: 'uid-a', field: 'card' }],
   ['suites[0].select.packages', { kind: 'card', cardUid: 'uid-a', field: 'card' }],
   ['suites[2].id', { kind: 'general' }],
@@ -38,6 +38,8 @@ const CASES: readonly (readonly [string, ValidationTarget])[] = [
   ['limits', { kind: 'general' }],
   ['limits.cpus', { kind: 'general' }],
   ['extra', { kind: 'general' }],
+  ['retiredIds', { kind: 'general' }],
+  ['retiredIds[0]', { kind: 'general' }],
   ['UNSPECIFIED', { kind: 'general' }],
   ['totally[weird].path', { kind: 'general' }],
 ];
@@ -137,5 +139,13 @@ describe('mapServerErrors', () => {
     ]);
     expect(mapped[2].target).toEqual({ kind: 'general' });
     expect(mapped[2].field).toBe('');
+  });
+
+  it('maps ID_RETIRED rule on suites[i].id to the card id control', () => {
+    const [mapped] = mapServerErrors([wire('suites[0].id', 'ID_RETIRED')], CARD_UIDS);
+
+    expect(mapped.field).toBe('suites[0].id');
+    expect(mapped.rule).toBe('ID_RETIRED');
+    expect(mapped.target).toEqual({ kind: 'card', cardUid: 'uid-a', field: 'id' });
   });
 });

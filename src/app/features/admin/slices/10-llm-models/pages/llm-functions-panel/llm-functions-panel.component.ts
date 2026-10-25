@@ -15,7 +15,13 @@ import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { concatMap, from, map, Observable, of, switchMap, toArray } from 'rxjs';
 
-import { GenericButton, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericEmptyState,
+  GenericPopover,
+  GenericSkeleton,
+  GenericStatusIcon,
+} from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -23,24 +29,22 @@ import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   DiscoveredModel,
   LlmScope,
-  NewProvider,
   ProviderProblem,
+  ProviderCard,
   toProviderProblem,
 } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
+import { ProviderModelDiscoveryService } from '../../../09-llm-providers/data-access/provider-model-discovery.service';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
-import {
-  DrawerError,
-  LlmProviderDrawerComponent,
-} from '../../../09-llm-providers/ui/llm-provider-drawer/llm-provider-drawer.component';
 import {
   choicesOf,
   courseChoicesOf,
   CourseAssignment,
   COURSE_FUNCTIONS,
-  CourseSetup,
   EMPTY_DRAFT,
   FunctionDraft,
+  isGraderUnassigned,
+  isModerationUnassigned,
   isUnassigned,
   FUNCTIONS,
   FunctionSpec,
@@ -50,10 +54,6 @@ import {
   SingleAssignment,
 } from '../../data-access/function-models.models';
 import { FunctionModelsService } from '../../data-access/function-models.service';
-import {
-  LlmCourseSetupDrawerComponent,
-  SetupKey,
-} from '../../ui/llm-course-setup-drawer/llm-course-setup-drawer.component';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
 import {
   CourseFunctionState,
@@ -61,12 +61,28 @@ import {
   LlmFunctionCardComponent,
 } from '../../ui/llm-function-card/llm-function-card.component';
 
-/** The key typed in "Usar en este curso", before it is saved. */
-const NEW_KEY = 'new';
+/**
+ * Whether an optional function's card can show: hidden until the first answer and when the read
+ * fails for a reason other than "no model" (409); a reload keeps it while the last value stays.
+ *
+ * @param resource the function's assignment read
+ * @param unassigned which read failures mean "no model"
+ * @returns whether to show its card
+ */
+function readable(
+  resource: Pick<HttpResourceRef<SingleAssignment | undefined>, 'value' | 'error' | 'isLoading'>,
+  unassigned: (error: unknown) => boolean = isUnassigned,
+): boolean {
+  const error = resource.error();
+  if (error) {
+    return unassigned(error);
+  }
+  return !resource.isLoading() || resource.value() !== undefined;
+}
 
 /**
- * Which model each AI function uses, for the platform (ADMIN) or a course (its teacher or an
- * ADMIN), as the approved mockup shows it. The selectors offer the registered and the discovered
+ * Which model each AI function uses, for the platform or a course (ADMIN only since 2026-10-21; a
+ * teacher sees the course functions read only), as the approved mockup shows it. The selectors offer the registered and the discovered
  * models of every provider; picking one that is not registered registers it on save (ADR-027).
  */
 @Component({
@@ -76,9 +92,9 @@ const NEW_KEY = 'new';
     GenericButton,
     GenericEmptyState,
     GenericSkeleton,
-    LlmCourseSetupDrawerComponent,
+    GenericPopover,
+    GenericStatusIcon,
     LlmFunctionCardComponent,
-    LlmProviderDrawerComponent,
     TPipe,
   ],
   templateUrl: './llm-functions-panel.component.html',
@@ -86,55 +102,95 @@ const NEW_KEY = 'new';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LlmFunctionsPanelComponent {
+  readonly introHelpOpen = signal(false);
+
   private readonly providers = inject(LlmProvidersService);
+  private readonly discovery = inject(ProviderModelDiscoveryService);
   private readonly models = inject(FunctionModelsService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
 
+  /** Its keys are the ones whose models can be picked: never a personal key (2026-10-21). */
   readonly scope = input.required<LlmScope>();
-  /**
-   * Where the keys whose models can be picked live. In a course, the teacher's own keys
-   * ("Mis claves"); by default, the panel's own scope.
-   */
-  readonly keysScope = input<LlmScope | null>(null);
   /** "Ir a Calibración" from the platform evaluator candidate. */
   readonly goToCalibration = output<void>();
-  /** "Usar en este curso" was applied: a new key of mine may now exist. */
-  readonly applied = output<void>();
 
   private readonly courseId = computed(() => {
     const scope = this.scope();
     return scope.kind === 'course' ? scope.courseId : undefined;
   });
   readonly isCourse = computed(() => this.scope().kind === 'course');
-  /** A course only shows the functions it may override; the Generator is platform only. */
+  /**
+   * A course only shows the functions it may override; the theory generator is platform only. The
+   * practical grader and authoring show only while llm-service knows them: globally they are read,
+   * in a course they must come in the course assignments (a teacher cannot read the global ones).
+   */
   readonly functions = computed<readonly FunctionSpec[]>(() =>
-    this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS,
+    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => this.visible(fn.key)),
+  );
+  /** The chat moderator shares a row with the practical grader, or goes before Embeddings. */
+  readonly chatModerationBefore = computed<LlmFunction>(() =>
+    this.functions().some(fn => fn.key === 'PRACTICAL_GRADER') ? 'PRACTICAL_GRADER' : 'EMBEDDING',
   );
   private readonly isGlobal = (): boolean => this.scope().kind === 'global';
-  private readonly keys = computed<LlmScope>(() => this.keysScope() ?? this.scope());
+  private readonly keys = computed<LlmScope>(() => this.scope());
   readonly cards = this.providers.cardsResource(() => this.keys());
 
   // Platform
   readonly tutor = this.models.tutorResource(this.isGlobal);
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
+  /**
+   * The practical grader and authoring are read only globally; an llm-service that cannot read
+   * them hides their card instead of failing the screen, so they stay out of `singles`. The
+   * grader's 503 means "no model" (see `isGraderUnassigned`). In a course both come from the
+   * course assignments.
+   */
+  readonly practicalGrader = this.models.singleResource('PRACTICAL_GRADER', this.isGlobal);
   readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
+  readonly authoring = this.models.singleResource('AUTHORING', this.isGlobal);
+  /** Like the practical grader: shown only while llm-service knows the function. */
+  readonly openAnswerGrader = this.models.singleResource('OPEN_ANSWER_GRADER', this.isGlobal);
+  /** Without a model of its own the Agent uses the Tutor's (`inheritedFrom`). */
+  readonly agent = this.models.singleResource('AGENT', this.isGlobal);
   readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
   private readonly singles = (): readonly HttpResourceRef<SingleAssignment | undefined>[] => [
     this.moderator,
     this.generator,
     this.embedding,
   ];
+  /** The platform Agent uses the Tutor's model until an admin gives it one. */
+  readonly agentInheritedFrom = computed(() =>
+    this.agent.error() ? null : (this.agent.value()?.inheritedFrom ?? null),
+  );
+  /** The model the Agent uses while it inherits (the Tutor's), readable; empty if unknown. */
+  readonly agentInheritedLabel = computed(() => {
+    if (!this.agentInheritedFrom()) {
+      return '';
+    }
+    const ref = this.refOf(this.agent.value()?.modelDeploymentId ?? null);
+    const choice = this.choices().find(item => item.ref === ref);
+    return choice ? `${choice.providerName} · ${choice.modelId}` : '';
+  });
+  /** The platform Agent has a model of its own: it can go back to the Tutor's. */
+  readonly agentHasOwnModel = computed(
+    () => !this.agent.error() && !!this.agent.value() && !this.agentInheritedFrom(),
+  );
   readonly activeEvaluator = this.models.activeEvaluatorResource(this.isGlobal);
   readonly evaluatorCandidate = this.models.evaluatorCandidateResource(this.isGlobal);
   readonly overrides = this.models.overridesResource(this.isGlobal);
-  /** Read only: the chat moderation models come from the llm-service configuration. */
-  readonly chatModeration = this.models.chatModerationResource(this.isGlobal);
-  readonly chatModerationStatus = computed(() =>
-    this.chatModeration.error() ? null : (this.chatModeration.value() ?? null),
-  );
+  /** The classifiers assigned to the chat moderation; none until an admin picks them. */
+  readonly chatModerationChain = this.models.chatModerationChainResource(this.isGlobal);
+  readonly chatModerationBusy = signal(false);
+  /**
+   * The read failed for a reason other than "no assignment": the card says so instead of showing
+   * empty selectors that would replace the assignment on save.
+   */
+  readonly chatModerationFailed = computed(() => {
+    const error = this.chatModerationChain.error();
+    return !!error && !isModerationUnassigned(error);
+  });
 
   // Course
   readonly courseAssignments = this.models.courseAssignmentsResource(() => this.courseId());
@@ -144,73 +200,13 @@ export class LlmFunctionsPanelComponent {
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
-  readonly setupOpen = signal(false);
-  readonly setupBusy = signal(false);
-  readonly setupError = signal<string | null>(null);
-  /** "Cargar una clave nueva" inside the setup: the provider drawer, on top of it. */
-  readonly newKeyOpen = signal(false);
-  readonly newKeyBusy = signal(false);
-  readonly newKeyTest = signal<ProviderTestState | null>(null);
-  readonly newKeyError = signal<DrawerError | null>(null);
-  /**
-   * The key typed in the setup and the models it offers. It is not saved on its own: it goes with
-   * the model and the functions in one request, and it is dropped when the setup closes.
-   */
-  readonly pendingKey = signal<{
-    readonly provider: NewProvider;
-    readonly models: readonly DiscoveredModel[];
-  } | null>(null);
-  /** The key the setup opens with: the new one, right after typing it. */
-  readonly setupPreselect = signal('');
-  /** Same attempt, same key: a retry after a cut does not load the key twice. */
-  private setupAttempt: { readonly body: string; readonly key: string } | null = null;
-  private readonly asked = new Set<string>();
+  private discoveryContext = '';
+  private readonly discoveryRequests = new Map<string, symbol>();
 
   readonly choices = computed<ModelChoice[]>(() =>
     this.isCourse()
       ? courseChoicesOf(this.cards.value(), this.discovered(), this.courseDeployments.value())
       : choicesOf(this.cards.value(), this.discovered(), 'platform'),
-  );
-
-  /** "Usar en este curso" needs the teacher's own keys: only in a course with "Mis claves". */
-  readonly canSetup = computed(() => this.isCourse() && this.keysScope()?.kind === 'mine');
-  readonly setupKeys = computed<SetupKey[]>(() => {
-    const mine = this.cards.value().map(card => ({ id: card.id, displayName: card.displayName }));
-    const pending = this.pendingKey();
-    return pending
-      ? [
-          ...mine,
-          {
-            id: NEW_KEY,
-            displayName: this.i18n.t('admin.llm.setup.newKey', {
-              name: pending.provider.displayName,
-            }),
-          },
-        ]
-      : mine;
-  });
-  /** The models of my keys, registered or only offered by the provider, and of the new one. */
-  readonly setupModels = computed<ModelChoice[]>(() => {
-    const mine = this.choices().filter(choice => choice.origin === 'course');
-    const pending = this.pendingKey();
-    return pending
-      ? [
-          ...mine,
-          ...pending.models.map(model => ({
-            ref: `${NEW_KEY}:${model.modelId}`,
-            credentialId: NEW_KEY,
-            providerName: pending.provider.displayName,
-            modelId: model.modelId,
-            kind: model.kind,
-            deploymentId: null,
-            origin: 'course' as const,
-          })),
-        ]
-      : mine;
-  });
-  /** Protocols for a new key of mine; only fetched where the setup exists. */
-  readonly protocols = this.providers.protocolsResource(() =>
-    this.canSetup() ? (this.keysScope() ?? undefined) : undefined,
   );
 
   readonly fullProviders = computed(() =>
@@ -238,7 +234,17 @@ export class LlmFunctionsPanelComponent {
     const active = this.activeEvaluator.value();
     const candidate = this.evaluatorCandidate.value();
     const isCandidate = !!candidate && candidate.id !== active?.id;
+    const activeRef = active
+      ? (this.refOf(active.id) ??
+        this.choices().find(
+          c => c.credentialId === active.credentialId && c.modelId === active.modelId,
+        )?.ref ??
+        null)
+      : null;
     return {
+      activeModel: active?.modelId ?? null,
+      activeProvider: active?.credentialName ?? null,
+      activeRef,
       activeLabel: active ? `${active.modelId} · ${active.credentialName}` : null,
       candidateId: isCandidate ? candidate.id : null,
       candidateLabel: isCandidate ? `${candidate.modelId} · ${candidate.credentialName}` : null,
@@ -248,9 +254,23 @@ export class LlmFunctionsPanelComponent {
   constructor() {
     effect(() => {
       const scope = this.keys();
+      const context = JSON.stringify([
+        this.auth.currentUser()?.id,
+        LlmProvidersService.basePath(scope),
+      ]);
+      if (context !== this.discoveryContext) {
+        this.discoveryContext = context;
+        untracked(() => {
+          this.discovered.set({});
+          this.tests.set({});
+        });
+      }
+      if (this.cards.isLoading()) {
+        return;
+      }
       // A disabled key cannot be tested (404): it only offers what it already registered.
       for (const card of this.cards.value().filter(item => item.state === 'ACTIVE')) {
-        untracked(() => this.discover(scope, card.id));
+        untracked(() => this.discover(scope, card, context));
       }
     });
   }
@@ -259,13 +279,48 @@ export class LlmFunctionsPanelComponent {
    * What is saved today for every function, as selector values. A computed, so each card gets the
    * same object between change detection passes and its draft is not reset under the user.
    */
+  private readonly localSavedDrafts = signal<Partial<Record<LlmFunction, FunctionDraft>>>({});
+
+  /**
+   * What is saved today for every function, as selector values. A computed, so each card gets the
+   * same object between change detection passes and its draft is not reset under the user.
+   */
   readonly savedDrafts = computed<Record<LlmFunction, FunctionDraft>>(() => {
     const drafts = {} as Record<LlmFunction, FunctionDraft>;
+    const local = this.localSavedDrafts();
     for (const fn of FUNCTIONS) {
-      drafts[fn.key] = this.savedOf(fn.key);
+      drafts[fn.key] = local[fn.key] ?? this.savedOf(fn.key);
     }
     return drafts;
   });
+
+  /** Whether the function's card shows in this scope (see `functions`). */
+  private visible(fn: LlmFunction): boolean {
+    if (
+      fn !== 'PRACTICAL_GRADER' &&
+      fn !== 'AUTHORING' &&
+      fn !== 'OPEN_ANSWER_GRADER' &&
+      fn !== 'AGENT'
+    ) {
+      return true;
+    }
+    if (this.isCourse()) {
+      return !!this.assignmentOf(fn);
+    }
+    if (!this.isGlobal()) {
+      return false;
+    }
+    switch (fn) {
+      case 'AUTHORING':
+        return readable(this.authoring);
+      case 'OPEN_ANSWER_GRADER':
+        return readable(this.openAnswerGrader);
+      case 'AGENT':
+        return readable(this.agent);
+      default:
+        return readable(this.practicalGrader, isGraderUnassigned);
+    }
+  }
 
   private savedOf(fn: LlmFunction): FunctionDraft {
     if (this.isCourse()) {
@@ -275,7 +330,7 @@ export class LlmFunctionsPanelComponent {
       }
       return {
         principal: this.refOf(assignment.principalModelDeploymentId),
-        backups: assignment.backups.map(backup => this.refOf(backup.modelDeploymentId)),
+        backups: (assignment.backups ?? []).map(backup => this.refOf(backup.modelDeploymentId)),
       };
     }
     switch (fn) {
@@ -290,8 +345,17 @@ export class LlmFunctionsPanelComponent {
       }
       case 'MODERATOR':
         return this.singleDraft(this.moderator);
+      case 'PRACTICAL_GRADER':
+        return this.singleDraft(this.practicalGrader);
       case 'GENERATOR':
         return this.singleDraft(this.generator);
+      case 'AUTHORING':
+        return this.singleDraft(this.authoring);
+      case 'OPEN_ANSWER_GRADER':
+        return this.singleDraft(this.openAnswerGrader);
+      case 'AGENT':
+        // Inheriting the Tutor's model is not a model of its own: the draft stays empty.
+        return this.agentInheritedFrom() ? EMPTY_DRAFT : this.singleDraft(this.agent);
       case 'EMBEDDING':
         return this.singleDraft(this.embedding);
       case 'EVALUATOR': {
@@ -330,6 +394,9 @@ export class LlmFunctionsPanelComponent {
     return {
       source: assignment?.source ?? 'GLOBAL',
       pending: assignment?.activationState === 'PENDING_CALIBRATION',
+      currentModel: choice?.modelId ?? null,
+      currentProvider: choice?.providerName ?? null,
+      currentRef: choice?.ref ?? null,
       currentLabel: choice ? `${choice.providerName} · ${choice.modelId}` : '',
       assignedLabel: assignment?.source === 'COURSE' ? this.assignedLabelOf(assignment) : '',
     };
@@ -362,7 +429,7 @@ export class LlmFunctionsPanelComponent {
     }
     this.tests.update(current => ({ ...current, [ref]: { status: 'running' } }));
     this.providers
-      .testExisting(this.keys(), choice.credentialId)
+      .testExisting(this.keys(), choice.credentialId, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -401,13 +468,19 @@ export class LlmFunctionsPanelComponent {
       )
       .subscribe({
         next: () => {
+          this.localSavedDrafts.update(current => ({ ...current, [fn]: draft }));
           this.setBusy(fn, false);
           this.toast.success(this.savedTitle(fn), this.savedBody(fn));
           this.reload(fn);
         },
         error: (failure: unknown) => {
           this.setBusy(fn, false);
-          this.toastProblem(toProviderProblem(failure));
+          this.toastProblem(
+            toProviderProblem(failure),
+            this.isCourse()
+              ? 'admin.llm.functions.toast.courseConfigurationFailed'
+              : 'admin.llm.functions.toast.assignmentFailed',
+          );
           this.cards.reload();
         },
       });
@@ -417,6 +490,9 @@ export class LlmFunctionsPanelComponent {
   reset(fn: LlmFunction): void {
     const courseId = this.courseId();
     if (!courseId) {
+      if (fn === 'AGENT') {
+        this.inheritAgent();
+      }
       return;
     }
     this.setBusy(fn, true);
@@ -433,6 +509,28 @@ export class LlmFunctionsPanelComponent {
         },
         error: (failure: unknown) => {
           this.setBusy(fn, false);
+          this.toastProblem(toProviderProblem(failure));
+        },
+      });
+  }
+
+  /** "Volver a heredar del Tutor": the platform Agent drops its own model. */
+  private inheritAgent(): void {
+    this.setBusy('AGENT', true);
+    this.models
+      .inheritAgentFromTutor()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.localSavedDrafts.update(current =>
+            Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'AGENT')),
+          );
+          this.setBusy('AGENT', false);
+          this.toast.success(this.i18n.t('admin.llm.functions.toast.agentInherited'));
+          this.agent.reload();
+        },
+        error: (failure: unknown) => {
+          this.setBusy('AGENT', false);
           this.toastProblem(toProviderProblem(failure));
         },
       });
@@ -457,191 +555,8 @@ export class LlmFunctionsPanelComponent {
       });
   }
 
-  openSetup(): void {
-    this.setupError.set(null);
-    this.setupPreselect.set('');
-    this.setupOpen.set(true);
-  }
-
-  /** Closing the setup drops the new key, if one was typed: nothing of it was saved. */
-  closeSetup(): void {
-    if (!this.setupBusy()) {
-      this.setupOpen.set(false);
-      this.pendingKey.set(null);
-      this.setupAttempt = null;
-    }
-  }
-
-  /** "Cargar una clave nueva": the provider drawer replaces the setup until the key is ready. */
-  openNewKey(): void {
-    this.setupOpen.set(false);
-    this.newKeyTest.set(null);
-    this.newKeyError.set(null);
-    this.newKeyOpen.set(true);
-  }
-
-  /** Back to the setup without a new key. */
-  closeNewKey(): void {
-    if (!this.newKeyBusy()) {
-      this.newKeyOpen.set(false);
-      this.setupOpen.set(true);
-    }
-  }
-
-  /** @param provider the key being typed; "Probar conexión" saves nothing */
-  testNewKey(provider: Omit<NewProvider, 'displayName'>): void {
-    const scope = this.keysScope();
-    if (!scope) {
-      return;
-    }
-    this.newKeyTest.set({ status: 'running' });
-    this.newKeyError.set(null);
-    this.providers
-      .testNew(scope, provider)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: result => this.newKeyTest.set({ status: 'ok', latencyMs: result.latencyMs }),
-        error: (failure: unknown) => this.failNewKey(toProviderProblem(failure)),
-      });
-  }
-
-  /**
-   * The key is tried to learn its models, and goes back to the setup without being saved: it is
-   * saved with the model and the functions, all or nothing.
-   *
-   * @param provider the new key
-   */
-  useNewKey(provider: NewProvider): void {
-    const scope = this.keysScope();
-    if (!scope) {
-      return;
-    }
-    this.newKeyBusy.set(true);
-    this.newKeyError.set(null);
-    this.providers
-      .testNew(scope, provider)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: result => {
-          this.newKeyBusy.set(false);
-          this.pendingKey.set({ provider, models: result.models });
-          this.setupPreselect.set(NEW_KEY);
-          this.setupError.set(null);
-          this.newKeyOpen.set(false);
-          this.setupOpen.set(true);
-        },
-        error: (failure: unknown) => {
-          this.newKeyBusy.set(false);
-          this.failNewKey(toProviderProblem(failure));
-        },
-      });
-  }
-
-  private failNewKey(problem: ProviderProblem): void {
-    this.newKeyTest.set({
-      status: 'error',
-      message: this.i18n.t(
-        problem.status === 422
-          ? 'admin.llm.providers.errors.rejectedShort'
-          : problem.status === 429
-            ? 'admin.llm.providers.errors.rateLimitedShort'
-            : 'admin.llm.providers.errors.unreachableShort',
-      ),
-    });
-    this.newKeyError.set(
-      problem.status === 422
-        ? {
-            title: this.i18n.t('admin.llm.providers.errors.rejectedTitle'),
-            body: this.i18n.t('admin.llm.providers.errors.rejectedBody', {
-              detail: problem.detail ?? '',
-            }),
-          }
-        : {
-            title: this.i18n.t('admin.llm.common.failedTitle'),
-            body:
-              problem.status === 429
-                ? this.i18n.t('admin.llm.common.rateLimited')
-                : (problem.detail ?? this.i18n.t('admin.llm.common.unavailable')),
-          },
-    );
-  }
-
-  /** @param picked my key (or the new one), the model and the functions, applied all or nothing */
-  applySetup(picked: CourseSetup): void {
-    const courseId = this.courseId();
-    if (!courseId) {
-      return;
-    }
-    const pending = this.pendingKey();
-    const setup: CourseSetup =
-      picked.credentialId === NEW_KEY && pending
-        ? { ...picked, credentialId: null, newCredential: pending.provider }
-        : picked;
-    this.setupBusy.set(true);
-    this.setupError.set(null);
-    this.models
-      .applyCourseSetup(courseId, setup, this.attemptKey(courseId, setup))
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.setupBusy.set(false);
-          this.setupOpen.set(false);
-          this.pendingKey.set(null);
-          this.setupAttempt = null;
-          this.applied.emit();
-          this.toast.success(
-            this.i18n.t('admin.llm.setup.done', { model: setup.modelId }),
-            this.i18n.t(
-              setup.functions.includes('EVALUATOR')
-                ? 'admin.llm.setup.doneEvaluator'
-                : 'admin.llm.setup.doneBody',
-              { functions: setup.functions.map(fn => this.nameOf(fn)).join(', ') },
-            ),
-          );
-          this.cards.reload();
-          this.courseAssignments.reload();
-          this.courseDeployments.reload();
-        },
-        error: (failure: unknown) => {
-          this.setupBusy.set(false);
-          const problem = toProviderProblem(failure);
-          this.setupError.set(
-            problem.detail ??
-              this.i18n.t(
-                problem.status === 0 || problem.status >= 500
-                  ? 'admin.llm.common.unavailable'
-                  : 'admin.llm.common.unexpected',
-              ),
-          );
-        },
-      });
-  }
-
-  // The same request keeps its key, so a retry after a cut gets the first answer back; a changed
-  // request is another attempt.
-  private attemptKey(courseId: string, setup: CourseSetup): string {
-    const body = JSON.stringify([courseId, setup]);
-    if (this.setupAttempt?.body !== body) {
-      this.setupAttempt = { body, key: crypto.randomUUID() };
-    }
-    return this.setupAttempt.key;
-  }
-
-  /**
-   * "Mis claves" changed on the same page: a new key offers its models, a removed one stops being
-   * selectable.
-   */
-  refreshKeys(): void {
-    this.rediscover();
-    this.cards.reload();
-    if (this.isCourse()) {
-      this.courseDeployments.reload();
-    }
-  }
-
   /** Retry after the screen failed to load. */
   retry(): void {
-    this.rediscover();
     this.cards.reload();
     if (this.isCourse()) {
       this.courseAssignments.reload();
@@ -655,25 +570,17 @@ export class LlmFunctionsPanelComponent {
     }
   }
 
-  /** The next load of the keys asks each provider for its models again. */
-  private rediscover(): void {
-    this.asked.clear();
-  }
-
-  private discover(scope: LlmScope, credentialId: string): void {
-    const key = `${scope.kind === 'course' ? scope.courseId : scope.kind}:${credentialId}`;
-    if (this.asked.has(key)) {
-      return;
-    }
-    this.asked.add(key);
-    this.providers
-      .testExisting(scope, credentialId, { quiet: true })
+  private discover(scope: LlmScope, card: ProviderCard, context: string): void {
+    const request = Symbol();
+    this.discoveryRequests.set(card.id, request);
+    this.discovery
+      .discover(scope, card)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: result =>
-          this.discovered.update(current => ({ ...current, [credentialId]: result.models })),
-        // A provider that does not answer only offers its registered models.
-        error: () => undefined,
+      .subscribe(models => {
+        // An earlier course's response must not populate the current course's selectors.
+        if (context === this.discoveryContext && this.discoveryRequests.get(card.id) === request) {
+          this.discovered.update(current => ({ ...current, [card.id]: models }));
+        }
       });
   }
 
@@ -692,6 +599,58 @@ export class LlmFunctionsPanelComponent {
 
   private assignmentOf(fn: LlmFunction): CourseAssignment | undefined {
     return this.courseAssignments.value().find(item => item.function === fn);
+  }
+
+  /** What is assigned to the chat moderation as selector values; empty before any assignment. */
+  private readonly localChatModerationSaved = signal<FunctionDraft | null>(null);
+
+  /** What is assigned to the chat moderation as selector values; empty before any assignment. */
+  readonly chatModerationSaved = computed<FunctionDraft>(() => {
+    const local = this.localChatModerationSaved();
+    if (local) {
+      return local;
+    }
+    const chain = this.chatModerationChain.error() ? undefined : this.chatModerationChain.value();
+    return chain
+      ? {
+          principal: this.refOf(chain.principalModelDeploymentId),
+          backups: chain.backups.map(backup => this.refOf(backup.modelDeploymentId)),
+        }
+      : EMPTY_DRAFT;
+  });
+
+  /**
+   * Registers the classifiers that are only discovered, then assigns them to the chat moderation.
+   *
+   * @param draft the principal and, at most, one backup
+   */
+  saveChatModeration(draft: FunctionDraft): void {
+    const refs = [draft.principal, ...draft.backups].filter((ref): ref is string => !!ref);
+    this.chatModerationBusy.set(true);
+    this.registered(refs)
+      .pipe(
+        switchMap(([principal, backup]) =>
+          this.models.saveChatModeration(principal, backup ?? null, crypto.randomUUID()),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.localChatModerationSaved.set(draft);
+          this.chatModerationBusy.set(false);
+          this.toast.success(
+            this.i18n.t('admin.llm.chatModeration.toast.saved'),
+            this.i18n.t('admin.llm.chatModeration.toast.savedBody'),
+          );
+          this.cards.reload();
+          this.chatModerationChain.reload();
+        },
+        error: (failure: unknown) => {
+          this.chatModerationBusy.set(false);
+          this.toastProblem(toProviderProblem(failure));
+          this.cards.reload();
+        },
+      });
   }
 
   private refOf(deploymentId: string | null): string | null {
@@ -754,8 +713,20 @@ export class LlmFunctionsPanelComponent {
       case 'MODERATOR':
         this.moderator.reload();
         return;
+      case 'PRACTICAL_GRADER':
+        this.practicalGrader.reload();
+        return;
       case 'GENERATOR':
         this.generator.reload();
+        return;
+      case 'AUTHORING':
+        this.authoring.reload();
+        return;
+      case 'OPEN_ANSWER_GRADER':
+        this.openAnswerGrader.reload();
+        return;
+      case 'AGENT':
+        this.agent.reload();
         return;
       case 'EMBEDDING':
         this.embedding.reload();
@@ -793,18 +764,18 @@ export class LlmFunctionsPanelComponent {
     return this.i18n.t('admin.llm.functions.toast.savedBody');
   }
 
-  private toastProblem(problem: ProviderProblem): void {
+  private toastProblem(problem: ProviderProblem, fallbackKey?: string): void {
+    const fallback =
+      fallbackKey ??
+      (problem.status === 0 || problem.status >= 500
+        ? 'admin.llm.common.unavailable'
+        : 'admin.llm.common.unexpected');
     const detail =
       problem.error === 'model_limit'
         ? this.i18n.t('admin.llm.functions.limitBody')
         : problem.status === 429
           ? this.i18n.t('admin.llm.common.rateLimited')
-          : (problem.detail ??
-            this.i18n.t(
-              problem.status === 0 || problem.status >= 500
-                ? 'admin.llm.common.unavailable'
-                : 'admin.llm.common.unexpected',
-            ));
+          : this.i18n.t(fallback);
     this.toast.error(this.i18n.t('admin.llm.common.failedTitle'), detail);
   }
 }

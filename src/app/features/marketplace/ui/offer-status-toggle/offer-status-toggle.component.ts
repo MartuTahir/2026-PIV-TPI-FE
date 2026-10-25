@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericConfirmModal, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericConfirmModal } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /**
@@ -53,7 +53,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 @Component({
   selector: 'app-offer-status-toggle',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericConfirmModal, GenericSpinner, TPipe],
+  imports: [GenericBadge, GenericButton, GenericConfirmModal, TPipe],
   template: `
     <div class="offer-status">
       <generic-badge [tone]="statusTone()" appearance="outline" size="sm">
@@ -64,15 +64,12 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
         <span class="expired-hint">{{ 'marketplace.misc.statusToggle.expiredHint' | t }}</span>
       } @else {
         <generic-button
-          [variant]="active() ? 'ghost' : 'green'"
+          [variant]="active() ? 'ghost' : 'primary'"
           size="sm"
           [disabled]="isDisabled()"
           (click)="onActionClick()"
         >
-          @if (processing()) {
-            <span aria-hidden="true"><generic-spinner size="sm" /></span>
-          }
-          {{ actionLabel() }}
+          {{ processing() ? processingLabel() : actionLabel() }}
           <span class="visually-hidden">{{ offerName() }}</span>
         </generic-button>
       }
@@ -137,7 +134,7 @@ export class OfferStatusToggleComponent {
     );
   });
   protected readonly statusTone = computed(() =>
-    this.expired() ? 'gold' : this.active() ? 'green' : 'neutral',
+    this.expired() ? 'neutral' : this.active() ? 'success' : 'neutral',
   );
   protected readonly actionLabel = computed(() => {
     this.i18n.lang();

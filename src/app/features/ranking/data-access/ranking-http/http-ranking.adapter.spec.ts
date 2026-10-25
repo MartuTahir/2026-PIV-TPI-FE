@@ -93,6 +93,69 @@ describe('HttpRankingAdapter', () => {
     });
   });
 
+  it('asks for a roadmap ranking with an optional group filter', async () => {
+    const roadmapId = 'roadmap-123';
+    const pending = firstValueFrom(adapter.getRoadmapRanking(roadmapId, 'group-7'));
+    const request = http.expectOne(
+      `${environment.apiUrl}/roadmap/roadmaps/${roadmapId}/ranking?group_id=group-7`,
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush(
+      envelope({
+        role: 'STUDENT',
+        me: wireRow(1, { student_id: ME }),
+        top3: [],
+        bottom3: [],
+        cutoffs: null,
+        list: [],
+        total_enrolled: 1,
+      }),
+    );
+    expect((await pending).role).toBe('STUDENT');
+
+    const withoutGroup = firstValueFrom(adapter.getRoadmapRanking(roadmapId));
+    http.expectOne(`${environment.apiUrl}/roadmap/roadmaps/${roadmapId}/ranking`).flush(
+      envelope({
+        role: 'STUDENT',
+        me: wireRow(1, { student_id: ME }),
+        top3: [],
+        bottom3: [],
+        cutoffs: null,
+        list: [],
+        total_enrolled: 1,
+      }),
+    );
+    expect((await withoutGroup).role).toBe('STUDENT');
+  });
+
+  it('builds who is in each group from the participants it already reads', async () => {
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http
+      .expectOne(URL)
+      .flush(envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 }));
+    http.expectOne(STUDENTS_URL).flush({
+      content: [
+        {
+          user_id: 'u1',
+          groups: [
+            { id: 'g1', name: 'Equipo 1' },
+            { id: 'c1', name: 'Com. 1' },
+          ],
+        },
+        { user_id: 'u2', groups: [{ id: 'g1', name: 'Equipo 1' }] },
+        { user_id: 'u3', groups: [] },
+      ],
+    });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+    const view = (await pending) as StaffRankingView;
+
+    expect(view.groupMembers).toEqual([
+      { id: 'g1', name: 'Equipo 1', memberIds: ['u1', 'u2'] },
+      { id: 'c1', name: 'Com. 1', memberIds: ['u1'] },
+    ]);
+  });
+
   it('reads the current lives of a student from their progress', async () => {
     const pending = firstValueFrom(adapter.getCurrentLives(COURSE, ME));
 
@@ -105,31 +168,31 @@ describe('HttpRankingAdapter', () => {
     expect(await pending).toBe(2);
   });
 
-  it('reads the course lives maximum from the own Accounting account, quietly', async () => {
-    const pending = firstValueFrom(adapter.getMaxLives(COURSE, ME, true));
+  it('reads the course lives maximum and the coins from the own Accounting account, quietly', async () => {
+    const pending = firstValueFrom(adapter.getAccount(COURSE, ME, true));
 
     const request = http.expectOne(
       `${environment.apiUrl}/accounting/courses/${COURSE}/accounts/me`,
     );
     expect(request.request.method).toBe('GET');
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    request.flush({ maxLives: 5, currentLives: 3 });
+    request.flush({ maxLives: 5, currentLives: 3, availableBalance: 120 });
 
-    expect(await pending).toBe(5);
+    expect(await pending).toEqual({ maxLives: 5, coins: 120 });
   });
 
-  it("reads another student's lives maximum from their account, for staff", async () => {
-    const pending = firstValueFrom(adapter.getMaxLives(COURSE, 'other-student', false));
+  it("reads another student's account for staff, with no coins when it has none", async () => {
+    const pending = firstValueFrom(adapter.getAccount(COURSE, 'other-student', false));
 
     http
       .expectOne(`${environment.apiUrl}/accounting/courses/${COURSE}/accounts/other-student`)
       .flush({ maxLives: 4 });
 
-    expect(await pending).toBe(4);
+    expect(await pending).toEqual({ maxLives: 4, coins: null });
   });
 
-  it('gives no lives maximum when Accounting fails, so the detail shows the lives alone', async () => {
-    const pending = firstValueFrom(adapter.getMaxLives(COURSE, ME, true));
+  it('gives no account when Accounting fails, so the detail shows the lives alone', async () => {
+    const pending = firstValueFrom(adapter.getAccount(COURSE, ME, true));
 
     http
       .expectOne(`${environment.apiUrl}/accounting/courses/${COURSE}/accounts/me`)
@@ -244,7 +307,7 @@ describe('HttpRankingAdapter', () => {
 
     expect(view.role).toBe('TEACHER');
     expect(view.cutoffs).toEqual({ p90: 1, p10: 10 });
-    expect(view.rows[0]).toMatchObject({ name: 'Estudiante', lastName: 'aaaaaaaa', position: 1 });
+    expect(view.rows[0]).toMatchObject({ name: 'Estudiante', lastName: '', position: 1 });
   });
 
   it.each([
@@ -388,19 +451,5 @@ describe('HttpRankingAdapter', () => {
 
     const view = await pending;
     expect(view.availableGroups).toEqual(groups);
-  });
-
-  it('updates the ranking order via PATCH /roadmap/roadmaps/{roadmapId} (T-45.11)', async () => {
-    const roadmapId = 'rm-123';
-    const pending = firstValueFrom(adapter.updateRankingOrder(roadmapId, 'SCORE'));
-
-    const request = http.expectOne(`/api/roadmap/roadmaps/${roadmapId}`);
-    expect(request.request.method).toBe('PATCH');
-    expect(request.request.body).toEqual({ ranking_order: 'SCORE' });
-    // The selector shows its own inline error, so the global toast must stay quiet.
-    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    request.flush(envelope({ id: roadmapId, ranking_order: 'SCORE' }));
-
-    await pending;
   });
 });

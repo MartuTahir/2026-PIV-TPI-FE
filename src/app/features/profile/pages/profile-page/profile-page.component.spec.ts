@@ -8,11 +8,12 @@ import { Observable, of, throwError } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse, TermsOfServiceDocument } from '../../../../core/models/auth.model';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TermsNoticeSyncService } from '../../../auth/data-access/terms-notice-sync.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
+import { AccountLinksState } from '../../data-access/account-links.state';
 import { ProfileService } from '../../data-access/profile.service';
 import { NotificationPreferenceKey } from '../../data-access/notification-preferences.service';
 import { TermsService } from '../../../auth/data-access/terms.service';
@@ -84,7 +85,7 @@ describe('ProfilePageComponent logout confirmation', () => {
   let host: HTMLElement;
   let logoutCalls: number;
   let shellAvatars: (string | null)[];
-  let profileMe: Mock<() => Observable<MeResponse>>;
+  let profileMe: Mock<(options?: { quiet?: boolean }) => Observable<MeResponse>>;
   let uploadBanner: Mock<(file: File) => Observable<MeResponse>>;
   let deleteBanner: Mock<() => Observable<void>>;
   let notificationPreferences: {
@@ -113,7 +114,7 @@ describe('ProfilePageComponent logout confirmation', () => {
         {
           provide: ProfileService,
           useValue: {
-            me: (): Observable<MeResponse> => profileMe(),
+            me: (options?: { quiet?: boolean }): Observable<MeResponse> => profileMe(options),
             uploadAvatar: (): Observable<MeResponse> =>
               of({ ...me, avatarUrl: 'https://files.example/ana.png' }),
             deleteAvatar: (): Observable<void> => of(undefined),
@@ -175,6 +176,29 @@ describe('ProfilePageComponent logout confirmation', () => {
     );
   }
 
+  it('reads the profile without the global toast, since the page explains a failure itself', () => {
+    expect(profileMe).toHaveBeenCalledWith({ quiet: true });
+  });
+
+  it('says the profile could not be loaded and reads it again from the retry button', () => {
+    const page = fixture.componentInstance as unknown as { retryMe(): void };
+    profileMe.mockReturnValueOnce(throwError(() => new Error('server error')));
+    page.retryMe();
+    fixture.detectChanges();
+
+    const empty = host.querySelector('generic-empty-state');
+    expect(empty?.textContent).toContain('No pudimos cargar tu información de perfil');
+    // Any failure of /me lands here (500, 403, offline), so the text does not blame the connection.
+    expect(empty?.textContent).not.toContain('conexión');
+
+    profileMe.mockClear();
+    findButton('Reintentar', empty ?? host)?.click();
+    fixture.detectChanges();
+
+    expect(profileMe).toHaveBeenCalledExactlyOnceWith({ quiet: true });
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+  });
+
   /** The logout lives in the security tab, so the tests open it first. */
   function openSecurityTab(): void {
     const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(item =>
@@ -183,6 +207,29 @@ describe('ProfilePageComponent logout confirmation', () => {
     tab?.click();
     fixture.detectChanges();
   }
+
+  it('hands the /me it read to the Google and backup-email panels instead of letting them read it again', () => {
+    const page = fixture.componentInstance as unknown as { retryMe(): void };
+    profileMe.mockReturnValueOnce(
+      of({
+        ...me,
+        secondaryEmail: 'ana@gmail.com',
+        googleLinked: true,
+        googleEmail: 'ana@gmail.com',
+      }),
+    );
+    page.retryMe();
+    fixture.detectChanges();
+    profileMe.mockClear();
+
+    openSecurityTab();
+
+    const links = TestBed.inject(AccountLinksState);
+    expect(links.secondaryEmail()).toBe('ana@gmail.com');
+    expect(links.googleLinked()).toBe(true);
+    expect(links.googleEmail()).toBe('ana@gmail.com');
+    expect(profileMe).not.toHaveBeenCalled();
+  });
 
   function clickButton(text: string): void {
     findButton(text)?.click();
@@ -313,48 +360,6 @@ describe('ProfilePageComponent logout confirmation', () => {
     fixture.detectChanges();
 
     expect(logoutCalls).toBe(1);
-  });
-
-  it('loads three enabled notification preferences and updates only the selected key', () => {
-    openSecurityTab();
-    expect(notificationPreferences.get.mock.calls.length).toBe(1);
-    expect(host.textContent).toContain('Solicitudes de acceso pendientes');
-    expect(host.textContent).toContain('Solicitudes aprobadas');
-    expect(host.textContent).toContain('Solicitudes rechazadas');
-
-    const switches = fixture.debugElement.queryAll(By.css('generic-switch'));
-    expect(switches.length).toBe(3);
-    expect((switches[0].componentInstance as GenericSwitch).checked()).toBe(true);
-    switches[0].triggerEventHandler('checkedChange', false);
-    fixture.detectChanges();
-    expect(notificationPreferences.update).toHaveBeenCalledWith('STAFF_ACCESS_REQUESTED', false);
-  });
-
-  it('renders a typed validation problem when a preference update fails', () => {
-    openSecurityTab();
-    notificationPreferences.update.mockReturnValue(
-      throwError(
-        () =>
-          new ApiError(
-            {
-              type: 'https://tpi.utn.frc/errors/validation',
-              title: 'Invalid preference',
-              status: 400,
-              detail: '',
-              instance: '',
-              requestId: 'request-1',
-            },
-            'validation',
-          ),
-      ),
-    );
-    fixture.debugElement
-      .query(By.css('generic-switch'))
-      .triggerEventHandler('checkedChange', false);
-    fixture.detectChanges();
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-      'No se pudo guardar la preferencia',
-    );
   });
 
   describe('dyslexia switch', () => {
@@ -543,7 +548,6 @@ describe('ProfilePageComponent upcoming terms notice', () => {
           provide: TermsNoticeSyncService,
           useValue: {
             serverChanges,
-            isBusy: (): boolean => false,
             check: (options?: { own?: boolean }): void => termsCheck(options),
           },
         },
@@ -587,11 +591,26 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     fixture.detectChanges();
   }
 
-  function findButton(text: string): HTMLButtonElement | undefined {
-    return Array.from(host.querySelectorAll('button')).find(
+  function findButton(text: string, root: ParentNode = host): HTMLButtonElement | undefined {
+    return Array.from(root.querySelectorAll('button')).find(
       button => button.textContent?.trim() === text,
     );
   }
+
+  it('does not claim the acceptance is still in effect when the withdrawal request fails', () => {
+    createFixture(me);
+    const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
+    vi.spyOn(TestBed.inject(TermsService), 'revokeTerms').mockReturnValue(
+      throwError(() => new Error('timeout')),
+    );
+
+    (fixture.componentInstance as unknown as { confirmRevoke(): void }).confirmRevoke();
+
+    expect(toastError).toHaveBeenCalledTimes(1);
+    const text = String(toastError.mock.calls[0][0]);
+    expect(text).toContain('No pudimos confirmar si se registró el retiro');
+    expect(text).not.toContain('sigue vigente');
+  });
 
   it('reads the terms and the caller again when the shell sees the server changed, no reload needed', () => {
     createFixture(me);
@@ -609,66 +628,78 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(profileMe.mock.calls.length).toBeGreaterThan(meCalls);
   });
 
-  describe('a non-blocking version in force that the caller has not acknowledged', () => {
+  describe('a version in force that the caller had not accepted', () => {
     const accepted = { ...me, termsVersion: 'v0' };
 
-    it('offers to mark it as seen or accept it, since nothing else clears its dot', () => {
+    /** Opens the current version's drawer from the "Versiones" list. */
+    function openCurrentVersion(): Element | null {
+      const history = host.querySelector('app-terms-history');
+      history?.querySelector<HTMLButtonElement>('generic-list-item button')?.click();
+      fixture.detectChanges();
+      return history;
+    }
+
+    it('shows no banner about it: reading and accepting live in its own drawer', () => {
       createFixture(accepted);
       openSecurityTab();
 
-      expect(host.textContent).toContain('Nueva versión vigente (v1)');
-      expect(findButton('Entendido')).toBeTruthy();
+      expect(host.textContent).not.toContain('Nueva versión vigente');
+      expect(findButton('Entendido')).toBeUndefined();
+      expect(findButton('Aceptar ahora')).toBeUndefined();
     });
 
-    it('marks it as seen with the version code and lets the server decide the dots', () => {
+    it('counts opening it as seeing it, and lets the server decide the dots', () => {
       createFixture(accepted);
       openSecurityTab();
+      expect(dismissTermsNotice).not.toHaveBeenCalled();
 
-      findButton('Entendido')?.click();
-      fixture.detectChanges();
+      openCurrentVersion();
 
       expect(dismissTermsNotice).toHaveBeenCalledWith('v1');
       expect(termsCheck).toHaveBeenCalledWith({ own: true });
-      expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
     });
 
-    it('accepts it from the notice', () => {
+    it('does not mark it again when the caller already saw it', () => {
+      createFixture({ ...accepted, termsLastSeenVersion: 'v1' });
+      openSecurityTab();
+
+      openCurrentVersion();
+
+      expect(dismissTermsNotice).not.toHaveBeenCalled();
+    });
+
+    it('offers accepting it inside its drawer, at any time, and closes the drawer', () => {
       createFixture(accepted);
       openSecurityTab();
-      const notice = Array.from(host.querySelectorAll('generic-callout')).find(callout =>
-        callout.textContent?.includes('Nueva versión vigente (v1)'),
-      );
+      const history = openCurrentVersion();
 
-      Array.from(notice?.querySelectorAll('button') ?? [])
-        .find(button => button.textContent?.trim() === 'Aceptar ahora')
-        ?.click();
+      findButton('Aceptar ahora', history ?? host)?.click();
+      fixture.detectChanges();
 
       expect(acceptTerms).toHaveBeenCalledWith('v1');
       expect(termsCheck).toHaveBeenCalledWith({ own: true });
+      expect(history?.querySelector('generic-drawer')).toBeNull();
     });
 
-    it('does not show up once the caller accepted that version or marked it as seen', () => {
-      createFixture({ ...me, termsVersion: 'v1' });
-      openSecurityTab();
-      expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
-
-      TestBed.resetTestingModule();
-      createFixture({ ...accepted, termsLastSeenVersion: 'v1' });
-      openSecurityTab();
-      expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
-    });
-
-    it('stays out when the version has a deadline: the grace notice covers it', () => {
-      const withDeadline = { ...currentDoc, enforcementDate: '2099-01-01T00:00:00Z' };
-      currentDoc.enforcementDate = withDeadline.enforcementDate;
+    it('offers it even when the version has a deadline, next to the grace notice', () => {
+      currentDoc.enforcementDate = '2099-01-01T00:00:00Z';
       try {
         createFixture(accepted);
         openSecurityTab();
+        const history = openCurrentVersion();
 
-        expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
+        expect(findButton('Aceptar ahora', history ?? host)).toBeTruthy();
       } finally {
         currentDoc.enforcementDate = null;
       }
+    });
+
+    it('offers nothing to accept once the caller has this very version', () => {
+      createFixture({ ...me, termsVersion: 'v1' });
+      openSecurityTab();
+      const history = openCurrentVersion();
+
+      expect(findButton('Aceptar ahora', history ?? host)).toBeUndefined();
     });
   });
 
@@ -722,6 +753,78 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     );
   });
 
+  it('says outright that a version with no deadline does not have to be accepted', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    expect(host.textContent).toContain('Aceptarla es opcional');
+    expect(host.textContent).not.toContain('vas a tener que aceptarla');
+  });
+
+  it('says outright that a version with a deadline has to be accepted by then', () => {
+    currentDoc.upcoming = { ...upcomingSummary, enforcementDate: '2026-07-15T00:00:00Z' };
+    try {
+      createFixture(me);
+      openSecurityTab();
+
+      expect(host.textContent).toContain('tenés que aceptarla');
+      expect(host.textContent).toContain('15/07/2026');
+      expect(host.textContent).not.toContain('Aceptarla es opcional');
+    } finally {
+      currentDoc.upcoming = upcomingSummary;
+    }
+  });
+
+  it('opens "Leer" in a drawer of its own instead of unfolding the banner', () => {
+    createFixture(me);
+    openSecurityTab();
+    expect(
+      host.querySelector('app-profile-page generic-drawer .upcoming-text, .upcoming-text'),
+    ).toBeNull();
+
+    findButton('Leer')?.click();
+    fixture.detectChanges();
+
+    // The page has other drawers (the password one): this is the one holding the text.
+    const drawer = host.querySelector('.upcoming-text')?.closest('generic-drawer');
+    expect(drawer?.textContent).toContain('Versión v2');
+    expect(drawer?.textContent).toContain('Texto completo de la próxima versión.');
+    // The banner itself stays as short as before.
+    expect(host.querySelector('generic-callout .upcoming-text')).toBeNull();
+  });
+
+  it('reads the upcoming version like the others: one flow of text, then "Aceptar ahora" beside "Cerrar"', () => {
+    createFixture(me);
+    openSecurityTab();
+    readUpcoming();
+
+    const drawer = host.querySelector('.upcoming-text')?.closest('generic-drawer');
+    const footer = Array.from(drawer?.querySelectorAll('.confirm-actions button') ?? []);
+    // The action sits left of "Cerrar", like withdrawing does.
+    expect(footer.map(button => button.textContent?.trim())).toEqual(['Aceptar ahora', 'Cerrar']);
+    expect(drawer?.querySelector('.upcoming-text')?.getAttribute('style') ?? '').not.toContain(
+      'overflow',
+    );
+  });
+
+  it('calls the action "Aceptar ahora" whether or not the version will block', () => {
+    createFixture(me);
+    openSecurityTab();
+    readUpcoming();
+    expect(findButton('Aceptar ahora')).toBeTruthy();
+    TestBed.resetTestingModule();
+
+    currentDoc.upcoming = { ...upcomingSummary, enforcementDate: '2026-07-15T00:00:00Z' };
+    try {
+      createFixture(me);
+      openSecurityTab();
+      readUpcoming();
+      expect(findButton('Aceptar ahora')).toBeTruthy();
+    } finally {
+      currentDoc.upcoming = upcomingSummary;
+    }
+  });
+
   it('shows read/accept/dismiss actions for the upcoming version', () => {
     createFixture(me);
     openSecurityTab();
@@ -746,7 +849,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(host.textContent).toContain('Texto completo de la próxima versión.');
   });
 
-  it('folds the text away after accepting, like tapping "Ocultar"', () => {
+  it('closes the drawer after accepting', () => {
     createFixture(me);
     openSecurityTab();
     readUpcoming();
@@ -893,16 +996,33 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(host.querySelector('#profile-terms-title app-notice-dot')).toBeNull();
   });
 
-  it('keeps the withdraw-acceptance button inside the current terms disclosure', () => {
+  it('lists the current version first in "Versiones", with no withdraw button until it is opened', () => {
     createFixture(me);
     openSecurityTab();
 
-    const widget = host.querySelector('app-terms-acceptance');
-    const revoke = Array.from(widget?.querySelectorAll('generic-disclosure button') ?? []).find(
-      button => button.textContent?.trim() === 'Retirar mi aceptación',
-    );
+    const history = host.querySelector('app-terms-history');
+    const rows = Array.from(history?.querySelectorAll('generic-list-item') ?? []);
 
-    expect(revoke).toBeTruthy();
+    expect(rows[0]?.textContent).toContain('Versión v1 (vigente)');
+    expect(history?.querySelector('generic-drawer')).toBeNull();
+    expect(findButton('Retirar mi aceptación', history ?? host)).toBeUndefined();
+  });
+
+  it('withdraws the current acceptance from the current version drawer, closing it first', () => {
+    createFixture(me);
+    openSecurityTab();
+    const history = host.querySelector('app-terms-history');
+
+    history?.querySelector<HTMLButtonElement>('generic-list-item button')?.click();
+    fixture.detectChanges();
+    expect(history?.querySelector('generic-drawer')?.textContent).toContain('Texto vigente');
+
+    findButton('Retirar mi aceptación', history ?? host)?.click();
+    fixture.detectChanges();
+
+    expect(history?.querySelector('generic-drawer')).toBeNull();
+    expect(host.textContent).toContain('Retirar mi aceptación');
+    expect(host.querySelector('generic-modal')).not.toBeNull();
   });
 
   it('shows "already accepted" with a Leer button and a withdraw button once accepted', () => {
@@ -912,6 +1032,9 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(host.textContent).toContain('Ya aceptaste esta versión');
     expect(findButton('Aceptar ahora')).toBeFalsy();
     expect(findButton('Leer')).toBeTruthy();
+
+    // The withdraw button sits with the text of the version, so it shows once that is open.
+    readUpcoming();
     expect(findButton('Retirar mi aceptación')).toBeTruthy();
   });
 
@@ -1030,7 +1153,6 @@ describe('ProfilePageComponent cancelled launch notice', () => {
           provide: TermsNoticeSyncService,
           useValue: {
             serverChanges: signal(0),
-            isBusy: (): boolean => false,
             check: (options?: { own?: boolean }): void => termsCheck(options),
           },
         },

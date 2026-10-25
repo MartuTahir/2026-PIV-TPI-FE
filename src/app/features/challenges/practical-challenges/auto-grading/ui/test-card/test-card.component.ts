@@ -12,10 +12,10 @@ import {
   GenericBadge,
   GenericCard,
   GenericDropdown,
-  GenericMenuItem,
   GenericIcon,
   GenericIconButton,
   GenericInput,
+  GenericMenuItem,
   GenericSelect,
   GenericSelectOption,
   GenericTitle,
@@ -23,13 +23,16 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CardErrors, countCardErrors } from '../../data-access/cards/card-validation';
-import { TestCardMove, TestCardPatch } from '../../data-access/cards/cards.store-slice';
+import { TestCardPatch } from '../../data-access/cards/cards.store-slice';
 import {
   METHODS_CARD_TYPE_ID,
   SCORING_MODES,
   TestCard,
+  TestCardVisibility,
 } from '../../data-access/cards/test-card.model';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import {
   countClassMethodsErrors,
   validateClassMethods,
@@ -42,6 +45,7 @@ import {
 import { serverErrorsText } from '../../data-access/validation/server-error-text';
 import { ClassMethodsSelectorComponent } from '../class-methods-selector/class-methods-selector.component';
 import { ValidationErrorsComponent } from '../validation-errors/validation-errors.component';
+import { VisibilitySelectorComponent } from '../visibility-selector/visibility-selector.component';
 
 /** i18n key (under `autoGrading.cards.errors`) of each local field error. */
 const ERROR_KEYS: {
@@ -54,6 +58,7 @@ const ERROR_KEYS: {
     format: 'idFormat',
     trailingDot: 'idTrailingDot',
     duplicate: 'idDuplicate',
+    retired: 'idRetired',
   },
   points: { required: 'pointsRequired', notInteger: 'pointsNotInteger', min: 'pointsMin' },
   scoring: { required: 'scoringRequired', invalid: 'scoringInvalid' },
@@ -61,9 +66,10 @@ const ERROR_KEYS: {
 };
 
 /**
- * Presentational test card of the auto-grading form (HU-8.3-T5): header with position, name, type,
- * points and error count; the fields with their local errors; and the card actions. It only emits:
- * the container applies every change to the store.
+ * Presentational test card of the auto-grading form (HU-8.3-T5, E4): header with test number and name;
+ * single-line closed summary with class, points, mode and visibility; accordion with toggle;
+ * groups for identity, scoring and visibility; and the responsive methods grid with live filter.
+ * Internal test ID is hidden and stable (not shown in the card).
  */
 @Component({
   selector: 'app-test-card',
@@ -78,8 +84,10 @@ const ERROR_KEYS: {
     GenericInput,
     GenericSelect,
     GenericTitle,
+    HelpHintComponent,
     TPipe,
     ValidationErrorsComponent,
+    VisibilitySelectorComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './test-card.component.html',
@@ -87,6 +95,7 @@ const ERROR_KEYS: {
 })
 export class TestCardComponent {
   private readonly i18n = inject(I18nPort);
+  protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
   readonly card = input.required<TestCard>();
   /** 1-based position of the card in the list. */
@@ -101,8 +110,11 @@ export class TestCardComponent {
   /** Sandbox validation errors of this card (HU-8.3-T9). */
   readonly serverErrors = input<readonly ServerFieldError[]>([]);
   readonly allTouched = input(false);
+  readonly otherCards = input<readonly TestCard[]>([]);
+  readonly usedMethodsByOther = input<ReadonlyMap<string, string>>(new Map());
 
   private readonly touchedFields = signal<Set<string>>(new Set());
+  readonly classNotice = signal('');
 
   markTouched(field: string): void {
     this.touchedFields.update(s => new Set(s).add(field));
@@ -113,15 +125,14 @@ export class TestCardComponent {
   }
 
   readonly patch = output<TestCardPatch>();
-  readonly move = output<TestCardMove>();
   readonly duplicate = output<void>();
   readonly remove = output<void>();
   readonly toggleCollapsed = output<void>();
+  /** What the student sees of the suite (HU-8.4-T3); the container stores it with `setVisibility`. */
+  readonly visibilityChange = output<TestCardVisibility>();
 
   readonly bodyId = computed(() => `test-card-${this.card().uid}-body`);
   readonly titleId = computed(() => `test-card-${this.card().uid}-title`);
-  readonly moveUpId = computed(() => `test-card-${this.card().uid}-move-up`);
-  readonly moveDownId = computed(() => `test-card-${this.card().uid}-move-down`);
 
   readonly selectsMethods = computed(() => this.card().typeId === METHODS_CARD_TYPE_ID);
 
@@ -180,6 +191,11 @@ export class TestCardComponent {
     });
   });
 
+  readonly classNameText = computed(() => {
+    this.i18n.lang();
+    return this.card().className || this.i18n.t('autoGrading.cardUi.noClass');
+  });
+
   readonly typeText = computed(() => {
     this.i18n.lang();
     return this.errors().typeId
@@ -190,16 +206,36 @@ export class TestCardComponent {
   readonly pointsText = computed(() => {
     this.i18n.lang();
     const points = this.card().points;
-    return points === null
-      ? this.i18n.t('autoGrading.cards.pointsUnset')
-      : this.i18n.t('autoGrading.cards.points', { n: points });
+    if (points === null) {
+      return this.i18n.t('autoGrading.cards.pointsUnset');
+    }
+    return points === 1
+      ? this.i18n.t('autoGrading.cardUi.pt')
+      : this.i18n.t('autoGrading.cardUi.pts', { n: points });
+  });
+
+  readonly scoringText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`autoGrading.cards.scoring.${this.card().scoring}`);
+  });
+
+  readonly visibilityText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`grading.visibility.options.${this.card().visibility}`);
+  });
+
+  /** Chosen visibility as text for the collapsed header; empty for the default `tests`. */
+  readonly visibilitySummary = computed(() => {
+    this.i18n.lang();
+    const visibility = this.card().visibility;
+    return visibility === 'tests' ? '' : this.i18n.t(`grading.visibility.summary.${visibility}`);
   });
 
   readonly errorCountText = computed(() => {
     this.i18n.lang();
     return this.errorCount() === 1
-      ? this.i18n.t('autoGrading.cards.errorCountOne')
-      : this.i18n.t('autoGrading.cards.errorCount', { n: this.errorCount() });
+      ? this.i18n.t('autoGrading.cardUi.errorCountOne')
+      : this.i18n.t('autoGrading.cardUi.errorsCount', { n: this.errorCount() });
   });
 
   readonly nameError = computed(() => {
@@ -208,13 +244,6 @@ export class TestCardComponent {
       return '';
     }
     return this.errorText(ERROR_KEYS.name, error) || this.serverText('name');
-  });
-  readonly idError = computed(() => {
-    const error = this.errors().id;
-    if (error === 'required' && !this.isTouched('id')) {
-      return '';
-    }
-    return this.errorText(ERROR_KEYS.id, error) || this.serverText('id');
   });
   readonly pointsError = computed(() => {
     const error = this.errors().points;
@@ -233,6 +262,7 @@ export class TestCardComponent {
   /** Sandbox error texts of the class and methods selector; it shows its local errors first. */
   readonly classServerError = computed(() => this.serverText('classes'));
   readonly methodsServerError = computed(() => this.serverText('methods'));
+  readonly visibilityServerError = computed(() => this.serverText('visibility'));
 
   readonly pointsValue = computed(() => {
     const points = this.card().points;
@@ -249,11 +279,14 @@ export class TestCardComponent {
 
   readonly menuItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
+    const canDup = this.canDuplicate() && this.total() < 100;
     return [
       {
         id: 'duplicate',
-        label: this.i18n.t('autoGrading.cards.actions.duplicate'),
-        disabled: !this.canDuplicate(),
+        label: canDup
+          ? this.i18n.t('autoGrading.cards.actions.duplicate')
+          : this.i18n.t('autoGrading.cardUi.actionDuplicateMax'),
+        disabled: !canDup,
       },
       { id: 'remove', label: this.i18n.t('autoGrading.cards.actions.remove'), danger: true },
     ];
@@ -264,9 +297,16 @@ export class TestCardComponent {
     this.patch.emit({ name });
   }
 
-  onIdChange(id: string): void {
-    this.markTouched('id');
-    this.patch.emit({ id });
+  onClassChange(className: string): void {
+    this.markTouched('className');
+    const hadMethods = this.card().methods.length > 0;
+    if (this.treeStatus() === 'tree' && hadMethods) {
+      this.patch.emit({ className, methods: [] });
+      this.classNotice.set(this.i18n.t('autoGrading.cardUi.classChangedNotice'));
+    } else {
+      this.patch.emit({ className });
+      this.classNotice.set('');
+    }
   }
 
   /**

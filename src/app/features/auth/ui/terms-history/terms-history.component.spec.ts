@@ -58,10 +58,35 @@ const FULL_DOC: TermsOfServiceDocument = {
   upcoming: null,
 };
 
+const CURRENT_DOC: TermsOfServiceDocument = {
+  versionCode: 'v2',
+  effectiveFrom: '2026-02-01T00:00:00Z',
+  enforcementDate: null,
+  changeSummary: 'Resumen de la vigente.',
+  sections: {
+    STUDENT: 'Texto vigente para estudiantes.',
+    PROFESSOR: 'Texto vigente para profesores.',
+    GESTOR: 'Texto vigente para gestores.',
+    ADMIN: 'Texto vigente para administradores.',
+  },
+  upcoming: null,
+};
+
+interface Resources {
+  history: FakeResource<HistoryPage>;
+  version?: FakeResource<TermsOfServiceDocument>;
+  current?: FakeResource<TermsOfServiceDocument>;
+}
+
 async function createFixture(
-  historyResource: FakeResource<HistoryPage>,
-  versionResource: FakeResource<TermsOfServiceDocument>,
+  resources: Resources,
 ): Promise<ComponentFixture<TermsHistoryComponent>> {
+  const asDoc = (
+    resource: FakeResource<TermsOfServiceDocument> | undefined,
+  ): HttpResourceRef<TermsOfServiceDocument | undefined> =>
+    (resource ?? fakeResource<TermsOfServiceDocument>({})) as unknown as HttpResourceRef<
+      TermsOfServiceDocument | undefined
+    >;
   await TestBed.configureTestingModule({
     imports: [TermsHistoryComponent],
     providers: [
@@ -70,9 +95,11 @@ async function createFixture(
         provide: TermsService,
         useValue: {
           historyResource: (): HttpResourceRef<HistoryPage | undefined> =>
-            historyResource as unknown as HttpResourceRef<HistoryPage | undefined>,
+            resources.history as unknown as HttpResourceRef<HistoryPage | undefined>,
           versionResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
-            versionResource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
+            asDoc(resources.version),
+          currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
+            asDoc(resources.current),
         },
       },
     ],
@@ -82,44 +109,268 @@ async function createFixture(
   return fixture;
 }
 
+function rows(fixture: ComponentFixture<TermsHistoryComponent>): HTMLElement[] {
+  return Array.from(elementOf(fixture).querySelectorAll<HTMLElement>('generic-list-item'));
+}
+
+function clickRow(fixture: ComponentFixture<TermsHistoryComponent>, index: number): void {
+  rows(fixture)[index].querySelector<HTMLButtonElement>('button')?.click();
+  fixture.detectChanges();
+}
+
 describe('TermsHistoryComponent', () => {
-  it('shows an empty state when there is no retired version', async () => {
-    const fixture = await createFixture(fakeResource({ value: historyPage([]) }), fakeResource({}));
+  it('shows an empty state when there is no version at all', async () => {
+    const fixture = await createFixture({ history: fakeResource({ value: historyPage([]) }) });
     fixture.detectChanges();
     expect(elementOf(fixture).querySelector('generic-empty-state')).toBeTruthy();
   });
 
-  it('lists each retired version with its change summary, collapsed by default', async () => {
-    const fixture = await createFixture(
-      fakeResource({ value: historyPage([ENTRY]) }),
-      fakeResource({}),
-    );
+  it('lists the current version first and then each retired one, by title only', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Primera version, ahora retirada.');
-    expect(textOf(fixture)).not.toContain('Texto completo retirado para estudiantes.');
+
+    const titles = rows(fixture).map(row => row.textContent);
+    expect(titles).toHaveLength(2);
+    expect(titles[0]).toContain('termsHistory.currentEntryTitle');
+    expect(titles[1]).toContain('termsHistory.entryTitle');
+    expect(textOf(fixture)).not.toContain('Primera version, ahora retirada.');
+    expect(textOf(fixture)).not.toContain('Resumen de la vigente.');
   });
 
-  it('fetches and shows the full text of the role section once a row is expanded', async () => {
-    const fixture = await createFixture(
-      fakeResource({ value: historyPage([ENTRY]) }),
-      fakeResource({ value: FULL_DOC }),
-    );
+  it('sums the current version into one plain count when everything fits on a page, with no pager', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY, { ...ENTRY, versionCode: 'v0' }]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
     fixture.detectChanges();
-    const component = fixture.componentInstance as unknown as {
-      toggleVersion(versionCode: string, open: boolean): void;
-    };
-    component.toggleVersion('v1', true);
-    fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Texto completo retirado para estudiantes.');
+    const root = elementOf(fixture);
+    expect(root.querySelector('.count')?.textContent).toContain('termsHistory.showingAll');
+    expect(root.querySelector('generic-pagination')).toBeNull();
   });
 
-  it("keeps each version's change summary in its body, readable once the row is open", async () => {
-    const fixture = await createFixture(
-      fakeResource({ value: historyPage([ENTRY]) }),
-      fakeResource({ value: FULL_DOC }),
-    );
+  it('says "one version" when there is only the current one', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
     fixture.detectChanges();
-    const inner = elementOf(fixture).querySelector('li generic-disclosure');
-    expect(inner?.querySelector('.change-summary')?.textContent).toContain(ENTRY.changeSummary);
+    expect(elementOf(fixture).querySelector('.count')?.textContent).toContain(
+      'termsHistory.showingOne',
+    );
+  });
+
+  it('pages the retired versions only when they do not fit on one page', async () => {
+    const many = { ...historyPage([ENTRY]), totalElements: 25, totalPages: 3 };
+    const fixture = await createFixture({
+      history: fakeResource({ value: many }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
+    fixture.detectChanges();
+    const root = elementOf(fixture);
+    expect(root.querySelector('generic-pagination')).toBeTruthy();
+    expect(root.querySelector('.count')).toBeNull();
+  });
+
+  it('explains the section in the help button instead of under the title', async () => {
+    const fixture = await createFixture({ history: fakeResource({ value: historyPage([ENTRY]) }) });
+    fixture.detectChanges();
+    const root = elementOf(fixture);
+    expect(root.querySelector('generic-disclosure')?.getAttribute('summary')).toBeNull();
+    expect(root.querySelector('.tpi-disc-sum')).toBeNull();
+    expect(root.querySelector('app-help-hint')).toBeTruthy();
+  });
+
+  it('opens a drawer with the full text of the role section when a retired row is clicked', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY]) }),
+      version: fakeResource({ value: FULL_DOC }),
+    });
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('generic-drawer')).toBeNull();
+
+    clickRow(fixture, 0);
+
+    const drawer = elementOf(fixture).querySelector('generic-drawer');
+    expect(drawer?.textContent).toContain('Texto completo retirado para estudiantes.');
+    expect(drawer?.textContent).not.toContain('Texto completo retirado para profesores.');
+    expect(drawer?.textContent).toContain(ENTRY.changeSummary);
+  });
+
+  it('opens the current version in a drawer with the text of the role', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
+    fixture.detectChanges();
+
+    clickRow(fixture, 0);
+
+    const drawer = elementOf(fixture).querySelector('generic-drawer');
+    expect(drawer?.textContent).toContain('Texto vigente para estudiantes.');
+    expect(drawer?.textContent).toContain('Resumen de la vigente.');
+  });
+
+  it('offers withdrawing the acceptance only inside the current version drawer, and only when revocable', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+      version: fakeResource({ value: FULL_DOC }),
+    });
+    fixture.detectChanges();
+    const revokeButton = (): HTMLElement | null =>
+      elementOf(fixture).querySelector('generic-drawer .revoke');
+
+    clickRow(fixture, 0);
+    expect(revokeButton()).toBeNull();
+
+    fixture.componentRef.setInput('revocable', true);
+    fixture.detectChanges();
+    expect(revokeButton()).toBeTruthy();
+  });
+
+  it('never offers withdrawing from a retired version', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+      version: fakeResource({ value: FULL_DOC }),
+    });
+    fixture.componentRef.setInput('revocable', true);
+    fixture.detectChanges();
+
+    clickRow(fixture, 1);
+
+    expect(elementOf(fixture).querySelector('generic-drawer')).toBeTruthy();
+    expect(elementOf(fixture).querySelector('generic-drawer .revoke')).toBeNull();
+  });
+
+  it('closes the drawer and then asks to withdraw', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
+    fixture.componentRef.setInput('revocable', true);
+    fixture.detectChanges();
+    let requests = 0;
+    fixture.componentInstance.revokeRequested.subscribe(() => requests++);
+
+    clickRow(fixture, 0);
+    elementOf(fixture).querySelector<HTMLButtonElement>('generic-drawer .revoke button')?.click();
+    fixture.detectChanges();
+
+    expect(requests).toBe(1);
+    expect(elementOf(fixture).querySelector('generic-drawer')).toBeNull();
+  });
+
+  it('offers accepting the current version only when acceptable', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+      version: fakeResource({ value: FULL_DOC }),
+    });
+    fixture.detectChanges();
+    const accept = (): HTMLElement | null =>
+      elementOf(fixture).querySelector('generic-drawer .accept');
+
+    clickRow(fixture, 0);
+    expect(accept()).toBeNull();
+
+    fixture.componentRef.setInput('acceptable', true);
+    fixture.detectChanges();
+    expect(accept()).toBeTruthy();
+  });
+
+  it('never offers accepting a retired version', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+      version: fakeResource({ value: FULL_DOC }),
+    });
+    fixture.componentRef.setInput('acceptable', true);
+    fixture.detectChanges();
+
+    clickRow(fixture, 1);
+
+    expect(elementOf(fixture).querySelector('generic-drawer')).toBeTruthy();
+    expect(elementOf(fixture).querySelector('generic-drawer .accept')).toBeNull();
+  });
+
+  it('closes the drawer and then asks to accept', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
+    fixture.componentRef.setInput('acceptable', true);
+    fixture.detectChanges();
+    let requests = 0;
+    fixture.componentInstance.acceptRequested.subscribe(() => requests++);
+
+    clickRow(fixture, 0);
+    elementOf(fixture).querySelector<HTMLButtonElement>('generic-drawer .accept button')?.click();
+    fixture.detectChanges();
+
+    expect(requests).toBe(1);
+    expect(elementOf(fixture).querySelector('generic-drawer')).toBeNull();
+  });
+
+  it('tells its owner when the current version is opened, but not a retired one', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+      version: fakeResource({ value: FULL_DOC }),
+    });
+    fixture.detectChanges();
+    let opened = 0;
+    fixture.componentInstance.currentOpened.subscribe(() => opened++);
+
+    clickRow(fixture, 1);
+    expect(opened).toBe(0);
+
+    clickRow(fixture, 0);
+    expect(opened).toBe(1);
+  });
+
+  it('puts accepting and withdrawing in the footer, to the left of "Close"', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY]) }),
+      current: fakeResource({ value: CURRENT_DOC }),
+    });
+    fixture.componentRef.setInput('acceptable', true);
+    fixture.componentRef.setInput('revocable', true);
+    fixture.detectChanges();
+
+    clickRow(fixture, 0);
+
+    const drawer = elementOf(fixture).querySelector('generic-drawer');
+    const footer = Array.from(drawer?.querySelectorAll('.actions button') ?? []);
+    expect(footer.map(button => button.textContent?.trim())).toEqual([
+      'termsHistory.accept',
+      'termsHistory.revoke',
+      'termsHistory.close',
+    ]);
+    // Same order as the upcoming version: what it says, what changed, then the text.
+    const order = Array.from(
+      drawer?.querySelectorAll('.change-summary, app-terms-section-change, .terms-text') ?? [],
+    ).map(node => node.className || node.tagName.toLowerCase());
+    expect(order).toEqual(['change-summary', 'app-terms-section-change', 'terms-text']);
+  });
+
+  it('closes the drawer from its close button', async () => {
+    const fixture = await createFixture({
+      history: fakeResource({ value: historyPage([ENTRY]) }),
+      version: fakeResource({ value: FULL_DOC }),
+    });
+    fixture.detectChanges();
+    clickRow(fixture, 0);
+
+    const close = Array.from(
+      elementOf(fixture).querySelectorAll<HTMLButtonElement>('generic-drawer .actions button'),
+    ).find(button => button.textContent?.includes('termsHistory.close'));
+    close?.click();
+    fixture.detectChanges();
+
+    expect(elementOf(fixture).querySelector('generic-drawer')).toBeNull();
   });
 });

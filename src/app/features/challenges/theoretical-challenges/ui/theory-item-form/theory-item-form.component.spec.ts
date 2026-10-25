@@ -118,12 +118,20 @@ describe('TheoryItemFormComponent', () => {
     );
   });
 
-  it('rejects a text whose ___ do not match the blanks configured', () => {
+  it('rejects a text whose blanks do not match the blanks configured', () => {
     const { component } = render('CLOZE', clozeItem('Uno ___ dos', 2, [50, 50]));
 
-    expect(component.validationError()).toContain(
-      'El texto tiene 1 ___ y hay 2 huecos configurados',
-    );
+    expect(component.validationError()).toContain('Huecos en el texto: 1; huecos configurados: 2');
+  });
+
+  it('takes a lone underscore as a blank and sends the canonical marker', () => {
+    const { component } = render('CLOZE');
+    component.setClozeText('Java corre sobre la _ y lo creó __ en null_answer.');
+
+    expect(component.clozeBlanks().length).toBe(2);
+    expect(component.buildRequest().payload).toMatchObject({
+      text: 'Java corre sobre la ___ y lo creó ___ en null_answer.',
+    });
   });
 
   it('rejects a text without any blank, and a blank without points', () => {
@@ -153,6 +161,47 @@ describe('TheoryItemFormComponent', () => {
     expect(component.clozeBlanks()).toEqual([]);
   });
 
+  it('HU122: keeps the points of each blank with its own ___ when one is typed before them', () => {
+    const { component } = render('CLOZE');
+    component.setClozeText('a ___ b ___');
+    component.updateClozeBlank(0, { points: '30' });
+    component.updateClozeBlank(1, { points: '70' });
+
+    component.setClozeText('___ a ___ b ___');
+
+    expect(component.clozeBlanks().map(blank => blank.points)).toEqual(['', '30', '70']);
+  });
+
+  it('HU122: keeps the options and the correct one of each gap with its own ___', () => {
+    const { component } = render('MISSING_WORD');
+    component.setMwText('La ___ corre sobre la ___.');
+    component.updateMwGapOption(0, 0, 'JVM');
+    component.updateMwGapOption(0, 1, 'CLR');
+    component.setMwGapCorrectIndex(0, 1);
+    component.updateMwGapOption(1, 0, 'nube');
+    component.updateMwGapOption(1, 1, 'red');
+
+    component.setMwText('___ La ___ corre sobre la ___.');
+
+    expect(component.mwGaps()).toEqual([
+      { options: ['', ''], correctIndex: 0 },
+      { options: ['JVM', 'CLR'], correctIndex: 1 },
+      { options: ['nube', 'red'], correctIndex: 0 },
+    ]);
+  });
+
+  it('HU122: a gap deleted from the middle of the paragraph takes its own options, not the last gap', () => {
+    const { component } = render('MISSING_WORD');
+    component.setMwText('a ___ b ___ c ___');
+    component.updateMwGapOption(0, 0, 'uno');
+    component.updateMwGapOption(1, 0, 'dos');
+    component.updateMwGapOption(2, 0, 'tres');
+
+    component.setMwText('a ___ b c ___');
+
+    expect(component.mwGaps().map(gap => gap.options[0])).toEqual(['uno', 'tres']);
+  });
+
   it('starts from a saved CLOZE and sends it back unchanged', () => {
     const item = clozeItem('Uno ___ dos ___', 2, [70, 30]);
     const { component } = render('CLOZE', item);
@@ -168,8 +217,8 @@ describe('TheoryItemFormComponent', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelectorAll('.cloze-blank-card').length).toBe(2);
-    expect(el.textContent).toContain('Los huecos suman 100 puntos');
+    expect(el.querySelectorAll('.row-list > .sub-card').length).toBe(2);
+    expect(el.textContent).toContain('Puntos: 100 de 100');
   });
 
   describe('calculated questions (HU38)', () => {
@@ -431,10 +480,14 @@ describe('TheoryItemFormComponent', () => {
       expect(renderColumns('ORDERING', true).textContent).not.toContain('Ingrese los elementos');
     });
 
-    it('keeps the explanations that teach a rule', () => {
+    it('keeps the explanations that teach a rule, in the help beside their section', () => {
+      const helpOf = (element: HTMLElement): (string | null)[] =>
+        Array.from(element.querySelectorAll('app-help-hint button[aria-haspopup]'), button =>
+          button.getAttribute('aria-label'),
+        );
       expect(renderColumns('MISSING_WORD', true).textContent).toContain('___');
-      expect(renderColumns('NUMERIC', true).textContent).toContain('tolerancia');
-      expect(renderColumns('ORDERING', true).textContent).toContain('desordenados');
+      expect(helpOf(renderColumns('NUMERIC', true))).toContain('Ayuda: Respuesta');
+      expect(helpOf(renderColumns('ORDERING', true))).toContain('Ayuda: Orden correcto');
     });
   });
 
@@ -476,19 +529,6 @@ describe('TheoryItemFormComponent', () => {
       expect(component.mcWeights().slice(0, 3)).toEqual([50, 25, 25]);
       expect(component.mcWeightLocks()).toEqual([0]);
       expect(component.mcWeightsValid()).toBe(true);
-    });
-
-    it('gives a fixed weight back to the automatic split', () => {
-      const { component } = render('MULTIPLE_CHOICE');
-      component.setMcKind('WEIGHTED');
-      component.toggleMcCorrectOption(1);
-      component.updateMcWeight(0, 70);
-      expect(component.mcWeights().slice(0, 2)).toEqual([70, 30]);
-
-      component.toggleMcWeightLock(0);
-
-      expect(component.mcWeightLocks()).toEqual([]);
-      expect(component.mcWeights().slice(0, 2)).toEqual([50, 50]);
     });
 
     it('keeps a wrong option out of the 100 % and out of the fixed ones', () => {
@@ -533,7 +573,7 @@ describe('TheoryItemFormComponent', () => {
       expect(component.mcWeights()).toEqual([34, 33, 33, 0]);
     });
 
-    it('shows the automatic or fixed toggle only next to the correct options', () => {
+    it('HU122: shows each weight with its unit and no fixed or automatic toggle', () => {
       const { fixture, component } = render('MULTIPLE_CHOICE');
       component.setMcKind('WEIGHTED');
       component.toggleMcCorrectOption(1);
@@ -541,13 +581,10 @@ describe('TheoryItemFormComponent', () => {
       fixture.detectChanges();
       const el = fixture.nativeElement as HTMLElement;
 
-      const toggles = Array.from(el.querySelectorAll('.weight-lock'));
-      expect(toggles.map(toggle => toggle.textContent?.trim())).toEqual(['Fijo', 'Auto']);
-      expect(toggles[0].getAttribute('aria-pressed')).toBe('true');
-      // The kit forwards ariaLabel to its own button, so the name lives there.
-      expect(toggles[0].querySelector('button')?.getAttribute('aria-label')).toBe(
-        'Devolver la opción 1 al reparto automático',
-      );
+      const weights = Array.from(el.querySelectorAll('.weight-input-wrapper'));
+      expect(weights).toHaveLength(2);
+      expect(weights.map(weight => weight.textContent?.trim())).toEqual(['%', '%']);
+      expect(el.querySelector('.weight-lock')).toBeNull();
     });
   });
 
@@ -629,7 +666,7 @@ describe('TheoryItemFormComponent', () => {
 
   describe('icon-only buttons', () => {
     const namesOf = (el: HTMLElement): string[] =>
-      Array.from(el.querySelectorAll('.ordering-item-row button')).map(
+      Array.from(el.querySelectorAll('.row-list > .row button')).map(
         button => button.getAttribute('aria-label') ?? '',
       );
 

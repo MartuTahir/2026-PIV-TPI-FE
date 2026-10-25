@@ -32,6 +32,7 @@ import {
   FormSection,
   PendingSurvey,
 } from '../../data-access/survey.models';
+import { surveyErrorMessage } from '../../data-access/survey-error-message';
 import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyFrequencyMatrixComponent } from '../survey-frequency-matrix/survey-frequency-matrix.component';
 import { SurveyImportanceOptionsComponent } from '../survey-importance-options/survey-importance-options.component';
@@ -256,10 +257,12 @@ export class SurveyModalComponent {
   });
 
   readonly modalTitle = computed(() => {
+    this.i18n.lang();
+    const fallback = this.i18n.t('surveys.respond.title');
     const f = this.form();
-    let raw = f?.title ?? this.survey()?.title ?? 'Encuesta de Satisfacción';
+    let raw = f?.title ?? this.survey()?.title ?? fallback;
     raw = raw.replace(/\s+y\s+NPS/gi, '').trim();
-    return raw || 'Encuesta de Satisfacción';
+    return raw || fallback;
   });
 
   readonly modalSubtitle = computed(() => {
@@ -270,11 +273,12 @@ export class SurveyModalComponent {
   });
 
   readonly steps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
     const f = this.form();
     if (!f?.sections) return [];
     return f.sections.map((s, idx) => ({
       id: s.sectionId,
-      label: s.title || `Sección ${idx + 1}`,
+      label: s.title || this.i18n.t('surveys.respond.sectionLabel', { n: idx + 1 }),
     }));
   });
 
@@ -355,8 +359,8 @@ export class SurveyModalComponent {
         this.form.set(data);
         this.loading.set(false);
       },
-      error: () => {
-        this.loadError.set('No se pudo cargar la evaluación de la cohorte.');
+      error: (err: unknown) => {
+        this.loadError.set(surveyErrorMessage(err, this.i18n, 'surveys.respond.loadError'));
         this.loading.set(false);
       },
     });
@@ -450,16 +454,16 @@ export class SurveyModalComponent {
         this.submitting.set(false);
         this.open.set(false);
         this.toast.success(
-          '¡Encuesta enviada con éxito!',
-          'Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.',
+          this.i18n.t('surveys.respond.successToastTitle'),
+          this.i18n.t('surveys.respond.successToastBody'),
         );
         this.submitted.emit();
       },
-      error: () => {
+      error: (err: unknown) => {
         this.submitting.set(false);
         this.toast.error(
-          'Error al enviar la evaluación',
-          'Por favor verifica que todas las preguntas obligatorias estén respondidas e intenta nuevamente.',
+          this.i18n.t('surveys.respond.errorToastTitle'),
+          surveyErrorMessage(err, this.i18n, 'surveys.respond.errorToastBody'),
         );
       },
     });

@@ -15,7 +15,7 @@ import { DOCUMENT } from '@angular/common';
 
 import { A11yModule } from '@angular/cdk/a11y';
 
-import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../core/i18n';
 
 import { AudioService } from '../../engine/audio.service';
@@ -33,7 +33,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
  */
 @Component({
   selector: 'app-shop-interior',
-  imports: [GenericBadge, GenericButton, MarketAccessComponent, A11yModule, TPipe],
+  imports: [GenericBadge, GenericButton, GenericIcon, MarketAccessComponent, A11yModule, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
@@ -68,14 +68,10 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
         </div>
 
         <div class="shop-side">
-          <generic-button
-            variant="secondary"
-            size="sm"
-            (click)="startExit()"
-            [attr.title]="'shop.closeTitle' | t"
-          >
-            ✕ {{ 'shop.exit' | t }}
-            <kbd class="shop-kbd">ESC</kbd>
+          <generic-button variant="secondary" size="sm" (click)="startExit()">
+            <generic-icon name="close" [size]="16" />
+            {{ 'shop.exit' | t }}
+            <kbd class="shop-kbd">{{ 'common.keyboard.escape' | t }}</kbd>
           </generic-button>
         </div>
       </header>
@@ -99,216 +95,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       }
     </div>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .pulse {
-      animation: generic-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-    }
-
-    .shop-reduced .pulse,
-    .shop-reduced .veil-icon {
-      animation: none;
-    }
-
-    .shop-reduced .veil {
-      transition: none;
-    }
-
-    .shop {
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      overflow: hidden;
-      background: var(--tpi-bg, var(--color-base-100));
-      user-select: none;
-    }
-
-    .shop-canvas {
-      position: absolute;
-      inset: 0;
-      display: block;
-      width: 100%;
-      height: 100%;
-      cursor: grab;
-    }
-
-    .shop-canvas:active {
-      cursor: grabbing;
-    }
-
-    .shop-vignette {
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(
-        transparent,
-        transparent,
-        color-mix(in srgb, var(--color-base-100) 6000%, transparent)
-      );
-      pointer-events: none;
-    }
-
-    .shop-top {
-      position: absolute;
-      top: 0;
-      right: 0;
-      left: 0;
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: var(--space-4);
-      pointer-events: auto;
-    }
-
-    .shop-keys {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      padding: 0.375rem 0.875rem;
-      border: 1px solid color-mix(in srgb, var(--tpi-text, var(--text-primary)) 20%, transparent);
-      border-radius: 0.75rem;
-      background: color-mix(in srgb, var(--color-base-100) 7500%, transparent);
-      backdrop-filter: blur(12px);
-      box-shadow: 0 20px 25px -5px color-mix(in srgb, var(--color-base-100) 3000%, transparent);
-      color: var(--tpi-text, var(--text-primary));
-    }
-
-    .shop-keys-icon {
-      font-size: 0.875rem;
-    }
-
-    .shop-keys-text {
-      font-family: var(--font-ui);
-      font-size: 0.75rem;
-      font-weight: 500;
-      color: var(--tpi-text-secondary, var(--text-primary));
-    }
-
-    .shop-sign {
-      position: relative;
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      padding: var(--space-2) var(--space-5);
-      border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 40%, transparent);
-      border-radius: var(--radius-card);
-      background: var(--tpi-surface);
-      box-shadow: var(--shadow-card);
-      color: var(--tpi-text);
-    }
-
-    .shop-sign-icon {
-      font-size: 1rem;
-    }
-
-    .shop-sign-title {
-      font: 800 0.875rem serif;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--tpi-text, var(--text-primary));
-      text-shadow: 0 4px 3px color-mix(in srgb, var(--color-base-100) 3000%, transparent);
-    }
-
-    .shop-side {
-      display: flex;
-      align-items: center;
-      gap: 0.625rem;
-    }
-
-    .shop-kbd {
-      display: none;
-      padding: 0 var(--space-1);
-      border: 1px solid color-mix(in srgb, var(--tpi-text, var(--text-primary)) 20%, transparent);
-      border-radius: 0.25rem;
-      background: color-mix(in srgb, var(--color-base-100) 4000%, transparent);
-      font-size: 0.75rem;
-    }
-
-    .veil {
-      position: absolute;
-      inset: 0;
-      z-index: 40;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: var(--tpi-bg, var(--color-base-100));
-      opacity: 0;
-      transition: opacity 0.7s ease-in-out;
-      pointer-events: none;
-    }
-
-    .veil-on {
-      opacity: 1;
-    }
-
-    .veil-body {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: var(--space-3);
-      padding-inline: var(--space-4);
-      text-align: center;
-    }
-
-    .veil-icon {
-      font-size: 2.25rem;
-      animation: veil-spin 1s linear infinite;
-    }
-
-    @keyframes veil-spin {
-      to {
-        transform: rotate(360deg);
-      }
-    }
-
-    .veil-title {
-      font-size: 1rem;
-      font-weight: 800;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--tpi-warning, var(--color-accent));
-    }
-
-    .veil-note {
-      font-family: var(--font-ui);
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary, var(--text-secondary));
-    }
-
-    @media (min-width: 640px) {
-      .shop-top {
-        padding: var(--space-5);
-      }
-      .shop-keys-text {
-        font-size: 0.75rem;
-      }
-      .shop-sign {
-        padding: 0.625rem 2rem;
-      }
-      .shop-sign-icon {
-        font-size: 1.25rem;
-      }
-      .shop-sign-title {
-        font-size: 1.125rem;
-      }
-      .shop-side {
-        gap: var(--space-3);
-      }
-      .shop-kbd {
-        display: inline-block;
-      }
-      .veil-icon {
-        font-size: 3rem;
-      }
-      .veil-title {
-        font-size: 1.25rem;
-      }
-    }
-  `,
+  styleUrl: './shop-interior.component.css',
 })
 export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
   private readonly shop3d = inject(DungeonShop3dService);

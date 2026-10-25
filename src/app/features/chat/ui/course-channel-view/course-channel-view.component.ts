@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -19,19 +20,29 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
+import { lastSeenOwnId, noteRead, noteTyping, othersTyping } from '../../data-access/chat-receipt';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
-import { CHAT_MESSAGE_MAX_LENGTH, CourseChannelStatus } from '../../data-access/chat.models';
+import { agentReasonKey } from '../../../../shared/agent/agent.models';
+import {
+  AgentNotice,
+  CHAT_MESSAGE_MAX_LENGTH,
+  CourseChannelStatus,
+} from '../../data-access/chat.models';
 import type { ChannelPresenceCount } from '../../data-access/presence.models';
 import { PRESENCE_COUNT_UNAVAILABLE } from '../../data-access/presence.models';
 import {
   MAX_MENTIONS,
   MentionCandidate,
   activeMentionQuery,
+  MAX_MENTION_SUGGESTIONS,
   filterMentionCandidates,
   insertMention,
   mentionedUserIds,
@@ -44,6 +55,8 @@ import {
   ChatReplyBarComponent,
   ChatReplyBarTarget,
 } from '../chat-reply-bar/chat-reply-bar.component';
+import { ChatEmojiComposerDirective } from '../chat-emoji-picker/chat-emoji-composer.directive';
+import { ChatEmojiPickerComponent } from '../chat-emoji-picker/chat-emoji-picker.component';
 import { ChatMuteToggleComponent } from '../chat-mute-toggle/chat-mute-toggle.component';
 import { MentionSuggestionsComponent } from '../mention-suggestions/mention-suggestions.component';
 import { PresenceOnlineCountComponent } from '../presence-online-count/presence-online-count.component';
@@ -78,7 +91,11 @@ let nextMentionListId = 0;
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
+    GenericIconButton,
     GenericInput,
+    ChatEmojiComposerDirective,
+    ChatEmojiPickerComponent,
     GenericSpinner,
     ChannelMessageItemComponent,
     ChatReplyBarComponent,
@@ -91,12 +108,31 @@ let nextMentionListId = 0;
     <section class="channel">
       <header class="channel__header">
         <div class="channel__heading">
-          <h2 class="channel__title">{{ channelName() }}</h2>
+          <h2 class="channel__title" [class.tpi-sr-only]="compact">{{ channelName() }}</h2>
+          @if (peerTyping()) {
+            <span class="channel__typing" role="status">{{ 'chat.receipt.typing' | t }}</span>
+          }
           <app-presence-online-count [count]="onlineCount()" />
         </div>
-        <generic-badge [tone]="statusTone()" appearance="soft" size="sm">
-          {{ statusKey() | t }}
-        </generic-badge>
+        @if (status() !== 'ACTIVE') {
+          <generic-badge [tone]="statusTone()" appearance="soft" size="sm">
+            {{ statusKey() | t }}
+          </generic-badge>
+        }
+        @if (!readOnly()) {
+          <button
+            genericIconButton
+            size="sm"
+            type="button"
+            class="channel__clear"
+            [attr.aria-label]="'chat.clear.action' | t"
+            [attr.title]="'chat.clear.action' | t"
+            [disabled]="clearBusy()"
+            (click)="clearRequested.emit()"
+          >
+            <generic-icon name="trash" [size]="18" />
+          </button>
+        }
         <app-chat-mute-toggle
           class="channel__mute"
           [muted]="muted()"
@@ -126,7 +162,7 @@ let nextMentionListId = 0;
               <app-channel-message-item
                 [attr.data-message-id]="message.id"
                 [message]="message"
-                (appeal)="appeal.emit(message)"
+                [seen]="message.id === seenId()"
                 (reply)="reply.emit(message)"
                 (report)="report.emit(message)"
               />
@@ -152,6 +188,19 @@ let nextMentionListId = 0;
           </generic-callout>
         }
 
+        <!-- Always mounted, so screen readers announce every change of the agent. -->
+        <p class="channel__agent-status" role="status">
+          <span [class.channel__sr-only]="!agentThinking()">{{ agentStatus() }}</span>
+        </p>
+        @if (agentNotice(); as notice) {
+          <generic-callout tone="info" [live]="false" [title]="'agent.chat.noticeTitle' | t">
+            <p>{{ noticeText(notice) }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="agentNoticeDismiss.emit()">
+              {{ 'agent.chat.dismiss' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+
         @if (replyingTo(); as target) {
           <app-chat-reply-bar
             [authorName]="target.authorName"
@@ -160,11 +209,13 @@ let nextMentionListId = 0;
           />
         }
 
-        <!-- Panels the page places above the composer, such as the appeal form. -->
+        <!-- Panels the page places above the composer, such as the report form. -->
         <ng-content select="[chatComposerTop]" />
 
         <form
           #composer
+          #emojiGuard="appChatEmojiComposer"
+          appChatEmojiComposer
           class="channel__composer"
           (submit)="$event.preventDefault(); submit()"
           (keydown)="onComposerKeydown($event)"
@@ -188,15 +239,31 @@ let nextMentionListId = 0;
           </p>
           <generic-input
             [label]="'chat.courseChannel.inputLabel' | t"
+            [labelHidden]="true"
+            [ariaLabel]="'chat.courseChannel.inputLabel' | t"
             [placeholder]="'chat.courseChannel.placeholder' | t"
             [disabled]="readOnly() || sending()"
             [maxlength]="messageMaxLength"
             [value]="draft()"
             (valueChange)="draft.set($event)"
           />
-          <generic-button type="submit" [disabled]="!canSend()">
-            {{ 'chat.courseChannel.send' | t }}
-          </generic-button>
+          <p class="channel__sr-only" role="status">
+            @if (emojiGuard.removed()) {
+              {{ 'chat.emoji.removed' | t }}
+            }
+          </p>
+          <div class="channel__actions">
+            <app-chat-emoji-picker
+              [disabled]="readOnly() || sending()"
+              (emojiSelected)="emojiGuard.insert($event)"
+            />
+            <generic-button type="submit" [disabled]="!canSend()">
+              {{ 'chat.courseChannel.send' | t }}
+            </generic-button>
+          </div>
+          @if (emojiGuard.removed()) {
+            <p class="channel__notice" aria-hidden="true">{{ 'chat.emoji.removed' | t }}</p>
+          }
         </form>
       }
     </section>
@@ -210,6 +277,7 @@ let nextMentionListId = 0;
       min-width: 0;
       min-height: 100%;
       padding: 0.75rem 1rem 1rem;
+      font-family: var(--font-ui);
     }
 
     .channel {
@@ -236,9 +304,21 @@ let nextMentionListId = 0;
       min-width: 0;
     }
 
-    /* The mute control sits at the end of the header, after the title and the state. */
+    /* The clear and mute controls sit at the end of the header, after the title and the state. The
+       clear control is hidden in a read-only room, so the mute control keeps the push on its own. */
+    .channel__clear,
     .channel__mute {
       margin-inline-start: auto;
+    }
+
+    .channel__clear + .channel__mute {
+      margin-inline-start: 0;
+    }
+
+    .channel__typing {
+      color: var(--tpi-success);
+      font-size: var(--fs-small);
+      font-style: italic;
     }
 
     .channel__title {
@@ -260,6 +340,12 @@ let nextMentionListId = 0;
       background: var(--tpi-bg, #f9fafb);
     }
 
+    .channel__agent-status {
+      margin: 0;
+      font-size: var(--fs-small);
+      color: var(--tpi-text-secondary);
+    }
+
     .channel__composer {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -270,6 +356,20 @@ let nextMentionListId = 0;
     /* The suggestions open above the field, the side with room at the foot of the chat. */
     .channel__mentions {
       grid-column: 1 / -1;
+    }
+
+    .channel__actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    /* The sentence is also read through the live region, so the visible copy stays silent. */
+    .channel__notice {
+      grid-column: 1 / -1;
+      margin: 0;
+      color: var(--text-muted);
+      font-size: var(--fs-small);
     }
 
     .channel__sr-only {
@@ -296,8 +396,15 @@ let nextMentionListId = 0;
     }
 
     :host(.conversation-compact) .channel__title {
-      font-family: var(--font-ui);
-      font-size: var(--fs-title-3);
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     :host(.conversation-compact) .channel__feed {
@@ -317,6 +424,9 @@ export class CourseChannelViewComponent {
   /** True when the full-page views are hosted in the chat panel (see `CHAT_COMPACT_LAYOUT`). */
   protected readonly compact = inject(CHAT_COMPACT_LAYOUT);
   readonly channelName = input.required<string>();
+  readonly channelId = input<string | null>(null);
+  readonly selfId = input<string | null>(null);
+  readonly memberIds = input<readonly string[]>([]);
   readonly status = input.required<CourseChannelStatus>();
   /**
    * How many people are online in the channel (HU3/18 T07). Unavailable by
@@ -334,16 +444,48 @@ export class CourseChannelViewComponent {
   readonly muted = input(false);
   /** True while a mute change is in flight. */
   readonly muteBusy = input(false);
+  /** True while clearing the channel. */
+  readonly clearBusy = input(false);
   /** Members the composer may mention; empty where mentions do not apply (HU3/16). */
   readonly mentionCandidates = input<readonly MentionCandidate[]>([]);
   /** Who the next message answers (HU3/22); null when it answers nothing. */
   readonly replyingTo = input<ChatReplyBarTarget | null>(null);
   /** True while the feed shows the lines around an older message instead of the newest ones. */
   readonly showingOlder = input(false);
+  /** True while the course @agente prepares an answer to a mention of the viewer. */
+  readonly agentThinking = input(false);
+  /** Why the agent did not answer the last mention of the viewer. */
+  readonly agentNotice = input<AgentNotice | null>(null);
+  /** The viewer closed the notice about the agent. */
+  readonly agentNoticeDismiss = output<void>();
+
+  private readonly i18n = inject(I18nPort);
+
+  /**
+   * What the live region says: that the agent is writing, or why it did not answer. The notice
+   * itself is not live, so the dismiss button is never read as part of the message.
+   */
+  protected readonly agentStatus = computed(() => {
+    this.i18n.lang();
+    if (this.agentThinking()) {
+      return this.i18n.t('agent.chat.thinking');
+    }
+    const notice = this.agentNotice();
+    return notice ? this.noticeText(notice) : '';
+  });
+
+  /** The reason the agent did not answer, with the wait when the service gave one. */
+  protected noticeText(notice: AgentNotice): string {
+    const reason = this.i18n.t(agentReasonKey(notice.reason));
+    if (!notice.retryAfterSeconds) {
+      return reason;
+    }
+    const minutes = Math.max(1, Math.ceil(notice.retryAfterSeconds / 60));
+    return `${reason} ${this.i18n.t('agent.unavailable.retryAfter', { minutes })}`;
+  }
 
   readonly send = output<CourseChannelDraft>();
   readonly retry = output<void>();
-  readonly appeal = output<CourseChannelMessage>();
   /** The person picked "Responder" in this message. */
   readonly reply = output<CourseChannelMessage>();
   /** The person gave the reply up. */
@@ -351,6 +493,8 @@ export class CourseChannelViewComponent {
   readonly report = output<CourseChannelMessage>();
   /** Mute state the person asked for. */
   readonly mutedChange = output<boolean>();
+  /** The person asked to clear the channel. */
+  readonly clearRequested = output<void>();
   /** Asks the container for the newest messages again, leaving the older window. */
   readonly jumpToLatest = output<void>();
 
@@ -362,6 +506,7 @@ export class CourseChannelViewComponent {
   private revealedId: string | null = null;
 
   readonly draft = signal('');
+  private readonly receiptTick = signal(0);
 
   /** `id` of the suggestion list, unique per view. */
   readonly mentionListId = `channel-mentions-${nextMentionListId++}`;
@@ -387,7 +532,13 @@ export class CourseChannelViewComponent {
     if (!mention || mention.start === this.dismissedAt() || mentioned.length >= MAX_MENTIONS) {
       return [];
     }
-    return filterMentionCandidates(this.mentionCandidates(), mention.query, new Set(mentioned));
+    return filterMentionCandidates(
+      this.mentionCandidates(),
+      mention.query,
+      new Set(mentioned),
+      MAX_MENTION_SUGGESTIONS,
+      this.i18n.locale(),
+    );
   });
 
   /** Highlighted suggestion; back to the first one whenever the list changes. */
@@ -401,7 +552,42 @@ export class CourseChannelViewComponent {
   private readonly injector = inject(Injector);
   private hasAutoFocused = false;
 
+  readonly peerTyping = computed(() => {
+    this.receiptTick();
+    const channelId = this.channelId();
+    return channelId
+      ? othersTyping(channelId, this.selfId()) || this.agentThinking()
+      : this.agentThinking();
+  });
+
+  /** Newest message of mine that everyone already saw. A later one stays unmarked. */
+  readonly seenId = computed(() => {
+    this.receiptTick();
+    const channelId = this.channelId();
+    if (!channelId) return null;
+    return lastSeenOwnId(channelId, this.selfId(), this.memberIds(), this.messages());
+  });
+
   constructor() {
+    const destroyRef = inject(DestroyRef);
+    const onStorage = (): void => this.receiptTick.update(tick => tick + 1);
+    window.addEventListener('storage', onStorage);
+    const timer = window.setInterval(onStorage, 1000);
+    destroyRef.onDestroy(() => {
+      window.removeEventListener('storage', onStorage);
+      window.clearInterval(timer);
+    });
+    effect(() => {
+      this.receiptTick();
+      const channelId = this.channelId();
+      const selfId = this.selfId();
+      if (channelId && selfId) noteRead(channelId, selfId);
+    });
+    effect(() => {
+      const channelId = this.channelId();
+      const selfId = this.selfId();
+      if (channelId && selfId && this.draft().trim()) noteTyping(channelId, selfId);
+    });
     // A reply starts from the menu of a message: the text field takes the focus, so it can be written.
     effect(() => {
       if (this.replyingTo() !== null) {
@@ -520,7 +706,7 @@ export class CourseChannelViewComponent {
   }
 
   submit(): void {
-    const text = this.draft().trim();
+    const text = stripUnsupportedEmoji(this.draft()).text.trim();
     if (!text || text.length > CHAT_MESSAGE_MAX_LENGTH || this.readOnly() || this.sending()) {
       return;
     }

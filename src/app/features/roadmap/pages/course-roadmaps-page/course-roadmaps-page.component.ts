@@ -1,3 +1,4 @@
+import { type HttpResourceRef } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -7,29 +8,31 @@ import {
   ElementRef,
   inject,
   Injector,
+  runInInjectionContext,
+  untracked,
   linkedSignal,
   signal,
   viewChild,
   type WritableSignal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { map } from 'rxjs';
+import { concat, last, map, type Observable } from 'rxjs';
 
 import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCheckbox,
   GenericDrawer,
   GenericEmptyState,
   GenericInput,
-  GenericModal,
   GenericRadioGroup,
   type GenericRadioOption,
   GenericSelect,
   type GenericSelectOption,
-  GenericSkeleton,
+  GenericSpinner,
   GenericSwitch,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
@@ -37,12 +40,21 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import type { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
+import { isSessionFailure } from '../../data-access/load-failure';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import {
-  cloneErrorKey,
+  groupUncoveredMessage,
+  managementErrorKey,
+  type RoadmapManagementAction,
+} from '../../data-access/course-roadmaps/course-roadmaps-error-message';
+import {
   type ClonedRoadmap,
   type CourseRoadmap,
+  isForSomeGroups,
   isNameError,
   PROGRESS_SCOPES,
   type ProgressScope,
@@ -61,15 +73,26 @@ import {
 } from '../../data-access/roadmap-http/http-roadmap.adapter';
 import { CourseRoadmapsListComponent } from '../../ui/course-roadmaps-list/course-roadmaps-list.component';
 
+/** Values of the "who sees it" radio group of the edit drawer (HU-61, T-61.3). */
+const AUDIENCE_ALL = 'all';
+const AUDIENCE_GROUPS = 'groups';
+
+/** Backend errors about the chosen groups: shown at the groups field, not as a toast. */
+const GROUP_ERRORS = new Set([
+  'roadmap.groups-required',
+  'roadmap.group-unknown',
+  'ROADMAP_GROUPS_REQUIRED',
+  'ROADMAP_GROUP_UNKNOWN',
+]);
+
 /**
  * Roadmaps of a course for the teacher (`teacher/course/:id/roadmaps`, HU-57, T-57.3): allow
- * several roadmaps, create, rename, pick the primary one, choose the XP mode and archive, all
+ * several roadmaps, create, rename, pick the primary one and choose the XP mode, all
  * without leaving the screen. One list read (`httpResource`) reloaded after each change, never a
  * call per row.
  *
  * Default view: `list` (short, dense management data); the teacher can switch to cards and the
- * choice is remembered. Create is an inline panel and edit a drawer (overlays-and-disclosure);
- * only the archive confirmation, which cannot be undone, is a modal.
+ * choice is remembered. Create is an inline panel and edit is a drawer (overlays-and-disclosure).
  */
 @Component({
   selector: 'app-course-roadmaps-page',
@@ -77,16 +100,17 @@ import { CourseRoadmapsListComponent } from '../../ui/course-roadmaps-list/cours
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CourseRoadmapsListComponent,
+    RouterLink,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCheckbox,
     GenericDrawer,
     GenericEmptyState,
     GenericInput,
-    GenericModal,
     GenericRadioGroup,
     GenericSelect,
-    GenericSkeleton,
+    GenericSpinner,
     GenericSwitch,
     GenericViewToggle,
     OverlayFocusDirective,
@@ -99,8 +123,10 @@ export class CourseRoadmapsPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(CourseRoadmapsService);
   private readonly toast = inject(ToastService);
+  private readonly logger = inject(LoggerService);
   private readonly i18n = inject(I18nPort);
   private readonly courses = inject(CoursesService);
+  private readonly cohortGroups = inject(CohortGroupsService);
   private readonly injector = inject(Injector);
 
   readonly nameMaxLength = ROADMAP_NAME_MAX_LENGTH;
@@ -119,6 +145,28 @@ export class CourseRoadmapsPageComponent {
 
   readonly roadmaps = computed<readonly CourseRoadmap[]>(() =>
     this.list.hasValue() ? this.list.value() : [],
+  );
+
+  /** Groups of the course in Courses, to choose who sees each roadmap (HU-61, T-61.3). */
+  readonly groups = this.cohortGroups.listGroups(() => this.courseId() || undefined);
+  readonly courseGroups = computed(() => (this.groups.hasValue() ? this.groups.value() : []));
+  readonly groupNames = computed(
+    () => new Map(this.courseGroups().map(group => [group.id, group.name])),
+  );
+
+  /**
+   * Groups of the edited roadmap that still exist in the course. A group deleted in Courses has
+   * no checkbox, so it is dropped on save instead of being sent back (the backend rejects it).
+   * While the groups are not read, the chosen ones stay as they are.
+   */
+  readonly editKnownGroupIds = computed(() =>
+    this.groups.hasValue()
+      ? this.editGroupIds().filter(id => this.groupNames().has(id))
+      : this.editGroupIds(),
+  );
+  /** Groups of the edited roadmap deleted in Courses; the drawer says they go away on save. */
+  readonly editDeletedGroups = computed(
+    () => this.editGroupIds().length - this.editKnownGroupIds().length,
   );
 
   /** Message of a failed list read, by backend error code (e.g. not the owner of the course). */
@@ -162,9 +210,10 @@ export class CourseRoadmapsPageComponent {
   readonly editName = signal('');
   readonly editScope = signal<string | undefined>(undefined);
   readonly editError = signal('');
-
-  readonly archiveOpen = signal(false);
-  readonly archiving = signal<CourseRoadmap | null>(null);
+  /** `all` (every student of the course) or `groups` (only `editGroupIds`). */
+  readonly editAudience = signal<string | undefined>(AUDIENCE_ALL);
+  readonly editGroupIds = signal<readonly string[]>([]);
+  readonly editGroupsError = signal('');
 
   readonly cloneOpen = signal(false);
   readonly cloning = signal<CourseRoadmap | null>(null);
@@ -174,10 +223,25 @@ export class CourseRoadmapsPageComponent {
   readonly cloneNameError = signal('');
   /** Failure that is not about a field (not the owner, archived course...), shown in the dialog. */
   readonly cloneError = signal('');
-  readonly cloneCoursesState = signal<'loading' | 'ready' | 'error'>('loading');
-  /** Filled when something of the copy lost its anchor to Courses: replaces the form. */
+  private readonly cloneCoursesResource = signal<
+    HttpResourceRef<CourseCohortPageResponse | undefined> | undefined
+  >(undefined);
+  readonly cloneCoursesState = computed(() => {
+    const query = this.cloneCoursesResource();
+    return !query || query.isLoading() ? 'loading' : query.error() ? 'error' : 'ready';
+  });
+  readonly cloneSessionFailed = computed(() =>
+    isSessionFailure(this.cloneCoursesResource()?.error()),
+  );
   readonly cloneResult = signal<ClonedRoadmap | null>(null);
-  private readonly cloneCourses = signal<readonly { id: string; label: string }[]>([]);
+  private readonly cloneCourses = computed(() => {
+    const query = this.cloneCoursesResource();
+    return query?.hasValue()
+      ? (query.value()?.content ?? [])
+          .filter(cohort => cohort.status !== 'ARCHIVED')
+          .map(cohort => ({ id: cohort.id, label: cohortDisplayName(cohort) }))
+      : [];
+  });
 
   /** Courses of the teacher that can receive the copy; the current one is marked. */
   readonly cloneTargetOptions = computed<GenericSelectOption[]>(() =>
@@ -198,11 +262,35 @@ export class CourseRoadmapsPageComponent {
     })),
   );
 
+  readonly audienceOptions = computed<GenericRadioOption[]>(() => [
+    {
+      value: AUDIENCE_ALL,
+      label: this.i18n.t('courseRoadmaps.audience.allLabel'),
+      description: this.i18n.t('courseRoadmaps.audience.allHint'),
+    },
+    {
+      value: AUDIENCE_GROUPS,
+      label: this.i18n.t('courseRoadmaps.audience.groupsLabel'),
+      description: this.i18n.t('courseRoadmaps.audience.groupsHint'),
+    },
+  ]);
+
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly createInput = viewChild('createInput', { read: ElementRef });
 
   constructor() {
     effect(() => storeRoadmapsView(this.viewMode()));
+    effect(() => {
+      const error = this.cloneCoursesResource()?.error();
+      if (error) untracked(() => this.diagnose(error, 'courses'));
+    });
+    effect(() => {
+      if (!this.cloneOpen())
+        untracked(() => {
+          this.cloneCoursesResource()?.destroy();
+          this.cloneCoursesResource.set(undefined);
+        });
+    });
   }
 
   // ── Settings ───────────────────────────────────────────────────────────────
@@ -229,7 +317,7 @@ export class CourseRoadmapsPageComponent {
       error: (error: unknown) => {
         this.saving.set(false);
         this.allowMultiple.set(!allowed);
-        this.fail(error);
+        this.fail(error, 'settings');
       },
     });
   }
@@ -259,7 +347,7 @@ export class CourseRoadmapsPageComponent {
       return;
     }
     this.saving.set(true);
-    this.service.create(id, name).subscribe({
+    this.service.create(id, name, this.roadmaps().length > 0 ? 'OWN' : undefined).subscribe({
       next: created => {
         this.saving.set(false);
         this.createOpen.set(false);
@@ -269,12 +357,12 @@ export class CourseRoadmapsPageComponent {
       },
       error: (error: unknown) => {
         this.saving.set(false);
-        this.fail(error, this.createError, () => this.focusField(this.createInput()));
+        this.fail(error, 'create', this.createError, () => this.focusField(this.createInput()));
       },
     });
   }
 
-  // ── Edit (name and XP mode) ────────────────────────────────────────────────
+  // ── Edit (name, XP mode and who sees it) ───────────────────────────────────
 
   openEdit(roadmap: CourseRoadmap): void {
     if (this.saving()) return;
@@ -282,7 +370,18 @@ export class CourseRoadmapsPageComponent {
     this.editName.set(roadmap.name);
     this.editScope.set(roadmap.progressScope);
     this.editError.set('');
+    this.editAudience.set(isForSomeGroups(roadmap) ? AUDIENCE_GROUPS : AUDIENCE_ALL);
+    this.editGroupIds.set(roadmap.groupIds ?? []);
+    this.editGroupsError.set('');
     this.editOpen.set(true);
+  }
+
+  /** Adds or removes one group of the roadmap being edited. */
+  toggleGroup(groupId: string, checked: boolean): void {
+    this.editGroupsError.set('');
+    this.editGroupIds.update(ids =>
+      checked ? [...ids.filter(id => id !== groupId), groupId] : ids.filter(id => id !== groupId),
+    );
   }
 
   closeEdit(): void {
@@ -299,28 +398,63 @@ export class CourseRoadmapsPageComponent {
       this.editError.set(invalid);
       return;
     }
+    const all = this.editAudience() !== AUDIENCE_GROUPS;
+    const groupIds = all ? [] : this.editKnownGroupIds();
+    if (!all && groupIds.length === 0) {
+      this.editGroupsError.set(this.i18n.t('courseRoadmaps.errors.groupsRequired'));
+      return;
+    }
     const scope = this.editScope() as ProgressScope | undefined;
     const patch = {
       ...(name !== roadmap.name ? { name } : {}),
       ...(scope && scope !== roadmap.progressScope ? { progressScope: scope } : {}),
     };
-    if (Object.keys(patch).length === 0) {
+    // One call per thing that changed: the name and XP mode, and who sees it.
+    const steps: Observable<CourseRoadmap>[] = [];
+    if (Object.keys(patch).length > 0) steps.push(this.service.update(roadmap.roadmapId, patch));
+    if (audienceChanged(roadmap, all, groupIds)) {
+      steps.push(this.service.assignGroups(roadmap.roadmapId, all, groupIds));
+    }
+    if (steps.length === 0) {
       this.editOpen.set(false);
       return;
     }
     this.saving.set(true);
-    this.service.update(roadmap.roadmapId, patch).subscribe({
-      next: saved => {
-        this.saving.set(false);
-        this.editOpen.set(false);
-        this.toast.success(this.i18n.t('courseRoadmaps.feedback.saved', { name: saved.name }));
-        this.list.reload();
-      },
-      error: (error: unknown) => {
-        this.saving.set(false);
-        this.fail(error, this.editError);
-      },
-    });
+    concat(...steps)
+      .pipe(last())
+      .subscribe({
+        next: saved => {
+          this.saving.set(false);
+          this.editOpen.set(false);
+          this.toast.success(this.i18n.t('courseRoadmaps.feedback.saved', { name: saved.name }));
+          this.list.reload();
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.failEdit(error);
+        },
+      });
+  }
+
+  /**
+   * A group error shows at the groups field and reads the groups again; the rest as usual. The
+   * list is read again too: the name or XP mode may have been saved before the groups failed.
+   */
+  private failEdit(error: unknown): void {
+    const code = error instanceof RoadmapApiError ? error.code : 'unknown';
+    if (GROUP_ERRORS.has(code)) {
+      this.editGroupsError.set(
+        (error instanceof RoadmapApiError
+          ? groupUncoveredMessage(code, error.params, this.courseGroups(), (key, params) =>
+              this.i18n.t(key, params),
+            )
+          : undefined) ?? this.i18n.t(roadmapErrorKey(code)),
+      );
+      this.groups.reload();
+      this.list.reload();
+      return;
+    }
+    this.fail(error, 'update', this.editError);
   }
 
   // ── Primary ────────────────────────────────────────────────────────────────
@@ -338,39 +472,7 @@ export class CourseRoadmapsPageComponent {
       },
       error: (error: unknown) => {
         this.saving.set(false);
-        this.fail(error);
-      },
-    });
-  }
-
-  // ── Archive ────────────────────────────────────────────────────────────────
-
-  askArchive(roadmap: CourseRoadmap): void {
-    if (this.saving() || this.readOnly() || roadmap.isPrimary) return;
-    this.archiving.set(roadmap);
-    this.archiveOpen.set(true);
-  }
-
-  cancelArchive(): void {
-    this.archiveOpen.set(false);
-  }
-
-  confirmArchive(): void {
-    const roadmap = this.archiving();
-    if (this.saving() || !roadmap) return;
-    this.saving.set(true);
-    this.service.archive(roadmap.roadmapId).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.archiveOpen.set(false);
-        this.toast.success(this.i18n.t('courseRoadmaps.feedback.archived', { name: roadmap.name }));
-        this.list.reload();
-        this.focusHeading();
-      },
-      error: (error: unknown) => {
-        this.saving.set(false);
-        this.archiveOpen.set(false);
-        this.fail(error);
+        this.fail(error, 'primary');
       },
     });
   }
@@ -392,23 +494,25 @@ export class CourseRoadmapsPageComponent {
   }
 
   closeClone(): void {
+    this.cloneCoursesResource()?.destroy();
+    this.cloneCoursesResource.set(undefined);
     this.cloneOpen.set(false);
   }
 
   /** Courses of the teacher that are not archived (an archived course cannot receive a copy). */
   loadCloneCourses(): void {
-    this.cloneCoursesState.set('loading');
-    this.courses.getMyCohorts().subscribe({
-      next: cohorts => {
-        this.cloneCourses.set(
-          cohorts
-            .filter(cohort => cohort.status !== 'ARCHIVED')
-            .map(cohort => ({ id: cohort.id, label: cohortDisplayName(cohort) })),
-        );
-        this.cloneCoursesState.set('ready');
-      },
-      error: () => this.cloneCoursesState.set('error'),
-    });
+    const query = this.cloneCoursesResource();
+    if (query) query.reload();
+    else
+      this.cloneCoursesResource.set(
+        runInInjectionContext(this.injector, () =>
+          this.courses.getMyCohortsResource(
+            undefined,
+            () => 0,
+            () => 100,
+          ),
+        ),
+      );
   }
 
   submitClone(event: Event): void {
@@ -422,31 +526,33 @@ export class CourseRoadmapsPageComponent {
     this.cloneNameError.set(this.validateName(name));
     if (!target || this.cloneNameError()) return;
     this.saving.set(true);
-    this.service.clone(roadmap.roadmapId, target, name).subscribe({
-      next: cloned => {
-        this.saving.set(false);
-        this.toast.success(this.i18n.t('courseRoadmaps.feedback.cloned', { name: cloned.name }));
-        const here = cloned.courseId === this.courseId();
-        if (here) this.list.reload();
-        if (cloned.unlinked.length > 0) {
-          this.cloneResult.set(cloned);
-          return;
-        }
-        this.cloneOpen.set(false);
-        // The row the teacher was on can be redrawn with the new list.
-        if (here) this.focusHeading();
-      },
-      error: (error: unknown) => {
-        this.saving.set(false);
-        this.failClone(error);
-      },
-    });
+    this.service
+      .clone(roadmap.roadmapId, target, name, target === this.courseId() ? 'OWN' : undefined)
+      .subscribe({
+        next: cloned => {
+          this.saving.set(false);
+          this.toast.success(this.i18n.t('courseRoadmaps.feedback.cloned', { name: cloned.name }));
+          const here = cloned.courseId === this.courseId();
+          if (here) this.list.reload();
+          if (cloned.unlinked.length > 0) {
+            this.cloneResult.set(cloned);
+            return;
+          }
+          this.cloneOpen.set(false);
+          // The row the teacher was on can be redrawn with the new list.
+          if (here) this.focusHeading();
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.failClone(error);
+        },
+      });
   }
 
   /** A name error shows at the name field; any other one inside the dialog, so it keeps its place. */
   private failClone(error: unknown): void {
     const code = error instanceof RoadmapApiError ? error.code : 'unknown';
-    const message = this.i18n.t(cloneErrorKey(code));
+    const message = this.failureMessage(error, 'clone');
     if (isNameError(code)) {
       this.cloneNameError.set(message);
       return;
@@ -469,11 +575,16 @@ export class CourseRoadmapsPageComponent {
    * Explains a failed change. A name error shows at the field; anything else is a toast. The list
    * is read again, since the failure can mean it changed meanwhile (another tab, a race).
    */
-  private fail(error: unknown, field?: WritableSignal<string>, refocus?: () => void): void {
+  private fail(
+    error: unknown,
+    action: RoadmapManagementAction,
+    field?: WritableSignal<string>,
+    refocus?: () => void,
+  ): void {
     const code = error instanceof RoadmapApiError ? error.code : 'unknown';
-    const message = this.i18n.t(roadmapErrorKey(code));
-    if (code === 'course.archived') this.archivedByBackend.set(true);
-    if (code === 'roadmap.multiple-not-allowed') this.settings.reload();
+    const message = this.failureMessage(error, action);
+    if (code === 'roadmap.multiple-not-allowed' || code === 'ROADMAP_MULTIPLE_NOT_ALLOWED')
+      this.settings.reload();
     if (field && isNameError(code)) {
       field.set(message);
       refocus?.();
@@ -481,6 +592,43 @@ export class CourseRoadmapsPageComponent {
     }
     this.toast.error(message);
     this.list.reload();
+  }
+
+  /** Retains only correlation metadata, never server text, payloads or form values. */
+  private diagnose(error: unknown, action: RoadmapManagementAction): RoadmapApiError {
+    const failure = error instanceof RoadmapApiError ? error : toRoadmapApiError(action, error);
+    this.logger.error('Course roadmap operation failed', {
+      operation: action,
+      status: failure.status,
+      code: failure.code,
+      traceId: failure.traceId,
+    });
+    return failure;
+  }
+
+  private failureMessage(error: unknown, action: RoadmapManagementAction): string {
+    const failure = this.diagnose(error, action);
+    const uncovered = groupUncoveredMessage(
+      failure.code,
+      failure.params,
+      this.courseGroups(),
+      (key, params) => this.i18n.t(key, params),
+    );
+    if (uncovered) return uncovered;
+    if (
+      action !== 'clone' &&
+      (failure.code === 'course.archived' || failure.code === 'ROADMAP_COURSE_ARCHIVED')
+    ) {
+      this.archivedByBackend.set(true);
+    }
+    const key = managementErrorKey(failure.code, failure.status, action === 'clone');
+    const reason = this.i18n.t(key);
+    const sharedCloneError = action === 'clone' && key === 'courseRoadmaps.errors.conflict';
+    if (!key.startsWith('courseRoadmaps.recovery.') && !sharedCloneError) return reason;
+    return this.i18n.t('courseRoadmaps.recovery.context', {
+      action: this.i18n.t('courseRoadmaps.recovery.actions.' + action),
+      reason,
+    });
   }
 
   private focusField(host: ElementRef<HTMLElement> | undefined): void {
@@ -491,4 +639,16 @@ export class CourseRoadmapsPageComponent {
   private focusHeading(): void {
     afterNextRender(() => this.heading().nativeElement.focus(), { injector: this.injector });
   }
+}
+
+/** Whether the chosen audience differs from the saved one (the order of the groups does not count). */
+function audienceChanged(
+  roadmap: CourseRoadmap,
+  all: boolean,
+  groupIds: readonly string[],
+): boolean {
+  if (all === isForSomeGroups(roadmap)) return true;
+  if (all) return false;
+  const saved = new Set(roadmap.groupIds ?? []);
+  return saved.size !== groupIds.length || groupIds.some(id => !saved.has(id));
 }

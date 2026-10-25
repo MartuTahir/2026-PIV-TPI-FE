@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { GenericButton, GenericButtonStyle, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericButtonStyle, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
+import { TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
 
 @Component({
@@ -14,7 +15,9 @@ import { AuthService } from '../../../../core/auth/auth.service';
     AuthShell,
     GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericInput,
+    TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './resend-activation-page.component.html',
@@ -29,6 +32,7 @@ export class ResendActivationPageComponent {
   });
   protected readonly loading = signal(false);
   protected readonly sent = signal(false);
+  /** i18n key of the error shown, so it follows the language if it changes. */
   protected readonly errorMessage = signal<string | null>(null);
 
   submit(): void {
@@ -48,7 +52,7 @@ export class ResendActivationPageComponent {
       },
       error: () => {
         this.loading.set(false);
-        this.errorMessage.set('No pudimos procesar el pedido. Probá de nuevo en un momento.');
+        this.errorMessage.set('auth.resendActivation.errors.generic');
       },
     });
   }

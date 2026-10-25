@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import { HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, signal } from '@angular/core';
@@ -6,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
-import { Observable, Subject, of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -14,7 +13,7 @@ import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
-import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import type { Activity, Section } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { RoadmapSectionNodesComponent } from '../../../roadmap/embeds';
@@ -45,11 +44,17 @@ class CourseContentServiceStub {
   } as unknown as HttpResourceRef<CourseContent[] | undefined>;
   cohortIdSignal: (() => string | undefined) | undefined;
   sectionIdSignal: (() => string | undefined) | undefined;
+  includeSectionsSignal: (() => boolean) | undefined;
 
-  readonly listSectionContents = vi.fn(
-    (cohortId: () => string | undefined, sectionId: () => string | undefined) => {
+  readonly listContents = vi.fn(
+    (
+      cohortId: () => string | undefined,
+      sectionId: () => string | undefined,
+      _includeSections?: () => boolean,
+    ) => {
       this.cohortIdSignal = cohortId;
       this.sectionIdSignal = sectionId;
+      this.includeSectionsSignal = _includeSections;
       return this.contentsResource;
     },
   );
@@ -68,7 +73,6 @@ describe('SectionResourcesContainerComponent', () => {
   let fixture: ComponentFixture<SectionResourcesContainerComponent>;
   let service: CourseContentServiceStub;
   const attemptOpening = signal(false);
-  let browserWindow: Window;
 
   beforeEach(async () => {
     service = new CourseContentServiceStub();
@@ -88,7 +92,6 @@ describe('SectionResourcesContainerComponent', () => {
         },
       ],
     }).compileComponents();
-    browserWindow = TestBed.inject(DOCUMENT).defaultView ?? window;
 
     fixture = TestBed.createComponent(SectionResourcesContainerComponent);
     fixture.componentRef.setInput('courseCohortId', 'cohort-1');
@@ -122,56 +125,27 @@ describe('SectionResourcesContainerComponent', () => {
     expect(fixture.componentInstance.contents()).toEqual([FILE_CONTENT]);
   });
 
-  it('opens a file in a new tab and requests an inline download URL', () => {
-    const replace = vi.fn();
-    const popup = {
-      opener: browserWindow,
-      document: { title: '' },
-      location: { replace },
-      close: vi.fn(),
-    } as unknown as Window;
-    vi.spyOn(browserWindow, 'open').mockReturnValue(popup);
+  it('loads course-wide content for an OWN roadmap unit without assigning a Courses section', () => {
+    fixture.componentRef.setInput('roadmapOnly', true);
+    fixture.detectChanges();
 
-    fixture.componentInstance.openFile(FILE_CONTENT);
-
-    expect(service.getDownloadUrl).toHaveBeenCalledWith(FILE_CONTENT.id, true);
-    expect(popup.opener).toBeNull();
-    expect(popup.document.title).toBe('Abriendo archivo...');
-    expect(replace).toHaveBeenCalledWith('https://storage.test/files/guia.pdf');
-    expect(fixture.componentInstance.openingContentId()).toBeNull();
-    expect(fixture.componentInstance.fileOpenError()).toBe('');
+    expect(service.cohortIdSignal?.()).toBe('cohort-1');
+    expect(service.sectionIdSignal?.()).toBeUndefined();
+    expect(service.includeSectionsSignal?.()).toBe(true);
+    expect(fixture.componentInstance.contents()).toEqual([FILE_CONTENT]);
   });
 
-  it('shows an error without requesting a URL when the browser blocks the popup', () => {
-    vi.spyOn(browserWindow, 'open').mockReturnValue(null);
+  it('opens a file in the viewer page, with the way back to this page', () => {
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/courses/cohort-1/general');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     fixture.componentInstance.openFile(FILE_CONTENT);
 
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'files', FILE_CONTENT.id], {
+      queryParams: { sectionId: 'section-1', returnUrl: '/courses/cohort-1/general' },
+    });
     expect(service.getDownloadUrl).not.toHaveBeenCalled();
-    expect(fixture.componentInstance.openingContentId()).toBeNull();
-    expect(fixture.componentInstance.fileOpenError()).toContain('bloqueó');
-  });
-
-  it('closes the popup and clears the opening state when the URL request fails', () => {
-    const download = new Subject<CourseContentDownload>();
-    service.getDownloadUrl.mockReturnValue(download);
-    const popup = {
-      opener: browserWindow,
-      document: { title: '' },
-      location: { replace: vi.fn() },
-      close: vi.fn(),
-    } as unknown as Window;
-    vi.spyOn(browserWindow, 'open').mockReturnValue(popup);
-
-    fixture.componentInstance.openFile(FILE_CONTENT);
-
-    expect(fixture.componentInstance.openingContentId()).toBe(FILE_CONTENT.id);
-
-    download.error(new Error('Storage unavailable'));
-
-    expect(popup.close).toHaveBeenCalled();
-    expect(fixture.componentInstance.openingContentId()).toBeNull();
-    expect(fixture.componentInstance.fileOpenError()).toContain('No pudimos generar el acceso');
   });
 
   it('lists the resources as reading nodes, with their node actions, for whoever edits', () => {
@@ -268,6 +242,172 @@ describe('SectionResourcesContainerComponent', () => {
     expect(TestBed.inject(RoadmapStore).courseCohortId()).toBe('cohort-1');
   });
 
+  describe('completed challenges in the student list', () => {
+    const passedNode = {
+      id: 'node-passed',
+      name: 'Desafío aprobado',
+      type: 'practical-challenge',
+      challengeId: 'challenge-passed',
+    } as Activity;
+
+    /** The mocked store must be in place before the component first reads it. */
+    function recreateFixture(): void {
+      fixture.destroy();
+      fixture = TestBed.createComponent(SectionResourcesContainerComponent);
+      fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+      fixture.componentRef.setInput('courseSectionId', 'section-1');
+    }
+
+    function prepareNode(completed: boolean): void {
+      const store = TestBed.inject(RoadmapStore);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [passedNode],
+      });
+      Object.defineProperty(store, 'completedNodeIds', {
+        value: computed(() => new Set(completed ? [passedNode.id] : [])),
+      });
+      recreateFixture();
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+    }
+
+    /** A challenge that needs five readings, only the first one passed once `completed` is set. */
+    function prepareChips(): { completed: ReturnType<typeof signal<boolean>> } {
+      const prerequisite = {
+        id: 'node-reading',
+        name: 'Lectura previa',
+        type: 'theory',
+      } as Activity;
+      const otherPrerequisites = Array.from(
+        { length: 4 },
+        (_, index) =>
+          ({
+            id: `node-reading-${index}`,
+            name: `Lectura ${index + 2}`,
+            type: 'theory',
+          }) as Activity,
+      );
+      const prerequisites = [prerequisite, ...otherPrerequisites];
+      const completed = signal(false);
+      const store = TestBed.inject(RoadmapStore);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+        id: 'unit-1',
+        name: 'Unidad 1',
+        activities: [...prerequisites, passedNode],
+      } as never);
+      Object.defineProperty(store, 'sections', {
+        value: signal([
+          { id: 'unit-1', name: 'Unidad 1', activities: [...prerequisites, passedNode] },
+        ]),
+      });
+      Object.defineProperty(store, 'connections', {
+        value: signal(
+          prerequisites.map((node, index) => ({
+            id: `dependency-${index}`,
+            nodeOriginId: node.id,
+            nodeDestinationId: passedNode.id,
+          })),
+        ),
+      });
+      Object.defineProperty(store, 'completedNodeIds', {
+        value: computed(() => new Set(completed() ? [prerequisite.id] : [])),
+      });
+      recreateFixture();
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+      return { completed };
+    }
+
+    it('labels a pending prerequisite without a status icon and blocks the node', () => {
+      prepareChips();
+      const host = fixture.nativeElement as HTMLElement;
+      const chip = host.querySelector('.dependency-chip');
+
+      expect(host.querySelector('.dependency-label')?.textContent).toContain('Depende de');
+      expect(chip?.textContent).toContain('Lectura previa');
+      expect(chip?.textContent).not.toContain('Pendiente');
+      expect(chip?.querySelector('.dependency-status-icon')).toBeNull();
+      expect(chip?.classList).toContain('tpi-btn-ghost');
+      expect(chip?.getAttribute('aria-label')).toContain('Pendiente');
+      expect(host.querySelector('.node-state-heading-blocked')).not.toBeNull();
+    });
+
+    it('folds the chips past the limit behind an expand control', () => {
+      prepareChips();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelectorAll('.dependency-chip')).toHaveLength(3);
+      host.querySelector<HTMLButtonElement>('.dependency-more')?.click();
+      fixture.detectChanges();
+      expect(host.querySelectorAll('.dependency-chip')).toHaveLength(5);
+    });
+
+    it('marks a passed prerequisite with the check and the success look', () => {
+      const { completed } = prepareChips();
+      const chip = (fixture.nativeElement as HTMLElement).querySelector('.dependency-chip');
+
+      completed.set(true);
+      fixture.detectChanges();
+
+      expect(chip?.textContent).not.toContain('Completado');
+      expect(chip?.querySelector('.dependency-status-icon')).not.toBeNull();
+      expect(chip?.classList).toContain('tpi-btn-success');
+      expect(chip?.getAttribute('aria-label')).toContain('Completado');
+    });
+
+    it('shows a completed challenge as text, and requires an explicit repeat action', () => {
+      prepareNode(true);
+      const host = fixture.nativeElement as HTMLElement;
+      const attempts = TestBed.inject(ChallengeAttemptService);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      expect(host.querySelector('.node-title-link')).toBeNull();
+      expect(host.querySelector('.node-title')?.textContent).toContain(passedNode.name);
+      expect(host.textContent).toContain('Torre superada');
+
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
+        .find(button => button.textContent?.includes('Ver mis intentos'))
+        ?.click();
+      expect(navigate).toHaveBeenCalledWith(['/attempts']);
+      expect(attempts.open).not.toHaveBeenCalled();
+
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
+        .find(button => button.textContent?.includes('Repetir'))
+        ?.click();
+      expect(attempts.open).toHaveBeenCalledWith({
+        courseId: 'cohort-1',
+        nodeId: passedNode.id,
+        challengeId: passedNode.challengeId,
+        nodeType: passedNode.type,
+        sectionId: 'unit-1',
+        livesPolicy: undefined,
+      });
+    });
+
+    it('keeps opening an incomplete challenge from its title', () => {
+      prepareNode(false);
+      const attempts = TestBed.inject(ChallengeAttemptService);
+      const titleButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.node-title-link button',
+      );
+
+      titleButton?.click();
+
+      expect(attempts.open).toHaveBeenCalledWith({
+        courseId: 'cohort-1',
+        nodeId: passedNode.id,
+        challengeId: passedNode.challengeId,
+        nodeType: passedNode.type,
+        sectionId: 'unit-1',
+        livesPolicy: undefined,
+      });
+    });
+  });
+
   describe('line under a challenge of the unit', () => {
     const challenge = (overrides: Partial<Activity>): Activity =>
       ({
@@ -278,14 +418,18 @@ describe('SectionResourcesContainerComponent', () => {
         ...overrides,
       }) as Activity;
 
-    it('names a practical challenge by its kind only', () => {
-      expect(fixture.componentInstance.challengeDetails(challenge({}))).toBe('Desafío práctico');
+    it('names a practical challenge with its kind, obligatoriedad, and rule', () => {
+      expect(fixture.componentInstance.challengeDetails(challenge({}))).toBe(
+        'Desafío práctico · Obligatorio · Abierto al entrar a la unidad',
+      );
     });
 
-    it('names a theoretical challenge by its kind only', () => {
+    it('names a theoretical challenge with its kind, obligatoriedad, and rule', () => {
       const node = challenge({ type: 'theoretical-challenge' });
 
-      expect(fixture.componentInstance.challengeDetails(node)).toBe('Desafío teórico');
+      expect(fixture.componentInstance.challengeDetails(node)).toBe(
+        'Desafío teórico · Obligatorio · Abierto al entrar a la unidad',
+      );
     });
 
     it('leaves out the difficulty and the XP of the challenge', () => {
@@ -293,10 +437,187 @@ describe('SectionResourcesContainerComponent', () => {
         challenge({ difficulty: 'MEDIUM' }),
       );
 
-      expect(details).toBe('Desafío práctico');
+      expect(details).toContain('Desafío práctico');
       expect(details).not.toContain('XP');
       expect(details).not.toContain('MEDIUM');
-      expect(details).not.toContain('·');
+    });
+  });
+
+  describe('node requirements and obligatoriedad in simplified view (HU-68, #581)', () => {
+    it('shows obligatoriedad and requirements for challenge nodes', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const theoryNode: Activity = {
+        id: 'theory-1',
+        name: 'Teoría 1',
+        type: 'theory',
+        isMandatory: true,
+        positionX: 0,
+        positionY: 0,
+      };
+      const practicalNode: Activity = {
+        id: 'practical-2',
+        name: 'Práctica 2',
+        type: 'practical-challenge',
+        isMandatory: true,
+        positionX: 50,
+        positionY: 0,
+      };
+      const mandatoryChallenge: Activity = {
+        id: 'ch-mandatory',
+        name: 'Desafío obligatorio',
+        type: 'practical-challenge',
+        challengeId: 'c-mand',
+        isMandatory: true,
+        positionX: 100,
+        positionY: 0,
+      };
+      const optionalChallenge: Activity = {
+        id: 'ch-optional',
+        name: 'Desafío opcional',
+        type: 'theoretical-challenge',
+        challengeId: 'c-opt',
+        isMandatory: false,
+        positionX: 150,
+        positionY: 0,
+      };
+
+      const unit: Section = {
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [theoryNode, practicalNode, mandatoryChallenge, optionalChallenge],
+      };
+
+      vi.spyOn(store, 'sections').mockReturnValue([unit]);
+      vi.spyOn(store, 'connections').mockReturnValue([
+        { id: 'c1', nodeOriginId: 'theory-1', nodeDestinationId: 'ch-mandatory' },
+        { id: 'c2', nodeOriginId: 'practical-2', nodeDestinationId: 'ch-mandatory' },
+      ]);
+
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue(unit);
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const details = Array.from(host.querySelectorAll('.node-details')).map(el =>
+        el.textContent?.trim(),
+      );
+      expect(details).toContain(
+        'Desafío práctico · Obligatorio · Requiere: Teoría 1, Práctica 2 (todos)',
+      );
+      expect(details).toContain('Desafío teórico · Opcional · Abierto al entrar a la unidad');
+    });
+
+    it('shows obligatoriedad and requirements on matching reading resources', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const fileNode: Activity = {
+        id: 'theory-file',
+        name: 'Guía.pdf',
+        type: 'theory',
+        contentId: FILE_CONTENT.id,
+        isMandatory: true,
+        positionX: 50,
+        positionY: 0,
+      };
+      const prereqNode: Activity = {
+        id: 'prereq-1',
+        name: 'Introducción',
+        type: 'theory',
+        isMandatory: true,
+        positionX: 0,
+        positionY: 0,
+      };
+
+      const unit: Section = {
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [prereqNode, fileNode],
+      };
+
+      vi.spyOn(store, 'sections').mockReturnValue([unit]);
+      vi.spyOn(store, 'connections').mockReturnValue([
+        { id: 'c1', nodeOriginId: 'prereq-1', nodeDestinationId: 'theory-file' },
+      ]);
+
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue(unit);
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.resource-details')?.textContent).toContain(
+        'Obligatorio · Requiere: Introducción',
+      );
+    });
+
+    it('does not associate a resource with a same-title reading that has no resource identifier', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const linkedContent: CourseContent = {
+        ...FILE_CONTENT,
+        id: 'link-1',
+        type: 'LINK',
+        title: 'Lectura compartida',
+        externalUrl: 'https://example.test/guide',
+        fileName: null,
+        contentType: null,
+        size: null,
+      };
+      service.contentsValue.set([linkedContent]);
+      const prerequisite: Activity = {
+        id: 'prerequisite-1',
+        name: 'Lectura previa',
+        type: 'theory',
+      } as Activity;
+      const unassociatedDuplicate: Activity = {
+        id: 'theory-duplicate',
+        name: linkedContent.title,
+        type: 'theory',
+      } as Activity;
+      const matchingLink: Activity = {
+        id: 'theory-link',
+        name: linkedContent.title,
+        type: 'theory',
+        resourceUrl: linkedContent.externalUrl ?? undefined,
+        isMandatory: true,
+        positionX: 50,
+        positionY: 0,
+      };
+      const unit: Section = {
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [prerequisite, unassociatedDuplicate, matchingLink],
+      };
+
+      vi.spyOn(store, 'sections').mockReturnValue([unit]);
+      vi.spyOn(store, 'connections').mockReturnValue([
+        {
+          id: 'c1',
+          nodeOriginId: prerequisite.id,
+          nodeDestinationId: unassociatedDuplicate.id,
+        },
+      ]);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue(unit);
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+
+      const requirement = fixture.componentInstance.resourceRequirements().get(linkedContent.id);
+      expect(requirement).toBeDefined();
+      expect(requirement).not.toContain('Requiere: Lectura previa');
+    });
+
+    it('displays as plain resources without error when section has no roadmap unit (CA3)', () => {
+      const store = TestBed.inject(RoadmapStore);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue(undefined);
+      fixture.componentRef.setInput('sectionTitle', 'Sección sin roadmap');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.challenge-list')).toBeNull();
+      expect(host.querySelector('.resource-details')?.textContent).toBe('Archivo · 2 KB');
     });
   });
 
@@ -307,6 +628,72 @@ describe('SectionResourcesContainerComponent', () => {
     store.ensureOpen('cohort-1');
 
     expect(open).not.toHaveBeenCalled();
+  });
+
+  describe('HTML pages of the section', () => {
+    const PAGE = {
+      ...FILE_CONTENT,
+      id: 'page-1',
+      title: 'Bienvenida',
+      fileName: 'bienvenida.html',
+      contentType: 'text/html',
+    };
+
+    it('lists HTML pages with their editable source format', () => {
+      service.contentsValue.set([FILE_CONTENT, PAGE]);
+
+      expect(
+        fixture.componentInstance
+          .resources()
+          .map(resource => [resource.id, resource.richContentFormat]),
+      ).toEqual([
+        [FILE_CONTENT.id, undefined],
+        ['page-1', 'html'],
+      ]);
+      expect(fixture.componentInstance.resources()[1].detail).toBe('Página HTML');
+    });
+
+    it('opens a page in its sandboxed viewer, never as a raw file', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      fixture.componentInstance.openFile(PAGE);
+
+      expect(service.getDownloadUrl).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-1', 'general', 'pages', 'page-1'],
+        {
+          queryParams: { sectionId: 'section-1' },
+        },
+      );
+    });
+
+    it('opens the editor for the page of a new reading, or on a saved page, with the way back', () => {
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const editor = ['/courses', 'cohort-1', 'general', 'sections', 'section-1', 'html-page'];
+
+      fixture.componentInstance.openSectionResources('html');
+      fixture.componentInstance.editHtmlPage('page-1');
+
+      expect(navigate.mock.calls).toEqual([
+        [editor, { queryParams: { returnUrl: router.url } }],
+        [editor, { queryParams: { contentId: 'page-1', returnUrl: router.url } }],
+      ]);
+    });
+
+    it('opens cohort-level resource creation for a non-primary roadmap without a section id', () => {
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      fixture.componentRef.setInput('roadmapOnly', true);
+
+      fixture.componentInstance.openSectionResources('file');
+
+      expect(navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-1', 'general', 'resources', 'new'],
+        { queryParams: { returnUrl: router.url } },
+      );
+    });
   });
 });
 
@@ -349,11 +736,23 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    vi.spyOn(TestBed.inject(RoadmapStore), 'unitOfCourseSection').mockReturnValue({
+    const store = TestBed.inject(RoadmapStore);
+    vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
       id: 'unit-1',
       name: 'Unidad 1',
+      xpThreshold: 0,
+      order: 1,
       activities: [node('a'), node('b')],
-    } as never);
+    });
+    // A node without a progress row reads as blocked, so both nodes report one.
+    Object.defineProperty(store, 'progress', {
+      value: signal({
+        nodes: [
+          { nodeId: 'a', status: 'enabled' },
+          { nodeId: 'b', status: 'enabled' },
+        ],
+      }),
+    });
 
     fixture = TestBed.createComponent(SectionResourcesContainerComponent);
     fixture.componentRef.setInput('courseCohortId', 'cohort-1');

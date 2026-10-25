@@ -14,6 +14,9 @@ import {
   FeedbackItem,
   FeedbackSeverity,
   MotorAttemptResult,
+  MotorAttemptReview,
+  NodeCountedAttempt,
+  RefactoringEvidence,
 } from './attempt-feedback.models';
 
 /** The only place the back button goes to: never a URL taken from the address bar. */
@@ -225,6 +228,116 @@ export function telemetryOf(correction: Correction): Telemetry | null {
   return empty ? null : telemetry;
 }
 
+/** Metrics shown for a refactoring solution, in the order the panel reads them. */
+export const REFACTORING_METRIC_KEYS = [
+  'complexityScore',
+  'styleScore',
+  'cyclomaticComplexity',
+  'maxNestingDepth',
+] as const;
+export type RefactoringMetricKey = (typeof REFACTORING_METRIC_KEYS)[number];
+
+/** One refactoring metric with its frozen baseline and submitted values. */
+export interface RefactoringMetricRow {
+  readonly key: RefactoringMetricKey;
+  readonly baseline: number | null;
+  readonly submitted: number | null;
+}
+
+/** Behavior gate of a refactoring correction; `null` when the back did not report it. */
+export interface RefactoringBehaviorView {
+  readonly preserved: boolean | null;
+  readonly testsPassed: number | null;
+  readonly testsTotal: number | null;
+}
+
+/** Maintainability gate of a refactoring correction. */
+export interface RefactoringMaintainabilityView {
+  readonly improved: boolean | null;
+  readonly rows: readonly RefactoringMetricRow[];
+  readonly complexityImprovementPct: number | null;
+  readonly styleRegressionPct: number | null;
+  readonly minComplexityImprovementPct: number | null;
+  readonly maxStyleRegressionPct: number | null;
+}
+
+/** Refactoring evidence ready for the review panel. */
+export interface RefactoringEvidenceView {
+  readonly behavior: RefactoringBehaviorView | null;
+  readonly maintainability: RefactoringMaintainabilityView | null;
+  readonly hasMetrics: boolean;
+  readonly policyVersion: number | null;
+  readonly testsSha: string | null;
+}
+
+/**
+ * Normalizes the refactoring evidence the correction carries. The gates come from the backend as
+ * booleans and are never recomputed: the screen only presents them with their measurements.
+ * @param evidence the wire block, absent for other modalities and for older corrections
+ * @returns the view, or null when there is nothing to present
+ */
+export function refactoringEvidenceView(
+  evidence: RefactoringEvidence | null | undefined,
+): RefactoringEvidenceView | null {
+  if (!evidence) return null;
+  const behavior: RefactoringBehaviorView | null = evidence.behavior
+    ? {
+        preserved:
+          evidence.behavior.preserved === true
+            ? true
+            : evidence.behavior.preserved === false
+              ? false
+              : null,
+        testsPassed: toNumber(evidence.behavior.testsPassed),
+        testsTotal: toNumber(evidence.behavior.testsTotal),
+      }
+    : null;
+  const maintainability = evidence.maintainability ?? null;
+  const baseline = maintainability?.baseline ?? null;
+  const submitted = maintainability?.submitted ?? null;
+  const hasMetrics =
+    !!baseline &&
+    !!submitted &&
+    REFACTORING_METRIC_KEYS.some(
+      key => toNumber(baseline[key]) !== null || toNumber(submitted[key]) !== null,
+    );
+  const rows: readonly RefactoringMetricRow[] = hasMetrics
+    ? REFACTORING_METRIC_KEYS.map(key => ({
+        key,
+        baseline: baseline ? toNumber(baseline[key]) : null,
+        submitted: submitted ? toNumber(submitted[key]) : null,
+      }))
+    : [];
+  const complexityImprovementPct = toNumber(maintainability?.delta?.complexityImprovementPct);
+  const styleRegressionPct = toNumber(maintainability?.delta?.styleRegressionPct);
+  const minComplexityImprovementPct = toNumber(
+    maintainability?.thresholds?.minComplexityImprovementPct,
+  );
+  const maxStyleRegressionPct = toNumber(maintainability?.thresholds?.maxStyleRegressionPct);
+  const maintainabilityView: RefactoringMaintainabilityView | null = maintainability
+    ? {
+        improved:
+          maintainability.improved === true
+            ? true
+            : maintainability.improved === false
+              ? false
+              : null,
+        rows,
+        complexityImprovementPct,
+        styleRegressionPct,
+        minComplexityImprovementPct,
+        maxStyleRegressionPct,
+      }
+    : null;
+  return {
+    behavior,
+    maintainability: maintainabilityView,
+    hasMetrics,
+    policyVersion: toNumber(evidence.policyVersion),
+    testsSha: evidence.testsSha ?? null,
+  };
+}
+
 export interface RubricView {
   mode: 'preset' | 'custom';
   presetName: string | null;
@@ -363,4 +476,84 @@ export function formatDuration(ms: number): string {
   if (hours > 0) return `${hours} h ${String(minutes).padStart(2, '0')} min`;
   if (minutes > 0) return `${minutes} min ${String(seconds).padStart(2, '0')} s`;
   return `${seconds} s`;
+}
+
+/**
+ * The review's technical detail in the shape the existing technical components read, so the
+ * findings, the breakdown, the telemetry and the rubric render the same correction Motor graded.
+ * `null` unless Motor included it (`feedbackState` `AVAILABLE`).
+ */
+export function correctionOfReview(review: MotorAttemptReview | undefined): Correction | undefined {
+  const detail = review?.correction;
+  if (review?.feedbackState !== 'AVAILABLE' || !detail) return undefined;
+  return {
+    correctionId: review.correctionId ?? null,
+    challengeId: review.challengeId,
+    attemptId: review.attemptId,
+    status: detail.status,
+    verdict: detail.technicalVerdict ?? null,
+    quality: detail.technicalQuality,
+    reason: detail.reason ?? null,
+    feedback: detail.feedback ?? null,
+    feedbackItems: detail.feedbackItems ?? null,
+    dimensions: detail.dimensions ?? null,
+    rubric: detail.rubric ?? null,
+    submittedSha: detail.submittedSha ?? null,
+    evaluatedAt: detail.evaluatedAt ?? null,
+  };
+}
+
+/**
+ * How the technical block reads a review without feedback, in the failure terms it already shows.
+ * A temporarily unavailable Practical can be retried; a missing reference or a non-practical
+ * challenge cannot. Hidden and not-corrected attempts never reach the technical block.
+ */
+export function technicalFailureOf(feedbackState: string | undefined): ReadFailure | null {
+  switch (feedbackState) {
+    case undefined:
+    case 'AVAILABLE':
+    case 'WITHHELD_BY_POLICY':
+    case 'NOT_CORRECTED':
+      return null;
+    case 'TEMPORARILY_UNAVAILABLE':
+      return 'serviceDown';
+    default:
+      return 'unavailable';
+  }
+}
+
+/** Rules Motor uses to pick the attempt that counts. */
+export const COUNTED_ATTEMPT_RULES = ['BEST', 'LAST', 'FIRST_PASSED'] as const;
+
+/** What the screen says about the attempt that counts for the node. */
+export interface CountedAttemptView {
+  /** Whether the reviewed attempt is the one that counts. */
+  isThisAttempt: boolean;
+  /** Attempt that counts, to link to its own review; null when it is this one. */
+  otherAttemptId: string | null;
+  countedScore: number | null;
+  /** One of {@link COUNTED_ATTEMPT_RULES}, or null when Motor sends an unknown rule. */
+  rule: string | null;
+  attemptsLeft: number | null;
+}
+
+/**
+ * Reads Motor's counted attempt of the node. `null` while no attempt counts yet (in progress,
+ * pending correction, no result or no attempts): the screen then says nothing rather than guess.
+ */
+export function countedAttemptView(
+  counted: NodeCountedAttempt | null | undefined,
+  attemptId: string | null,
+): CountedAttemptView | null {
+  if (counted?.state !== 'COUNTED' || !counted.countedAttemptId) return null;
+  const isThisAttempt = counted.countedAttemptId === attemptId;
+  const rule = counted.countedAttemptRule ?? null;
+  return {
+    isThisAttempt,
+    otherAttemptId: isThisAttempt ? null : counted.countedAttemptId,
+    countedScore: toNumber(counted.countedScore),
+    rule:
+      rule !== null && (COUNTED_ATTEMPT_RULES as readonly string[]).includes(rule) ? rule : null,
+    attemptsLeft: toNumber(counted.attemptsLeft),
+  };
 }

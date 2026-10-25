@@ -6,7 +6,9 @@ import { provideRouter, RouterOutlet } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { mockOverlayLayout } from '../../../../core/a11y/testing/overlay-focus-test-helpers';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import type { CourseRoadmap } from '../../data-access/course-roadmaps/course-roadmaps.models';
 import { CourseRoadmapsPageComponent } from './course-roadmaps-page.component';
@@ -20,6 +22,13 @@ class CourseShellStub {}
 
 const LIST_URL = '/api/roadmap/courses/c-1/roadmaps';
 const SETTINGS_URL = '/api/roadmap/courses/c-1/settings';
+const GROUPS_URL = '/api/course/course-cohorts/c-1/groups';
+
+/** Groups of the course in Courses (HU-61, T-61.3). */
+const GROUPS = [
+  { id: 'g-1', courseCohortId: 'c-1', name: '2W1' },
+  { id: 'g-2', courseCohortId: 'c-1', name: '2W2' },
+];
 
 const PRIMARY: CourseRoadmap = {
   roadmapId: 'r-1',
@@ -29,6 +38,8 @@ const PRIMARY: CourseRoadmap = {
   progressScope: 'COURSE',
   archived: false,
   createdAt: '2026-10-01T00:00:00Z',
+  visibleToAll: true,
+  groupIds: [],
 };
 const PRACTICE: CourseRoadmap = {
   ...PRIMARY,
@@ -38,6 +49,7 @@ const PRACTICE: CourseRoadmap = {
   progressScope: 'ROADMAP',
   createdAt: '2026-10-02T00:00:00Z',
 };
+const OWN_PRACTICE: CourseRoadmap = { ...PRACTICE, sectionSource: 'OWN' };
 
 function envelope<T>(data: T): { data: T; success: boolean; timestamp: string } {
   return { data, success: true, timestamp: '2026-10-16T00:00:00Z' };
@@ -51,9 +63,12 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  const logger = { error: vi.fn() };
 
   beforeEach(() => {
+    mockOverlayLayout();
     localStorage.clear();
+    logger.error.mockClear();
     toast = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
@@ -61,6 +76,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: ToastService, useValue: toast },
+        { provide: LoggerService, useValue: logger },
         provideRouter([
           {
             path: 'teacher/course/:id',
@@ -75,6 +91,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
 
   afterEach(() => {
     http.verify();
+    vi.restoreAllMocks();
     localStorage.clear();
   });
 
@@ -89,7 +106,11 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     harness.detectChanges();
   }
 
-  async function open(roadmaps: CourseRoadmap[] | 'error', allowed = true): Promise<void> {
+  async function open(
+    roadmaps: CourseRoadmap[] | 'error',
+    allowed = true,
+    groups: typeof GROUPS | 'error' = GROUPS,
+  ): Promise<void> {
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/teacher/course/c-1/roadmaps');
     harness.detectChanges();
@@ -102,6 +123,12 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     http
       .expectOne(SETTINGS_URL)
       .flush(envelope({ courseId: 'c-1', multipleRoadmapsAllowed: allowed }));
+    const groupsRead = http.expectOne(GROUPS_URL);
+    if (groups === 'error') {
+      groupsRead.flush(problem('internal'), { status: 503, statusText: 'Unavailable' });
+    } else {
+      groupsRead.flush(groups);
+    }
     await settle();
   }
 
@@ -134,7 +161,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     await settle();
   }
 
-  it('lists the roadmaps with the primary badge, the XP mode and only the actions that apply', async () => {
+  it('lists the roadmaps with the primary badge, the XP mode and available actions', async () => {
     await open([PRIMARY, PRACTICE]);
     const text = page().textContent ?? '';
 
@@ -144,10 +171,8 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(text).toContain('Suma al curso');
     expect(text).toContain('XP propio');
     expect(control('Hacer principal Práctico')).toBeDefined();
-    expect(control('Archivar Práctico')).toBeDefined();
-    // The primary roadmap is neither made primary nor archived.
+    // Only the primary roadmap has the primary badge or hides the make-primary action.
     expect(control('Hacer principal Roadmap principal')).toBeUndefined();
-    expect(control('Archivar Roadmap principal')).toBeUndefined();
     expect(control('Editar Roadmap principal')).toBeDefined();
   });
 
@@ -156,6 +181,13 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
 
     const link = control('Abrir mapa de Práctico');
     expect(link?.getAttribute('href')).toBe('/roadmap/teacher/course/c-1/map?roadmap=r-2');
+  });
+
+  it('links to the roadmap setup page for this course', async () => {
+    await open([]);
+    expect(control('Configurar roadmaps')?.getAttribute('href')).toBe(
+      '/roadmap/teacher/course/c-1/roadmaps/setup',
+    );
   });
 
   it('shows the empty state, which offers to create the first roadmap', async () => {
@@ -240,11 +272,16 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     await open([PRIMARY]);
 
     click('Nuevo roadmap');
+    const createPanel = page().querySelector('.create-panel');
+    expect(createPanel?.querySelector('.create-name')).toBeTruthy();
+    expect(createPanel?.querySelector('.create-hint')).toBeTruthy();
+    expect(createPanel?.querySelector('.form-actions')).toBeTruthy();
+    expect(getComputedStyle(createPanel!).display).toBe('grid');
     component().createName.set('  Práctico  ');
     submit('form.create-panel');
     const request = http.expectOne(LIST_URL);
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ name: 'Práctico' });
+    expect(request.request.body).toEqual({ name: 'Práctico', sectionSource: 'OWN' });
     request.flush(envelope(PRACTICE));
     await expectReload([PRIMARY, PRACTICE]);
 
@@ -339,29 +376,311 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(page().textContent).toContain('El cambio rige desde ahora');
   });
 
-  it('archives after a confirmation that keeps the progress and has no undo', async () => {
-    await open([PRIMARY, PRACTICE]);
+  describe('who sees each roadmap (HU-61, T-61.3)', () => {
+    const FOR_2W1: CourseRoadmap = { ...PRACTICE, visibleToAll: false, groupIds: ['g-1'] };
 
-    click('Archivar Práctico');
-    const modalText = page().querySelector('generic-modal')?.textContent ?? '';
-    expect(modalText).toContain('se conservan');
-    expect(modalText).toContain('No se puede deshacer.');
-    click('Archivar');
-    const request = http.expectOne('/api/roadmap/roadmaps/r-2/archive');
-    expect(request.request.method).toBe('POST');
-    request.flush(null, { status: 204, statusText: 'No Content' });
-    await expectReload([PRIMARY]);
+    /** Checkbox of one group in the edit drawer, by its visible name. */
+    function groupBox(name: string): HTMLInputElement {
+      const box = Array.from(page().querySelectorAll('generic-checkbox')).find(
+        host => host.textContent?.trim() === name,
+      );
+      const input = box?.querySelector<HTMLInputElement>('input');
+      if (!input) throw new Error(`no group checkbox "${name}"`);
+      return input;
+    }
 
-    expect(page().textContent).not.toContain('Práctico');
+    it('says in the list who sees each roadmap: everyone or its groups by name', async () => {
+      await open([PRIMARY, { ...FOR_2W1, groupIds: ['g-1', 'g-2'] }]);
+      const rows = page().querySelectorAll('tbody tr');
+
+      expect(page().querySelector('thead')?.textContent).toContain('Lo ven');
+      expect(rows[0].textContent).toContain('Todos los alumnos');
+      expect(rows[1].textContent).toContain('2W1, 2W2');
+    });
+
+    it('reads a backend without HU-61 (no visible_to_all nor group_ids) as for everyone', async () => {
+      const { visibleToAll: _all, groupIds: _ids, ...older } = PRACTICE;
+      await open([PRIMARY, older]);
+
+      expect(page().querySelectorAll('tbody tr')[1].textContent).toContain('Todos los alumnos');
+      click('Editar Práctico');
+      expect(component().editAudience()).toBe('all');
+    });
+
+    it('says how many groups there are while Courses does not give their names', async () => {
+      await open([PRIMARY, FOR_2W1], true, 'error');
+
+      expect(page().querySelectorAll('tbody tr')[1].textContent).toContain('Comisiones: 1');
+    });
+
+    it('shows the audience in the cards too', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      component().viewMode.set('cards');
+      await settle();
+
+      expect(page().querySelectorAll('.cards > li')[1].textContent).toContain('Lo ven: 2W1');
+    });
+
+    it('opens the drawer with the saved groups checked', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+
+      expect(component().editAudience()).toBe('groups');
+      expect(groupBox('2W1').checked).toBe(true);
+      expect(groupBox('2W2').checked).toBe(false);
+    });
+
+    it('assigns groups with PUT /groups only, since the name and XP mode did not change', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      groupBox('2W2').click();
+      harness.detectChanges();
+      submit('form.edit-form');
+      const request = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({ all: false, groupIds: ['g-1', 'g-2'] });
+      request.flush(envelope({ ...FOR_2W1, groupIds: ['g-1', 'g-2'] }));
+      await expectReload([PRIMARY, { ...FOR_2W1, groupIds: ['g-1', 'g-2'] }]);
+
+      expect(component().editOpen()).toBe(false);
+      expect(toast.success).toHaveBeenCalledWith('Se guardó «Práctico».');
+    });
+
+    it('marks a roadmap for everyone again', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      component().editAudience.set('all');
+      harness.detectChanges();
+      submit('form.edit-form');
+      const request = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+      expect(request.request.body).toEqual({ all: true, groupIds: [] });
+      request.flush(envelope(PRACTICE));
+      await expectReload([PRIMARY, PRACTICE]);
+    });
+
+    it('saves the name first and then the groups when both change', async () => {
+      await open([PRIMARY, PRACTICE]);
+
+      click('Editar Práctico');
+      component().editName.set('Práctico 2W1');
+      component().editAudience.set('groups');
+      harness.detectChanges();
+      groupBox('2W1').click();
+      harness.detectChanges();
+      submit('form.edit-form');
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2')
+        .flush(envelope({ ...PRACTICE, name: 'Práctico 2W1' }));
+      const groups = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+      expect(groups.request.body).toEqual({ all: false, groupIds: ['g-1'] });
+      groups.flush(envelope({ ...FOR_2W1, name: 'Práctico 2W1' }));
+      await expectReload([PRIMARY, { ...FOR_2W1, name: 'Práctico 2W1' }]);
+
+      expect(toast.success).toHaveBeenCalledWith('Se guardó «Práctico 2W1».');
+    });
+
+    it('does not call the backend when the saved groups are picked again', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      submit('form.edit-form');
+
+      expect(component().editOpen()).toBe(false);
+    });
+
+    it('asks for a group before calling the backend', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      groupBox('2W1').click();
+      harness.detectChanges();
+      submit('form.edit-form');
+
+      const error = page().querySelector('.groups-error');
+      expect(error?.textContent).toContain('Elegí al menos un grupo');
+      expect(error?.getAttribute('role')).toBe('alert');
+      expect(page().querySelector('.groups-field')?.getAttribute('aria-describedby')).toBe(
+        'groups-error',
+      );
+      expect(component().editOpen()).toBe(true);
+    });
+
+    it('shows a group that no longer exists at the field and reads the groups again', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      groupBox('2W2').click();
+      harness.detectChanges();
+      submit('form.edit-form');
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2/groups')
+        .flush(problem('roadmap.group-unknown'), { status: 400, statusText: 'Bad Request' });
+      harness.detectChanges();
+      http.expectOne(GROUPS_URL).flush([GROUPS[0]]);
+      await expectReload([PRIMARY, FOR_2W1]);
+
+      expect(page().querySelector('.groups-error')?.textContent).toContain(
+        'Uno de los grupos ya no existe',
+      );
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(component().editOpen()).toBe(true);
+    });
+
+    describe('a group deleted in Courses never blocks the roadmap', () => {
+      const WITH_DELETED: CourseRoadmap = { ...FOR_2W1, groupIds: ['g-1', 'g-9'] };
+      const ONLY_DELETED: CourseRoadmap = { ...FOR_2W1, groupIds: ['g-9'] };
+
+      it('names the groups that still exist and counts the deleted ones in the list', async () => {
+        await open([PRIMARY, WITH_DELETED, { ...ONLY_DELETED, roadmapId: 'r-3', name: 'Otro' }]);
+        const rows = page().querySelectorAll('tbody tr');
+
+        expect(rows[1].textContent).toContain('2W1 (borradas: 1)');
+        expect(rows[2].textContent).toContain('Comisiones borradas: 1');
+      });
+
+      it('says in the drawer that a deleted group goes away on save', async () => {
+        await open([PRIMARY, WITH_DELETED]);
+
+        click('Editar Práctico');
+
+        expect(page().querySelector('.groups-note')?.textContent).toContain(
+          'Comisiones asignadas que ya no existen en el curso: 1. Se quitan al guardar.',
+        );
+      });
+
+      it('saves only the groups that still exist, so the roadmap is never stuck', async () => {
+        await open([PRIMARY, WITH_DELETED]);
+
+        click('Editar Práctico');
+        submit('form.edit-form');
+        const request = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+        expect(request.request.body).toEqual({ all: false, groupIds: ['g-1'] });
+        request.flush(envelope(FOR_2W1));
+        await expectReload([PRIMARY, FOR_2W1]);
+
+        expect(component().editOpen()).toBe(false);
+      });
+
+      it('asks for a group that exists when only deleted ones were assigned', async () => {
+        await open([PRIMARY, ONLY_DELETED]);
+
+        click('Editar Práctico');
+        submit('form.edit-form');
+        expect(page().querySelector('.groups-error')?.textContent).toContain(
+          'Elegí al menos un grupo',
+        );
+
+        groupBox('2W2').click();
+        harness.detectChanges();
+        submit('form.edit-form');
+        const request = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+        expect(request.request.body).toEqual({ all: false, groupIds: ['g-2'] });
+        request.flush(envelope({ ...FOR_2W1, groupIds: ['g-2'] }));
+        await expectReload([PRIMARY, { ...FOR_2W1, groupIds: ['g-2'] }]);
+      });
+    });
+
+    it('reads the list again when the name was saved but Courses failed the groups', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      component().editName.set('Práctico nuevo');
+      groupBox('2W2').click();
+      harness.detectChanges();
+      submit('form.edit-form');
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2')
+        .flush(envelope({ ...FOR_2W1, name: 'Práctico nuevo' }));
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2/groups')
+        .flush(problem('internal'), { status: 503, statusText: 'Service Unavailable' });
+      await expectReload([PRIMARY, { ...FOR_2W1, name: 'Práctico nuevo' }]);
+
+      expect(toast.error).toHaveBeenCalled();
+      expect(page().querySelector('tbody')?.textContent).toContain('Práctico nuevo');
+    });
+
+    it('reads the list again when the name was saved but the groups were not', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      component().editName.set('Práctico nuevo');
+      groupBox('2W2').click();
+      harness.detectChanges();
+      submit('form.edit-form');
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2')
+        .flush(envelope({ ...FOR_2W1, name: 'Práctico nuevo' }));
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2/groups')
+        .flush(problem('roadmap.group-unknown'), { status: 400, statusText: 'Bad Request' });
+      harness.detectChanges();
+      http.expectOne(GROUPS_URL).flush([GROUPS[0]]);
+      await expectReload([PRIMARY, { ...FOR_2W1, name: 'Práctico nuevo' }]);
+
+      expect(page().querySelector('tbody')?.textContent).toContain('Práctico nuevo');
+    });
+
+    it('explains that the course has no groups yet', async () => {
+      await open([PRIMARY, PRACTICE], true, []);
+
+      click('Editar Práctico');
+      component().editAudience.set('groups');
+      harness.detectChanges();
+
+      expect(page().querySelector('.groups-field')?.textContent).toContain(
+        'El curso todavía no tiene comisiones',
+      );
+    });
+
+    it('offers to read the groups again when Courses does not answer', async () => {
+      await open([PRIMARY, FOR_2W1], true, 'error');
+
+      click('Editar Práctico');
+      expect(page().querySelector('.groups-field')?.textContent).toContain(
+        'No pudimos cargar las comisiones del curso.',
+      );
+      click('Reintentar');
+      http.expectOne(GROUPS_URL).flush(GROUPS);
+      await settle();
+
+      expect(groupBox('2W1').checked).toBe(true);
+    });
   });
 
-  it('cancels the archive without calling the backend', async () => {
+  it('includes the failed primary operation and safe HTTP reason in an unknown error', async () => {
     await open([PRIMARY, PRACTICE]);
+    click('Hacer principal Práctico');
+    http
+      .expectOne('/api/roadmap/roadmaps/r-2')
+      .flush(
+        { code: 'NEW_SERVER_CODE', detail: 'SECRET', traceId: 'trace-123' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await expectReload([PRIMARY, PRACTICE]);
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('roadmap principal'));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('No tenés permiso'));
+    expect(logger.error).toHaveBeenCalledWith('Course roadmap operation failed', {
+      operation: 'primary',
+      status: 403,
+      code: 'NEW_SERVER_CODE',
+      traceId: 'trace-123',
+    });
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain('SECRET');
+  });
 
-    click('Archivar Práctico');
-    click('Cancelar');
-
-    expect(component().archiveOpen()).toBe(false);
+  it('recognizes the contracted uppercase archived code as read-only', async () => {
+    await open([PRIMARY, PRACTICE]);
+    click('Hacer principal Práctico');
+    http
+      .expectOne('/api/roadmap/roadmaps/r-2')
+      .flush({ code: 'ROADMAP_COURSE_ARCHIVED' }, { status: 409, statusText: 'Conflict' });
+    await expectReload([PRIMARY, PRACTICE]);
+    expect(component().readOnly()).toBe(true);
   });
 
   it('becomes read-only when a change answers course.archived', async () => {
@@ -384,8 +703,28 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     await settle();
 
     expect(page().querySelectorAll('.cards > li').length).toBe(2);
-    expect(control('Archivar Práctico')).toBeDefined();
+    expect(control('Editar Práctico')).toBeDefined();
+    expect(control('Hacer principal Práctico')).toBeDefined();
+    expect(control('Abrir mapa de Práctico')).toBeDefined();
     expect(localStorage.getItem('tpi.view.roadmap.course-roadmaps')).toBe('cards');
+  });
+
+  it('does not offer to make an OWN roadmap primary in list or card view', async () => {
+    await open([PRIMARY, { ...PRACTICE, sectionSource: 'OWN' }]);
+    expect(control('Hacer principal Práctico')).toBeUndefined();
+
+    component().viewMode.set('cards');
+    await settle();
+    expect(control('Hacer principal Práctico')).toBeUndefined();
+  });
+
+  it('does not offer to make an OWN roadmap primary in list or card view', async () => {
+    await open([PRIMARY, OWN_PRACTICE]);
+    expect(control('Hacer principal Práctico')).toBeUndefined();
+
+    component().viewMode.set('cards');
+    await settle();
+    expect(control('Hacer principal Práctico')).toBeUndefined();
   });
 
   describe('clone dialog (T-71.3)', () => {
@@ -399,9 +738,9 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     const SECTION = { type: 'SECTION', id: 's-1', name: 'Unidad 1' };
     const NODE = { type: 'NODE', id: 'n-1', name: 'Lectura de bucles' };
 
-    /** The clone dialog is the last modal of the page (the archive one comes first and is empty). */
+    /** The clone form is the last drawer of the page (the edit drawer comes first). */
     const cloneModalText = (): string =>
-      Array.from(page().querySelectorAll('generic-modal')).at(-1)?.textContent ?? '';
+      Array.from(page().querySelectorAll('generic-drawer')).at(-1)?.textContent ?? '';
 
     function cloned(courseId: string, unlinked: unknown[]): object {
       return envelope({
@@ -420,11 +759,60 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       await settle();
     }
 
+    it('cancels destination loading when the clone dialog closes and fetches again on reopening', async () => {
+      await open([PRIMARY, PRACTICE]);
+      click('Clonar Práctico');
+      const abandoned = http.expectOne(COURSES_URL);
+      component().closeClone();
+      harness.detectChanges();
+      expect(abandoned.cancelled).toBe(true);
+      component().openClone(PRACTICE);
+      harness.detectChanges();
+      http.expectOne(COURSES_URL).flush({ content: COHORTS });
+      await settle();
+      expect(component().cloneCoursesState()).toBe('ready');
+    });
+
     function fillAndSubmit(target: string, name = 'Práctico B'): void {
       component().cloneTarget.set(target);
       component().cloneName.set(name);
       submit('form.clone-form');
     }
+
+    it('keeps clone input and destination context after an unexpected conflict', async () => {
+      await openClone();
+      fillAndSubmit('c-2');
+      http
+        .expectOne(CLONE_URL)
+        .flush({ detail: 'PRIVATE' }, { status: 409, statusText: 'Conflict' });
+      await settle();
+      expect(component().cloneOpen()).toBe(true);
+      expect(component().cloneTarget()).toBe('c-2');
+      expect(component().cloneName()).toBe('Práctico B');
+      expect(cloneModalText()).toContain('curso destino');
+      expect(cloneModalText()).toContain('otro cambio');
+      expect(cloneModalText()).not.toContain('PRIVATE');
+    });
+
+    it('logs destination-course loading metadata without retaining server text', async () => {
+      await open([PRIMARY, PRACTICE]);
+      click('Clonar Práctico');
+      http
+        .expectOne(COURSES_URL)
+        .flush(
+          { code: 'DENIED', detail: 'PRIVATE', traceId: 'courses-trace' },
+          { status: 401, statusText: 'Unauthorized' },
+        );
+      await settle();
+      expect(component().cloneSessionFailed()).toBe(true);
+      expect(logger.error).toHaveBeenCalledWith('Course roadmap operation failed', {
+        operation: 'courses',
+        status: 401,
+        code: 'DENIED',
+        traceId: 'courses-trace',
+      });
+      expect(JSON.stringify(logger.error.mock.calls)).not.toContain('PRIVATE');
+    });
 
     it('offers to clone every roadmap, also when the course is archived', async () => {
       await open([{ ...PRIMARY, archived: true }]);
@@ -481,7 +869,13 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       await openClone();
 
       fillAndSubmit('c-1');
-      http.expectOne(CLONE_URL).flush(cloned('c-1', []));
+      const request = http.expectOne(CLONE_URL);
+      expect(request.request.body).toEqual({
+        targetCourseId: 'c-1',
+        name: 'Práctico B',
+        sectionSource: 'OWN',
+      });
+      request.flush(cloned('c-1', []));
       await expectReload([
         PRIMARY,
         PRACTICE,
@@ -543,7 +937,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
 
     it('cancels without calling the backend and works as a real form for the keyboard', async () => {
       await openClone();
-      expect(page().querySelector('button[type="submit"][form="clone-form"]')).not.toBeNull();
+      expect(page().querySelector('#clone-form generic-button[type="submit"]')).not.toBeNull();
 
       component().closeClone();
       harness.detectChanges();

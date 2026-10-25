@@ -209,14 +209,6 @@
       "X-User-Roles": "PROFESSOR,ADMIN,STUDENT"
     }
   },
-  "/api/v1/ranking": {
-    "_tema": "Tema 10 - Roadmap y Progreso (Tabla de Posiciones P90/P10). Todavía no existe ningún controller de ranking en tpi-roadmap (solo el mock InMemoryRankingAdapter del front) y esta entrada no la usa nadie hoy. Cuando se implemente: mismo servicio Eureka (roadmap-service) = mismo prefijo real de gateway que arriba, así que va a tener que vivir bajo /api/roadmap/... (p. ej. /api/roadmap/ranking/...), no un prefijo propio ni /v1/.",
-    "target": "http://localhost:8010",
-    "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug"
-  },
-
   "/api/notifications": {
     "_tema": "Tema 11 - Chat y campana en el mismo proceso (8080). proxy.conf.cjs agrega X-Principal-Type, X-User-Id y X-User-Roles desde la cookie de la sesion, tambien en el WebSocket y el SSE.",
     "target": "http://localhost:8080",
@@ -238,6 +230,18 @@
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
+  },
+  "/api/community": {
+    "_tema": "Tema 11 - Social y Notificaciones (tpi-community: foros, hilos, comentarios, votación y moderación en :8102). Va antes de /api. Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
+    "target": "http://localhost:8102",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "7b1d6c1e-4d7a-4f4e-9a55-0c2f1d3b8a10",
+      "X-User-Roles": "STUDENT"
+    }
   },
 
   "/api/v1/admin": {

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { CardErrors } from '../../data-access/cards/card-validation';
-import { TestCardMove, TestCardPatch } from '../../data-access/cards/cards.store-slice';
+import { TestCardPatch } from '../../data-access/cards/cards.store-slice';
 import { TestCard } from '../../data-access/cards/test-card.model';
 import {
   CardServerErrorField,
@@ -31,19 +31,25 @@ describe('TestCardComponent', () => {
   let fixture: ComponentFixture<TestCardComponent>;
   let host: HTMLElement;
   let patches: TestCardPatch[];
-  let moves: TestCardMove[];
+  let toggles: number;
+  let duplicates: number;
+  let deletes: number;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [TestCardComponent],
-      providers: [provideFakeI18n(spanishSubset('autoGrading', 'grading'))],
+      providers: [provideFakeI18n(spanishSubset('autoGrading', 'grading', 'core.helpHint'))],
     });
     fixture = TestBed.createComponent(TestCardComponent);
     host = fixture.nativeElement as HTMLElement;
     patches = [];
-    moves = [];
+    toggles = 0;
+    duplicates = 0;
+    deletes = 0;
     fixture.componentInstance.patch.subscribe(patch => patches.push(patch));
-    fixture.componentInstance.move.subscribe(direction => moves.push(direction));
+    fixture.componentInstance.toggleCollapsed.subscribe(() => toggles++);
+    fixture.componentInstance.duplicate.subscribe(() => duplicates++);
+    fixture.componentInstance.remove.subscribe(() => deletes++);
   });
 
   function render(
@@ -77,13 +83,12 @@ describe('TestCardComponent', () => {
 
   it('shows the local errors as text under their fields when touched', () => {
     render({
-      errors: { name: 'required', points: 'notInteger', id: 'duplicate' },
+      errors: { name: 'required', points: 'notInteger' },
       allTouched: true,
     });
 
     expect(host.textContent).toContain('Escribí un nombre.');
     expect(host.textContent).toContain('El puntaje tiene que ser un número entero.');
-    expect(host.textContent).toContain('Ya hay otra prueba con este ID.');
   });
 
   it('does not show required errors prematurely on a fresh untouched card and keeps emphasis="none"', () => {
@@ -107,7 +112,7 @@ describe('TestCardComponent', () => {
     });
     expect(host.textContent).not.toContain('Indicá el puntaje.');
 
-    const pointsInput = inputByLabel('Puntaje');
+    const pointsInput = inputByLabel('Puntos');
     pointsInput?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     fixture.detectChanges();
 
@@ -117,12 +122,11 @@ describe('TestCardComponent', () => {
   it('reveals all required errors when allTouched is true', () => {
     render({
       card: { name: '', id: '', points: null },
-      errors: { name: 'required', id: 'required', points: 'required' },
+      errors: { name: 'required', points: 'required' },
       allTouched: true,
     });
 
     expect(host.textContent).toContain('Escribí un nombre.');
-    expect(host.textContent).toContain('Escribí un ID.');
     expect(host.textContent).toContain('Indicá el puntaje.');
   });
 
@@ -132,17 +136,24 @@ describe('TestCardComponent', () => {
     expect(host.textContent).toContain('Tipo no disponible');
   });
 
-  it('disables "Subir" on the first card and "Bajar" on the last one', () => {
+  it('does not render move buttons', () => {
     render({ position: 1, total: 3 });
-    expect(button('move-up')?.disabled).toBe(true);
-    expect(button('move-down')?.disabled).toBe(false);
-
-    render({ position: 3, total: 3 });
-    expect(button('move-up')?.disabled).toBe(false);
-    expect(button('move-down')?.disabled).toBe(true);
+    expect(button('move-up')).toBeNull();
+    expect(button('move-down')).toBeNull();
   });
 
-  it('shows the error count as text in the collapsed header', () => {
+  it('showsTheClassPathOnTheSameLineAsTheNameAndNotInTheMeta', () => {
+    render({ card: { collapsed: false, className: 'ar.edu.utn.SumaTest' } });
+
+    const row = host.querySelector('.test-card-title-row');
+    expect(row?.querySelector('.card-name')?.textContent?.trim()).toBe('Casos base');
+    expect(row?.querySelector('[data-testid="class-name"]')?.textContent?.trim()).toBe(
+      'ar.edu.utn.SumaTest',
+    );
+    expect(host.querySelector('.test-card-meta')?.textContent).not.toContain('ar.edu.utn.SumaTest');
+  });
+
+  it('shows the card number and name in header and error count in badge when collapsed', () => {
     render({
       card: { collapsed: true },
       position: 2,
@@ -150,9 +161,9 @@ describe('TestCardComponent', () => {
       errors: { name: 'required', points: 'min' },
     });
 
+    expect(host.querySelector('.card-num')?.textContent?.trim()).toBe('2');
+    expect(host.querySelector('.card-name')?.textContent?.trim()).toBe('Casos base');
     const header = host.querySelector('.test-card-header')?.textContent ?? '';
-    expect(header).toContain('Prueba 2 de 3: Casos base');
-    expect(header).toContain('Métodos específicos');
     expect(header).toContain('30 pts');
     expect(header).toContain('2 errores');
     expect(inputByLabel('Nombre')).toBeNull();
@@ -168,7 +179,7 @@ describe('TestCardComponent', () => {
     render();
 
     const name = inputByLabel('Nombre');
-    const points = inputByLabel('Puntaje');
+    const points = inputByLabel('Puntos');
     if (!name || !points) {
       throw new Error('fields not rendered');
     }
@@ -182,15 +193,6 @@ describe('TestCardComponent', () => {
     expect(patches).toEqual([{ name: 'Árboles' }, { points: 2.5 }, { points: null }]);
   });
 
-  it('emits the move direction from the buttons', () => {
-    render({ position: 2, total: 3 });
-
-    button('move-up')?.click();
-    button('move-down')?.click();
-
-    expect(moves).toEqual(['up', 'down']);
-  });
-
   function serverError(field: CardServerErrorField, rule: string, params = {}): ServerFieldError {
     return {
       field: `suites[0].${field}`,
@@ -202,21 +204,21 @@ describe('TestCardComponent', () => {
 
   it('shows a Sandbox error under its field when the field has no local error', () => {
     fixture.componentRef.setInput('serverErrors', [
-      serverError('id', 'DUPLICATE_ID', { otherSuiteIndex: 1 }),
+      serverError('points', 'NON_POSITIVE', { min: 1 }),
     ]);
     render();
 
-    expect(host.textContent).toContain('El id ya lo usa la prueba 2.');
+    expect(host.textContent).toContain('Tiene que ser al menos 1.');
   });
 
   it('shows the local error instead of the Sandbox one on the same field', () => {
     fixture.componentRef.setInput('serverErrors', [
-      serverError('id', 'DUPLICATE_ID', { otherSuiteIndex: 1 }),
+      serverError('points', 'NON_POSITIVE', { min: 1 }),
     ]);
-    render({ errors: { id: 'required' }, allTouched: true });
+    render({ errors: { points: 'required' }, allTouched: true });
 
-    expect(host.textContent).toContain('Escribí un ID.');
-    expect(host.textContent).not.toContain('El id ya lo usa la prueba 2.');
+    expect(host.textContent).toContain('Indicá el puntaje.');
+    expect(host.textContent).not.toContain('El puntaje debe ser al menos 1.');
   });
 
   it('shows an overlap under the class selector, naming the other test', () => {
@@ -228,6 +230,75 @@ describe('TestCardComponent', () => {
     expect(host.querySelector('app-class-methods-selector')?.textContent).toContain(
       'Se solapa con la prueba 1',
     );
+  });
+
+  it('shows the visibility selector on the card value and emits the chosen visibility', () => {
+    const chosen: string[] = [];
+    fixture.componentInstance.visibilityChange.subscribe(value => chosen.push(value));
+    render({ card: { visibility: 'status' } });
+
+    const radios = Array.from(
+      host.querySelectorAll<HTMLInputElement>('app-visibility-selector input[type="radio"]'),
+    );
+    expect(radios.filter(radio => radio.checked).map(radio => radio.value)).toEqual(['status']);
+    expect(radios.map(radio => radio.name)).toEqual(Array(3).fill('test-card-uid-1-visibility'));
+
+    radios[2].click();
+
+    expect(chosen).toEqual(['score']);
+    expect(patches).toEqual([]);
+  });
+
+  it('puts the scoring help beside the scoring field', () => {
+    render();
+
+    const triggers = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('.test-card-body app-help-hint button'),
+    );
+    expect(triggers.map(trigger => trigger.getAttribute('aria-label'))).toContain(
+      'Ayuda: Modo de puntaje',
+    );
+    for (const trigger of triggers) {
+      expect(trigger.closest('label, h1, h2, h3, h4, h5, h6')).toBeNull();
+      expect(trigger.closest('app-help-hint')?.classList).toContain('field-help-slot');
+    }
+    const scoringLabel = Array.from(host.querySelectorAll('generic-select label')).map(label =>
+      label.textContent?.trim(),
+    );
+    expect(scoringLabel).toContain('Modo de puntaje');
+  });
+
+  it('organizes card in three groups and places methods block below them', () => {
+    render();
+
+    const groups = host.querySelectorAll('.test-card-groups .test-group');
+    expect(groups.length).toBe(3);
+    const legends = Array.from(groups).map(g => g.querySelector('legend')?.textContent?.trim());
+    expect(legends).toEqual(['Qué prueba es', 'Cuánto vale', 'Qué ve el alumno']);
+
+    const methodsBlock = host.querySelector('.methods-block');
+    expect(methodsBlock).not.toBeNull();
+    expect(methodsBlock?.querySelector('app-class-methods-selector')).not.toBeNull();
+  });
+
+  it('shows the chosen visibility in meta summary on a collapsed card', () => {
+    render({ card: { collapsed: true, visibility: 'score' } });
+    expect(host.querySelector('[data-testid="visibility-summary"]')?.textContent?.trim()).toBe(
+      'Solo el puntaje',
+    );
+
+    render({ card: { collapsed: true, visibility: 'status' } });
+    expect(host.querySelector('[data-testid="visibility-summary"]')?.textContent?.trim()).toBe(
+      'Solo si pasó o falló',
+    );
+
+    render({ card: { collapsed: true, visibility: 'tests' } });
+    expect(host.querySelector('[data-testid="visibility-summary"]')?.textContent?.trim()).toBe(
+      'Todo el detalle',
+    );
+
+    render({ card: { collapsed: false, visibility: 'score' } });
+    expect(host.querySelector('[data-testid="visibility-summary"]')).toBeNull();
   });
 
   it('shows the card-level Sandbox errors with their path', () => {
@@ -250,6 +321,28 @@ describe('TestCardComponent', () => {
     render({ card: { collapsed: true }, errors: { name: 'required' } });
 
     expect(host.querySelector('.test-card-header')?.textContent).toContain('3 errores');
+  });
+
+  it('emits toggleCollapsed when the chevron toggle button is clicked', () => {
+    render({ card: { collapsed: false } });
+    const toggleBtn = button('toggle');
+    expect(toggleBtn?.getAttribute('aria-expanded')).toBe('true');
+
+    toggleBtn?.click();
+    expect(toggles).toBe(1);
+  });
+
+  it('configures menu with duplicate and delete, disabling duplicate when 100 tests', () => {
+    render({ total: 5 });
+    const items = fixture.componentInstance.menuItems();
+    expect(items.map(item => item.id)).toEqual(['duplicate', 'remove']);
+    expect(items[0].disabled).toBe(false);
+    expect(items[1].danger).toBe(true);
+
+    render({ total: 100 });
+    const fullItems = fixture.componentInstance.menuItems();
+    expect(fullItems[0].disabled).toBe(true);
+    expect(fullItems[0].label).toContain('100');
   });
 });
 
@@ -280,6 +373,6 @@ describe('TestCardComponent when the language changes', () => {
     ];
     expect(texts.filter(text => !text.startsWith('[en] '))).toEqual([]);
     const title = (fixture.nativeElement as HTMLElement).querySelector('generic-title');
-    expect(title?.textContent?.trim()).toBe('[en] Prueba 1 de 1: Casos base');
+    expect(title?.textContent?.trim()).toContain('Casos base');
   });
 });

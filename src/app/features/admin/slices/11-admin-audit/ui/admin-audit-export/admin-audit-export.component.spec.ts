@@ -1,6 +1,7 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditExportFormat, MAX_EXPORT_ROWS } from '../../data-access/admin-audit.models';
 import { AdminAuditExportComponent } from './admin-audit-export.component';
 
@@ -11,6 +12,7 @@ describe('AdminAuditExportComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AdminAuditExportComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAuditExportComponent);
     requested = [];
@@ -46,7 +48,7 @@ describe('AdminAuditExportComponent', () => {
     // THEN
     expect(host().querySelector('generic-dropdown')?.textContent).toContain('Exportar');
     expect(host().querySelector('[role=group]')?.getAttribute('aria-label')).toContain(
-      `hasta ${MAX_EXPORT_ROWS} registros`,
+      `JSON y CSV hasta ${MAX_EXPORT_ROWS} registros`,
     );
   });
 
@@ -57,9 +59,10 @@ describe('AdminAuditExportComponent', () => {
     // WHEN
     pickFormat('CSV');
     pickFormat('JSON');
+    pickFormat('PDF');
 
     // THEN
-    expect(requested).toEqual(['csv', 'json']);
+    expect(requested).toEqual(['csv', 'json', 'pdf']);
   });
 
   it('render_disabled_showsADisabledButtonInsteadOfTheMenu', () => {
@@ -106,6 +109,6 @@ describe('AdminAuditExportComponent', () => {
 
     // THEN
     expect(requested).toEqual([]);
-    expect(host().querySelector('generic-button')?.textContent?.trim()).toBe('Exportando...');
+    expect(host().querySelector('generic-button')?.textContent?.trim()).toBe('Exportando…');
   });
 });

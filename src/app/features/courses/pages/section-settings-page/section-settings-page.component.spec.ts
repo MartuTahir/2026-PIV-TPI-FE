@@ -85,6 +85,7 @@ class SectionsServiceStub {
       payload: SectionSettingsRequest,
     ) => Observable<SectionSettingsResponse>
   >(() => of({ ...DEFAULT_SECTION_SETTINGS_RESPONSE, revision: 5 }));
+  readonly invalidateListingCache = vi.fn<() => void>();
 
   getSectionById(): HttpResourceRef<SectionResponse | undefined> {
     return this.resource;
@@ -301,6 +302,7 @@ describe('SectionSettingsPageComponent', () => {
       3,
       DEFAULT_SECTION_SETTINGS,
     );
+    expect(service.invalidateListingCache).toHaveBeenCalledTimes(1);
     expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general']);
   });
 
@@ -325,6 +327,7 @@ describe('SectionSettingsPageComponent', () => {
       4,
       DEFAULT_SECTION_SETTINGS,
     );
+    expect(service.invalidateListingCache).toHaveBeenCalledTimes(1);
     expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general']);
   });
 
@@ -429,18 +432,30 @@ describe('SectionSettingsPageComponent', () => {
     ).toEqual(['7aa28d82-c436-48e1-8181-c530ec214f89']);
   });
 
-  const apiErrors: readonly { status: number; code: string; message: string }[] = [
-    { status: 400, code: 'BAD_REQUEST', message: 'La dependencia genera un ciclo.' },
+  // The backend text is never shown (it can carry technical ids): each status has its own copy.
+  const apiErrors: readonly { status: number; code: string; message: string; shown: string }[] = [
+    {
+      status: 400,
+      code: 'BAD_REQUEST',
+      message: 'La dependencia 7aa28d82-c436-48e1-8181-c530ec214f89 genera un ciclo.',
+      shown: 'No se pudo guardar la configuración de la sección.',
+    },
     {
       status: 403,
       code: 'FORBIDDEN',
       message: 'No tenés permisos para cambiar las restricciones.',
+      shown: 'No tenés permisos para modificar esta sección.',
     },
-    { status: 404, code: 'NOT_FOUND', message: 'La sección requerida no existe.' },
+    {
+      status: 404,
+      code: 'NOT_FOUND',
+      message: 'La sección requerida no existe.',
+      shown: 'La sección ya no existe o no está activa.',
+    },
   ];
 
   for (const apiError of apiErrors) {
-    it(`keeps the editor open and displays the API message for a ${apiError.status} response`, () => {
+    it(`keeps the editor open and shows a translated message for a ${apiError.status} response`, () => {
       restrictionService.replaceRestrictions.mockReturnValueOnce(
         throwError(
           () =>
@@ -455,7 +470,7 @@ describe('SectionSettingsPageComponent', () => {
       fixture.componentInstance.saveRestrictions(EMPTY_SECTION_RESTRICTIONS);
 
       expect(fixture.componentInstance.isRestrictionsOpen()).toBe(true);
-      expect(fixture.componentInstance.restrictionSaveError()).toBe(apiError.message);
+      expect(fixture.componentInstance.restrictionSaveError()).toBe(apiError.shown);
     });
   }
 });

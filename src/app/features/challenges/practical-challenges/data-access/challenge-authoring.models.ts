@@ -7,6 +7,8 @@
  * the standard `ApiResponse`/`PaginatedResponse` envelopes.
  */
 
+import { HttpErrorResponse } from '@angular/common/http';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { PracticalChallengeDetail, WorkspaceFileDto } from './practical-challenges.models';
 
 /**
@@ -26,6 +28,34 @@ export interface PracticalChallengeUpdateRequest {
 export interface TemplateSyncRequest {
   readonly files: readonly WorkspaceFileDto[];
   readonly deletedPaths?: readonly string[];
+  /** Refs the editor observed when it loaded the template; the backend rejects a stale save. */
+  readonly expectedRefs: readonly TemplateRefExpectation[];
+  /** Continuation of the same save after its fresh validation finishes. */
+  readonly operationId?: string;
+}
+
+/** A save has started its own execution; no template content has been committed. */
+export interface TemplateSavePending {
+  readonly operationId: string;
+  readonly validationId: string;
+}
+
+/**
+ * One branch the editor observed, with the commit it loaded. A null `sha` means the branch did
+ * not exist when the template was loaded.
+ */
+export interface TemplateRefExpectation {
+  readonly ref: string;
+  readonly sha: string | null;
+}
+
+/**
+ * Template files read together with the refs they were served at. The editor installs both as
+ * one baseline: a save is only valid over the commits whose files the editor actually holds.
+ */
+export interface TemplateBaselineRead {
+  readonly files: WorkspaceFileDto[];
+  readonly refs: readonly TemplateRefExpectation[];
 }
 
 /**
@@ -36,6 +66,115 @@ export interface TemplateSyncRequest {
 export interface ChallengeContentStatus {
   readonly complete: boolean;
   readonly missing: readonly string[];
+}
+
+/**
+ * State of the run of the hidden tests against the original, buggy code of a bug-fixing
+ * challenge. Attempts open only when it is `READY`.
+ */
+export type BugFixBaselineStatus = 'PENDING' | 'READY' | 'INVALID' | 'FAILED';
+
+/**
+ * Last run of the hidden tests against the original code of a bug-fixing challenge
+ * (`GET /challenges/{id}/bug-fix-baseline`). The tests that fail there are the ones the
+ * student has to make pass. Wire keys are snake_case; the case-converter interceptor maps them.
+ */
+export interface BugFixBaseline {
+  readonly baselineId: string;
+  readonly status: BugFixBaselineStatus;
+  readonly templateCommitSha: string;
+  readonly testsCommitSha: string | null;
+  readonly failingTests: readonly string[];
+  readonly passingTests: readonly string[];
+  readonly reason: string | null;
+  readonly requestedAt: string;
+  readonly completedAt: string | null;
+}
+
+/** Where the tests of a preview come from: the saved private tests, or the submitted draft. */
+export type BugFixPreviewTestSource = 'saved' | 'draft';
+
+/** Failed and passed tests of one visibility in a preview. */
+export interface BugFixTestOutcome {
+  readonly failing: readonly string[];
+  readonly passing: readonly string[];
+}
+
+/**
+ * Result of a draft preview (`POST|GET /challenges/{id}/bug-fix-baseline/previews`). Wire keys are
+ * snake_case; the case-converter interceptor maps them. `visibleTests` and `privateTests` split the
+ * executed tests: only a failing private test shows that the bug is detected. `snapshotDigest`
+ * identifies the exact files the result refers to.
+ */
+export interface BugFixPreview {
+  readonly previewId: string;
+  readonly status: BugFixBaselineStatus;
+  readonly testSource?: BugFixPreviewTestSource;
+  readonly snapshotDigest?: string | null;
+  readonly failingTests: readonly string[];
+  readonly passingTests: readonly string[];
+  readonly visibleTests?: BugFixTestOutcome;
+  readonly privateTests?: BugFixTestOutcome;
+  readonly reason: string | null;
+  readonly requestedAt: string;
+  readonly completedAt: string | null;
+}
+
+/**
+ * State of the run of the hidden regression tests against the starter of a refactoring challenge.
+ * `READY` means every test passes and the metrics were computed, so attempts are allowed.
+ */
+export type RefactoringBaselineStatus = 'PENDING' | 'READY' | 'INVALID' | 'FAILED';
+
+/**
+ * Deterministic Java maintainability metrics of a source tree, as `RefactoringMetricsResponse`
+ * reports them. Scores are 0-100 (higher is better); the counts explain them.
+ */
+export interface RefactoringMetrics {
+  readonly complexityScore: number;
+  readonly styleScore: number;
+  readonly cyclomaticComplexity: number;
+  readonly maxNestingDepth: number;
+  readonly complexityIssueCount: number;
+  readonly styleIssueCount: number;
+}
+
+/**
+ * Last run of the hidden regression suite against the starter of a refactoring challenge
+ * (`GET /challenges/{id}/refactoring-baseline`). The frozen metrics are the baseline the student
+ * has to improve without breaking behavior.
+ */
+export interface RefactoringBaseline {
+  readonly baselineId: string;
+  readonly status: RefactoringBaselineStatus;
+  readonly templateCommitSha: string;
+  readonly testsCommitSha: string | null;
+  readonly failingTests: readonly string[];
+  readonly passingTests: readonly string[];
+  readonly metrics: RefactoringMetrics | null;
+  readonly reason: string | null;
+  readonly requestedAt: string;
+  readonly completedAt: string | null;
+}
+
+/**
+ * Preview of the professor's unsaved refactoring draft. It never changes the stored baseline or the
+ * attempt gate, and reports the draft metrics against the frozen baseline and policy thresholds.
+ */
+export interface RefactoringPreview {
+  readonly previewId: string;
+  readonly status: RefactoringBaselineStatus;
+  readonly metrics: RefactoringMetrics | null;
+  readonly baselineMetrics: RefactoringMetrics | null;
+  readonly complexityImprovementPct: number | null;
+  readonly styleRegressionPct: number | null;
+  readonly minComplexityImprovementPct: number | null;
+  readonly maxStyleRegressionPct: number | null;
+  readonly failingTests: readonly string[];
+  readonly passingTests: readonly string[];
+  readonly reason: string | null;
+  readonly requestedAt: string;
+  readonly completedAt: string | null;
 }
 
 /**
@@ -93,3 +232,25 @@ export interface ChallengeProvisioningHint {
 
 /** Problem type slug the backend answers with while the repository is being created. */
 export const CHALLENGE_PROVISIONING_PROBLEM = 'challenge-provisioning';
+
+/** `code` of the same refusal when the body carries no usable `type`. */
+export const CHALLENGE_PROVISIONING_CODE = 'PRACTICAL_CHALLENGE_PROVISIONING';
+
+/**
+ * Whether a failed read is the transient "repository still being created" refusal: a 409 whose
+ * problem `type` ends in `challenge-provisioning` (or whose `code` is the provisioning one). The
+ * error may be the `ApiError` produced by the auth interceptor or a raw `HttpErrorResponse`.
+ */
+export function isChallengeProvisioningError(error: unknown): boolean {
+  const matches = (type: unknown, code: unknown): boolean =>
+    (typeof type === 'string' && type.endsWith(CHALLENGE_PROVISIONING_PROBLEM)) ||
+    code === CHALLENGE_PROVISIONING_CODE;
+  if (error instanceof ApiError) {
+    return error.problem.status === 409 && matches(error.problem.type, error.problem.code);
+  }
+  if (error instanceof HttpErrorResponse) {
+    const body = (error.error ?? {}) as { type?: unknown; code?: unknown };
+    return error.status === 409 && matches(body.type, body.code);
+  }
+  return false;
+}

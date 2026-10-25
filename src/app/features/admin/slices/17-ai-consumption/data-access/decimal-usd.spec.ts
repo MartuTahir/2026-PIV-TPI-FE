@@ -2,6 +2,7 @@ import {
   averageUsd,
   formatPercent,
   formatUsd,
+  formatUsdRounded,
   isValidUsdAmount,
   percentChange,
   percentOf,
@@ -10,6 +11,18 @@ import {
 } from './decimal-usd';
 
 describe('decimal-usd', () => {
+  describe('formatUsdRounded', () => {
+    it('writes two decimals', () => {
+      expect(formatUsdRounded('0.0758', 'en')).toBe('US$ 0.08');
+      expect(formatUsdRounded('16.7500', 'en')).toBe('US$ 16.75');
+    });
+
+    it('never writes a cost that was used as zero', () => {
+      expect(formatUsdRounded('0.0042', 'en')).toBe('< US$ 0.01');
+      expect(formatUsdRounded('0.0000', 'en')).toBe('US$ 0.00');
+    });
+  });
+
   describe('isValidUsdAmount', () => {
     it('accepts whole amounts and amounts with up to four decimals', () => {
       expect(isValidUsdAmount('0')).toBe(true);

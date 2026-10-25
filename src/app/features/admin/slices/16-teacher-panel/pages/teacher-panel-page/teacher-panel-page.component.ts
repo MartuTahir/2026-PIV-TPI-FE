@@ -9,6 +9,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -32,12 +33,16 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import { BackofficeStatusService } from '../../../07-admin-dashboard-shell/data-access/backoffice-status.service';
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
+import { KpiDashboardService } from '../../../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import {
   RiskFilter,
   TeacherPanel,
@@ -52,14 +57,16 @@ import {
   toIdentityMap,
 } from '../../data-access/teacher-panel.models';
 import { TeacherPanelService } from '../../data-access/teacher-panel.service';
+import { TEACHER_PANEL_HELP_TOPICS } from '../../help-topics';
 import {
   DETAIL_ACTION,
   STUDENT_PAGE_SIZE,
-  STUDENT_TABLE_ACTIONS,
+  buildStudentTableActions,
   StudentRowView,
   buildStudentTableColumns,
   describePanelFailure,
   isAccessDenied,
+  livesSourceNoteKey,
   riskFilterItems,
   rowStudentIds,
   sameIds,
@@ -73,6 +80,7 @@ import {
 import { ManualNoticeModalComponent } from '../../ui/manual-notice-modal/manual-notice-modal.component';
 import { TeacherPanelCourseFormComponent } from '../../ui/course-form/course-form.component';
 import { TeacherPanelFilterMenuComponent } from '../../ui/filter-menu/filter-menu.component';
+import { TeacherPanelLivesHeartsComponent } from '../../ui/lives-hearts/lives-hearts.component';
 import { TeacherPanelRiskSummaryComponent } from '../../ui/risk-summary/risk-summary.component';
 import { TeacherPanelStudentComparatorComponent } from '../../ui/student-comparator/student-comparator.component';
 import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/student-detail.component';
@@ -120,8 +128,10 @@ export const SEARCH_MIN_LENGTH = 2;
     GenericTable,
     GenericTableCell,
     GenericTitle,
+    HelpHintComponent,
     TeacherPanelCourseFormComponent,
     TeacherPanelFilterMenuComponent,
+    TeacherPanelLivesHeartsComponent,
     TeacherPanelRiskSummaryComponent,
     TeacherPanelStudentComparatorComponent,
     TeacherPanelStudentDetailComponent,
@@ -134,6 +144,9 @@ export const SEARCH_MIN_LENGTH = 2;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TeacherPanelPageComponent {
+  /** Help of the heading of the page. */
+  protected readonly help = TEACHER_PANEL_HELP_TOPICS;
+
   private readonly router = inject(Router);
   private readonly teacherPanel = inject(TeacherPanelService);
   private readonly userLookup = inject(UserLookupService);
@@ -143,9 +156,37 @@ export class TeacherPanelPageComponent {
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly catalog = inject(AdminCourseCatalogService);
+  private readonly backofficeStatus = inject(BackofficeStatusService);
+  private readonly kpiDashboard = inject(KpiDashboardService);
 
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
+
+  /**
+   * Courses the overview already knows (by its alerts and KPIs), offered only when the T02 catalog
+   * failed. With the catalog in, the list stays the catalog's: an alert or KPI of a course it does
+   * not list would only add an unnamed option.
+   */
+  readonly knownCourseIds = computed<readonly string[]>(() => {
+    if (this.catalog.state() !== 'error') {
+      return [];
+    }
+    const ids = new Set<string>();
+    for (const alert of this.backofficeStatus.alerts()) {
+      if (alert.courseId && alert.courseId !== 'ALL') {
+        ids.add(alert.courseId);
+      }
+    }
+    for (const kpi of this.kpiDashboard.courseKpis()) {
+      if (kpi.courseId && kpi.courseId !== 'ALL') {
+        ids.add(kpi.courseId);
+      }
+    }
+    return [...ids].sort();
+  });
+
+  /** Risk level the panel opens filtered by (`?risk=RED`), as the overview links to it. */
+  readonly risk = input<string | undefined>(undefined);
 
   /** The course to show: the route parameter without spaces, or undefined when there is none. */
   readonly course = computed(() => {
@@ -200,15 +241,16 @@ export class TeacherPanelPageComponent {
     if (!course) {
       return null;
     }
+    this.i18n.lang();
     const listed = this.listedCourse();
     if (listed) {
-      return toCourseHeading(listed, this.locale);
+      return toCourseHeading(listed, this.locale, this.i18n);
     }
     if (this.courseListPending() || this.courseResource.isLoading()) {
       return null;
     }
     const cohort = this.courseResource.hasValue() ? this.courseResource.value() : undefined;
-    return toCourseHeading(cohort, this.locale);
+    return toCourseHeading(cohort, this.locale, this.i18n);
   });
 
   constructor() {
@@ -247,23 +289,28 @@ export class TeacherPanelPageComponent {
 
   /** Why the panel cannot be shown at all: its first read failed. Null with a panel on screen. */
   readonly failure = computed(() => {
+    this.i18n.lang();
     const error = this.panelResource.error();
-    return error && !this.panel() ? describePanelFailure(error) : null;
+    return error && !this.panel() ? describePanelFailure(error, this.i18n) : null;
   });
 
   /** Why the panel on screen could not be updated; the last data stays. */
   readonly refreshFailure = computed(() => {
+    this.i18n.lang();
     const error = this.panelResource.error();
-    return error && this.panel() ? describePanelFailure(error) : null;
+    return error && this.panel() ? describePanelFailure(error, this.i18n) : null;
   });
 
   /** Who each student is, for the accounts looked up so far; a student not in it is shown by id. */
   readonly identities = computed(() => toIdentityMap(this.userLookup.users()));
 
-  /** Risk filter; asking for another course starts again from everyone. */
-  readonly filter = linkedSignal<string | undefined, RiskFilter>({
-    source: () => this.course(),
-    computation: () => 'ALL',
+  /** Risk filter; another course starts again from the level in the link, or from everyone. */
+  readonly filter = linkedSignal<
+    { course: string | undefined; risk: string | undefined },
+    RiskFilter
+  >({
+    source: () => ({ course: this.course(), risk: this.risk() }),
+    computation: ({ risk }) => toRiskFilter(risk),
   });
 
   /** Evolution filter; asking for another course starts again from everyone. */
@@ -295,13 +342,15 @@ export class TeacherPanelPageComponent {
    * Each menu counts the students the OTHER filter and the search let through, so when they are in
    * use the numbers on the menus match what the table would show if that item were picked.
    */
-  readonly filterItems = computed(() =>
-    riskFilterItems(filterByTrend(this.searched(), this.trendFilter())),
-  );
+  readonly filterItems = computed(() => {
+    this.i18n.lang();
+    return riskFilterItems(filterByTrend(this.searched(), this.trendFilter()), this.i18n);
+  });
 
-  readonly trendItems = computed(() =>
-    trendFilterItems(filterStudents(this.searched(), this.filter())),
-  );
+  readonly trendItems = computed(() => {
+    this.i18n.lang();
+    return trendFilterItems(filterStudents(this.searched(), this.filter()), this.i18n);
+  });
 
   /** How many students got worse and better, for the cards of the summary. */
   readonly trendCounts = computed(() => countTrends(this.panel()?.students ?? []));
@@ -313,7 +362,18 @@ export class TeacherPanelPageComponent {
       filterStudents(sortStudentsByUrgency(students), this.filter()),
       this.trendFilter(),
     );
-    return toStudentRows(visible, this.identities(), this.i18n);
+    return toStudentRows(visible, this.identities(), this.i18n, this.panel()?.livesConfig);
+  });
+
+  /**
+   * i18n key of the note that says the hearts follow the global PAR-12 or the factory default,
+   * because the course has no configuration of its own. Only while some student on screen has
+   * hearts: without them there is no maximum to explain.
+   */
+  readonly livesSourceNote = computed(() => {
+    const rows = this.rows();
+    const withHearts = rows.find(row => row.lives !== null && row.maxLives !== null);
+    return withHearts ? livesSourceNoteKey(withHearts.livesSource) : null;
   });
 
   /** Student whose detail is open; asking for another course closes it. */
@@ -355,7 +415,10 @@ export class TeacherPanelPageComponent {
     this.i18n.lang();
     return buildStudentTableColumns(this.i18n);
   });
-  readonly actions = STUDENT_TABLE_ACTIONS;
+  readonly actions = computed(() => {
+    this.i18n.lang();
+    return buildStudentTableActions(this.i18n);
+  });
   readonly pageSize = STUDENT_PAGE_SIZE;
 
   private readonly table = viewChild(GenericTable);
@@ -424,7 +487,8 @@ export class TeacherPanelPageComponent {
     this.trendFilter();
     this.search();
     this.course();
-    this.table()?.go(1);
+    // `go` reads the table's page; tracked, the effect would send the user back on every page change.
+    untracked(() => this.table()?.go(1));
   });
 
   /**
@@ -507,7 +571,9 @@ export class TeacherPanelPageComponent {
     this.i18n.lang();
     const id = this.selectedStudentId();
     const student = this.panel()?.students.find(candidate => candidate.studentId === id);
-    return student ? toStudentRows([student], this.identities(), this.i18n)[0] : null;
+    return student
+      ? toStudentRows([student], this.identities(), this.i18n, this.panel()?.livesConfig)[0]
+      : null;
   });
 
   /** The freshness the panel came with: the sources it reads from and how late they were. */
@@ -661,9 +727,11 @@ export class TeacherPanelPageComponent {
           this.inlineNoticeSent.set(Date.now());
           this.toastService.success(this.i18n.t('admin.teacherPanel.notice.sent'));
         },
-        error: () => {
+        error: (error: unknown) => {
           this.remindSending.set(false);
-          this.toastService.error(this.i18n.t('admin.teacherPanel.notice.failed'));
+          this.toastService.error(
+            `${this.i18n.t('admin.teacherPanel.notice.failed')} ${backofficeErrorText(error, this.i18n).message}`,
+          );
         },
       });
   }

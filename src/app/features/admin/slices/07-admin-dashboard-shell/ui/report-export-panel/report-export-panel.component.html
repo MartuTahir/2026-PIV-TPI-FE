@@ -1,109 +1,147 @@
 <generic-card padding="md" class="report-export-card">
-  <generic-title class="panel-title" [level]="3">Exportar reportes</generic-title>
-  <p class="panel-description">
-    El archivo se genera en el servidor. Cuando esté listo te avisamos acá y vas a poder descargarlo
-    durante 24 horas.
-  </p>
+  <generic-title class="panel-title" [level]="2">
+    {{ 'admin.reportExport.title' | t }}
+  </generic-title>
+  <p class="panel-description">{{ 'admin.reportExport.description' | t }}</p>
 
-  @if (readyJob(); as ready) {
-    <!-- Live region: the notice appears while the admin may be looking elsewhere (#299). -->
-    <div class="ready-notice" role="status" aria-live="polite">
-      <generic-callout tone="success" [title]="'Tu archivo está listo'">
+  <!--
+    One message, one channel (standards §11): a finished export is announced by the success toast
+    of the tracker. This notice is the persistent, visible copy with the download action, so it is
+    deliberately NOT a live region (and its callout has [live]="false").
+  -->
+  <div class="ready-notice">
+    @if (readyJob(); as ready) {
+      <generic-callout tone="success" [title]="'admin.reportExport.ready.title' | t" [live]="false">
         <p>
           {{ reportLabel(ready) }} · {{ courseLabel(ready.courseId) }} ({{ ready.format }})
           @if (ready.expiresAt) {
-            · disponible hasta el {{ ready.expiresAt | date: 'dd/MM HH:mm' }}
+            · {{ 'admin.reportExport.ready.availableUntil' | t }}
+            {{ ready.expiresAt | appDateTime }}
           }
         </p>
         <div class="ready-actions">
           <generic-button
-            variant="success"
+            variant="primary"
             size="sm"
             [disabled]="downloadingJobId() !== null"
-            (click)="download(ready)"
+            [ariaLabel]="
+              downloadingJobId() === ready.jobId
+                ? undefined
+                : downloadLabel(ready, 'admin.reportExport.ready.downloadLabel')
+            "
+            (click)="downloadReady(ready)"
           >
-            {{ downloadingJobId() === ready.jobId ? 'Descargando...' : 'Descargar ahora' }}
+            {{
+              downloadingJobId() === ready.jobId
+                ? ('admin.reportExport.jobs.downloading' | t)
+                : ('admin.reportExport.ready.download' | t)
+            }}
           </generic-button>
-          <generic-button variant="ghost" size="sm" (click)="readyDismissed.emit()">
-            Cerrar aviso
+          <generic-button variant="ghost" size="sm" (click)="dismissReady()">
+            {{ 'admin.reportExport.ready.dismiss' | t }}
           </generic-button>
         </div>
       </generic-callout>
-    </div>
-  }
+    }
+  </div>
 
   <form class="export-form" (submit)="$event.preventDefault(); submit()">
     <generic-select
-      label="Reporte"
-      [options]="typeOptions"
+      [label]="'admin.reportExport.fields.report' | t"
+      [options]="typeOptions()"
       [value]="selectedType()"
       (valueChange)="onTypeChange($event)"
     />
 
     <app-course-picker
-      label="Curso"
+      [label]="'admin.reportExport.fields.course' | t"
       [allowAll]="!courseRequired()"
       [required]="courseRequired()"
-      [error]="courseError() ?? ''"
-      [value]="courseId()"
+      [disabled]="platformOnly()"
+      [hint]="platformOnly() ? ('admin.reportExport.platformOnlyHint' | t) : ''"
+      [error]="courseMissing() ? ('admin.reportExport.courseRequired' | t) : ''"
+      [value]="platformOnly() ? '' : courseId()"
       (valueChange)="onCourseChange($event)"
     />
 
     @if (formatOptions.length > 1) {
-      <div class="format-field">
-        <generic-radio-group
-          name="export-format"
-          label="Formato"
-          [options]="formatOptions"
-          [value]="selectedFormat()"
-          (valueChange)="onFormatChange($event)"
-        />
-      </div>
+      <generic-select
+        [label]="'admin.reportExport.fields.format' | t"
+        [options]="formatOptions"
+        [value]="selectedFormat()"
+        (valueChange)="onFormatChange($event)"
+      />
     }
 
-    <generic-button type="submit" variant="primary" size="md" [disabled]="submitting()">
-      <span class="submit-content">
-        @if (submitting()) {
-          <generic-spinner size="sm" label="Generando el archivo" />
-          Generando...
-        } @else {
-          Generar {{ selectedFormat() }}
-        }
-      </span>
-    </generic-button>
+    <div class="submit-field">
+      <!-- Same height as the label of the fields next to it, so the button lines up with their controls. -->
+      <span class="submit-spacer" aria-hidden="true">&nbsp;</span>
+      <generic-button
+        #submitButton
+        type="submit"
+        variant="primary"
+        size="md"
+        [disabled]="submitting()"
+      >
+        {{
+          submitting()
+            ? ('admin.reportExport.submit.generating' | t)
+            : ('admin.reportExport.submit.generate' | t: { format: selectedFormat() })
+        }}
+      </generic-button>
+    </div>
   </form>
 
   @if (error(); as message) {
-    <generic-callout tone="danger" [title]="'No se pudo completar el export'">
+    <generic-callout tone="danger" density="compact" [title]="'admin.reportExport.error.title' | t">
       <p>{{ message }}</p>
     </generic-callout>
   }
 
   @if (jobs().length > 0) {
-    <ul class="jobs" aria-label="Exports de esta sesión">
+    <ul class="jobs" [attr.aria-label]="'admin.reportExport.jobs.label' | t">
       @for (job of jobs(); track job.jobId) {
         <li class="job">
           <div class="job-info">
-            <span class="job-name">{{ reportLabel(job) }} · {{ courseLabel(job.courseId) }}</span>
+            <span class="job-name">
+              {{ reportLabel(job) }} · {{ courseLabel(job.courseId) }} ({{ job.format }})
+            </span>
             @if (job.status === 'COMPLETED' && job.expiresAt) {
               <small class="job-detail">
-                Disponible hasta el {{ job.expiresAt | date: 'dd/MM HH:mm' }}
+                {{ 'admin.reportExport.jobs.availableUntil' | t }}
+                {{ job.expiresAt | appDateTime }}
               </small>
             }
-            @if (job.errorMessage) {
-              <small role="status" class="job-detail job-error">{{ job.errorMessage }}</small>
+            <!-- Worker details may contain SQL or internal errors, so only translated copy is shown. -->
+            @if (job.status === 'FAILED') {
+              <small class="job-detail job-error">
+                {{ 'admin.reportExport.failedDetail' | t }}
+              </small>
+            } @else {
+              <small role="status" class="job-detail job-note">{{ jobNotice(job) }}</small>
             }
           </div>
           <div class="job-actions">
-            <generic-badge [tone]="statusTone(job)">{{ statusLabel(job) }}</generic-badge>
+            @let view = badgeFor(job);
+            <generic-badge size="sm" [tone]="view.tone" [appearance]="view.appearance">
+              @if (view.icon; as icon) {
+                <generic-icon [name]="icon" [size]="12" />
+              }
+              {{ statusLabel(job) }}
+            </generic-badge>
             @if (job.status === 'COMPLETED') {
               <generic-button
                 variant="ghost"
                 size="sm"
                 [disabled]="downloadingJobId() !== null"
+                [ariaLabel]="downloadingJobId() === job.jobId ? undefined : downloadLabel(job)"
                 (click)="download(job)"
               >
-                {{ downloadingJobId() === job.jobId ? 'Descargando...' : 'Descargar' }}
+                {{
+                  downloadingJobId() === job.jobId
+                    ? ('admin.reportExport.jobs.downloading' | t)
+                    : ('admin.reportExport.jobs.download' | t)
+                }}
               </generic-button>
             }
           </div>

@@ -30,9 +30,6 @@ export interface SelfProfile {
  */
 const UNKNOWN_NAME = 'Estudiante';
 
-/** Characters of the student id shown in place of the last name, to tell rows apart. */
-const SHORT_ID_LENGTH = 8;
-
 const TIEBREAKS: Record<BackendTiebreak, TiebreakCriterion> = {
   badges: 'badges',
   lost_lives: 'lostLives',
@@ -73,13 +70,19 @@ function toIdentified(
 ): RankingRow {
   const mine = studentId === self.id;
   const known = mine ? null : people?.get(studentId);
+  // The profile the ranking brings (Users, with the scope that lets it read the file number)
+  // fills what Courses and Users did not give the front.
+  const profile = mine ? null : row.profile;
+  const filled = (...values: (string | null | undefined)[]): string | undefined =>
+    values.find(value => !!value?.trim()) ?? undefined;
   return {
     ...statsOf(row, mine ? self.avatar : placeholderAvatar(studentId)),
     studentId,
-    name: mine ? self.name : (known?.name ?? UNKNOWN_NAME),
-    lastName: mine ? self.lastName : (known?.lastName ?? studentId.slice(0, SHORT_ID_LENGTH)),
-    fileNumber: mine ? self.fileNumber : (known?.fileNumber ?? ''),
-    photoUrl: mine ? (self.photoUrl ?? null) : (known?.photoUrl ?? null),
+    name: mine ? self.name : (filled(known?.name, profile?.firstNames) ?? UNKNOWN_NAME),
+    // Never a piece of the id: a student that neither Courses nor the profile names is "Estudiante".
+    lastName: mine ? self.lastName : (filled(known?.lastName, profile?.lastNames) ?? ''),
+    fileNumber: mine ? self.fileNumber : (filled(known?.fileNumber, profile?.fileNumber) ?? ''),
+    photoUrl: mine ? (self.photoUrl ?? null) : (known?.photoUrl ?? profile?.avatarUrl ?? null),
   };
 }
 

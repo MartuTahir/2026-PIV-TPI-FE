@@ -133,6 +133,15 @@ describe('cohort settings helpers', () => {
     ).toEqual(EMPTY_SETTINGS);
   });
 
+  it('keeps reading the legacy Git organization for the creation and cloning flows', () => {
+    expect(readCohortSettings({ gitOrganization: 'utn-frc-piv' }).gitOrganization).toBe(
+      'utn-frc-piv',
+    );
+    expect(readCohortSettings({ git_organization: 'utn-frc-piv' }).gitOrganization).toBe(
+      'utn-frc-piv',
+    );
+  });
+
   it('shows the display name when configured and the course base name otherwise', () => {
     expect(
       cohortDisplayName({

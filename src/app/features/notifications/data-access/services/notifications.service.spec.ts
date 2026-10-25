@@ -1,16 +1,20 @@
-import { HttpParams } from '@angular/common/http';
+import { HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { AppealReviewState } from '../../../chat/data-access/appeal-review-state.service';
 import type {
   NotificationCategoriesResponse,
   UnreadCountResponse,
@@ -35,6 +39,7 @@ class FakeEventSource {
   static last: FakeEventSource | null = null;
   closed = false;
   onmessage: ((event: MessageEvent<string>) => void) | null = null;
+  onopen: (() => void) | null = null;
   private readonly listeners = new Map<string, EventListener[]>();
 
   constructor(
@@ -69,6 +74,10 @@ class FakeEventSource {
 class HttpStub {
   readonly calls: RecordedCall[] = [];
   failPatch = false;
+  failUnread = false;
+  failCategories = false;
+  /** What a failing request throws: by default what the interceptor lets through with no answer. */
+  failure: unknown = new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' });
   failPost = false;
   pages = new Map<number, UserNotificationsPage>();
   unread: UnreadCountResponse = { count: 2 };
@@ -77,9 +86,11 @@ class HttpStub {
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.calls.push({ method: 'GET', endpoint, options });
     if (endpoint.endsWith('/unread-count')) {
+      if (this.failUnread) return throwError(() => this.failure);
       return of(this.unread as T);
     }
     if (endpoint.endsWith('/categories')) {
+      if (this.failCategories) return throwError(() => this.failure);
       return of(this.categories as T);
     }
     const page = pageOf(options);
@@ -93,7 +104,7 @@ class HttpStub {
   patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.calls.push({ method: 'PATCH', endpoint, body, options });
     if (this.failPatch) {
-      return throwError(() => new Error('patch failed'));
+      return throwError(() => this.failure);
     }
     return of(undefined as T);
   }
@@ -101,7 +112,7 @@ class HttpStub {
   post<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.calls.push({ method: 'POST', endpoint, body, options });
     if (this.failPost) {
-      return throwError(() => new Error('post failed'));
+      return throwError(() => this.failure);
     }
     return of(undefined as T);
   }
@@ -146,18 +157,19 @@ describe('NotificationsService', () => {
   let service: NotificationsService;
   let http: HttpStub;
   let router: { url: string };
-  let toast: { info: ReturnType<typeof vi.fn> };
+  let toast: { info: ReturnType<typeof vi.fn>; warning: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     http = new HttpStub();
     router = { url: '/dashboard' };
-    toast = { info: vi.fn() };
+    toast = { info: vi.fn(), warning: vi.fn() };
     FakeEventSource.last = null;
     const factory: NotificationEventSourceFactory = (url, withCredentials) =>
       new FakeEventSource(url, withCredentials) as unknown as EventSource;
 
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         NotificationsService,
         { provide: HttpGenericService, useValue: http },
         { provide: Router, useValue: router },
@@ -178,7 +190,8 @@ describe('NotificationsService', () => {
     expect(service.unreadCount()).toBe(2);
     const call = http.calls[0];
     expect(call?.endpoint).toBe('/api/notifications/unread-count');
-    expect(call?.options?.context).toBeUndefined();
+    expect(call?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
+    expect(call?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('renders 99+ once the unread count passes 99', () => {
@@ -237,7 +250,198 @@ describe('NotificationsService', () => {
     expect(service.unreadCount()).toBe(1);
     const patch = http.calls.find(call => call.method === 'PATCH');
     expect(patch?.endpoint).toBe('/api/notifications/a/read');
-    expect(patch?.options?.context).toBeUndefined();
+    // The service tells its own failures, so the interceptor's toast is off.
+    expect(patch?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('tells the person when marking one read never reached the server', () => {
+    http.pages.set(0, page(0, [notification('a')], false));
+    service.fetchNotifications(0, 10);
+    http.failPatch = true;
+
+    service.markAsRead('a');
+
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('marcar la notificación'));
+  });
+
+  it('tells an answered failure with the text it already carries, not the generic one', () => {
+    http.pages.set(0, page(0, [notification('a')], false));
+    service.fetchNotifications(0, 10);
+    http.failPatch = true;
+    const problem: ProblemDetails = {
+      type: 'about:blank',
+      title: 'Server error',
+      status: 500,
+      detail: 'x',
+      instance: '/',
+      requestId: 'r',
+    };
+    http.failure = new ApiError(problem, null, 'Esperá un momento y probá de nuevo.');
+
+    service.markAsRead('a');
+
+    expect(toast.warning).toHaveBeenCalledOnce();
+    expect(toast.warning).toHaveBeenCalledWith('Esperá un momento y probá de nuevo.');
+  });
+
+  it('tells a failed unread-count read once, until a read works again', () => {
+    http.failUnread = true;
+
+    service.fetchUnreadCount();
+    service.fetchUnreadCount();
+
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining('contador de notificaciones'),
+    );
+
+    http.failUnread = false;
+    service.fetchUnreadCount();
+    http.failUnread = true;
+    service.fetchUnreadCount();
+
+    expect(toast.warning).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells a failed categories read once, with its own text', () => {
+    http.failCategories = true;
+
+    service.fetchCategories();
+    service.fetchCategories();
+
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining('categorías de notificaciones'),
+    );
+    const call = http.calls.find(recorded => recorded.endpoint === '/api/notifications/categories');
+    expect(call?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('tells a server failure of the unread count once, with the text it carries', () => {
+    http.failUnread = true;
+    http.failure = new ApiError(
+      {
+        type: 'about:blank',
+        title: 'Internal Server Error',
+        status: 500,
+        detail: 'x',
+        instance: '/',
+        requestId: 'r',
+      },
+      null,
+      'El servidor tuvo un problema.',
+    );
+
+    service.fetchUnreadCount();
+    service.fetchUnreadCount();
+
+    expect(toast.warning).toHaveBeenCalledOnce();
+    expect(toast.warning).toHaveBeenCalledWith('El servidor tuvo un problema.');
+  });
+
+  it('tells a repeated failure of marking read once, until one works again', () => {
+    http.pages.set(0, page(0, [notification('a'), notification('b')], false));
+    service.fetchNotifications(0, 10);
+    http.failPatch = true;
+
+    service.markAsRead('a');
+    service.markAsRead('b');
+
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+
+    http.failPatch = false;
+    service.markAsRead('a');
+    http.failPatch = true;
+    service.markAsRead('b');
+
+    expect(toast.warning).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells a failed mark-all even when a failed mark-one was already told', () => {
+    http.pages.set(0, page(0, [notification('a')], false));
+    service.fetchNotifications(0, 10);
+    http.failPatch = true;
+    http.failPost = true;
+
+    service.markAsRead('a');
+    service.markAllAsRead();
+
+    expect(toast.warning).toHaveBeenCalledTimes(2);
+  });
+
+  it('stays quiet when the failure is a lost session, which already goes to login', () => {
+    http.failUnread = true;
+    http.failure = new ApiError(
+      {
+        type: 'about:blank',
+        title: 'Unauthorized',
+        status: 401,
+        detail: 'x',
+        instance: '/',
+        requestId: 'r',
+      },
+      null,
+      'Tu sesión terminó.',
+    );
+
+    service.fetchUnreadCount();
+
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it('stays quiet when the failure is a gate, which already takes the person to its page', () => {
+    http.failUnread = true;
+    http.failure = new ApiError(
+      {
+        type: 'https://errors.example/terms-pending',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'x',
+        instance: '/',
+        requestId: 'r',
+      },
+      'terms-pending',
+      'Tenés que aceptar los términos.',
+    );
+
+    service.fetchUnreadCount();
+
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it('does not let a silent failure use up the notice of an explicit one', () => {
+    http.pages.set(0, page(0, [notification('a')], false));
+    service.fetchNotifications(0, 10);
+    http.failPatch = true;
+
+    service.markAsRead('a', { silent: true });
+    service.markAsRead('a');
+
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells it when marking every notification read never reached the server', () => {
+    http.pages.set(0, page(0, [notification('a')], false));
+    service.fetchNotifications(0, 10);
+    http.failPost = true;
+
+    service.markAllAsRead();
+
+    expect(service.notifications()[0]?.isRead).toBe(false);
+    expect(toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining('marcar las notificaciones como leídas'),
+    );
+  });
+
+  it('does not tell a failed read the app made by itself (silent)', () => {
+    http.pages.set(0, page(0, [notification('a')], false));
+    service.fetchNotifications(0, 10);
+    http.failPatch = true;
+
+    service.markAsRead('a', { silent: true });
+
+    expect(service.notifications()[0]?.isRead).toBe(false);
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 
   it('keeps the optimistic read when the server accepts it', () => {
@@ -265,7 +469,8 @@ describe('NotificationsService', () => {
     expect(service.unreadCount()).toBe(2);
     const post = http.calls.find(call => call.method === 'POST');
     expect(post?.endpoint).toBe('/api/notifications/read-all');
-    expect(post?.options?.context).toBeUndefined();
+    expect(post?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
+    expect(post?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('opens one credentialed stream and ignores keep-alive comments', () => {
@@ -279,6 +484,47 @@ describe('NotificationsService', () => {
     FakeEventSource.last?.emit('message', ': keep-alive');
     expect(service.notifications()).toEqual([]);
     expect(service.unreadCount()).toBe(0);
+  });
+
+  it('counts every time the stream connects, so a reconnection can be told apart', () => {
+    service.connectStream();
+    expect(service.streamOpens()).toBe(0);
+
+    FakeEventSource.last?.onopen?.();
+    FakeEventSource.last?.onopen?.();
+
+    expect(service.streamOpens()).toBe(2);
+  });
+
+  it('counts the terms notices that arrive on the stream, and only those', () => {
+    service.connectStream();
+    const arrive = (id: string, notificationType: string): void => {
+      FakeEventSource.last?.emit(
+        'NOTIFICATION_RECEIVED',
+        JSON.stringify({
+          type: 'NOTIFICATION_RECEIVED',
+          occurred_at: '2026-09-29T12:00:00.000Z',
+          unread_count: 1,
+          notification: {
+            id,
+            user_id: 'user-1',
+            title: 'Aviso',
+            body: 'Llegó',
+            is_read: false,
+            created_at: '2026-09-29T12:00:00.000Z',
+            target_url: '/profile',
+            notification_type: notificationType,
+          },
+        }),
+      );
+    };
+    expect(service.termsNotices()).toBe(0);
+
+    arrive('n-1', 'TERMS_VERSION_SCHEDULED');
+    arrive('n-2', 'TERMS_VERSION_SCHEDULE_CANCELLED');
+    arrive('n-3', 'CHALLENGE_PUBLISHED');
+
+    expect(service.termsNotices()).toBe(2);
   });
 
   it('reads a snake_case stream event as camelCase', () => {
@@ -428,77 +674,6 @@ describe('NotificationsService', () => {
     );
 
     expect(toast.info).not.toHaveBeenCalled();
-  });
-
-  describe('appeal verdicts', () => {
-    function receiveVerdict(extra: Partial<UserNotification>): void {
-      service.connectStream();
-      FakeEventSource.last?.emit(
-        'NOTIFICATION_RECEIVED',
-        JSON.stringify({
-          type: 'NOTIFICATION_RECEIVED',
-          occurredAt: '2026-09-29T12:00:00.000Z',
-          unreadCount: 1,
-          notification: {
-            ...notification('verdict-1'),
-            title: 'chat:direct:reviewer-1',
-            body: 'Dejó el mensaje bloqueado.',
-            targetUrl: '/chat/channel-101',
-            notificationType: 'APPEAL_RESOLUTION',
-            ...extra,
-          },
-        }),
-      );
-    }
-
-    it('removes only the message the rejected appeal was about', () => {
-      const reviews = TestBed.inject(AppealReviewState);
-      reviews.markPending('m-1');
-      reviews.markPending('m-2');
-
-      receiveVerdict({ messageId: 'm-1', appealId: 'a-1', resolutionStatus: 'REJECTED' });
-
-      expect(reviews.isRemoved('m-1')).toBe(true);
-      expect(reviews.isRemoved('m-2')).toBe(false);
-      expect(reviews.isPending('m-2')).toBe(true);
-    });
-
-    it('does not remove the message when the teacher wrote "bloqueado" in an accepted verdict', () => {
-      const reviews = TestBed.inject(AppealReviewState);
-      reviews.markPending('m-1');
-
-      receiveVerdict({
-        messageId: 'm-1',
-        resolutionStatus: 'ACCEPTED',
-        body: 'Dejó el mensaje en el chat. No debería haber sido bloqueado.',
-      });
-
-      expect(reviews.isRemoved('m-1')).toBe(false);
-      expect(reviews.isPending('m-1')).toBe(false);
-    });
-
-    it('touches no message when the notice does not say which one it is about', () => {
-      const reviews = TestBed.inject(AppealReviewState);
-      reviews.markPending('m-1');
-
-      receiveVerdict({ resolutionStatus: 'REJECTED' });
-
-      expect(reviews.isRemoved('m-1')).toBe(false);
-      expect(reviews.isPending('m-1')).toBe(true);
-    });
-
-    it('ignores the verdict fields of a notice that is not an appeal resolution', () => {
-      const reviews = TestBed.inject(AppealReviewState);
-      reviews.markPending('m-1');
-
-      receiveVerdict({
-        notificationType: 'CHAT_MESSAGE',
-        messageId: 'm-1',
-        resolutionStatus: 'REJECTED',
-      });
-
-      expect(reviews.isRemoved('m-1')).toBe(false);
-    });
   });
 
   it('closes the stream', () => {
@@ -724,6 +899,31 @@ describe('NotificationsService', () => {
       );
       expect(call).toBeDefined();
       expect(call?.method).toBe('POST');
+    });
+  });
+
+  describe('sound notifications', () => {
+    it('plays category-specific sound when a new notification is received via stream', () => {
+      const soundEngine = TestBed.inject(NotificationSoundEngineService);
+      const playSpy = vi.spyOn(soundEngine, 'playSound').mockReturnValue(true);
+      service.connectStream();
+
+      const incoming: UserNotification = {
+        ...notification('notif-challenge-1'),
+        category: 'CHALLENGES',
+      };
+
+      FakeEventSource.last?.emit(
+        'NOTIFICATION_RECEIVED',
+        JSON.stringify({
+          type: 'NOTIFICATION_RECEIVED',
+          occurredAt: '2026-09-29T12:00:00.000Z',
+          unreadCount: 1,
+          notification: incoming,
+        }),
+      );
+
+      expect(playSpy).toHaveBeenCalledWith('CHALLENGES', 'notif-challenge-1');
     });
   });
 });

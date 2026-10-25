@@ -14,12 +14,16 @@ export const UNSPECIFIED_RULE = 'UNSPECIFIED';
 /** `suites[i]` optionally followed by `.rest`. */
 const SUITE_PATH = /^suites\[(\d+)\](?:\.(.+))?$/;
 
+/** `retiredIds` optionally followed by `[i]`. */
+const RETIRED_IDS_PATH = /^retiredIds(?:\[\d+\])?$/;
+
 /** Suite keys with their own control on the card. */
 const CARD_FIELDS: Readonly<Record<string, CardServerErrorField>> = {
   id: 'id',
   name: 'name',
   points: 'points',
   scoring: 'scoring',
+  visibility: 'visibility',
   select: 'select',
   'select.classes': 'classes',
   'select.methods': 'methods',
@@ -97,6 +101,10 @@ function targetOf(field: string, cardUids: readonly string[]): ValidationTarget 
       return { kind: 'execution', field: 'timeoutSec' };
     case 'limits.memoryMb':
       return { kind: 'execution', field: 'memoryMb' };
+  }
+
+  if (RETIRED_IDS_PATH.test(field)) {
+    return GENERAL;
   }
 
   const match = SUITE_PATH.exec(field);

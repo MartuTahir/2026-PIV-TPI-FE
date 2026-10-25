@@ -75,8 +75,8 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
 
 /**
  * Rules editor of a node or a unit, opened from it: what has to be completed before. The caller
- * passes the candidates (for a node, the nodes above it in its unit; for a unit, the units before
- * it — see `nodeRuleCandidates` / `unitRuleCandidates`) and the saved rule. Three steps:
+ * passes the candidates (for a node, every other mandatory node of the roadmap; for a unit, the
+ * units before it — see `nodeRuleCandidates` / `unitRuleCandidates`) and the saved rule. Three steps:
  * prerequisites, «todos / cualquiera» (only with two or more, skipped otherwise) and review.
  * With nothing to require it only says so. A node rule can also hold groups, each with its own
  * «todos / cualquiera» (`A y (B o C)`, one level of nesting): they are added, ticked and removed
@@ -99,6 +99,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
   ],
   template: `
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       size="md"
       [title]="key('titleFor') | t: { name: subject() }"
@@ -312,113 +313,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
       }
     </generic-drawer>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .pane {
-      display: grid;
-      gap: var(--space-3);
-    }
-    .pane h3 {
-      margin: 0;
-      font-size: 1rem;
-    }
-    .candidates {
-      display: grid;
-      gap: var(--space-1);
-      min-width: 0;
-      margin: 0;
-      padding: 0;
-      border: 0;
-    }
-    .candidates legend {
-      padding: 0;
-      margin-bottom: var(--space-1);
-      font-weight: 600;
-    }
-    .shortcut {
-      display: flex;
-    }
-    .group {
-      display: grid;
-      gap: var(--space-2);
-      padding: var(--space-3);
-      border: 1px solid var(--tpi-border);
-      border-radius: 0.5rem;
-      background: var(--tpi-surface);
-    }
-    .group-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-2);
-    }
-    .group-head h4 {
-      margin: 0;
-    }
-    .group-head h4:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .add-group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-    }
-    .hint {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-    .issues {
-      margin: 0;
-      padding-left: 1.25rem;
-    }
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-    .summary {
-      margin: 0;
-      font-size: 0.875rem;
-      color: var(--tpi-text-secondary);
-    }
-    .review {
-      display: grid;
-      gap: 0.375rem;
-      margin: 0;
-    }
-    .review div {
-      display: flex;
-      gap: var(--space-2);
-      font-size: 0.875rem;
-    }
-    .review dt {
-      min-width: 5rem;
-      color: var(--tpi-text-secondary);
-    }
-    .review dd {
-      margin: 0;
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
-    .actions {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      margin-top: var(--space-1);
-    }
-    .spacer {
-      flex: 1;
-    }
-  `,
+  styleUrl: './rules-wizard.component.css',
 })
 export class RulesWizardComponent {
   private readonly i18n = inject(I18nPort);

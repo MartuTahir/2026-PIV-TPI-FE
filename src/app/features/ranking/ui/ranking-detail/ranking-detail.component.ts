@@ -10,10 +10,14 @@ import {
   GenericBadgeShowcase,
   GenericButton,
   GenericEmptyState,
+  GenericProgress,
   GenericStat,
   GenericTitle,
+  ThemeService as UiThemeService,
 } from '@2026-p4-fe/ui';
 
+import { VisionService } from '../../../../core/a11y/vision.service';
+import { AccentService } from '../../../../core/accent/accent.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RankingOrder, RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
@@ -28,6 +32,8 @@ import {
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { StudentBadge } from '../../../roadmap/data-access/badges/badges.models';
 import { badgeShowcaseItem } from '../../../roadmap/data-access/badges/badge-showcase';
+import { ThemeService as RoadmapThemeService } from '../../../roadmap/data-access/theme/theme.service';
+import { insignia3dImageOf } from '../../../roadmap/ui/badge-icons/insignia-3d';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
 import { xpLevelPct } from './xp-bar';
 
@@ -63,6 +69,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
     GenericBadgeShowcase,
     GenericButton,
     GenericEmptyState,
+    GenericProgress,
     GenericStat,
     GenericAvatar,
     GenericTitle,
@@ -87,12 +94,39 @@ export class RankingDetailComponent {
    */
   readonly maxLives = input<number | null>(null);
 
+  /** Coins of the student (RF-RNK-07), from their account; null shows a dash (anonymous rows). */
+  readonly coins = input<number | null>(null);
+
+  /**
+   * Lives and the course maximum (PAR-12), drawn as hearts like the course card. Null while either
+   * is unknown: then the number alone, never hearts out of a made-up maximum.
+   */
+  protected readonly livesKnown = computed<{ lives: number; max: number } | null>(() => {
+    const lives = this.row().lives;
+    const max = this.maxLives();
+    if (lives === null || lives === undefined || max === null) return null;
+    return { lives, max: Math.max(max, lives) };
+  });
+
   /** Distance to the position above, measured by the page over the whole list. */
   readonly gap = input<PositionGap | null>(null);
 
   private readonly badgesData = inject(BadgesDataPort);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
+  private readonly uiTheme = inject(UiThemeService);
+  private readonly accent = inject(AccentService);
+  private readonly vision = inject(VisionService);
+  private readonly roadmapTheme = inject(RoadmapThemeService);
+
+  private insigniaThemeKey(): string {
+    return [
+      this.uiTheme.theme(),
+      this.accent.active(),
+      this.vision.mode(),
+      this.roadmapTheme.environment(),
+    ].join('|');
+  }
 
   protected readonly identified = computed(() => {
     const f = this.row();
@@ -154,9 +188,8 @@ export class RankingDetailComponent {
     if (!courseId || !f || !this.canSeeBadges()) {
       return null;
     }
-    // Own row: the session id (the fixture id may differ). Staff: the id of the row they opened.
-    const studentId = this.isMe() ? (this.auth.currentUser()?.id ?? f.studentId) : f.studentId;
-    return { courseId, studentId };
+    // `isMe` already matched the row with the session, so its id serves for both own and staff.
+    return { courseId, studentId: f.studentId };
   });
 
   protected readonly reloadCount = signal(0);
@@ -216,13 +249,17 @@ export class RankingDetailComponent {
   /** Earned badges for the UI kit's showcase: why each one was earned and when. */
   protected readonly earnedShowcase = computed(() => {
     this.i18n.lang(); // re-translate the descriptions when the language changes
-    return this.earnedBadges().map(badge => badgeShowcaseItem(this.i18n, badge, true));
+    const themeKey = this.insigniaThemeKey();
+    return this.earnedBadges().map(badge =>
+      badgeShowcaseItem(this.i18n, badge, true, insignia3dImageOf(badge.code, themeKey)),
+    );
   });
   /** Pending badges, greyed out by the showcase, with the criterion that earns them. */
   protected readonly pendingShowcase = computed(() => {
     this.i18n.lang();
+    const themeKey = this.insigniaThemeKey();
     return this.studentBadgesState().data.pending.map(badge =>
-      badgeShowcaseItem(this.i18n, badge, false),
+      badgeShowcaseItem(this.i18n, badge, false, insignia3dImageOf(badge.code, themeKey)),
     );
   });
 
@@ -280,8 +317,10 @@ export class RankingDetailComponent {
     return f ? promotionChecklist(f, this.total()) : null;
   });
 
-  protected toneOf(state: CheckState): 'success' | 'gold' | 'neutral' {
-    return state === 'ok' ? 'success' : state === 'pending' ? 'gold' : 'neutral';
+  protected toneOf(state: CheckState): 'success' | 'gold' | 'danger' | 'neutral' {
+    if (state === 'ok') return 'success';
+    if (state === 'pending') return 'gold';
+    return state === 'failed' ? 'danger' : 'neutral';
   }
 
   protected stateLabel(state: CheckState): string {

@@ -2,9 +2,10 @@ import '@angular/compiler';
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, Observable, Subject, of } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -20,13 +21,16 @@ import { ChatPeopleDirectory } from '../../data-access/chat-people-directory';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
+  AgentNotice,
   ChannelMessagePage,
   ChannelMuteState,
   Conversation,
   CourseChannel,
   LocalChatMessage,
 } from '../../data-access/chat.models';
+import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { ChatService } from '../../data-access/chat.service';
+import { ChatClearConfirmComponent } from '../../ui/chat-clear-confirm/chat-clear-confirm.component';
 import { CourseChannelPageComponent } from './course-channel-page.component';
 
 class MockChatService {
@@ -55,6 +59,7 @@ class MockChatService {
   });
 
   readonly reload = vi.fn();
+  readonly clearRoom = vi.fn((): Observable<void> => of(undefined));
 
   readonly conversationRows = signal<readonly Conversation[]>([]);
   readonly conversations = {
@@ -109,19 +114,30 @@ class MockAuthService {
 
 class MockChatChannelStateService {
   readonly messages = signal<readonly LocalChatMessage[]>([]);
+  readonly reportedMessageIds = signal<ReadonlySet<string>>(new Set());
   readonly pendingCount = signal(0);
 
   readonly replyTarget = signal<LocalChatMessage | null>(null);
+  readonly agentWaiting = signal<ReadonlySet<string>>(new Set());
+  readonly agentNotice = signal<AgentNotice | null>(null);
   initializeChannel = vi.fn();
+  dismissAgentNotice = vi.fn();
   leaveChannel = vi.fn();
   seedDelivered = vi.fn();
   sendMessage = vi.fn();
   startReply = vi.fn();
   cancelReply = vi.fn();
+  clearLocalMessages = vi.fn();
 }
 
 class MockToastService {
   readonly error = vi.fn();
+  readonly success = vi.fn();
+}
+
+class MockChatPanelDataService {
+  readonly refreshUnread = vi.fn();
+  readonly courses = vi.fn(() => []);
 }
 
 class MockChatStompService {
@@ -155,6 +171,7 @@ describe('CourseChannelPageComponent', () => {
   let channelState: MockChatChannelStateService;
   let stomp: MockChatStompService;
   let toast: MockToastService;
+  let panelData: MockChatPanelDataService;
   let queryParams: BehaviorSubject<ParamMap>;
 
   beforeEach(async () => {
@@ -163,6 +180,7 @@ describe('CourseChannelPageComponent', () => {
     channelState = new MockChatChannelStateService();
     stomp = new MockChatStompService();
     toast = new MockToastService();
+    panelData = new MockChatPanelDataService();
     queryParams = new BehaviorSubject(convertToParamMap({}));
 
     await TestBed.configureTestingModule({
@@ -186,6 +204,7 @@ describe('CourseChannelPageComponent', () => {
         { provide: ChatChannelStateService, useValue: channelState },
         { provide: ChatStompService, useValue: stomp },
         { provide: ToastService, useValue: toast },
+        { provide: ChatPanelDataService, useValue: panelData },
       ],
     }).compileComponents();
 
@@ -277,6 +296,7 @@ describe('CourseChannelPageComponent', () => {
       'STUDENT',
     ]);
     expect(fixture.componentInstance.mentionCandidates()).toEqual([
+      { userId: 'agent', name: 'agente', role: 'AGENT' },
       { userId: 'teacher-1', name: 'Brenda Gil', role: 'PROFESSOR' },
     ]);
   });
@@ -311,8 +331,9 @@ describe('CourseChannelPageComponent', () => {
       ]);
     });
 
-    it('offers the named members of an active group, without the author', () => {
+    it('offers the agent and the named members of an active group, without the author', () => {
       expect(fixture.componentInstance.mentionCandidates()).toEqual([
+        { userId: 'agent', name: 'agente', role: 'AGENT' },
         { userId: 'teacher-1', name: 'Brenda Gil', role: 'PROFESSOR' },
         { userId: 'student-2', name: 'Bruno Pérez', role: 'STUDENT' },
       ]);
@@ -332,12 +353,60 @@ describe('CourseChannelPageComponent', () => {
       ]);
     });
 
+    it('calls the agent by the text and never sends it as a person', () => {
+      fixture.componentInstance.send({
+        text: '@agente ¿qué es una pila? @Bruno Pérez',
+        mentions: ['agent', 'student-2'],
+      });
+
+      expect(channelState.sendMessage).toHaveBeenCalledWith(
+        'student-1',
+        '@agente ¿qué es una pila? @Bruno Pérez',
+        ['student-2'],
+      );
+    });
+
     it('shows the names of the people a line mentions, leaving unknown ones out', () => {
       channelState.messages.set([
         delivered('m-1', '@Bruno Pérez mirá', ['student-2', 'student-3']),
       ]);
 
       expect(fixture.componentInstance.messages()[0].mentions).toEqual(['Bruno Pérez']);
+    });
+  });
+
+  describe('the course @agente', () => {
+    it('names the agent lines as the agent and keeps their sources', () => {
+      channelState.messages.set([
+        {
+          ...delivered('m-1', 'Una pila es LIFO.'),
+          authorId: 'llm-service',
+          agent: true,
+          citations: [{ documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' }],
+        },
+      ]);
+
+      const [line] = fixture.componentInstance.messages();
+      expect(line.agent).toBe(true);
+      expect(line.authorRole).toBe('AGENT');
+      expect(line.authorName).toBe('Agente');
+      expect(line.citations).toEqual([
+        { documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' },
+      ]);
+    });
+
+    it('says the agent is thinking while a mention waits and forwards the notice', () => {
+      expect(fixture.componentInstance.agentThinking()).toBe(false);
+      channelState.agentWaiting.set(new Set(['m-1']));
+      channelState.agentNotice.set({ reason: 'QUOTA_EXCEEDED', retryAfterSeconds: 120 });
+
+      expect(fixture.componentInstance.agentThinking()).toBe(true);
+      expect(fixture.componentInstance.agentNotice()).toEqual({
+        reason: 'QUOTA_EXCEEDED',
+        retryAfterSeconds: 120,
+      });
+      fixture.componentInstance.dismissAgentNotice();
+      expect(channelState.dismissAgentNotice).toHaveBeenCalled();
     });
   });
 
@@ -454,6 +523,49 @@ describe('CourseChannelPageComponent', () => {
       'No se pudo cambiar el silencio del chat. Intentá de nuevo.',
     );
     expect(muteButton()?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  describe('clear chat', () => {
+    const clearButton = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'button.channel__clear',
+      );
+    const confirmClear = (): void => {
+      const confirm = fixture.debugElement.query(By.directive(ChatClearConfirmComponent))
+        .componentInstance as ChatClearConfirmComponent;
+      confirm.confirmed.emit();
+      fixture.detectChanges();
+    };
+
+    it('asks before clearing and does not call the server on the first click', () => {
+      clearButton()?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.confirmingClear()).toBe(true);
+      expect(chatService.clearRoom).not.toHaveBeenCalled();
+    });
+
+    it('clears the room, empties the thread, reloads the history and the unread count', () => {
+      chatService.reload.mockClear();
+
+      confirmClear();
+
+      expect(chatService.clearRoom).toHaveBeenCalledWith('channel-1');
+      expect(channelState.clearLocalMessages).toHaveBeenCalled();
+      expect(chatService.reload).toHaveBeenCalled();
+      expect(panelData.refreshUnread).toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalledWith('Vaciaste el chat');
+    });
+
+    it('keeps the thread and tells the person when the clear fails', () => {
+      chatService.clearRoom.mockReturnValueOnce(throwError(() => new Error('nope')));
+
+      confirmClear();
+
+      expect(channelState.clearLocalMessages).not.toHaveBeenCalled();
+      expect(panelData.refreshUnread).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith('No se pudo vaciar el chat. Intentá de nuevo.');
+    });
   });
 
   it('shows a send error for any other broker rejection', () => {

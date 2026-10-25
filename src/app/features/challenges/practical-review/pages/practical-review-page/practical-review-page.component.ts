@@ -10,8 +10,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { Observable } from 'rxjs';
+import { Observable, of, switchMap } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
@@ -28,9 +29,18 @@ import {
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
+import { InlineResultComponent } from '../../../practical-challenges/ui/inline-result/inline-result.component';
+import { toInlineResult } from '../../../practical-challenges/data-access/inline-attempt.models';
+import { InlineAttemptService } from '../../../practical-challenges/data-access/inline-attempt.service';
+import {
+  ChallengeType,
+  ResolutionMode,
+} from '../../../practical-challenges/data-access/practical-challenges.models';
+import { PracticalChallengesService } from '../../../practical-challenges/data-access/practical-challenges.service';
 import { trackingState } from '../../../data-access/submission-tracking.models';
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { EvidencePanelService } from '../../../practical-challenges/evidence/evidence-panel.service';
@@ -39,6 +49,8 @@ import { ReviewMarksService } from '../../../practical-challenges/evidence/data-
 import { SubmissionFile } from '../../data-access/attempt-feedback.models';
 import {
   REVIEW_BACK_URL,
+  correctionOfReview,
+  countedAttemptView,
   dimensionRows,
   feedbackKind,
   formatDuration,
@@ -46,20 +58,38 @@ import {
   legacyFeedback,
   qualityOf,
   readFailure,
+  refactoringEvidenceView,
   resultGate,
   rubricView,
+  technicalFailureOf,
   technicalState,
   telemetryOf,
 } from '../../data-access/attempt-feedback.rules';
 import { AttemptFeedbackService } from '../../data-access/attempt-feedback.service';
-import { CodeCommentDraft, ReviewError } from '../../data-access/code-review.models';
+import {
+  CodeCommentDraft,
+  CodeReviewView,
+  GradingFeedbackCommentInput,
+  RegradeList,
+  GradeChange,
+  PublishRequest,
+  ReviewError,
+} from '../../data-access/code-review.models';
 import { CodeReviewService } from '../../data-access/code-review.service';
+import { editHasChanges, gradingFeedbackOf } from '../../data-access/grading-feedback.rules';
+import { LlmGradingRubricService } from '../../../practical-challenges/data-access/llm-grading-rubric.service';
+import {
+  GradingFeedbackComponent,
+  GradingFeedbackSave,
+} from '../../ui/grading-feedback/grading-feedback.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
+import { CountedAttemptCardComponent } from '../../ui/counted-attempt-card/counted-attempt-card.component';
 import { DimensionBreakdownComponent } from '../../ui/dimension-breakdown/dimension-breakdown.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
 import { ReviewMetricsComponent } from '../../ui/review-metrics/review-metrics.component';
 import { ReviewMarkWarningComponent } from '../../ui/review-mark-warning/review-mark-warning.component';
+import { RefactoringEvidenceComponent } from '../../ui/refactoring-evidence/refactoring-evidence.component';
 import { RubricUsedComponent } from '../../ui/rubric-used/rubric-used.component';
 import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
 import {
@@ -69,6 +99,9 @@ import {
   SubmissionCodeViewerComponent,
 } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+
+/** How often a pending re-correction is asked again. */
+const REGRADE_POLL_MS = 5000;
 
 /** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
 export type ReviewView = 'unavailable' | 'loading' | 'error' | 'notCorrected' | 'hidden' | 'ready';
@@ -129,6 +162,12 @@ const TEACHER_PANELS: readonly ReviewPanel[] = [
   },
 ];
 
+/** The attempt being reviewed and the tab it opens on. */
+interface ReviewOpening {
+  readonly attemptId: string | null;
+  readonly tab: string;
+}
+
 /** Without a delivery the teacher only has the grade and the telemetry of the attempt. */
 const TEACHER_PANELS_WITHOUT_DELIVERY: readonly ReviewPanel[] = TEACHER_PANELS.filter(
   panel => panel.id === 'summary' || panel.id === 'telemetry',
@@ -142,14 +181,15 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
 };
 
 /**
- * Review of a corrected practical attempt: the academic result (Motor), the technical feedback
- * of the engine (Practical), the rubric it was graded with, the run telemetry and the frozen
- * code. Each source has its own loading and error state, so a failing code read or a missing
- * rubric never hides the grade or the feedback.
+ * Review of a corrected practical attempt: the academic result and the technical feedback of the
+ * correction that set it (both composed by Motor), the attempt that counts for its roadmap node,
+ * the rubric it was graded with, the run telemetry and the frozen code (Practical). Each source
+ * has its own loading and error state, so a failing code read or a missing rubric never hides
+ * the grade or the feedback.
  *
- * The route is `/attempts/:attemptId/review?challengeId=...`: Motor needs the challenge id to
- * read an attempt and the attempt list already carries it. This screen only reads; it never
- * opens, creates or resumes an attempt.
+ * The route is `/attempts/:attemptId/review`: Motor returns the challenge and the course with the
+ * review. A `challengeId` query parameter from older links is ignored. This screen only reads; it
+ * never opens, creates or resumes an attempt.
  */
 @Component({
   selector: 'app-practical-review-page',
@@ -170,14 +210,18 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     GenericTitle,
     HelpHintComponent,
     AiEvaluationComponent,
+    CountedAttemptCardComponent,
     DimensionBreakdownComponent,
     FindingsListComponent,
     ReviewMetricsComponent,
     ReviewMarkWarningComponent,
+    RefactoringEvidenceComponent,
     RubricUsedComponent,
     RunTelemetryComponent,
     SubmissionCodeViewerComponent,
     EvidencePanelPageComponent,
+    InlineResultComponent,
+    GradingFeedbackComponent,
   ],
   templateUrl: './practical-review-page.component.html',
   styleUrl: './practical-review-page.component.css',
@@ -189,10 +233,12 @@ export class PracticalReviewPageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(AttemptFeedbackService);
   private readonly reviews = inject(CodeReviewService);
+  private readonly llmRubric = inject(LlmGradingRubricService);
   private readonly reviewMarks = inject(ReviewMarksService);
   private readonly evidence = inject(EvidencePanelService);
   private readonly students = inject(EvidenceStudentService);
   readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -221,21 +267,57 @@ export class PracticalReviewPageComponent {
     if (this.isTeacher) return this.teacherBack().query;
     return this.backUrl() === REVIEW_BACK_URL ? null : { challengeId: this.challengeId() };
   });
-  /** Back to the tracking of the challenge, which needs its cohort; the catalog otherwise. */
+  /**
+   * Back to the student's grade breakdown when the review was opened from it (it sends the
+   * student); else to the tracking of the challenge, which needs its cohort; the catalog otherwise.
+   */
   private readonly teacherBack = computed(() => {
     const challengeId = this.challengeId();
     const cohortId = this.cohortId();
+    const studentId = this.breakdownStudentId();
+    if (challengeId && cohortId && studentId) {
+      return {
+        url: `/courses/${encodeURIComponent(cohortId)}/grades`,
+        query: { studentId, challengeId },
+        labelKey: 'courses.grades.breakdown.backToStudent',
+      };
+    }
     return challengeId && cohortId
-      ? { url: `/challenges/${encodeURIComponent(challengeId)}/tracking`, query: { cohortId } }
-      : { url: '/challenges', query: null };
+      ? {
+          url: `/challenges/${encodeURIComponent(challengeId)}/tracking`,
+          query: { cohortId },
+          labelKey: 'practicalReview.teacher.back',
+        }
+      : { url: '/challenges', query: null, labelKey: 'practicalReview.teacher.back' };
   });
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
-  readonly activeTab = linkedSignal<string | null, string>({
-    source: this.attemptId,
-    computation: () => 'summary',
+  /**
+   * The tab a link asks for (`?tab=technical` opens the delivery), only when this viewer has it;
+   * the summary otherwise. Each new attempt opens on it again.
+   */
+  private readonly opening = computed<ReviewOpening>(
+    () => {
+      const tab = this.query().get('tab');
+      const panels = this.isTeacher ? TEACHER_PANELS : STUDENT_PANELS;
+      return {
+        attemptId: this.attemptId(),
+        tab: tab && panels.some(panel => panel.id === tab) ? tab : 'summary',
+      };
+    },
+    { equal: (a, b) => a.attemptId === b.attemptId && a.tab === b.tab },
+  );
+  readonly activeTab = linkedSignal({
+    source: () => ({
+      opening: this.opening(),
+      panels: this.current() ? this.panels() : null,
+    }),
+    computation: ({ opening, panels }, previous): string => {
+      const selected = previous?.source.opening === opening ? previous.value : opening.tab;
+      return !panels || panels.some(panel => panel.id === selected) ? selected : 'summary';
+    },
   });
   readonly backLabelKey = computed(() =>
-    this.isTeacher ? 'practicalReview.teacher.back' : 'practicalReview.back',
+    this.isTeacher ? this.teacherBack().labelKey : 'practicalReview.back',
   );
   /** The panels of this viewer. A teacher sees the delivery only when the attempt has one. */
   readonly panels = computed<readonly ReviewPanel[]>(() => {
@@ -252,9 +334,9 @@ export class PracticalReviewPageComponent {
    * kept per attempt. The teacher route reads the evidence summary on opening anyway: the header
    * names the student from it.
    */
-  readonly telemetryOpen = linkedSignal<string | null, boolean>({
-    source: this.attemptId,
-    computation: () => false,
+  readonly telemetryOpen = linkedSignal<ReviewOpening, boolean>({
+    source: this.opening,
+    computation: opening => opening.tab === 'telemetry',
   });
 
   selectTab(id: string): void {
@@ -265,8 +347,23 @@ export class PracticalReviewPageComponent {
     if (id === 'telemetry') this.telemetryOpen.set(true);
     this.host.nativeElement.querySelector<HTMLElement>(`#student-review-tab-${id}`)?.focus();
   }
-  readonly challengeId = computed(() => safeId(this.query().get('challengeId')));
+  // ---- Motor: composed review (result and technical detail), attempt list and progress ----
+  readonly review = this.service.review(() => this.attemptId() ?? undefined);
+  /** The review of the attempt in the address bar; never the one of a previous attempt. */
+  private readonly reviewData = computed(() => {
+    const value = this.review.hasValue() ? this.review.value() : undefined;
+    return value?.attemptId === this.attemptId() ? value : undefined;
+  });
+  /** The academic result of the attempt in the address bar. */
+  readonly current = computed(() => this.reviewData()?.result);
+  /** Motor returns the challenge with the review, so the route needs only the attempt id. */
+  readonly challengeId = computed(() => this.current()?.challengeId ?? null);
+  readonly feedbackState = computed(() => this.reviewData()?.feedbackState);
   readonly cohortId = computed(() => safeId(this.query().get('cohortId')));
+  /** Sent only by the student's grade breakdown, so the teacher can go back to it. */
+  private readonly breakdownStudentId = computed(() =>
+    this.isTeacher ? safeId(this.query().get('studentId')) : null,
+  );
 
   // ---- teacher only: the student's name, read from the evidence summary of the attempt ----
   private readonly evidenceSummary = computed(() => {
@@ -298,19 +395,6 @@ export class PracticalReviewPageComponent {
     if (this.evidence.summaryError) return false;
     if (!this.evidenceSummary()) return true;
     return !!this.studentIdentity() && this.studentResource.isLoading();
-  });
-  private readonly ref = computed(() => {
-    const attemptId = this.attemptId();
-    const challengeId = this.challengeId();
-    return attemptId && challengeId ? { attemptId, challengeId } : undefined;
-  });
-
-  // ---- Motor: academic result, attempt list and progress ----
-  readonly result = this.service.result(this.ref);
-  /** The result of the attempt in the address bar; never the one of a previous attempt. */
-  readonly current = computed(() => {
-    const value = this.result.hasValue() ? this.result.value() : undefined;
-    return value?.attemptId === this.attemptId() ? value : undefined;
   });
   /** The teacher never reads the student's own review mark: the route is the student's. */
   readonly reviewMark = this.reviewMarks.myMark(
@@ -354,10 +438,25 @@ export class PracticalReviewPageComponent {
     () => this.list()?.attempts.find(item => item.attemptId === this.attemptId()) ?? null,
   );
 
+  // ---- Motor: the attempt that counts for the roadmap node of this attempt ----
+  private readonly countedRef = computed(() => {
+    const current = this.current();
+    return current?.courseId && current.nodeId
+      ? { courseId: current.courseId, nodeId: current.nodeId, challengeId: current.challengeId }
+      : undefined;
+  });
+  readonly countedAttempt = this.service.countedAttempt(this.countedRef);
+  readonly counted = computed(() =>
+    countedAttemptView(
+      this.countedAttempt.hasValue() ? this.countedAttempt.value() : undefined,
+      this.attemptId(),
+    ),
+  );
+
   readonly view = computed<ReviewView>(() => {
-    if (!this.ref()) return 'unavailable';
-    if (this.result.error()) {
-      return readFailure(this.result.error()) === 'unavailable' ? 'unavailable' : 'error';
+    if (!this.attemptId()) return 'unavailable';
+    if (this.review.error()) {
+      return readFailure(this.review.error()) === 'unavailable' ? 'unavailable' : 'error';
     }
     if (!this.current()) return 'loading';
     switch (this.gate()) {
@@ -370,21 +469,57 @@ export class PracticalReviewPageComponent {
     }
   });
 
-  /**
-   * The technical reads start only once Motor shows the grade. This is a protection of the
-   * interface (it avoids showing technical detail next to a hidden grade), not a security
-   * control: Practical decides access on its own.
-   */
+  /** Teachers can inspect a saved delivery before grading; students still need a visible grade. */
+  readonly canInspectSubmission = computed(
+    () => this.view() === 'ready' || (this.isTeacher && !!this.current()?.submittedAt),
+  );
+  /** Practical enforces access to the submission independently of Motor's grade visibility. */
   private readonly technicalId = computed(() =>
-    this.view() === 'ready' ? (this.attemptId() ?? undefined) : undefined,
+    this.canInspectSubmission() ? (this.attemptId() ?? undefined) : undefined,
   );
 
-  // ---- Practical: correction, submission and code ----
-  readonly correction = this.service.correction(this.technicalId);
+  // ---- Practical: submission and code (the correction now comes inside Motor's review) ----
+
+  // ---- Inline attempts (bug hunting, completion, SQL) ----
+  // They have no engine correction: the read above answers 404 and their result is inline/result.
+  // Only then is the attempt asked how it was solved, so an attempt solved on the desktop reads
+  // exactly what it always did.
+  private readonly challenges = inject(PracticalChallengesService);
+  private readonly inlineApi = inject(InlineAttemptService);
+  private readonly attemptContext = this.challenges.attemptContextResource(() =>
+    !this.isTeacher && this.correctionFailure() === 'unavailable'
+      ? (this.attemptId() ?? undefined)
+      : undefined,
+  );
+  /** Whether the student reviews an attempt that was solved in the browser. */
+  readonly isInline = computed(() => {
+    const detail = this.attemptContext.hasValue() ? this.attemptContext.value() : undefined;
+    return detail?.id === this.attemptId() && detail?.resolutionMode === ResolutionMode.Inline;
+  });
+  private readonly inlineResultResource = this.inlineApi.resultResource(() =>
+    this.isInline() ? (this.attemptId() ?? undefined) : undefined,
+  );
+  /** The grade of an inline attempt, with the verdict of each item. */
+  readonly inlineResult = computed(() => {
+    const wire = this.inlineResultResource.hasValue()
+      ? this.inlineResultResource.value()
+      : undefined;
+    return wire?.attempt_id === this.attemptId() && wire?.status === 'GRADED'
+      ? toInlineResult(wire)
+      : undefined;
+  });
+  /** Whether it is still being found out if the missing correction is an inline attempt. */
+  readonly inlinePending = computed(
+    () =>
+      this.correctionFailure() === 'unavailable' &&
+      !this.inlineResult() &&
+      (this.attemptContext.isLoading() ||
+        (this.isInline() && this.inlineResultResource.isLoading())),
+  );
   readonly submission = this.service.submission(this.technicalId);
-  readonly detailsOpen = linkedSignal<string | null, boolean>({
-    source: this.attemptId,
-    computation: () => false,
+  readonly detailsOpen = linkedSignal<ReviewOpening, boolean>({
+    source: this.opening,
+    computation: opening => opening.tab === 'review',
   });
   /** Keep the read alive after the first expansion, without refetching on every toggle. */
   private readonly aiEvaluationRequested = linkedSignal({
@@ -406,9 +541,9 @@ export class PracticalReviewPageComponent {
     const error = this.aiEvaluation.error();
     return error ? readFailure(error) : null;
   });
-  readonly codeOpen = linkedSignal<string | null, boolean>({
-    source: this.attemptId,
-    computation: () => false,
+  readonly codeOpen = linkedSignal<ReviewOpening, boolean>({
+    source: this.opening,
+    computation: opening => opening.tab === 'technical',
   });
   /** Changes first, as on GitHub; the whole file is read only once the reviewer asks for it. */
   readonly codeView = linkedSignal<string | null, CodeView>({
@@ -436,11 +571,122 @@ export class PracticalReviewPageComponent {
   readonly diff = this.service.diff(this.diffId);
 
   // ---- teacher only: the code review of the attempt (draft comments and published rounds) ----
-  /** Read only while the teacher has the code open; a student never sends this request. */
+  /**
+   * Read when the delivery is open (line comments) and when the review tab is open: the automatic
+   * feedback lives in the same answer and is shown without opening the code.
+   */
+  private readonly reviewReadId = computed(() =>
+    this.canInspectSubmission() && (this.codeOpen() || this.activeTab() === 'review')
+      ? this.technicalId()
+      : undefined,
+  );
   readonly codeReviews = this.reviews.review(() =>
+    this.isTeacher ? this.reviewReadId() : undefined,
+  );
+  // ---- student only: the published rounds of the attempt, read only ----
+  /** The student reads the published projection of the same answer. */
+  readonly studentReviews = this.reviews.studentReview(() =>
+    !this.isTeacher ? this.reviewReadId() : undefined,
+  );
+  /** `hasValue` first: reading the value of a resource in error state throws. */
+  readonly reviewList = computed<CodeReviewView | null>(() => {
+    if (this.isTeacher) return this.codeReviews.value() ?? null;
+    return this.studentReviews.hasValue() ? this.studentReviews.value() : null;
+  });
+
+  // ---- automatic grading feedback (Tema 05): published guidance and the teacher's draft ----
+  readonly gradingFeedback = computed(() =>
+    gradingFeedbackOf(
+      this.isTeacher
+        ? this.codeReviews.hasValue()
+          ? this.codeReviews.value()
+          : undefined
+        : this.studentReviews.hasValue()
+          ? this.studentReviews.value()
+          : undefined,
+    ),
+  );
+  private readonly gradingFeedbackOpen = computed(() => {
+    const view = this.gradingFeedback();
+    return !!view.published || !!view.draft;
+  });
+  /** Public criteria pinned to the attempt, read only when there is feedback to label. */
+  private readonly criteriaId = computed(() =>
+    this.gradingFeedbackOpen() ? this.technicalId() : undefined,
+  );
+  readonly llmCriteria = this.llmRubric.attemptCriteria(this.criteriaId);
+  readonly gradingCriteria = computed(() => {
+    const criteria = this.llmCriteria.hasValue() ? this.llmCriteria.value()?.criteria : undefined;
+    return (criteria ?? []).map(criterion => ({
+      criterionId: criterion.criterionId,
+      label: criterion.label,
+    }));
+  });
+  /** A feedback write is in flight; the panel waits for it. */
+  readonly feedbackBusy = signal(false);
+  readonly feedbackError = signal<ReviewError | null>(null);
+  // ---- teacher only: "what if" re-grades of the last published round ----
+  /** Not toasted: with the feature off the routes answer 404 and there is simply no result. */
+  readonly regrades = this.reviews.regrades(() =>
     this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
   );
-  readonly reviewList = computed(() => this.codeReviews.value() ?? null);
+  /** The last published round, when it has a suggestion to apply; the only one worth re-grading. */
+  readonly regradeRound = computed(() => {
+    const round = this.codeReviews.hasValue() ? this.codeReviews.value()?.published[0] : undefined;
+    return round?.comments.some(comment => comment.suggestion !== null) ? round : null;
+  });
+  /**
+   * The last list read. A failed poll leaves the resource in error, where `hasValue()` is false,
+   * so the last known list is kept: a pending re-correction must survive a transient failure.
+   */
+  private readonly knownRegrades = linkedSignal<RegradeList | undefined, RegradeList | null>({
+    source: () => (this.regrades.hasValue() ? this.regrades.value() : undefined),
+    computation: (list, previous) => list ?? previous?.value ?? null,
+  });
+  /** The newest re-correction of that round; an older round's result is not shown. */
+  readonly latestRegrade = computed(() => {
+    const round = this.regradeRound();
+    if (!round) return null;
+    return (
+      this.knownRegrades()?.regrades.find(item => item.codeReviewId === round.reviewId) ?? null
+    );
+  });
+  /** With the feature off the routes answer 404: there is nothing to offer, not even the button. */
+  readonly regradeHidden = computed(() => {
+    const error = this.regrades.error();
+    return error instanceof HttpErrorResponse && error.status === 404;
+  });
+  /** Offered only after one successful read says the feature answers; never while it is unknown. */
+  readonly regradeOffered = computed(
+    () => this.regradeRound() !== null && this.knownRegrades() !== null && !this.regradeHidden(),
+  );
+  /**
+   * Asks again only while the last known state is pending (the back gives it up after 30 minutes);
+   * the timer exists only then, and a failed read does not stop it.
+   */
+  private readonly regradePoll = effect(onCleanup => {
+    if (this.latestRegrade()?.status !== 'PENDING') return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible' && !this.regrades.isLoading()) {
+        this.regrades.reload();
+      }
+    }, REGRADE_POLL_MS);
+    onCleanup(() => clearInterval(timer));
+  });
+
+  // ---- teacher only: the grade in force and the revisions the teacher confirmed ----
+  /** Not toasted: a failed read just leaves the grade section without the grade in force. */
+  readonly gradeAdjustments = this.reviews.gradeAdjustments(() =>
+    this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
+  );
+  readonly gradeInfo = computed(() =>
+    this.gradeAdjustments.hasValue() ? (this.gradeAdjustments.value() ?? null) : null,
+  );
+  /** The newest published round, the one a grade is attached to. */
+  readonly lastPublished = computed(() =>
+    this.codeReviews.hasValue() ? (this.codeReviews.value()?.published[0] ?? null) : null,
+  );
+
   /** A save, publish or delete is in flight; the viewer waits for it. */
   readonly reviewBusy = signal(false);
   readonly reviewError = signal<ReviewError | null>(null);
@@ -460,9 +706,55 @@ export class PracticalReviewPageComponent {
     if (attemptId) this.runReview(this.reviews.deleteComment(attemptId, commentId));
   }
 
-  publishReview(summary: string | null): void {
+  /** Publishes the draft and, when the teacher also set a grade, confirms it for that round. */
+  publishReview(request: PublishRequest): void {
     const attemptId = this.attemptId();
-    if (attemptId) this.runReview(this.reviews.publish(attemptId, summary));
+    if (!attemptId) return;
+    const { summary, adjustment } = request;
+    const published = this.reviews.publish(attemptId, summary);
+    this.runReview(
+      adjustment
+        ? published.pipe(
+            switchMap(review =>
+              this.reviews.adjustGrade(attemptId, { ...adjustment, codeReviewId: review.reviewId }),
+            ),
+          )
+        : published,
+    );
+  }
+
+  /** Confirms a grade for the newest published round, apart from any publication. */
+  adjustGrade(change: GradeChange): void {
+    const attemptId = this.attemptId();
+    if (!attemptId) return;
+    const codeReviewId = this.lastPublished()?.reviewId ?? null;
+    this.runReview(this.reviews.adjustGrade(attemptId, { ...change, codeReviewId }));
+  }
+
+  requestRegrade(): void {
+    const attemptId = this.attemptId();
+    const round = this.regradeRound();
+    if (!attemptId || !round) return;
+    this.reviewError.set(null);
+    this.reviewBusy.set(true);
+    this.reviews.requestRegrade(attemptId, round.reviewId).subscribe({
+      next: regrade => {
+        // The answer is kept at once: if the read after it fails, the result is not lost.
+        this.knownRegrades.update(list => ({
+          ...list,
+          regrades: [
+            regrade,
+            ...(list?.regrades ?? []).filter(item => item.regradeId !== regrade.regradeId),
+          ],
+        }));
+        this.reviewBusy.set(false);
+        this.regrades.reload();
+      },
+      error: (error: unknown) => {
+        this.reviewBusy.set(false);
+        this.reviewError.set(error as ReviewError);
+      },
+    });
   }
 
   /** Runs one review request; the list is read again after it, and a failure is kept for the viewer. */
@@ -473,10 +765,84 @@ export class PracticalReviewPageComponent {
       next: () => {
         this.reviewBusy.set(false);
         this.codeReviews.reload();
+        this.gradeAdjustments.reload();
       },
       error: (error: unknown) => {
         this.reviewBusy.set(false);
         this.reviewError.set(error as ReviewError);
+        // A grade request is not idempotent and may have been saved before it failed: read the
+        // revisions (and the round, which may be published already) instead of guessing.
+        if ((error as ReviewError).action === 'adjust') {
+          this.codeReviews.reload();
+          this.gradeAdjustments.reload();
+        }
+      },
+    });
+  }
+
+  // ---- automatic grading feedback: private draft, publication and discard ----
+
+  /** Opens the teacher's private copy of the published automatic feedback. */
+  openFeedbackDraft(): void {
+    const attemptId = this.attemptId();
+    if (attemptId) this.runFeedback(this.reviews.openGradingFeedbackDraft(attemptId));
+  }
+
+  /**
+   * Saves the textual edits and, when asked, publishes right after. Publishing without changes
+   * goes straight to the publication: the backend answers 409 when the draft has no observations.
+   */
+  saveFeedback({ edit, publish }: GradingFeedbackSave): void {
+    const attemptId = this.attemptId();
+    if (!attemptId) return;
+    this.feedbackError.set(null);
+    this.feedbackBusy.set(true);
+    const saved: Observable<unknown> = editHasChanges(edit)
+      ? this.reviews.saveGradingFeedbackDraft(attemptId, edit)
+      : of(null);
+    saved
+      .pipe(
+        switchMap((): Observable<unknown> =>
+          publish ? this.reviews.publishGradingFeedbackDraft(attemptId) : of(null),
+        ),
+      )
+      .subscribe({
+        next: () => {
+          this.feedbackBusy.set(false);
+          this.codeReviews.reload();
+        },
+        error: (error: unknown) => {
+          this.feedbackBusy.set(false);
+          this.feedbackError.set(error as ReviewError);
+          // The draft may have been opened or saved partially: re-read what the backend kept.
+          this.codeReviews.reload();
+        },
+      });
+  }
+
+  /** Adds one observation to the teacher's draft, opening it first when needed. */
+  addFeedbackComment(input: GradingFeedbackCommentInput): void {
+    const attemptId = this.attemptId();
+    if (attemptId) this.runFeedback(this.reviews.addGradingFeedbackComment(attemptId, input));
+  }
+
+  /** Discards only the caller's private changes; the publication is kept. */
+  discardFeedbackDraft(): void {
+    const attemptId = this.attemptId();
+    if (attemptId) this.runFeedback(this.reviews.discardGradingFeedbackDraft(attemptId));
+  }
+
+  private runFeedback(request: Observable<unknown>): void {
+    this.feedbackError.set(null);
+    this.feedbackBusy.set(true);
+    request.subscribe({
+      next: () => {
+        this.feedbackBusy.set(false);
+        this.codeReviews.reload();
+      },
+      error: (error: unknown) => {
+        this.feedbackBusy.set(false);
+        this.feedbackError.set(error as ReviewError);
       },
     });
   }
@@ -490,14 +856,88 @@ export class PracticalReviewPageComponent {
     this.codeChallenge.hasValue() ? this.codeChallenge.value()?.language : undefined,
   );
 
-  readonly correctionData = computed(() => {
-    const value = this.correction.hasValue() ? this.correction.value() : undefined;
-    return value?.attemptId === this.attemptId() ? value : undefined;
+  /** Whether the reviewed challenge is a refactoring one, whose evidence lives in Practical. */
+  readonly isRefactoringChallenge = computed(
+    () =>
+      this.codeChallenge.hasValue() &&
+      this.codeChallenge.value()?.type === ChallengeType.Refactoring,
+  );
+
+  /**
+   * Correction read only for the teacher's refactoring review. Motor composes the grade and the
+   * generic feedback and never forwards the deterministic refactoring block, so it is always read
+   * from Practical. The correction id Motor returned is preferred; when it is absent (LLM
+   * publications) or not readable, the latest correction of the attempt is used instead.
+   */
+  private readonly refactoringByIdTarget = computed(() => {
+    if (!this.isTeacher || !this.isRefactoringChallenge()) return undefined;
+    const attemptId = this.technicalId();
+    const correctionId = this.reviewData()?.correctionId;
+    return attemptId && correctionId ? { attemptId, correctionId } : undefined;
   });
-  readonly correctionFailure = computed(() => {
-    const error = this.correction.error();
-    return error ? readFailure(error) : null;
+  private readonly refactoringCorrectionById = this.service.correction(this.refactoringByIdTarget);
+  private readonly refactoringLatestTarget = computed(() => {
+    if (!this.isTeacher || !this.isRefactoringChallenge()) return undefined;
+    const attemptId = this.technicalId();
+    if (!attemptId) return undefined;
+    if (!this.reviewData()?.correctionId) return attemptId;
+    if (this.refactoringCorrectionById.error()) return attemptId;
+    const byId = this.refactoringCorrectionById.hasValue()
+      ? this.refactoringCorrectionById.value()
+      : undefined;
+    return byId && !byId.refactoring ? attemptId : undefined;
   });
+  private readonly refactoringLatestCorrection = this.service.latestCorrection(
+    this.refactoringLatestTarget,
+  );
+  readonly refactoringCorrection = computed(() => {
+    const byId = this.refactoringCorrectionById.hasValue()
+      ? this.refactoringCorrectionById.value()
+      : undefined;
+    if (byId?.refactoring) return byId;
+    const latest = this.refactoringLatestCorrection.hasValue()
+      ? this.refactoringLatestCorrection.value()
+      : undefined;
+    return latest?.refactoring ? latest : (byId ?? latest);
+  });
+  readonly refactoringLoading = computed(
+    () =>
+      this.refactoringCorrectionById.isLoading() || this.refactoringLatestCorrection.isLoading(),
+  );
+  readonly refactoringError = computed(() => {
+    if (this.refactoringLoading()) return false;
+    const byId = this.refactoringCorrectionById.hasValue()
+      ? this.refactoringCorrectionById.value()
+      : undefined;
+    const latest = this.refactoringLatestCorrection.hasValue()
+      ? this.refactoringLatestCorrection.value()
+      : undefined;
+    // A readable correction is never an error, even when it has no evidence block: the panel says
+    // so instead. Only a failure that can change on retry is offered as one.
+    if (byId !== undefined || latest !== undefined) return false;
+    return [this.refactoringCorrectionById.error(), this.refactoringLatestCorrection.error()]
+      .filter((error): error is Error => !!error)
+      .some(error => readFailure(error) !== 'unavailable');
+  });
+  readonly refactoringEvidence = computed(() =>
+    refactoringEvidenceView(this.refactoringCorrection()?.refactoring),
+  );
+  /** A published LLM grade does not cap its verdict with the deterministic gates. */
+  readonly refactoringGradedByLlm = computed(() => !!this.refactoringCorrection()?.gradingFeedback);
+
+  retryRefactoringCorrection(): void {
+    if (this.refactoringByIdTarget()) this.refactoringCorrectionById.reload();
+    if (this.refactoringLatestTarget()) this.refactoringLatestCorrection.reload();
+  }
+
+  /** The correction that set the grade, only once the grade is visible. */
+  readonly correctionData = computed(() =>
+    this.technicalId() ? correctionOfReview(this.reviewData()) : undefined,
+  );
+  readonly correctionFailure = computed(() =>
+    this.technicalId() ? technicalFailureOf(this.feedbackState()) : null,
+  );
+  readonly correctionLoading = computed(() => this.review.isLoading());
   readonly technical = computed(() => {
     const data = this.correctionData();
     return data ? technicalState(data) : null;
@@ -569,9 +1009,12 @@ export class PracticalReviewPageComponent {
   readonly countedScore = computed(() =>
     this.progress.hasValue() ? (this.progress.value()?.countedScore ?? null) : null,
   );
-  readonly attemptsLeft = computed(() =>
-    this.progress.hasValue() ? (this.progress.value()?.attemptsLeft ?? null) : null,
-  );
+  /** From the node's counted attempt when there is one, else from the course progress. */
+  readonly attemptsLeft = computed(() => {
+    const fromNode = this.counted()?.attemptsLeft;
+    if (fromNode !== null && fromNode !== undefined) return fromNode;
+    return this.progress.hasValue() ? (this.progress.value()?.attemptsLeft ?? null) : null;
+  });
   readonly attemptsUsed = computed(() =>
     this.progress.hasValue() ? (this.progress.value()?.attemptsUsed ?? null) : null,
   );
@@ -644,18 +1087,21 @@ export class PracticalReviewPageComponent {
 
   reloadResult(): void {
     this.service.clearCache();
-    this.result.reload();
+    this.review.reload();
     this.attempts.reload();
     this.teacherAttempts.reload();
     this.progress.reload();
-    this.correction.reload();
+    this.countedAttempt.reload();
     this.submission.reload();
     this.aiEvaluation.reload();
+    this.retryRefactoringCorrection();
   }
 
+  /** Motor reads the correction again from Practical when the review is read again. */
   reloadCorrection(): void {
     this.service.clearCache();
-    this.correction.reload();
+    this.review.reload();
+    this.retryRefactoringCorrection();
   }
 
   reloadFiles(): void {
@@ -675,11 +1121,6 @@ export class PracticalReviewPageComponent {
   private formatDate(value: string | null | undefined): string | null {
     if (!value) return null;
     const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime())
-      ? null
-      : new Intl.DateTimeFormat(this.i18n.locale(), {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        }).format(parsed);
+    return Number.isNaN(parsed.getTime()) ? null : this.regional.dateTime(parsed);
   }
 }

@@ -1,4 +1,11 @@
 <section class="page" aria-labelledby="calibration-assignments-title">
+  <span class="tpi-sr-only" role="status">
+    @if (
+      (assignments.isLoading() && !assignments.value()) || (pending.isLoading() && !pending.value())
+    ) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <div class="title-row">
       <h2 id="calibration-assignments-title">
@@ -10,7 +17,12 @@
         [disabled]="assignments.isLoading() || pending.isLoading()"
         (click)="reload()"
       >
-        {{ 'courses.calibration.history.refresh' | t }}
+        {{
+          (assignments.isLoading() || pending.isLoading()
+            ? 'courses.calibration.history.refreshing'
+            : 'courses.calibration.history.refresh'
+          ) | t
+        }}
       </generic-button>
     </div>
     <p class="intro">{{ 'courses.calibration.assignments.intro' | t }}</p>
@@ -37,7 +49,7 @@
     @if (assignments.isLoading() && !assignments.value()) {
       <generic-skeleton variant="text" [lines]="3" />
     } @else if (assignments.error() && !assignments.value()) {
-      <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
+      <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
         <p>{{ 'courses.calibration.assignments.loadError' | t }}</p>
         <generic-button variant="ghost" size="sm" (click)="assignments.reload()">
           {{ 'courses.calibration.retry' | t }}
@@ -57,7 +69,9 @@
         [caption]="'courses.calibration.assignments.caption' | t"
       >
         <ng-template genericTableCell="run" let-row>
-          <a class="detail-link" [routerLink]="runLink(row)">{{ row['run'] }}</a>
+          <a class="detail-link" [routerLink]="runLink(row)" [attr.aria-label]="row['run_label']">
+            {{ row['run'] }}
+          </a>
         </ng-template>
         <ng-template genericTableCell="locked" let-row>
           @if (row['locked']) {
@@ -80,7 +94,7 @@
     @if (pending.isLoading() && !pending.value()) {
       <generic-skeleton variant="text" [lines]="3" />
     } @else if (pending.error() && !pending.value()) {
-      <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
+      <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
         <p>{{ 'courses.calibration.pending.loadError' | t }}</p>
         <generic-button variant="ghost" size="sm" (click)="pending.reload()">
           {{ 'courses.calibration.retry' | t }}

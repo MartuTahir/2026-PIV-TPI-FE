@@ -1,0 +1,125 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+
+import { GenericSkeleton } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CourseContentService } from '../../data-access/course-content.service';
+import { CourseHtmlPageService } from '../../data-access/course-html-page.service';
+import { isHtmlPage } from '../../data-access/html-page';
+import { HtmlPageFrameComponent } from '../../ui/html-page-frame/html-page-frame.component';
+
+/**
+ * An HTML page of the course as the students see it: a web page inside a sandboxed frame, with no
+ * way to its source. Professors land here too when they open it from the course.
+ */
+@Component({
+  selector: 'app-course-html-page-view-page',
+  standalone: true,
+  imports: [BackLinkComponent, ErrorStateComponent, GenericSkeleton, HtmlPageFrameComponent, TPipe],
+  template: `
+    <section class="page" aria-labelledby="html-page-view-title">
+      @if (cohortId(); as cohort) {
+        <app-back-link
+          [to]="['/courses', cohort, 'general']"
+          [label]="'courses.htmlPage.back' | t"
+        />
+      }
+      @if (page.hasValue() && content(); as current) {
+        <h1 id="html-page-view-title" class="title">{{ current.title }}</h1>
+        <app-html-page-frame [document]="page.value()" [label]="current.title" />
+      } @else if (failed()) {
+        <h1 id="html-page-view-title" class="tpi-sr-only">
+          {{ 'courses.htmlPage.viewTitle' | t }}
+        </h1>
+        <app-error-state
+          [title]="'courses.htmlPage.viewErrorTitle' | t"
+          [description]="'courses.htmlPage.viewErrorBody' | t"
+          [retryLabel]="'courses.common.retry' | t"
+          (retry)="retry()"
+        />
+      } @else {
+        <h1 id="html-page-view-title" class="tpi-sr-only">
+          {{ 'courses.htmlPage.viewTitle' | t }}
+        </h1>
+        <div class="loading" aria-busy="true">
+          <p class="tpi-sr-only" role="status">{{ 'courses.htmlPage.viewLoading' | t }}</p>
+          <generic-skeleton variant="title" aria-hidden="true" />
+          <generic-skeleton variant="text" [lines]="8" aria-hidden="true" />
+        </div>
+      }
+    </section>
+  `,
+  styles: `
+    .page,
+    .loading {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+      min-width: 0;
+    }
+
+    .title {
+      margin: 0;
+      color: var(--tpi-text);
+      overflow-wrap: anywhere;
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CourseHtmlPageViewPageComponent {
+  private readonly facade = inject(CohortContextFacade);
+  private readonly contents = inject(CourseContentService);
+  private readonly pages = inject(CourseHtmlPageService);
+  private readonly i18n = inject(I18nPort);
+
+  readonly contentId = input<string>();
+  /**
+   * Section that holds the page, from the query: the page is then looked up in that section's list,
+   * the same one the course showed it from. Without it, every material of the course is listed.
+   */
+  readonly sectionId = input<string>();
+
+  readonly cohortId = computed<string | undefined>(() => {
+    const id = this.facade.cohort()?.id?.trim();
+    return id?.length ? id : undefined;
+  });
+
+  /** The materials to find this page and its title in: its section's, or the whole course's. */
+  private readonly list = this.contents.listContents(
+    () => this.cohortId(),
+    () => this.sectionId(),
+    () => !this.sectionId(),
+  );
+
+  readonly content = computed(() => {
+    const id = this.contentId();
+    const items = this.list.hasValue() ? (this.list.value() ?? []) : [];
+    const match = items.find(item => item.id === id);
+    return match && isHtmlPage(match) && match.status === 'READY' ? match : null;
+  });
+
+  readonly page = rxResource({
+    params: () => {
+      const content = this.content();
+      return content ? { id: content.id, title: content.title, lang: this.i18n.lang() } : undefined;
+    },
+    stream: ({ params }) => this.pages.render(params.id, params.title),
+  });
+
+  /** The list failed, the page is not among it, or the page could not be read. */
+  readonly failed = computed(
+    () =>
+      this.list.status() === 'error' ||
+      (this.list.hasValue() && !this.content()) ||
+      this.page.status() === 'error',
+  );
+
+  retry(): void {
+    this.list.reload();
+    this.page.reload();
+  }
+}

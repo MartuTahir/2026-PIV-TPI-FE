@@ -1,10 +1,19 @@
-import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
-import { Router } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  viewChild,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { map } from 'rxjs';
 
-import { GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericSkeleton, GenericTabs, type GenericTabItem } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   LlmScope,
   MINE_SCOPE,
@@ -12,30 +21,65 @@ import {
 import { LlmProvidersPanelComponent } from '../../../admin/slices/09-llm-providers/pages/llm-providers-panel/llm-providers-panel.component';
 import { LlmFunctionsPanelComponent } from '../../../admin/slices/10-llm-models/pages/llm-functions-panel/llm-functions-panel.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { MyKeysConsumptionComponent } from '../my-keys-consumption/my-keys-consumption.component';
+import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.component';
+
+/** The two tabs of a teacher's course AI, in the order of the Backoffice (providers, then models). */
+export type CourseAiTab = 'providers' | 'models';
 
 /**
- * Curso → Configuración → IA del curso (teacher of the course): the teacher's own keys ("Mis
- * claves", usable in every course they teach) and which model each AI function uses in this
- * course. Same panels as the Backoffice (ADR-027 and its 16/10 amendment).
+ * Curso → Configuración → IA del curso. A teacher sees the course AI read only, on the same cards
+ * the platform screen uses, and turns on their personal key ("Tu key en este curso") in the card of
+ * any function. The keys live in
+ * their account ("Mis keys") and are managed here with the same providers panel as there. The page
+ * has two tabs like the Backoffice (providers, models). Only an ADMIN changes the platform models of
+ * the course.
  */
 @Component({
   selector: 'app-cohort-ai-settings-page',
-  imports: [GenericSkeleton, LlmFunctionsPanelComponent, LlmProvidersPanelComponent, TPipe],
+  imports: [
+    CourseAiPanelComponent,
+    GenericSkeleton,
+    GenericTabs,
+    LlmFunctionsPanelComponent,
+    LlmProvidersPanelComponent,
+    MyKeysConsumptionComponent,
+    TPipe,
+  ],
   templateUrl: './cohort-ai-settings-page.component.html',
   styleUrl: './cohort-ai-settings-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortAiSettingsPageComponent {
   private readonly facade = inject(CohortContextFacade);
-  private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18nPort);
 
-  /** The teacher's own keys: each teacher manages only theirs. */
+  /** The open tab; `?tab=providers|models` opens it from a link and survives a refresh. */
+  private readonly queryTab = toSignal(
+    this.route.queryParamMap.pipe(
+      map((params): CourseAiTab => (params.get('tab') === 'providers' ? 'providers' : 'models')),
+    ),
+    { initialValue: 'models' },
+  );
+  /** Follows the URL when it changes under the page (back button); a click sets it right away. */
+  readonly activeTab = linkedSignal<CourseAiTab>(() => this.queryTab());
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'providers', label: this.i18n.t('courses.aiSettings.tabs.providers') },
+      { id: 'models', label: this.i18n.t('courses.aiSettings.tabs.models') },
+    ];
+  });
+
+  /** The keys a teacher manages here are their own, the same ones as in the account. */
   readonly mine = MINE_SCOPE;
-  /** "Mis claves", to refresh it after "Usar en este curso". */
-  private readonly keys = viewChild<LlmProvidersPanelComponent>('keys');
-  /** "Usar en este curso" and the functions, to refresh them after "Mis claves" changes. */
-  private readonly functions = viewChild<LlmFunctionsPanelComponent>('functions');
+  private readonly personalKeys = viewChild(CourseAiPanelComponent);
+
+  /** An ADMIN changes the platform models of the course; a teacher only reads them. */
+  readonly isAdmin = computed(() => this.auth.currentUser()?.role === 'ADMIN');
 
   readonly scope = computed<LlmScope | null>(() => {
     const id = this.facade.cohort()?.id;
@@ -50,28 +94,20 @@ export class CohortAiSettingsPageComponent {
     }
   }
 
-  /** Removing a key in use: the functions are on this same page. */
-  focusFunctions(): void {
-    this.focus('functions-title-course');
+  /** @param tab id of the tab the teacher chose */
+  selectTab(tab: string): void {
+    const id: CourseAiTab = tab === 'providers' ? 'providers' : 'models';
+    this.activeTab.set(id);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: id },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
-  /** "Usar en este curso" can save a new key of mine: "Mis claves" shows it right away. */
-  reloadKeys(): void {
-    this.keys()?.cards.reload();
-  }
-
-  /** Both panels show my keys: one that changed in "Mis claves" is offered (or not) right away. */
-  reloadFunctions(): void {
-    this.functions()?.refreshKeys();
-  }
-
-  private focus(id: string): void {
-    const target = this.document.getElementById(id);
-    if (!target) {
-      return;
-    }
-    target.setAttribute('tabindex', '-1');
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    target.focus({ preventScroll: true });
+  /** A key was added, edited, rotated or removed: the models to turn on follow it. */
+  refreshPersonalKeys(): void {
+    this.personalKeys()?.refreshKeys();
   }
 }

@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { unsavedChangesGuard } from '../../../challenges/data-access/unsaved-changes.guard';
@@ -15,7 +15,9 @@ import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { CohortParametersPageComponent } from '../cohort-parameters-page/cohort-parameters-page.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
+import { disclosureToggle, isDisclosureOpen } from '../../../../testing/disclosure.testing';
 
 /**
  * Page-level tests for the settings screen: the real page, form, sections and kit
@@ -26,6 +28,7 @@ import { CohortSettingsPageComponent } from './cohort-settings-page.component';
 class GeneralPageStub {}
 
 class CoursesServiceStub {
+  getCohortById = vi.fn<(id: string) => Observable<CourseCohortDetail>>();
   updateCohortConfiguration =
     vi.fn<
       (id: string, payload: UpdateCohortConfigurationRequest) => Observable<CourseCohortDetail>
@@ -46,11 +49,23 @@ class CoursesServiceStub {
     () =>
       ({
         value: signal(undefined),
+        hasValue: () => false,
         isLoading: signal(false),
         error: signal<unknown>(null),
         reload: vi.fn(),
       }) as unknown as HttpResourceRef<undefined>,
   );
+  getCohortGitConfigResource = vi.fn(
+    () =>
+      ({
+        value: signal(undefined),
+        hasValue: () => false,
+        isLoading: signal(false),
+        error: signal<unknown>(null),
+        reload: vi.fn(),
+      }) as unknown as HttpResourceRef<undefined>,
+  );
+  startCohortGithubInstallation = vi.fn();
 }
 
 describe('CohortSettingsPageComponent (integration)', () => {
@@ -118,6 +133,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
     canWrite = true,
     status: CourseCohortDetail['status'] = 'ACTIVE',
   ): Promise<void> {
+    service.getCohortById.mockReturnValue(of({ ...cohort, status }));
     facade.setCohort({ ...cohort, status });
     facade.setMembership({
       courseCohortId: cohort.id,
@@ -140,7 +156,9 @@ describe('CohortSettingsPageComponent (integration)', () => {
             canDeactivate: [unsavedChangesGuard],
             component: CohortSettingsPageComponent,
           },
+          { path: 'courses/:cohortId/settings/calibration', component: GeneralPageStub },
           { path: 'courses/:cohortId/general', component: GeneralPageStub },
+          { path: 'courses/:cohortId/parameters', component: CohortParametersPageComponent },
           { path: 'courses', component: GeneralPageStub },
         ]),
         CohortContextFacade,
@@ -178,6 +196,88 @@ describe('CohortSettingsPageComponent (integration)', () => {
 
   afterEach(() => {
     document.querySelectorAll('generic-confirm-modal').forEach(modal => modal.remove());
+  });
+
+  it('rereads calibration when returning from another child route', async () => {
+    await open(true, 'DRAFT');
+    await harness.navigateByUrl('/courses/cohort-1/settings/calibration');
+    service.getCohortById.mockClear();
+    service.getCohortById.mockReturnValueOnce(
+      of({ ...cohort, status: 'DRAFT', aiEnabled: true, calibrationStatus: 'APPROVED' }),
+    );
+
+    const approved = await harness.navigateByUrl(
+      '/courses/cohort-1/settings',
+      CohortSettingsPageComponent,
+    );
+    await settle();
+
+    expect(service.getCohortById).toHaveBeenCalledExactlyOnceWith('cohort-1');
+    expect(approved.calibrationRequirement()).toBe('met');
+    expect(approved.aiCalibrationHint()).toBe('');
+
+    await harness.navigateByUrl('/courses/cohort-1/settings/calibration');
+    service.getCohortById.mockReturnValueOnce(
+      of({ ...cohort, status: 'DRAFT', aiEnabled: true, calibrationStatus: 'PENDING' }),
+    );
+    const suspended = await harness.navigateByUrl(
+      '/courses/cohort-1/settings',
+      CohortSettingsPageComponent,
+    );
+    await settle();
+
+    expect(service.getCohortById).toHaveBeenCalledTimes(2);
+    expect(suspended.calibrationRequirement()).toBe('unmet');
+    expect(suspended.aiCalibrationHint()).toContain('calibración');
+  });
+
+  it('treats an accepted AI request as saved while waiting for calibration', async () => {
+    service.updateCohortConfiguration.mockReturnValueOnce(
+      of({
+        ...cohort,
+        aiEnabled: false,
+        calibrationStatus: 'PENDING',
+        aiRequestedAt: '2026-10-24T05:20:15Z',
+        nextStep: 'calibrate',
+      }),
+    );
+    await open();
+    facade.setCohort({ ...cohort, aiEnabled: false, calibrationStatus: 'PENDING' });
+    await settle();
+    disclosureToggle(section('ai'))!.click();
+    const aiSwitch = section('ai').querySelector<HTMLInputElement>('generic-switch input');
+    aiSwitch!.click();
+    await settle();
+    expect(saveStatus()).toContain('1 cambio sin guardar');
+    saveBarButton('Guardar cambios').click();
+    await settle();
+    const settings = harness.routeDebugElement!.componentInstance as CohortSettingsPageComponent;
+    expect(facade.cohort()?.aiEnabled).toBe(false);
+    expect(settings.aiRequested()).toBe(true);
+    expect(saveStatus()).toBe('Cambios guardados');
+    expect(saveBarButton('Guardar cambios').disabled).toBe(true);
+    expect(aiSwitch?.checked).toBe(true);
+    expect(section('ai').textContent).toContain('Pedido de IA registrado');
+    expect(disclosureToggle(section('ai'))?.textContent).toContain('Pedido de IA pendiente');
+
+    aiSwitch!.click();
+    await settle();
+    service.updateCohortConfiguration.mockReturnValueOnce(
+      of({
+        ...cohort,
+        aiEnabled: false,
+        calibrationStatus: 'PENDING',
+        aiRequestedAt: null,
+      }),
+    );
+    saveBarButton('Guardar cambios').click();
+    await settle();
+    expect(service.updateCohortConfiguration).toHaveBeenLastCalledWith('cohort-1', {
+      aiEnabled: false,
+    });
+    expect(facade.cohort()?.aiRequestedAt).toBeNull();
+    expect(saveStatus()).toBe('Cambios guardados');
+    expect(saveBarButton('Guardar cambios').disabled).toBe(true);
   });
 
   it('marks the edited section and counts the change in the save bar', async () => {
@@ -218,7 +318,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
 
   it('opens the closed section with the invalid field instead of saving', async () => {
     await open();
-    expect(section('enrollment').querySelector('details')?.open).toBe(false);
+    expect(isDisclosureOpen(section('enrollment'))).toBe(false);
 
     type(maxStudentsInput(), '999');
     expect(section('enrollment').classList).toContain('is-invalid');
@@ -227,7 +327,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
     await settle();
 
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
-    expect(section('enrollment').querySelector('details')?.open).toBe(true);
+    expect(isDisclosureOpen(section('enrollment'))).toBe(true);
     expect(saveStatus()).not.toContain('cambio sin guardar');
   });
 
@@ -293,6 +393,30 @@ describe('CohortSettingsPageComponent (integration)', () => {
 
     expect(await router.navigateByUrl('/courses/cohort-1/general')).toBe(true);
     expect(router.url).toBe('/courses/cohort-1/general');
+  });
+
+  it('moves to the parameters tab without asking when nothing changed', async () => {
+    await open();
+
+    expect(await router.navigateByUrl('/courses/cohort-1/parameters')).toBe(true);
+    await settle();
+
+    expect(root().querySelector('app-cohort-parameters-editor')).toBeTruthy();
+    expect(root().querySelector('app-cohort-settings-form')).toBeNull();
+  });
+
+  it('asks before moving to the parameters tab with pending settings', async () => {
+    await open();
+    type(displayNameInput(), 'Comisión 2');
+
+    expect(await router.navigateByUrl('/courses/cohort-1/parameters')).toBe(false);
+    await settle();
+    dialogButton('generic-confirm-modal.leave-confirmation', 'Salir sin guardar')!.click();
+    await settle();
+    await settle();
+
+    expect(router.url).toBe('/courses/cohort-1/parameters');
+    expect(root().querySelector('app-cohort-parameters-editor')).toBeTruthy();
   });
 
   it('runs the danger zone actions on their own, apart from the global save', async () => {

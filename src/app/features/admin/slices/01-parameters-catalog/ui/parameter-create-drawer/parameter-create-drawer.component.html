@@ -20,7 +20,7 @@
     }
 
     <div class="fields-grid">
-      <!-- Clave única -->
+      <!-- Unique key -->
       <generic-input
         class="field-span-2"
         [label]="'admin.backoffice.parameters.create.keyLabel' | t"
@@ -29,11 +29,11 @@
         [required]="true"
         [maxlength]="50"
         [error]="touched() ? keyError() : ''"
-        [disabled]="submitting()"
+        [disabled]="isCapabilityLocked() || submitting()"
         [(value)]="paramKey"
       />
 
-      <!-- Nombre descriptivo -->
+      <!-- Descriptive name -->
       <generic-input
         class="field-span-2"
         [label]="'admin.backoffice.parameters.create.nameLabel' | t"
@@ -42,39 +42,116 @@
         [required]="true"
         [maxlength]="100"
         [error]="touched() ? nameError() : ''"
-        [disabled]="submitting()"
+        [disabled]="isCapabilityLocked() || submitting()"
         [(value)]="name"
       />
 
-      <!-- Módulo responsable -->
+      <!-- Owning microservice -->
       <generic-select
         class="field-span-2"
         [label]="'admin.backoffice.parameters.create.serviceLabel' | t"
         [hint]="'admin.backoffice.parameters.create.serviceHint' | t"
         [options]="ownerMicroserviceOptions()"
         [disabled]="submitting()"
-        [(value)]="ownerMicroservice"
+        [value]="ownerMicroservice()"
+        (valueChange)="onOwnerMicroserviceChange($event)"
       />
 
-      <!-- Clasificación (parameter_type) -->
+      <!-- Declared capabilities or manual entry -->
+      <generic-select
+        class="field-span-2"
+        [label]="'admin.backoffice.parameters.create.capabilitySelectLabel' | t"
+        [hint]="'admin.backoffice.parameters.create.capabilitySelectHint' | t"
+        [options]="capabilityOptions()"
+        [disabled]="submitting()"
+        [value]="selectedCapabilityKey()"
+        (valueChange)="onCapabilityChange($event)"
+      />
+
+      @if (!ownerMicroservice()) {
+        <p class="field-span-2 empty-caps-hint">
+          {{ 'admin.backoffice.parameters.create.capabilitiesOwnerRequired' | t }}
+        </p>
+      } @else if (capabilitiesLoading()) {
+        <div class="field-span-2" aria-live="polite" role="status">
+          <generic-spinner
+            size="sm"
+            [label]="'admin.backoffice.parameters.create.capabilitiesLoading' | t"
+          />
+        </div>
+      } @else if (capabilitiesFailed()) {
+        <div class="field-span-2">
+          <generic-callout
+            tone="danger"
+            [title]="'admin.backoffice.parameters.create.capabilitiesLoadErrorTitle' | t"
+          >
+            <p>{{ 'admin.backoffice.parameters.create.capabilitiesLoadErrorBody' | t }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="retryCapabilities.emit()">
+              {{ 'admin.backoffice.parameters.create.capabilitiesRetry' | t }}
+            </generic-button>
+          </generic-callout>
+        </div>
+      } @else if (capabilities().length === 0) {
+        <p class="field-span-2 empty-caps-hint">
+          {{ 'admin.backoffice.parameters.create.emptyCapabilitiesHint' | t }}
+        </p>
+      }
+
+      @if (rejectedCapabilities().length > 0) {
+        <div class="field-span-2">
+          <generic-callout
+            tone="warning"
+            [title]="'admin.backoffice.parameters.create.rejectedCalloutTitle' | t"
+          >
+            <ul>
+              @for (rej of rejectedCapabilities(); track rej.param_key) {
+                <li>
+                  <strong>{{ rej.param_key }}</strong>
+                  : {{ 'admin.backoffice.parameters.create.rejectedReason' | t }}
+                </li>
+              }
+            </ul>
+          </generic-callout>
+        </div>
+      }
+
+      @if (selectedCapability(); as cap) {
+        @if (cap.readiness === 'PLANNED') {
+          <div class="field-span-2">
+            <generic-callout
+              tone="warning"
+              [title]="'admin.backoffice.parameters.create.plannedCalloutTitle' | t"
+            >
+              <p>
+                {{
+                  'admin.backoffice.parameters.create.plannedCalloutMessage'
+                    | t: { micro: ownerMicroservice() }
+                }}
+              </p>
+            </generic-callout>
+          </div>
+        }
+      }
+
+      <!-- Classification (parameter_type) -->
       <generic-select
         [label]="'admin.backoffice.parameters.create.paramTypeLabel' | t"
         [hint]="'admin.backoffice.parameters.create.paramTypeHint' | t"
         [options]="parameterTypeOptions()"
-        [disabled]="submitting()"
+        [disabled]="isCapabilityLocked() || submitting()"
         [(value)]="parameterType"
       />
 
-      <!-- Tipo de dato (value_type) -->
+      <!-- Value type (value_type) -->
       <generic-select
         [label]="'admin.backoffice.parameters.create.valueTypeLabel' | t"
         [hint]="'admin.backoffice.parameters.create.valueTypeHint' | t"
         [options]="valueTypeOptions()"
-        [disabled]="submitting()"
+        [disabled]="isCapabilityLocked() || submitting()"
         [(value)]="valueType"
       />
 
-      <!-- Valor inicial por defecto (default_value) -->
+      <!-- Default value (default_value) -->
       @if (isJsonStructureType()) {
         <generic-textarea
           class="field-span-2"
@@ -100,21 +177,29 @@
         />
       }
 
-      <!-- Descripción funcional -->
+      <!-- Functional description -->
       <generic-textarea
         class="field-span-2"
         [label]="'admin.backoffice.parameters.create.descriptionLabel' | t"
         [hint]="'admin.backoffice.parameters.create.descriptionHint' | t"
         [placeholder]="'admin.backoffice.parameters.create.descriptionPlaceholder' | t"
-        [disabled]="submitting()"
+        [disabled]="isCapabilityLocked() || submitting()"
         [(value)]="description"
       />
 
-      <!-- Restricciones según tipo de dato -->
-      <fieldset class="rules-fieldset field-span-2">
-        <legend class="rules-legend">
-          {{ 'admin.backoffice.parameters.create.rulesTitle' | t }}
-        </legend>
+      <!-- Constraints by value type -->
+      <!-- The group takes its name from the heading, not from a legend, so the help can sit beside it. -->
+      <fieldset
+        class="rules-fieldset field-span-2"
+        role="group"
+        aria-labelledby="h-create-parameter-rules"
+      >
+        <div class="title-row">
+          <generic-title id="h-create-parameter-rules" [level]="3">
+            {{ 'admin.backoffice.parameters.create.rulesTitle' | t }}
+          </generic-title>
+          <app-help-hint [topic]="help.validationRules" />
+        </div>
 
         @if (isNumericType()) {
           <div class="numeric-rules-grid">
@@ -138,13 +223,73 @@
           @if (touched() && numericRangeError()) {
             <p class="rules-range-error" role="alert">{{ numericRangeError() }}</p>
           }
-        } @else if (isJsonStructureType()) {
+        } @else if (isStringType()) {
+          <div class="numeric-rules-grid">
+            <generic-input
+              [label]="'admin.backoffice.parameters.create.minLengthLabel' | t"
+              type="number"
+              [placeholder]="'admin.backoffice.parameters.create.minLengthPlaceholder' | t"
+              [error]="touched() ? minLengthError() : ''"
+              [disabled]="submitting()"
+              [(value)]="minLength"
+            />
+            <generic-input
+              [label]="'admin.backoffice.parameters.create.maxLengthLabel' | t"
+              type="number"
+              [placeholder]="'admin.backoffice.parameters.create.maxLengthPlaceholder' | t"
+              [error]="touched() ? maxLengthError() : ''"
+              [disabled]="submitting()"
+              [(value)]="maxLength"
+            />
+            <generic-input
+              class="field-span-2"
+              [label]="'admin.backoffice.parameters.create.patternLabel' | t"
+              [hint]="'admin.backoffice.parameters.create.patternHint' | t"
+              [placeholder]="'admin.backoffice.parameters.create.patternPlaceholder' | t"
+              [error]="touched() ? patternError() : ''"
+              [disabled]="submitting()"
+              [(value)]="pattern"
+            />
+            <generic-checkbox
+              class="field-span-2"
+              [label]="'admin.backoffice.parameters.create.allowBlankLabel' | t"
+              [description]="'admin.backoffice.parameters.create.allowBlankHint' | t"
+              [disabled]="submitting()"
+              [(checked)]="allowBlank"
+            />
+          </div>
+          @if (touched() && lengthRangeError()) {
+            <p class="rules-range-error" role="alert">{{ lengthRangeError() }}</p>
+          }
+        } @else if (isArrayType()) {
+          <div class="numeric-rules-grid">
+            <generic-input
+              [label]="'admin.backoffice.parameters.create.minItemsLabel' | t"
+              type="number"
+              [placeholder]="'admin.backoffice.parameters.create.minItemsPlaceholder' | t"
+              [error]="touched() ? minItemsError() : ''"
+              [disabled]="submitting()"
+              [(value)]="minItems"
+            />
+            <generic-input
+              [label]="'admin.backoffice.parameters.create.maxItemsLabel' | t"
+              type="number"
+              [placeholder]="'admin.backoffice.parameters.create.maxItemsPlaceholder' | t"
+              [error]="touched() ? maxItemsError() : ''"
+              [disabled]="submitting()"
+              [(value)]="maxItems"
+            />
+          </div>
+          @if (touched() && itemsRangeError()) {
+            <p class="rules-range-error" role="alert">{{ itemsRangeError() }}</p>
+          }
+        } @else if (isObjectType()) {
           <generic-textarea
             [label]="'admin.backoffice.parameters.create.jsonRulesLabel' | t"
             [hint]="'admin.backoffice.parameters.create.jsonRulesHint' | t"
             [placeholder]="'admin.backoffice.parameters.create.jsonRulesPlaceholder' | t"
             [error]="touched() ? jsonRulesError() : ''"
-            [disabled]="submitting()"
+            [disabled]="isCapabilityLocked() || submitting()"
             [(value)]="jsonRules"
           />
         } @else {

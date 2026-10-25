@@ -18,11 +18,14 @@ import {
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
+  GenericTitle,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { COURSES_HELP_TOPICS } from '../../../help-topics';
 import {
   AttendanceClass,
   AttendanceStatus,
@@ -51,7 +54,9 @@ const PAGE_SIZE = 10;
     GenericStat,
     GenericTable,
     GenericTableCell,
+    GenericTitle,
     GenericTooltip,
+    HelpHintComponent,
     AttendanceObservationComponent,
     AttendanceStatusChipComponent,
     TPipe,
@@ -74,7 +79,7 @@ const PAGE_SIZE = 10;
           [description]="'courses.attendance.mine.loadErrorHint' | t"
         >
           <generic-button action variant="secondary" size="sm" (click)="history.reload()">
-            {{ 'courses.common.retry' | t }}
+            {{ 'common.actions.retry' | t }}
           </generic-button>
         </generic-empty-state>
       } @else if (history.value(); as data) {
@@ -101,18 +106,12 @@ const PAGE_SIZE = 10;
         </ng-template>
 
         <div class="stats">
-          <generic-stat
-            [label]="'courses.attendance.history.stats.classes' | t"
-            [value]="data.classesGiven"
-          />
           <div class="stat">
             <generic-stat
               [label]="'courses.attendance.mine.stats.absences' | t"
               [value]="absencesText()"
+              [of]="'courses.attendance.mine.stats.ofClasses' | t: { count: data.classesGiven }"
             />
-            @if (data.flagged) {
-              <ng-container *ngTemplateOutlet="alertMark" />
-            }
           </div>
           <div class="stat">
             <generic-stat
@@ -123,6 +122,26 @@ const PAGE_SIZE = 10;
               <ng-container *ngTemplateOutlet="alertMark" />
             }
           </div>
+          @if (data.classes.length > 0) {
+            <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
+              @for (status of legend(); track status.id) {
+                <li>
+                  <app-attendance-status-chip
+                    [letter]="status.letter"
+                    [color]="status.color"
+                    [name]="status.name"
+                  />
+                </li>
+              }
+            </ul>
+          }
+        </div>
+
+        <div class="title-row">
+          <generic-title [level]="2">
+            {{ 'courses.attendance.mine.historyTitle' | t }}
+          </generic-title>
+          <app-help-hint [topic]="help.studentAttendanceHistory" />
         </div>
 
         @if (data.classes.length === 0) {
@@ -131,18 +150,6 @@ const PAGE_SIZE = 10;
             [description]="'courses.attendance.mine.emptyBody' | t"
           />
         } @else {
-          <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
-            @for (status of legend(); track status.id) {
-              <li>
-                <app-attendance-status-chip
-                  [letter]="status.letter"
-                  [color]="status.color"
-                  [name]="status.name"
-                />
-              </li>
-            }
-          </ul>
-
           <generic-table
             [columns]="columns()"
             [rows]="pageRows()"
@@ -161,13 +168,6 @@ const PAGE_SIZE = 10;
                       <app-attendance-status-chip [letter]="tag.letter" [color]="tag.color" />
                     }
                   </span>
-                  @if (observationOf(item.id)) {
-                    <app-attendance-observation
-                      [value]="observationOf(item.id)"
-                      [label]="observationLabel(item)"
-                      [compact]="true"
-                    />
-                  }
                 </span>
               }
             </ng-template>
@@ -197,6 +197,13 @@ const PAGE_SIZE = 10;
   styles: `
     .loading {
       display: grid;
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
     }
 
     .attendance {
@@ -233,9 +240,24 @@ const PAGE_SIZE = 10;
     }
 
     .stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
       gap: 1rem;
+    }
+
+    .stats .stat {
+      flex: 0 1 25%;
+      align-self: stretch;
+    }
+
+    /* Fixed column widths, so the columns do not move from one page to another. A long class label wraps. */
+    :host ::ng-deep table.tpi-data {
+      table-layout: fixed;
+    }
+
+    :host ::ng-deep table.tpi-data td {
+      overflow-wrap: anywhere;
     }
 
     .pagination,
@@ -263,7 +285,7 @@ const PAGE_SIZE = 10;
     .cell {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-start;
       gap: 0.25rem;
       min-width: 2.5rem;
       min-height: 2.25rem;
@@ -271,6 +293,7 @@ const PAGE_SIZE = 10;
   `,
 })
 export class AttendanceStudentPageComponent {
+  protected readonly help = COURSES_HELP_TOPICS;
   private readonly service = inject(AttendanceService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
@@ -319,12 +342,21 @@ export class AttendanceStudentPageComponent {
   protected readonly pageSize = PAGE_SIZE;
 
   protected readonly columns = computed<GenericTableColumn[]>(() => [
-    { key: 'date', header: this.i18n.t('courses.attendance.mine.columns.date') },
-    { key: 'method', header: this.i18n.t('courses.attendance.mine.columns.method') },
     {
-      key: 'status',
-      header: this.i18n.t('courses.attendance.mine.columns.status'),
-      align: 'center',
+      key: 'date',
+      header: this.i18n.t('courses.attendance.mine.columns.date'),
+      width: '10%',
+    },
+    {
+      key: 'method',
+      header: this.i18n.t('courses.attendance.mine.columns.method'),
+      width: '15%',
+    },
+    { key: 'status', header: this.i18n.t('courses.attendance.mine.columns.status'), width: '15%' },
+    {
+      key: 'observation',
+      header: this.i18n.t('courses.attendance.mine.columns.observation'),
+      width: '60%',
     },
   ]);
 
@@ -341,6 +373,7 @@ export class AttendanceStudentPageComponent {
         date: this.classHeader(item),
         method: this.i18n.t(`courses.attendance.mine.method.${item.method}`),
         status: this.history.value()?.statusByClass[item.id] ?? '',
+        observation: this.observationOf(item.id),
       })),
   );
 
@@ -371,10 +404,6 @@ export class AttendanceStudentPageComponent {
 
   protected observationOf(classId: string): string {
     return this.history.value()?.observationByClass?.[classId] ?? '';
-  }
-
-  protected observationLabel(item: AttendanceClass): string {
-    return this.i18n.t('courses.attendance.mine.observationOf', { date: this.classHeader(item) });
   }
 
   protected cellLabel(item: AttendanceClass): string {

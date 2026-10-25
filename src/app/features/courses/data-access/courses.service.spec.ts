@@ -1,4 +1,9 @@
-import { HttpResourceRef } from '@angular/common/http';
+import {
+  HttpContext,
+  HttpErrorResponse,
+  HttpResourceRef,
+  HttpResourceRequest,
+} from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
@@ -18,12 +23,16 @@ class HttpGenericServiceStub {
   postBody: unknown;
   postOptions: RequestOptions | undefined;
   resourceEndpoint = '';
+  resourceContext: HttpContext | undefined;
 
   getResponses = new Map<string, Observable<unknown>>();
 
-  resource<T>(urlOrRequestFn: () => string | undefined): HttpResourceRef<T | undefined> {
+  resource<T>(
+    urlOrRequestFn: () => string | HttpResourceRequest | undefined,
+  ): HttpResourceRef<T | undefined> {
     const res = urlOrRequestFn();
-    this.resourceEndpoint = typeof res === 'string' ? res : '';
+    this.resourceEndpoint = typeof res === 'string' ? res : (res?.url ?? '');
+    this.resourceContext = typeof res === 'object' && res !== null ? res.context : undefined;
     return {} as HttpResourceRef<T | undefined>;
   }
 
@@ -230,6 +239,33 @@ describe('CoursesService', () => {
 
     expect(professors).toBeDefined();
     expect(professors?.length).toBeGreaterThanOrEqual(2);
+    // Every caller shows the failure next to its form.
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('gives an empty professor list to a role the users directory refuses by design', () => {
+    httpService.getResponses.set(
+      '/users',
+      throwError(() => new HttpErrorResponse({ status: 403 })),
+    );
+    let professors: { id: string; name: string }[] | undefined;
+
+    service.getAssignableProfessors().subscribe(list => (professors = list));
+
+    expect(professors).toEqual([]);
+  });
+
+  it('lets any other professor list failure reach the caller', () => {
+    const failure = new HttpErrorResponse({ status: 500 });
+    httpService.getResponses.set(
+      '/users',
+      throwError(() => failure),
+    );
+    let error: unknown;
+
+    service.getAssignableProfessors().subscribe({ error: (e: unknown) => (error = e) });
+
+    expect(error).toBe(failure);
   });
 
   it('sends the professor invitation payload as an object for the interceptor to convert', () => {
@@ -692,5 +728,28 @@ describe('CoursesService', () => {
     service.getCohortGitConfig('cohort-git-1').subscribe();
 
     expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-git-1/git');
+  });
+
+  it('builds the reactive Git configuration resource with inline errors for the 409 state', () => {
+    service.getCohortGitConfigResource(() => 'cohort-git-1');
+
+    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/cohort-git-1/git');
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('skips the Git configuration request when the cohort id is not available yet', () => {
+    service.getCohortGitConfigResource(() => undefined);
+
+    expect(httpService.resourceEndpoint).toBe('');
+  });
+
+  it('posts the empty body that starts the GitHub installation flow with inline errors', () => {
+    service.startCohortGithubInstallation('cohort-git-1').subscribe();
+
+    expect(httpService.postEndpoint).toBe(
+      '/course/course-cohorts/cohort-git-1/git/installations/github/start',
+    );
+    expect(httpService.postBody).toEqual({});
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });

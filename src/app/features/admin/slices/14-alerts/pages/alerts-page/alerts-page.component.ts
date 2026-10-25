@@ -19,25 +19,31 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { generateIdempotencyKey } from '../../../02-parameter-mutation/data-access/idempotency-key';
 import {
   Alert,
+  AlertPageQuery,
   AlertNotificationRequest,
   AlertStatus,
   AlertThreshold,
   AlertThresholdRequest,
   CourseStudent,
+  ManualAlert,
   ManualAlertRequest,
 } from '../../data-access/alerts.models';
+import { backofficeErrorStatus, backofficeErrorText } from '../../../08-resilience-error-api';
 import { AlertsService } from '../../data-access/alerts.service';
 import { ActiveAlertsListComponent } from '../../ui/active-alerts-list/active-alerts-list.component';
 import { AlertNotifyModalComponent } from '../../ui/alert-notify-modal/alert-notify-modal.component';
 import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/alert-threshold-modal.component';
 import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/alert-threshold-table.component';
 import { ManualAlertDrawerComponent } from '../../ui/manual-alert-drawer/manual-alert-drawer.component';
+import { ManualAlertsListComponent } from '../../ui/manual-alerts-list/manual-alerts-list.component';
+import { ALERTS_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Smart Container page component for managing alert thresholds and monitoring
@@ -53,11 +59,13 @@ import { ManualAlertDrawerComponent } from '../../ui/manual-alert-drawer/manual-
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
+    HelpHintComponent,
     ActiveAlertsListComponent,
     AlertNotifyModalComponent,
     AlertThresholdModalComponent,
     AlertThresholdTableComponent,
     ManualAlertDrawerComponent,
+    ManualAlertsListComponent,
     TPipe,
   ],
   templateUrl: './alerts-page.component.html',
@@ -74,30 +82,107 @@ export class AlertsPageComponent {
   /** Names the courses of the thresholds and the alerts, which come with ids only. */
   protected readonly courses = inject(CourseLookupService);
 
-  /** Active tab: thresholds or alerts. */
-  readonly activeTab = signal<'thresholds' | 'alerts'>('thresholds');
+  protected readonly help = ALERTS_HELP_TOPICS;
+
+  /** Active tab: thresholds, threshold alerts or manual alerts. */
+  readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>('thresholds');
 
   /**
    * Tabs of the page. The alerts tab lists every alert, the inactive ones too, so it is not called
    * "active alerts"; its count is the alerts that are still active.
    */
-  readonly tabs = computed<GenericTabItem[]>(() => [
-    { id: 'thresholds', label: 'Umbrales configurados', count: this.thresholds().length },
-    { id: 'alerts', label: 'Alertas', count: this.activeAlertsCount() },
-  ]);
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    // t() does not read the language signal: reading it here re-labels the tabs on a switch.
+    this.i18n.lang();
+    return [
+      {
+        id: 'thresholds',
+        label: this.i18n.t('admin.alerts.tabs.thresholds'),
+        count: this.thresholds().length,
+      },
+      {
+        id: 'alerts',
+        label: this.i18n.t('admin.alerts.tabs.alerts'),
+        count: this.activeAlertsCount(),
+      },
+      {
+        id: 'manual',
+        label: this.i18n.t('admin.alerts.manual.list.tab'),
+        count: this.summary()?.manualAlerts,
+      },
+    ];
+  });
 
   /** Filter by alert status (null = all). */
   readonly statusFilter = signal<AlertStatus | null>(null);
 
   /** Reactive resources. The course filter of the alerts tab narrows the list on the client. */
   readonly thresholdsResource = this.alertsService.thresholdsResource();
-  readonly alertsResource = this.alertsService.alertsResource(this.statusFilter);
+  readonly alertQuery = signal<AlertPageQuery>(
+    { page: 0, size: 6 },
+    {
+      equal: (a, b) =>
+        a.page === b.page &&
+        a.size === b.size &&
+        a.status === b.status &&
+        a.courseId === b.courseId &&
+        Boolean(a.platform) === Boolean(b.platform) &&
+        (a.q ?? '') === (b.q ?? '') &&
+        Boolean(a.globalMatch) === Boolean(b.globalMatch) &&
+        (a.indicators?.length ?? 0) === (b.indicators?.length ?? 0) &&
+        (a.courses?.length ?? 0) === (b.courses?.length ?? 0),
+    },
+  );
+  readonly manualPage = signal(0);
+  readonly alertsResource = this.alertsService.alertsPage(
+    this.alertQuery,
+    computed(() => this.activeTab() === 'alerts'),
+  );
+  readonly manualQuery = computed(() => ({ page: this.manualPage(), size: 10 }));
+  readonly manualAlertsResource = this.alertsService.manualAlertsPage(
+    this.manualQuery,
+    computed(() => this.activeTab() === 'manual'),
+  );
+  readonly summaryResource = this.alertsService.summaryResource();
+  readonly summary = computed(() =>
+    this.summaryResource.hasValue() ? this.summaryResource.value() : undefined,
+  );
+  readonly alertsTotal = computed(() =>
+    this.alertsResource.hasValue() ? this.alertsResource.value().totalElements : 0,
+  );
+  readonly manualTotal = computed(() =>
+    this.manualAlertsResource.hasValue() ? this.manualAlertsResource.value().totalElements : 0,
+  );
 
   /** Thresholds list */
-  readonly thresholds = computed<AlertThreshold[]>(() => this.thresholdsResource.value() ?? []);
+  // value() throws while a resource is in error (Angular 22): read it only when there is one.
+  readonly thresholds = computed<AlertThreshold[]>(() =>
+    this.thresholdsResource.hasValue() ? this.thresholdsResource.value() : [],
+  );
 
   /** Alerts list */
-  readonly alerts = computed<Alert[]>(() => this.alertsResource.value() ?? []);
+  readonly alerts = computed<Alert[]>(() =>
+    this.alertsResource.hasValue() ? this.alertsResource.value().content : [],
+  );
+
+  /** Manual alerts already sent (#11865), newest first. */
+  readonly manualAlerts = computed<ManualAlert[]>(() =>
+    this.manualAlertsResource.hasValue() ? this.manualAlertsResource.value().content : [],
+  );
+
+  /** Who wrote each manual alert, by user id: the list never shows the id. */
+  readonly manualAlertAuthors = computed<ReadonlyMap<string, string>>(() => {
+    const users = this.userLookup.users();
+    const names = new Map<string, string>();
+    for (const alert of this.manualAlerts()) {
+      const user = users.get(alert.createdBy);
+      const name = user ? `${user.firstNames} ${user.lastNames}`.trim() : '';
+      if (name) {
+        names.set(alert.createdBy, name);
+      }
+    }
+    return names;
+  });
 
   /**
    * Whether the page has nothing to show yet. A read that runs again over data already on screen
@@ -106,8 +191,9 @@ export class AlertsPageComponent {
    */
   readonly isLoading = computed(
     () =>
-      (this.thresholdsResource.isLoading() && !this.thresholdsResource.hasValue()) ||
-      (this.alertsResource.isLoading() && !this.alertsResource.hasValue()),
+      this.activeTab() === 'thresholds' &&
+      this.thresholdsResource.isLoading() &&
+      !this.thresholdsResource.hasValue(),
   );
 
   /** Mutation in progress */
@@ -159,9 +245,7 @@ export class AlertsPageComponent {
   });
 
   /** Total active alerts count */
-  readonly activeAlertsCount = computed(
-    () => this.alerts().filter(a => a.status === 'ACTIVE').length,
-  );
+  readonly activeAlertsCount = computed(() => this.summary()?.activeAlerts);
 
   constructor() {
     // A course is shown by its name: ask for the name of each one the page lists.
@@ -169,6 +253,7 @@ export class AlertsPageComponent {
       const ids = [
         ...this.thresholds().map(threshold => threshold.courseId),
         ...this.alerts().map(alert => alert.courseId),
+        ...this.manualAlerts().map(alert => alert.courseId),
       ].filter((id): id is string => !!id);
       this.courses.request(ids);
     });
@@ -177,10 +262,21 @@ export class AlertsPageComponent {
       const students = this.courseStudentsResource.value()?.students ?? [];
       this.userLookup.request(students.map(student => student.studentId));
     });
+    // The manual alerts list names their authors.
+    effect(() => this.userLookup.request(this.manualAlerts().map(alert => alert.createdBy)));
+    effect(() => {
+      if (this.manualAlertsResource.hasValue()) {
+        const last = Math.max(0, Math.ceil(this.manualTotal() / 10) - 1);
+        if (this.manualPage() > last) this.manualPage.set(last);
+      }
+    });
     // The backend evaluates the thresholds on its own schedule: the page only reads the result
     // again, silently, so what the admin sees is always current. No button, no message.
-    pollEvery(() => this.reloadAll(), {
-      isBusy: () => this.thresholdsResource.isLoading() || this.alertsResource.isLoading(),
+    pollEvery(() => this.refreshVisible(), {
+      isBusy: () =>
+        this.summaryResource.isLoading() ||
+        this.alertsResource.isLoading() ||
+        this.manualAlertsResource.isLoading(),
     });
   }
 
@@ -190,8 +286,9 @@ export class AlertsPageComponent {
    * @param id id of the tab picked in the tab list.
    */
   selectTab(id: string): void {
-    if (id === 'thresholds' || id === 'alerts') {
+    if (id === 'thresholds' || id === 'alerts' || id === 'manual') {
       this.activeTab.set(id);
+      if (id === 'thresholds') this.thresholdsResource.reload();
     }
   }
 
@@ -229,16 +326,23 @@ export class AlertsPageComponent {
         this.isMutating.set(false);
         this.closeModal();
         this.feedbackSuccess.set(
-          threshold ? 'Umbral actualizado correctamente.' : 'Umbral creado correctamente.',
+          this.i18n.t(
+            `admin.alerts.feedback.${threshold ? 'thresholdUpdated' : 'thresholdCreated'}`,
+          ),
         );
         this.thresholdsResource.reload();
       },
       error: (err: unknown) => {
         this.isMutating.set(false);
-        if (err instanceof HttpErrorResponse && err.status === 409) {
-          this.feedbackError.set('Ya existe un umbral configurado para ese indicador y curso.');
+        // The auth interceptor hands an ApiError, so the status is read from either shape.
+        if (backofficeErrorStatus(err) === 409) {
+          this.feedbackError.set(this.i18n.t('admin.alerts.feedback.duplicate'));
         } else {
-          this.feedbackError.set('Ocurrió un error al guardar el umbral de alerta.');
+          this.feedbackError.set(
+            this.i18n.t('admin.alerts.feedback.saveFailed', {
+              reason: backofficeErrorText(err, this.i18n).message,
+            }),
+          );
         }
       },
     });
@@ -268,12 +372,16 @@ export class AlertsPageComponent {
       next: () => {
         this.isMutating.set(false);
         this.cancelDeleteThreshold();
-        this.feedbackSuccess.set('Umbral eliminado correctamente.');
+        this.feedbackSuccess.set(this.i18n.t('admin.alerts.feedback.thresholdDeleted'));
         this.thresholdsResource.reload();
       },
-      error: () => {
+      error: (err: unknown) => {
         this.isMutating.set(false);
-        this.feedbackError.set('Ocurrió un error al intentar eliminar el umbral.');
+        this.feedbackError.set(
+          this.i18n.t('admin.alerts.feedback.deleteFailed', {
+            reason: backofficeErrorText(err, this.i18n).message,
+          }),
+        );
       },
     });
   }
@@ -304,12 +412,12 @@ export class AlertsPageComponent {
       next: () => {
         this.isNotifying.set(false);
         this.closeNotifyModal();
-        this.feedbackSuccess.set('Notificación enviada a los alumnos afectados.');
+        this.feedbackSuccess.set(this.i18n.t('admin.alerts.feedback.notifySent'));
         this.alertsResource.reload();
       },
       error: () => {
         this.isNotifying.set(false);
-        this.feedbackError.set('Error al enviar la notificación a los alumnos afectados.');
+        this.feedbackError.set(this.i18n.t('admin.alerts.feedback.notifyFailed'));
       },
     });
   }
@@ -338,6 +446,11 @@ export class AlertsPageComponent {
         this.feedbackSuccess.set(
           this.i18n.t('admin.alerts.manual.sent', { count: alert.noticesCount }),
         );
+        // The new alert is listed in its own tab: show it there.
+        this.activeTab.set('manual');
+        this.manualPage.set(0);
+        this.manualAlertsResource.reload();
+        this.summaryResource.reload();
       },
       error: (err: unknown) => {
         this.isSendingManualAlert.set(false);
@@ -349,8 +462,10 @@ export class AlertsPageComponent {
     });
   }
 
-  reloadAll(): void {
-    this.thresholdsResource.reload();
-    this.alertsResource.reload();
+  /** Poll counters and the visible window, never configuration or hidden histories. */
+  refreshVisible(): void {
+    this.summaryResource.reload();
+    if (this.activeTab() === 'alerts') this.alertsResource.reload();
+    if (this.activeTab() === 'manual') this.manualAlertsResource.reload();
   }
 }

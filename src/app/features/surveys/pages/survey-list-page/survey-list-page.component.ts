@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { JsonPipe } from '@angular/common';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -8,7 +7,7 @@ import { SurveysService } from '../../data-access/surveys.service';
 @Component({
   selector: 'app-survey-list-page',
   standalone: true,
-  imports: [JsonPipe, GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
   template: `
     <section class="placeholder-page">
       <header>
@@ -19,8 +18,10 @@ import { SurveysService } from '../../data-access/surveys.service';
       @if (itemsResource.isLoading()) {
         <generic-spinner label="Cargando datos…" />
       } @else if (itemsResource.error()) {
-        <generic-callout tone="danger" title="Error">
-          <p>No pudimos cargar los datos de esta sección.</p>
+        <generic-callout tone="danger" title="Error al cargar encuestas">
+          <p>
+            No se pudieron cargar las encuestas pendientes. Revisá tu conexión e intentá nuevamente.
+          </p>
           <generic-button action variant="ghost" size="sm" (click)="itemsResource.reload()">
             Reintentar
           </generic-button>
@@ -35,7 +36,7 @@ import { SurveysService } from '../../data-access/surveys.service';
         <ul class="items-list">
           @for (item of itemsResource.value() ?? []; track $index) {
             <li>
-              <pre class="item-card">{{ item | json }}</pre>
+              <p class="item-card">{{ label(item) }}</p>
             </li>
           }
         </ul>
@@ -80,4 +81,11 @@ import { SurveysService } from '../../data-access/surveys.service';
 export class SurveyListPageComponent {
   private readonly service = inject(SurveysService);
   readonly itemsResource = this.service.items;
+
+  // ponytail: placeholder until the API contract exists; shows only a readable name, never raw ids.
+  label(item: unknown): string {
+    const { title, titulo, name, nombre } = (item ?? {}) as Record<string, unknown>;
+    const text = [title, titulo, name, nombre].find(v => typeof v === 'string' && v.trim());
+    return (text as string | undefined) ?? 'Elemento sin nombre';
+  }
 }

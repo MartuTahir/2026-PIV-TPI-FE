@@ -26,9 +26,14 @@ const OFFER: MarketplaceOffer = {
       [offer]="offer()"
       [balance]="balance()"
       [failed]="failed()"
+      [processing]="processing()"
+      [success]="success()"
       [(open)]="isOpen"
+      (successAnimationDone)="animationDone = animationDone + 1"
     >
-      <button footer type="button" class="projected-action">Acción</button>
+      @if (!success()) {
+        <button footer type="button" class="projected-action">Acción</button>
+      }
     </app-purchase-confirm-modal>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,6 +43,9 @@ class ModalHostComponent {
   readonly balance = signal<number | null | undefined>(1240);
   readonly isOpen = signal(false);
   readonly failed = signal(false);
+  readonly processing = signal(false);
+  readonly success = signal<{ name: string } | null>(null);
+  animationDone = 0;
 }
 
 describe('PurchaseConfirmModalComponent', () => {
@@ -222,5 +230,87 @@ describe('PurchaseConfirmModalComponent', () => {
     open();
 
     expect(mood()).toBe('oops');
+  });
+
+  describe('processing step', () => {
+    it('shows the processing text in place of the item and the details', () => {
+      fixture.componentInstance.processing.set(true);
+      setOffer({ publicationExpiresAt: '2026-11-30T23:59:59Z' });
+
+      const dialog = host.querySelector('[role="dialog"]');
+      const result = dialog?.querySelector('.rig generic-card .result');
+      expect(result?.getAttribute('role')).toBe('status');
+      expect(result?.textContent).toContain('Escudo Rúnico');
+      expect(result?.textContent).toContain('Procesando la compra');
+      expect(dialog?.querySelector('.item')).toBeNull();
+      expect(dialog?.querySelector('.facts')).toBeNull();
+      expect(dialog?.querySelector('.balance')).toBeNull();
+    });
+
+    it('makes the mascot think', () => {
+      fixture.componentInstance.processing.set(true);
+      open();
+
+      expect(mood()).toBe('thinking');
+    });
+
+    it('shows the item, the details and an idle mascot when it is not processing', () => {
+      setOffer({ publicationExpiresAt: '2026-11-30T23:59:59Z' });
+
+      const dialog = host.querySelector('[role="dialog"]');
+      expect(dialog?.querySelector('.item')).not.toBeNull();
+      expect(dialog?.querySelector('.facts')).not.toBeNull();
+      expect(dialog?.textContent).not.toContain('Procesando la compra');
+      expect(mood()).toBe('idle');
+    });
+  });
+
+  describe('success step', () => {
+    beforeEach(() => {
+      fixture.componentInstance.success.set({ name: 'Escudo Rúnico' });
+      open();
+    });
+
+    it('is titled "¡Compra exitosa!" and says where the item went', () => {
+      const dialog = host.querySelector('[role="dialog"]');
+      expect(dialog?.querySelector('h2')?.textContent).toContain('¡Compra exitosa!');
+      const result = dialog?.querySelector('.rig generic-card .result');
+      expect(result?.querySelector('svg.check')?.getAttribute('aria-hidden')).toBe('true');
+      expect(result?.querySelector('h3')?.textContent).toContain('Escudo Rúnico');
+      expect(result?.textContent).toContain('Escudo Rúnico ya está en tu inventario.');
+      expect(mood()).toBe('happy');
+    });
+
+    it('announces the success politely, since the page closes the dialog by itself', () => {
+      const result = host.querySelector('[role="dialog"] .result');
+      expect(result?.getAttribute('role')).toBe('status');
+      expect(result?.getAttribute('aria-live')).toBe('polite');
+    });
+
+    it('leaves out the confirmation details and has no footer action', () => {
+      const dialog = host.querySelector('[role="dialog"]');
+      expect(dialog?.querySelector('.item')).toBeNull();
+      expect(dialog?.querySelector('.balance')).toBeNull();
+      expect(dialog?.querySelector('footer button')).toBeNull();
+      expect(dialog?.textContent).not.toContain('Listo');
+    });
+
+    it('says the check is done when its own hold animation ends, not when the ring or tick do', () => {
+      const check = host.querySelector<SVGElement>('[role="dialog"] .result svg.check');
+      check
+        ?.querySelector('.check-tick')
+        ?.dispatchEvent(new Event('animationend', { bubbles: true }));
+      expect(fixture.componentInstance.animationDone).toBe(0);
+
+      check?.dispatchEvent(new Event('animationend', { bubbles: true }));
+      expect(fixture.componentInstance.animationDone).toBe(1);
+    });
+
+    it('can still be closed early with the X', () => {
+      host.querySelector<HTMLButtonElement>('[role="dialog"] header button')?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.isOpen()).toBe(false);
+    });
   });
 });

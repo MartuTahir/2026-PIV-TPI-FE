@@ -1,9 +1,24 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { Observable, Subject, of } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { TokenStoreService } from '../../../core/services/token-store.service';
 import { AvatarModularService } from './avatar-modular.service';
 import { MODULAR_CONFIG_KEY, sanitizeConfigModular } from './avatar-config';
+
+const draftKey = `${MODULAR_CONFIG_KEY}_draft:avatar-student`;
+
+beforeEach(() => {
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: TokenStoreService, useValue: { userId: (): string => 'avatar-student' } },
+    ],
+  });
+});
+
+afterEach(() => localStorage.removeItem(draftKey));
 
 describe('AvatarModularService.save', () => {
   afterEach(() => localStorage.removeItem(MODULAR_CONFIG_KEY));
@@ -98,13 +113,15 @@ describe('AvatarModularService.applyHead', () => {
   });
 });
 
-describe('AvatarModularService.useCourse (#203)', () => {
-  const pending = new Map<string, Subject<unknown>>();
+describe('AvatarModularService global avatar (#203)', () => {
+  const pending: Subject<unknown>[] = [];
+  const gets: string[] = [];
   const puts: string[] = [];
   const http = {
     get: (url: string): Observable<unknown> => {
+      gets.push(url);
       const answer = new Subject<unknown>();
-      pending.set(url, answer);
+      pending.push(answer);
       return answer.asObservable();
     },
     put: (url: string): Observable<unknown> => {
@@ -112,14 +129,10 @@ describe('AvatarModularService.useCourse (#203)', () => {
       return of({ data: { avatar: null } });
     },
   };
-  const answer = (courseId: string, avatar: unknown): void => {
-    const url = `/roadmap/courses/${courseId}/students/me/avatar`;
-    pending.get(url)!.next({ data: { avatar } });
-    pending.get(url)!.complete();
-  };
 
   afterEach(() => {
-    pending.clear();
+    pending.length = 0;
+    gets.length = 0;
     puts.length = 0;
     localStorage.removeItem(MODULAR_CONFIG_KEY);
   });
@@ -131,93 +144,262 @@ describe('AvatarModularService.useCourse (#203)', () => {
     return TestBed.inject(AvatarModularService);
   }
 
-  it('ignores the answer of a course the student already left', async () => {
-    const srv = service();
-    const first = srv.useCourse('course-a');
-    const second = srv.useCourse('course-b');
-    answer('course-b', { characterClass: 'Mage' });
-    await second;
-    answer('course-a', { characterClass: 'Rogue' });
-    await first;
+  function answer(index: number, avatar: unknown): void {
+    pending[index].next({ data: { avatar } });
+    pending[index].complete();
+  }
 
+  it('loads the one global avatar from the backend', async () => {
+    const srv = service();
+    const loading = srv.load();
+    answer(0, { characterClass: 'Mage' });
+    await loading;
+
+    expect(gets).toEqual(['/roadmap/students/me/avatar']);
     expect(srv.read()?.characterClass).toBe('Mage');
   });
 
-  it('never shows the local avatar of another course when this one has none', async () => {
+  it('treats a null backend answer as no avatar, even if the local cache has one', async () => {
     localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ characterClass: 'Mage' }));
     const srv = service();
-    const loading = srv.useCourse('course-a');
-    answer('course-a', null);
+    const loading = srv.load();
+    answer(0, null);
     await loading;
 
     expect(srv.read()).toBeNull();
   });
 
-  it('falls back to the local avatar outside a course', async () => {
+  it('falls back to the local cache only when the backend does not answer', async () => {
     localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ characterClass: 'Mage' }));
     const srv = service();
-    await srv.useCourse(null);
+    const loading = srv.load();
+    pending[0].error(new Error('offline'));
+    await loading;
 
     expect(srv.read()?.characterClass).toBe('Mage');
   });
 
-  it('keeps an avatar edited inside the course when the backend has none for it yet', async () => {
+  it('does not let a slower load replace an avatar the student just saved', async () => {
     const srv = service();
-    const first = srv.useCourse('course-a');
-    answer('course-a', null);
-    await first;
+    const loading = srv.load();
+    srv.save(sanitizeConfigModular({ characterClass: 'Rogue' }));
+    answer(0, { characterClass: 'Mage' });
+    await loading;
 
-    // The editor saves while the course is bound (the world entered it first).
+    expect(srv.read()?.characterClass).toBe('Rogue');
+  });
+
+  it('uploads the pending save to the global endpoint as soon as the editor flushes', () => {
+    const srv = service();
+    srv.save(sanitizeConfigModular({ characterClass: 'Rogue' }));
+    expect(puts).toEqual([]);
+
+    srv.flush();
+    expect(puts).toEqual(['/roadmap/students/me/avatar']);
+  });
+});
+
+describe('AvatarModularService upload failures', () => {
+  let failures: number;
+  let puts: unknown[];
+  const toast = { error: vi.fn() };
+  const http = {
+    get: (): Observable<unknown> => of({ data: { avatar: null } }),
+    put: (_url: string, body: unknown): Observable<unknown> => {
+      puts.push(body);
+      return failures-- > 0
+        ? throwError(() => new Error('offline'))
+        : of({ data: { avatar: null } });
+    },
+  };
+
+  function service(): AvatarModularService {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        { provide: HttpGenericService, useValue: http },
+        { provide: ToastService, useValue: toast },
+      ],
+    });
+    return TestBed.inject(AvatarModularService);
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    puts = [];
+    toast.error.mockClear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.removeItem(MODULAR_CONFIG_KEY);
+  });
+
+  it('retries a failed upload and clears the failure once it goes through', () => {
+    failures = 1;
+    const srv = service();
+    srv.save(sanitizeConfigModular({ characterClass: 'Rogue' }));
+
+    vi.advanceTimersByTime(400);
+    expect(puts).toHaveLength(1);
+    expect(srv.saveFailed()).toBe(true);
+
+    vi.advanceTimersByTime(3000);
+    expect(puts).toHaveLength(2);
+    expect(srv.saveFailed()).toBe(false);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('tells the student when the upload never goes through, and stops retrying', () => {
+    failures = 99;
+    const srv = service();
+    srv.save(sanitizeConfigModular({ characterClass: 'Rogue' }));
+
+    vi.advanceTimersByTime(60_000);
+
+    expect(puts).toHaveLength(3);
+    expect(srv.saveFailed()).toBe(true);
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error.mock.calls[0][0]).toBe('No pudimos guardar tu avatar');
+  });
+
+  it('sends the newer edit, not the failed one, when the student keeps changing it', () => {
+    failures = 1;
+    const srv = service();
+    srv.save(sanitizeConfigModular({ characterClass: 'Rogue' }));
+    vi.advanceTimersByTime(400);
+    srv.save(sanitizeConfigModular({ characterClass: 'Mage' }));
+
+    vi.advanceTimersByTime(400);
+
+    expect(puts).toHaveLength(2);
+    expect((puts[1] as { avatar: { characterClass: string } }).avatar.characterClass).toBe('Mage');
+    expect(srv.saveFailed()).toBe(false);
+  });
+});
+
+describe('AvatarModularService pending local edits', () => {
+  let userId: string;
+  let uploads: Subject<unknown>[];
+  const http = { get: vi.fn(), put: vi.fn() };
+
+  function service(): AvatarModularService {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: TokenStoreService, useValue: { userId: (): string => userId } },
+        { provide: HttpGenericService, useValue: http },
+      ],
+    });
+    return TestBed.inject(AvatarModularService);
+  }
+
+  function confirm(index: number): void {
+    uploads[index].next({ data: { avatar: null } });
+    uploads[index].complete();
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    userId = 'avatar-student';
+    uploads = [];
+    http.get.mockReset().mockReturnValue(of({ data: { avatar: { characterClass: 'Knight' } } }));
+    http.put.mockReset().mockImplementation(() => {
+      const upload = new Subject<unknown>();
+      uploads.push(upload);
+      return upload.asObservable();
+    });
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.useRealTimers();
+    localStorage.removeItem(MODULAR_CONFIG_KEY);
+  });
+
+  it('restores the latest edit after a reload and syncs it without another change', async () => {
+    let srv = service();
+    srv.save(sanitizeConfigModular({ characterClass: 'Mage', pet: 'owl' }));
+    srv.flush();
+    uploads[0].error(new Error('endpoint unavailable'));
+    TestBed.resetTestingModule();
+
+    srv = service();
+    await srv.load();
+    expect(srv.read()?.characterClass).toBe('Mage');
+    expect(srv.read()?.pet).toBe('owl');
+    expect(http.get).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(400);
+    expect(
+      (http.put.mock.calls[1][1] as { avatar: { characterClass: string } }).avatar.characterClass,
+    ).toBe('Mage');
+    confirm(1);
+    expect(localStorage.getItem(draftKey)).toBeNull();
+    expect(srv.saveFailed()).toBe(false);
+
+    await srv.load();
+    expect(http.get).toHaveBeenCalledTimes(1);
+    expect(srv.read()?.characterClass).toBe('Knight');
+  });
+
+  it('keeps a pending edit when the endpoint keeps failing', async () => {
+    localStorage.setItem(draftKey, JSON.stringify({ characterClass: 'Rogue' }));
+    const srv = service();
+    await srv.load();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      vi.advanceTimersByTime(10_000);
+      uploads[attempt].error(new Error('offline'));
+    }
+    expect(srv.read()?.characterClass).toBe('Rogue');
+    expect(localStorage.getItem(draftKey)).not.toBeNull();
+    expect(srv.saveFailed()).toBe(true);
+  });
+
+  it("does not restore or upload another account's pending avatar", async () => {
+    localStorage.setItem(draftKey, JSON.stringify({ characterClass: 'Mage' }));
+    userId = 'another-student';
+    const srv = service();
+    await srv.load();
+    vi.advanceTimersByTime(400);
+    expect(srv.read()?.characterClass).toBe('Knight');
+    expect(http.put).not.toHaveBeenCalled();
+    expect(localStorage.getItem(draftKey)).not.toBeNull();
+  });
+
+  it('waits for an older upload and only clears the draft after the newest edit succeeds', () => {
+    const srv = service();
     srv.save(sanitizeConfigModular({ characterClass: 'Mage' }));
     srv.flush();
-
-    // Back in the world: the backend still reports no avatar for the course, and the local copy is
-    // the one the student just made there, so the world must show it.
-    const again = srv.useCourse('course-a');
-    answer('course-a', null);
-    await again;
-
-    expect(srv.read()?.characterClass).toBe('Mage');
-  });
-
-  it('uploads the pending save as soon as the editor flushes', async () => {
-    const srv = service();
-    const loading = srv.useCourse('course-a');
-    answer('course-a', null);
-    await loading;
-
     srv.save(sanitizeConfigModular({ characterClass: 'Rogue' }));
-    expect(puts).toEqual([]);
-
     srv.flush();
-    expect(puts).toEqual(['/roadmap/courses/course-a/students/me/avatar']);
+    expect(uploads).toHaveLength(1);
+    confirm(0);
+    expect(
+      (JSON.parse(localStorage.getItem(draftKey)!) as { characterClass: string }).characterClass,
+    ).toBe('Rogue');
+    expect(uploads).toHaveLength(2);
+    confirm(1);
+    expect(localStorage.getItem(draftKey)).toBeNull();
   });
 
-  it('applies an avatar edited outside a course to the course the student enters', async () => {
+  it('ignores an older failed upload instead of retrying it over the latest edit', () => {
     const srv = service();
-    await srv.useCourse(null);
-    srv.save(sanitizeConfigModular({ characterClass: 'Ranger' }));
-
-    const loading = srv.useCourse('course-a');
-    answer('course-a', null);
-    await loading;
-
-    expect(srv.read()?.characterClass).toBe('Ranger');
-  });
-
-  it('uploads to the course that was active when saved even if the course changes before flush', async () => {
-    const srv = service();
-    const loading = srv.useCourse('course-a');
-    answer('course-a', null);
-    await loading;
-
+    srv.save(sanitizeConfigModular({ characterClass: 'Mage' }));
+    srv.flush();
     srv.save(sanitizeConfigModular({ characterClass: 'Rogue' }));
-    expect(puts).toEqual([]);
-
-    // Student switches course before the debounce expires
-    void srv.useCourse('course-b');
     srv.flush();
+    uploads[0].error(new Error('offline'));
+    expect(
+      (http.put.mock.calls[1][1] as { avatar: { characterClass: string } }).avatar.characterClass,
+    ).toBe('Rogue');
+    confirm(1);
+    expect(localStorage.getItem(draftKey)).toBeNull();
+  });
 
-    expect(puts).toEqual(['/roadmap/courses/course-a/students/me/avatar']);
+  it('ignores corrupt drafts and loads the server avatar', async () => {
+    localStorage.setItem(draftKey, 'invalid json');
+    const srv = service();
+    await srv.load();
+    expect(srv.read()?.characterClass).toBe('Knight');
+    expect(http.put).not.toHaveBeenCalled();
   });
 });

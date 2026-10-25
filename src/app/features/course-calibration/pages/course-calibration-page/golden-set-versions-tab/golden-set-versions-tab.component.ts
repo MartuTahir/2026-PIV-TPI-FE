@@ -18,7 +18,7 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericInput,
-  GenericModal,
+  GenericConfirmModal,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
@@ -28,7 +28,6 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
@@ -64,12 +63,11 @@ interface PendingDelete {
     GenericCallout,
     GenericEmptyState,
     GenericInput,
-    GenericModal,
+    GenericConfirmModal,
     GenericSelect,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
-    OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './golden-set-versions-tab.component.html',
@@ -108,6 +106,8 @@ export class GoldenSetVersionsTabComponent {
   readonly baseId = linkedSignal(() => this.baseVersions.value()?.items[0]?.id ?? '');
   readonly name = signal('');
   readonly busy = signal(false);
+  /** The published version whose next draft is being created: its row shows the busy text. */
+  readonly nextFrom = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly pendingDelete = signal<PendingDelete | null>(null);
   readonly deleteOpen = signal(false);
@@ -161,6 +161,7 @@ export class GoldenSetVersionsTabComponent {
 
   /** @param id published version the next draft starts from */
   nextVersion(id: string): void {
+    this.nextFrom.set(id);
     this.create(
       this.createKeys.send(`next|${this.courseId()}|${id}`, key =>
         this.api.nextVersion(this.courseId(), id, key),

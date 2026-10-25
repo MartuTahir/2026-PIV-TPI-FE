@@ -1,6 +1,15 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { errorBody } from '../../../core/http/user-error-message';
 
-import { ApiError } from '../../../core/models/problem-details.model';
+/**
+ * The generic helpers live in core (`core/http/user-error-message.ts`) so every feature uses the
+ * same rule; they are re-exported here for the course screens that already import them.
+ */
+export {
+  errorCode,
+  errorCodeMessage as courseCodeMessage,
+  errorStatus,
+  userErrorMessage,
+} from '../../../core/http/user-error-message';
 
 /** Reasons the backend answers in `code` (and as the `type` slug) when a name is taken (409). */
 export type NameConflict =
@@ -13,29 +22,11 @@ const NAME_CONFLICTS: readonly NameConflict[] = [
 ];
 
 /**
- * Body of a failed request. The auth interceptor turns every `problem+json` answer into an
- * `ApiError`; anything else still arrives as the raw `HttpErrorResponse`.
+ * Detail sent by the backend, or the fallback. Only for matching services that do not send a
+ * specific `code` yet: never show it, it can carry technical ids.
  */
-function bodyOf(error: unknown): Record<string, unknown> | null {
-  const body: unknown =
-    error instanceof ApiError
-      ? error.problem
-      : error instanceof HttpErrorResponse
-        ? error.error
-        : null;
-  return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : null;
-}
-
-/** HTTP status of a failed request, or 0 when unknown (network error). */
-export function errorStatus(error: unknown): number {
-  if (error instanceof HttpErrorResponse) return error.status;
-  const status = bodyOf(error)?.['status'];
-  return typeof status === 'number' ? status : 0;
-}
-
-/** Human readable detail sent by the backend, or the fallback. */
 export function errorDetail(error: unknown, fallback: string): string {
-  const body = bodyOf(error);
+  const body = errorBody(error);
   const detail = body?.['detail'] ?? body?.['message'];
   return typeof detail === 'string' && detail.trim() ? detail : fallback;
 }
@@ -45,7 +36,7 @@ export function errorDetail(error: unknown, fallback: string): string {
  * never the detail text, so a change of wording on the backend does not break it.
  */
 export function nameConflictOf(error: unknown): NameConflict | null {
-  const body = bodyOf(error);
+  const body = errorBody(error);
   const type = body?.['type'];
   const fromType =
     typeof type === 'string' ? type.split('/').pop()?.toUpperCase().replace(/-/g, '_') : undefined;

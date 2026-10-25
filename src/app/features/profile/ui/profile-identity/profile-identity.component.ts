@@ -83,8 +83,6 @@ interface IdentityFact {
       <div class="banner-status">
         @if (bannerError(); as message) {
           <generic-callout tone="danger" density="compact">{{ message }}</generic-callout>
-        } @else {
-          <p class="upload-hint">{{ 'profile.banner.hint' | t }}</p>
         }
       </div>
 
@@ -229,7 +227,7 @@ export class ProfileIdentityComponent {
     if (me.createdAt) {
       facts.push({
         labelKey: 'profile.identity.memberSince',
-        value: new Date(me.createdAt).toLocaleDateString('es-AR'),
+        value: new Date(me.createdAt).toLocaleDateString(this.i18n.locale()),
       });
     }
     return facts;

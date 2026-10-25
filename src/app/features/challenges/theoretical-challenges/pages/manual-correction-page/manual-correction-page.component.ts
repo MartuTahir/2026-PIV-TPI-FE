@@ -51,7 +51,9 @@ import {
   ManualCorrectionService,
 } from '../../data-access/manual-correction.service';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+import { IntegrityFlagsBadgeComponent } from '../../ui/integrity-flags-badge.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { errorStatus } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /** The two decimals the service keeps for every score (CI-69). */
@@ -127,7 +129,9 @@ export const gradeError = (
   const cents = typedCents(text);
   const maxCents = toScaleCents(item.points, item.gradeScale);
   if (!Number.isFinite(cents) || cents < 0 || cents > maxCents) {
-    return i18n.t('manualCorrection.validation.gradeRange', { max: formatCents(maxCents) });
+    return i18n.t('manualCorrection.validation.gradeRange', {
+      max: formatCents(maxCents, i18n.locale()),
+    });
   }
   const decimals = text.includes('.') ? text.split('.')[1].length : 0;
   return decimals > MAX_DECIMALS ? i18n.t('manualCorrection.validation.gradeDecimals') : null;
@@ -156,6 +160,7 @@ export const gradeError = (
     GenericTextarea,
     GenericTitle,
     TheoryNavComponent,
+    IntegrityFlagsBadgeComponent,
     TPipe,
   ],
   template: `
@@ -228,6 +233,9 @@ export const gradeError = (
                         <generic-badge tone="gold" appearance="soft" size="sm">
                           {{ 'manualCorrection.dueSoon' | t }}
                         </generic-badge>
+                      }
+                      @if ((item.integrityFlags ?? 0) > 0) {
+                        <app-integrity-flags-badge [count]="item.integrityFlags ?? 0" />
                       }
                       @if (isSettled(item)) {
                         <generic-badge tone="gold" appearance="outline" size="sm">
@@ -316,6 +324,7 @@ export const gradeError = (
 
       @if (selectedHistoryItem(); as selectedItem) {
         <generic-drawer
+          [closeLabel]="'common.actions.close' | t"
           [open]="true"
           [title]="'manualCorrection.historyTitle' | t"
           [subtitle]="selectedItem.statement | statementText"
@@ -668,7 +677,7 @@ export class ManualCorrectionPageComponent {
    * @returns the maximum, e.g. "2,50" for a 25-point question with scale 10
    */
   protected maxOf(item: PendingCorrection): string {
-    return formatInScale(item.points, item.gradeScale);
+    return formatInScale(item.points, item.gradeScale, this.i18n.locale());
   }
 
   /**
@@ -677,7 +686,9 @@ export class ManualCorrectionPageComponent {
    * @returns the formatted score, or empty string if not settled
    */
   protected previousScoreOf(item: PendingCorrection): string {
-    return item.currentScore != null ? formatInScale(item.currentScore, item.gradeScale) : '';
+    return item.currentScore != null
+      ? formatInScale(item.currentScore, item.gradeScale, this.i18n.locale())
+      : '';
   }
 
   /** Checks whether an answer already has a settled score (HU34). */
@@ -749,9 +760,11 @@ export class ManualCorrectionPageComponent {
       error: (error: unknown) => {
         this.submitting.set(null);
         const response = error as HttpErrorResponse;
-        const message =
-          (response.error as { message?: string } | null)?.message ??
-          this.i18n.t('manualCorrection.settleFailed');
+        // UUID-014: the raw backend message only classifies the failure; it is never shown.
+        // Each branch renders its own localized copy instead.
+        const rawMessage = (
+          (response.error as { message?: string } | null)?.message ?? ''
+        ).toLowerCase();
         if (isCorrectionExpired(response)) {
           this.expired.set(true);
           this.service.reload();
@@ -760,19 +773,23 @@ export class ManualCorrectionPageComponent {
           });
           return;
         }
-        if (STALE_STATUSES.has(response.status)) {
-          this.stale.set(message);
+        // `errorStatus`, not `response.status`: a problem answer arrives as an `ApiError`.
+        if (STALE_STATUSES.has(errorStatus(error))) {
+          this.stale.set(this.i18n.t('manualCorrection.staleBody'));
           this.service.reload();
           return;
         }
         if (
           response.status === 400 &&
-          (message.toLowerCase().includes('motivo') || message.toLowerCase().includes('reason'))
+          (rawMessage.includes('motivo') || rawMessage.includes('reason'))
         ) {
-          this.setReasonError(item.correctionId, message);
+          this.setReasonError(
+            item.correctionId,
+            this.i18n.t('manualCorrection.validation.reasonRejected'),
+          );
           return;
         }
-        this.setError(item.correctionId, message);
+        this.setError(item.correctionId, this.i18n.t('manualCorrection.settleFailed'));
       },
     });
   }
@@ -812,7 +829,7 @@ export class ManualCorrectionPageComponent {
    * @param scale grade scale
    */
   protected formatHistoryScore(score: number | null | undefined, scale: GradeScale): string {
-    return score != null ? formatInScale(score, scale) : '';
+    return score != null ? formatInScale(score, scale, this.i18n.locale()) : '';
   }
 
   /**

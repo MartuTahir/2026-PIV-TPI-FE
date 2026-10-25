@@ -1,4 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  linkedSignal,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 
 import {
@@ -7,17 +19,28 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericDisclosure,
+  GenericDrawer,
+  GenericDropdown,
   GenericEmptyState,
+  GenericIcon,
   GenericInput,
+  GenericListItem,
+  GenericMenuItem,
   GenericModal,
+  GenericPagination,
   GenericSegmented,
   GenericSegmentedOption,
+  GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { FillDrawerHeightDirective } from '../../../../../../core/ui/fill-drawer-height/fill-drawer-height.directive';
+import { HelpHintBesideTitleDirective } from '../../../../../../core/ui/help-hint/help-hint-beside-title.directive';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   I18nParams,
   I18nPort,
@@ -25,10 +48,12 @@ import {
   SUPPORTED_LANGS,
   TPipe,
 } from '../../../../../../core/i18n';
+import { PAGE_SIZE } from '../../../../../../core/pagination';
 import { Role } from '../../../../../../core/models/auth.model';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { AdminTermsService } from '../../data-access/admin-terms.service';
 import { LocalePickerComponent } from '../../ui/locale-picker/locale-picker.component';
+import { TermsAuditComponent } from '../../ui/terms-audit/terms-audit.component';
 import {
   AdminTermsSections,
   AdminTermsVersion,
@@ -38,12 +63,54 @@ import {
 
 const ROLES: Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
 
+/** What the reading drawer shows: one role's text, or all of them together. */
+type ReadingRole = Role | 'ALL';
+
+/** Longest a draft's name gets in a picker, so a long summary never pushes the list off screen. */
+const DRAFT_LABEL_MAX = 40;
+
+/**
+ * What a version code may look like: X and Y one digit, Z up to two. Nothing here ever needs more,
+ * and a code like 1.0.5555555 can only be a typo. The backend enforces the same shape.
+ */
+const VERSION_CODE_FORMAT = /^v?\d\.\d\.\d{1,2}$/;
+
+/** A draft counts as edited once its last change is this much later than its creation. */
+const EDITED_AFTER_MS = 1000;
+
+/** When a draft was last touched, as a sortable number (0 when the backend did not say). */
+function touchedAt(version: AdminTermsVersion): number {
+  const at = Date.parse(version.updatedAt ?? version.createdAt ?? '');
+  return Number.isNaN(at) ? 0 : at;
+}
+
+/** Rows per page in each list, the same as the rest of the backoffice lists. */
+const LIST_PAGE_SIZE = PAGE_SIZE.list;
+
+/** What a section drawer edits: the change summary, or the text of one role. */
+type EditingSection = 'summary' | Role;
+
 interface Draft {
   id: string | null;
   /** Admin-chosen public identifier - required by the backend on create, empty until typed. */
   versionCode: string;
   changeSummary: LocalizedText;
   sections: AdminTermsSections;
+}
+
+/**
+ * The text of a draft in a form that compares equal when nothing was really changed: a blank text
+ * is the same as no text (the backend stores neither), and the order of the keys does not matter.
+ */
+function contentKey(draft: Draft): string {
+  const clean = (texts: LocalizedText): [string, string][] =>
+    Object.entries(texts)
+      .filter((entry): entry is [string, string] => !!entry[1]?.trim())
+      .sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify({
+    summary: clean(draft.changeSummary),
+    sections: ROLES.map(role => [role, clean(draft.sections[role])]),
+  });
 }
 
 function emptyDraft(): Draft {
@@ -128,6 +195,21 @@ function dateInputDaysAfterIso(iso: string, days: number): string {
   return formatUtcDateInput(date);
 }
 
+/** Where a status sits in the published list: scheduled, then active, then the rest. */
+function statusRank(status: string): number {
+  if (status === 'SCHEDULED') return 0;
+  return status === 'ACTIVE' ? 1 : 2;
+}
+
+/** The page index (0-based) kept inside what the list still has. */
+function clampPage(page: number, total: number): number {
+  return Math.min(page, Math.max(0, Math.ceil(total / LIST_PAGE_SIZE) - 1));
+}
+
+function pageOf<T>(list: readonly T[], page: number): T[] {
+  return list.slice(page * LIST_PAGE_SIZE, (page + 1) * LIST_PAGE_SIZE);
+}
+
 /** A parsed semantic version (`major.minor.patch`). */
 interface SemVer {
   major: number;
@@ -159,6 +241,11 @@ function formatSemVer(v: SemVer): string {
   return `v${v.major}.${v.minor}.${v.patch}`;
 }
 
+/** The version code as a comparable number; a code that is not semver sorts as `v0.0.0`. */
+function semVerOf(code: string | null | undefined): SemVer {
+  return (code ? parseSemVer(code) : null) ?? { major: 0, minor: 0, patch: 0 };
+}
+
 /**
  * TyC admin panel (DEC-T07, ADMIN only — `manageTerms`). Create/edit a draft with every
  * role's text in every supported locale, schedule/cancel it (scenario 7c: only one
@@ -168,19 +255,30 @@ function formatSemVer(v: SemVer): string {
   selector: 'app-legal-terms-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
+    DatePipe,
     OverlayFocusDirective,
+    FillDrawerHeightDirective,
+    HelpHintBesideTitleDirective,
+    HelpHintComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
     GenericDisclosure,
+    GenericDrawer,
     GenericEmptyState,
+    GenericIcon,
     GenericInput,
+    GenericDropdown,
+    GenericListItem,
     GenericModal,
+    GenericPagination,
     GenericSegmented,
-
+    GenericSelect,
     GenericSkeleton,
     LocalePickerComponent,
+    TermsAuditComponent,
     GenericTextarea,
     TPipe,
   ],
@@ -200,12 +298,69 @@ export class LegalTermsPageComponent {
   protected readonly scheduledVersion = computed(
     () => this.versions().find(version => version.status === 'SCHEDULED') ?? null,
   );
+  /** The drafts, the one touched last first: what was just created or edited is on top. */
   protected readonly drafts = computed(() =>
-    this.versions().filter(version => version.status === 'DRAFT'),
+    this.versions()
+      .filter(version => version.status === 'DRAFT')
+      .sort((a, b) => touchedAt(b) - touchedAt(a)),
   );
+  /** The draft just created or edited, lit up in the list until the admin moves on. */
+  private readonly highlightedDraftId = signal<string | null>(null);
+  protected readonly highlightedDraft = computed(
+    () => this.drafts().find(draft => draft.id === this.highlightedDraftId())?.id ?? null,
+  );
+  /**
+   * The published versions in the order that keeps what matters on the first page: the
+   * scheduled one, then the ACTIVE one, then the retired, each group newest code first.
+   */
   protected readonly published = computed(() =>
-    this.versions().filter(version => version.status !== 'DRAFT'),
+    this.versions()
+      .filter(version => version.status !== 'DRAFT')
+      .sort(
+        (a, b) =>
+          statusRank(a.status) - statusRank(b.status) ||
+          compareSemVer(semVerOf(b.versionCode), semVerOf(a.versionCode)),
+      ),
   );
+
+  protected readonly pageSize = LIST_PAGE_SIZE;
+  protected readonly draftsPage = signal(0);
+  protected readonly publishedPage = signal(0);
+  /** The page shown, pulled back when a delete or a cancel leaves the list shorter. */
+  protected readonly draftsCurrentPage = computed(() =>
+    clampPage(this.draftsPage(), this.drafts().length),
+  );
+  protected readonly publishedCurrentPage = computed(() =>
+    clampPage(this.publishedPage(), this.published().length),
+  );
+  protected readonly pagedDrafts = computed(() => pageOf(this.drafts(), this.draftsCurrentPage()));
+  protected readonly pagedPublished = computed(() =>
+    pageOf(this.published(), this.publishedCurrentPage()),
+  );
+
+  /**
+   * A single draft is the pending work to put in front of the admin; none or several stay folded.
+   * What the admin chooses holds only while the number of drafts stays the same: once a draft is
+   * saved, scheduled, deleted or comes back from a cancelled launch, the default applies again
+   * instead of an old choice.
+   */
+  protected readonly draftsOpen = linkedSignal({
+    // A string, so the collapsible only goes back to its default when one of the two really changes.
+    source: () => `${this.drafts().length}|${this.highlightedDraft() ?? ''}`,
+    // A draft just saved is shown: the list opens on it whatever the count.
+    computation: () =>
+      untracked(() => this.highlightedDraft() !== null || this.drafts().length === 1),
+  });
+  /** The published versions are history: folded until the admin asks for them. */
+  protected readonly versionsOpen = signal(false);
+
+  protected setDraftsOpen(open: boolean): void {
+    this.draftsOpen.set(open);
+  }
+
+  protected setVersionsOpen(open: boolean): void {
+    this.versionsOpen.set(open);
+  }
   protected readonly activeVersion = computed(
     () => this.versions().find(version => version.status === 'ACTIVE') ?? null,
   );
@@ -218,8 +373,8 @@ export class LegalTermsPageComponent {
   protected readonly editing = signal<Draft | null>(null);
   /** One locale for the whole editor - every field is read/edited in the same language at once. */
   protected readonly editingLocale = signal<LangCode>(this.fallbackLocale());
-  /** Whether the change-summary disclosure is open; starts closed, like every role section. */
-  protected readonly summaryOpen = signal(false);
+  /** The section whose big editing drawer is open: the change summary or one role's text. */
+  protected readonly editingSection = signal<EditingSection | null>(null);
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
 
@@ -237,6 +392,20 @@ export class LegalTermsPageComponent {
   });
 
   protected readonly schedulingId = signal<string | null>(null);
+  /** A draft just saved with "save and schedule": its schedule drawer opens once it is listed. */
+  private readonly scheduleAfterSave = signal<string | null>(null);
+  private readonly openScheduleOnceListed = effect(() => {
+    const id = this.scheduleAfterSave();
+    if (!id) return;
+    const saved = this.versions().find(version => version.id === id && version.status === 'DRAFT');
+    if (!saved) return;
+    untracked(() => {
+      this.scheduleAfterSave.set(null);
+      this.startSchedule(saved);
+    });
+  });
+  /** The code the draft will go out under, typed as `vX.Y.Z` (the `v` is fixed in the form). */
+  protected readonly scheduleCode = signal('');
   protected readonly effectiveFromInput = signal('');
   /**
    * Whether this version ever requires an explicit accept (`enforcementDate` set, from
@@ -253,6 +422,7 @@ export class LegalTermsPageComponent {
   /** The validated request, held while the admin confirms (or cancels) the warning. */
   protected readonly pendingSchedule = signal<{
     id: string;
+    versionCode: string;
     effectiveFrom: string;
     enforcementDate: string | null;
   } | null>(null);
@@ -306,9 +476,8 @@ export class LegalTermsPageComponent {
    */
   protected setRequiresApproval(checked: boolean): void {
     this.requiresApproval.set(checked);
-    if (checked && !this.enforcementDateInput()) {
-      this.enforcementDateInput.set(this.effectiveFromInput());
-    }
+    // The start date may have moved while it was unticked: the deadline catches up on ticking.
+    if (checked) this.followEffectiveFrom();
   }
 
   /**
@@ -319,14 +488,21 @@ export class LegalTermsPageComponent {
    */
   protected setEffectiveFrom(value: string): void {
     this.effectiveFromInput.set(value);
-    if (!this.requiresApproval()) return;
+    // Also while approval is unticked: the deadline field is hidden then, but it keeps its value
+    // and would come back stale when the box is ticked again.
+    this.followEffectiveFrom();
+  }
+
+  /** Moves the deadline to the start date unless the admin picked one by hand that still fits. */
+  private followEffectiveFrom(): void {
+    const effectiveFrom = this.effectiveFromInput();
     const current = this.enforcementDateInput();
     const outOfRange =
       !!current &&
-      !!value &&
+      !!effectiveFrom &&
       (current < this.enforcementDateMinInput() || current > this.enforcementDateMaxInput());
     if (!current || !this.enforcementDateTouched() || outOfRange) {
-      this.enforcementDateInput.set(value);
+      this.enforcementDateInput.set(effectiveFrom);
       this.enforcementDateTouched.set(false);
     }
   }
@@ -341,22 +517,51 @@ export class LegalTermsPageComponent {
     () => this.settingsResource.value()?.minDaysBetweenVersions ?? 0,
   );
 
-  /** Highest semantic version among every version ever created (`v0.0.0` when none parse). */
+  /** Highest semantic version among the versions that went out (`v0.0.0` when none parse). */
   private readonly maxSemVer = computed<SemVer>(() =>
-    this.versions().reduce<SemVer>(
-      (max, version) => {
-        const parsed = version.versionCode ? parseSemVer(version.versionCode) : null;
-        return parsed && compareSemVer(parsed, max) > 0 ? parsed : max;
-      },
-      { major: 0, minor: 0, patch: 0 },
-    ),
+    this.versions()
+      .filter(version => version.status !== 'DRAFT')
+      .reduce<SemVer>(
+        (max, version) => {
+          const parsed = version.versionCode ? parseSemVer(version.versionCode) : null;
+          return parsed && compareSemVer(parsed, max) > 0 ? parsed : max;
+        },
+        { major: 0, minor: 0, patch: 0 },
+      ),
   );
 
-  /** Suggested next code: the current max with its patch bumped by one. Always editable by hand. */
-  protected readonly suggestedVersionCode = computed(() => {
-    const max = this.maxSemVer();
-    return formatSemVer({ ...max, patch: max.patch + 1 });
-  });
+  /**
+   * Suggested code for `draftId`: the highest one that went out with its patch bumped, moving on
+   * while another version already holds it. A cancelled launch leaves its draft with the code it
+   * was given, so the plain bump can well be taken. Always editable by hand.
+   */
+  private suggestedCodeFor(draftId: string): string {
+    const taken = new Set(
+      this.versions()
+        .filter(version => version.id !== draftId && version.versionCode)
+        .map(version => version.versionCode),
+    );
+    let candidate = { ...this.maxSemVer() };
+    do {
+      candidate = { ...candidate, patch: candidate.patch + 1 };
+    } while (taken.has(formatSemVer(candidate)));
+    return formatSemVer(candidate);
+  }
+
+  /**
+   * The code the schedule form starts with for a draft: the one it already has, while that is still
+   * good to go out under (not held by another version, and above what went out); otherwise the
+   * suggestion. A draft whose launch was cancelled, then passed by a later one, would otherwise
+   * open with a code the form refuses.
+   */
+  private startingCodeFor(draft: AdminTermsVersion): string {
+    const own = draft.versionCode;
+    const heldByAnother = this.versions().some(
+      version => version.id !== draft.id && version.versionCode === own,
+    );
+    const usable = !!own && !heldByAnother && this.versionCodeError(own) === null;
+    return usable ? own : this.suggestedCodeFor(draft.id);
+  }
 
   protected readonly deleteCandidate = signal<AdminTermsVersion | null>(null);
   protected readonly deleting = signal(false);
@@ -364,41 +569,37 @@ export class LegalTermsPageComponent {
 
   /** The published version currently open in the "read full text" modal, or none. */
   protected readonly readingVersion = signal<AdminTermsVersion | null>(null);
-  protected readonly readingRole = signal<Role>('STUDENT');
+  private readonly readingPage = viewChild<ElementRef<HTMLElement>>('readingPage');
+  /** One role, or `ALL`: every role's text in a row, after the change summary. */
+  protected readonly readingRole = signal<ReadingRole>('STUDENT');
   protected readonly readingLocale = signal<LangCode>(this.fallbackLocale());
 
-  /**
-   * `true` when `version`'s code is not strictly greater than the currently ACTIVE one -
-   * scheduling it would move the platform backwards. A draft can go stale this way even
-   * though its own code was valid when created: a *different* draft may have been
-   * scheduled and activated since, moving the active version past it.
-   */
-  protected isRegressiveVersion(version: AdminTermsVersion): boolean {
-    const active = this.activeVersion();
-    if (!active?.versionCode || !version.versionCode) return false;
-    const activeParsed = parseSemVer(active.versionCode);
-    const candidateParsed = parseSemVer(version.versionCode);
-    if (!activeParsed || !candidateParsed) return false;
-    return compareSemVer(candidateParsed, activeParsed) <= 0;
+  protected openSection(section: EditingSection): void {
+    this.editingSection.set(section);
   }
 
-  /** Role sections the admin has open; every section starts closed, consistently. */
-  protected readonly openSections = signal<ReadonlySet<Role>>(new Set<Role>());
-
-  protected isSectionOpen(role: Role): boolean {
-    return this.openSections().has(role);
+  /** The draft already holds every keystroke, so closing is all that "accept" has to do. */
+  protected closeSection(): void {
+    this.editingSection.set(null);
   }
 
-  protected setSectionOpen(role: Role, open: boolean): void {
-    this.openSections.update(current => {
-      const next = new Set(current);
-      if (open) {
-        next.add(role);
-      } else {
-        next.delete(role);
-      }
-      return next;
-    });
+  protected sectionTitle(section: EditingSection): string {
+    this.i18n.lang();
+    return section === 'summary'
+      ? this.i18n.t('admin.legalTerms.changeSummary')
+      : this.roleLabel(section);
+  }
+
+  protected sectionText(section: EditingSection): string {
+    return section === 'summary' ? this.summaryValue() : this.sectionValue(section);
+  }
+
+  protected setSectionText(section: EditingSection, value: string): void {
+    if (section === 'summary') {
+      this.setSummaryValue(value);
+    } else {
+      this.setSectionValue(section, value);
+    }
   }
 
   /** Same idea as {@link sectionSummary}, for the change-summary field. */
@@ -439,7 +640,7 @@ export class LegalTermsPageComponent {
 
   /**
    * One option per supported locale (DEC-T16: may grow beyond `es`/`en` without a UI change),
-   * named like the platform's own language switcher ("ESPAÑOL" / "INGLÉS").
+   * named like the platform's own language switcher ("Español" / "Inglés").
    */
   protected localeSelectOptions(): GenericSelectOption[] {
     return SUPPORTED_LANGS.map(lang => ({
@@ -450,7 +651,11 @@ export class LegalTermsPageComponent {
 
   /** One tab per role - a fixed, closed set, unlike locales, so a segmented control fits it. */
   protected roleSegmentOptions(): GenericSegmentedOption[] {
-    return ROLES.map(role => ({ value: role, label: this.roleLabel(role) }));
+    this.i18n.lang();
+    return [
+      { value: 'ALL', label: this.i18n.t('admin.legalTerms.allRoles') },
+      ...ROLES.map(role => ({ value: role, label: this.roleLabel(role) })),
+    ];
   }
 
   /** True when a locale other than the fallback is missing this role's text (shows the fallback instead of nothing). */
@@ -486,7 +691,7 @@ export class LegalTermsPageComponent {
 
   /** Opens the "read full text" modal for a published version, in the navbar's current language. */
   protected openReading(version: AdminTermsVersion): void {
-    this.readingRole.set('STUDENT');
+    this.readingRole.set('ALL');
     this.readingLocale.set(this.i18n.lang());
     this.readingVersion.set(version);
   }
@@ -496,11 +701,22 @@ export class LegalTermsPageComponent {
   }
 
   protected setReadingRole(role: string): void {
-    this.readingRole.set(role as Role);
+    this.readingRole.set(role as ReadingRole);
+    this.readFromTheTop();
   }
 
   protected setReadingLocale(lang: string): void {
+    // Same text in another language: the reader keeps their place.
     this.readingLocale.set(lang as LangCode);
+  }
+
+  /**
+   * The text scrolls inside its own box while the header and the footer stay put. Another role is
+   * another text, so it starts from its first line instead of wherever the last one was.
+   */
+  private readFromTheTop(): void {
+    const box = this.readingPage();
+    if (box) box.nativeElement.scrollTop = 0;
   }
 
   /** What the scrolling page holds, for the screen reader: the version and the role being read. */
@@ -509,8 +725,13 @@ export class LegalTermsPageComponent {
     const version = this.readingVersion();
     return this.i18n.t('admin.legalTerms.readingRegion', {
       version: version?.versionCode ?? version?.id ?? '',
-      role: this.roleLabel(this.readingRole()),
+      role: this.readingRoleLabel(),
     });
+  }
+
+  private readingRoleLabel(): string {
+    const role = this.readingRole();
+    return role === 'ALL' ? this.i18n.t('admin.legalTerms.allRoles') : this.roleLabel(role);
   }
 
   /** The reading modal's change summary, falling back to the fallback locale when missing. */
@@ -528,7 +749,24 @@ export class LegalTermsPageComponent {
   protected readingText(): string {
     const version = this.readingVersion();
     if (!version) return '';
-    const section = version.sections[this.readingRole()];
+    const role = this.readingRole();
+    return role === 'ALL' ? '' : this.roleText(version, role);
+  }
+
+  /** Every role's text, in order, for the "all together" view. */
+  protected readingBlocks(): { role: Role; label: string; text: string }[] {
+    const version = this.readingVersion();
+    if (!version) return [];
+    this.i18n.lang();
+    return ROLES.map(role => ({
+      role,
+      label: this.roleLabel(role),
+      text: this.roleText(version, role),
+    }));
+  }
+
+  private roleText(version: AdminTermsVersion, role: Role): string {
+    const section = version.sections[role];
     return section?.[this.readingLocale()] ?? section?.[this.fallbackLocale()] ?? '';
   }
 
@@ -543,16 +781,14 @@ export class LegalTermsPageComponent {
     );
   }
 
-  /** The editable `X.Y.Z` portion the admin types; the `v` prefix is fixed and shown separately. */
-  protected versionCodeSuffix(): string {
-    const code = this.editing()?.versionCode ?? '';
-    return code.replace(/^v/i, '');
+  /** The editable `X.Y.Z` portion the admin types when scheduling; the `v` prefix is fixed. */
+  protected scheduleCodeSuffix(): string {
+    return this.scheduleCode().replace(/^v/i, '');
   }
 
   /** Strips a leading `v`/`V` the admin may paste (version codes elsewhere are shown with it). */
-  protected setVersionCodeSuffix(value: string): void {
-    const suffix = value.replace(/^v/i, '');
-    this.editing.update(draft => (draft ? { ...draft, versionCode: `v${suffix}` } : draft));
+  protected setScheduleCodeSuffix(value: string): void {
+    this.scheduleCode.set(`v${value.replace(/^v/i, '')}`);
   }
 
   /**
@@ -564,7 +800,7 @@ export class LegalTermsPageComponent {
    */
   private versionCodeError(code: string): { key: string; params?: I18nParams } | null {
     const parsed = parseSemVer(code);
-    if (!parsed) {
+    if (!parsed || !VERSION_CODE_FORMAT.test(code.trim())) {
       return { key: 'admin.legalTerms.errors.versionCodeInvalidFormat' };
     }
     const max = this.maxSemVer();
@@ -587,58 +823,80 @@ export class LegalTermsPageComponent {
    * Falls back to a blank draft when there is no ACTIVE version yet.
    */
   protected startCreate(): void {
+    this.highlightedDraftId.set(null);
     this.saveError.set(null);
     this.resetEditorLocales();
     const active = this.activeVersion();
     const draft = active ? draftCopyOf(active) : emptyDraft();
-    this.editing.set({ ...draft, versionCode: this.suggestedVersionCode() });
+    this.openEditor({ ...draft, versionCode: '' });
   }
 
   protected startEdit(version: AdminTermsVersion): void {
+    this.highlightedDraftId.set(null);
     this.saveError.set(null);
     this.resetEditorLocales();
-    this.editing.set(draftFrom(version));
+    this.openEditor(draftFrom(version));
+  }
+
+  /** What the editor opened with, to tell whether the admin changed anything since. */
+  private readonly editingBaseline = signal('');
+  /** Whether the draft in the editor differs from how it opened: only then is there anything to save. */
+  protected readonly editingDirty = computed(() => {
+    const draft = this.editing();
+    return !!draft && contentKey(draft) !== this.editingBaseline();
+  });
+
+  private openEditor(draft: Draft): void {
+    this.editingBaseline.set(contentKey(draft));
+    this.editing.set(draft);
   }
 
   /**
-   * Opens the editor on the backend's fallback locale, every section collapsed. Done here
+   * Opens the editor on the backend's fallback locale, no section drawer open. Done here
    * rather than in the field initializers: those run before `settingsResource` loads, so they
    * would always pick the `'es'` default - and state left over while editing one draft
    * shouldn't carry over to the next one either.
    */
   private resetEditorLocales(): void {
     this.editingLocale.set(this.fallbackLocale());
-    this.summaryOpen.set(false);
-    this.openSections.set(new Set<Role>());
+    this.editingSection.set(null);
   }
 
   protected cancelEdit(): void {
+    // Leaving a draft untouched still leaves it where the admin was: lit up, with the list open.
+    const id = this.editing()?.id;
+    if (id) this.highlightedDraftId.set(id);
+    this.editingSection.set(null);
     this.editing.set(null);
   }
 
-  protected saveDraft(): void {
+  /**
+   * Saves the draft. With `thenSchedule` it carries on straight into the schedule drawer with this
+   * very draft picked, so a version the admin already means to launch needs no second trip to the
+   * list: the drawer opens as soon as the saved draft shows up in the reloaded list.
+   */
+  protected saveDraft(thenSchedule = false): void {
     const draft = this.editing();
     if (!draft || this.saving()) return;
-    // Only create needs it: edit keeps the version's own code via the {id} in the URL,
-    // and the backend rejects it changing after the fact.
-    if (!draft.id) {
-      const error = this.versionCodeError(draft.versionCode);
-      if (error) {
-        this.saveError.set(this.i18n.t(error.key, error.params));
-        return;
-      }
-    }
     this.saving.set(true);
     this.saveError.set(null);
     const body = { sections: draft.sections, changeSummary: draft.changeSummary };
     const request: Observable<unknown> = draft.id
       ? this.adminTerms.update(draft.id, body)
-      : this.adminTerms.create({ ...body, versionCode: draft.versionCode });
+      : this.adminTerms.create(body);
     request.subscribe({
-      next: () => {
+      next: result => {
         this.saving.set(false);
+        this.editingSection.set(null);
         this.editing.set(null);
         this.versionsResource.reload();
+        const savedId = draft.id ?? (result as { id?: string } | null | undefined)?.id;
+        if (savedId) {
+          // Created or edited, it is the one to look at: it is listed first, lit up and in view.
+          this.highlightedDraftId.set(savedId);
+          this.draftsPage.set(0);
+        }
+        if (thenSchedule && savedId) this.scheduleAfterSave.set(savedId);
       },
       error: (error: unknown) => {
         this.saving.set(false);
@@ -651,21 +909,55 @@ export class LegalTermsPageComponent {
     });
   }
 
-  protected startSchedule(version: AdminTermsVersion): void {
+  /**
+   * Opens the schedule form already filled in the way most launches go: "requires approval"
+   * ticked, and both dates on the closest day allowed (tomorrow, or the end of the cooldown when
+   * there is one). A date the draft already carries from an earlier schedule is kept while it is
+   * still allowed.
+   */
+  protected startSchedule(version?: AdminTermsVersion): void {
+    const draft = version ?? this.drafts()[0];
+    if (!draft) return;
     this.scheduleError.set(null);
-    this.schedulingId.set(version.id);
-    this.effectiveFromInput.set(utcIsoToDateInput(version.effectiveFrom));
-    // `!= null`: a DRAFT may come back with `enforcementDate` omitted rather than `null`, and
-    // that must not open the toggle on "requires approval" (it would block every user).
-    this.requiresApproval.set(version.enforcementDate != null);
-    this.enforcementDateInput.set(
-      utcIsoToDateInput(version.enforcementDate) || this.effectiveFromInput(),
-    );
-    this.enforcementDateTouched.set(false);
+    this.schedulingId.set(draft.id);
+    this.scheduleCode.set(this.startingCodeFor(draft));
+    const earliest = this.effectiveFromMinInput();
+    const keptStart = utcIsoToDateInput(draft.effectiveFrom);
+    const effectiveFrom =
+      keptStart >= earliest && keptStart <= this.effectiveFromMaxInput() ? keptStart : earliest;
+    this.effectiveFromInput.set(effectiveFrom);
+    this.requiresApproval.set(true);
+    const keptDeadline = utcIsoToDateInput(draft.enforcementDate);
+    const deadlineKept = keptDeadline !== '' && keptDeadline >= effectiveFrom;
+    this.enforcementDateInput.set(deadlineKept ? keptDeadline : effectiveFrom);
+    // A deadline the admin set earlier stays; otherwise it keeps following the start date.
+    this.enforcementDateTouched.set(deadlineKept && keptDeadline !== effectiveFrom);
+  }
+
+  /** Another draft was picked in the schedule form: its code (or the suggested one) comes in. */
+  protected chooseScheduleDraft(id: string): void {
+    const draft = this.drafts().find(version => version.id === id);
+    if (!draft) return;
+    this.schedulingId.set(draft.id);
+    this.scheduleCode.set(this.startingCodeFor(draft));
+    this.scheduleError.set(null);
+  }
+
+  /** The picked draft's change summary is open in its modal over the schedule drawer. */
+  protected readonly draftSummaryOpen = signal(false);
+
+  protected openDraftSummary(): void {
+    this.draftSummaryOpen.set(true);
+  }
+
+  protected closeDraftSummary(): void {
+    this.draftSummaryOpen.set(false);
   }
 
   protected cancelScheduleForm(): void {
+    this.draftSummaryOpen.set(false);
     this.schedulingId.set(null);
+    this.scheduleCode.set('');
     this.requiresApproval.set(false);
     this.enforcementDateInput.set('');
     this.enforcementDateTouched.set(false);
@@ -685,15 +977,17 @@ export class LegalTermsPageComponent {
     // a time) and show it over a schedule that actually went through.
     if (!id || !effectiveFrom || this.scheduling()) return;
 
-    // Re-checks isRegressiveVersion() here too: the "Programar" button is disabled for a
-    // stale draft, but the active version could change between opening this modal and
-    // confirming it (another admin schedules/activates something in the meantime).
-    const draft = this.versions().find(version => version.id === id);
-    if (draft && this.isRegressiveVersion(draft)) {
+    // The code is decided here: well formed, unused, higher than what went out, no major skipped.
+    const code = this.scheduleCode();
+    const inUse = this.versions().some(
+      version => version.id !== id && version.versionCode === code,
+    );
+    const codeError = inUse
+      ? { key: 'admin.legalTerms.errors.versionCodeInUse' }
+      : this.versionCodeError(code);
+    if (codeError) {
       this.scheduleError.set(
-        this.i18n.t('admin.legalTerms.errors.versionRegressiveSchedule', {
-          active: this.activeVersion()?.versionCode ?? '',
-        }),
+        this.i18n.t(codeError.key, 'params' in codeError ? codeError.params : undefined),
       );
       return;
     }
@@ -705,8 +999,8 @@ export class LegalTermsPageComponent {
       return;
     }
 
-    // Needs explicit accept by enforcementDate, or auto-accepted for everyone with just a
-    // notice. enforcementDate is independent from effectiveFrom (DEC-T01's configurable
+    // Needs explicit accept by enforcementDate, or never blocks (everyone keeps the version they
+    // accepted and may take the new one whenever they like). enforcementDate is independent from effectiveFrom (DEC-T01's configurable
     // grace period) - the admin picks it via enforcementDateInput, defaulting to
     // effectiveFrom (immediate blocking) but freely pushable later.
     let enforcementDate: string | null = null;
@@ -735,7 +1029,7 @@ export class LegalTermsPageComponent {
       }
     }
     this.scheduleError.set(null);
-    this.pendingSchedule.set({ id, effectiveFrom, enforcementDate });
+    this.pendingSchedule.set({ id, versionCode: code, effectiveFrom, enforcementDate });
   }
 
   protected cancelScheduleConfirm(): void {
@@ -752,6 +1046,7 @@ export class LegalTermsPageComponent {
     this.scheduling.set(true);
     this.adminTerms
       .schedule(pending.id, {
+        versionCode: pending.versionCode,
         effectiveFrom: pending.effectiveFrom,
         enforcementDate: pending.enforcementDate,
       })
@@ -768,11 +1063,7 @@ export class LegalTermsPageComponent {
           // fields it's about, same as every other validation error in this form. Dropping
           // pendingSchedule also keeps a stray confirmScheduleNotify() from resubmitting it.
           this.pendingSchedule.set(null);
-          this.scheduleError.set(
-            error instanceof ApiError
-              ? error.message
-              : this.i18n.t('admin.legalTerms.errors.scheduleFailed'),
-          );
+          this.scheduleError.set(this.failureText(error, 'admin.legalTerms.errors.scheduleFailed'));
         },
       });
   }
@@ -802,11 +1093,144 @@ export class LegalTermsPageComponent {
       error: (error: unknown) => {
         this.cancellingSchedule.set(false);
         this.cancelScheduleError.set(
-          error instanceof ApiError
-            ? error.message
-            : this.i18n.t('admin.legalTerms.errors.cancelScheduleFailed'),
+          this.failureText(error, 'admin.legalTerms.errors.cancelScheduleFailed'),
         );
       },
+    });
+  }
+
+  /**
+   * Text for a failed request. The backend's own wording is never shown: an `ApiError` is read
+   * only when the interceptor resolved it from the dictionary (the service sent a contract `code`)
+   * or when it is a field validation, which names the field on purpose. Anything else gets the
+   * screen's own message.
+   */
+  private failureText(error: unknown, fallbackKey: string): string {
+    this.i18n.lang();
+    if (error instanceof ApiError && (error.code || error.slug === 'validation')) {
+      return error.message;
+    }
+    return this.i18n.t(fallbackKey);
+  }
+
+  /** What a version is called on screen: its code, or the draft's date while it has none. */
+  protected versionDisplay(version: AdminTermsVersion): string {
+    return version.versionCode ?? this.draftLabel(version);
+  }
+
+  /**
+   * Name of a draft in pickers and menus: when it was created or last edited. A draft has no
+   * version to show (its code is only decided when it is scheduled) and its summary is usually a
+   * copy of another one, so the moment is what tells drafts apart. Without it (no dates from the
+   * backend) the start of the summary stands in, cut short.
+   */
+  protected draftLabel(draft: AdminTermsVersion): string {
+    this.i18n.lang();
+    const when = this.draftWhen(draft);
+    if (when) return when;
+    const summary = this.viewSummary(draft).replace(/\s+/g, ' ').trim();
+    const text = !summary
+      ? this.i18n.t('admin.legalTerms.draftUntitled')
+      : summary.length > DRAFT_LABEL_MAX
+        ? `${summary.slice(0, DRAFT_LABEL_MAX).trimEnd()}…`
+        : summary;
+    return text;
+  }
+
+  /** The draft the schedule drawer is on, whose summary is previewed under the picker. */
+  protected readonly scheduleDraft = computed(
+    () => this.drafts().find(draft => draft.id === this.schedulingId()) ?? null,
+  );
+
+  /** When the draft was last touched, and whether that was an edit or only its creation. */
+  private draftStamp(draft: AdminTermsVersion): { edited: boolean; date: string } | null {
+    const created = Date.parse(draft.createdAt ?? '');
+    const updated = Date.parse(draft.updatedAt ?? '');
+    const edited =
+      !Number.isNaN(created) && !Number.isNaN(updated) && updated - created > EDITED_AFTER_MS;
+    const instant = edited ? draft.updatedAt : (draft.createdAt ?? draft.updatedAt);
+    const at = instant ? new Date(instant) : null;
+    if (!at || Number.isNaN(at.getTime())) return null;
+    return {
+      edited,
+      date: at.toLocaleString(this.i18n.lang(), { dateStyle: 'short', timeStyle: 'short' }),
+    };
+  }
+
+  /** The line under a draft's summary: "Edited on …" once it was edited, otherwise "Created on …". */
+  protected draftWhen(draft: AdminTermsVersion): string {
+    this.i18n.lang();
+    const stamp = this.draftStamp(draft);
+    if (!stamp) return '';
+    return this.i18n.t(
+      stamp.edited ? 'admin.legalTerms.draftEdited' : 'admin.legalTerms.draftCreated',
+      { date: stamp.date },
+    );
+  }
+
+  /** The drafts the schedule form can pick from. */
+  protected scheduleDraftOptions(): GenericSelectOption[] {
+    return this.drafts().map(draft => ({ value: draft.id, label: this.draftLabel(draft) }));
+  }
+
+  /**
+   * Whether accepting is asked later than the version takes effect: it has a deadline set on a day
+   * after its start, so whoever has not accepted can still use the platform until then.
+   */
+  protected hasGracePeriod(version: AdminTermsVersion): boolean {
+    const start = utcIsoToDateInput(version.effectiveFrom);
+    const deadline = utcIsoToDateInput(version.enforcementDate);
+    return start !== '' && deadline > start;
+  }
+
+  /** Whether any draft can be scheduled right now: there is one, and nothing else is scheduled. */
+  protected readonly canSchedule = computed(
+    () => this.drafts().length > 0 && !this.scheduledVersion(),
+  );
+
+  /** Row menu of a draft: more than one action, one of them destructive, so they live in a menu. */
+  protected draftMenu(): GenericMenuItem[] {
+    this.i18n.lang();
+    return [
+      { id: 'edit', label: this.i18n.t('admin.legalTerms.edit') },
+      {
+        id: 'schedule',
+        label: this.i18n.t('admin.legalTerms.schedule'),
+        disabled: !!this.scheduledVersion(),
+      },
+      { id: 'delete', label: this.i18n.t('admin.legalTerms.delete'), danger: true },
+    ];
+  }
+
+  protected onDraftMenu(draft: AdminTermsVersion, item: GenericMenuItem): void {
+    if (item.id === 'edit') this.startEdit(draft);
+    else if (item.id === 'schedule') this.startSchedule(draft);
+    else if (item.id === 'delete') this.requestDelete(draft);
+  }
+
+  /** Row menu of the scheduled version: reading it or cancelling the launch. */
+  protected versionMenu(): GenericMenuItem[] {
+    this.i18n.lang();
+    return [
+      { id: 'view', label: this.i18n.t('admin.legalTerms.view') },
+      {
+        id: 'cancel',
+        label: this.i18n.t('admin.legalTerms.cancelSchedule'),
+        disabled: this.cancellingSchedule(),
+      },
+    ];
+  }
+
+  protected onVersionMenu(version: AdminTermsVersion, item: GenericMenuItem): void {
+    if (item.id === 'view') this.openReading(version);
+    else if (item.id === 'cancel') this.requestCancelSchedule(version);
+  }
+
+  /** Accessible name of a row's menu button. */
+  protected rowMenuLabel(version: AdminTermsVersion): string {
+    this.i18n.lang();
+    return this.i18n.t('admin.legalTerms.rowActions', {
+      version: this.versionDisplay(version),
     });
   }
 
@@ -832,11 +1256,7 @@ export class LegalTermsPageComponent {
       },
       error: (error: unknown) => {
         this.deleting.set(false);
-        this.deleteError.set(
-          error instanceof ApiError
-            ? error.message
-            : this.i18n.t('admin.legalTerms.errors.deleteFailed'),
-        );
+        this.deleteError.set(this.failureText(error, 'admin.legalTerms.errors.deleteFailed'));
       },
     });
   }

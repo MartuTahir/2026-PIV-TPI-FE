@@ -16,8 +16,13 @@ import type { CohortParticipant as GroupParticipant } from '../../../courses/dat
 import type { CohortParticipantPageResponse } from '../../../courses/data-access/cohort-participant.models';
 import type { EnrollmentPageResponse } from '../../../courses/data-access/enrollment.models';
 import { AvatarService } from '../../../roadmap/data-access/avatar/avatar.service';
-import { RankingDataPort, RankingFailure, RankingLoadError } from '../ranking-data.port';
-import { RankingOrder, RankingView } from '../ranking.models';
+import {
+  RankingAccount,
+  RankingDataPort,
+  RankingFailure,
+  RankingLoadError,
+} from '../ranking-data.port';
+import { RankingGroupMembers, RankingView, StaffRankingView } from '../ranking.models';
 import { BackendRankingView } from './backend-ranking.dto';
 import { SelfProfile, StudentIdentity, toRankingView } from './ranking-mapper';
 
@@ -134,11 +139,32 @@ export class HttpRankingAdapter extends RankingDataPort {
             this.profiles(ids),
             this.fileNumbers(courseCohortId),
           ]).pipe(
-            map(([people, profiles, fileNumbers]) =>
-              toRankingView(view, this.self(), merge(people, profiles, fileNumbers)),
-            ),
+            map(([students, profiles, fileNumbers]): StaffRankingView => ({
+              ...(toRankingView(
+                view,
+                this.self(),
+                merge(students.people, profiles, fileNumbers),
+              ) as StaffRankingView),
+              groupMembers: students.groups,
+            })),
           );
         }),
+        catchError((error: unknown) =>
+          throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
+        ),
+      );
+  }
+
+  override getRoadmapRanking(roadmapId: string, groupId?: string | null): Observable<RankingView> {
+    const trimmed = groupId?.trim();
+    const query = trimmed ? `?${new URLSearchParams({ group_id: trimmed }).toString()}` : '';
+    return this.http
+      .get<ApiResponse<BackendRankingView>>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/ranking${query}`,
+        quiet(),
+      )
+      .pipe(
+        map(response => toRankingView(response.data, this.self())),
         catchError((error: unknown) =>
           throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
         ),
@@ -148,10 +174,14 @@ export class HttpRankingAdapter extends RankingDataPort {
   /**
    * Name and file number of each student of the cohort, by user id, from Courses
    * (`GET /course/course-cohorts/{id}/participants?role=STUDENT`). The ranking endpoint only
-   * brings ids; staff may see who each row is (RF-RNK-03). If Courses fails the table still
-   * shows, with the short id in place of the name.
+   * brings ids; staff may see who each row is (RF-RNK-03). Each participant also brings its
+   * groups, so the same pages give who is in each group, for the ranking of groups. If Courses
+   * fails the table still shows, with the short id in place of the name and no groups.
    */
-  private students(courseCohortId: string): Observable<ReadonlyMap<string, StudentIdentity>> {
+  private students(courseCohortId: string): Observable<{
+    people: ReadonlyMap<string, StudentIdentity>;
+    groups: RankingGroupMembers[];
+  }> {
     return this.studentsPage(courseCohortId, 0).pipe(
       // Every page of the cohort, so no row of a big course is left without its name.
       switchMap(first => {
@@ -163,12 +193,21 @@ export class HttpRankingAdapter extends RankingDataPort {
       }),
       map(pages => {
         const people = new Map<string, StudentIdentity>();
+        const groups = new Map<string, { id: string; name: string; memberIds: string[] }>();
         for (const p of pages.flatMap(page => page?.content ?? [])) {
-          if (p.userId) people.set(p.userId, identityOf(p));
+          if (!p.userId) continue;
+          people.set(p.userId, identityOf(p));
+          for (const g of p.groups ?? []) {
+            const group = groups.get(g.id) ?? { id: g.id, name: g.name, memberIds: [] };
+            group.memberIds.push(p.userId);
+            groups.set(g.id, group);
+          }
         }
-        return people;
+        return { people, groups: [...groups.values()] };
       }),
-      catchError(() => of(new Map<string, StudentIdentity>())),
+      catchError(() =>
+        of({ people: new Map<string, StudentIdentity>(), groups: [] as RankingGroupMembers[] }),
+      ),
     );
   }
 
@@ -255,32 +294,29 @@ export class HttpRankingAdapter extends RankingDataPort {
       .pipe(map(response => response.data?.currentLives ?? null));
   }
 
-  /** PAR-12 of the course, from the student's Accounting account (raw body, no envelope). */
-  override getMaxLives(
+  /** PAR-12 of the course and the coins, from the student's Accounting account (raw body). */
+  override getAccount(
     courseCohortId: string,
     studentId: string,
     isOwn: boolean,
-  ): Observable<number | null> {
+  ): Observable<RankingAccount | null> {
     const url = isOwn
       ? ACCOUNTING_ENDPOINTS.myAccount(courseCohortId)
       : ACCOUNTING_ENDPOINTS.studentAccount(courseCohortId, studentId);
-    return this.http.get<Pick<BackendAccountState, 'maxLives'>>(url, quiet()).pipe(
-      map(account => (account?.maxLives && account.maxLives > 0 ? account.maxLives : null)),
-      catchError(() => of(null)),
-    );
-  }
-
-  /**
-   * Updates the ordering criterion (XP vs SCORE) of the roadmap (T-45.11).
-   */
-  override updateRankingOrder(roadmapId: string, order: RankingOrder): Observable<void> {
     return this.http
-      .patch<ApiResponse<unknown>>(
-        `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}`,
-        { rankingOrder: order },
-        quiet(),
-      )
-      .pipe(map((): void => undefined));
+      .get<Partial<Pick<BackendAccountState, 'maxLives' | 'availableBalance'>> | null>(url, quiet())
+      .pipe(
+        map(account =>
+          account
+            ? {
+                maxLives: account.maxLives && account.maxLives > 0 ? account.maxLives : null,
+                coins:
+                  typeof account.availableBalance === 'number' ? account.availableBalance : null,
+              }
+            : null,
+        ),
+        catchError(() => of(null)),
+      );
   }
 
   /** The own row shows the session's name and the "My character" avatar. */

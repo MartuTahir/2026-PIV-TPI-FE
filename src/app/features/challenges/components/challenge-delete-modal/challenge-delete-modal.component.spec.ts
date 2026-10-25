@@ -1,8 +1,16 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  ApiError,
+  ERROR_MESSAGES,
+  ErrorTypeSlug,
+  ProblemDetails,
+  problemSlug,
+} from '../../../../core/models/problem-details.model';
 
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge, ChallengeStatus } from '../../types/challenge-response';
@@ -163,7 +171,7 @@ describe('ChallengeDeleteModalComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
-  it('reports the engine refusal through failed and does not emit deleted', () => {
+  it('reports a raw backend refusal through the localized fallback, not its detail (UUID-011)', () => {
     serviceStub.shouldFail = true;
     serviceStub.failureError = {
       error: { detail: 'No se puede archivar un desafío con entregas activas.' },
@@ -178,7 +186,7 @@ describe('ChallengeDeleteModalComponent', () => {
     expect(serviceStub.callCount).toBe(1);
     expect(component.isDeleting()).toBe(false);
     expect(deletedEmitted).toBe(false);
-    expect(failure).toBe('No se puede archivar un desafío con entregas activas.');
+    expect(failure).toBe('No pudimos archivar el desafío. Volvé a intentar.');
   });
 
   it('falls back to the archive error text when the error detail is missing', () => {
@@ -189,6 +197,72 @@ describe('ChallengeDeleteModalComponent', () => {
 
     component.onConfirm();
 
-    expect(failure).toBe('Ocurrió un error al intentar archivar el desafío. Por favor, reintentá.');
+    expect(failure).toBe('No pudimos archivar el desafío. Volvé a intentar.');
+  });
+
+  describe('archive failures by engine cause', () => {
+    const fallback = 'No pudimos archivar el desafío. Volvé a intentar.';
+    const engineDetail = 'Challenge challenge-123 cannot change from ARCHIVED to ARCHIVED.';
+
+    /** Engine refusal as the auth interceptor hands it over: a `type` slug, no `code`. */
+    const engineError = (status: number, slug: string): ApiError => {
+      const problem: ProblemDetails = {
+        type: `https://tpi.utn.frc/errors/${slug}`,
+        title: 'Engine title',
+        status,
+        detail: engineDetail,
+        instance: '/api/engine-challenge/challenges/challenge-123/estado',
+        requestId: 'request-1',
+      };
+      return new ApiError(problem, problemSlug(problem));
+    };
+
+    const failWith = (error: unknown): string | undefined => {
+      serviceStub.shouldFail = true;
+      serviceStub.failureError = error;
+      let failure: string | undefined;
+      component.failed.subscribe(message => (failure = message));
+      component.onConfirm();
+      return failure;
+    };
+
+    const agreedCauses: readonly (readonly [number, ErrorTypeSlug])[] = [
+      [403, 'access-denied'],
+      [404, 'resource-not-found'],
+      [409, 'invalid-state-transition'],
+      [401, 'not-authenticated'],
+      [503, 'service-unavailable'],
+    ];
+    for (const [status, slug] of agreedCauses) {
+      it(`shows the agreed text of a ${status} ${slug} refusal, not the engine detail`, () => {
+        const failure = failWith(engineError(status, slug));
+
+        expect(failure).toBe(ERROR_MESSAGES[slug]);
+        expect(failure).not.toContain(engineDetail);
+      });
+    }
+
+    it('says the teacher has no permission when the engine answers access-denied', () => {
+      expect(failWith(engineError(403, 'access-denied'))).toBe(
+        'No tenés permisos para realizar esta acción.',
+      );
+    });
+
+    it('falls back to the archive text for an unexpected engine error', () => {
+      const failure = failWith(engineError(500, 'unexpected-error'));
+
+      expect(failure).toBe(fallback);
+      expect(failure).not.toContain(engineDetail);
+    });
+
+    it('falls back to the archive text when there is no connection', () => {
+      const offline = new HttpErrorResponse({
+        status: 0,
+        statusText: 'Unknown Error',
+        error: new ProgressEvent('error'),
+      });
+
+      expect(failWith(offline)).toBe(fallback);
+    });
   });
 });

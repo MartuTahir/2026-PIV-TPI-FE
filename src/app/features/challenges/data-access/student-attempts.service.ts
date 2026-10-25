@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
   Observable,
@@ -30,6 +30,55 @@ import {
 interface AttemptPayload {
   content?: CourseAttempt[];
   data?: CourseAttempt[];
+  totalElements?: number;
+  page?: { totalElements?: number } | number;
+  pagination?: { totalItems?: number };
+}
+
+/** Server-side page, filter and search of the course attempts query. */
+export interface AttemptsQuery {
+  /** Zero-based page. */
+  page: () => number;
+  size: () => number;
+  /** UI status category; `'ALL'` sends no filter. */
+  filter?: () => string;
+  /** Free text over the student name or legajo; blank sends no search. */
+  search?: () => string;
+}
+
+/**
+ * One page of course attempts. `totalElements` is null when the backend
+ * answered with the whole list instead of a page, so the view knows it still
+ * has to filter and slice it on its own.
+ */
+export interface CourseAttemptsPage {
+  items: CourseAttempt[];
+  totalElements: number | null;
+}
+
+/**
+ * Reads the attempts response in any of the shapes the backend may answer
+ * with: a bare array (no pagination), a flat Spring page, a nested Spring
+ * `PagedModel`, or the `PaginatedResponse` envelope.
+ */
+export function parseAttemptsPage(raw: unknown): CourseAttemptsPage {
+  if (Array.isArray(raw)) {
+    return { items: raw as CourseAttempt[], totalElements: null };
+  }
+  if (!raw || typeof raw !== 'object') {
+    return { items: [], totalElements: null };
+  }
+  const container = raw as AttemptPayload;
+  let items: CourseAttempt[] = [];
+  if (Array.isArray(container.content)) {
+    items = container.content;
+  } else if (Array.isArray(container.data)) {
+    items = container.data;
+  }
+  const nested = typeof container.page === 'object' ? container.page.totalElements : undefined;
+  const total = container.totalElements ?? nested ?? container.pagination?.totalItems;
+  const valid = typeof total === 'number' && Number.isInteger(total) && total >= 0;
+  return { items, totalElements: valid ? total : null };
 }
 
 /**
@@ -127,6 +176,15 @@ function extractCourseId(item: unknown): string {
   return '';
 }
 
+/** Student directory of a course plus which of its sources could not be queried. */
+export interface CourseStudentsResult {
+  directory: Map<string, StudentInfo>;
+  /** The enrollments query failed, so the directory may lack students. */
+  enrollmentsFailed: boolean;
+  /** The roster query failed, so names may be missing. */
+  rosterFailed: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class StudentAttemptsService {
   private readonly httpService = inject(HttpGenericService);
@@ -141,7 +199,7 @@ export class StudentAttemptsService {
    * is deliberately surfaced as-is instead of falling back to the user's
    * cohorts, so the view can show its empty state. Names are enriched on a
    * best-effort basis from the user's cohorts: when Courses is unavailable the
-   * assignments survive with a shortened UUID label. Roadmap failures remain
+   * assignments survive without a courseName so the view falls back cleanly. Roadmap failures remain
    * errors so the view never mistakes an outage for an unassigned challenge.
    */
   getChallengeAssignedCourses(challengeId: string): Observable<ChallengeCourseAssignment[]> {
@@ -168,37 +226,36 @@ export class StudentAttemptsService {
           map(cohorts => {
             const nameMap = new Map<string, string>();
             for (const cohort of cohorts) {
-              nameMap.set(cohort.id, cohort.courseBaseName || cohort.id.slice(0, 8));
+              const baseName = cohort.courseBaseName?.trim();
+              if (baseName) {
+                nameMap.set(cohort.id, baseName);
+              }
             }
-            return parsed.map(assignment => ({
-              ...assignment,
-              courseName: nameMap.get(assignment.courseId) ?? assignment.courseId.slice(0, 8),
-            }));
+            return parsed.map(assignment => {
+              const courseName = nameMap.get(assignment.courseId);
+              return courseName ? { ...assignment, courseName } : assignment;
+            });
           }),
-          // Courses unavailable: keep the assignments with a shortened UUID label.
-          catchError(() =>
-            of<ChallengeCourseAssignment[]>(
-              parsed.map(assignment => ({
-                ...assignment,
-                courseName: assignment.courseId.slice(0, 8),
-              })),
-            ),
-          ),
+          // Courses unavailable: keep the assignments without courseName so the view falls back cleanly.
+          catchError(() => of<ChallengeCourseAssignment[]>(parsed)),
         );
       }),
     );
   }
 
   /**
-   * Declarative resource to fetch attempts for a challenge in a course.
-   * Tracks signal reads for courseId, challengeId and optional status filter.
+   * Declarative resource to fetch one page of attempts for a challenge in a
+   * course. Page, size, status filter and search travel as query params so the
+   * backend pages the collection instead of the view holding every attempt.
+   * Tracks signal reads for courseId, challengeId and every query signal.
    */
   getAttemptsResource(
     courseId: () => string | undefined,
     challengeId: () => string | undefined,
-    statusFilter?: () => AttemptStatus | 'ALL' | undefined,
-  ): HttpResourceRef<CourseAttempt[] | undefined> {
-    return this.httpService.resource<CourseAttempt[]>(
+    query: AttemptsQuery,
+    context?: HttpContext,
+  ): HttpResourceRef<CourseAttemptsPage | undefined> {
+    return this.httpService.resource<CourseAttemptsPage>(
       () => {
         const cId = courseId();
         const chId = challengeId();
@@ -207,32 +264,21 @@ export class StudentAttemptsService {
         }
 
         const params = new URLSearchParams();
-        const status = statusFilter?.();
-        if (status && status !== 'ALL') {
-          params.set('status', status);
+        params.set('page', String(query.page()));
+        params.set('size', String(query.size()));
+        const filter = query.filter?.();
+        if (filter && filter !== 'ALL') {
+          params.set('filter', filter);
+        }
+        const search = query.search?.().trim();
+        if (search) {
+          params.set('search', search);
         }
 
-        const query = params.toString();
         const endpoint = `/engine-challenge/courses/${encodeURIComponent(cId)}/challenges/${encodeURIComponent(chId)}/attempts`;
-        return query ? `${endpoint}?${query}` : endpoint;
+        return { url: `${endpoint}?${params.toString()}`, context };
       },
-      {
-        parse: (raw: unknown): CourseAttempt[] => {
-          if (Array.isArray(raw)) {
-            return raw as CourseAttempt[];
-          }
-          if (raw && typeof raw === 'object') {
-            const container = raw as AttemptPayload;
-            if (Array.isArray(container.content)) {
-              return container.content;
-            }
-            if (Array.isArray(container.data)) {
-              return container.data;
-            }
-          }
-          return [];
-        },
-      },
+      { parse: parseAttemptsPage },
     );
   }
 
@@ -257,26 +303,41 @@ export class StudentAttemptsService {
    * Loads the student directory of a course by joining enrollments with the
    * roster on the institutional email, then resolving real names from the
    * users service. Each source degrades gracefully on failure, so the
-   * attempts table is never blocked when Courses or Users is unavailable.
+   * attempts table is never blocked when Courses or Users is unavailable, but a
+   * failed enrollments or roster query is reported in the result instead of being
+   * mistaken for a course with no students.
    */
-  getCourseStudents(courseId: string): Observable<Map<string, StudentInfo>> {
+  getCourseStudents(courseId: string): Observable<CourseStudentsResult> {
     const encoded = encodeURIComponent(courseId);
     const enrollments$ = paginateAll<EnrollmentResponse>(
       this.httpService,
       `/course/course-cohorts/${encoded}/enrollments`,
-    ).pipe(catchError(() => of([] as EnrollmentResponse[])));
+    ).pipe(
+      map(rows => ({ rows, failed: false })),
+      catchError(() => of({ rows: [] as EnrollmentResponse[], failed: true })),
+    );
     const roster$ = paginateAll<RosterStudent>(
       this.httpService,
       COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encoded),
-    ).pipe(catchError(() => of([] as RosterStudent[])));
+    ).pipe(
+      map(rows => ({ rows, failed: false })),
+      catchError(() => of({ rows: [] as RosterStudent[], failed: true })),
+    );
     return forkJoin({ enrollments: enrollments$, roster: roster$ }).pipe(
       switchMap(({ enrollments, roster }) => {
-        const base = buildStudentDirectory(enrollments, roster, courseId);
+        const failures = {
+          enrollmentsFailed: enrollments.failed,
+          rosterFailed: roster.failed,
+        };
+        const base = buildStudentDirectory(enrollments.rows, roster.rows, courseId);
         if (base.size === 0) {
-          return of(base);
+          return of<CourseStudentsResult>({ directory: base, ...failures });
         }
         return this.profiles([...base.keys()]).pipe(
-          map(profiles => buildStudentDirectory(enrollments, roster, courseId, profiles)),
+          map((profiles): CourseStudentsResult => ({
+            directory: buildStudentDirectory(enrollments.rows, roster.rows, courseId, profiles),
+            ...failures,
+          })),
         );
       }),
     );

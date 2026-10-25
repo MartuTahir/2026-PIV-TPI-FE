@@ -1,14 +1,14 @@
 import { computed, inject, Injectable, Injector, signal } from '@angular/core';
-import { catchError, finalize, of, tap } from 'rxjs';
+import { Subscription, catchError, finalize, of, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { I18nPort } from '../../../core/i18n';
-import { ApiError } from '../../../core/models/problem-details.model';
 
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CohortRole, CourseCohortResponse, MembershipRole } from './course-cohort.models';
 import { CohortFacade } from './cohort.facade';
 import { CoursesService } from './courses.service';
+import { courseCodeMessage, errorStatus, userErrorMessage } from './http-error.utils';
 
 /**
  * Facade managing the active cohort context for the professor layout.
@@ -26,6 +26,9 @@ export class CohortContextFacade {
 
   /** Tracks in-flight load requests to avoid duplicate concurrent HTTP calls. */
   private inFlightCohortId: string | null = null;
+
+  /** The cohort load in flight; a newer load cancels it so a stale response never wins. */
+  private loadSubscription: Subscription | null = null;
 
   /** Resolved membership permissions for the authenticated professor. */
   readonly membership = signal<CohortMembershipResponse | null>(null);
@@ -115,27 +118,22 @@ export class CohortContextFacade {
       return;
     }
 
+    // Newer wins: cancel the previous load before starting this one, so a slower
+    // response for another cohort cannot overwrite the active context. Its
+    // finalize runs now, before the new request state is set.
+    this.cancelLoad();
     this.inFlightCohortId = cohortId;
     this.isLoading.set(true);
     this.error.set(null);
 
-    this.coursesService
+    this.loadSubscription = this.coursesService
       .getCohortById(cohortId)
       .pipe(
         tap(detail => {
           this.cohort.set(detail);
         }),
         catchError((err: unknown) => {
-          let message = this.i18n.t('courses.layout.loadError');
-          if (err instanceof ApiError) {
-            message = err.problem.detail ?? message;
-          } else if (typeof err === 'object' && err !== null && 'message' in err) {
-            const candidate = err.message;
-            if (typeof candidate === 'string') {
-              message = candidate;
-            }
-          }
-          this.error.set(message);
+          this.error.set(this.loadErrorMessage(err));
           return of(null);
         }),
         finalize(() => {
@@ -160,6 +158,8 @@ export class CohortContextFacade {
   /**
    * Applies a saved configuration to the active cohort so the layout reflects it
    * right away. Keeps the professor role, which the update response does not carry.
+   * Turning AI on can record a request and move the calibration back to PENDING, so
+   * both travel with the AI flag.
    */
   applyConfiguration(updated: CourseCohortDetail): void {
     this.cohort.update(current =>
@@ -170,6 +170,8 @@ export class CohortContextFacade {
             endDate: updated.endDate,
             settings: updated.settings,
             aiEnabled: updated.aiEnabled,
+            calibrationStatus: updated.calibrationStatus,
+            aiRequestedAt: updated.aiRequestedAt,
           }
         : current,
     );
@@ -185,6 +187,7 @@ export class CohortContextFacade {
 
   /** Clears the active cohort context. */
   clear(): void {
+    this.cancelLoad();
     this.cohort.set(null);
     this.membership.set(null);
     this.error.set(null);
@@ -263,6 +266,11 @@ export class CohortContextFacade {
     this.saveCodeError.set('');
   }
 
+  private cancelLoad(): void {
+    this.loadSubscription?.unsubscribe();
+    this.loadSubscription = null;
+  }
+
   private applyInvitationCode(cohortId: string, updated: CourseCohortResponse): void {
     // CourseCohortResponse carries no professorRole/courseBaseName: merge the
     // new fields over the already loaded detail instead of replacing it
@@ -281,9 +289,22 @@ export class CohortContextFacade {
     }
   }
 
+  /** Why the cohort could not be loaded, in words the user can act on; never the backend text. */
+  private loadErrorMessage(err: unknown): string {
+    const specific = courseCodeMessage(err, this.i18n);
+    if (specific) return specific;
+    switch (errorStatus(err)) {
+      case 403:
+        return this.i18n.t('courses.layout.loadForbidden');
+      case 404:
+        return this.i18n.t('courses.layout.loadNotFound');
+      default:
+        return userErrorMessage(err, this.i18n, this.i18n.t('courses.layout.loadError'));
+    }
+  }
+
   private errorMessage(err: unknown, fallbackKey: string): string {
-    const fallback = this.i18n.t(fallbackKey);
-    return err instanceof ApiError ? (err.problem.detail ?? fallback) : fallback;
+    return userErrorMessage(err, this.i18n, this.i18n.t(fallbackKey));
   }
 }
 
@@ -320,7 +341,7 @@ export function isCohortStudent(
 
 /**
  * The write rule of a cohort, shared by every screen that edits it.
- * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY and STUDENT.
+ * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY, STUDENT, and ADMIN.
  *
  * @returns whether the user's role allows changes, archived or not
  */
@@ -329,6 +350,9 @@ export function hasCohortWriteRole(
   cohort: CohortForAccess | null | undefined,
   authRole: string | null | undefined,
 ): boolean {
+  if (authRole?.toUpperCase() === 'ADMIN') {
+    return false;
+  }
   if (isCohortStudent(membership, cohort, authRole)) {
     return false;
   }

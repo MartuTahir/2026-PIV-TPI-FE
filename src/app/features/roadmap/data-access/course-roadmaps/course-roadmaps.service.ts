@@ -69,11 +69,15 @@ export class CourseRoadmapsService {
   }
 
   /** Creates a roadmap. The first one of a course becomes the primary one. */
-  create(courseId: string, name: string): Observable<CourseRoadmap> {
+  create(
+    courseId: string,
+    name: string,
+    sectionSource?: 'COURSE' | 'OWN',
+  ): Observable<CourseRoadmap> {
     return this.http
       .post<ApiResponse<CourseRoadmap>>(
         `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseId)}/roadmaps`,
-        { name },
+        { name, ...(sectionSource ? { sectionSource } : {}) },
       )
       .pipe(
         map(response => response.data),
@@ -95,31 +99,44 @@ export class CourseRoadmapsService {
   }
 
   /**
+   * Who sees it (HU-61, T-61.1): every student of the course (`all`), or only those of
+   * `groupIds`. Replaces the whole assignment, so it also removes groups.
+   */
+  assignGroups(
+    roadmapId: string,
+    all: boolean,
+    groupIds: readonly string[],
+  ): Observable<CourseRoadmap> {
+    return this.http
+      .put<ApiResponse<CourseRoadmap>>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/groups`,
+        { all, groupIds: all ? [] : groupIds },
+      )
+      .pipe(
+        map(response => response.data),
+        catchError((error: unknown) => throwError(() => toRoadmapApiError('assignGroups', error))),
+      );
+  }
+
+  /**
    * Copies it, with its structure and rules and without the progress of the students, into
    * another course of the teacher (or this one) under a new name (T-71.3). The answer lists what
    * lost its anchor to Courses when the target is another course.
    */
-  clone(roadmapId: string, targetCourseId: string, name: string): Observable<ClonedRoadmap> {
+  clone(
+    roadmapId: string,
+    targetCourseId: string,
+    name: string,
+    sectionSource?: 'COURSE' | 'OWN',
+  ): Observable<ClonedRoadmap> {
     return this.http
       .post<ApiResponse<ClonedRoadmap>>(
         `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/clone`,
-        { targetCourseId, name },
+        { targetCourseId, name, ...(sectionSource ? { sectionSource } : {}) },
       )
       .pipe(
         map(response => response.data),
         catchError((error: unknown) => throwError(() => toRoadmapApiError('cloneRoadmap', error))),
-      );
-  }
-
-  /** Archives it: it stops being visible and the progress of the students is kept. No undo. */
-  archive(roadmapId: string): Observable<void> {
-    return this.http
-      .post<unknown>(`${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/archive`, {})
-      .pipe(
-        map(() => undefined),
-        catchError((error: unknown) =>
-          throwError(() => toRoadmapApiError('archiveRoadmap', error)),
-        ),
       );
   }
 }

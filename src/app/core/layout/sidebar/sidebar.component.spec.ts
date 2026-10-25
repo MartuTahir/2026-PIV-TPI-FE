@@ -31,6 +31,7 @@ describe('SidebarComponent', () => {
         provideFakeI18n({
           'navbar.mainNav': 'Navegación principal',
           'navbar.items.courses': 'Cursos',
+          'navbar.items.wallet': 'Billetera',
         }),
       ],
     });
@@ -49,6 +50,16 @@ describe('SidebarComponent', () => {
     expect(railLinks()).toHaveLength(primary.length + secondary.length);
   });
 
+  it('gives the wallet link a wallet icon and tooltip for students', () => {
+    fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.STUDENT);
+    fixture.detectChanges();
+
+    const wallet = railLinks().find(link => link.getAttribute('href') === '/accounting');
+    expect(wallet?.getAttribute('aria-label')).toBe('Billetera');
+    expect(wallet?.getAttribute('data-tooltip')).toBe('Billetera');
+    expect(wallet?.querySelector('use')?.getAttribute('href')).toBe('#nav-wallet');
+  });
+
   it('gives every icon-only link an accessible name and a tooltip', () => {
     fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.PROFESSOR);
     fixture.detectChanges();
@@ -59,32 +70,47 @@ describe('SidebarComponent', () => {
     expect(courses?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('labels the landmark and links the text brand to the role home while the logo is off', () => {
+  it('render_withLogoEnabled_showsOrganizationBrandLinkedToHome', () => {
+    // GIVEN
     fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.ADMIN);
+
+    // WHEN
     fixture.detectChanges();
 
+    // THEN
     expect(host().querySelector('nav')?.getAttribute('aria-label')).toBe('Navegación principal');
-    expect(host().querySelector('app-organization-brand')).toBeNull();
-    expect(host().querySelector('a.brand')?.getAttribute('href')).toBe('/admin');
-    expect(host().querySelector('a.brand')?.textContent?.trim()).toBe('TUP');
+    const brandLink = host().querySelector('app-organization-brand a');
+    expect(brandLink).not.toBeNull();
+    expect(brandLink?.getAttribute('href')).toBe('/admin');
+    expect(host().querySelector('a.brand')).toBeNull();
   });
 
-  describe('with the organization logo enabled', () => {
+  describe('with the organization logo disabled', () => {
+    const initialLogoEnabled = environment.organizationLogoEnabled;
+
     // The flag is read when the component is created, so it is set before the outer beforeEach.
     beforeAll(() => {
-      environment.organizationLogoEnabled = true;
-    });
-
-    afterAll(() => {
       environment.organizationLogoEnabled = false;
     });
 
-    it('shows the organization logo brand and links it to the role home', () => {
+    afterAll(() => {
+      environment.organizationLogoEnabled = initialLogoEnabled;
+    });
+
+    it('render_withLogoDisabled_showsTextBrandFallbackLinkedToHome', () => {
+      // GIVEN
       fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.ADMIN);
+
+      // WHEN
       fixture.detectChanges();
 
-      expect(host().querySelector('app-organization-brand a')?.getAttribute('href')).toBe('/admin');
-      expect(host().querySelector('a.brand')).toBeNull();
+      // THEN
+      expect(host().querySelector('nav')?.getAttribute('aria-label')).toBe('Navegación principal');
+      expect(host().querySelector('app-organization-brand')).toBeNull();
+      const textBrandLink = host().querySelector('a.brand');
+      expect(textBrandLink).not.toBeNull();
+      expect(textBrandLink?.getAttribute('href')).toBe('/admin');
+      expect(textBrandLink?.textContent?.trim()).toBe('TUP');
     });
   });
 

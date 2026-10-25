@@ -2,41 +2,30 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { expect } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
-import { ChatModerationStatus } from '../../data-access/function-models.models';
+import { ModelChoice } from '../../data-access/function-models.models';
 import { ChatModerationCardComponent } from './chat-moderation-card.component';
 
-const STATUS: ChatModerationStatus = {
-  routingMode: 'PRIORITY',
-  providers: [
-    {
-      provider: 'llama-guard',
-      model: 'openai/gpt-oss-safeguard-20b',
-      position: 1,
-      deciding: true,
-      registered: true,
-      breaker: 'HALF_OPEN',
-      timeoutMs: 1800,
-    },
-    {
-      provider: 'omni-moderation',
-      model: 'omni-moderation-latest',
-      position: 2,
-      deciding: false,
-      registered: true,
-      breaker: 'OPEN',
-      timeoutMs: null,
-    },
-    {
-      provider: 'grabado',
-      model: null,
-      position: null,
-      deciding: false,
-      registered: false,
-      breaker: 'CLOSED',
-      timeoutMs: null,
-    },
-  ],
-};
+const classifier = (
+  ref: string,
+  modelId: string,
+  recommended: boolean,
+  deploymentId: string | null = 'd1',
+): ModelChoice => ({
+  ref,
+  credentialId: ref.split('|')[0],
+  providerName: 'Groq',
+  modelId,
+  kind: 'moderation',
+  deploymentId,
+  origin: 'platform',
+  recommendedFor: recommended ? ['SOCIAL_MODERATION'] : [],
+});
+
+const CHOICES: readonly ModelChoice[] = [
+  classifier('p1|openai/gpt-oss-safeguard-20b', 'openai/gpt-oss-safeguard-20b', false),
+  classifier('p2|omni-moderation-latest', 'omni-moderation-latest', true, null),
+  { ...classifier('p1|llama-3.3-70b-versatile', 'llama-3.3-70b-versatile', false), kind: 'chat' },
+];
 
 describe('ChatModerationCardComponent', () => {
   let fixture: ComponentFixture<ChatModerationCardComponent>;
@@ -58,63 +47,209 @@ describe('ChatModerationCardComponent', () => {
 
   const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ') ?? '';
 
-  it('listsTheProvidersInOrderWithTheirModelAndWhoDecides_readOnly', () => {
-    const host = render({ status: STATUS });
+  it('showsItsNameAndTheTwoSelectors', () => {
+    const host = render({ choices: CHOICES });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
 
     expect(text(host)).toContain('Moderador del chat');
-    expect(text(host)).toContain('Solo lectura');
-    expect(text(host)).toContain('Decide el primero');
-    expect(text(host)).toContain('openai/gpt-oss-safeguard-20b');
-    expect(text(host)).toContain('Decide');
+    expect(text(host)).toContain('Principal');
     expect(text(host)).toContain('Respaldo');
-    expect(text(host)).toContain('Límite de 1800 ms');
-    expect(text(host)).toContain('Sin clave');
-    expect(host.querySelectorAll('li.provider').length).toBe(3);
-    expect(host.querySelector('generic-select')).toBeNull();
+    expect(host.querySelectorAll('generic-select').length).toBe(2);
   });
 
-  it('colorsEachBreakerState', () => {
-    render({ status: STATUS });
-
-    expect(STATUS.providers.map(provider => card.breakerTone(provider))).toEqual([
-      'gold',
-      'danger',
-      'neutral',
-    ]);
-    expect(card.breakerTone({ ...STATUS.providers[0], breaker: 'CLOSED' })).toBe('success');
-    expect(card.stateKey(STATUS.providers[1])).toBe('admin.llm.chatModeration.breaker.OPEN');
-  });
-
-  it('roundRobinIsExplained_andAnEmptyRoutingSaysSo', () => {
-    const host = render({ status: { routingMode: 'ROUND_ROBIN', providers: [] } });
-
-    expect(text(host)).toContain('Los proveedores se turnan');
-    expect(text(host)).toContain('No hay proveedores de moderación configurados.');
-  });
-
-  it('withoutAStatusItAssumesNoRoutingMode', () => {
-    const host = render({});
-
-    expect(card.modeKey()).toBeNull();
-    expect(text(host)).not.toContain('Decide el primero');
-    expect(text(host)).toContain('No hay proveedores de moderación configurados.');
-  });
-
-  it('showsLoadingAndAFailureWithRetry', () => {
-    const host = render({ loading: true });
-    expect(host.querySelector('generic-skeleton')).not.toBeNull();
-    expect(host.querySelector('[aria-busy="true"]')?.getAttribute('aria-label')).toBe(
-      'Cargando los proveedores de moderación',
-    );
-
-    fixture.componentRef.setInput('loading', false);
-    fixture.componentRef.setInput('failed', true);
+  it('failedToLoad_saysSoAndOffersRetry_withoutSelectorsThatWouldReplaceTheAssignment', () => {
+    const host = render({ choices: CHOICES, failed: true });
+    card.drawerOpen.set(true);
     fixture.detectChanges();
     let retried = 0;
     card.retry.subscribe(() => retried++);
-    host.querySelector<HTMLElement>('generic-button')!.click();
 
-    expect(text(host)).toContain('No se pudieron cargar los proveedores de moderación');
+    expect(text(host)).toContain('No se pudo cargar el moderador del chat');
+    expect(host.querySelectorAll('generic-select').length).toBe(0);
+
+    const retry = Array.from(host.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === 'Reintentar',
+    );
+    retry?.click();
     expect(retried).toBe(1);
+  });
+
+  it('isActive_andSaysUnsavedWhileTheSelectorsHaveChanges', () => {
+    render({ choices: CHOICES });
+
+    expect(card.status().text).toBe('Activo');
+    expect(card.status().tone).toBe('success');
+
+    card.pickPrincipal('p1|openai/gpt-oss-safeguard-20b');
+    fixture.detectChanges();
+
+    expect(card.status().text).toBe('Sin guardar');
+    expect(card.status().tone).toBe('primary');
+
+    card.discard();
+    fixture.detectChanges();
+    expect(card.status().text).toBe('Activo');
+  });
+
+  it('showsASkeletonWhileTheAssignmentLoads', () => {
+    const host = render({ loading: true });
+
+    expect(host.querySelector('generic-skeleton')).not.toBeNull();
+    expect(host.querySelector('[aria-busy="true"]')?.getAttribute('aria-label')).toBe(
+      'Cargando el moderador del chat',
+    );
+    expect(host.querySelectorAll('generic-select').length).toBe(0);
+  });
+
+  describe('assigning the classifiers', () => {
+    const selects = (host: HTMLElement): NodeListOf<HTMLElement> =>
+      host.querySelectorAll('generic-select');
+
+    it('offersOnlyModerationClassifiers_withTheRecommendedFirstAndBadged', () => {
+      const host = render({ choices: CHOICES });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(selects(host).length).toBe(2);
+      expect(card.principalOptions().map(option => option.value)).toEqual([
+        'p2|omni-moderation-latest',
+        'p1|openai/gpt-oss-safeguard-20b',
+      ]);
+      expect(card.principalOptions()[0].badge?.ariaLabel).toBe('Recomendado');
+      expect(card.principalOptions()[1].badge).toBeUndefined();
+    });
+
+    it('theBadgeIsDroppedOnThePickedRow', () => {
+      render({
+        choices: CHOICES,
+        saved: { principal: 'p2|omni-moderation-latest', backups: [] },
+      });
+
+      expect(card.principalOptions()[0].badge).toBeUndefined();
+      expect(card.backupOptions()[0].badge).toBeDefined();
+    });
+
+    it('savesThePrincipalAndTheBackup_afterAChange', () => {
+      const host = render({ choices: CHOICES });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+      const saved: unknown[] = [];
+      card.saveRequested.subscribe(draft => saved.push(draft));
+
+      card.pickPrincipal('p1|openai/gpt-oss-safeguard-20b');
+      card.pickBackup('p2|omni-moderation-latest');
+      fixture.detectChanges();
+      expect(card.dirty()).toBe(true);
+      expect(text(host)).toContain('Guardar');
+      card.save();
+
+      expect(saved).toEqual([
+        {
+          principal: 'p1|openai/gpt-oss-safeguard-20b',
+          backups: ['p2|omni-moderation-latest'],
+        },
+      ]);
+    });
+
+    it('goesWithoutBackup_whenItIsCleared', () => {
+      render({
+        choices: CHOICES,
+        saved: {
+          principal: 'p1|openai/gpt-oss-safeguard-20b',
+          backups: ['p2|omni-moderation-latest'],
+        },
+      });
+
+      card.pickBackup('');
+
+      expect(card.draft().backups).toEqual([]);
+      expect(card.dirty()).toBe(true);
+    });
+
+    it('doesNotSaveWithoutAPrincipalOrWithTheSameModelTwice', () => {
+      const host = render({ choices: CHOICES });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+      const saved: unknown[] = [];
+      card.saveRequested.subscribe(draft => saved.push(draft));
+
+      card.pickBackup('p2|omni-moderation-latest');
+      card.save();
+      card.pickPrincipal('p2|omni-moderation-latest');
+      fixture.detectChanges();
+      card.save();
+
+      expect(saved).toEqual([]);
+      expect(card.sameModel()).toBe(true);
+      expect(text(host)).toContain('tienen que ser modelos distintos');
+    });
+
+    it('testsEachPickedModel_andShowsTheResult', () => {
+      const host = render({
+        choices: CHOICES,
+        saved: {
+          principal: 'p1|openai/gpt-oss-safeguard-20b',
+          backups: ['p2|omni-moderation-latest'],
+        },
+      });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+      const tested: string[] = [];
+      card.testRequested.subscribe(ref => tested.push(ref));
+      const probar = (): HTMLButtonElement[] =>
+        [...host.querySelectorAll('generic-button')]
+          .map(button => button.querySelector('button'))
+          .filter(
+            (button): button is HTMLButtonElement => button?.textContent?.trim() === 'Probar',
+          );
+
+      expect(probar().length).toBe(2);
+      probar()[0].click();
+      probar()[1].click();
+      expect(tested).toEqual(['p1|openai/gpt-oss-safeguard-20b', 'p2|omni-moderation-latest']);
+
+      fixture.componentRef.setInput('tests', {
+        'p1|openai/gpt-oss-safeguard-20b': { status: 'ok', latencyMs: 320 },
+        'p2|omni-moderation-latest': {
+          status: 'error',
+          message: 'El proveedor ya no ofrece este modelo',
+        },
+      });
+      fixture.detectChanges();
+
+      expect(text(host)).toContain('320');
+      expect(text(host)).toContain('El proveedor ya no ofrece este modelo');
+    });
+
+    it('hasNothingToTest_untilAModelIsPicked', () => {
+      const host = render({ choices: CHOICES });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text(host)).not.toContain('Probar');
+    });
+
+    it('discardsTheDraft', () => {
+      render({
+        choices: CHOICES,
+        saved: { principal: 'p1|openai/gpt-oss-safeguard-20b', backups: [] },
+      });
+
+      card.pickPrincipal('p2|omni-moderation-latest');
+      card.discard();
+
+      expect(card.principal()).toBe('p1|openai/gpt-oss-safeguard-20b');
+      expect(card.dirty()).toBe(false);
+    });
+
+    it('sendsToLoadAKey_whenThereAreNoClassifiers', () => {
+      const host = render({ choices: [CHOICES[2]] });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(selects(host).length).toBe(0);
+      expect(text(host)).toContain('Sin clasificadores para elegir');
+    });
   });
 });

@@ -2,160 +2,44 @@
   display: block;
 }
 
-/* Backpack, available items and the picked item side by side; they stack on smaller screens. */
+/* Backpack and available items side by side; they stack on smaller screens. The picked item
+   opens in a popup beside its tile. */
 .inventory {
+  position: relative;
   display: grid;
-  grid-template-areas: 'bag items detail';
-  grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr) minmax(0, 18rem);
+  grid-template-areas: 'bag items';
+  grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
 }
 
-.muted,
-.meta {
+.muted {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--fs-small);
 }
 
-/* Suitcase: a card with one compartment per scope; the mascot peeks over it. */
+/* Suitcase: a card with the backpack in 3D and one compartment per scope. */
 .suitcase {
-  --peek: 4.5rem;
-
   position: sticky;
   top: var(--space-4);
   grid-area: bag;
-  padding-top: var(--peek);
-}
-
-/* The suitcase body hides the lower edge of the mascot, as the login card does. */
-.mascot {
-  position: absolute;
-  top: 0;
-  left: var(--space-4);
-  width: 110px;
 }
 
 .catalog {
   grid-area: items;
 }
 
-/* The picked item stays in view while the student scrolls the list. */
-.detail {
-  position: sticky;
-  top: var(--space-4);
-  grid-area: detail;
+/* Laid over the card header, right after its title (HelpHintBesideTitleDirective places it). */
+.title-hint {
+  position: absolute;
+  margin-left: var(--space-1);
+  visibility: hidden;
 }
 
-.suitcase-body {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--bg-surface);
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-card);
-}
-
-.pack-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.pack-art {
-  flex: none;
-  width: 6.5rem;
-}
-
-.slot-meter {
-  display: flex;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-}
-
-.slot-meter i {
-  width: 14px;
-  height: 6px;
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--border-subtle);
-}
-
-.slot-meter i.on {
-  background: var(--accent-primary-fill);
-  border-color: var(--accent-primary-fill);
-}
-
-/* The title and its help button, side by side. */
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.title {
-  margin: 0;
-  color: var(--text-primary);
-  font-family: var(--font-display);
-  font-size: var(--fs-lead);
-  line-height: 1.4;
-}
-
-.compartments {
-  display: flex;
-  flex-direction: column;
-  background: color-mix(in srgb, var(--bg-surface-alt) 70%, var(--bg-app));
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-control);
-}
-
-.compartment {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-2) var(--space-3);
-  align-items: center;
-  padding: var(--space-3);
-}
-
-.compartment + .compartment {
-  border-top: 2px dashed var(--border-subtle);
-}
-
-.comp-label {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.comp-label small {
-  color: var(--text-muted);
-  font-size: var(--fs-micro);
-}
-
-.slots {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.drop {
-  display: inline-flex;
-}
-
-/* Drop targets keep their own look while an item is dragged over them. */
-.drop .cdk-drag-placeholder,
+/* The list keeps its look while an item is dragged over it. */
 .pool .cdk-drag-placeholder {
   opacity: 0.35;
-}
-
-.drop:not(:has(.tpi-filled)) .cdk-drag-placeholder {
-  display: none;
 }
 
 .drag {
@@ -163,63 +47,86 @@
   touch-action: pan-y;
 }
 
+/* With a slot chosen, the items that cannot go in its row fade so the ones that can stand out. */
+.drag.off-target {
+  opacity: 0.35;
+  transition: opacity 150ms ease;
+}
+
+.drag.off-target:hover,
+.drag.off-target:focus-within {
+  opacity: 0.6;
+}
+
+/* Every item glows in the colour of its scope, as the kit tile marks it; a chosen slot dims the rest. */
+.drag[data-glow='general'] {
+  --glow-color: var(--accent-gold-fill);
+}
+
+.drag[data-glow='practice'] {
+  --glow-color: var(--accent-danger-fill);
+}
+
+.drag[data-glow='theory'] {
+  --glow-color: var(--accent-primary-fill);
+}
+
+/* A ring in the scope colour with a soft halo that breathes, drawn behind the tile so the units
+   badge stays on top; the list keeps room for the halo. */
+.drag.glow {
+  position: relative;
+  justify-self: start;
+  isolation: isolate;
+}
+
+.drag.glow::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: var(--radius-control);
+  box-shadow:
+    0 0 0 2px var(--glow-color),
+    0 0 8px 1px color-mix(in srgb, var(--glow-color) 55%, transparent);
+  pointer-events: none;
+  content: '';
+  animation: scope-glow 2s ease-in-out infinite;
+}
+
+@keyframes scope-glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drag.glow::after {
+    animation: none;
+  }
+}
+
 .cdk-drag-preview {
   opacity: 0.9;
 }
 
-.hint {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--fs-micro);
-}
-
-.hint generic-icon {
-  flex: none;
-  color: var(--accent-primary-fill);
-}
-
-/* Available items: search and order, filters, the list and its pager. */
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-3);
-}
-
-.search {
-  flex: 1 1 14rem;
-  min-width: 0;
-}
-
-.filters {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
-
-.results-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-height: 2.25rem;
-  margin-top: var(--space-3);
+.results {
+  min-height: 1lh;
+  margin: var(--space-3) 0 0;
 }
 
 .pool {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
   gap: var(--space-3) var(--space-2);
   align-content: start;
   min-height: 8.5rem;
-  padding: var(--space-3) var(--space-1);
-  border-block: 1px solid var(--border-subtle);
+  padding: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* TODO(ui-kit): generic-item-tile has a fixed 52px size; the list draws its tiles a quarter
+   larger, as a whole so the icon, the scope marker and the units badge keep their proportions. */
+.pool app-accounting-item-slot {
+  zoom: 1.25;
 }
 
 .pool:focus-visible {
@@ -237,43 +144,6 @@
   padding-top: var(--space-3);
 }
 
-/* The picked item, with its "Equipar" or "Quitar" action. */
-.info {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-  color: var(--text-primary);
-  font-size: var(--fs-small);
-}
-
-.info-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.info-art {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  color: var(--text-primary);
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-}
-
-.info-text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
 .status {
   margin: var(--space-3) 0 0;
   color: var(--text-muted);
@@ -284,89 +154,67 @@
   color: var(--urgent);
 }
 
-/* Side by side, the three panels are as tall as the tallest one. */
-@media (width >= 1400px) {
+/* Side by side, the list card is as tall as the suitcase and the list fills what its card leaves:
+   a page is as many tiles as fit there (EconomyInventoryComponent measures it), so the list pages
+   instead of growing the card. */
+@media (width >= 900px) {
   .inventory {
     align-items: stretch;
   }
 
-  .suitcase,
-  .detail {
+  .suitcase {
     position: relative;
     top: 0;
     display: flex;
     flex-direction: column;
   }
 
-  .suitcase-body,
-  .detail generic-section-card {
-    flex: 1;
-  }
-
-  .catalog,
-  .detail generic-section-card {
+  .catalog {
     display: flex;
     flex-direction: column;
   }
 
   /* TODO(ui-kit#179): drop these ::ng-deep rules once GenericSectionCard can fill its cell.
      ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#179. */
-  :is(.catalog, .detail) ::ng-deep generic-card {
+  .catalog ::ng-deep generic-card {
     flex: 1;
     display: flex;
     flex-direction: column;
   }
 
-  /* ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#179. */
-  :is(.catalog, .detail) ::ng-deep .tpi-card {
+  /* ui-review: UI-004; the list takes the height left in the kit card, pending ui-kit#179. */
+  .catalog ::ng-deep .tpi-card {
     flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Its own content does not size it, so a long list never stretches the row. */
+  .pool {
+    flex: 1 1 0;
+    min-height: 10rem;
+    contain: size;
+    overflow: hidden;
   }
 }
 
-/* No room for three columns: the picked item goes under the list. */
+/* Narrower screens give the list a bit more room. */
 @media (width < 1400px) {
   .inventory {
-    grid-template-areas:
-      'bag items'
-      'bag detail';
-    grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr);
-  }
-
-  .detail {
-    position: static;
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
   }
 }
 
 @media (width < 900px) {
   .inventory {
-    grid-template-areas:
+    grid-template:
       'bag'
       'items'
-      'detail';
-    grid-template-columns: minmax(0, 1fr);
+      / minmax(0, 1fr);
   }
 
   .suitcase {
     position: relative;
     top: 0;
-  }
-}
-
-/* On a phone the mascot would only push the suitcase down, so it stays out. */
-@media (width < 620px) {
-  .suitcase {
-    --peek: 0;
-  }
-
-  .mascot {
-    display: none;
-  }
-
-  .compartment {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .slots {
-    justify-content: flex-start;
   }
 }

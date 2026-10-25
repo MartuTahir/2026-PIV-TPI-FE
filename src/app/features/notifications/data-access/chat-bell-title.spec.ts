@@ -1,8 +1,18 @@
+import { englishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import {
   chatNotificationAuthorId,
-  chatNotificationTitle,
+  chatNotificationTitle as titleWith,
   normalizeChatTitle,
 } from './chat-bell-title';
+
+/** The title in Spanish, which is what most of these cases assert. */
+function chatNotificationTitle(
+  title: string,
+  senderName: string | null,
+  notificationType?: string | null,
+): string {
+  return titleWith(title, senderName, notificationType, spanishI18n());
+}
 
 const USER_ID = '123e4567-e89b-12d3-a456-426614174000';
 
@@ -29,16 +39,14 @@ describe('chat bell title', () => {
     );
   });
 
-  it('names an appeal without the student id', () => {
-    expect(chatNotificationTitle(`chat:appeals:${USER_ID}`, 'Ana Paz')).toBe(
-      'Ana Paz pidió una revisión',
-    );
+  it('renders a stored appeal alert as a generic chat notice', () => {
+    expect(chatNotificationTitle(`chat:appeals:${USER_ID}`, 'Ana Paz')).toBe('Novedad en el chat');
     expect(chatNotificationTitle(`chat:appeals:${USER_ID}`, null)).not.toContain(USER_ID);
   });
 
-  it('names a verdict without saying a new message arrived', () => {
+  it('renders a stored verdict as a generic chat notice', () => {
     expect(chatNotificationTitle(`chat:direct:${USER_ID}`, 'Ana Paz', 'APPEAL_RESOLUTION')).toBe(
-      'Ana Paz resolvió tu revisión',
+      'Novedad en el chat',
     );
   });
 
@@ -49,5 +57,17 @@ describe('chat bell title', () => {
     expect(normalizeChatTitle('Alumno: regularizó inscripción')).toBe(
       'Alumno: regularizó inscripción',
     );
+  });
+});
+
+describe('chat bell title in English', () => {
+  const english = (title: string, name: string | null, type?: string | null): string =>
+    titleWith(title, name, type, englishI18n());
+
+  it('writes the sentence in the language of the app', () => {
+    expect(english(`chat:direct:${USER_ID}`, 'Ana Paz')).toBe('Ana Paz sent you a message');
+    expect(english(`chat:group:${USER_ID}`, 'Ana Paz')).toBe('Ana Paz posted in the group channel');
+    expect(english(`chat:direct:${USER_ID}`, null)).toBe('Someone sent you a message');
+    expect(english(`chat:appeals:${USER_ID}`, null)).toBe('Chat update');
   });
 });

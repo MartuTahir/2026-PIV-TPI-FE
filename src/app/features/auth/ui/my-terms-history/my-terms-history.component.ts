@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import {
@@ -10,7 +9,11 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { LocalDateTimePipe } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
+import { TermsAcceptanceEventType } from '../../../../core/models/auth.model';
+import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PAGE_SIZE } from '../../../../core/pagination';
 import { TermsService } from '../../data-access/terms.service';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
@@ -21,13 +24,15 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
-    DatePipe,
+    LocalDateTimePipe,
     GenericBadge,
     GenericCallout,
     GenericDisclosure,
     GenericEmptyState,
     GenericPagination,
     GenericSpinner,
+    HelpHintBesideTitleDirective,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,6 +44,22 @@ export class MyTermsHistoryComponent {
 
   protected readonly pageSize = PAGE_SIZE.list;
   protected readonly page = signal(0);
+  /** Badge colour of an event: accepted is good, withdrawn is not, and a voided one is neither. */
+  protected tone(type: TermsAcceptanceEventType): 'success' | 'danger' | 'neutral' {
+    if (type === 'ACCEPTED') return 'success';
+    return type === 'REVOKED' ? 'danger' : 'neutral';
+  }
+
+  /** First event on the page being shown, 1-based. */
+  protected rangeFrom(): number {
+    return this.page() * this.pageSize + 1;
+  }
+
+  /** Last event on the page being shown, 1-based. */
+  protected rangeTo(total: number): number {
+    return Math.min((this.page() + 1) * this.pageSize, total);
+  }
+
   protected readonly historyResource = this.termsService.myHistoryResource(
     this.page,
     this.pageSize,

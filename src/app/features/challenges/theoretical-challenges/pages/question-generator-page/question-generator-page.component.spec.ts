@@ -7,6 +7,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 
 import {
   GenerationMaterialList,
@@ -15,13 +16,32 @@ import {
   GenerationRequestParameters,
 } from '../../data-access/question-generator.models';
 import {
+  EMPTY_TYPE_PERCENT,
   DEFAULT_GENERATION_FORM,
   GenerationFormValue,
 } from '../../data-access/question-generator.rules';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
 import { GenerationRequestFormComponent } from '../../ui/generation-request-form/generation-request-form.component';
 import { GenerationRequestListComponent } from '../../ui/generation-request-list/generation-request-list.component';
-import { QuestionGeneratorPageComponent } from './question-generator-page.component';
+import {
+  QuestionGeneratorPageComponent,
+  generationMood,
+} from './question-generator-page.component';
+
+/** What the page gets in the app: `authInterceptor` wraps every problem+json in an `ApiError`. */
+const apiError = (status: number, body: object): ApiError =>
+  new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Error',
+      detail: '',
+      instance: '',
+      requestId: '',
+      status,
+      ...body,
+    },
+    null,
+  );
 
 /** Thrown by the real resources when `value()` is read in error state (Angular 22). */
 class ResourceValueError extends Error {}
@@ -124,22 +144,69 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     });
   });
 
-  afterEach(() => vi.useRealTimers());
+  // jsdom has no layout, so it does not scroll: the page brings its top into view (HU120).
+  const originalScrollIntoView = Element.prototype.scrollIntoView;
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
 
-  const render = (): ComponentFixture<QuestionGeneratorPageComponent> => {
+  afterEach(() => {
+    vi.useRealTimers();
+    Element.prototype.scrollIntoView = originalScrollIntoView;
+  });
+
+  /**
+   * Renders the page on a tab, as `?tab=` opens it (HU120); the form tab by default. It opens from
+   * the bank of `c-1` (`?course=`), as the professor reaches it; `null` opens it without a course.
+   */
+  const render = (
+    tab?: 'history',
+    course: string | null = 'c-1',
+  ): ComponentFixture<QuestionGeneratorPageComponent> => {
     const fixture = TestBed.createComponent(QuestionGeneratorPageComponent);
+    fixture.componentRef.setInput('course', course ?? undefined);
+    if (tab) {
+      fixture.componentRef.setInput('tab', tab);
+    }
     fixture.detectChanges();
     return fixture;
   };
 
+  /** Opens "Tus pedidos" the way the professor does, with its tab, and returns its list. */
+  const historyList = (
+    fixture: ComponentFixture<QuestionGeneratorPageComponent>,
+  ): GenerationRequestListComponent => {
+    const tab = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ].find(candidate => candidate.textContent?.includes('Tus pedidos'));
+    tab?.click();
+    fixture.detectChanges();
+    return fixture.debugElement.query(By.directive(GenerationRequestListComponent))
+      .componentInstance as GenerationRequestListComponent;
+  };
+
   const text = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): string =>
     (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const host = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): HTMLElement =>
+    fixture.nativeElement as HTMLElement;
 
+  /** The form, going back to "Nuevo pedido" when a test followed a request from the history. */
   const form = (
     fixture: ComponentFixture<QuestionGeneratorPageComponent>,
-  ): GenerationRequestFormComponent =>
-    fixture.debugElement.query(By.directive(GenerationRequestFormComponent))
+  ): GenerationRequestFormComponent => {
+    if (!fixture.debugElement.query(By.directive(GenerationRequestFormComponent))) {
+      [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '[role="tab"]',
+        ),
+      ]
+        .find(candidate => candidate.textContent?.includes('Nuevo pedido'))
+        ?.click();
+      fixture.detectChanges();
+    }
+    return fixture.debugElement.query(By.directive(GenerationRequestFormComponent))
       .componentInstance as GenerationRequestFormComponent;
+  };
 
   const fillAndSubmit = (
     fixture: ComponentFixture<QuestionGeneratorPageComponent>,
@@ -151,11 +218,44 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     fixture.detectChanges();
   };
 
-  it('offers only the cohorts where the user is a full professor', () => {
+  it('HU120 - is titled after the course it works on, with no picker to change it', () => {
     const fixture = render();
 
-    expect(text(fixture)).toContain('Programación IV');
+    expect(host(fixture).querySelector('generic-title')?.textContent).toContain(
+      'Programación IV (desde 2026-03-01)',
+    );
+    expect(host(fixture).querySelector('generic-select')).toBeNull();
+    expect(host(fixture).querySelector('#cohort-heading')).toBeNull();
     expect(text(fixture)).not.toContain('Redes');
+  });
+
+  it('HU120 - is titled after the generator while it has no course', () => {
+    expect(host(render(undefined, null)).querySelector('generic-title')?.textContent).toContain(
+      'Generar preguntas con IA',
+    );
+  });
+
+  it('HU120 - without a course, asks to open it from one and never picks another', () => {
+    const fixture = render(undefined, null);
+
+    expect(text(fixture)).toContain('Abrí el generador desde un curso');
+    expect(host(fixture).querySelector('a[href="/courses"]')?.textContent).toContain(
+      'Ir a mis cursos',
+    );
+    expect(host(fixture).querySelector('app-generation-request-form')).toBeNull();
+    expect(host(fixture).querySelector('[role="tab"]')).toBeNull();
+  });
+
+  it('HU120 - a course where the user is not a full professor is not offered', () => {
+    const fixture = render(undefined, 'c-2');
+
+    expect(text(fixture)).toContain('No podés generar preguntas en este curso');
+    expect(text(fixture)).toContain('profesor a cargo, no de solo lectura');
+    expect(host(fixture).querySelector('app-generation-request-form')).toBeNull();
+  });
+
+  it('HU120 - leaves the theory tabs out: the generator opens from the course', () => {
+    expect(host(render()).querySelector('app-theory-nav')).toBeNull();
   });
 
   it('HU111 - starts on the course whose bank opened it', () => {
@@ -185,6 +285,32 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     expect(cohortId).toBe('c-3');
   });
 
+  it('HU120 - keeps the course of the bank when the courses arrive after the page opens', () => {
+    const loaded = cohorts.value();
+    cohorts.value.set(undefined);
+    const fixture = TestBed.createComponent(QuestionGeneratorPageComponent);
+    fixture.componentRef.setInput('course', 'c-3');
+    fixture.detectChanges();
+
+    cohorts.value.set({
+      content: [
+        ...(loaded?.content ?? []),
+        {
+          id: 'c-3',
+          courseBaseName: 'Sistemas',
+          startDate: '2026-03-01',
+          professorRole: 'PROFESSOR',
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    fillAndSubmit(fixture);
+
+    const [cohortId] = createRequest.mock.calls[0] as [string];
+    expect(cohortId).toBe('c-3');
+  });
+
   it('CA1 - sends a valid request and shows its status', () => {
     const fixture = render();
 
@@ -201,18 +327,15 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     expect(requests.reload).toHaveBeenCalled();
   });
 
-  it('CA2 - does not send a split that does not add up to 100 and says where the problem is', () => {
+  it('HU120 - does not send difficulties that do not add up to the total and says where', () => {
     const fixture = render();
 
-    fillAndSubmit(
-      fixture,
-      validForm({
-        typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 10 },
-      }),
-    );
+    fillAndSubmit(fixture, validForm({ difficultyCount: { easy: 3, medium: 3, hard: 2 } }));
 
     expect(createRequest).not.toHaveBeenCalled();
-    expect(text(fixture)).toContain('El reparto por tipo tiene que sumar 100 %. Ahora suma 90 %.');
+    expect(text(fixture)).toContain(
+      'Repartí las 10 preguntas entre las dificultades: ahora suman 8.',
+    );
   });
 
   it('CA3 - shows the violations of a 400 next to the form and keeps what was filled in', () => {
@@ -223,7 +346,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
             status: 400,
             error: {
               error: 'validation_error',
-              violations: ['focus_topic: parece una instruccion'],
+              violations: ['El tema de foco contiene texto no permitido'],
             },
           }),
       ),
@@ -233,7 +356,11 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
     fillAndSubmit(fixture, filled);
 
-    expect(text(fixture)).toContain('focus_topic: parece una instruccion');
+    // ERR-062: the server wording never reaches the professor, only our own copy does.
+    expect(text(fixture)).toContain(
+      'El tema de foco no se puede usar: revisá su largo y que no traiga instrucciones incrustadas.',
+    );
+    expect(text(fixture)).not.toContain('El tema de foco contiene texto no permitido');
     expect(form(fixture).value()).toEqual(filled);
   });
 
@@ -260,8 +387,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     });
     const fixture = render();
 
-    const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
-      .componentInstance as GenerationRequestListComponent;
+    const list = historyList(fixture);
     expect(list.requests().map(item => item.id)).toEqual(['req-2', 'req-1']);
     expect(text(fixture)).toContain('Listo para revisar');
   });
@@ -276,7 +402,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         }),
       ],
     });
-    const fixture = render();
+    const fixture = render('history');
 
     expect(text(fixture)).toContain('más documentos o más páginas');
     expect(text(fixture)).not.toContain('chunk 7 vacio');
@@ -300,7 +426,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     const fixture = render();
 
     fillAndSubmit(fixture, validForm());
-    fillAndSubmit(fixture, validForm({ totalQuestions: 12 }));
+    fillAndSubmit(fixture, validForm({ focusTopic: 'pilas' }));
 
     expect(createRequest.mock.calls[0][2]).not.toBe(createRequest.mock.calls[1][2]);
   });
@@ -388,8 +514,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     const fixture = render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
-      .componentInstance as GenerationRequestListComponent;
+    const list = historyList(fixture);
     list.reviewed.emit(request({ status: 'READY' }));
 
     expect(navigate).toHaveBeenCalledWith([
@@ -447,6 +572,277 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         expect(visible).toBeNull();
       },
     );
+  });
+
+  describe('the mascot of the empty and error states', () => {
+    const moods = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): (string | null)[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.state-mascot [data-mood]'),
+      ).map(element => element.getAttribute('data-mood'));
+
+    it('rests on an empty history, the only empty state of a course with material', () => {
+      expect(moods(render())).toEqual([]);
+      expect(moods(render('history'))).toEqual(['idle']);
+    });
+
+    it('is startled when the courses cannot be loaded, and keeps the retry', () => {
+      cohorts.value.set(undefined);
+      cohorts.error.set(new Error('down'));
+      const fixture = render();
+
+      expect(moods(fixture)).toEqual(['oops']);
+      expect(text(fixture)).toContain('No pudimos cargar tus cursos');
+      expect(text(fixture)).toContain('Reintentar');
+    });
+
+    it('rests when the user has no course to ask in', () => {
+      cohorts.value.set({ content: [] });
+      const fixture = render();
+
+      expect(moods(fixture)).toEqual(['idle']);
+    });
+
+    it('rests when the course has no material, on the form tab', () => {
+      material.value.set({ items: [] });
+      const fixture = render();
+
+      expect(moods(fixture)).toEqual(['idle']);
+      expect(text(fixture)).toContain('Este curso no tiene material para generar preguntas');
+    });
+
+    it('is startled when the material cannot be loaded, and keeps the retry', () => {
+      material.value.set(undefined);
+      material.error.set(new Error('down'));
+      const fixture = render();
+
+      expect(moods(fixture)).toContain('oops');
+      expect(text(fixture)).toContain('No pudimos cargar el material del curso');
+      expect(text(fixture)).toContain('Reintentar');
+    });
+
+    it('is startled when the history cannot be loaded, and keeps the retry', () => {
+      requests.value.set(undefined);
+      requests.error.set(new Error('down'));
+      const fixture = render('history');
+
+      expect(moods(fixture)).toEqual(['oops']);
+      expect(text(fixture)).toContain('No pudimos cargar tus pedidos');
+      expect(text(fixture)).toContain('Reintentar');
+    });
+
+    it('is decorative: it never replaces the message of the state', () => {
+      const fixture = render('history');
+
+      const svg = (fixture.nativeElement as HTMLElement).querySelector('.state-mascot svg');
+      expect(svg?.getAttribute('aria-hidden')).toBe('true');
+      expect(text(fixture)).toContain('Todavía no pediste preguntas en este curso');
+    });
+  });
+
+  describe('the progress of the followed request', () => {
+    const bar = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '[aria-labelledby="followed-heading"] [role="progressbar"]',
+      );
+
+    const follow = (
+      fixture: ComponentFixture<QuestionGeneratorPageComponent>,
+      status: GenerationRequest['status'],
+    ): void => {
+      followed.value.set(request({ status }));
+      fixture.detectChanges();
+    };
+
+    it('is not on the page before a request is followed', () => {
+      expect(bar(render())).toBeNull();
+    });
+
+    it.each([
+      ['PENDING', '1', 'En cola'],
+      ['GENERATING', '2', 'Generando'],
+      ['READY', '3', 'Listo para revisar'],
+    ] as const)(
+      '%s fills %s of the three steps and is named like the history',
+      (status, value, label) => {
+        const fixture = render();
+        fillAndSubmit(fixture);
+        follow(fixture, status);
+
+        expect(bar(fixture)?.getAttribute('aria-valuenow')).toBe(value);
+        expect(bar(fixture)?.getAttribute('aria-valuemax')).toBe('3');
+        expect(bar(fixture)?.getAttribute('aria-valuetext')).toBe(label);
+        expect(bar(fixture)?.getAttribute('aria-label')).toBe('Avance del pedido');
+      },
+    );
+
+    it('has no bar once the request failed', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      follow(fixture, 'FAILED');
+
+      expect(bar(fixture)).toBeNull();
+    });
+
+    it('goes back to the bar if the request is followed again after a failure', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      follow(fixture, 'FAILED');
+      follow(fixture, 'PENDING');
+
+      expect(bar(fixture)?.getAttribute('aria-valuenow')).toBe('1');
+    });
+  });
+
+  describe('the tabs, and where the focus goes (HU120)', () => {
+    const focused = (): string | null => (document.activeElement as HTMLElement | null)?.id ?? null;
+
+    it('opens on the form, and on "Tus pedidos" from ?tab=history', () => {
+      expect(host(render()).querySelector('app-generation-request-form')).not.toBeNull();
+
+      const history = render('history');
+      expect(host(history).querySelector('app-generation-request-form')).toBeNull();
+      expect(history.debugElement.query(By.directive(GenerationRequestListComponent))).toBeNull();
+      expect(text(history)).toContain('Todavía no pediste preguntas en este curso');
+    });
+
+    it('writes the tab in the URL without a new history entry', () => {
+      const fixture = render();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      const tab = [...host(fixture).querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+        candidate => candidate.textContent?.includes('Tus pedidos'),
+      );
+      tab!.click();
+      fixture.detectChanges();
+
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { tab: 'history' },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+
+    it('keeps the followed request in sight above the tabs, from "Tus pedidos" too', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status: 'GENERATING' }));
+      fixture.componentRef.setInput('tab', 'history');
+      fixture.detectChanges();
+
+      expect(host(fixture).querySelector('app-generation-request-form')).toBeNull();
+      expect(host(fixture).querySelector('#followed-heading')).not.toBeNull();
+      expect(host(fixture).querySelector('.followed-mascot')).toBeNull();
+    });
+
+    it('a sent request brings the top into view and the focus to its status', async () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      await fixture.whenStable();
+
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+      expect(focused()).toBe('followed-heading');
+    });
+
+    it('a request that cannot be sent takes the focus to its message', async () => {
+      createRequest.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      const fixture = render();
+      fillAndSubmit(fixture);
+      await fixture.whenStable();
+
+      const box = host(fixture).querySelector('.focus-target');
+      expect(document.activeElement).toBe(box);
+      expect(box?.textContent).toContain('No se pudo enviar el pedido');
+    });
+
+    it('a followed request that fails takes the focus to its status', async () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status: 'GENERATING' }));
+      fixture.detectChanges();
+      (document.activeElement as HTMLElement | null)?.blur();
+
+      followed.value.set(request({ status: 'FAILED', failureCode: 'GENERATION_FAILED' }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(focused()).toBe('followed-heading');
+    });
+
+    it('a request already failed when picked from the history does not move the focus', async () => {
+      followed.value.set(request({ status: 'FAILED', failureCode: 'GENERATION_FAILED' }));
+      requests.value.set({ items: [request({ status: 'FAILED' })] });
+      const fixture = render();
+      const list = historyList(fixture);
+      (document.activeElement as HTMLElement | null)?.blur();
+
+      list.followed.emit(request({ status: 'FAILED' }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(focused()).not.toBe('followed-heading');
+    });
+
+    const closeNotice = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): void => {
+      host(fixture)
+        .querySelector<HTMLButtonElement>('button[aria-label="Cerrar el aviso"]')
+        ?.click();
+      fixture.detectChanges();
+    };
+
+    it('closes the status of the request with its X, and shows it again on its next status', async () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status: 'GENERATING' }));
+      fixture.detectChanges();
+
+      closeNotice(fixture);
+      await fixture.whenStable();
+
+      // The notice and its progress go together, in the section of the followed request.
+      expect(host(fixture).querySelector('#followed-heading')).toBeNull();
+      expect(host(fixture).querySelector('.followed')).toBeNull();
+      expect(focused()).toBe('generator-tabs-tab-new');
+
+      followed.value.set(request({ status: 'READY' }));
+      fixture.detectChanges();
+
+      expect(text(fixture)).toContain('Las preguntas están listas para revisar.');
+    });
+
+    it('shows a closed status again when its request is picked from the history', () => {
+      requests.value.set({ items: [request({ status: 'GENERATING' })] });
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status: 'GENERATING' }));
+      fixture.detectChanges();
+      closeNotice(fixture);
+
+      historyList(fixture).followed.emit(request({ status: 'GENERATING' }));
+      fixture.detectChanges();
+
+      expect(host(fixture).querySelector('#followed-heading')).not.toBeNull();
+    });
+
+    it('an incomplete request takes the focus to its first failing field, opening its group', async () => {
+      const fixture = render();
+      fillAndSubmit(fixture, validForm({ documents: [] }));
+      await fixture.whenStable();
+
+      expect(createRequest).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(
+        host(fixture).querySelector('[data-group="documents"] input[type="checkbox"]'),
+      );
+    });
+
+    it('a failing split takes the focus to its first level', async () => {
+      const fixture = render();
+      fillAndSubmit(fixture, validForm({ difficultyCount: { easy: 3, medium: 3, hard: 2 } }));
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(
+        host(fixture).querySelector('[data-group="difficulty"] input'),
+      );
+    });
   });
 
   describe('when checking the followed request fails', () => {
@@ -559,8 +955,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       fixture: ComponentFixture<QuestionGeneratorPageComponent>,
       failed: GenerationRequest = failedRequest(),
     ): void => {
-      const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
-        .componentInstance as GenerationRequestListComponent;
+      const list = historyList(fixture);
       list.followed.emit(failed);
       followed.value.set(failed);
       fixture.detectChanges();
@@ -588,8 +983,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       expect(cohortId).toBe('c-1');
       expect(payload).toEqual(EXPECTED_BODY);
       expect(key).toMatch(/^[0-9a-f-]{36}$/);
-      const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
-        .componentInstance as GenerationRequestListComponent;
+      const list = historyList(fixture);
       expect(list.followedId()).toBe('req-2');
       expect(requests.reload).toHaveBeenCalled();
     });
@@ -605,8 +999,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       requests.value.set({ items: [request({ id: 'req-2', status: 'PENDING' }), failedRequest()] });
       fixture.detectChanges();
 
-      const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
-        .componentInstance as GenerationRequestListComponent;
+      const list = historyList(fixture);
       expect(list.requests().map(item => [item.id, item.status])).toEqual([
         ['req-2', 'PENDING'],
         ['req-1', 'FAILED'],
@@ -618,7 +1011,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     it('retries with the parameters of the failed request, not the ones typed in the form afterwards', () => {
       createRequest.mockReturnValueOnce(of(request({ id: 'req-2' })));
       const fixture = render();
-      form(fixture).value.set(validForm({ totalQuestions: 20, focusTopic: 'otro tema' }));
+      form(fixture).value.set(validForm({ focusTopic: 'otro tema', instructions: 'otras' }));
       openFailed(fixture);
 
       retryButton(fixture)?.click();
@@ -667,6 +1060,36 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
       expect(createRequest).toHaveBeenCalledTimes(2);
       expect(createRequest.mock.calls[1][2]).toBe(createRequest.mock.calls[0][2]);
+    });
+
+    it('HU92 - behind authInterceptor, a 422 also gets a new key for the next retry', () => {
+      createRequest
+        .mockReturnValueOnce(throwError(() => apiError(422, { error: 'idempotency_key_reused' })))
+        .mockReturnValueOnce(of(request({ id: 'req-2' })));
+      const fixture = render();
+      openFailed(fixture);
+
+      retryButton(fixture)?.click();
+      fixture.detectChanges();
+      retryButton(fixture)?.click();
+
+      expect(createRequest.mock.calls[1][2]).not.toBe(createRequest.mock.calls[0][2]);
+    });
+
+    it('HU92 - behind authInterceptor, a rejected retry (400) says it cannot be repeated as it is', () => {
+      createRequest.mockReturnValueOnce(
+        throwError(() =>
+          apiError(400, { error: 'validation_error', violations: ['documents: retirado'] }),
+        ),
+      );
+      const fixture = render();
+      openFailed(fixture);
+
+      retryButton(fixture)?.click();
+      fixture.detectChanges();
+
+      expect(alertText(fixture)).toContain('no se puede repetir tal cual');
+      expect(retryButton(fixture)).toBeUndefined();
     });
 
     it('uses a new key for the next retry after a 422 idempotency_key_reused', () => {
@@ -895,8 +1318,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       fixture: ComponentFixture<QuestionGeneratorPageComponent>,
       failed: GenerationRequest = failedRequest(),
     ): void => {
-      const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
-        .componentInstance as GenerationRequestListComponent;
+      const list = historyList(fixture);
       list.followed.emit(failed);
       followed.value.set(failed);
       fixture.detectChanges();
@@ -972,10 +1394,10 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
       await adjust(fixture);
 
+      // HU120: the 5 questions at 40/30/10/20 % and 20/50/30 %, counted as llm-service does.
       expect(form(fixture).value()).toEqual({
-        totalQuestions: 5,
-        typePercent: PARAMS.typePercent,
-        difficultyPercent: PARAMS.difficultyPercent,
+        typeCount: { ...EMPTY_TYPE_PERCENT, multipleChoice: 2, trueFalse: 2, openAnswer: 1 },
+        difficultyCount: { easy: 1, medium: 3, hard: 1 },
         documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }],
         focusTopic: 'normalización',
         instructions: 'Preguntas cortas, sin código.',
@@ -1069,6 +1491,23 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       expect(notice?.querySelector('[role="status"], [role="alert"], [aria-live]')).toBeNull();
     });
 
+    it('HU120 - closes the notice with its X and keeps the loaded form', async () => {
+      const fixture = render();
+      openFailed(fixture);
+      await adjust(fixture);
+      const loaded = form(fixture).value();
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('#adjust-notice button[aria-label="Cerrar el aviso"]')
+        ?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('#adjust-notice')).toBeNull();
+      expect(form(fixture).value()).toEqual(loaded);
+      expect(document.activeElement).toBe(heading(fixture));
+    });
+
     it('sends the adjusted form as a NEW request with a NEW key, and the old one stays failed', async () => {
       createRequest
         .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
@@ -1078,7 +1517,12 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       openFailed(fixture);
 
       await adjust(fixture);
-      form(fixture).value.update(current => ({ ...current, totalQuestions: 3 }));
+      // HU120: the professor drops a type and spreads the 4 questions left among the levels.
+      form(fixture).value.update(current => ({
+        ...current,
+        typeCount: { ...current.typeCount, openAnswer: 0 },
+        difficultyCount: { easy: 1, medium: 2, hard: 1 },
+      }));
       form(fixture).submitted.emit();
       fixture.detectChanges();
 
@@ -1087,9 +1531,9 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       expect(cohortId).toBe('c-1');
       expect(payload).toEqual({
         kind: 'THEORY',
-        totalQuestions: 3,
-        typePercent: PARAMS.typePercent,
-        difficultyPercent: PARAMS.difficultyPercent,
+        totalQuestions: 4,
+        typePercent: { multipleChoice: 50, trueFalse: 50, shortAnswer: 0, openAnswer: 0 },
+        difficultyPercent: { easy: 25, medium: 50, hard: 25 },
         documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }],
         focusTopic: 'normalización',
         instructions: 'Preguntas cortas, sin código.',
@@ -1098,8 +1542,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       expect(key).not.toBe(createRequest.mock.calls[0][2]);
       requests.value.set({ items: [request({ id: 'req-2' }), failedRequest()] });
       fixture.detectChanges();
-      const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
-        .componentInstance as GenerationRequestListComponent;
+      const list = historyList(fixture);
       expect(list.requests().map(item => [item.id, item.status])).toEqual([
         ['req-2', 'PENDING'],
         ['req-1', 'FAILED'],
@@ -1203,5 +1646,28 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       expect(JSON.stringify({ ...sessionStorage })).not.toContain(secret);
       vi.restoreAllMocks();
     });
+  });
+});
+
+describe('generationMood', () => {
+  it('thinks while the request is not finished', () => {
+    expect(generationMood('PENDING')).toBe('thinking');
+    expect(generationMood('GENERATING')).toBe('thinking');
+  });
+
+  it('is happy when the draft is ready', () => {
+    expect(generationMood('READY')).toBe('happy');
+  });
+
+  it('does not mistake another failure code for the AI being off', () => {
+    expect(generationMood('FAILED', 'ai_disabled')).toBe('oops');
+    expect(generationMood('FAILED', '')).toBe('oops');
+    expect(generationMood('FAILED', 'INVALID_REQUEST')).toBe('oops');
+  });
+
+  it('is switched off when the course does not use AI and startled by any other failure', () => {
+    expect(generationMood('FAILED', 'AI_DISABLED')).toBe('offline');
+    expect(generationMood('FAILED', 'GENERATION_FAILED')).toBe('oops');
+    expect(generationMood('FAILED')).toBe('oops');
   });
 });

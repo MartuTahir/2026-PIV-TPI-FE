@@ -3,7 +3,7 @@ import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, map, Observable, of, switchMap, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, errorStatus } from '../../../core/http';
 import { mapBlobProblem } from '../../../core/http/blob-problem';
 import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -13,7 +13,7 @@ import {
   CreateCourseBaseRequest,
   InstitutionResponse,
 } from './course-base.models';
-import { CohortGitConfigResponse } from './cohort-git.models';
+import { CohortGitConfigResponse, CohortGitInstallationStartResponse } from './cohort-git.models';
 import {
   CohortParticipant,
   CohortParticipantPageResponse,
@@ -185,8 +185,42 @@ export class CoursesService {
   }
 
   /**
+   * Declarative query resource with the safe Git configuration of a cohort.
+   * A 409 means "not linked yet" and is a valid initial state, so the request
+   * skips the generic error toast and lets the screen explain it inline.
+   */
+  getCohortGitConfigResource(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<CohortGitConfigResponse | undefined> {
+    return this.httpService.resource<CohortGitConfigResponse>(() => {
+      const id = cohortId();
+      if (!id) {
+        return undefined;
+      }
+      return {
+        url: `/course/course-cohorts/${encodeURIComponent(id)}/git`,
+        ...inlineErrorOptions(),
+      };
+    });
+  }
+
+  /**
+   * Starts the GitHub App installation flow for a cohort. The caller navigates
+   * to the returned `redirectUrl` in the same tab; GitHub returns to the
+   * backend callback, which redirects back to the cohort settings screen.
+   */
+  startCohortGithubInstallation(cohortId: string): Observable<CohortGitInstallationStartResponse> {
+    return this.httpService.post<CohortGitInstallationStartResponse, Record<string, never>>(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/git/installations/github/start`,
+      {},
+      inlineErrorOptions(),
+    );
+  }
+
+  /**
    * Retrieves available professors for cohort assignment.
    * Queries GET /api/users on the User/Identity microservice via the API gateway.
+   * Every caller shows the failure next to its form, so the global toast is skipped.
    */
   getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
     return this.httpService
@@ -200,7 +234,7 @@ export class CoursesService {
           role?: string;
           accountStatus?: string;
         }[]
-      >('/users')
+      >('/users', inlineErrorOptions())
       .pipe(
         map(users =>
           users
@@ -218,6 +252,21 @@ export class CoursesService {
             }),
         ),
       );
+  }
+
+  /**
+   * Professors the cohort form can offer. GET /api/users is the ADMIN/GESTOR directory, so a
+   * professor is refused it by design (403) and can only assign themselves: that answer is an
+   * empty list, not a failure. Any other error still reaches the caller, which must show it.
+   */
+  getAssignableProfessors(): Observable<
+    { id: string; name: string; email?: string; role?: string }[]
+  > {
+    return this.getProfessors().pipe(
+      catchError((error: unknown) =>
+        errorStatus(error) === 403 ? of([]) : throwError(() => error),
+      ),
+    );
   }
 
   /**

@@ -3,6 +3,12 @@ import { Injectable, computed, signal } from '@angular/core';
 import { CohortCommunity, CohortMe, Forum } from './community.models';
 
 /**
+ * The cohort color ends in a style binding, so only `#RRGGBB` goes through: the back checks it too,
+ * but a value that is not a color must never reach the CSS.
+ */
+const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
+
+/**
  * Signal-based store holding the contextual state of the active cohort community.
  */
 @Injectable({
@@ -22,17 +28,32 @@ export class CommunityStore {
     () => this.community()?.status === 'READ_ONLY' || this.me()?.isReadOnly === true,
   );
 
+  /** Color of the cohort for the accent of the cards, or null for the neutral border. */
+  readonly cohortColor = computed<string | null>(() => {
+    const color = this.community()?.cohortColor;
+    return color && HEX_COLOR.test(color) ? color : null;
+  });
+
+  /**
+   * Whether the viewer teaches the cohort (professor, gestor or admin). A student moderator may
+   * hold moderation permissions, but forum tools stay with the teaching staff.
+   */
+  readonly isStaff = computed(() => {
+    const role = this.me()?.cohortRole;
+    return role === 'PROFESSOR' || role === 'ADMIN' || role === 'GESTOR';
+  });
+
   /** Whether the user can create official forums in this cohort. */
-  readonly canCreateForums = computed(
-    () => (this.me()?.permissions.canCreateForums ?? false) && !this.isReadOnly(),
-  );
+  readonly canCreateForums = computed(() => this.canManageForums() && !this.isReadOnly());
 
   /**
    * Whether the user's role may create and edit forums, regardless of the community state.
    * Archiving the cohort makes it read-only, but the page still needs to explain why the
    * controls are unavailable instead of hiding them, so this ignores `isReadOnly`.
    */
-  readonly canManageForums = computed(() => this.me()?.permissions.canCreateForums === true);
+  readonly canManageForums = computed(
+    () => this.isStaff() && this.me()?.permissions.canCreateForums === true,
+  );
 
   /** Whether the user can create posts / ask questions in this cohort. */
   readonly canCreatePosts = computed(

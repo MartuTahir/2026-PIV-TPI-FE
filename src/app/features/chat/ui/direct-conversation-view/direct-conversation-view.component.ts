@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -17,13 +18,17 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
-import { CHAT_MESSAGE_MAX_LENGTH } from '../../data-access/chat.models';
+import { lastSeenOwnId, noteRead, noteTyping, othersTyping } from '../../data-access/chat-receipt';
+import { CHAT_MESSAGE_MAX_LENGTH, ChatBlockState } from '../../data-access/chat.models';
 import type { PresenceStatus } from '../../data-access/presence.models';
 import {
   ChannelMessageItemComponent,
@@ -33,6 +38,8 @@ import {
   ChatReplyBarComponent,
   ChatReplyBarTarget,
 } from '../chat-reply-bar/chat-reply-bar.component';
+import { ChatEmojiComposerDirective } from '../chat-emoji-picker/chat-emoji-composer.directive';
+import { ChatEmojiPickerComponent } from '../chat-emoji-picker/chat-emoji-picker.component';
 import { ChatMuteToggleComponent } from '../chat-mute-toggle/chat-mute-toggle.component';
 import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
 
@@ -50,7 +57,11 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
+    GenericIconButton,
     GenericInput,
+    ChatEmojiComposerDirective,
+    ChatEmojiPickerComponent,
     GenericSpinner,
     ChannelMessageItemComponent,
     ChatReplyBarComponent,
@@ -61,14 +72,72 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
   template: `
     <section class="conversation">
       <header class="conversation__header">
-        <h2 class="conversation__title">{{ title() }}</h2>
+        <div class="conversation__identity">
+          <h2 class="conversation__title" [class.tpi-sr-only]="compact">{{ title() }}</h2>
+          @if (peerTyping()) {
+            <span class="conversation__typing" role="status">{{ 'chat.receipt.typing' | t }}</span>
+          }
+        </div>
         <app-presence-dot [status]="peerPresence()" [showLabel]="true" />
-        <app-chat-mute-toggle
-          class="conversation__mute"
-          [muted]="muted()"
-          [busy]="muteBusy()"
-          (mutedChange)="mutedChange.emit($event)"
-        />
+        <div class="conversation__controls">
+          @if (!readOnly()) {
+            <button
+              genericIconButton
+              size="sm"
+              type="button"
+              class="conversation__clear"
+              [attr.aria-label]="'chat.clear.action' | t"
+              [attr.title]="'chat.clear.action' | t"
+              [disabled]="clearBusy()"
+              (click)="clearRequested.emit()"
+            >
+              <generic-icon name="trash" [size]="18" />
+            </button>
+          }
+          @if (friendGroup()) {
+            <button
+              genericIconButton
+              size="sm"
+              type="button"
+              class="conversation__invite"
+              [attr.aria-label]="'chat.friendGroup.invite' | t"
+              [attr.title]="'chat.friendGroup.invite' | t"
+              (click)="inviteRequested.emit()"
+            >
+              <generic-icon name="users" [size]="18" />
+            </button>
+            <button
+              genericIconButton
+              size="sm"
+              type="button"
+              class="conversation__leave"
+              [attr.aria-label]="'chat.friendGroup.leave' | t"
+              [attr.title]="'chat.friendGroup.leave' | t"
+              (click)="leaveRequested.emit()"
+            >
+              <generic-icon name="logout" [size]="18" />
+            </button>
+          }
+          @if (blockable() && blockState() !== 'BY_ME') {
+            <button
+              genericIconButton
+              size="sm"
+              type="button"
+              class="conversation__block"
+              [attr.aria-label]="'chat.block.action' | t"
+              [attr.title]="'chat.block.action' | t"
+              [disabled]="blockBusy()"
+              (click)="blockRequested.emit()"
+            >
+              <generic-icon name="lock" [size]="18" />
+            </button>
+          }
+          <app-chat-mute-toggle
+            [muted]="muted()"
+            [busy]="muteBusy()"
+            (mutedChange)="mutedChange.emit($event)"
+          />
+        </div>
       </header>
 
       @if (isLoading()) {
@@ -98,7 +167,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
               <app-channel-message-item
                 [message]="message"
                 [institutional]="institutional()"
-                (appeal)="appeal.emit(message)"
+                [seen]="message.id === seenId()"
                 (reply)="reply.emit(message)"
                 (report)="report.emit(message)"
               />
@@ -106,7 +175,25 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
           }
         </div>
 
-        @if (readOnly()) {
+        @if (blockState() === 'BY_ME') {
+          <generic-callout tone="warning" [title]="'chat.block.byMeTitle' | t">
+            <p>{{ 'chat.block.byMeNotice' | t }}</p>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              type="button"
+              class="conversation__unblock"
+              [disabled]="blockBusy()"
+              (click)="unblockRequested.emit()"
+            >
+              {{ 'chat.block.unblock' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else if (blockState() === 'BY_PEER') {
+          <generic-callout tone="warning" [title]="'chat.block.byPeerTitle' | t">
+            <p>{{ 'chat.block.byPeerNotice' | t }}</p>
+          </generic-callout>
+        } @else if (readOnly()) {
           <generic-callout tone="warning" [title]="'chat.teacherDirect.readOnlyTitle' | t">
             <p>{{ 'chat.teacherDirect.readOnlyNotice' | t }}</p>
           </generic-callout>
@@ -126,26 +213,44 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
           />
         }
 
-        <!-- Panels the page places above the composer, such as the appeal form. -->
+        <!-- Panels the page places above the composer, such as the report form. -->
         <ng-content select="[chatComposerTop]" />
 
         <form
           #composer
+          #emojiGuard="appChatEmojiComposer"
+          appChatEmojiComposer
           class="conversation__composer"
           (submit)="$event.preventDefault(); submit()"
           (keydown)="cancelReplyOnEscape($event)"
         >
           <generic-input
             [label]="'chat.teacherDirect.inputLabel' | t"
+            [labelHidden]="true"
+            [ariaLabel]="'chat.teacherDirect.inputLabel' | t"
             [placeholder]="'chat.teacherDirect.placeholder' | t"
-            [disabled]="readOnly() || sending()"
+            [disabled]="composerLocked() || sending()"
             [maxlength]="messageMaxLength"
             [value]="draft()"
             (valueChange)="draft.set($event)"
           />
-          <generic-button type="submit" [disabled]="!canSend()">
-            {{ 'chat.teacherDirect.send' | t }}
-          </generic-button>
+          <p class="conversation__sr-only" role="status">
+            @if (emojiGuard.removed()) {
+              {{ 'chat.emoji.removed' | t }}
+            }
+          </p>
+          <div class="conversation__actions">
+            <app-chat-emoji-picker
+              [disabled]="composerLocked() || sending()"
+              (emojiSelected)="emojiGuard.insert($event)"
+            />
+            <generic-button type="submit" [disabled]="!canSend()">
+              {{ 'chat.teacherDirect.send' | t }}
+            </generic-button>
+          </div>
+          @if (emojiGuard.removed()) {
+            <p class="conversation__notice" aria-hidden="true">{{ 'chat.emoji.removed' | t }}</p>
+          }
         </form>
       }
     </section>
@@ -159,6 +264,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       min-width: 0;
       min-height: 100%;
       padding: 0.75rem 1rem 1rem;
+      font-family: var(--font-ui);
     }
 
     .conversation {
@@ -177,14 +283,31 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       gap: 0.75rem;
     }
 
-    /* The mute control sits at the end of the header, after the peer name. */
-    .conversation__mute {
+    /* The clear, block and mute controls sit together at the end of the header, after the peer
+       name, whichever of them the room shows. */
+    .conversation__controls {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
       margin-inline-start: auto;
     }
 
     /* The presence state sits next to the title, and inside the chat panel this
        header is narrow: let the name wrap (even an unbroken one) instead of
        pushing the state out of the row. */
+    .conversation__identity {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      min-width: 0;
+    }
+
+    .conversation__typing {
+      color: var(--tpi-success);
+      font-size: var(--fs-small);
+      font-style: italic;
+    }
+
     .conversation__title {
       margin: 0;
       min-width: 0;
@@ -204,6 +327,30 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       border: 1px solid var(--tpi-border, #e5e7eb);
       border-radius: var(--radius-control, 0.375rem);
       background: var(--tpi-bg, #f9fafb);
+    }
+
+    .conversation__actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    /* The sentence is also read through the live region, so the visible copy stays silent. */
+    .conversation__notice {
+      grid-column: 1 / -1;
+      margin: 0;
+      color: var(--text-muted);
+      font-size: var(--fs-small);
+    }
+
+    .conversation__sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
     }
 
     .conversation__composer {
@@ -227,8 +374,15 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
     }
 
     :host(.conversation-compact) .conversation__title {
-      font-family: var(--font-ui);
-      font-size: var(--fs-title-3);
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     :host(.conversation-compact) .conversation__feed {
@@ -248,7 +402,11 @@ export class DirectConversationViewComponent {
   /** True when the full-page views are hosted in the chat panel (see `CHAT_COMPACT_LAYOUT`). */
   protected readonly compact = inject(CHAT_COMPACT_LAYOUT);
 
-  readonly title = input('Chat');
+  readonly title = input('');
+  /** Room these receipts belong to. Empty turns typing and "visto" off. */
+  readonly channelId = input<string | null>(null);
+  readonly selfId = input<string | null>(null);
+  readonly memberIds = input<readonly string[]>([]);
   /**
    * Presence of the person on the other side (HU3/18 T07). `UNKNOWN` — the
    * default — renders no indicator, because it means the presence could not be
@@ -266,11 +424,18 @@ export class DirectConversationViewComponent {
   readonly muted = input(false);
   /** True while a mute change is in flight. */
   readonly muteBusy = input(false);
+  /** True while clearing the conversation. */
+  readonly clearBusy = input(false);
+  /** Whether a block applies to this room (HU-13): only 1:1 chats between peers. */
+  readonly blockable = input(false);
+  /** Who stopped this chat, if anyone; any block locks the composer, since it cuts both ways. */
+  readonly blockState = input<ChatBlockState>('NONE');
+  /** True while a block or unblock is in flight. */
+  readonly blockBusy = input(false);
   /** Who the next message answers (HU3/22); null when it answers nothing. */
   readonly replyingTo = input<ChatReplyBarTarget | null>(null);
 
   readonly send = output<string>();
-  readonly appeal = output<CourseChannelMessage>();
   /** The person picked "Responder" in this message. */
   readonly reply = output<CourseChannelMessage>();
   /** The person gave the reply up. */
@@ -279,8 +444,38 @@ export class DirectConversationViewComponent {
   readonly retry = output<void>();
   /** Mute state the person asked for. */
   readonly mutedChange = output<boolean>();
+  /** The person asked to clear the conversation. */
+  readonly clearRequested = output<void>();
+  /** The person asked to block the other member. */
+  readonly blockRequested = output<void>();
+  /** The person asked to lift their block. */
+  readonly unblockRequested = output<void>();
+  /** Whether this room is a friend group (HU-06): it offers inviting more people and leaving. */
+  readonly friendGroup = input(false);
+  /** The person asked to invite more people to the friend group. */
+  readonly inviteRequested = output<void>();
+  /** The person asked to leave the friend group. */
+  readonly leaveRequested = output<void>();
 
   readonly draft = signal('');
+  private readonly receiptTick = signal(0);
+
+  readonly peerTyping = computed(() => {
+    this.receiptTick();
+    const channelId = this.channelId();
+    return channelId ? othersTyping(channelId, this.selfId()) : false;
+  });
+
+  /** Newest message of mine that the other person already saw. A later one stays unmarked. */
+  readonly seenId = computed(() => {
+    this.receiptTick();
+    const channelId = this.channelId();
+    if (!channelId) return null;
+    return lastSeenOwnId(channelId, this.selfId(), this.memberIds(), this.messages());
+  });
+
+  /** The text field is closed in a read-only room and while a block stands, in either way. */
+  readonly composerLocked = computed(() => this.readOnly() || this.blockState() !== 'NONE');
 
   private readonly composer = viewChild<ElementRef<HTMLElement>>('composer');
   private readonly feed = viewChild<ElementRef<HTMLElement>>('feed');
@@ -288,6 +483,25 @@ export class DirectConversationViewComponent {
   private hasAutoFocused = false;
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
+    const onStorage = (): void => this.receiptTick.update(tick => tick + 1);
+    window.addEventListener('storage', onStorage);
+    const timer = window.setInterval(onStorage, 1000);
+    destroyRef.onDestroy(() => {
+      window.removeEventListener('storage', onStorage);
+      window.clearInterval(timer);
+    });
+    effect(() => {
+      this.receiptTick();
+      const channelId = this.channelId();
+      const selfId = this.selfId();
+      if (channelId && selfId) noteRead(channelId, selfId);
+    });
+    effect(() => {
+      const channelId = this.channelId();
+      const selfId = this.selfId();
+      if (channelId && selfId && this.draft().trim()) noteTyping(channelId, selfId);
+    });
     // A reply starts from the menu of a message: the text field takes the focus, so it can be written.
     effect(() => {
       if (this.replyingTo() !== null) {
@@ -317,7 +531,7 @@ export class DirectConversationViewComponent {
 
     effect(() => {
       const host = this.composer();
-      if (host !== undefined && !this.readOnly() && !this.hasAutoFocused) {
+      if (host !== undefined && !this.composerLocked() && !this.hasAutoFocused) {
         this.hasAutoFocused = true;
         host.nativeElement.querySelector<HTMLElement>('input, textarea')?.focus();
       }
@@ -331,7 +545,7 @@ export class DirectConversationViewComponent {
     return (
       Boolean(trimmed) &&
       trimmed.length <= CHAT_MESSAGE_MAX_LENGTH &&
-      !this.readOnly() &&
+      !this.composerLocked() &&
       !this.sending()
     );
   });
@@ -346,8 +560,8 @@ export class DirectConversationViewComponent {
   }
 
   submit(): void {
-    const text = this.draft().trim();
-    if (!text || text.length > CHAT_MESSAGE_MAX_LENGTH || this.readOnly() || this.sending()) {
+    const text = stripUnsupportedEmoji(this.draft()).text.trim();
+    if (!text || text.length > CHAT_MESSAGE_MAX_LENGTH || this.composerLocked() || this.sending()) {
       return;
     }
     this.send.emit(text);

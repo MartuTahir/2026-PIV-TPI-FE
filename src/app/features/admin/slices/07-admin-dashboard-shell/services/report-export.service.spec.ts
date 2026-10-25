@@ -1,19 +1,22 @@
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { defer, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import {
   caseConverterInterceptor,
   SKIP_CASE_CONVERSION,
 } from '../../../../../core/interceptors/case-converter.interceptor';
+import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
 
 import { ReportExportJob } from './report-export.models';
 import {
   EXPORT_POLL_INTERVAL_MS,
   EXPORT_POLL_TIMEOUT_MS,
-  EXPORT_STILL_RUNNING_MESSAGE,
+  ExportFollowTimeoutError,
   REPORT_EXPORTS_ENDPOINT,
   ReportExportService,
 } from './report-export.service';
@@ -128,6 +131,80 @@ describe('ReportExportService', () => {
       expect(req.request.body).toEqual({ export_type: 'DYNAMIC_METRICS', format: 'PDF' });
       req.flush(wire(job({ exportType: 'DYNAMIC_METRICS', courseId: null })));
     });
+
+    it.each(['PDF', 'XLSX'] as const)('sends %s as the requested format', format => {
+      service.request({ exportType: 'TEACHER_PANEL', courseId: 'CURS-2W2', format }).subscribe();
+
+      const req = httpTesting.expectOne(URL);
+      expect((req.request.body as { format: string }).format).toBe(format);
+      req.flush(wire(job({ format })));
+    });
+
+    it('sends the filters of the parameters audit by their wire names', () => {
+      service
+        .request({
+          exportType: 'PARAMETERS_AUDIT',
+          format: 'PDF',
+          filters: {
+            resource: 'PAR-13',
+            actorId: 'usr-1',
+            eventType: ['PARAMETER_CHANGED'],
+            from: '2026-10-15T03:00:00.000Z',
+          },
+        })
+        .subscribe();
+
+      const req = httpTesting.expectOne(URL);
+      expect(req.request.body).toEqual({
+        export_type: 'PARAMETERS_AUDIT',
+        format: 'PDF',
+        filters: {
+          resource: 'PAR-13',
+          actor_id: 'usr-1',
+          event_type: ['PARAMETER_CHANGED'],
+          from: '2026-10-15T03:00:00.000Z',
+        },
+      });
+      req.flush(wire(job({ exportType: 'PARAMETERS_AUDIT', format: 'PDF', courseId: null })));
+    });
+
+    it('never sends filters with a report that is not the parameters audit', () => {
+      service
+        .request({ exportType: 'DYNAMIC_METRICS', filters: { resource: 'PAR-13' } })
+        .subscribe();
+
+      const req = httpTesting.expectOne(URL);
+      expect(req.request.body).toEqual({ export_type: 'DYNAMIC_METRICS', format: 'CSV' });
+      req.flush(wire(job()));
+    });
+
+    it('never sends a course for a platform-only report, even if one is given', () => {
+      service.request({ exportType: 'PARAMETERS_AUDIT', courseId: 'X' }).subscribe();
+
+      const req = httpTesting.expectOne(URL);
+      const body = req.request.body as Record<string, unknown>;
+      expect(body).not.toHaveProperty('course_id');
+      expect(body).not.toHaveProperty('courseId');
+      expect(body).toEqual({ export_type: 'PARAMETERS_AUDIT', format: 'CSV' });
+      req.flush(wire(job({ exportType: 'PARAMETERS_AUDIT', courseId: null })));
+    });
+  });
+
+  it('skips the global error toast on request, status and download', () => {
+    service.request({ exportType: 'DYNAMIC_METRICS' }).subscribe();
+    const requested = httpTesting.expectOne(URL);
+    expect(requested.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    requested.flush(wire(job()));
+
+    service.status('job-1').subscribe();
+    const status = httpTesting.expectOne(`${URL}/job-1`);
+    expect(status.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    status.flush(wire(job()));
+
+    service.download('job-1').subscribe();
+    const download = httpTesting.expectOne(`${URL}/job-1/download`);
+    expect(download.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    download.flush(new Blob(['a']));
   });
 
   it('reads the state of a job in camelCase, encoding its id', () => {
@@ -157,6 +234,17 @@ describe('ReportExportService', () => {
     req.flush(new Blob(['a,b'], { type: 'text/csv' }));
 
     expect(file).toBeInstanceOf(Blob);
+  });
+
+  it('downloads a non-CSV file (XLSX) as a blob too', () => {
+    const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    let file: Blob | undefined;
+    service.download('job-1').subscribe(blob => (file = blob));
+
+    httpTesting.expectOne(`${URL}/job-1/download`).flush(new Blob(['xlsx'], { type: xlsx }));
+
+    expect(file).toBeInstanceOf(Blob);
+    expect(file?.type).toBe(xlsx);
   });
 
   describe('track', () => {
@@ -199,7 +287,7 @@ describe('ReportExportService', () => {
       expect(last?.errorMessage).toBe('No hay datos del curso');
     });
 
-    it('gives up with a clear message when the job is still running after the timeout', () => {
+    it('gives up with a typed error when the job is still running after the timeout', () => {
       let failure: Error | undefined;
       service.track('job-1').subscribe({ error: (error: Error) => (failure = error) });
 
@@ -214,7 +302,103 @@ describe('ReportExportService', () => {
         .match(`${URL}/job-1`)
         .forEach(req => req.flush(wire(job({ status: 'PROCESSING' }))));
 
-      expect(failure?.message).toBe(EXPORT_STILL_RUNNING_MESSAGE);
+      expect(failure).toBeInstanceOf(ExportFollowTimeoutError);
+    });
+
+    it('does not cancel a slow status request when the next tick arrives (exhaustMap)', () => {
+      const states: string[] = [];
+      service.track('job-1').subscribe(state => states.push(state.status));
+
+      vi.advanceTimersByTime(0);
+      const slow = httpTesting.expectOne(`${URL}/job-1`);
+      vi.advanceTimersByTime(EXPORT_POLL_INTERVAL_MS * 2);
+
+      expect(slow.cancelled).toBe(false);
+      expect(httpTesting.match(`${URL}/job-1`)).toEqual([]);
+
+      slow.flush(wire(job({ status: 'PROCESSING' })));
+      expect(states).toEqual(['PROCESSING']);
+
+      vi.advanceTimersByTime(EXPORT_POLL_INTERVAL_MS);
+      httpTesting.expectOne(`${URL}/job-1`).flush(wire(job({ status: 'COMPLETED' })));
+      expect(states).toEqual(['PROCESSING', 'COMPLETED']);
+    });
+
+    it('skips the tick of a transient status error and keeps following the job', () => {
+      const states: string[] = [];
+      let failure: unknown;
+      service.track('job-1').subscribe({
+        next: state => states.push(state.status),
+        error: (error: unknown) => (failure = error),
+      });
+
+      vi.advanceTimersByTime(0);
+      httpTesting
+        .expectOne(`${URL}/job-1`)
+        .flush(null, { status: 503, statusText: 'Service Unavailable' });
+      vi.advanceTimersByTime(EXPORT_POLL_INTERVAL_MS);
+      httpTesting.expectOne(`${URL}/job-1`).flush(wire(job({ status: 'COMPLETED' })));
+
+      expect(states).toEqual(['COMPLETED']);
+      expect(failure).toBeUndefined();
+    });
+
+    it('skips the tick of a transient error that reaches it as an ApiError', () => {
+      const states: string[] = [];
+      let attempts = 0;
+      vi.spyOn(service, 'status').mockReturnValue(
+        defer(() =>
+          attempts++ === 0
+            ? throwError(
+                () => new ApiError({ status: 503 } as ProblemDetails, 'service-unavailable'),
+              )
+            : of(job({ status: 'COMPLETED' })),
+        ),
+      );
+
+      service.track('job-1').subscribe(state => states.push(state.status));
+      vi.advanceTimersByTime(0);
+      vi.advanceTimersByTime(EXPORT_POLL_INTERVAL_MS);
+
+      expect(states).toEqual(['COMPLETED']);
+    });
+
+    it.each([0, 408, 429, 500, 502])(
+      'keeps following through a failure of status %i until the deadline',
+      status => {
+        let failure: unknown;
+        service.track('job-1').subscribe({ error: (error: unknown) => (failure = error) });
+
+        for (
+          let elapsed = 0;
+          elapsed < EXPORT_POLL_TIMEOUT_MS;
+          elapsed += EXPORT_POLL_INTERVAL_MS
+        ) {
+          vi.advanceTimersByTime(elapsed === 0 ? 0 : EXPORT_POLL_INTERVAL_MS);
+          httpTesting
+            .match(`${URL}/job-1`)
+            .forEach(req => req.flush(null, { status, statusText: 'Transient' }));
+          expect(failure).toBeUndefined();
+        }
+        vi.advanceTimersByTime(EXPORT_POLL_INTERVAL_MS);
+        httpTesting
+          .match(`${URL}/job-1`)
+          .forEach(req => req.flush(null, { status, statusText: 'Transient' }));
+
+        expect(failure).toBeInstanceOf(ExportFollowTimeoutError);
+      },
+    );
+
+    it('ends the follow-up at once with an error that is not transient', () => {
+      let failure: unknown;
+      service.track('job-1').subscribe({ error: (error: unknown) => (failure = error) });
+
+      vi.advanceTimersByTime(0);
+      httpTesting.expectOne(`${URL}/job-1`).flush(null, { status: 404, statusText: 'Not Found' });
+      vi.advanceTimersByTime(EXPORT_POLL_INTERVAL_MS);
+
+      expect((failure as HttpErrorResponse).status).toBe(404);
+      httpTesting.expectNone(`${URL}/job-1`);
     });
   });
 });
