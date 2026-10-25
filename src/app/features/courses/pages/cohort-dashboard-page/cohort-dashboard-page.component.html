@@ -1,0 +1,13 @@
+<section class="dashboard" aria-labelledby="cohort-dashboard-title">
+  <app-course-tab-header
+    headingId="cohort-dashboard-title"
+    [heading]="'courses.routes.dashboard.title' | t"
+    [description]="'courses.routes.dashboard.description' | t"
+  />
+  <app-cohort-courses-summary
+    [state]="summaryState()"
+    [summary]="summaryData()"
+    [forbidden]="summaryForbidden()"
+    (retry)="reloadSummary()"
+  />
+</section>

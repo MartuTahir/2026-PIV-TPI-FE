@@ -13225,6 +13225,7 @@
       "myProgress": "Mi progreso",
       "myAttempts": "Mis intentos",
       "general": "General",
+      "dashboard": "Resumen",
       "chat": "Chat",
       "participants": "Participantes",
       "attendance": "Asistencias",
@@ -13261,6 +13262,10 @@
       "calibrationWizard": {
         "title": "Calibrar con borrador",
         "description": "Elegir los recursos, sumar skills y lanzar una calibración"
+      },
+      "dashboard": {
+        "title": "Resumen",
+        "description": "Matrícula y asistencia de la cohorte completa."
       },
       "participants": {
         "title": "Participantes",
@@ -24588,6 +24593,46 @@
       "title": "Dashboard del Curso",
       "subtitle": "Métricas académicas, rendimiento y actividad general de la cohorte",
       "cohortSelector": "Cohorte seleccionada",
+      "summary": {
+        "loading": "Cargando el resumen de la cohorte…",
+        "updatedAt": "Datos de Cursos al {{ date }}",
+        "error": {
+          "title": "No pudimos cargar el resumen",
+          "description": "El servicio de cursos no respondió. Probá de nuevo en unos minutos."
+        },
+        "forbidden": {
+          "title": "No tenés acceso a este resumen",
+          "description": "Lo ven quienes administran el curso y el equipo docente con permiso de edición."
+        },
+        "enrollment": {
+          "title": "Matrícula",
+          "validated": "Inscripciones validadas",
+          "pending": "Pendientes",
+          "rejected": "Rechazadas",
+          "withdrawn": "Bajas",
+          "withdrawnHint": "Se cuentan aparte: no suman a las inscripciones.",
+          "empty": "Todavía no hay inscripciones, bajas ni invitaciones en esta cohorte.",
+          "unfinished": "Invitaciones sin completar fuera de plazo",
+          "unfinishedHint": "La cohorte no tiene un plazo de aviso configurado.",
+          "unfinishedHintDays": "Días de aviso de la cohorte: {{ days }}. Todavía no terminaron de inscribirse.",
+          "groups": "Grupos",
+          "team": "Personas del equipo asignadas",
+          "teamHint": "Incluye a quienes gestionan el curso."
+        },
+        "attendance": {
+          "title": "Asistencia",
+          "average": "Asistencia promedio",
+          "classes": "Clases dadas",
+          "flagged": "Alumnos marcados por asistencia",
+          "flaggedHint": "Llegaron al umbral de ausencias de la cohorte.",
+          "notAvailable": "No disponible",
+          "reason": {
+            "noData": "Todavía no se dieron clases.",
+            "insufficientSample": "Promedio no disponible por la regla de muestra mínima.",
+            "unavailable": "El servicio no informó el promedio."
+          }
+        }
+      },
       "kpis": {
         "enrollment": "Matrícula total",
         "activeStudents": "Alumnos activos",

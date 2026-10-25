@@ -13225,6 +13225,7 @@
       "myProgress": "My progress",
       "myAttempts": "My attempts",
       "general": "General",
+      "dashboard": "Summary",
       "chat": "Chat",
       "participants": "Participants",
       "attendance": "Attendance",
@@ -13261,6 +13262,10 @@
       "calibrationWizard": {
         "title": "Calibrate with a draft",
         "description": "Pick the resources, add skills and start a calibration"
+      },
+      "dashboard": {
+        "title": "Summary",
+        "description": "Enrollment and attendance of the whole cohort."
       },
       "participants": {
         "title": "Participants",
@@ -24588,6 +24593,46 @@
       "title": "Course Dashboard",
       "subtitle": "Academic metrics, performance, and overall cohort activity",
       "cohortSelector": "Selected Cohort",
+      "summary": {
+        "loading": "Loading the cohort summary…",
+        "updatedAt": "Courses data as of {{ date }}",
+        "error": {
+          "title": "We couldn't load the summary",
+          "description": "The courses service didn't respond. Try again in a few minutes."
+        },
+        "forbidden": {
+          "title": "You don't have access to this summary",
+          "description": "It's available to whoever manages the course and to teaching staff with edit permission."
+        },
+        "enrollment": {
+          "title": "Enrollment",
+          "validated": "Validated enrollments",
+          "pending": "Pending",
+          "rejected": "Rejected",
+          "withdrawn": "Withdrawals",
+          "withdrawnHint": "Counted apart: they are not part of the enrollments.",
+          "empty": "This cohort has no enrollments, withdrawals or invitations yet.",
+          "unfinished": "Invitations not completed past the deadline",
+          "unfinishedHint": "The cohort has no alert period configured.",
+          "unfinishedHintDays": "Cohort alert days: {{ days }}. They have not finished enrolling.",
+          "groups": "Groups",
+          "team": "Assigned team members",
+          "teamHint": "Includes whoever manages the course."
+        },
+        "attendance": {
+          "title": "Attendance",
+          "average": "Average attendance",
+          "classes": "Classes given",
+          "flagged": "Students flagged for attendance",
+          "flaggedHint": "They reached the cohort's absence threshold.",
+          "notAvailable": "Not available",
+          "reason": {
+            "noData": "No classes have been given yet.",
+            "insufficientSample": "Average not available because of the minimum sample rule.",
+            "unavailable": "The service did not report the average."
+          }
+        }
+      },
       "kpis": {
         "enrollment": "Total Enrollment",
         "activeStudents": "Active Students",
