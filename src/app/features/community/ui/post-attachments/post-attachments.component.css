@@ -125,6 +125,9 @@
   align-items: center;
   justify-content: center;
   width: 100%;
+
+  /* The kit's .tpi-btn fixes height: 38px, which would crop the image. */
+  height: auto;
   min-height: 2.75rem;
   padding: 0;
   border-radius: 0;
