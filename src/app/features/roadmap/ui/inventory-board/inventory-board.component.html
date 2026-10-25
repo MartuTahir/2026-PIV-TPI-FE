@@ -8,6 +8,16 @@
   />
 </header>
 
+<div class="filter">
+  <span class="filter-label ui-font">{{ 'inventoryRm.board.type' | t }}</span>
+  <generic-segmented
+    size="sm"
+    [options]="typeOptions()"
+    [(value)]="filter"
+    [label]="'inventoryRm.board.type' | t"
+  />
+</div>
+
 <p class="hint ui-font">{{ 'inventoryRm.board.hint' | t }}</p>
 
 @if (stacks().length > 0) {
@@ -61,6 +71,7 @@
             }
           </span>
         </generic-tooltip>
+        <span class="name ui-font">{{ stack.name }}</span>
       </li>
     }
   </ul>

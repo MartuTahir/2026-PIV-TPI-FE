@@ -28,6 +28,7 @@
       [blocked]="blocked()"
       [locked]="locked() || saving()"
       [(query)]="query"
+      [(filter)]="filter"
       (pressed)="pick($event)"
     />
   } @else {
@@ -43,7 +44,6 @@
   <app-inventory-dock
     [view]="view()"
     [maxLives]="maxLives()"
-    [(filter)]="filter"
     [chosen]="chosen()"
     [others]="others()"
     [total]="total()"

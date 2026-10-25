@@ -11,8 +11,10 @@ import {
 import {
   GenericEmptyState,
   GenericSearchField,
+  GenericSegmented,
   GenericTooltip,
   GenericTooltipContent,
+  type GenericSegmentedOption,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -27,6 +29,9 @@ import {
 /** Types with a text of what they do, the same ones the backpack of Accounting describes. */
 const DESCRIBED_KINDS: readonly string[] = ['SHIELD', 'LIFE', 'BOOST_XP', 'BOOST_COINS'];
 
+/** Types of challenge the student can narrow the backpack to, in display order. */
+const TYPE_VALUES = ['PRACTICAL_ONLY', 'THEORETICAL_ONLY', 'NO_EXAMS'] as const;
+
 /**
  * The backpack of the student: every item they can equip as a kit item tile, the same one the
  * backpack of Accounting draws, with a search field. Hovering or focusing a tile tells what the
@@ -40,6 +45,7 @@ const DESCRIBED_KINDS: readonly string[] = ['SHIELD', 'LIFE', 'BOOST_XP', 'BOOST
     AccountingItemSlotComponent,
     GenericEmptyState,
     GenericSearchField,
+    GenericSegmented,
     GenericTooltip,
     GenericTooltipContent,
     TPipe,
@@ -63,6 +69,9 @@ export class InventoryBoardComponent {
   /** What the student typed in the search field. */
   readonly query = model('');
 
+  /** Type of challenge the backpack is narrowed to (`ANY` for none). */
+  readonly filter = model('ANY');
+
   /** The student pressed an item. */
   readonly pressed = output<AccountingItem>();
 
@@ -71,6 +80,17 @@ export class InventoryBoardComponent {
   protected readonly units = computed(() =>
     this.stacks().reduce((sum, stack) => sum + stack.quantity, 0),
   );
+
+  protected readonly typeOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'ANY', label: this.i18n.t('inventoryRm.board.typeAny') },
+      ...TYPE_VALUES.map(value => ({
+        value,
+        label: this.i18n.t(`accounting.scopes.${value}.label`),
+      })),
+    ];
+  });
 
   protected picked(stack: AccountingItem): number {
     return pickedUnits(stack, this.selection());

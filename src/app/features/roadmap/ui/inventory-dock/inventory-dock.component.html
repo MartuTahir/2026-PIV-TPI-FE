@@ -27,16 +27,6 @@
 </section>
 
 <section class="sec">
-  <h3 class="label ui-font">{{ 'inventoryRm.dock.type' | t }}</h3>
-  <generic-segmented
-    size="sm"
-    [options]="typeOptions()"
-    [(value)]="filter"
-    [label]="'inventoryRm.dock.type' | t"
-  />
-</section>
-
-<section class="sec">
   <h3 class="label ui-font">{{ 'inventoryRm.dock.team' | t: { count: total() } }}</h3>
   @if (chosen().length > 0) {
     <ul class="team">

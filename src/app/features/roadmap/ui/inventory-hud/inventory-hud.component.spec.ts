@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { InventoryHudComponent } from './inventory-hud.component';
 import { InventoryBoardComponent } from '../inventory-board/inventory-board.component';
-import { InventoryDockComponent } from '../inventory-dock/inventory-dock.component';
 import { LivesComponent } from '../lives/lives.component';
 import { INVENTORY_SEED_IDS, inventorySeed } from '../../data-access/mocks/inventory.seed';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
@@ -96,11 +95,6 @@ describe('InventoryHudComponent', () => {
     return debug.componentInstance as LivesComponent;
   }
 
-  function dockOf(fixture: ComponentFixture<InventoryHudComponent>): InventoryDockComponent {
-    return fixture.debugElement.query(By.directive(InventoryDockComponent))
-      .componentInstance as InventoryDockComponent;
-  }
-
   function boardOf(fixture: ComponentFixture<InventoryHudComponent>): InventoryBoardComponent {
     return fixture.debugElement.query(By.directive(InventoryBoardComponent))
       .componentInstance as InventoryBoardComponent;
@@ -171,7 +165,7 @@ describe('InventoryHudComponent', () => {
 
     it('shows only the items of the chosen type of challenge and keeps the rest equipped', () => {
       const fixture = render(view());
-      dockOf(fixture).filter.set('PRACTICAL_ONLY');
+      boardOf(fixture).filter.set('PRACTICAL_ONLY');
       fixture.detectChanges();
       // A general item and the practical one; the theoretical one is equipped and not listed.
       expect(tiles(fixture)).toHaveLength(2);
@@ -253,7 +247,7 @@ describe('InventoryHudComponent', () => {
         status: 'EQUIPPED',
       }));
       const fixture = render(view({ items: [...practical, ...items] }));
-      dockOf(fixture).filter.set('THEORETICAL_ONLY');
+      boardOf(fixture).filter.set('THEORETICAL_ONLY');
       fixture.detectChanges();
       // Six general units fit beside the three practical ones, the seventh does not.
       for (const tile of tiles(fixture)) press(fixture, tile);

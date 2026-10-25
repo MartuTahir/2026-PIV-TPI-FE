@@ -18442,12 +18442,12 @@
       "tipPress": "Tap to add it to your team or take it out.",
       "tipMore": "Tap to add another unit.",
       "tipFull": "Your team is full. Take an item out to add this one.",
-      "tipLocked": "Your data is out of date. Wait for it to update."
+      "tipLocked": "Your data is out of date. Wait for it to update.",
+      "type": "Challenge type",
+      "typeAny": "All"
     },
     "dock": {
       "lives": "Lives",
-      "type": "Challenge type",
-      "typeAny": "All",
       "team": "Your team · {{ count }}",
       "teamHint": "Tap an item of the team to take a unit out.",
       "teamEmpty": "You have not picked any items yet.",

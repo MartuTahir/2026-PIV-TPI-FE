@@ -63,14 +63,6 @@ describe('InventoryDockComponent', () => {
     expect(root(render({ maxLives: null })).textContent).toContain('3 vidas');
   });
 
-  it('offers every type of challenge plus all of them', () => {
-    const fixture = render();
-    const labels = Array.from(root(fixture).querySelectorAll('generic-segmented button')).map(
-      option => option.textContent?.trim(),
-    );
-    expect(labels).toEqual(['Todos', 'Prácticos', 'Teóricos', 'Accesorios']);
-  });
-
   it('lists the picked items as tiles and tells what to do with them', () => {
     const fixture = render({ chosen: [{ stack: stacks[0], count: 1 }], total: 1 });
     expect(root(fixture).querySelectorAll('.team generic-item-tile')).toHaveLength(1);

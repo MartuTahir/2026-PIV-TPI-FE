@@ -1,14 +1,6 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  model,
-  output,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericButton, GenericSegmented, type GenericSegmentedOption } from '@2026-p4-fe/ui';
+import { GenericButton } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { AccountingItem } from '../../../accounting/data-access/accounting.models';
@@ -22,19 +14,16 @@ export interface ChosenStack {
   readonly count: number;
 }
 
-/** Types of challenge the student can narrow the backpack to, in display order. */
-const TYPE_VALUES = ['PRACTICAL_ONLY', 'THEORETICAL_ONLY', 'NO_EXAMS'] as const;
-
 /**
- * The team of the student: their lives, the type of challenge they equip for, the items they have
- * picked and the single button that equips them. It sits on a dark scene (`rm-dark`) whatever the
+ * The team of the student: their lives, the items they have picked and the single button that
+ * equips them. It sits on a dark scene (`rm-dark`) whatever the
  * theme is, as the other roadmap scenes do, so everything drawn on it keeps its contrast.
  * Purely presentational: the HUD owns the selection and decides when the button is allowed.
  */
 @Component({
   selector: 'app-inventory-dock',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AccountingItemSlotComponent, GenericButton, GenericSegmented, LivesComponent, TPipe],
+  imports: [AccountingItemSlotComponent, GenericButton, LivesComponent, TPipe],
   host: { class: 'rm-dark', 'data-theme': 'dark' },
   templateUrl: './inventory-dock.component.html',
   styleUrl: './inventory-dock.component.css',
@@ -44,9 +33,6 @@ export class InventoryDockComponent {
 
   /** Maximum lives of the course; `null` while unknown. */
   readonly maxLives = input<number | null>(null);
-
-  /** Type of challenge the backpack is narrowed to (`ANY` for none). */
-  readonly filter = model('ANY');
 
   /** Items of the team that apply to the chosen type, with their picked units. */
   readonly chosen = input.required<readonly ChosenStack[]>();
@@ -76,17 +62,6 @@ export class InventoryDockComponent {
   readonly equip = output<void>();
 
   private readonly i18n = inject(I18nPort);
-
-  protected readonly typeOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'ANY', label: this.i18n.t('inventoryRm.dock.typeAny') },
-      ...TYPE_VALUES.map(value => ({
-        value,
-        label: this.i18n.t(`accounting.scopes.${value}.label`),
-      })),
-    ];
-  });
 
   protected readonly canEquip = computed(() => this.dirty() && !this.saving() && !this.locked());
 

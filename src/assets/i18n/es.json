@@ -18442,12 +18442,12 @@
       "tipPress": "Tocá para sumarlo a tu equipo o sacarlo.",
       "tipMore": "Tocá para sumar otra unidad.",
       "tipFull": "Tu equipo está lleno. Sacá un ítem para sumar este.",
-      "tipLocked": "Tus datos están desactualizados. Esperá a que se actualicen."
+      "tipLocked": "Tus datos están desactualizados. Esperá a que se actualicen.",
+      "type": "Tipo de desafío",
+      "typeAny": "Todos"
     },
     "dock": {
       "lives": "Vidas",
-      "type": "Tipo de desafío",
-      "typeAny": "Todos",
       "team": "Tu equipo · {{ count }}",
       "teamHint": "Tocá un ítem del equipo para sacar una unidad.",
       "teamEmpty": "Todavía no elegiste ítems.",

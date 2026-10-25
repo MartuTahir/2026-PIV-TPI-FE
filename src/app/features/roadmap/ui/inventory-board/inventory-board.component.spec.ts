@@ -82,6 +82,31 @@ describe('InventoryBoardComponent', () => {
     expect(text(render())).not.toMatch(/\d\/3/);
   });
 
+  it('names every item under its tile', () => {
+    const names = Array.from((render().nativeElement as HTMLElement).querySelectorAll('.name')).map(
+      name => name.textContent?.trim(),
+    );
+    expect(names).toEqual(['Escudo', 'Doble XP']);
+  });
+
+  it('offers every type of challenge plus all of them', () => {
+    const labels = Array.from(
+      (render().nativeElement as HTMLElement).querySelectorAll('generic-segmented button'),
+    ).map(option => option.textContent?.trim());
+    expect(labels).toEqual(['Todos', 'Prácticos', 'Teóricos', 'Accesorios']);
+  });
+
+  it('writes the chosen type into the filter', () => {
+    const fixture = render();
+    const options = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        'generic-segmented button',
+      ),
+    );
+    options.find(option => option.textContent?.includes('Teóricos'))?.click();
+    expect(fixture.componentInstance.filter()).toBe('THEORETICAL_ONLY');
+  });
+
   it('emits the item that was pressed', () => {
     const fixture = render();
     const pressed: AccountingItem[] = [];
