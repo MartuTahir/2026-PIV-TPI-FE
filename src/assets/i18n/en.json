@@ -23840,7 +23840,69 @@
       "tabs": {
         "pending": "Pending",
         "resolved": "Resolved",
-        "dismissed": "Dismissed"
+        "dismissed": "Dismissed",
+        "audit": "Audit"
+      },
+      "audit": {
+        "title": "Moderation Audit",
+        "subtitle": "Immutable history of moderation actions in the cohort",
+        "emptyTitle": "No audit records",
+        "emptyDescription": "No moderation actions have been recorded in this cohort yet.",
+        "filterActionLabel": "Action",
+        "filterActionAll": "All actions",
+        "filterModeratorLabel": "Moderator",
+        "filterModeratorAll": "All moderators",
+        "filterReset": "Clear filters",
+        "filteredEmptyTitle": "No results for selected filters",
+        "filteredEmptyDescription": "Try changing the action or moderator filters.",
+        "table": {
+          "caption": "Moderation audit history",
+          "date": "Date",
+          "moderator": "Moderator",
+          "role": "Role",
+          "delegated": "Delegated",
+          "action": "Action",
+          "target": "Target",
+          "reason": "Reason"
+        },
+        "delegated": {
+          "yes": "Yes",
+          "no": "No"
+        },
+        "actions": {
+          "HIDE_CONTENT": "Hide content",
+          "RESTORE_CONTENT": "Restore content",
+          "CLOSE_QUESTION": "Close question",
+          "REOPEN": "Reopen question",
+          "LOCK": "Lock",
+          "UNLOCK": "Unlock",
+          "DUPLICATE": "Mark as duplicate",
+          "FEATURE": "Feature",
+          "DISMISS_REPORT": "Dismiss report"
+        },
+        "roles": {
+          "STUDENT": "Student",
+          "PROFESSOR": "Professor",
+          "PROFESSOR_READ_ONLY": "Professor (read-only)",
+          "GESTOR": "Manager",
+          "ADMIN": "Administrator"
+        },
+        "target": {
+          "viewPost": "View question",
+          "viewAnswer": "View answer",
+          "viewComment": "View comment",
+          "unknown": "View target"
+        },
+        "pagination": {
+          "noun": "records",
+          "showing": "Showing",
+          "of": "of",
+          "pageSize": "Per page",
+          "nav": "Audit pagination",
+          "previous": "Previous page",
+          "next": "Next page",
+          "page": "Page"
+        }
       },
       "column": {
         "content": "Content",

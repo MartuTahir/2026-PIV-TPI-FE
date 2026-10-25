@@ -23840,7 +23840,69 @@
       "tabs": {
         "pending": "Pendientes",
         "resolved": "Resueltos",
-        "dismissed": "Rechazados"
+        "dismissed": "Rechazados",
+        "audit": "Auditoría"
+      },
+      "audit": {
+        "title": "Auditoría de moderación",
+        "subtitle": "Historial inmutable de acciones de moderación de la cohorte",
+        "emptyTitle": "Sin registros de auditoría",
+        "emptyDescription": "No se han registrado acciones de moderación en esta cohorte todavía.",
+        "filterActionLabel": "Acción",
+        "filterActionAll": "Todas las acciones",
+        "filterModeratorLabel": "Moderador",
+        "filterModeratorAll": "Todos los moderadores",
+        "filterReset": "Limpiar filtros",
+        "filteredEmptyTitle": "Sin resultados para los filtros seleccionados",
+        "filteredEmptyDescription": "Probá cambiando los filtros de acción o moderador.",
+        "table": {
+          "caption": "Historial de auditoría de moderación",
+          "date": "Fecha",
+          "moderator": "Moderador",
+          "role": "Rol",
+          "delegated": "Por delegación",
+          "action": "Acción",
+          "target": "Objetivo",
+          "reason": "Motivo"
+        },
+        "delegated": {
+          "yes": "Sí",
+          "no": "No"
+        },
+        "actions": {
+          "HIDE_CONTENT": "Ocultar contenido",
+          "RESTORE_CONTENT": "Restaurar contenido",
+          "CLOSE_QUESTION": "Cerrar pregunta",
+          "REOPEN": "Reabrir pregunta",
+          "LOCK": "Bloquear",
+          "UNLOCK": "Desbloquear",
+          "DUPLICATE": "Marcar duplicado",
+          "FEATURE": "Destacar",
+          "DISMISS_REPORT": "Desestimar reporte"
+        },
+        "roles": {
+          "STUDENT": "Alumno",
+          "PROFESSOR": "Docente",
+          "PROFESSOR_READ_ONLY": "Docente (solo lectura)",
+          "GESTOR": "Gestor",
+          "ADMIN": "Administrador"
+        },
+        "target": {
+          "viewPost": "Ver pregunta",
+          "viewAnswer": "Ver respuesta",
+          "viewComment": "Ver comentario",
+          "unknown": "Ver objetivo"
+        },
+        "pagination": {
+          "noun": "registros",
+          "showing": "Mostrando",
+          "of": "de",
+          "pageSize": "Por página",
+          "nav": "Paginación de auditoría",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "page": "Página"
+        }
       },
       "column": {
         "content": "Contenido",
