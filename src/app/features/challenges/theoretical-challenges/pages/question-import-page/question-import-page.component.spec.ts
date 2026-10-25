@@ -92,14 +92,24 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(pageText()).toContain('CSV UTF-8 (delimitado por comas)');
   });
 
-  it('rejects a file that is not a CSV before sending it, and says why', () => {
+  it('accepts an Excel file like a CSV', () => {
+    const page = render();
+    const xlsx = csv('preguntas.xlsx');
+
+    page.onFilesSelected([xlsx]);
+
+    expect(page.selectedFile()).toBe(xlsx);
+    expect(page.fileProblem()).toBeUndefined();
+  });
+
+  it('rejects a file that is neither Excel nor CSV before sending it, and says why', () => {
     const page = render();
 
-    page.onFilesSelected([csv('preguntas.xlsx')]);
+    page.onFilesSelected([csv('preguntas.xls')]);
     refresh();
 
     expect(page.selectedFile()).toBeUndefined();
-    expect(pageText()).toContain('Tiene que ser un archivo .csv.');
+    expect(pageText()).toContain('Tiene que ser un archivo .xlsx o .csv.');
     expect(importFile).not.toHaveBeenCalled();
   });
 

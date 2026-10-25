@@ -89,7 +89,9 @@ describe('HU108 - question file import rules', () => {
   it.each([
     ['preguntas.csv', 10, undefined],
     ['PREGUNTAS.CSV', 10, undefined],
-    ['preguntas.xlsx', 10, 'extension'],
+    ['preguntas.xlsx', 10, undefined],
+    ['PREGUNTAS.XLSX', 10, undefined],
+    ['preguntas.xls', 10, 'extension'],
     ['preguntas', 10, 'extension'],
     ['vacio.csv', 0, 'empty'],
     ['grande.csv', QUESTION_IMPORT_MAX_BYTES + 1, 'size'],

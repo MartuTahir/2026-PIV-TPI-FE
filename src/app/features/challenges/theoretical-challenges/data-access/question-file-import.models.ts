@@ -11,11 +11,12 @@ import { ApiError } from '../../../../core/models/problem-details.model';
  * the whole file from being read answers 400 (`file: item_import.<rule>; ...`).
  */
 
-/** Extensions the import accepts today. XLSX joins when its backend reader lands (#8208). */
-export const QUESTION_IMPORT_EXTENSIONS: readonly string[] = ['.csv'];
+/** Extensions the import accepts: the backend readers of HU108 (#8207, #8208). */
+export const QUESTION_IMPORT_EXTENSIONS: readonly string[] = ['.xlsx', '.csv'];
 
-/** `accept` of the file picker: the extensions plus the MIME type browsers report for CSV. */
-export const QUESTION_IMPORT_ACCEPT = '.csv,text/csv';
+/** `accept` of the file picker: the extensions plus the MIME types browsers report for them. */
+export const QUESTION_IMPORT_ACCEPT =
+  '.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
 
 /**
  * Largest file the backend takes (`app.import.max-bytes`, 1 MiB). Checked before sending so
