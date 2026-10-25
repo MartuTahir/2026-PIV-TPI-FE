@@ -4105,7 +4105,7 @@
       }
     },
     "totp": {
-      "title": "Authenticator",
+      "title": "App autenticadora",
       "loading": "Cargando…",
       "on": "Activada",
       "off": "Desactivada",
