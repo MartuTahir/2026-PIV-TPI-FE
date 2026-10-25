@@ -16,7 +16,6 @@ import {
   TemplateRef,
   untracked,
   viewChild,
-  viewChildren,
   ViewContainerRef,
 } from '@angular/core';
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
@@ -89,15 +88,12 @@ import {
   type EditorResult,
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
+import { PrerequisiteJumpService } from '../../ui/prerequisite-chips/prerequisite-jump.service';
+import { DIFFICULTY_LABEL, NODE_TYPE_LIST_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
-  type DependencyLayout,
-  type DependencyTarget,
-  dependencyLayout,
-  EMPTY_DEPENDENCY_LAYOUT,
-  NodeDependencyLinksComponent,
-  type RowBox,
-} from '../../ui/node-dependency-links/node-dependency-links.component';
-import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
+  type PrerequisiteChip,
+  PrerequisiteChipsComponent,
+} from '../../ui/prerequisite-chips/prerequisite-chips.component';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
@@ -159,6 +155,7 @@ interface Prerequisite {
   readonly name: string;
   /** Name of its unit when it is another one than the list's; null when it is in this list. */
   readonly otherUnit: string | null;
+  readonly type: NodeType | null;
   /** Mode of the group it is in: all of them (AND) or any one (OR). */
   readonly mode: PrerequisiteMode;
 }
@@ -198,15 +195,6 @@ const FOCUS_LEAVE_DELAY_MS = 120;
 /** Page size of the fallback catalogue read; the Motor caps `size` at 100. */
 const CATALOG_PAGE_SIZE = 100;
 
-/** Never a decorative name (trophy, medal…): GenericIcon hides those in the sober appearance. */
-const NODE_ICON: Record<NodeType, GenericIconName> = {
-  theory: 'book',
-  'theoretical-challenge': 'quiz',
-  'practical-challenge': 'swords',
-  boss: 'survey',
-  milestone: 'star',
-};
-
 /**
  * Nodes of one Courses section, edited where the section lives (the course content of Courses).
  * Its resources are its reading nodes: they are listed together with the challenges, all with the
@@ -223,8 +211,8 @@ export type ResourceTarget = 'file' | 'html';
   imports: [
     EntityEditorDialogComponent,
     NodeCreationWizardComponent,
-    NodeDependencyLinksComponent,
     OverlayFocusDirective,
+    PrerequisiteChipsComponent,
     RulesWizardComponent,
     GenericBadge,
     GenericButton,
@@ -240,6 +228,9 @@ export type ResourceTarget = 'file' | 'html';
   // `mouseover` is added by hand in the constructor (see `onPointerOver`).
   host: {
     '(keydown)': 'onKeydown($event)',
+    '(document:keydown)': 'onShortcutKeydown($event)',
+    '(document:focusin)': 'onDocumentFocusChange($event)',
+    '(document:pointerdown)': 'onDocumentFocusChange($event)',
     '(mouseleave)': 'onPointerLeave()',
     '(focusin)': 'onFocusIn($event)',
     '(focusout)': 'scheduleFocusClear()',
@@ -301,6 +292,8 @@ export class RoadmapSectionNodesComponent {
 
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
+  private pendingNodeMoves = 0;
+  private shortcutNodeId: string | null = null;
 
   /**
    * Nodes of the unit in their order, each with the resource it reads, followed by the resources
@@ -309,7 +302,8 @@ export class RoadmapSectionNodesComponent {
    */
   readonly rows = computed<NodeRow[]>(() => {
     const resources = this.resources();
-    const nodes = (this.unit()?.activities ?? []).filter(isEditableActivity);
+    const unit = this.unit();
+    const nodes = (unit?.activities ?? []).filter(isEditableActivity);
     const used = new Set<string>();
     const rows: NodeRow[] = nodes.map(node => {
       const resource = resources.find(r => readsResource(node, r));
@@ -346,6 +340,7 @@ export class RoadmapSectionNodesComponent {
   private readonly dialogs = viewChild.required<TemplateRef<unknown>>('dialogs');
   private readonly viewContainer = inject(ViewContainerRef);
   private readonly document = inject(DOCUMENT);
+  private readonly jump = inject(PrerequisiteJumpService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dragAutoScroll = inject(DragAutoScrollService);
   private readonly appRef = inject(ApplicationRef);
@@ -373,25 +368,12 @@ export class RoadmapSectionNodesComponent {
       this.rows();
       untracked(() => this.restoreFocus());
     });
-    // The links follow the rows: measured once they are drawn, and again when the list resizes.
-    effect(() => {
-      this.dependencyFocus();
-      this.rows();
-      untracked(() => {
-        // Links of the node in focus before are wrong for the new one: none until measured.
-        if (this.dependencyLayout().links.length)
-          this.dependencyLayout.set(EMPTY_DEPENDENCY_LAYOUT);
-        afterNextRender(() => this.measureLinks(), { injector: this.injector });
-      });
-    });
-    afterNextRender(() => this.observeListSize());
     const hostElement = this.host.nativeElement;
     this.dragAutoScroll.listen(hostElement);
     hostElement.addEventListener('mouseover', this.onPointerOver);
     inject(DestroyRef).onDestroy(() => {
       hostElement.removeEventListener('mouseover', this.onPointerOver);
       this.dialogOutlet?.dispose();
-      this.resizeObserver?.disconnect();
       clearTimeout(this.focusClearTimer);
     });
   }
@@ -423,23 +405,16 @@ export class RoadmapSectionNodesComponent {
     return row.kind === 'node' ? row.node.name : row.resource.title;
   }
 
-  prerequisiteLabel(prerequisite: Prerequisite): string {
-    return prerequisite.otherUnit
-      ? this.i18n.t('roadmapNodes.dependency.inUnit', {
-          name: prerequisite.name,
-          unit: prerequisite.otherUnit,
-        })
-      : prerequisite.name;
-  }
-
   iconOf(row: NodeRow): GenericIconName {
     if (row.resource) return row.resource.icon;
-    return row.kind === 'node' ? NODE_ICON[row.node.type] : 'book';
+    return row.kind === 'node' ? NODE_TYPE_LIST_ICON[row.node.type] : 'book';
   }
 
   /** Rows that are nodes, in order: the keyboard moves a node only among these. */
-  private nodeRows(): NodeRow[] {
-    return this.rows().filter(r => r.kind === 'node');
+  private nodeRows(): Extract<NodeRow, { kind: 'node' }>[] {
+    return this.rows().filter(
+      (row): row is Extract<NodeRow, { kind: 'node' }> => row.kind === 'node',
+    );
   }
 
   /** Position of a node row among the node rows (-1 when it is not a node). */
@@ -454,21 +429,28 @@ export class RoadmapSectionNodesComponent {
   readonly dropKey = signal<string | null>(null);
   readonly dropBefore = signal(true);
   readonly isDropping = signal(false);
+  readonly isCreatingNode = signal(false);
 
   onRowDragStart(event: DragEvent, row: NodeRow): void {
     this.focusedNodeId.set(null);
     // The row is draggable, so a press that starts on the action buttons (edit, remove) would begin a drag and swallow the click. Cancel that drag: the buttons keep working.
-    if (this.pressedOnActions || this.isDropping()) {
+    if (this.pressedOnActions || this.isCreatingNode()) {
       event.preventDefault();
       return;
     }
     this.dragRow.set(row);
+    if (event.dataTransfer) {
+      event.dataTransfer.setData('text/plain', this.rowKey(row));
+      event.dataTransfer.effectAllowed = 'move';
+    }
   }
 
   /** Whether the press that may start a drag began on the row's action buttons. */
   private pressedOnActions = false;
   onRowMouseDown(event: MouseEvent): void {
-    this.pressedOnActions = !!(event.target as HTMLElement | null)?.closest('.node-actions');
+    this.pressedOnActions = !!(event.target as HTMLElement | null)?.closest(
+      '.node-actions, .dependency-chip',
+    );
   }
 
   /** Accepts the drop (rejected by default) and marks which half of the row is under the pointer. */
@@ -476,8 +458,13 @@ export class RoadmapSectionNodesComponent {
     const dragged = this.dragRow();
     if (!dragged || this.rowKey(dragged) === this.rowKey(row)) return;
     event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     const el = event.currentTarget as HTMLElement | null;
-    if (el) {
+    if (dragged.kind === 'node' && row.kind === 'node') {
+      // A drop onto a sibling takes its position. Using the pointer's half can make an
+      // adjacent move a no-op (e.g. dropping the first node before the second).
+      this.dropBefore.set(this.nodePosition(dragged) > this.nodePosition(row));
+    } else if (el) {
       const rect = el.getBoundingClientRect();
       this.dropBefore.set(event.clientY < rect.top + rect.height / 2);
     }
@@ -494,17 +481,16 @@ export class RoadmapSectionNodesComponent {
    * order; a material without a node yet creates its reading node at that position, so a reading
    * can sit between two challenges instead of always landing at the end of the unit.
    */
-  onRowDrop(sectionId: string, target: NodeRow): void {
+  onRowDrop(sectionId: string, target: NodeRow, event?: DragEvent): void {
+    event?.preventDefault();
+    event?.stopPropagation();
     const dragged = this.dragRow();
     const before = this.dropBefore();
     this.onRowDragEnd();
     const unit = this.unit();
     if (!dragged || unit?.id !== sectionId) return;
     if (this.rowKey(dragged) === this.rowKey(target)) return;
-    if (this.isDropping()) return;
-
-    this.isDropping.set(true);
-    const reset = (): void => this.isDropping.set(false);
+    if (this.isCreatingNode()) return;
 
     // Node ids in order, to resolve where a material lands.
     const nodeIds: string[] = [];
@@ -513,20 +499,24 @@ export class RoadmapSectionNodesComponent {
     if (dragged.kind === 'node') {
       if (target.kind === 'node') {
         // Before/after the target node, by its own order (works with sort_order gaps).
-        this.store.moveActivityTo(sectionId, dragged.node.id, target.node.id, before, reset, reset);
+        this.moveNodeTo(sectionId, dragged.node.id, target.node.id, before);
       } else {
         // Dropped onto a material row: send it to the end of the unit.
         const last = nodeIds[nodeIds.length - 1];
         if (last) {
-          this.store.moveActivityTo(sectionId, dragged.node.id, last, false, reset, reset);
-        } else {
-          reset();
+          this.moveNodeTo(sectionId, dragged.node.id, last, false);
         }
       }
       return;
     }
 
     // A material without a node yet: create its reading node next to the target node.
+    this.isDropping.set(true);
+    this.isCreatingNode.set(true);
+    const reset = (): void => {
+      this.isCreatingNode.set(false);
+      this.isDropping.set(this.pendingNodeMoves > 0);
+    };
     if (target.kind === 'node') {
       const index = nodeIds.indexOf(target.node.id);
       const afterId = before ? nodeIds[index - 1] : target.node.id;
@@ -562,22 +552,40 @@ export class RoadmapSectionNodesComponent {
       this.focusedNodeId.set(null);
       return;
     }
-    const row = this.rowFromEvent(event);
-    if (row) this.onRowKeydown(event, row);
   }
 
   /**
-   * Keyboard alternative to dragging (WCAG 2.1.1): Alt+ArrowUp / Alt+ArrowDown, from any control
-   * of a node row, moves the node one place among the nodes of the unit. The new position is
-   * announced and the focus stays on the control that had it.
+   * A document listener keeps rapid shortcuts working if a reorder briefly drops DOM focus.
    */
-  onRowKeydown(event: KeyboardEvent, row: NodeRow): void {
+  onShortcutKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented) return;
     if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
-    if (!this.canWrite() || !this.unit() || row.kind !== 'node') return;
-    // The actions menu trigger handles its own arrows, and the menu already holds the moves.
-    if (event.target instanceof Element && event.target.closest('.move-menu')) return;
+    if (!this.canWrite() || !this.unit()) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('.move-menu, [role="menu"]')) return;
+    const activeRow = this.rowOf(this.document.activeElement);
+    // Reordering can leave focus on <body> for a frame, including after the request has already
+    // completed. Keep using the last focused node during that gap instead of requiring a request
+    // to still be in flight; an actual focus target elsewhere never uses this fallback.
+    const focusWasDropped =
+      this.document.activeElement === this.document.body &&
+      (target === this.document.body || target === null);
+    const queuedRow = focusWasDropped
+      ? this.nodeRows().find(
+          (row): row is Extract<NodeRow, { kind: 'node' }> =>
+            row.kind === 'node' && row.node.id === this.shortcutNodeId,
+        )
+      : undefined;
+    const row = this.rowFromEvent(event) ?? activeRow ?? queuedRow;
+    if (row?.kind !== 'node') return;
     event.preventDefault();
-    const focused = event.target instanceof HTMLElement ? event.target : null;
+    this.shortcutNodeId = row.node.id;
+    const focused =
+      target instanceof HTMLElement && this.host.nativeElement.contains(target)
+        ? target
+        : this.host.nativeElement.querySelector<HTMLElement>(
+            `li[data-row-key="${CSS.escape(this.rowKey(row))}"]`,
+          );
     this.moveRow(row, event.key === 'ArrowUp' ? 'up' : 'down', () => focused);
   }
 
@@ -629,24 +637,47 @@ export class RoadmapSectionNodesComponent {
   ): void {
     const unit = this.unit();
     if (!this.canWrite() || !unit || row.kind !== 'node') return;
+    const focused = focusTarget();
     const position = this.nodePosition(row);
     const total = this.nodeRows().length;
     const target = direction === 'up' ? position - 1 : position + 1;
     if (position < 0 || target < 0 || target >= total) return;
-    this.moveNode(unit.id, row.node.id, direction, () => {
-      this.moveAnnouncement.set(
-        this.i18n.t('roadmapNodes.movedTo', {
-          name: row.node.name,
-          position: target + 1,
-          total,
-        }),
-      );
-      const focused = focusTarget();
-      if (focused) {
-        this.pendingFocus = { element: focused, nodeId: row.node.id, position: target };
-        this.restoreFocus();
-      }
+    if (focused) {
+      this.pendingFocus = { nodeId: row.node.id, position: target, element: focused };
+    }
+    const neighbor = this.nodeRows()[target];
+    this.moveNodeTo(unit.id, row.node.id, neighbor.node.id, direction === 'up', () => {
+      this.pendingFocus = null;
+      focused?.focus({ preventScroll: true });
     });
+    this.moveAnnouncement.set(
+      this.i18n.t('roadmapNodes.movedTo', {
+        name: row.node.name,
+        position: target + 1,
+        total,
+      }),
+    );
+    // The list changes immediately; restore focus after that render without waiting for a save.
+    this.restoreFocus();
+  }
+
+  /** Only the last focused list may recover a shortcut when DOM reordering drops focus. */
+  onDocumentFocusChange(event: Event): void {
+    if (!(event.target instanceof Node) || !this.host.nativeElement.contains(event.target)) {
+      this.shortcutNodeId = null;
+    }
+  }
+
+  private focusTargetForNode(nodeId: string): HTMLElement | null {
+    const row = this.nodeRows().find(
+      (candidate): candidate is Extract<NodeRow, { kind: 'node' }> =>
+        candidate.kind === 'node' && candidate.node.id === nodeId,
+    );
+    return row
+      ? this.host.nativeElement.querySelector<HTMLElement>(
+          `li[data-row-key="${CSS.escape(this.rowKey(row))}"]`,
+        )
+      : null;
   }
 
   /** Node whose prerequisites are shown (pointer over or focus inside its row); null at rest. */
@@ -680,13 +711,17 @@ export class RoadmapSectionNodesComponent {
 
   onFocusIn(event: FocusEvent): void {
     const row = this.rowFromEvent(event);
-    if (row?.kind === 'node') this.focusNode(row.node.id);
-    else this.scheduleFocusClear();
+    if (row?.kind === 'node') {
+      this.shortcutNodeId = row.node.id;
+      this.focusNode(row.node.id);
+    } else {
+      this.scheduleFocusClear();
+    }
   }
 
   private focusNode(nodeId: string): void {
     clearTimeout(this.focusClearTimer);
-    if (this.dragRow() || nodeId === this.dismissedNodeId) return;
+    if (this.jump.isMovingFocus || this.dragRow() || nodeId === this.dismissedNodeId) return;
     this.dismissedNodeId = null;
     this.focusedNodeId.set(nodeId);
   }
@@ -745,12 +780,39 @@ export class RoadmapSectionNodesComponent {
     return nodeId ? this.dependenciesOf(nodeId, this.dependencyIndex()) : null;
   });
 
-  readonly dependencySummary = computed(() => {
-    const focus = this.dependencyFocus();
-    if (!focus?.prerequisites.length) return '';
-    const names = focus.prerequisites.map(prerequisite => this.prerequisiteLabel(prerequisite));
-    return `${this.i18n.t('roadmapNodes.dependency.title')}: ${names.join(', ')}`;
+  /** Chips of every node of the list, built once per change so the inputs stay stable. */
+  readonly prerequisiteChips = computed(() => {
+    const index = this.dependencyIndex();
+    const byNode = new Map<
+      string,
+      { readonly chips: readonly PrerequisiteChip[]; readonly modeKey: string | null }
+    >();
+    for (const row of this.rows()) {
+      if (row.kind !== 'node') continue;
+      const dependencies = this.dependenciesOf(row.node.id, index);
+      if (!dependencies?.prerequisites.length) continue;
+      byNode.set(row.node.id, {
+        modeKey: dependencies.modeKey,
+        chips: dependencies.prerequisites.map(prerequisite => ({
+          id: prerequisite.id,
+          name: prerequisite.name,
+          type: prerequisite.type,
+          unit: prerequisite.otherUnit,
+          mode: prerequisite.mode,
+          completed: null,
+        })),
+      });
+    }
+    return byNode;
   });
+
+  /** Reveals the unit containing a prerequisite and focuses its row. */
+  goToPrerequisite(nodeId: string): void {
+    const entry = this.dependencyIndex().activities.get(nodeId);
+    if (!entry) return;
+    this.focusedNodeId.set(null);
+    this.jump.go(entry.sectionName.split(' › '), `roadmap-node-${nodeId}`);
+  }
 
   /** What each node of the list requires, in words, for screen readers (the summary is visual). */
   readonly dependencyTexts = computed(() => {
@@ -810,6 +872,7 @@ export class RoadmapSectionNodesComponent {
         id: activity.id,
         name: activity.name,
         otherUnit: sectionId === unitId ? null : sectionName,
+        type: activity.type ?? null,
         mode: modes.get(activity.id) ?? mode,
       });
     }
@@ -844,70 +907,16 @@ export class RoadmapSectionNodesComponent {
     };
   }
 
-  /** Links from the focused node to its prerequisites in this list, in list coordinates. */
-  readonly dependencyLayout = signal<DependencyLayout>(EMPTY_DEPENDENCY_LAYOUT);
-  private readonly nodeList = viewChild<ElementRef<HTMLElement>>('nodeList');
-  private readonly rowItems = viewChildren<ElementRef<HTMLElement>>('rowItem');
-  private resizeObserver: ResizeObserver | null = null;
-
-  /** Reads where the rows are drawn and lays the links over them. */
-  private measureLinks(): void {
-    const focus = this.dependencyFocus();
-    const list = this.nodeList()?.nativeElement;
-    if (!focus || !list) {
-      if (this.dependencyLayout().links.length) this.dependencyLayout.set(EMPTY_DEPENDENCY_LAYOUT);
-      return;
-    }
-    const origin = list.getBoundingClientRect();
-    const boxes = new Map<string, RowBox>();
-    for (const { nativeElement: item } of this.rowItems()) {
-      const key = item.dataset['rowKey'];
-      if (!key) continue;
-      const rect = item.getBoundingClientRect();
-      boxes.set(key, {
-        top: rect.top - origin.top,
-        left: rect.left - origin.left,
-        height: rect.height,
-      });
-    }
-    const target = boxes.get(focus.nodeId);
-    const targets: DependencyTarget[] = [];
-    if (target) {
-      const local = focus.prerequisites.filter(p => p.otherUnit === null && boxes.has(p.id));
-      local.forEach(p => {
-        const from = boxes.get(p.id);
-        if (from) {
-          targets.push({
-            id: p.id,
-            mode: p.mode,
-            box: from,
-          });
-        }
-      });
-    }
-    this.dependencyLayout.set(target ? dependencyLayout(target, targets) : EMPTY_DEPENDENCY_LAYOUT);
-  }
-
-  /** Measures the links again when the list changes size while a node is in focus. */
-  private observeListSize(): void {
-    const list = this.nodeList()?.nativeElement;
-    if (!list || typeof ResizeObserver === 'undefined') return;
-    this.resizeObserver = new ResizeObserver(() => {
-      if (this.focusedNodeId()) this.measureLinks();
-    });
-    this.resizeObserver.observe(list);
-  }
-
   /** Polite announcement of the last keyboard move, read by screen readers. */
   readonly moveAnnouncement = signal('');
 
   /** Control to focus again once its node row shows at its new position after a keyboard move. */
-  private pendingFocus: { element: HTMLElement; nodeId: string; position: number } | null = null;
+  private pendingFocus: { nodeId: string; position: number; element: HTMLElement } | null = null;
 
   /**
    * Gives the focus back to the control once its row has been redrawn in its new place: moving a
-   * row in the DOM drops the focus of what is inside it. Runs again whenever the rows change,
-   * since the store reloads the order after confirming the move.
+   * row in the DOM drops the focus of what is inside it. Resolve the node by ID if its control
+   * was replaced, and prevent automatic scrolling from undoing the visible movement.
    */
   private restoreFocus(): void {
     const pending = this.pendingFocus;
@@ -919,31 +928,42 @@ export class RoadmapSectionNodesComponent {
     this.pendingFocus = null;
     afterNextRender(
       () => {
-        const { element } = pending;
-        if (element.isConnected && this.document.activeElement !== element) element.focus();
+        const element = pending.element.isConnected
+          ? pending.element
+          : this.focusTargetForNode(pending.nodeId);
+        if (element && this.document.activeElement !== element) {
+          element.focus({ preventScroll: true });
+        }
       },
       { injector: this.injector },
     );
   }
 
-  private moveNode(
+  private moveNodeTo(
     sectionId: string,
     nodeId: string,
-    direction: 'up' | 'down',
-    onOk: () => void,
+    targetId: string,
+    before: boolean,
+    onError: () => void = (): void => undefined,
   ): void {
-    if (this.isDropping()) return;
+    this.pendingNodeMoves++;
     this.isDropping.set(true);
-    const reset = (): void => this.isDropping.set(false);
-    this.store.moveActivity(
+    const reset = (): void => {
+      this.pendingNodeMoves = Math.max(0, this.pendingNodeMoves - 1);
+      this.isDropping.set(this.pendingNodeMoves > 0);
+    };
+    this.store.moveActivityTo(
       sectionId,
       nodeId,
-      direction,
+      targetId,
+      before,
       () => {
         reset();
-        onOk();
       },
-      reset,
+      () => {
+        reset();
+        onError();
+      },
     );
   }
 
@@ -1574,10 +1594,12 @@ export class RoadmapSectionNodesComponent {
   }
 }
 
-/** Whether a node is the reading node of a resource: a file by its content id, a link by its URL. */
+/** Whether a node is the reading node of a resource: by its content id, or a link by its URL. */
 function readsResource(node: Activity, resource: SectionResource): boolean {
   if (node.type !== 'theory') return false;
-  if (resource.kind === 'FILE') return node.contentId === resource.id;
+  // A node linked to a Courses content points at its id, whatever the kind of resource is.
+  if (node.contentId === resource.id) return true;
+  if (resource.kind === 'FILE') return false;
   return !!resource.url && node.resourceUrl === resource.url;
 }
 

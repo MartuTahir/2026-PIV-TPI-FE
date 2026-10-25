@@ -71,6 +71,7 @@ import {
   WorkspaceFileDto,
   creatablePracticalTypes,
 } from '../../data-access/practical-challenges.models';
+import { supportsStatementPreview } from '../../data-access/statement-preview';
 import {
   describeWriteHttpError,
   describeWriteHttpResponseError,
@@ -102,12 +103,18 @@ import {
   nodeHandBackState,
   readChallengeAuthoringContext,
 } from '../../../utils/challenge-authoring-context.util';
+import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { injectHeldNavigation } from '../../../data-access/held-navigation';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 
 const isChallengeType = (value: string | undefined): value is ChallengeType =>
   Object.values(ChallengeType).includes(value as ChallengeType);
+
+/**
+ * Pause in typing, in milliseconds, before the statement preview is refreshed.
+ */
+const PREVIEW_DEBOUNCE_MS = 400;
 
 /**
  * Kind of template file the professor can add. It decides the repository
@@ -167,6 +174,9 @@ const friendlyMissingPiece = (i18n: I18nPort, piece: string): string => {
   }
   if (piece === 'README.md') {
     return i18n.t('contentPage.missing.readme');
+  }
+  if (piece.startsWith('frontend/')) {
+    return i18n.t('contentPage.missing.frontendFile', { path: piece });
   }
   if (piece.includes('/visible') || piece.includes('tests/public')) {
     return i18n.t('contentPage.missing.publicTestsOptional');
@@ -257,6 +267,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     SqlKeyEditorComponent,
     GenericPageLoading,
     GenericSpinner,
+    MarkdownViewerComponent,
     MonacoEditorComponent,
     TeachingDestinationPickerComponent,
     TPipe,
@@ -313,6 +324,16 @@ const writeEditorHeight = (key: string, height: number): void => {
                   (valueChange)="courseForm.controls.language.setValue($event)"
                 />
               </div>
+              @if (offersFrontendChoices()) {
+                <div class="add__field">
+                  <generic-select
+                    [label]="'practicalFrontend.label' | t"
+                    [options]="frontendOptions()"
+                    [value]="courseForm.controls.frontendKind.value"
+                    (valueChange)="courseForm.controls.frontendKind.setValue($event)"
+                  />
+                </div>
+              }
               <div class="add__field">
                 <label for="type">{{ 'contentPage.challengeType' | t }}</label>
                 <select id="type" formControlName="type">
@@ -432,6 +453,16 @@ const writeEditorHeight = (key: string, height: number): void => {
             [value]="statement()"
             (valueChange)="onStatementChange($event)"
           />
+          @if (showStatementPreview()) {
+            <section class="preview" [attr.aria-label]="'contentPage.statementPreviewLabel' | t">
+              <h3>{{ 'contentPage.statementPreviewTitle' | t }}</h3>
+              @if (previewSource().trim()) {
+                <app-markdown-viewer [source]="previewSource()" />
+              } @else {
+                <p class="add__hint">{{ 'contentPage.statementPreviewEmpty' | t }}</p>
+              }
+            </section>
+          }
         </section>
 
         @if (isInline() || isSql()) {
@@ -777,6 +808,19 @@ const writeEditorHeight = (key: string, height: number): void => {
         border: 1px solid var(--tpi-border, #ccc);
         border-radius: 4px;
         font: inherit;
+      }
+
+      .preview {
+        display: grid;
+        gap: 0.5rem;
+        padding-top: 0.75rem;
+        border-top: 1px dashed var(--tpi-border);
+      }
+
+      .preview h3 {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
       }
 
       .editor-pane {
@@ -1262,12 +1306,36 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     course: ['', [Validators.required]],
     cohort: [''],
     language: [ProgrammingLanguage.Java as string, [Validators.required]],
+    frontendKind: ['none'],
     type: [ChallengeType.AlgorithmsWithAutomaticTests, [Validators.required]],
   });
 
   /** Language picked in the hand-off form; it decides which types are offered. */
   private readonly selectedLanguage = toSignal(this.courseForm.controls.language.valueChanges, {
     initialValue: this.courseForm.controls.language.value,
+  });
+
+  /** Frontend choices the selected language exposes through the backend catalog. */
+  readonly frontendKinds = computed(
+    () =>
+      this.languageCatalog.descriptor(this.selectedLanguage())?.availableFrontendKinds ?? ['none'],
+  );
+
+  /** Whether the selected language can be paired with a frontend. */
+  readonly offersFrontendChoices = computed(() =>
+    this.frontendKinds().some(frontendKind => frontendKind !== 'none'),
+  );
+
+  /** Frontend choices with their translated labels, preserving unknown catalog values as text. */
+  readonly frontendOptions = computed(() => {
+    this.i18n.lang();
+    return this.frontendKinds().map(frontendKind => {
+      const key = `practicalFrontend.options.${frontendKind}`;
+      return {
+        value: frontendKind,
+        label: this.i18n.has(key) ? this.i18n.t(key) : frontendKind,
+      };
+    });
   });
 
   /**
@@ -1517,6 +1585,20 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly statement = signal('');
 
   /**
+   * Debounced copy of the statement draft that feeds the live preview, so a
+   * Mermaid diagram is not re-rendered on every keystroke.
+   */
+  readonly previewSource = signal('');
+
+  /**
+   * Whether the live statement preview is enabled for the type of the loaded
+   * challenge.
+   */
+  readonly showStatementPreview = computed(() =>
+    supportsStatementPreview(this.challengeDetail()?.type),
+  );
+
+  /**
    * Whether the edited statement differs from the loaded one.
    */
   readonly statementDirty = computed(
@@ -1536,13 +1618,16 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   private preparedChallengeId: string | undefined;
 
   /** Last repository state seen, so only a change to READY reloads the reads it refused. */
-  private previousProvisioningStatus: string | undefined;
+  private previousProvisioningStatus: string | null | undefined;
 
   /** Challenge already sent to the template editor, so the redirect runs once. */
   private redirectedToEditor: string | undefined;
 
   /** Challenge whose creation language was already applied to the form. */
   private languageAppliedFor: string | undefined;
+
+  /** Language that last determined the selected frontend. */
+  private frontendLanguage: string | undefined;
 
   /**
    * Resizable panes that host the embedded Monaco editors.
@@ -1635,6 +1720,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         course: '',
         cohort: '',
         language: ProgrammingLanguage.Java,
+        frontendKind: 'none',
         type: ChallengeType.AlgorithmsWithAutomaticTests,
       });
       this.addForm.reset({ kind: 'readme' as TemplateFileKind, name: '', content: '' });
@@ -1644,6 +1730,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.statement.set('');
       this.editedInlineKey.set(undefined);
       this.editedSqlKey.set(undefined);
+      this.previewSource.set('');
       this.statementError.set(undefined);
       // Reads the challenge right away: one practical already has (prepared from the creation
       // screen) skips the hand-off form; a missing one answers 404 and the form asks for it.
@@ -1679,7 +1766,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       const status = this.provisioning.status();
       untracked(() => {
         const previous = this.previousProvisioningStatus;
-        this.previousProvisioningStatus = status;
+        this.previousProvisioningStatus = status ?? undefined;
         if (status === 'READY' && previous !== undefined && previous !== 'READY') {
           this.service.reload();
         }
@@ -1723,6 +1810,20 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       }
       this.languageAppliedFor = id;
       this.courseForm.controls.language.setValue(language);
+    });
+
+    // A frontend belongs to the language that exposed it. Changing language clears the choice;
+    // a catalog refresh that removes the choice also falls back to the safe `none` value.
+    effect(() => {
+      const language = this.selectedLanguage();
+      const frontend = this.courseForm.controls.frontendKind;
+      if (this.frontendLanguage !== undefined && this.frontendLanguage !== language) {
+        frontend.setValue('none');
+      }
+      this.frontendLanguage = language;
+      if (!this.frontendKinds().includes(frontend.value)) {
+        frontend.setValue('none');
+      }
     });
 
     // A language that no longer offers the chosen type (bug fixing, refactoring or an inline one
@@ -1802,6 +1903,18 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       }
       this.seededStatementId = id;
       this.statement.set(detail.statement ?? '');
+      // The first preview must not wait for the debounce.
+      this.previewSource.set(detail.statement ?? '');
+    });
+
+    // Copies the statement draft into the preview after a short pause in typing.
+    effect(onCleanup => {
+      const draft = this.statement();
+      if (draft === untracked(this.previewSource)) {
+        return;
+      }
+      const timer = setTimeout(() => this.previewSource.set(draft), PREVIEW_DEBOUNCE_MS);
+      onCleanup(() => clearTimeout(timer));
     });
 
     // Seeds the working copy once, per challenge, from the loaded template. A
@@ -2220,7 +2333,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     this.ensuring.set(true);
     this.ensureError.set(undefined);
     this.service
-      .ensureFromMotor(id, course, type, cohort, ...this.languageArgument(type))
+      .ensureFromMotor(id, course, type, cohort, ...this.creationArguments(type))
       .subscribe({
         next: created => {
           if (generation !== this.ensureGeneration) {
@@ -2257,14 +2370,16 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   }
 
   /**
-   * Language that travels with the hand-off: the one the type is written in when it admits a
-   * single one (SQL), otherwise the one chosen in the form. Java is the default and is omitted.
+   * Language and frontend that travel with the hand-off. Java without a frontend preserves the
+   * legacy request shape; a Java frontend keeps the optional language position empty.
    * @param type challenge type of the hand-off
-   * @returns the language argument of the request, empty for Java
+   * @returns optional language and frontend arguments of the request
    */
-  private languageArgument(type: ChallengeType): [] | [string] {
+  private creationArguments(type: ChallengeType): [] | [string] | [undefined, string] {
     const language = fixedLanguageOf(type) ?? this.courseForm.controls.language.value;
-    return language === String(ProgrammingLanguage.Java) ? [] : [language];
+    if (language !== String(ProgrammingLanguage.Java)) return [language];
+    const frontendKind = this.courseForm.controls.frontendKind.value;
+    return frontendKind === 'none' ? [] : [undefined, frontendKind];
   }
 
   /**
@@ -2379,7 +2494,10 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         error,
         this.i18n.t('contentPage.error.cannot', { action }),
       );
-      if (details && (error.title || error.detail || error.type || error.retryAfter)) {
+      if (
+        details &&
+        (error.code || error.title || error.detail || error.type || error.retryAfter)
+      ) {
         return details;
       }
       if (error.status === 403) {
@@ -2413,7 +2531,10 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         error,
         this.i18n.t('contentPage.error.cannot', { action }),
       );
-      if (details && (error.title || error.detail || error.type || error.retryAfter)) {
+      if (
+        details &&
+        (error.code || error.title || error.detail || error.type || error.retryAfter)
+      ) {
         return details;
       }
       if (error.status === 400) {

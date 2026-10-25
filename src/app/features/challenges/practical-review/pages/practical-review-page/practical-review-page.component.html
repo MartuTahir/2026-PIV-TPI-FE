@@ -107,7 +107,7 @@
             }
           }
           @case ('technical') {
-            @if (view() === 'ready') {
+            @if (canInspectSubmission()) {
               <ng-container [ngTemplateOutlet]="codeContent" />
               <ng-container [ngTemplateOutlet]="runContent" />
             }
@@ -120,7 +120,10 @@
             }
           }
         }
-        @if (view() === 'hidden' || view() === 'notCorrected') {
+        @if (
+          (view() === 'hidden' || view() === 'notCorrected') &&
+          !(tab.id === 'technical' && canInspectSubmission())
+        ) {
           <generic-empty-state
             [title]="
               (view() === 'hidden'
@@ -367,6 +370,7 @@
           [loading]="refactoringLoading()"
           [error]="refactoringError()"
           [showAudit]="true"
+          [llmGraded]="refactoringGradedByLlm()"
           (retry)="retryRefactoringCorrection()"
         />
       }

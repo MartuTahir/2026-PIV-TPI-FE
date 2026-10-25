@@ -63,6 +63,15 @@
   background: var(--bg-surface);
 }
 
+.file-thumb {
+  width: 3.5rem;
+  height: 3.5rem;
+  flex-shrink: 0;
+  object-fit: cover;
+  border: var(--border-width, 1px) solid var(--border-subtle);
+  border-radius: var(--radius-card);
+}
+
 .file-info {
   display: grid;
   gap: var(--space-1);

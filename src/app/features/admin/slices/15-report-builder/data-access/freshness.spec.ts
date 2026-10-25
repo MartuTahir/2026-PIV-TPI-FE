@@ -71,6 +71,16 @@ describe('elapsedParts', () => {
 });
 
 describe('humanDuration', () => {
+  it('keeps the active language after delegating elapsed units to core', () => {
+    const i18n = englishI18n();
+
+    expect(humanDuration(5, i18n)).toBe('5 min ago');
+    expect(humanDuration(90, i18n)).toBe('2 h ago');
+    expect(humanDuration(24 * 60, i18n)).toBe('1 day ago');
+    expect(humanDuration(3 * 24 * 60, i18n)).toBe('3 days ago');
+    expect(humanDuration(Number.POSITIVE_INFINITY, i18n)).toBe('no events');
+  });
+
   it('says "sin eventos" when no duration exists', () => {
     expect(humanDuration(null)).toBe(NEVER_PUBLISHED_TEXT);
     expect(humanDuration(Number.NaN)).toBe(NEVER_PUBLISHED_TEXT);

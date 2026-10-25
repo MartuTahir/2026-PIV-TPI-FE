@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import {
   GenericButtonStyle,
   GenericConfirmModal,
   GenericIcon,
   GenericIconName,
+  GenericSpinner,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
@@ -14,15 +15,24 @@ import {
   getAttachmentDisplayName,
   isImageAttachment,
 } from '../../data-access/community.models';
+import { ImageLightboxComponent, LightboxImage } from '../image-lightbox/image-lightbox.component';
 
 /**
- * Presentational component displaying the list of attachments associated with a post.
- * Features type-based icons, image previews when a URL is present, download triggers,
- * and author-only delete actions backed by GenericConfirmModal.
+ * Presentational component displaying the attachments of a post. Images (png, jpg, jpeg, gif, webp,
+ * svg) are a thumbnail grid whose tiles open a larger preview in a lightbox; every other file keeps
+ * the list with a type icon. Both offer download, and the uploader can delete (with confirmation).
  */
 @Component({
   selector: 'app-post-attachments',
-  imports: [GenericButtonStyle, GenericConfirmModal, GenericIcon, GenericTooltip, TPipe],
+  imports: [
+    GenericButtonStyle,
+    GenericConfirmModal,
+    GenericIcon,
+    GenericSpinner,
+    GenericTooltip,
+    ImageLightboxComponent,
+    TPipe,
+  ],
   templateUrl: './post-attachments.component.html',
   styleUrl: './post-attachments.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +53,9 @@ export class PostAttachmentsComponent {
   /** Map of signed preview URLs for image attachments, keyed by attachment ID. */
   readonly previewUrls = input<Map<string, string>>(new Map());
 
+  /** Ids of image attachments whose signed URL could not be obtained. */
+  readonly previewFailedIds = input<ReadonlySet<string>>(new Set());
+
   /** Emits when the user clicks download for an attachment. */
   readonly downloadRequested = output<PostAttachment>();
 
@@ -55,23 +68,42 @@ export class PostAttachmentsComponent {
   /** Holds the attachment pending deletion confirmation. */
   readonly selectedAttachmentForDelete = signal<PostAttachment | null>(null);
 
-  /** Tracks attachment IDs whose thumbnail image failed to load, to trigger fallback to generic-icon. */
+  /** Tracks attachment IDs whose thumbnail image failed to load, to trigger the fallback. */
   readonly failedImageIds = signal<Set<string>>(new Set());
 
-  /**
-   * Resolves the display filename from the attachment filename property.
-   */
+  /** Whether the larger preview is on screen. */
+  readonly previewOpen = signal(false);
+
+  /** Position, among the images, of the one the larger preview shows. */
+  readonly previewIndex = signal(0);
+
+  /** Image attachments, shown as thumbnails. */
+  readonly images = computed(() => this.attachments().filter(item => isImageAttachment(item)));
+
+  /** Every other attachment, shown as a file list. */
+  readonly files = computed(() => this.attachments().filter(item => !isImageAttachment(item)));
+
+  /** The images in the shape the lightbox needs. */
+  readonly lightboxImages = computed<LightboxImage[]>(() =>
+    this.images().map(item => ({
+      id: item.id,
+      name: getAttachmentDisplayName(item),
+      url: this.previewUrls().get(item.id),
+      failed: this.previewFailedIds().has(item.id),
+    })),
+  );
+
+  /** Signed URL of an attachment, once requested. */
   previewUrl(id: string): string | undefined {
     return this.previewUrls().get(id);
   }
 
+  /** Resolves the display filename from the attachment filename property. */
   displayName(attachment: PostAttachment): string {
     return getAttachmentDisplayName(attachment);
   }
 
-  /**
-   * Formats raw byte count into human-readable B, KB, or MB units.
-   */
+  /** Formats raw byte count into human-readable B, KB, or MB units. */
   formatFileSize(bytes: number | null | undefined): string {
     if (bytes == null || isNaN(bytes) || bytes < 0) {
       return '—';
@@ -87,23 +119,17 @@ export class PostAttachmentsComponent {
     return `${mb} MB`;
   }
 
-  /**
-   * Determines whether an attachment represents an image.
-   */
+  /** Determines whether an attachment represents an image. */
   isImage(attachment: PostAttachment): boolean {
     return isImageAttachment(attachment);
   }
 
-  /**
-   * Checks if an attachment's preview image previously encountered a load error.
-   */
-  hasImageError(id: string): boolean {
-    return this.failedImageIds().has(id);
+  /** Whether the thumbnail of an image cannot be shown: its URL failed or the bytes did not load. */
+  isThumbnailBroken(id: string): boolean {
+    return this.failedImageIds().has(id) || this.previewFailedIds().has(id);
   }
 
-  /**
-   * Handles thumbnail image loading failure by recording the attachment ID to switch to generic-icon fallback.
-   */
+  /** Handles thumbnail image loading failure by recording the attachment ID. */
   onImageError(id: string): void {
     this.failedImageIds.update(set => {
       const next = new Set(set);
@@ -112,9 +138,7 @@ export class PostAttachmentsComponent {
     });
   }
 
-  /**
-   * Resolves the appropriate GenericIconName for the attachment type.
-   */
+  /** Resolves the appropriate GenericIconName for the attachment type. */
   iconNameFor(attachment: PostAttachment): GenericIconName {
     const type = attachment.contentType?.toLowerCase() ?? '';
     const name = this.displayName(attachment).toLowerCase();
@@ -135,9 +159,7 @@ export class PostAttachmentsComponent {
     return 'scroll';
   }
 
-  /**
-   * Evaluates if the current user has permission to delete the attachment.
-   */
+  /** Evaluates if the current user has permission to delete the attachment. */
   canDelete(attachment: PostAttachment): boolean {
     if (this.isReadOnly() || this.isLocked()) {
       return false;
@@ -146,24 +168,33 @@ export class PostAttachmentsComponent {
     return !!userId && attachment.uploadedByUserId === userId;
   }
 
-  /**
-   * Triggers download emission.
-   */
+  /** Opens the larger preview on the given image. */
+  openPreview(attachment: PostAttachment): void {
+    const position = this.images().findIndex(item => item.id === attachment.id);
+    this.previewIndex.set(Math.max(0, position));
+    this.previewOpen.set(true);
+  }
+
+  /** Download requested from the larger preview, by attachment id. */
+  onPreviewDownload(id: string): void {
+    const attachment = this.attachments().find(item => item.id === id);
+    if (attachment) {
+      this.onDownload(attachment);
+    }
+  }
+
+  /** Triggers download emission. */
   onDownload(attachment: PostAttachment): void {
     this.downloadRequested.emit(attachment);
   }
 
-  /**
-   * Opens the confirmation dialog for deleting an attachment.
-   */
+  /** Opens the confirmation dialog for deleting an attachment. */
   onAskDelete(attachment: PostAttachment): void {
     this.selectedAttachmentForDelete.set(attachment);
     this.confirmingDelete.set(true);
   }
 
-  /**
-   * Confirms deletion and emits deleteRequested with the target attachment.
-   */
+  /** Confirms deletion and emits deleteRequested with the target attachment. */
   onConfirmDelete(): void {
     const attachment = this.selectedAttachmentForDelete();
     if (attachment) {
@@ -173,9 +204,7 @@ export class PostAttachmentsComponent {
     this.selectedAttachmentForDelete.set(null);
   }
 
-  /**
-   * Cancels deletion dialog without emitting.
-   */
+  /** Cancels deletion dialog without emitting. */
   onCancelDelete(): void {
     this.confirmingDelete.set(false);
     this.selectedAttachmentForDelete.set(null);

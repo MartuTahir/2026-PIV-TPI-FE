@@ -2357,6 +2357,95 @@ describe('ArcadeWalkwayComponent', () => {
     expect(walkway.machineIndex()).toBeNull();
     expect(walkway.signIndex()).toBeNull();
   });
+
+  describe('after an open answer is sealed on the lectern', () => {
+    const open: StudentQuestion = {
+      itemVersionId: 40,
+      statement: 'Explicá TCP',
+      type: 'OPEN_ANSWER',
+      points: 0,
+      payload: {},
+    };
+    const next: StudentQuestion = {
+      itemVersionId: 41,
+      statement: 'Otra',
+      type: 'MULTIPLE_CHOICE',
+      points: 0,
+      payload: { multipleAnswers: true, options: ['a', 'b'] },
+    };
+
+    it('hands the keys back to the scene after sealing with Ctrl+Enter on the real textarea', () => {
+      const host = render('FREE');
+      fixture.componentRef.setInput('questions', [open, next]);
+      fixture.detectChanges();
+      const scene = host.querySelector<HTMLElement>('.scene')!;
+      standAt(0);
+      walkway.interact();
+      fixture.detectChanges();
+      const field = host.querySelector<HTMLTextAreaElement>('textarea')!;
+      field.focus();
+      field.value = 'Es confiable';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+
+      vi.useFakeTimers();
+      field.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      fixture.componentRef.setInput('answers', { 40: { answer: 'Es confiable' } });
+      fixture.detectChanges();
+      vi.advanceTimersByTime(MACHINE_CLOSE_MS);
+      vi.useRealTimers();
+      fixture.detectChanges();
+
+      expect(host.querySelector('.machine-dialog')).toBeNull();
+      expect(document.activeElement).toBe(scene);
+      // The keys walk again, and the next character can be reached and talked to.
+      scene.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      expect(walkway.direction()).toBe(1);
+      scene.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }));
+      expect(walkway.direction()).toBe(0);
+      standAt(1);
+      scene.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true }));
+      fixture.detectChanges();
+      expect(walkway.openIndex()).toBe(1);
+      expect(host.querySelector('.dialog')).not.toBeNull();
+    });
+
+    for (const navigation of ['FREE', 'FORWARD_ONLY'] as const) {
+      it(`lets the student walk to another character and open its question (${navigation})`, () => {
+        render(navigation);
+        fixture.componentRef.setInput('questions', [open, next]);
+        fixture.detectChanges();
+        standAt(0);
+        walkway.interact();
+        expect(walkway.machineIndex()).toBe(0);
+
+        vi.useFakeTimers();
+        walkway.confirmParchment('Es confiable');
+        // The page saves the answer and gives it back.
+        fixture.componentRef.setInput('answers', { 40: { answer: 'Es confiable' } });
+        fixture.detectChanges();
+        vi.advanceTimersByTime(MACHINE_CLOSE_MS);
+        vi.useRealTimers();
+        fixture.detectChanges();
+
+        expect(walkway.machineIndex()).toBeNull();
+        expect(walkway.busy()).toBe(false);
+
+        standAt(1);
+        walkway.interact();
+        fixture.detectChanges();
+
+        expect(walkway.openIndex()).toBe(1);
+      });
+    }
+  });
 });
 
 describe('ArcadeWalkwayComponent: answered questions (H2)', () => {

@@ -144,7 +144,10 @@
         <section class="field">
           <h4 class="field-label">{{ 'teacherCatalog.description' | t }}</h4>
           @if (challenge().description) {
-            <p class="description">{{ challenge().description }}</p>
+            <app-challenge-description
+              class="description"
+              [description]="challenge().description"
+            />
           } @else {
             <p class="description muted">{{ 'teacherCatalog.noDescription' | t }}</p>
           }
@@ -282,7 +285,7 @@
                     <span class="in-force">{{ 'challengeHistory.current' | t }}</span>
                   }
                   <time class="when" [attr.datetime]="version.createdAt">
-                    {{ version.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                    {{ version.createdAt | localDateTime }}
                   </time>
                 </div>
 

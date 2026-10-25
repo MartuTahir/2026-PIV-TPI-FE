@@ -55,12 +55,12 @@ describe('Verify2faPageComponent', () => {
     expect(host.querySelector('input')?.getAttribute('autocomplete')).toBe('one-time-code');
   });
 
-  it('limits the code field to the digits and the length of the code', () => {
+  it('limits the code field to one digit per box and the length of the code', () => {
     create(true);
-    const input = host.querySelector('input')!;
+    const boxes = host.querySelectorAll('input');
 
-    expect(input.getAttribute('maxlength')).toBe(String(VERIFICATION_CODE_LENGTH));
-    expect(input.getAttribute('inputmode')).toBe('numeric');
+    expect(boxes).toHaveLength(VERIFICATION_CODE_LENGTH);
+    expect(boxes[0].getAttribute('inputmode')).toBe('numeric');
   });
 
   it('does not send a code that is not made of six digits', () => {

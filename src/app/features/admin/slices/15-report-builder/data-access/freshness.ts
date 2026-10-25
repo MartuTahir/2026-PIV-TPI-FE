@@ -1,3 +1,4 @@
+import { RelativeTimeUnit, relativeTimeParts } from '../../../../../core/format';
 import { I18nPort } from '../../../../../core/i18n';
 
 import { DataFreshness, SourceFreshness } from '../../../data-access/reports.models';
@@ -26,6 +27,13 @@ export interface ElapsedParts {
   value: number;
   unit: ElapsedUnit;
 }
+
+/** The unit of core each unit of this screen is written in. */
+const ELAPSED_UNITS: Readonly<Partial<Record<RelativeTimeUnit, ElapsedUnit>>> = {
+  minute: 'minutes',
+  hour: 'hours',
+  day: 'days',
+};
 
 /** Spanish sentence for a source that never published. */
 export const NEVER_PUBLISHED_TEXT = 'sin eventos';
@@ -66,21 +74,22 @@ export function elapsedParts(minutes: number | null): ElapsedParts | null {
   if (minutes === null || Number.isNaN(minutes)) {
     return null;
   }
-  const safe = Math.max(0, minutes);
-  if (safe < 60) {
-    return { value: Math.round(safe), unit: 'minutes' };
-  }
-  if (safe < 24 * 60) {
-    return { value: Math.max(1, Math.round(safe / 60)), unit: 'hours' };
-  }
-  return { value: Math.max(1, Math.round(safe / (24 * 60))), unit: 'days' };
+  // The unit and the count come from core; here only the bounds (minutes to days) and the shape
+  // this screen reads are decided.
+  const parts = relativeTimeParts(-Math.max(0, minutes) * 60, {
+    smallestUnit: 'minute',
+    largestUnit: 'day',
+  });
+  const unit = parts === null ? undefined : ELAPSED_UNITS[parts.unit];
+  return parts === null || unit === undefined ? null : { value: Math.abs(parts.value), unit };
 }
 
 /**
  * Words for how long ago the data stopped: "hace 5 min", "hace 2 h", "hace 3 días".
  *
  * @param minutes minutes elapsed, or null when no event ever arrived
- * @returns the Spanish sentence, or "sin eventos" when there is no last event
+ * @param i18n active language for the duration and the no-events label
+ * @returns the sentence, or "sin eventos" when there is no last event
  */
 export function humanDuration(minutes: number | null, i18n?: I18nPort): string {
   const parts = elapsedParts(minutes);

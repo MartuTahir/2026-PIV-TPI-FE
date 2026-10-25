@@ -1,3 +1,4 @@
+import { formatIsoDay } from '../../../core/format';
 import { CourseStats } from '../../../core/ui/course-card/course-card.component';
 import { readCohortSettings } from './cohort-settings.models';
 import { CurrentUserIdentity, extractTutorsList } from './cohort-tutors.util';
@@ -96,9 +97,8 @@ export interface StudentCourse {
   readonly sections?: readonly StudentSectionPreview[];
 }
 
-function formatDate(value: string): string {
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('es-AR');
+function formatDate(value: string, locale: string): string {
+  return formatIsoDay(value, locale) ?? value;
 }
 
 /** Source accounting contract for mapping stats. Level/XP are optional as CourseBalance only guarantees coins and lives. */
@@ -119,6 +119,7 @@ export function toStudentCourse(
   professors?: readonly StudentProfessor[],
   sections?: readonly StudentSectionPreview[],
   currentUser?: CurrentUserIdentity | null,
+  locale = 'es-AR',
 ): StudentCourse {
   const parsedSettings = readCohortSettings(cohort.settings);
   const rawCohort: Record<string, unknown> = cohort;
@@ -182,7 +183,7 @@ export function toStudentCourse(
     id: cohort.id,
     name: displayName,
     description,
-    period: `${formatDate(cohort.startDate)} – ${formatDate(cohort.endDate)}`,
+    period: `${formatDate(cohort.startDate, locale)} – ${formatDate(cohort.endDate, locale)}`,
     active: cohort.status === 'ACTIVE',
     status: cohort.status,
     color,

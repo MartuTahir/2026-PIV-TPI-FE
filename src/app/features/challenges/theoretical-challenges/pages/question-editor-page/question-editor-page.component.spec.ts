@@ -537,6 +537,24 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().statement()).toBe('Written in multiple choice');
     });
 
+    it('hides the wrapper of the type left out of sight, and shows the one being written (HU122)', () => {
+      render();
+      chooseType('MULTIPLE_CHOICE');
+      chooseType('TRUE_FALSE');
+
+      // Each form sits in its own wrapper: the [hidden] lives there, not on the form (its
+      // :host display rules would win over the attribute).
+      const wrapperOf = (type: string): HTMLElement => {
+        const form = fixture.debugElement
+          .queryAll(By.directive(TheoryItemFormComponent))
+          .find(debug => (debug.componentInstance as TheoryItemFormComponent).type() === type)!;
+        return (form.nativeElement as HTMLElement).parentElement!;
+      };
+
+      expect(wrapperOf('MULTIPLE_CHOICE').hasAttribute('hidden')).toBe(true);
+      expect(wrapperOf('TRUE_FALSE').hasAttribute('hidden')).toBe(false);
+    });
+
     it('sends only the type being written, not the ones the professor left', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
@@ -756,6 +774,40 @@ describe('QuestionEditorPageComponent', () => {
         );
       }),
     );
+
+    it('ERR-057 - explains a failed load with our own copy, never the server text', () => {
+      // A problem whose parts are all field paths leaves no general message, so the load
+      // falls back to the copy of the page.
+      getItem.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 500,
+              error: { status: 500, message: 'statement: item.statement.required' },
+            }),
+        ),
+      );
+      render('7');
+
+      expect(query('generic-callout').textContent).toContain(
+        'No pudimos cargar los datos de la pregunta. Verificá el identificador o probá de nuevo.',
+      );
+    });
+
+    it('ERR-057 - an uncataloged load failure shows localized copy, not the raw detail', () => {
+      getItem.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 500,
+              error: { status: 500, message: 'Item could not be fetched by id: 7' },
+            }),
+        ),
+      );
+      render('7');
+
+      expect(query('generic-callout').textContent).not.toContain('Item could not be fetched');
+    });
   });
 
   describe('backend errors next to the failing field (CA4, CA5)', () => {
@@ -1243,7 +1295,8 @@ describe('QuestionEditorPageComponent', () => {
       [
         428,
         'recalculation_confirmed: item.edit.recalculation_confirmation_required',
-        'Este cambio recalcula notas y hay que confirmarlo',
+        // ERR-058: a 428 always means the same thing, so it gets its own copy.
+        'Esta modificación requiere recalcular los puntajes de intentos previos',
       ],
     ] as const)(
       'shows a %s wrapped by the auth interceptor as a general message (R5)',
@@ -1317,8 +1370,9 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
+      // ERR-058: the 428 no longer shows the parsed parts, it has its own message.
       expect(query('generic-callout').textContent).toContain(
-        'Este cambio recalcula notas y hay que confirmarlo',
+        'Esta modificación requiere recalcular los puntajes de intentos previos',
       );
     });
   });
