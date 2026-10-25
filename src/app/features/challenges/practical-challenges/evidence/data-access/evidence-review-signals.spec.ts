@@ -53,7 +53,7 @@ describe('evidenceReviewSignals', () => {
         eventIds: [],
       },
     ]);
-    expect(result.groups[0].flags).toHaveLength(2);
+    expect(result.groups[0].flags.length).toBe(2);
   });
 
   it('does not invent suspicion and gives unknown signals a human fallback', () => {
