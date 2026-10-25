@@ -12,7 +12,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
+import { EMPTY, Subscription, catchError } from 'rxjs';
 
 import {
   GenericBadge,
@@ -448,6 +448,10 @@ export class AttemptReviewPageComponent {
   /** HU122: the appeals the student made in this attempt, by question. */
   private readonly appeals = signal<Record<number, StudentAppeal>>({});
 
+  /** The review and the appeals list on their way; a new load of the attempt cancels them. */
+  private loadRequest: Subscription | null = null;
+  private appealsRequest: Subscription | null = null;
+
   /** HU122: the question whose appeal is being sent. */
   readonly appealing = signal<number | null>(null);
 
@@ -545,17 +549,24 @@ export class AttemptReviewPageComponent {
    */
   appeal(question: ReviewQuestion, reason: string): void {
     const id = question.itemVersionId;
+    const attemptId = this.attemptId();
     this.appealing.set(id);
     this.setAppealError(id, null);
     this.appealService
-      .appeal(this.attemptId(), id, reason)
+      .appeal(attemptId, id, reason)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: appeal => {
+          if (this.attemptId() !== attemptId) {
+            return;
+          }
           this.appealing.set(null);
           this.appeals.update(all => ({ ...all, [id]: appeal }));
         },
         error: (error: unknown) => {
+          if (this.attemptId() !== attemptId) {
+            return;
+          }
           this.appealing.set(null);
           const failure = appealFailureOf(error, iso => this.formatDate(iso));
           this.setAppealError(id, this.i18n.t(failure.key, failure.params));
@@ -586,27 +597,38 @@ export class AttemptReviewPageComponent {
     );
   }
 
-  /** Reads the appeals of the attempt; the review opens without them if this fails. */
+  /**
+   * Reads the appeals of the attempt; the review opens without them if this fails. A failed read
+   * leaves the appeals already known as they were, and an answer is merged into them instead of
+   * replacing them, so a late list never erases an appeal that was just sent.
+   */
   private loadAppeals(attemptId: string): void {
-    this.appealService
+    this.appealsRequest?.unsubscribe();
+    this.appealsRequest = this.appealService
       .list(attemptId)
       .pipe(
-        catchError(() => of<StudentAppeal[]>([])),
+        catchError(() => EMPTY),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(appeals =>
-        this.appeals.set(Object.fromEntries(appeals.map(each => [each.itemVersionId, each]))),
+        this.appeals.update(all => ({
+          ...all,
+          ...Object.fromEntries(appeals.map(each => [each.itemVersionId, each])),
+        })),
       );
   }
 
   private load(attemptId: string): void {
+    this.loadRequest?.unsubscribe();
+    this.appealsRequest?.unsubscribe();
     this.loading.set(true);
     this.errorKey.set(null);
     this.source.set(null);
     this.appeals.set({});
     this.appealErrors.set({});
+    this.appealing.set(null);
     this.appealsClosed.set(false);
-    this.reviews
+    this.loadRequest = this.reviews
       .load(attemptId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

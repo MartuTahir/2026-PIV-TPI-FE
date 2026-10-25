@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericTextarea } from '@2026-p4-fe/ui';
 
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { StudentAppeal } from '../../data-access/appeal.models';
 
 import { QuestionAppealComponent } from './question-appeal.component';
@@ -137,6 +137,19 @@ describe('QuestionAppealComponent (HU122)', () => {
     expect(text()).toContain('Se modificó tu nota');
     expect(text()).toContain('de 1,00 a 2,00');
     expect(text()).toContain('Tenías razón');
+  });
+
+  it('writes the points with the separators of the language of the interface', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideEnglishI18n()] });
+    render({
+      scale: 10,
+      appeal: appeal({ status: 'MODIFIED', previousPoints: 10, newPoints: 25 }),
+    });
+
+    expect(text()).toContain('1.00');
+    expect(text()).toContain('2.50');
+    expect(text()).not.toContain('1,00');
   });
 
   it('reads a status it does not know as under review, never as resolved', () => {

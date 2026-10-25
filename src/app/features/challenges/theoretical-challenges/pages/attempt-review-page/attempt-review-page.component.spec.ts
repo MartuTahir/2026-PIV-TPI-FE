@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { GenericTextarea } from '@2026-p4-fe/ui';
@@ -477,6 +477,50 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
 
     expect(appeals.list).toHaveBeenCalledWith(ATTEMPT);
     expect(text()).toContain('Apelación enviada');
+  });
+
+  it('keeps the appeal just sent when the list that was on its way comes back without it', () => {
+    const list = new Subject<unknown[]>();
+    appeals.list.mockReturnValue(list);
+    appeals.appeal.mockReturnValue(of(appealWith('PENDING')));
+    render();
+
+    sendAppeal('Mencioné la JVM');
+    list.next([]);
+    fixture.detectChanges();
+
+    expect(text()).toContain('Apelación enviada');
+    expect(text()).not.toContain('Apelar esta nota');
+  });
+
+  it('keeps the appeals it knew when reading them again fails', () => {
+    const list = new Subject<unknown[]>();
+    appeals.list.mockReturnValue(list);
+    appeals.appeal.mockReturnValue(of(appealWith('PENDING')));
+    render();
+
+    sendAppeal('Mencioné la JVM');
+    list.error(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+
+    expect(text()).toContain('Apelación enviada');
+    expect(text()).not.toContain('Apelar esta nota');
+  });
+
+  it('ignores the appeals of the previous attempt when the attempt changes', () => {
+    const stale = new Subject<unknown[]>();
+    appeals.list.mockReturnValueOnce(stale);
+    render();
+
+    fixture.componentRef.setInput('attemptId', 'att-other');
+    fixture.detectChanges();
+    TestBed.tick();
+    stale.next([appealWith('PENDING')]);
+    fixture.detectChanges();
+
+    expect(appeals.list).toHaveBeenCalledWith('att-other');
+    expect(text()).toContain('Apelar esta nota');
+    expect(text()).not.toContain('Apelación enviada');
   });
 
   it('keeps offering the appeal after a failure that is not final', () => {

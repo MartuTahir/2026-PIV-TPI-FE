@@ -111,6 +111,8 @@ export class QuestionAppealComponent {
   }
 
   private pointsLabel(points: number | null | undefined): string {
-    return points === null || points === undefined ? '' : formatInScale(points, this.scale());
+    return points === null || points === undefined
+      ? ''
+      : formatInScale(points, this.scale(), this.i18n.locale());
   }
 }

@@ -1,9 +1,10 @@
 /**
  * Where an appeal stands (HU122). `PENDING` waits for a professor; `UPHELD` kept the grade and
  * `MODIFIED` changed it. Any other text is a state this build does not know: it reads as
- * "review", never as resolved in the student's favor.
+ * "review", never as resolved in the student's favor. The known states are listed so the compiler
+ * catches a typo; `(string & {})` keeps the type open to the unknown ones.
  */
-export type AppealStatus = string;
+export type AppealStatus = 'PENDING' | 'UPHELD' | 'MODIFIED' | (string & {});
 
 /** The longest reason a student can give when appealing a grade (HU122). */
 export const MAX_APPEAL_REASON_LENGTH = 1000;
