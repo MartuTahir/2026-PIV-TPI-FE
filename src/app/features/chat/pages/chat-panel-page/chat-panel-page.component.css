@@ -714,14 +714,22 @@ dialog.chat-expanded-overlay.chat-expanded-overlay-difusion .expanded-header {
 
 .difusion-rail-open.tpi-btn {
   flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
   width: auto;
   min-width: 0;
   justify-content: flex-start;
   text-align: left;
 }
 
+.difusion-rail-open.tpi-btn > span {
+  max-width: 100%;
+}
+
+/* The open campaign also carries a bar, so it does not rely on the tint alone. */
 .difusion-rail-open.tpi-btn.difusion-rail-open-active {
   background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+  box-shadow: inset 3px 0 0 var(--tpi-primary);
 }
 
 button.difusion-rail-delete.tpi-icon-btn {

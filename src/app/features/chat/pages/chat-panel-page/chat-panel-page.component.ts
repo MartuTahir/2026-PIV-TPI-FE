@@ -14,11 +14,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription, finalize } from 'rxjs';
+import { Observable, Subscription, finalize } from 'rxjs';
 
 import {
   GenericButtonStyle,
+  GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
@@ -31,6 +33,7 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
@@ -54,6 +57,7 @@ import { ChatPanelStateService } from '../../data-access/chat-panel-state.servic
 import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
 import { ChatMessageRequestsService } from '../../data-access/chat-message-requests.service';
 import {
+  BroadcastRecipient,
   CreateFriendGroupRequest,
   GroupInvitation,
   MessageRequest,
@@ -109,7 +113,9 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     CourseChannelPageComponent,
     DirectConversationPageComponent,
     GenericButtonStyle,
+    GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
@@ -442,6 +448,30 @@ export class ChatPanelPageComponent {
         return;
       }
       untracked(() => this.data.markTargetRead(target));
+    });
+
+    // The diffusion history is read from the server the first time its tab is on screen.
+    effect(() => {
+      if (
+        this.expanded() &&
+        this.expandedTab() === 'difusion' &&
+        this.canSendDifusion() &&
+        this.difusionHistoryStore.status() === 'idle'
+      ) {
+        untracked(() => this.difusionHistoryStore.load());
+      }
+    });
+
+    // An open campaign shows its own audience, checked, in the people list.
+    effect(() => {
+      const thread = this.difusionThread();
+      if (!thread) return;
+      untracked(() => {
+        this.difusionSelectedRecipients.set(
+          new Set(thread.recipients.map(person => person.userId)),
+        );
+        this.difusionCourseIds.set([...new Set(thread.recipients.map(person => person.courseId))]);
+      });
     });
 
     // Presence is only polled while the panel is open and showing the list.
@@ -781,21 +811,37 @@ export class ChatPanelPageComponent {
     this.difusionCourses().map(course => ({ value: course.id, label: course.name })),
   );
   readonly difusionSelectedRecipients = signal<ReadonlySet<string>>(new Set());
+  /** Campaigns of the signed-in person, as the server lists them. */
   readonly difusionHistory = this.difusionHistoryStore.items;
-  readonly difusionSelectedHistory = signal<DifusionHistoryItem | null>(null);
-  readonly difusionMessagePage = signal(0);
-  private readonly difusionPageSize = 5;
-  readonly difusionPageCount = computed(() =>
-    Math.max(
-      1,
-      Math.ceil((this.difusionSelectedHistory()?.messages.length ?? 0) / this.difusionPageSize),
-    ),
-  );
-  readonly difusionVisibleMessages = computed(() => {
-    const messages = this.difusionSelectedHistory()?.messages ?? [];
-    const start = this.difusionMessagePage() * this.difusionPageSize;
-    return messages.slice(start, start + this.difusionPageSize);
+  readonly difusionHistoryStatus = this.difusionHistoryStore.status;
+  /** The campaign open on screen, or null while a new one is being written. */
+  readonly difusionThread = this.difusionHistoryStore.thread;
+  readonly difusionThreadLoading = this.difusionHistoryStore.threadLoading;
+  readonly difusionThreadFailed = this.difusionHistoryStore.threadFailed;
+  readonly difusionMessagePage = computed(() => this.difusionThread()?.page ?? 0);
+  readonly difusionPageCount = computed(() => this.difusionThread()?.totalPages ?? 1);
+  readonly difusionVisibleMessages = computed(() => this.difusionThread()?.messages ?? []);
+  /** True while a message of the diffusion is on its way. */
+  readonly difusionSending = signal(false);
+  /** Why the last send failed, in words for the person; null when nothing failed. */
+  readonly difusionError = signal<string | null>(null);
+  /** Campaign waiting for the person to confirm its deletion. */
+  readonly difusionToDelete = signal<DifusionHistoryItem | null>(null);
+  readonly difusionDeleteOpen = computed(() => this.difusionToDelete() !== null);
+  /** True while a deletion is in flight. */
+  readonly difusionDeleting = signal(false);
+
+  /** People of the last message sent who did not get it, by name. */
+  readonly difusionFailedNames = computed<readonly string[]>(() => {
+    const result = this.difusionHistoryStore.lastResult();
+    if (!result) return [];
+    return result.recipients
+      .filter(recipient => recipient.status === 'FAILED')
+      .map(recipient => this.personName(recipient.userId));
   });
+
+  /** Counters of the last message sent: how many got it out of how many. */
+  readonly difusionLastResult = this.difusionHistoryStore.lastResult;
 
   /** People of the selected active courses. An empty selection keeps every active course. */
   readonly difusionFilteredPeople = computed<readonly DifusionRecipient[]>(() => {
@@ -826,6 +872,25 @@ export class ChatPanelPageComponent {
     return people.every(person => selected.has(person.userId));
   });
 
+  /**
+   * A campaign keeps the audience of its first message: while one is open its people are shown
+   * checked and cannot change. Another audience is a new diffusion.
+   */
+  readonly difusionAudienceLocked = computed(() => this.difusionThread() !== null);
+
+  /** Recipients of the next message: the audience of the open campaign, or the people checked. */
+  readonly difusionRecipientCount = computed(
+    () => this.difusionThread()?.recipients.length ?? this.difusionSelectedRecipients().size,
+  );
+
+  readonly canSendDifusionMessage = computed(
+    () =>
+      this.difusionDraft().trim().length > 0 &&
+      this.difusionRecipientCount() > 0 &&
+      !this.difusionSending() &&
+      !this.difusionThreadLoading(),
+  );
+
   initials(name: string): string {
     const parts = name
       .trim()
@@ -839,6 +904,7 @@ export class ChatPanelPageComponent {
   }
 
   toggleDifusionRecipient(userId: string): void {
+    if (this.difusionAudienceLocked()) return;
     this.difusionSelectedRecipients.update(set => {
       const next = new Set(set);
       if (next.has(userId)) {
@@ -852,6 +918,7 @@ export class ChatPanelPageComponent {
 
   /** Checks every visible person, or clears them when they are already all checked. */
   setAllVisibleRecipients(checked: boolean): void {
+    if (this.difusionAudienceLocked()) return;
     const people = this.difusionFilteredPeople();
     this.difusionSelectedRecipients.update(set => {
       const next = new Set(set);
@@ -864,6 +931,7 @@ export class ChatPanelPageComponent {
   }
 
   clearDifusionRecipients(): void {
+    if (this.difusionAudienceLocked()) return;
     this.difusionSelectedRecipients.set(new Set());
   }
 
@@ -872,33 +940,63 @@ export class ChatPanelPageComponent {
   }
 
   shiftDifusionPage(delta: number): void {
-    const next = this.difusionMessagePage() + delta;
-    if (next < 0 || next >= this.difusionPageCount()) return;
-    this.difusionMessagePage.set(next);
+    this.difusionHistoryStore.showPage(this.difusionMessagePage() + delta);
   }
 
-  /** Loads the same audience so the next text is a new message of that broadcast. */
+  /** Reads the history again after it failed. */
+  reloadDifusionHistory(): void {
+    this.difusionHistoryStore.load();
+  }
+
+  /** Opens a campaign: its name, its audience and its messages, so the next text continues it. */
   reuseHistoryItem(item: DifusionHistoryItem): void {
     this.difusionName.set(item.name);
     this.difusionDraft.set('');
-    this.difusionCourseIds.set([...item.courseIds]);
-    this.difusionSelectedRecipients.set(new Set(item.recipientIds));
-    this.difusionSelectedHistory.set(item);
-    this.difusionMessagePage.set(0);
+    this.difusionError.set(null);
+    this.difusionHistoryStore.open(item.broadcastId);
   }
 
   /** Clears the open diffusion so the next send starts a different one. */
   startNewDifusion(): void {
-    this.difusionSelectedHistory.set(null);
+    this.difusionHistoryStore.clearThread();
     this.difusionName.set('');
     this.difusionDraft.set('');
+    this.difusionError.set(null);
     this.difusionSelectedRecipients.set(new Set());
-    this.difusionMessagePage.set(0);
+    this.difusionCourseIds.set([]);
   }
 
+  /** Asks to confirm before deleting: the history of the campaign cannot be recovered. */
   deleteDifusion(item: DifusionHistoryItem): void {
-    this.difusionHistoryStore.remove(item.id);
-    if (this.difusionSelectedHistory()?.id === item.id) this.startNewDifusion();
+    this.difusionToDelete.set(item);
+  }
+
+  setDifusionDeleteOpen(open: boolean): void {
+    if (!open && !this.difusionDeleting()) this.difusionToDelete.set(null);
+  }
+
+  /** Deletes the campaign once confirmed. A failure keeps it listed. */
+  confirmDeleteDifusion(): void {
+    const item = this.difusionToDelete();
+    if (!item || this.difusionDeleting()) return;
+    const wasOpen = this.difusionThread()?.broadcastId === item.broadcastId;
+    this.difusionDeleting.set(true);
+    this.difusionHistoryStore
+      .remove(item.broadcastId)
+      .pipe(
+        finalize(() => {
+          this.difusionDeleting.set(false);
+          this.difusionToDelete.set(null);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          if (wasOpen) this.startNewDifusion();
+          this.toast.success(this.i18n.t('chat.difusion.deleted', { name: item.name }));
+        },
+        error: () => this.toast.error(this.i18n.t('chat.difusion.deleteFailed')),
+      });
   }
 
   /** Enter sends. Shift+Enter keeps a line break in the draft. */
@@ -910,16 +1008,63 @@ export class ChatPanelPageComponent {
     this.sendDifusion();
   }
 
+  /**
+   * Sends the draft: a new campaign when none is open, or one more message of the open one, to
+   * the same audience. Nothing is added to the history until the server stored it.
+   */
   sendDifusion(): void {
     const message = this.difusionDraft().trim();
-    const current = this.difusionSelectedHistory();
+    if (!message || !this.canSendDifusionMessage()) return;
+    const current = this.difusionThread();
+    this.difusionError.set(null);
+    if (current) {
+      this.dispatchDifusion(
+        this.difusionHistoryStore.append(current.broadcastId, message),
+        current.recipients.length,
+      );
+      return;
+    }
     const typedName = this.difusionName().trim();
-    const fallbackName = typedName.length > 0 ? typedName : message.slice(0, 40);
-    const name = (current?.name ?? fallbackName).trim();
+    const name = (typedName.length > 0 ? typedName : message.slice(0, 40)).trim();
+    const recipients = this.selectedDifusionRecipients();
+    if (!name || recipients.length === 0) return;
+    this.dispatchDifusion(
+      this.difusionHistoryStore.create(name, message, recipients),
+      recipients.length,
+    );
+  }
+
+  private dispatchDifusion(
+    request: Observable<{ readonly sentCount?: number; readonly message?: { sentCount: number } }>,
+    total: number,
+  ): void {
+    this.difusionSending.set(true);
+    request
+      .pipe(
+        finalize(() => this.difusionSending.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: answer => {
+          this.difusionDraft.set('');
+          const thread = this.difusionThread();
+          if (thread) this.difusionName.set(thread.name);
+          const sent = answer.message?.sentCount ?? answer.sentCount ?? total;
+          if (sent < total) {
+            this.toast.warning(this.i18n.t('chat.difusion.partial', { sent, total }));
+          } else {
+            this.toast.success(this.i18n.t('chat.difusion.sent', { count: total }));
+          }
+        },
+        error: (error: unknown) => this.difusionError.set(this.difusionErrorText(error)),
+      });
+  }
+
+  /** The people checked, once each, with the course that lets the sender write to them. */
+  private selectedDifusionRecipients(): BroadcastRecipient[] {
     const selected = this.difusionSelectedRecipients();
-    if (!message || !name || selected.size === 0) return;
     const seen = new Set<string>();
-    const recipients: DifusionRecipient[] = [];
+    const recipients: BroadcastRecipient[] = [];
     for (const person of this.directoryPeople()) {
       if (
         !person.userId ||
@@ -930,58 +1075,26 @@ export class ChatPanelPageComponent {
         continue;
       }
       seen.add(person.userId);
-      recipients.push({
-        userId: person.userId,
-        name: person.name,
-        role: person.role,
-        courseId: person.courseId,
-        courseName:
-          this.data.courses().find(course => course.id === person.courseId)?.name ??
-          person.courseId,
-        courseTag: person.courseTag ?? '',
-      });
+      recipients.push({ userId: person.userId, courseId: person.courseId });
     }
-    if (recipients.length === 0) return;
-    const entry = {
-      id: crypto.randomUUID(),
-      body: message,
-      sentAt: new Date().toISOString(),
-    };
-    const audience = {
-      name,
-      recipientIds: recipients.map(person => person.userId),
-      recipientNames: recipients.map(person => person.name),
-      courseIds: [...new Set(recipients.map(person => person.courseId))],
-      courseNames: [...new Set(recipients.map(person => person.courseName))],
-    };
-    const saved = current
-      ? (this.difusionHistoryStore.append(current.id, entry, audience) ?? current)
-      : this.difusionHistoryStore.add({
-          id: crypto.randomUUID(),
-          sentAt: entry.sentAt,
-          recipientCount: audience.recipientIds.length,
-          messages: [entry],
-          ...audience,
-        });
-    this.difusionSelectedHistory.set(saved);
-    this.difusionName.set(saved.name);
-    this.difusionDraft.set('');
-    this.difusionMessagePage.set(0);
-    this.chat
-      .createBroadcast({
-        name,
-        body: message,
-        recipients: recipients.map(person => ({
-          userId: person.userId,
-          courseId: person.courseId,
-        })),
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () =>
-          this.toast.success(this.i18n.t('chat.difusion.sent', { count: recipients.length })),
-        error: () => this.toast.error(this.i18n.t('chat.difusion.sendFailed')),
-      });
+    return recipients;
+  }
+
+  /** Name of a person of the directory, or a neutral label when the roster does not have them. */
+  private personName(userId: string): string {
+    return (
+      this.directoryPeople().find(person => person.userId === userId)?.name ??
+      this.i18n.t('chat.difusion.unknownRecipient')
+    );
+  }
+
+  /** Why a diffusion message was not sent, in words the sender can act on. */
+  private difusionErrorText(error: unknown): string {
+    const status = httpStatusOf(error);
+    if (status === 403) return this.i18n.t('chat.difusion.errors.forbidden');
+    if (status === 404) return this.i18n.t('chat.difusion.errors.notFound');
+    if (error instanceof ApiError && !error.hidesServerDetail) return error.message;
+    return this.i18n.t('chat.difusion.sendFailed');
   }
 
   selectExpandedTab(value: string): void {
