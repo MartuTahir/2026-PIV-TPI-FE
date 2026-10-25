@@ -8,6 +8,7 @@ import {
   settingsContext,
   wholeNumberOrNull,
   xpRangeFor,
+  xpRangeOrEngineDefault,
 } from './challenge-authoring.util';
 
 describe('canManageChallenge', () => {
@@ -164,5 +165,11 @@ describe('settingsContext', () => {
       baseXp: null,
       xpRange: null,
     });
+  });
+});
+
+describe('xpRangeOrEngineDefault', () => {
+  it('uses the engine range when Backoffice has no range', () => {
+    expect(xpRangeOrEngineDefault(null)).toEqual({ min: 0, max: 100000 });
   });
 });

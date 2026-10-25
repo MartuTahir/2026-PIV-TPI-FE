@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   inject,
+  signal,
   input,
   model,
   untracked,
@@ -19,6 +20,7 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { FieldHelpComponent } from '../field-help/field-help.component';
+import { xpRangeOrEngineDefault } from '../../utils/challenge-authoring.util';
 import {
   CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
@@ -27,7 +29,6 @@ import {
   ChallengeSettings,
   ChallengeTimeLimitAction,
   EMPTY_SETTINGS_CONTEXT,
-  MAX_CHALLENGE_XP,
   SettingsContext,
   XpRange,
   allowsSingleAttempt,
@@ -71,6 +72,8 @@ const optionLabel = (list: GenericSelectOption[], value: string | null): string 
 export class ChallengeSettingsFormComponent {
   private readonly i18n = inject(I18nPort);
 
+  private readonly xpEdited = signal(false);
+
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly disabled = input(false);
   /** Values of the basic fields that some options below depend on. */
@@ -82,9 +85,7 @@ export class ChallengeSettingsFormComponent {
   /** Experience Backoffice gives for the chosen difficulty; without it the field stays disabled. */
   readonly baseXp = computed(() => this.context().baseXp);
   /** Experience the chosen difficulty allows, or the whole engine range while it is not known. */
-  readonly xpRange = computed<XpRange>(
-    () => this.context().xpRange ?? { min: 0, max: MAX_CHALLENGE_XP },
-  );
+  readonly xpRange = computed<XpRange>(() => xpRangeOrEngineDefault(this.context().xpRange));
 
   constructor() {
     // Only a change to "one attempt" puts those options back on their standard value: an edited
@@ -156,7 +157,11 @@ export class ChallengeSettingsFormComponent {
       }
     }
 
-    if (settings.xp !== null && !isXpInRange(settings.xp, this.context().xpRange)) {
+    if (
+      this.xpEdited() &&
+      settings.xp !== null &&
+      !isXpInRange(settings.xp, this.context().xpRange)
+    ) {
       const { min, max } = this.xpRange();
       errors['xp'] = t('challengeSettings.validation.xpPoints', { min, maximum: max });
     }
@@ -211,9 +216,7 @@ export class ChallengeSettingsFormComponent {
   /** The base of the difficulty while the field is empty, since that is what the challenge gives. */
   xpPlaceholder(): string {
     const base = this.baseXp();
-    return base === null
-      ? this.i18n.t('challengeSettings.placeholders.xpMultiplier')
-      : String(base);
+    return base === null ? this.i18n.t('challengeSettings.placeholders.xp') : String(base);
   }
 
   setInteger(field: IntegerField, value: unknown): void {
@@ -238,6 +241,7 @@ export class ChallengeSettingsFormComponent {
   setXpPoints(value: unknown): void {
     const text = asText(value).replace(/[^0-9]/g, '');
     const xp = text === '' ? null : parseInt(text, 10);
+    this.xpEdited.set(true);
     this.settings.update(current => withXp(current, xp));
   }
 

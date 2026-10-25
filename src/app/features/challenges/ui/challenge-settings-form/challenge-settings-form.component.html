@@ -87,14 +87,14 @@
         [min]="xpRange().min"
         [max]="xpRange().max"
         [step]="1"
-        [label]="'challengeSettings.rewards.xpMultiplier' | t"
+        [label]="'challengeSettings.rewards.xp' | t"
         [placeholder]="xpPlaceholder()"
         [value]="xpPoints()"
         (valueChange)="setXpPoints($event)"
         [error]="errorFor('xp')"
         [disabled]="disabled() || baseXp() === null"
       />
-      <app-field-help class="field-help-slot" field="xpMultiplier" />
+      <app-field-help class="field-help-slot" field="xp" />
     </div>
   </div>
 </generic-card>

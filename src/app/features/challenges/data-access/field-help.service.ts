@@ -21,7 +21,7 @@ export type HelpField =
   | 'countedAttempt'
   | 'retryPenaltyPercent'
   | 'coins'
-  | 'xpMultiplier'
+  | 'xp'
   | 'qualityVariationEnabled'
   | 'aiAdjustmentEnabled'
   | 'itemsAllowed'
@@ -48,7 +48,7 @@ const LABEL_KEYS: Record<HelpField, string> = {
   countedAttempt: 'challengeSettings.grading.countedAttempt',
   retryPenaltyPercent: 'challengeSettings.grading.retryPenaltyPercent',
   coins: 'challengeSettings.rewards.coins',
-  xpMultiplier: 'challengeSettings.rewards.xpMultiplier',
+  xp: 'challengeSettings.rewards.xp',
   qualityVariationEnabled: 'challengeSettings.rewards.qualityVariationEnabled',
   aiAdjustmentEnabled: 'challengeSettings.rewards.aiAdjustmentEnabled',
   itemsAllowed: 'challengeSettings.items.itemsAllowed',

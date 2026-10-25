@@ -25,7 +25,7 @@ const ADVANCED_FIELDS: HelpField[] = [
   'countedAttempt',
   'retryPenaltyPercent',
   'coins',
-  'xpMultiplier',
+  'xp',
   'qualityVariationEnabled',
   'aiAdjustmentEnabled',
   'itemsAllowed',
@@ -73,7 +73,7 @@ describe('FieldHelpService', () => {
     const { help } = setup(null);
 
     const outlined = ADVANCED_FIELDS.filter(
-      field => field !== 'xpMultiplier' && !REWRITTEN_FIELDS.includes(field),
+      field => field !== 'xp' && !REWRITTEN_FIELDS.includes(field),
     );
 
     expect(outlined.filter(field => !help.text(field).includes('Qué hace:'))).toEqual([]);
@@ -99,7 +99,7 @@ describe('FieldHelpService', () => {
     expect(
       ADVANCED_FIELDS.filter(
         field =>
-          field !== 'xpMultiplier' &&
+          field !== 'xp' &&
           !REWRITTEN_FIELDS.includes(field) &&
           !help.text(field).includes('Cuándo:'),
       ),
@@ -154,7 +154,7 @@ describe('FieldHelpService', () => {
   it('explains experience in points, in two steps, without the multiplier wording', () => {
     const { help } = setup();
 
-    expect(help.steps('xpMultiplier')).toEqual([
+    expect(help.steps('xp')).toEqual([
       'Experiencia máxima que recibe el estudiante al aprobar con la nota completa; con una nota menor recibe la parte proporcional. Cada dificultad tiene su rango: fácil hasta la XP estándar de medio, medio hasta la de difícil y difícil hasta 50000.',
       'Si lo dejás vacío, el desafío otorga la cantidad estándar de experiencia de la dificultad elegida.',
     ]);

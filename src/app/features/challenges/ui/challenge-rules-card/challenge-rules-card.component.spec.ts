@@ -103,18 +103,19 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.xpPlaceholder()).toBe('202');
   });
 
-  it('reports the same settings ranges as the former settings form, and XP outside the difficulty range', () => {
+  it('does not reject loaded XP until the professor edits it', () => {
     fixture.componentRef.setInput('context', mediumContext);
     fixture.componentRef.setInput(
       'settings',
       settings({ coins: 100001, timeLimitMinutes: 0, xp: 150 }),
     );
 
-    expect(component.errors()).toEqual({
-      coins: 'Ingresá un valor entre 0 y 100000.',
-      timeLimitMinutes: 'Ingresá un valor entre 1 y 10080.',
-      xp: 'Ingresá un número entero entre 202 y 500.',
-    });
+    expect(Object.keys(component.errors()).sort()).toEqual(['coins', 'timeLimitMinutes']);
+    expect(component.hasErrors()).toBe(true);
+
+    component.updateXp('150');
+    expect(component.errors()['xp']).toContain('202');
+    expect(component.errors()['xp']).toContain('500');
     expect(component.hasErrors()).toBe(true);
   });
 

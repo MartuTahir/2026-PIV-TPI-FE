@@ -60,6 +60,11 @@ describe('TeacherCatalogTableComponent', () => {
     expect(element.querySelector('.pips')?.getAttribute('data-level')).toBe('MEDIUM');
   });
 
+  it('describes configured XP as a maximum reward', () => {
+    const challenge = { ...draft, settings: { ...CHALLENGE_SETTINGS_DEFAULTS, xp: 150 } };
+    expect(component.rewardFacts(challenge).xp).toBe('hasta 150 XP');
+  });
+
   it('emits selectChallenge when the challenge title is clicked', () => {
     let selected: Challenge | null = null;
     component.selectChallenge.subscribe(item => {

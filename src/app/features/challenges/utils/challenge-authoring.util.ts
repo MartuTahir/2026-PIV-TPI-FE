@@ -1,4 +1,4 @@
-import { SettingsContext, XpRange } from '../types/challenge-settings';
+import { ENGINE_MAX_XP, SettingsContext, XpRange } from '../types/challenge-settings';
 import { Challenge, ChallengeDifficulty } from '../types/challenge-response';
 
 /** Longest description the backend accepts, shared by the create, detail and quick edit forms. */
@@ -172,12 +172,17 @@ export function baseXpFor(
 }
 
 /** Most experience the hardest difficulty may give. */
-export const MAX_ADVANCED_XP = 50000;
+export const MAX_XP_FOR_HARDEST_DIFFICULTY = 50000;
+
+/** Use the engine bounds when Backoffice has not provided enough data to determine a range. */
+export function xpRangeOrEngineDefault(range: XpRange | null | undefined): XpRange {
+  return range ?? { min: 0, max: ENGINE_MAX_XP };
+}
 
 /**
  * Experience a professor may set for a difficulty. The ranges follow each other: each one ends at
  * the base of the next difficulty, which is where that one starts (easy 0 to the medium base,
- * medium from its base to the hard base, hard from its base to `MAX_ADVANCED_XP`). Null when the
+ * medium from its base to the hard base, hard from its base to `MAX_XP_FOR_HARDEST_DIFFICULTY`). Null when the
  * table lacks a base the range needs.
  */
 export function xpRangeFor(
@@ -192,6 +197,6 @@ export function xpRangeFor(
     case 'MEDIUM':
       return medium === null || hard === null ? null : { min: medium, max: hard };
     case 'ADVANCED':
-      return hard === null ? null : { min: hard, max: MAX_ADVANCED_XP };
+      return hard === null ? null : { min: hard, max: MAX_XP_FOR_HARDEST_DIFFICULTY };
   }
 }

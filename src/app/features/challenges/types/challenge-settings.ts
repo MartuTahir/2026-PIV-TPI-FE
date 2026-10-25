@@ -29,7 +29,7 @@ export const MAX_ITEMS_PER_ATTEMPT = 3;
 export type ChallengeXpSemantics = 'FLAT' | 'MAX_PROPORTIONAL';
 
 /** Highest experience the engine accepts for a challenge. */
-export const MAX_CHALLENGE_XP = 100000;
+export const ENGINE_MAX_XP = 100000;
 
 export interface ChallengeSettings {
   latePolicy: ChallengeLatePolicy;
@@ -50,7 +50,7 @@ export interface ChallengeSettings {
   retryPenaltyPercent: number;
   /** null keeps the engine default. */
   coins: number | null;
-  /** Experience points, 0 to `MAX_CHALLENGE_XP`; null keeps the PAR-01 base of the difficulty. */
+  /** Experience points, 0 to `ENGINE_MAX_XP`; null keeps the PAR-01 base of the difficulty. */
   xp: number | null;
   /**
    * How the engine reads `xp`. Absent on an edit keeps the rule of the loaded version; the engine
@@ -173,7 +173,7 @@ export function withXp(settings: ChallengeSettings, xp: number | null): Challeng
 
 /** Whether `xp` is a whole number inside `range`, or inside the engine range when there is none. */
 export function isXpInRange(xp: number, range: XpRange | null): boolean {
-  const { min, max } = range ?? { min: 0, max: MAX_CHALLENGE_XP };
+  const { min, max } = range ?? { min: 0, max: ENGINE_MAX_XP };
   return Number.isInteger(xp) && xp >= min && xp <= max;
 }
 

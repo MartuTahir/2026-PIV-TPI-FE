@@ -87,6 +87,19 @@ describe('ChallengeSettingsFormComponent', () => {
       expect(component.settings().xpSemantics).toBe('FLAT');
     });
 
+    it('does not reject loaded XP until the professor edits it', () => {
+      withBase(300, { min: 202, max: 500 });
+      fixture.componentRef.setInput('settings', settings({ xp: 150 }));
+
+      expect(component.errorFor('xp')).toBe('');
+      expect(component.hasErrors()).toBe(false);
+
+      component.setXpPoints('150');
+      expect(component.errorFor('xp')).toContain('202');
+      expect(component.errorFor('xp')).toContain('500');
+      expect(component.hasErrors()).toBe(true);
+    });
+
     it('refuses points outside the range of the difficulty', () => {
       withBase(500, { min: 500, max: 50000 });
 

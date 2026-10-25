@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   inject,
+  signal,
   input,
   model,
   output,
@@ -21,6 +22,7 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseAiPermission } from '../../utils/course-ai-permission';
+import { xpRangeOrEngineDefault } from '../../utils/challenge-authoring.util';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
   CHALLENGE_SETTINGS_DEFAULTS,
@@ -30,7 +32,6 @@ import {
   ChallengeTimeLimitAction,
   EMPTY_SETTINGS_CONTEXT,
   SettingsContext,
-  MAX_CHALLENGE_XP,
   XpRange,
   isXpInRange,
   withXp,
@@ -69,6 +70,8 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
 export class ChallengeRulesCardComponent {
   private readonly i18n = inject(I18nPort);
 
+  private readonly xpEdited = signal(false);
+
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly approvalThreshold = model('60');
   /** `retries` is stored by the page as a string; the stepper displays attempts. */
@@ -106,9 +109,7 @@ export class ChallengeRulesCardComponent {
   readonly gradingLocked = computed(() => this.type() === 'THEORETICAL');
   readonly approvalMax = computed(() => this.settings().maxScore);
   /** Experience the chosen difficulty allows, or the whole engine range while it is not known. */
-  readonly xpRange = computed<XpRange>(
-    () => this.context().xpRange ?? { min: 0, max: MAX_CHALLENGE_XP },
-  );
+  readonly xpRange = computed<XpRange>(() => xpRangeOrEngineDefault(this.context().xpRange));
   readonly attempts = computed(() => {
     const retries = Number(this.retries());
     return Number.isFinite(retries) ? Math.max(1, retries + 1) : 1;
@@ -181,7 +182,11 @@ export class ChallengeRulesCardComponent {
       }
     }
 
-    if (settings.xp !== null && !isXpInRange(settings.xp, this.context().xpRange)) {
+    if (
+      this.xpEdited() &&
+      settings.xp !== null &&
+      !isXpInRange(settings.xp, this.context().xpRange)
+    ) {
       const { min, max } = this.xpRange();
       errors['xp'] = t('challengeSettings.validation.xpPoints', { min, maximum: max });
     }
@@ -214,6 +219,7 @@ export class ChallengeRulesCardComponent {
   updateXp(value: string): void {
     const xp = value.trim() === '' ? null : Number(value);
     if (xp !== null && !Number.isFinite(xp)) return;
+    this.xpEdited.set(true);
     this.settings.update(current => withXp(current, xp));
   }
 
