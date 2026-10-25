@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../core/i18n';
+import { TPipe } from '../../../../core/i18n';
 import { SurveysService } from '../../data-access/surveys.service';
 
 @Component({
