@@ -142,6 +142,17 @@ describe('TestCardComponent', () => {
     expect(button('move-down')).toBeNull();
   });
 
+  it('showsTheClassPathOnTheSameLineAsTheNameAndNotInTheMeta', () => {
+    render({ card: { collapsed: false, className: 'ar.edu.utn.SumaTest' } });
+
+    const row = host.querySelector('.test-card-title-row');
+    expect(row?.querySelector('.card-name')?.textContent?.trim()).toBe('Casos base');
+    expect(row?.querySelector('[data-testid="class-name"]')?.textContent?.trim()).toBe(
+      'ar.edu.utn.SumaTest',
+    );
+    expect(host.querySelector('.test-card-meta')?.textContent).not.toContain('ar.edu.utn.SumaTest');
+  });
+
   it('shows the card number and name in header and error count in badge when collapsed', () => {
     render({
       card: { collapsed: true },
