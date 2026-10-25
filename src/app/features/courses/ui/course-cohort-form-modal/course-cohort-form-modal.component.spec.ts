@@ -100,6 +100,26 @@ describe('CourseCohortFormModalComponent', () => {
     expect(requested).toHaveBeenCalledTimes(1);
   });
 
+  it('says which options failed to load and lets the user ask for them again', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const findRetry = (): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-callout button')).find(
+        button => button.textContent?.trim() === 'Reintentar',
+      );
+
+    expect(findRetry()).toBeUndefined();
+
+    fixture.componentRef.setInput('loadError', 'La lista de docentes no se pudo cargar.');
+    fixture.detectChanges();
+    const retried = vi.fn();
+    component.loadRetried.subscribe(retried);
+    findRetry()?.click();
+
+    expect(host.textContent).toContain('No pudimos cargar algunas opciones');
+    expect(host.textContent).toContain('La lista de docentes no se pudo cargar.');
+    expect(retried).toHaveBeenCalledTimes(1);
+  });
+
   it('picks the subject the parent created from the form', () => {
     const created: CourseBaseResponse = {
       id: 'course-base-new',

@@ -1,11 +1,11 @@
 <div class="page">
   <generic-card padding="md">
-    <generic-title [level]="2">Solicitar lista blanca</generic-title>
-    <p class="lead">Pedí que se habilite un email para que un profesor pueda registrarse.</p>
+    <generic-title [level]="2">{{ 'profile.whitelistRequest.title' | t }}</generic-title>
+    <p class="lead">{{ 'profile.whitelistRequest.lead' | t }}</p>
 
     <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
       <generic-input
-        label="Email a habilitar"
+        [label]="'profile.whitelistRequest.emailLabel' | t"
         type="email"
         [value]="form.controls.email.value"
         (valueChange)="form.controls.email.setValue($event)"
@@ -17,9 +17,9 @@
         "
       />
       <generic-textarea
-        label="Motivo"
+        [label]="'profile.whitelistRequest.reasonLabel' | t"
         [rows]="3"
-        placeholder="ej. designación de cátedra"
+        [placeholder]="'profile.whitelistRequest.reasonPlaceholder' | t"
         [value]="form.controls.reason.value"
         (valueChange)="form.controls.reason.setValue($event)"
         (focusout)="form.controls.reason.markAsTouched()"
@@ -41,7 +41,9 @@
           {{ 'common.actions.cancel' | t }}
         </generic-button>
         <generic-button variant="primary" type="submit" [disabled]="loading()">
-          {{ loading() ? 'Enviando…' : 'Enviar solicitud' }}
+          {{
+            (loading() ? 'profile.whitelistRequest.sending' : 'profile.whitelistRequest.submit') | t
+          }}
         </generic-button>
       </div>
     </form>

@@ -13,10 +13,10 @@ import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/ro
 import { Observable, forkJoin, of } from 'rxjs';
 import { catchError, filter, map, startWith, switchMap } from 'rxjs/operators';
 
-import { GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, errorStatus } from '../../../../core/http';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
@@ -50,7 +50,13 @@ interface DeskCourse {
 @Component({
   selector: 'app-chat-desk',
   standalone: true,
-  imports: [RouterOutlet, GenericButton, GenericSpinner, CourseChannelPageComponent],
+  imports: [
+    RouterOutlet,
+    GenericButton,
+    GenericCallout,
+    GenericSpinner,
+    CourseChannelPageComponent,
+  ],
   template: `
     <div class="desk">
       <aside class="rail" aria-label="Cursos y personas">
@@ -114,7 +120,14 @@ interface DeskCourse {
           @if (isProfessor() || isAdmin()) {
             <section class="rail__course">
               <h3 class="rail__course-name">Administración</h3>
-              @if (admins().length === 0) {
+              @if (adminsFailed()) {
+                <generic-callout tone="danger" density="compact">
+                  <p>No se pudo cargar la lista de administradores.</p>
+                  <generic-button action variant="ghost" size="sm" type="button" (click)="reload()">
+                    Reintentar
+                  </generic-button>
+                </generic-callout>
+              } @else if (admins().length === 0) {
                 <p class="rail__empty">No hay administradores para abrir un chat.</p>
               }
               @for (person of admins(); track person.userId) {
@@ -283,6 +296,8 @@ export class ChatDeskComponent {
 
   readonly courses = signal<readonly DeskCourse[]>([]);
   readonly admins = signal<readonly CourseChatPerson[]>([]);
+  /** The admin list failed, so an empty list must not read as "there are no admins". */
+  readonly adminsFailed = signal(false);
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   private readonly reloadNonce = signal(0);
@@ -314,6 +329,7 @@ export class ChatDeskComponent {
       }
       this.loading.set(true);
       this.loadError.set(null);
+      this.adminsFailed.set(false);
       const coursesSub = this.coursesApi
         .getMyCohorts('ACTIVE')
         .pipe(
@@ -338,9 +354,14 @@ export class ChatDeskComponent {
       const adminSub =
         this.isProfessor() || this.isAdmin()
           ? this.users
-              .listUsers()
+              // Quiet: the admin section says it failed. GET /api/users is the ADMIN/GESTOR
+              // directory, so a professor is refused it by design (403): no admins, not a failure.
+              .listUsers({ quiet: true })
               .pipe(
-                catchError(() => of([])),
+                catchError((error: unknown) => {
+                  this.adminsFailed.set(errorStatus(error) !== 403);
+                  return of([]);
+                }),
                 takeUntilDestroyed(this.destroyRef),
               )
               .subscribe(rows => {
