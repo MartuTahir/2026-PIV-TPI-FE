@@ -9142,7 +9142,6 @@
         "parameterHistory": "History of {{ name }}",
         "goldenSetRuns": "Calibration runs",
         "goldenSetCases": "Institutional golden set",
-        "goldenSetGovernance": "Calibration governance",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "New administrator",
@@ -10519,6 +10518,7 @@
       "link": "Rubric templates",
       "version": "Version {{ version }}",
       "nextVersion": "New version",
+      "edit": "Edit",
       "noun": "templates",
       "noDelete": "Published versions are kept for audit: to change one, create a new version.",
       "loading": "Loading the templates…",
@@ -10540,12 +10540,14 @@
       },
       "create": {
         "title": "New template",
-        "summary": "It starts as a draft with the five dimensions empty.",
+        "summary": "It starts as a draft with the five dimensions at 20% each, ready to complete.",
         "name": "Template name",
         "hint": "Teachers see it when they create the course rubric.",
         "submit": "Create draft",
         "creating": "Creating…",
-        "required": "Enter a name for the template."
+        "required": "Enter a name for the template.",
+        "duplicate": "A template with that name already exists. Choose another one.",
+        "invalid": "The server rejected the template. Check the name and the data, and try again."
       },
       "errors": {
         "generic": "It could not be completed. Try again in a moment.",
@@ -10575,133 +10577,6 @@
         "creatingNext": "Creating the new version…",
         "saved": "Draft saved.",
         "published": "Template published."
-      }
-    },
-    "calibrationGovernance": {
-      "limits": {
-        "intro": "The limits keep the cost and time of each calibration in check. They apply to every course from the moment you save them, and teachers see them in the calibration wizard before launching.",
-        "saved": "Limits saved: up to {{ skills }} skills and {{ size }} KB in all, {{ tokens }} context tokens and {{ requests }} calibrations every {{ minutes }} minutes.",
-        "saving": "Saving…",
-        "save": "Save limits",
-        "reason": "Reason for the change",
-        "reasonHint": "It is recorded in the audit. Between {{ min }} and {{ max }} characters.",
-        "fields": {
-          "maxSkillCount": "Skills per calibration",
-          "maxSkillKilobytes": "Total skill size (KB)",
-          "maxContextTokens": "Context tokens",
-          "maxRequestsPerWindow": "Calibrations per period",
-          "windowMinutes": "Period (minutes)"
-        },
-        "errors": {
-          "number": "Enter a whole number from 0.",
-          "window": "The period must be at least 1 minute.",
-          "reason": "The reason must have between {{ min }} and {{ max }} characters.",
-          "save": "The calibration limits could not be saved. Try again in a few moments.",
-          "validation": "The limits could not be saved. Make sure the values entered are within the allowed ranges.",
-          "network": "Could not connect to the server. Check your internet connection and try again."
-        },
-        "howTo": "llm-service does not let you read the current values: fill in all five and they replace the previous ones. Until limits are saved there is no cap on skills, and the AI model caps the context.",
-        "hints": {
-          "maxSkillCount": "How many instruction files (.md) a teacher may add to a calibration.",
-          "maxSkillKilobytes": "How much all the skills of a calibration may weigh together. 1 KB is about 1,000 letters.",
-          "maxContextTokens": "How much text the Evaluator may read for each answer it grades: rubric, skills and answer. When the model takes less, the model rules.",
-          "maxRequestsPerWindow": "How many calibrations a course may launch within the period next to it.",
-          "windowMinutes": "The period of the previous count. For example, 5 calibrations every 60 minutes."
-        }
-      },
-      "searching": "Searching…",
-      "link": "Audit, verification and limits",
-      "title": "Calibration governance",
-      "intro": "Tools to keep an eye on the Evaluator's calibration in every course: what was done, whether the active calibrations still grade well and how much each calibration may use.",
-      "tabs": {
-        "audit": "Audit",
-        "policy": "Periodic verification",
-        "limits": "Limits"
-      },
-      "search": "Search",
-      "audit": {
-        "intro": "What happened with the calibration of each course: who started or discarded a draft, who launched a calibration and who changed the limits. Use it to look into a complaint or to understand why a calibration changed. It never shows the conversations.",
-        "action": "What happened",
-        "caption": "Calibration audit events",
-        "noun": "events",
-        "emptyTitle": "No events",
-        "emptyBody": "Nothing of that kind happened.",
-        "allActions": "Everything",
-        "reason": "Why are you looking?",
-        "reasonHint": "This is audited information: llm-service records who read it and why. Between {{ min }} and {{ max }} characters.",
-        "wholePlatform": "The whole platform",
-        "columns": {
-          "occurred": "Date",
-          "action": "What happened",
-          "course": "Course",
-          "actor": "Who",
-          "reason": "Reason"
-        },
-        "roles": {
-          "TEACHER": "Teacher",
-          "ADMIN": "Administrator",
-          "SYSTEM": "Automatic"
-        },
-        "reasons": {
-          "RUN_QUEUED": "The run was launched"
-        },
-        "actions": {
-          "DRAFT_CREATED": "A teacher started a calibration draft",
-          "DRAFT_UPDATED": "A teacher changed the rubric or the Golden Set of a draft",
-          "DRAFT_SKILL_UPLOADED": "A teacher added a skill to a draft",
-          "DRAFT_CONSUMED": "The calibration of a draft was launched",
-          "DRAFT_ABANDONED": "A draft was discarded",
-          "DRAFT_READ": "A teacher opened a draft",
-          "DRAFT_RESOURCES_READ": "A teacher checked what a draft uses",
-          "ADMIN_DRAFT_READ": "An administrator read drafts",
-          "LIMIT_POLICY_VERSION_CREATED": "An administrator changed the limits",
-          "EVALUATOR_PROMOTED": "The calibrated Evaluator started grading in the course",
-          "EVALUATOR_PROMOTION_FAILED": "The calibrated Evaluator could not be put to use",
-          "other": "Another action"
-        }
-      },
-      "policy": {
-        "intro": "An approved calibration may stop grading well over time, for example when the AI model changes. With periodic verification, llm-service grades the course's Golden Set again every so often and warns when the Evaluator's grades drift away from the teacher's. Pick a course to see or change its verification.",
-        "course": "Course",
-        "courseHint": "Look it up by its name.",
-        "state": "State",
-        "on": "On",
-        "off": "Off",
-        "nextDue": "Next verification",
-        "lastRun": "Last verification",
-        "enabled": "Verify this course periodically",
-        "interval": "How often",
-        "intervalHint": "More often finds a problem sooner, but every verification uses the AI model and has a cost.",
-        "reason": "Reason for the change",
-        "reasonHint": "Required to turn it off. It is recorded.",
-        "none": "This course has no periodic verification yet. You can turn it on and save it.",
-        "save": "Save changes",
-        "saving": "Saving…",
-        "saved": "The course verification was saved.",
-        "errors": {
-          "interval": "Pick how often to verify.",
-          "reasonRequired": "Turning verification off needs a reason.",
-          "reasonTooLong": "The reason takes up to 500 characters."
-        },
-        "frequency": "Frequency",
-        "every": {
-          "days": "Every {{ count }} days",
-          "daysOne": "Every day",
-          "hours": "Every {{ count }} hours",
-          "hoursOne": "Every hour",
-          "minutes": "Every {{ count }} minutes",
-          "minutesOne": "Every minute",
-          "seconds": "Every {{ count }} seconds",
-          "secondsOne": "Every second"
-        }
-      },
-      "errors": {
-        "badRequest": "The query is not valid: check the reason.",
-        "saveRejected": "The change was rejected: check the frequency and the reason, and that the course still exists.",
-        "forbidden": "You have no permission to see this.",
-        "notFound": "What you asked for was not found.",
-        "conflict": "Another change was saved first: reload and try again.",
-        "unavailable": "The service did not answer. Try again in a few minutes."
       }
     },
     "settings": {
@@ -10943,7 +10818,8 @@
       "actionsLabel": "Actions of {{ name }}",
       "subtitleOf": "Version {{ version }} · {{ count }} cases",
       "nextVersion": "New version",
-      "deleteDraft": "Delete draft",
+      "edit": "Edit",
+      "deleteDraft": "Delete",
       "view": {
         "label": "Show the golden set as",
         "cards": "Cards",
@@ -10962,7 +10838,7 @@
       "delete": {
         "title": "Delete the draft “{{ name }}”?",
         "body": "Its cases are deleted. Only a draft no calibration used can be deleted; this cannot be undone.",
-        "confirm": "Delete draft",
+        "confirm": "Delete",
         "cancel": "Cancel"
       },
       "errors": {
