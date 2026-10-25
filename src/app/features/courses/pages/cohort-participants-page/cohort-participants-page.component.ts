@@ -1,7 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 
 import { finalize, of } from 'rxjs';
 
@@ -50,6 +50,7 @@ import {
   ParticipantCsvColumn,
   participantsCsv,
 } from '../../data-access/participants-csv';
+import { studentProgressLink } from '../../data-access/student-progress-link';
 import { ParticipantsExportModalComponent } from '../../ui/participants-export-modal/participants-export-modal.component';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
@@ -158,6 +159,7 @@ function safeResourceContent<T>(
 })
 export class CohortParticipantsPageComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly contextFacade = inject(CohortContextFacade);
   private readonly participantsService = inject(CohortParticipantsService);
   private readonly coursesService = inject(CoursesService);
@@ -780,6 +782,16 @@ export class CohortParticipantsPageComponent {
     this.sortKey.set(null);
     this.sortDir.set('asc');
     this.page.set(0);
+  }
+
+  /** Opens the progress of a student; the route is addressed by the user id, not the membership. */
+  openProgress(participant: CohortParticipant): void {
+    const cohortId = this.effectiveCohortId();
+    if (!cohortId || !participant.userId) {
+      return;
+    }
+    const link = studentProgressLink(cohortId, participant.userId);
+    void this.router.navigate([...link.commands], { queryParams: link.queryParams });
   }
 
   openStatusModal(participant: CohortParticipant): void {
