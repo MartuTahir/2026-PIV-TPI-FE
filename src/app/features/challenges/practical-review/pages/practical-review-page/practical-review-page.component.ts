@@ -304,9 +304,15 @@ export class PracticalReviewPageComponent {
     },
     { equal: (a, b) => a.attemptId === b.attemptId && a.tab === b.tab },
   );
-  readonly activeTab = linkedSignal<ReviewOpening, string>({
-    source: this.opening,
-    computation: opening => opening.tab,
+  readonly activeTab = linkedSignal({
+    source: () => ({
+      opening: this.opening(),
+      panels: this.current() ? this.panels() : null,
+    }),
+    computation: ({ opening, panels }, previous): string => {
+      const selected = previous?.source.opening === opening ? previous.value : opening.tab;
+      return !panels || panels.some(panel => panel.id === selected) ? selected : 'summary';
+    },
   });
   readonly backLabelKey = computed(() =>
     this.isTeacher ? this.teacherBack().labelKey : 'practicalReview.back',
@@ -461,13 +467,13 @@ export class PracticalReviewPageComponent {
     }
   });
 
-  /**
-   * The technical reads start only once Motor shows the grade. This is a protection of the
-   * interface (it avoids showing technical detail next to a hidden grade), not a security
-   * control: Practical decides access on its own.
-   */
+  /** Teachers can inspect a saved delivery before grading; students still need a visible grade. */
+  readonly canInspectSubmission = computed(
+    () => this.view() === 'ready' || (this.isTeacher && !!this.current()?.submittedAt),
+  );
+  /** Practical enforces access to the submission independently of Motor's grade visibility. */
   private readonly technicalId = computed(() =>
-    this.view() === 'ready' ? (this.attemptId() ?? undefined) : undefined,
+    this.canInspectSubmission() ? (this.attemptId() ?? undefined) : undefined,
   );
 
   // ---- Practical: submission and code (the correction now comes inside Motor's review) ----
@@ -568,7 +574,7 @@ export class PracticalReviewPageComponent {
    * feedback lives in the same answer and is shown without opening the code.
    */
   private readonly reviewReadId = computed(() =>
-    this.view() === 'ready' && (this.codeOpen() || this.activeTab() === 'review')
+    this.canInspectSubmission() && (this.codeOpen() || this.activeTab() === 'review')
       ? this.technicalId()
       : undefined,
   );

@@ -337,6 +337,70 @@ describe('PracticalReviewPageComponent', () => {
       expect(text()).toContain('evidencePanel.summary.studentUnavailable');
     });
 
+    it.each(['SUBMITTED', 'EVALUATING', 'PENDING_MANUAL', 'COMPLETED'])(
+      'lets the teacher inspect a %s delivery without a visible grade',
+      async status => {
+        await openTeacher({ ...DELIVERED, status, score: null, verdict: null });
+        await answerDelivery();
+        await answerSummary();
+        await answerName();
+
+        fixture.componentInstance.selectTab('technical');
+        await tick();
+        http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+        http.expectOne(TEACHER_REVIEWS).flush({ published: [], draft: null });
+        http
+          .expectOne('/api/practical-challenge/assessment/attempts/a1/regrades')
+          .flush({ regrades: [] });
+        http
+          .expectOne('/api/practical-challenge/assessment/attempts/a1/grade-adjustments')
+          .flush({ adjustments: [] });
+        await tick();
+
+        const root = fixture.nativeElement as HTMLElement;
+        const panel = root.querySelector<HTMLElement>('#student-review-panel-technical')!;
+        expect(panel.hidden).toBe(false);
+        expect(panel.querySelector('app-submission-code-viewer')).not.toBeNull();
+        expect(panel.textContent).toContain('Main.java');
+        expect(panel.querySelector('generic-empty-state')).toBeNull();
+        expect(fixture.componentInstance.current()?.score).toBeNull();
+      },
+    );
+
+    it.each(['technical', 'review'])(
+      'falls back to the summary when the requested %s tab has no delivery',
+      async tab => {
+        await open({ cohortId: 'cohort-1', tab }, { reviewMode: 'teacher' });
+        http
+          .expectOne(REVIEW('a1'))
+          .flush(review({ status: 'STARTED', score: null, verdict: null, submitted_at: null }));
+        await answerTeacherReads();
+        await answerSummary();
+        await answerName();
+
+        expect(fixture.componentInstance.activeTab()).toBe('summary');
+        const root = fixture.nativeElement as HTMLElement;
+        const summary = root.querySelector<HTMLElement>('#student-review-panel-summary')!;
+        expect(summary.hidden).toBe(false);
+        expect(root.querySelector('#student-review-panel-technical')).toBeNull();
+        http.expectNone(req => req.url.includes('/practical-challenge/'));
+      },
+    );
+
+    it('preserves a valid selected tab when the attempt finishes loading', async () => {
+      await open({ tab: 'technical' }, { reviewMode: 'teacher' });
+      fixture.componentInstance.selectTab('telemetry');
+      http
+        .expectOne(REVIEW('a1'))
+        .flush(review({ status: 'STARTED', score: null, verdict: null, submitted_at: null }));
+      await answerTeacherReads();
+      await answerSummary();
+      await answerName();
+
+      expect(fixture.componentInstance.activeTab()).toBe('telemetry');
+      http.match(req => req.url.includes('/evidence/') || req.url.includes('/participants'));
+    });
+
     it('shows no name and no unavailable text while the name is still loading', async () => {
       await openTeacher();
       await answerDelivery();
@@ -781,6 +845,23 @@ describe('PracticalReviewPageComponent', () => {
       http.expectNone(req => req.url.includes('/practical-challenge/'));
     });
   }
+
+  it.each(['PENDING_MANUAL', 'COMPLETED'])(
+    'does not expose an ungraded %s delivery on the student route',
+    async status => {
+      await open({ tab: 'technical' });
+      http
+        .expectOne(REVIEW('a1'))
+        .flush(review({ ...DELIVERED, status, score: null, verdict: null }));
+      await answerList();
+      await tick();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(fixture.componentInstance.canInspectSubmission()).toBe(false);
+      expect(root.querySelector('app-submission-code-viewer')).toBeNull();
+      http.expectNone(req => req.url.includes('/practical-challenge/'));
+    },
+  );
 
   it('does not call Practical while Motor hides the grade', async () => {
     await open();
