@@ -9,6 +9,8 @@
   max-width: 100%;
 
   --note-bubble-fill: color-mix(in srgb, var(--accent-secondary) 58%, white);
+
+  /* ui-kit#253: no kit token stays dark on a light fill in both themes. */
   --note-bubble-ink: #111;
 }
 
@@ -66,11 +68,27 @@
   height: var(--note-bubble-height);
   padding: calc(var(--space-1) * 0.5) calc(var(--space-1) * 0.7);
   flex-shrink: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-card);
   background: var(--note-bubble-fill);
   color: var(--note-bubble-ink);
   font-size: var(--fs-micro);
   line-height: 1.15;
+}
+
+:host-context([data-appearance='sober']) .note-preview {
+  border-radius: var(--radius-pill);
+}
+
+.note-preview.note-placeholder {
+  background: transparent;
+  color: var(--tpi-text-secondary);
+  border-width: var(--border-width);
+  border-style: dashed;
+  border-color: var(--accent-secondary);
+}
+
+.note-preview.note-placeholder::after {
+  content: none;
 }
 
 .note-avatar {
@@ -86,9 +104,13 @@
   left: 50%;
   width: var(--space-2);
   height: var(--space-2);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-card);
   background: inherit;
   content: '';
+}
+
+:host-context([data-appearance='sober']) .note-preview::after {
+  border-radius: var(--radius-pill);
 }
 
 .note-preview-text {
