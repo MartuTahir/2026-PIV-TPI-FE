@@ -131,6 +131,69 @@ export function buildProcedural(model: string, rand: Rand = Math.random): THREE.
     rim.scale.z = 0.55; // low, wide lip
     rim.position.y = 0.02;
     g.add(rim);
+  } else if (model === 'proc:ranch_fence') {
+    // Wild West rustic wooden split-rail ranch fence
+    const woodMat = new THREE.MeshStandardMaterial({
+      color: 0x734b30,
+      flatShading: true,
+      roughness: 0.95,
+    });
+    const postGeo = new THREE.CylinderGeometry(0.045, 0.05, 0.65, 5);
+    const post1 = new THREE.Mesh(postGeo, woodMat);
+    post1.position.set(-0.35, 0.32, 0);
+    g.add(post1);
+    const post2 = new THREE.Mesh(postGeo, woodMat);
+    post2.position.set(0.35, 0.32, 0);
+    g.add(post2);
+    const railGeo = new THREE.CylinderGeometry(0.03, 0.035, 0.85, 5);
+    const rail1 = new THREE.Mesh(railGeo, woodMat);
+    rail1.rotation.z = Math.PI / 2;
+    rail1.position.set(0, 0.42, 0.02);
+    g.add(rail1);
+    const rail2 = new THREE.Mesh(railGeo, woodMat);
+    rail2.rotation.z = Math.PI / 2;
+    rail2.position.set(0, 0.22, -0.02);
+    g.add(rail2);
+  } else if (model === 'proc:desert_windmill') {
+    // Wild West water-pump windmill tower
+    const woodMat = new THREE.MeshStandardMaterial({
+      color: 0x6e492e,
+      flatShading: true,
+      roughness: 0.95,
+    });
+    const metalMat = new THREE.MeshStandardMaterial({
+      color: 0x8c8f94,
+      flatShading: true,
+      metalness: 0.6,
+      roughness: 0.5,
+    });
+    const legGeo = new THREE.CylinderGeometry(0.035, 0.045, 1.8, 5);
+    const legPositions = [
+      [-0.25, -0.25],
+      [0.25, -0.25],
+      [0.25, 0.25],
+      [-0.25, 0.25],
+    ];
+    for (const [lx, lz] of legPositions) {
+      const leg = new THREE.Mesh(legGeo, woodMat);
+      leg.position.set(lx * 0.7, 0.9, lz * 0.7);
+      leg.rotation.z = -lx * 0.15;
+      leg.rotation.x = lz * 0.15;
+      g.add(leg);
+    }
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.28), metalMat);
+    head.position.set(0, 1.82, 0);
+    g.add(head);
+    const vane = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.22, 0.45), metalMat);
+    vane.position.set(0, 1.85, -0.32);
+    g.add(vane);
+    const fanCenter = new THREE.Vector3(0, 1.82, 0.18);
+    for (let i = 0; i < 8; i++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.45, 0.02), metalMat);
+      blade.position.copy(fanCenter);
+      blade.rotation.z = (i / 8) * Math.PI * 2;
+      g.add(blade);
+    }
   }
   return g;
 }
