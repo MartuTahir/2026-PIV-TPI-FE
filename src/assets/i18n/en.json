@@ -1358,6 +1358,9 @@
         "contextErrorBody": "Instructions are unavailable or could not be loaded. Retry without losing the rest of the review.",
         "delivered": "The submission",
         "submissionScope": "Files come from the saved submission, never the student's current workspace.",
+        "openReview": "View and grade the submission",
+        "openReviewHint": "The submission is reviewed like on GitHub: the changes of each file, line comments and the grade adjustment.",
+        "reviewInTab": "The changes, the comments and the grade of this submission are in the Delivery tab.",
         "submissionError": "Submission unavailable",
         "submissionErrorBody": "No submission is available to inspect with your current access.",
         "correction": "Technical score",
@@ -14538,6 +14541,8 @@
         "previousAttempts": "Previous attempts ({{ count }})",
         "telemetry": "View telemetry",
         "telemetryNamed": "View telemetry for {{ attempt }} in {{ challenge }}",
+        "delivery": "View submission",
+        "deliveryNamed": "View submission of {{ attempt }} in {{ challenge }}",
         "correct": "Grade submission",
         "correctNamed": "Grade {{ attempt }} in {{ challenge }}",
         "type": {
