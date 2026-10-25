@@ -1,6 +1,6 @@
 <generic-drawer
   [open]="true"
-  size="lg"
+  [size]="htmlEditorOpen() ? 'xl' : 'lg'"
   [title]="heading() || ('entityEditor.defaultHeading' | t)"
   (closed)="cancelled.emit()"
 >
@@ -20,15 +20,7 @@
         >
           ← {{ 'courses.htmlPage.backShort' | t }}
         </button>
-        <h2 id="inline-html-editor-title">
-          {{
-            (richContentFormat() === 'markdown'
-              ? 'entityEditor.markdownEditorTitle'
-              : 'courses.htmlPage.title'
-            ) | t
-          }}
-        </h2>
-        <p>
+        <p id="inline-html-editor-title">
           {{
             (richContentFormat() === 'markdown'
               ? 'entityEditor.markdownEditorLead'
@@ -84,15 +76,16 @@
                   class="inline-code-editor"
                   [language]="richContentFormat()"
                   theme="vs-dark"
-                  [value]="htmlSource()"
+                  [value]="richContentSource()"
                   [readOnly]="htmlSaving()"
+                  [wordWrap]="true"
                   [ariaLabel]="
                     (richContentFormat() === 'markdown'
                       ? 'entityEditor.markdownCodeLabel'
                       : 'courses.htmlPage.codeLabel'
                     ) | t
                   "
-                  (valueChange)="htmlSource.set($event)"
+                  (valueChange)="setRichContentSource($event)"
                 />
               } @placeholder {
                 <div class="html-editor-loading">
@@ -132,21 +125,10 @@
               [label]="title() || ('entityEditor.richContentPreviewFallbackTitle' | t)"
             />
           } @else {
-            <div class="rich-content-markdown-preview">
-              @for (segment of markdownPreviewSegments(); track $index) {
-                @if (segment.kind === 'code') {
-                  <generic-code-block
-                    [code]="segment.code"
-                    [language]="segment.language"
-                    [showCopyButton]="true"
-                  />
-                } @else if (segment.kind === 'text') {
-                  <p class="markdown-plain">{{ segment.text }}</p>
-                } @else {
-                  <div class="markdown-html" [innerHTML]="segment.html"></div>
-                }
-              }
-            </div>
+            <app-content-preview
+              [preview]="markdownPreview()"
+              [title]="title() || ('entityEditor.richContentPreviewFallbackTitle' | t)"
+            />
           }
         </section>
       }
@@ -298,24 +280,6 @@
                   [value]="materialSource()"
                   (valueChange)="setMaterialSource($event)"
                 />
-
-                <!-- TODO(ui-kit#241): move each supplementary action into GenericOptionCards. -->
-                <div class="material-source-info">
-                  @for (option of materialSourceOptions(); track option.value) {
-                    <generic-popover
-                      [triggerLabel]="'core.helpHint.trigger' | t: { topic: option.title }"
-                      [panelLabel]="option.title"
-                      placement="bottom"
-                      alignment="end"
-                      [width]="280"
-                    >
-                      <span popoverTrigger class="material-source-info-trigger">
-                        <generic-status-icon tone="info" [size]="16" />
-                      </span>
-                      <p class="material-source-info-copy">{{ option.description }}</p>
-                    </generic-popover>
-                  }
-                </div>
               </div>
             }
             @if (resourceLimitError()) {

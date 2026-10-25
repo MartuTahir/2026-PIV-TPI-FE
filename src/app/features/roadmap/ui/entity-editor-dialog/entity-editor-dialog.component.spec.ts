@@ -200,17 +200,19 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     fixture.detectChanges();
 
     expect(component.materialSourceOptions().map(option => option.title)).toEqual([
-      'Subir archivo',
+      'Archivo',
       'Enlace',
       'Video externo',
-      'Contenido enriquecido o archivo Markdown',
+      'Texto o Markdown',
     ]);
     const picker = (fixture.nativeElement as HTMLElement).querySelector('generic-option-cards');
-    expect(picker?.textContent).toContain('Subir archivo');
-    expect(picker?.textContent).toContain('Contenido enriquecido o archivo Markdown');
-    expect(picker?.textContent).toContain('Elegí un archivo que ya está cargado en esta unidad.');
+    expect(picker?.textContent).toContain('Archivo');
+    expect(picker?.textContent).toContain('Texto o Markdown');
+    expect(picker?.textContent).toContain(
+      'PDF, presentación, documento o imagen que se sube al curso.',
+    );
     const helpActions = (fixture.nativeElement as HTMLElement).querySelectorAll('generic-popover');
-    expect(helpActions).toHaveSize(4);
+    expect(helpActions).toHaveSize(0);
     component.setMaterialSource('html');
 
     expect(component.htmlEditorOpen()).toBe(true);
@@ -248,7 +250,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     await fixture.whenStable();
 
     component.setMaterialSource('html');
-    component.htmlSource.set('<h2>HTML de prueba</h2>');
+    component.setRichContentSource('<h2>HTML de prueba</h2>');
     component.richContentEditorTab.set('preview');
     fixture.detectChanges();
 
@@ -258,12 +260,38 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(component.htmlPreviewDocument()).toContain('<h2>HTML de prueba</h2>');
 
     component.setRichContentFormat('markdown');
-    component.htmlSource.set('# Markdown de prueba');
+    component.setRichContentSource('# Markdown de prueba');
     fixture.detectChanges();
 
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.rich-content-markdown-preview h2'),
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'app-content-preview .viewer-markdown h2',
+      ),
     ).not.toBeNull();
+  });
+
+  it('keeps HTML and Markdown drafts separate when the selected format changes', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.setMaterialSource('html');
+    component.setRichContentSource('<h2>Solo HTML</h2>');
+    component.setRichContentFormat('markdown');
+
+    expect(component.richContentSource()).toBe('');
+    component.setRichContentSource('# Solo Markdown');
+    component.setRichContentFormat('html');
+
+    expect(component.richContentSource()).toBe('<h2>Solo HTML</h2>');
+    expect(component.richContentSources()).toEqual({
+      html: '<h2>Solo HTML</h2>',
+      markdown: '# Solo Markdown',
+    });
   });
 
   it('does not offer the removed unit material source', async () => {

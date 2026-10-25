@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   Component,
   computed,
@@ -21,7 +20,6 @@ import {
   GenericCard,
   GenericCheckbox,
   GenericConfirmModal,
-  GenericCodeBlock,
   GenericDateTimeField,
   GenericDrawer,
   GenericIcon,
@@ -30,7 +28,6 @@ import {
   GenericImportButton,
   GenericModal,
   GenericOptionCards,
-  GenericPopover,
   type GenericIconName,
   type GenericOptionCard,
   GenericSearchField,
@@ -39,7 +36,6 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
-  GenericStatusIcon,
   GenericSwitch,
   type GenericTabItem,
   GenericTabs,
@@ -58,8 +54,9 @@ import {
   renderHtmlPage,
   sanitizeHtmlPage,
 } from '../../../courses/data-access/html-page';
+import type { ContentPreview } from '../../../courses/data-access/content-preview';
+import { ContentPreviewComponent } from '../../../courses/ui/content-preview/content-preview.component';
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
-import { renderMarkdown } from '../../../community/data-access/markdown-renderer';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import {
@@ -225,7 +222,6 @@ interface PublishedResource {
     GenericCard,
     GenericCheckbox,
     GenericConfirmModal,
-    GenericCodeBlock,
     GenericDateTimeField,
     GenericDrawer,
     GenericIcon,
@@ -234,16 +230,15 @@ interface PublishedResource {
     GenericImportButton,
     GenericModal,
     GenericOptionCards,
-    GenericPopover,
     GenericSearchField,
     GenericSegmented,
     GenericSelect,
     GenericSpinner,
-    GenericStatusIcon,
     GenericSwitch,
     GenericTabs,
     GenericTextarea,
     MonacoEditorComponent,
+    ContentPreviewComponent,
     HtmlPageFrameComponent,
     HelpHintComponent,
     Icon3dComponent,
@@ -361,7 +356,6 @@ export class EntityEditorDialogComponent {
   readonly challengeSelected = output<string>();
 
   private readonly i18n = inject(I18nPort);
-  private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly courseContentService = inject(CourseContentService, { optional: true });
   private readonly courseHtmlPageService = inject(CourseHtmlPageService, { optional: true });
@@ -433,7 +427,12 @@ export class EntityEditorDialogComponent {
   readonly htmlEditorOpen = signal(false);
   readonly richContentFormat = signal<RichContentFormat>('html');
   readonly richContentEditorTab = signal<RichContentEditorTab>('edit');
-  readonly htmlSource = signal('');
+  /** Each format owns a distinct draft; switching syntax never converts or overwrites it. */
+  readonly richContentSources = signal<Record<RichContentFormat, string>>({
+    html: '',
+    markdown: '',
+  });
+  readonly richContentSource = computed(() => this.richContentSources()[this.richContentFormat()]);
   readonly htmlLoading = signal(false);
   readonly htmlSaving = signal(false);
   readonly htmlSaveError = signal('');
@@ -443,14 +442,14 @@ export class EntityEditorDialogComponent {
     () =>
       htmlPageBytes(
         this.richContentFormat() === 'markdown'
-          ? this.htmlSource()
-          : sanitizeHtmlPage(this.htmlSource()).html,
+          ? this.richContentSource()
+          : sanitizeHtmlPage(this.richContentSource()).html,
       ) > HTML_PAGE_MAX_BYTES,
   );
   readonly htmlIsEmpty = computed(() =>
     this.richContentFormat() === 'markdown'
-      ? !this.htmlSource().trim()
-      : !sanitizeHtmlPage(this.htmlSource()).html.replace(/<[^>]*>|&nbsp;|\s/g, ''),
+      ? !this.richContentSource().trim()
+      : !sanitizeHtmlPage(this.richContentSource()).html.replace(/<[^>]*>|&nbsp;|\s/g, ''),
   );
   readonly htmlCanSave = computed(
     () =>
@@ -473,21 +472,17 @@ export class EntityEditorDialogComponent {
   /** The same sanitized and sandboxed HTML document that students receive. */
   readonly htmlPreviewDocument = computed(() =>
     renderHtmlPage(
-      this.htmlSource(),
+      this.richContentSource(),
       this.title().trim() || this.i18n.t('entityEditor.richContentPreviewFallbackTitle'),
       this.i18n.lang(),
     ),
   );
-  /** The same sanitized Markdown renderer that the course content viewer uses. */
-  readonly markdownPreviewSegments = computed(() => {
-    if (this.richContentFormat() !== 'markdown') return [];
-    return renderMarkdown(this.htmlSource(), {
-      links: {
-        baseUrl: this.document.baseURI,
-        newTabLabel: this.i18n.t('community.markdown.opensInNewTab'),
-      },
-    });
-  });
+  /** The exact Markdown viewer students use, with the editor source as its input. */
+  readonly markdownPreview = computed<ContentPreview>(() => ({
+    kind: 'markdown',
+    text: this.richContentSource(),
+    truncated: false,
+  }));
   /** Resource currently linked to an existing reading; fall back to its node name while loading. */
   readonly currentLinkedResource = computed<PublishedResource | null>(() => {
     if (this.isNew() || this.contentId() === NO_MATERIAL) return null;
@@ -911,7 +906,7 @@ export class EntityEditorDialogComponent {
       .source(contentId)
       .pipe(finalize(() => this.htmlLoading.set(false)))
       .subscribe({
-        next: source => this.htmlSource.set(source),
+        next: source => this.setRichContentSource(source, format),
         error: () => this.htmlSaveError.set(this.i18n.t('courses.htmlPage.loadPageErrorBody')),
       });
   }
@@ -921,6 +916,11 @@ export class EntityEditorDialogComponent {
     if (this.htmlSaving()) return;
     if (format !== 'html' && format !== 'markdown') return;
     this.richContentFormat.set(format);
+  }
+
+  /** Writes only the draft of the selected format, preserving the other syntax untouched. */
+  setRichContentSource(source: string, format = this.richContentFormat()): void {
+    this.richContentSources.update(sources => ({ ...sources, [format]: source }));
   }
 
   closeHtmlEditor(): void {
@@ -949,8 +949,9 @@ export class EntityEditorDialogComponent {
       return;
     }
     const source = await file.text();
-    this.richContentFormat.set(markdown ? 'markdown' : 'html');
-    this.htmlSource.set(markdown ? source : htmlPageFragment(source));
+    const format: RichContentFormat = markdown ? 'markdown' : 'html';
+    this.richContentFormat.set(format);
+    this.setRichContentSource(markdown ? source : htmlPageFragment(source), format);
     this.adoptTitleFromFile(file);
   }
 
@@ -970,19 +971,25 @@ export class EntityEditorDialogComponent {
     this.htmlSaving.set(true);
     this.htmlSaveError.set('');
     const title = this.title().trim();
-    const source = this.htmlSource();
+    const source = this.richContentSource();
     const previousContentId = this.contentId();
     const publication =
       this.richContentFormat() === 'markdown'
-        ? contentService!.publish(
-            cohortId,
-            {
+        ? previousContentId
+          ? contentService!.replaceFile(cohortId, sectionId, previousContentId, {
               type: 'FILE',
               title,
               file: new File([source], `${title}.md`, { type: 'text/markdown' }),
-            },
-            sectionId,
-          )
+            })
+          : contentService!.publish(
+              cohortId,
+              {
+                type: 'FILE',
+                title,
+                file: new File([source], `${title}.md`, { type: 'text/markdown' }),
+              },
+              sectionId,
+            )
         : previousContentId
           ? htmlService!
               .replace(cohortId, sectionId, previousContentId, title, source)

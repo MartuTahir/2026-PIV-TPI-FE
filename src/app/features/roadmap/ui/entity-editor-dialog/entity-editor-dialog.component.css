@@ -384,57 +384,41 @@
 }
 
 /*
- * ui-kit#240/#241: GenericOptionCards has no compact density, column-layout or supplementary
- * action input.
- * Keep all choices visible in the editor drawer without clipping their copy; the kit should own
- * this once the compact variant is available.
+ * ui-kit#240: GenericOptionCards has no compact horizontal option-card variant. Keep all choices
+ * visible in the editor drawer without clipping their copy; the kit should own this once it does.
  */
 .material-source-picker {
-  position: relative;
+  min-width: 0;
 }
 
 .material-source ::ng-deep .tpi-tpl-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
 .material-source ::ng-deep .tpi-tpl-card {
-  gap: var(--space-1);
-  padding: var(--space-2);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+  padding: var(--space-3);
+  text-align: start;
 }
 
-.material-source ::ng-deep .tpi-tpl-card .tpi-icon {
-  width: var(--space-5);
-  height: var(--space-5);
+.material-source ::ng-deep .tpi-tpl-card .ic {
+  grid-row: 1 / span 2;
+  margin: 0;
+}
+
+.material-source ::ng-deep .tpi-tpl-name,
+.material-source ::ng-deep .tpi-tpl-blurb {
+  grid-column: 2;
 }
 
 .material-source ::ng-deep .tpi-tpl-blurb {
-  display: none;
-}
-
-.material-source-info {
-  display: grid;
-  position: absolute;
-  inset: 0;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
-  pointer-events: none;
-  z-index: 1;
-}
-
-.material-source-info generic-popover {
-  place-self: start end;
-  margin: var(--space-1);
-  pointer-events: auto;
-}
-
-.material-source-info-trigger {
-  display: inline-flex;
-}
-
-.material-source-info-copy {
   margin: 0;
-  color: var(--tpi-text-secondary);
 }
 
 .file-picker-content,
@@ -518,7 +502,10 @@
   gap: var(--space-2);
 }
 
-.html-editor-header h2,
+.html-editor-header > [genericButton] {
+  justify-self: start;
+}
+
 .html-editor-card h3 {
   margin: 0;
 }
@@ -541,41 +528,6 @@
 
 .rich-content-preview {
   min-height: 18rem;
-}
-
-.rich-content-markdown-preview {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
-}
-
-.rich-content-markdown-preview :is(.markdown-html, .markdown-plain) {
-  overflow-wrap: anywhere;
-}
-
-.rich-content-markdown-preview .markdown-html :is(p, ul, ol, blockquote, pre, hr) {
-  margin: 0 0 var(--space-3);
-}
-
-.rich-content-markdown-preview .markdown-html > :last-child {
-  margin-bottom: 0;
-}
-
-.rich-content-markdown-preview .markdown-html :is(ul, ol) {
-  padding-inline-start: var(--space-5);
-}
-
-.rich-content-markdown-preview .markdown-html a {
-  color: var(--tpi-primary);
-  text-decoration: underline;
-}
-
-.rich-content-markdown-preview .markdown-plain {
-  margin: 0;
-  white-space: pre-wrap;
 }
 
 .inline-code-editor {
@@ -640,22 +592,8 @@
   grid-row: 1 / span 2;
 }
 
-@media (width <= 50rem) {
-  .material-source ::ng-deep .tpi-tpl-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .material-source-info {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (width <= 34rem) {
   .material-source ::ng-deep .tpi-tpl-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .material-source-info {
     grid-template-columns: 1fr;
   }
 
