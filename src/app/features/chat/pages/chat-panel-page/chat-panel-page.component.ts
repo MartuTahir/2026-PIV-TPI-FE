@@ -653,6 +653,19 @@ export class ChatPanelPageComponent {
   readonly difusionSelectedRecipients = signal<ReadonlySet<string>>(new Set());
   readonly difusionHistory = this.difusionHistoryStore.items;
   readonly difusionSelectedHistory = signal<DifusionHistoryItem | null>(null);
+  readonly difusionMessagePage = signal(0);
+  private readonly difusionPageSize = 5;
+  readonly difusionPageCount = computed(() =>
+    Math.max(
+      1,
+      Math.ceil((this.difusionSelectedHistory()?.messages.length ?? 0) / this.difusionPageSize),
+    ),
+  );
+  readonly difusionVisibleMessages = computed(() => {
+    const messages = this.difusionSelectedHistory()?.messages ?? [];
+    const start = this.difusionMessagePage() * this.difusionPageSize;
+    return messages.slice(start, start + this.difusionPageSize);
+  });
 
   /** People of the selected active courses. An empty selection keeps every active course. */
   readonly difusionFilteredPeople = computed<readonly DifusionRecipient[]>(() => {
@@ -716,6 +729,12 @@ export class ChatPanelPageComponent {
     return this.regional.dateTime(sentAt);
   }
 
+  shiftDifusionPage(delta: number): void {
+    const next = this.difusionMessagePage() + delta;
+    if (next < 0 || next >= this.difusionPageCount()) return;
+    this.difusionMessagePage.set(next);
+  }
+
   /** Loads the same audience so the next text is a new message of that broadcast. */
   reuseHistoryItem(item: DifusionHistoryItem): void {
     this.difusionName.set(item.name);
@@ -723,38 +742,80 @@ export class ChatPanelPageComponent {
     this.difusionCourseIds.set([...item.courseIds]);
     this.difusionSelectedRecipients.set(new Set(item.recipientIds));
     this.difusionSelectedHistory.set(item);
+    this.difusionMessagePage.set(0);
+  }
+
+  /** Clears the open diffusion so the next send starts a different one. */
+  startNewDifusion(): void {
+    this.difusionSelectedHistory.set(null);
+    this.difusionName.set('');
+    this.difusionDraft.set('');
+    this.difusionSelectedRecipients.set(new Set());
+    this.difusionMessagePage.set(0);
   }
 
   deleteDifusion(item: DifusionHistoryItem): void {
     this.difusionHistoryStore.remove(item.id);
-    if (this.difusionSelectedHistory()?.id === item.id) {
-      this.difusionSelectedHistory.set(null);
-    }
+    if (this.difusionSelectedHistory()?.id === item.id) this.startNewDifusion();
   }
 
   sendDifusion(): void {
     const message = this.difusionDraft().trim();
-    const name = this.difusionName().trim() || message.slice(0, 40);
-    if (!message || this.difusionSelectedRecipients().size === 0) return;
-    const recipients = this.difusionFilteredPeople().filter(p =>
-      this.difusionSelectedRecipients().has(p.userId),
-    );
-    const courseNames = [...new Set(recipients.map(p => p.courseName))];
-    const newItem: DifusionHistoryItem = {
+    const current = this.difusionSelectedHistory();
+    const typedName = this.difusionName().trim();
+    const fallbackName = typedName.length > 0 ? typedName : message.slice(0, 40);
+    const name = (current?.name ?? fallbackName).trim();
+    const selected = this.difusionSelectedRecipients();
+    if (!message || !name || selected.size === 0) return;
+    const seen = new Set<string>();
+    const recipients: DifusionRecipient[] = [];
+    for (const person of this.directoryPeople()) {
+      if (
+        !person.userId ||
+        !person.courseId ||
+        !selected.has(person.userId) ||
+        seen.has(person.userId)
+      ) {
+        continue;
+      }
+      seen.add(person.userId);
+      recipients.push({
+        userId: person.userId,
+        name: person.name,
+        role: person.role,
+        courseId: person.courseId,
+        courseName:
+          this.data.courses().find(course => course.id === person.courseId)?.name ??
+          person.courseId,
+        courseTag: person.courseTag ?? '',
+      });
+    }
+    if (recipients.length === 0) return;
+    const entry = {
       id: crypto.randomUUID(),
-      name,
-      message,
+      body: message,
       sentAt: new Date().toISOString(),
-      recipientCount: this.difusionSelectedRecipients().size,
-      courseNames,
-      recipientIds: recipients.map(person => person.userId),
-      courseIds: [...new Set(recipients.map(person => person.courseId))],
     };
-    this.difusionHistoryStore.record(newItem);
+    const audience = {
+      name,
+      recipientIds: recipients.map(person => person.userId),
+      recipientNames: recipients.map(person => person.name),
+      courseIds: [...new Set(recipients.map(person => person.courseId))],
+      courseNames: [...new Set(recipients.map(person => person.courseName))],
+    };
+    const saved = current
+      ? (this.difusionHistoryStore.append(current.id, entry, audience) ?? current)
+      : this.difusionHistoryStore.add({
+          id: crypto.randomUUID(),
+          sentAt: entry.sentAt,
+          recipientCount: audience.recipientIds.length,
+          messages: [entry],
+          ...audience,
+        });
+    this.difusionSelectedHistory.set(saved);
+    this.difusionName.set(saved.name);
     this.difusionDraft.set('');
-    this.difusionName.set('');
-    this.difusionSelectedRecipients.set(new Set());
-    this.difusionSelectedHistory.set(null);
+    this.difusionMessagePage.set(0);
     this.chat
       .createBroadcast({
         name,

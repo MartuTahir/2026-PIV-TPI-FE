@@ -135,7 +135,12 @@
 </app-chat-panel>
 
 <ng-template #expandedTpl>
-  <div class="chat-expanded-overlay" role="dialog" aria-label="Chat expandido">
+  <div
+    class="chat-expanded-overlay"
+    [class.chat-expanded-overlay-difusion]="expandedTab() === 'difusion'"
+    role="dialog"
+    aria-label="Chat expandido"
+  >
     <!-- Sidebar -->
     <aside class="chat-expanded-sidebar">
       <header class="expanded-header">
@@ -150,7 +155,6 @@
           <generic-icon class="expanded-back-icon" name="chevron" [size]="16" />
         </button>
         <div class="expanded-heading">
-          <p class="expanded-eyebrow">{{ 'chat.panel.eyebrow' | t }}</p>
           <h2 class="expanded-title">{{ openRoomTitle() || ('chat.panel.title' | t) }}</h2>
         </div>
         <button
@@ -313,45 +317,6 @@
                 </li>
               }
             </ul>
-            <section class="difusion-history" [attr.aria-label]="'chat.difusion.history' | t">
-              <h3 class="difusion-card-title">{{ 'chat.difusion.history' | t }}</h3>
-              @if (difusionHistory().length === 0) {
-                <p class="difusion-empty">{{ 'chat.difusion.historyEmpty' | t }}</p>
-              } @else {
-                <ul class="difusion-history-list">
-                  @for (item of difusionHistory(); track item.id) {
-                    <li class="difusion-history-row">
-                      <button
-                        genericButton
-                        variant="quiet"
-                        type="button"
-                        class="difusion-history-item"
-                        [class.difusion-history-item-active]="
-                          difusionSelectedHistory()?.id === item.id
-                        "
-                        (click)="reuseHistoryItem(item)"
-                      >
-                        <span class="difusion-person-name">{{ item.name }}</span>
-                        <span class="difusion-person-role">{{ item.message }}</span>
-                        <span class="difusion-person-role">
-                          {{ historyWhen(item.sentAt) }} ·
-                          {{ 'chat.difusion.recipients' | t: { count: item.recipientCount } }}
-                        </span>
-                      </button>
-                      <button
-                        genericIconButton
-                        type="button"
-                        class="difusion-history-delete"
-                        [attr.aria-label]="'chat.difusion.delete' | t"
-                        (click)="deleteDifusion(item)"
-                      >
-                        <generic-icon name="close" [size]="14" />
-                      </button>
-                    </li>
-                  }
-                </ul>
-              }
-            </section>
           </div>
         } @else if (expandedTab() === 'requests') {
           <app-chat-panel-requests
@@ -395,37 +360,40 @@
     <main class="chat-expanded-main">
       @if (expandedTab() === 'difusion') {
         <div class="difusion-board">
-          <section class="difusion-card" aria-label="Redactar mensaje">
+          <section class="difusion-card" [attr.aria-label]="'chat.difusion.composeTitle' | t">
             <header class="difusion-card-head">
               <div>
                 <p class="difusion-private">
                   <app-chat-broadcast-icon [size]="16" />
-                  Mensajes privados
+                  {{ 'chat.difusion.private' | t }}
                 </p>
-                <h3 class="difusion-card-title">Redactar mensaje</h3>
+                <h3 class="difusion-card-title">{{ 'chat.difusion.composeTitle' | t }}</h3>
               </div>
             </header>
             <div class="difusion-compose">
-              <generic-input
-                class="expanded-difusion-plain"
-                placeholder="Nombre"
-                ariaLabel="Nombre"
-                [value]="difusionName()"
-                (valueChange)="difusionName.set($event)"
-              />
+              @if (difusionSelectedHistory(); as current) {
+                <h2 class="difusion-name-title">{{ current.name }}</h2>
+              } @else {
+                <generic-input
+                  class="expanded-difusion-plain"
+                  [placeholder]="'chat.difusion.namePlaceholder' | t"
+                  [ariaLabel]="'chat.difusion.namePlaceholder' | t"
+                  [value]="difusionName()"
+                  (valueChange)="difusionName.set($event)"
+                />
+              }
               <generic-textarea
-                label="Mensaje"
-                placeholder="Escribí el mensaje"
-                [rows]="8"
+                label=""
+                [placeholder]="'chat.difusion.draftPlaceholder' | t"
+                [rows]="6"
                 [value]="difusionDraft()"
                 (valueChange)="difusionDraft.set($event)"
               />
-              <p class="difusion-hint">Solo texto · Podés usar &#64;nombre para mencionar</p>
+              <p class="difusion-hint">{{ 'chat.difusion.hint' | t }}</p>
             </div>
             <footer class="difusion-sendbar">
               <p class="difusion-count">
-                <strong>{{ difusionSelectedRecipients().size }}</strong>
-                destinatario{{ difusionSelectedRecipients().size === 1 ? '' : 's' }}
+                {{ 'chat.difusion.recipients' | t: { count: difusionSelectedRecipients().size } }}
               </p>
               <button
                 genericButton
@@ -434,9 +402,53 @@
                 [disabled]="!difusionDraft().trim() || difusionSelectedRecipients().size === 0"
                 (click)="sendDifusion()"
               >
-                Enviar individualmente
+                {{ 'chat.difusion.send' | t }}
               </button>
             </footer>
+          </section>
+          <section
+            class="difusion-message-history"
+            [attr.aria-label]="'chat.difusion.messageHistory' | t"
+          >
+            <h3 class="difusion-card-title">{{ 'chat.difusion.messageHistory' | t }}</h3>
+            @if (difusionVisibleMessages().length === 0) {
+              <p class="difusion-empty">{{ 'chat.difusion.historyEmpty' | t }}</p>
+            } @else {
+              <ul class="difusion-message-list">
+                @for (message of difusionVisibleMessages(); track message.id) {
+                  <li class="difusion-message">
+                    <p class="difusion-message-when">{{ historyWhen(message.sentAt) }}</p>
+                    <p class="difusion-message-body">{{ message.body }}</p>
+                  </li>
+                }
+              </ul>
+              <p class="difusion-pager">
+                <button
+                  genericIconButton
+                  type="button"
+                  [disabled]="difusionMessagePage() === 0"
+                  [attr.aria-label]="'chat.difusion.previousPage' | t"
+                  (click)="shiftDifusionPage(-1)"
+                >
+                  <generic-icon name="chevron" [size]="14" />
+                </button>
+                <span>
+                  {{
+                    'chat.difusion.page'
+                      | t: { page: difusionMessagePage() + 1, total: difusionPageCount() }
+                  }}
+                </span>
+                <button
+                  genericIconButton
+                  type="button"
+                  [disabled]="difusionMessagePage() + 1 >= difusionPageCount()"
+                  [attr.aria-label]="'chat.difusion.nextPage' | t"
+                  (click)="shiftDifusionPage(1)"
+                >
+                  <generic-icon class="difusion-pager-next" name="chevron" [size]="14" />
+                </button>
+              </p>
+            }
           </section>
         </div>
       } @else if (state.target()) {
@@ -464,5 +476,53 @@
         </div>
       }
     </main>
+
+    @if (expandedTab() === 'difusion') {
+      <aside class="difusion-rail" [attr.aria-label]="'chat.difusion.mine' | t">
+        <header class="difusion-rail-head">
+          <h2 class="difusion-rail-title">{{ 'chat.difusion.mine' | t }}</h2>
+          <button
+            genericIconButton
+            type="button"
+            [attr.aria-label]="'chat.difusion.new' | t"
+            (click)="startNewDifusion()"
+          >
+            <generic-icon name="plus" [size]="16" />
+          </button>
+        </header>
+        @if (difusionHistory().length === 0) {
+          <p class="difusion-empty">{{ 'chat.difusion.historyEmpty' | t }}</p>
+        } @else {
+          <ul class="difusion-rail-list">
+            @for (item of difusionHistory(); track item.id) {
+              <li class="difusion-rail-row">
+                <button
+                  genericButton
+                  variant="quiet"
+                  type="button"
+                  class="difusion-rail-open"
+                  [class.difusion-rail-open-active]="difusionSelectedHistory()?.id === item.id"
+                  (click)="reuseHistoryItem(item)"
+                >
+                  <span class="difusion-person-name">{{ item.name }}</span>
+                  <span class="difusion-person-role">
+                    {{ historyWhen(item.sentAt) }} ·
+                    {{ 'chat.difusion.recipients' | t: { count: item.recipientCount } }}
+                  </span>
+                </button>
+                <button
+                  genericIconButton
+                  type="button"
+                  [attr.aria-label]="'chat.difusion.delete' | t"
+                  (click)="deleteDifusion(item)"
+                >
+                  <generic-icon name="trash" [size]="14" />
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </aside>
+    }
   </div>
 </ng-template>

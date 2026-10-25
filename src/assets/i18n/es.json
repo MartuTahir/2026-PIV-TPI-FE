@@ -6700,9 +6700,21 @@
       "sent": "Enviaste la difusión a {{ count }} personas",
       "sendFailed": "La difusión quedó en el historial de este navegador. El servidor todavía no la guardó.",
       "history": "Historial",
-      "historyEmpty": "Todavía no enviaste una difusión.",
+      "historyEmpty": "Elegí una difusión o enviá el primer mensaje.",
       "recipients": "{{ count }} destinatarios",
-      "delete": "Eliminar difusión"
+      "delete": "Eliminar difusión",
+      "mine": "Mis difusiones",
+      "new": "Nueva difusión",
+      "messageHistory": "Historial de mensajes",
+      "composeTitle": "Redactar mensaje",
+      "private": "Mensajes privados",
+      "namePlaceholder": "Nombre",
+      "draftPlaceholder": "Nuevo mensaje para la difusión de mensajes a grupos de alumnos",
+      "hint": "Solo texto · Podés usar @nombre para mencionar",
+      "send": "Enviar individualmente",
+      "page": "{{ page }}/{{ total }}",
+      "previousPage": "Mensajes anteriores",
+      "nextPage": "Mensajes siguientes"
     },
     "newGroup": {
       "action": "Nuevo grupo",

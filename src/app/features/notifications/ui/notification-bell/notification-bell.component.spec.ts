@@ -257,7 +257,8 @@ describe('NotificationBellComponent', () => {
     await create();
     await clickTrigger();
 
-    expect(panel().querySelector('.bell-eyebrow')?.textContent).toContain('Centro de actividad');
+    expect(panel().querySelector('.bell-eyebrow')).toBeNull();
+    expect(panel().querySelector('.bell-title')?.textContent).toContain('Notificaciones');
     expect(panel().querySelector('.bell-new')?.textContent).toContain('3 nuevas');
   });
 

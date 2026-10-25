@@ -2,15 +2,17 @@
   <section class="setup" aria-labelledby="bot-setup-heading">
     <h3 id="bot-setup-heading" class="setup-title">
       {{ 'notifications.externalGroups.setupTitle' | t }}
+      <generic-tooltip [text]="botSetupHelp()">
+        <button
+          genericIconButton
+          type="button"
+          class="help-mark"
+          [attr.aria-label]="'notifications.externalGroups.setupTitle' | t"
+        >
+          ?
+        </button>
+      </generic-tooltip>
     </h3>
-    <p class="setup-lead">{{ 'notifications.externalGroups.setupLead' | t }}</p>
-    <ol class="setup-steps">
-      <li>{{ 'notifications.externalGroups.setupStep1' | t }}</li>
-      <li>{{ 'notifications.externalGroups.setupStep2' | t }}</li>
-      <li>{{ 'notifications.externalGroups.setupStep3' | t }}</li>
-      <li>{{ 'notifications.externalGroups.setupStep4' | t }}</li>
-      <li>{{ 'notifications.externalGroups.setupStep5' | t }}</li>
-    </ol>
   </section>
 
   <section class="channel-section" aria-labelledby="telegram-heading">

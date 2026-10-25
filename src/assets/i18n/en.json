@@ -6700,9 +6700,21 @@
       "sent": "You sent the broadcast to {{ count }} people",
       "sendFailed": "The broadcast stayed in this browser's history. The server has not stored it yet.",
       "history": "History",
-      "historyEmpty": "You have not sent a broadcast yet.",
+      "historyEmpty": "Pick a broadcast or send the first message.",
       "recipients": "{{ count }} recipients",
-      "delete": "Delete broadcast"
+      "delete": "Delete broadcast",
+      "mine": "My broadcasts",
+      "new": "New broadcast",
+      "messageHistory": "Message history",
+      "composeTitle": "Write a message",
+      "private": "Private messages",
+      "namePlaceholder": "Name",
+      "draftPlaceholder": "New message for the broadcast to student groups",
+      "hint": "Text only · You can use @name to mention someone",
+      "send": "Send individually",
+      "page": "{{ page }}/{{ total }}",
+      "previousPage": "Previous messages",
+      "nextPage": "Next messages"
     },
     "newGroup": {
       "action": "New group",

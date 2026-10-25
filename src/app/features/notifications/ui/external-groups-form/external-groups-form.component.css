@@ -20,9 +20,27 @@
 }
 
 .setup-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   color: var(--tpi-text);
   font-size: var(--fs-ui);
   font-weight: 700;
+}
+
+.help-mark.tpi-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 1px solid var(--tpi-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  line-height: 1;
 }
 
 .setup-lead,

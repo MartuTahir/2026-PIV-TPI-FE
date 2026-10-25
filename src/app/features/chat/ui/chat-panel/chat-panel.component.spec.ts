@@ -64,10 +64,10 @@ describe('ChatPanelComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('renders the translated eyebrow and title', () => {
+  it('renders the title of the open chat without a section eyebrow', () => {
     const element = render('list');
 
-    expect(element.querySelector('.panel-eyebrow')?.textContent?.trim()).toBe('Comunidad');
+    expect(element.querySelector('.panel-eyebrow')).toBeNull();
     expect(element.querySelector('h2')?.textContent?.trim()).toBe('Mensajes');
   });
 
