@@ -109,4 +109,21 @@ describe('PlanAreaPanelComponent', () => {
 
     expect(emitted).toEqual([100]);
   });
+
+  it('lays out the name and the weight in a header and the rest in numbered sections', () => {
+    const view = root(render('correctness'));
+
+    expect(view.querySelector('.head h2')?.textContent).toContain('Corrección');
+    expect(view.querySelector('.head app-rubric-weight-slider')).not.toBeNull();
+    expect(view.querySelectorAll('generic-disclosure').length).toBe(3);
+    expect(view.textContent).toContain('Cuándo suma');
+    expect(view.textContent).toContain('Mínimo para aprobar');
+  });
+
+  it('only correctness has a minimum to pass', () => {
+    const view = root(render('style'));
+
+    expect(view.querySelectorAll('generic-disclosure').length).toBe(2);
+    expect(view.textContent).not.toContain('Mínimo para aprobar');
+  });
 });

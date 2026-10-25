@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericDisclosure } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
   CriteriaCatalog,
@@ -34,37 +34,56 @@ import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weig
   ],
   template: `
     <section class="panel" [attr.aria-label]="'rubricAuthoring.dimensions.' + area() | t">
-      <generic-badge size="sm" appearance="outline">
-        {{ 'rubricAuthoring.plan.groupSystem' | t }}
-      </generic-badge>
-      <app-rubric-weight-slider
-        [label]="'rubricAuthoring.dimensions.' + area() | t"
-        [description]="
-          (applicable()
-            ? 'rubricAuthoring.dimensionHints.' + area()
-            : 'rubricAuthoring.notApplicable'
-          ) | t
-        "
-        [value]="position()"
-        [share]="share()"
-        [valueText]="
-          'rubricAuthoring.areas.shareLabel' | t: { position: position(), value: share() }
-        "
-        [disabled]="!applicable() || saving()"
-        (valueChange)="weightChange.emit($event)"
-      />
+      <header class="head">
+        <div class="id">
+          <generic-badge size="sm" appearance="outline">
+            {{ 'rubricAuthoring.plan.groupSystem' | t }}
+          </generic-badge>
+          <h2 class="name">{{ 'rubricAuthoring.dimensions.' + area() | t }}</h2>
+          <p class="desc">
+            {{
+              (applicable()
+                ? 'rubricAuthoring.dimensionHints.' + area()
+                : 'rubricAuthoring.notApplicable'
+              ) | t
+            }}
+          </p>
+        </div>
+        <app-rubric-weight-slider
+          layout="stepper"
+          [label]="'rubricAuthoring.dimensions.' + area() | t"
+          [heading]="'rubricAuthoring.plan.weightLabel' | t"
+          [description]="'rubricAuthoring.plan.relative' | t: { position: position() }"
+          [downLabel]="
+            'rubricAuthoring.plan.weightDown'
+              | t: { name: 'rubricAuthoring.dimensions.' + area() | t }
+          "
+          [upLabel]="
+            'rubricAuthoring.plan.weightUp'
+              | t: { name: 'rubricAuthoring.dimensions.' + area() | t }
+          "
+          [value]="position()"
+          [share]="share()"
+          [valueText]="
+            'rubricAuthoring.areas.shareLabel' | t: { position: position(), value: share() }
+          "
+          [disabled]="!applicable() || saving()"
+          (valueChange)="weightChange.emit($event)"
+        />
+      </header>
 
-      @switch (area()) {
-        @case ('correctness') {
-          <generic-disclosure [title]="'rubricAuthoring.plan.looksAt' | t" [open]="true">
-            <p class="line">
-              {{ 'rubricAuthoring.threshold.label' | t }}:
-              <strong>{{ threshold() }}</strong>
-            </p>
-          </generic-disclosure>
-        }
-        @case ('style') {
-          <generic-disclosure [title]="'rubricAuthoring.plan.looksAt' | t" [open]="true">
+      <generic-disclosure
+        flush
+        [order]="1"
+        [title]="'rubricAuthoring.plan.looksAt' | t"
+        [summary]="looksAtSummary()"
+        [open]="true"
+      >
+        @switch (area()) {
+          @case ('correctness') {
+            <p class="line">{{ 'rubricAuthoring.dimensionHints.correctness' | t }}</p>
+          }
+          @case ('style') {
             <p class="line" [class.line-off]="styleWeightless()">
               @if (styleWeightless()) {
                 {{ 'rubricAuthoring.style.weightless' | t }}
@@ -84,34 +103,69 @@ import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weig
             >
               {{ 'rubricAuthoring.style.open' | t }}
             </generic-button>
-          </generic-disclosure>
-        }
-        @case ('customCriteria') {
-          @if (applicable()) {
+          }
+          @case ('customCriteria') {
+            @if (applicable()) {
+              <p class="line">
+                {{
+                  'rubricAuthoring.areas.criteriaCount'
+                    | t: { active: activeCriteriaCount(), total: applicableCriteriaCount() }
+                }}
+              </p>
+            }
+            <!-- Not wrapped in another disclosure: the panel has its own category disclosures. -->
+            @if (showCriteria()) {
+              <app-rubric-criteria-panel
+                [catalog]="catalog()"
+                [language]="language()"
+                [criteria]="criteria()"
+                [pendingPolicy]="pendingPolicy()"
+                [issuesByCriterion]="issuesByCriterion()"
+                [policyError]="policyError()"
+                [weightsOfTotal]="weightsOfTotal()"
+                [blockPercent]="share()"
+                [disabled]="saving() || !applicable()"
+                (criterionChange)="criterionChange.emit($event)"
+                (policyChange)="policyChange.emit($event)"
+              />
+            }
+          }
+          @default {
             <p class="line">
-              {{
-                'rubricAuthoring.areas.criteriaCount'
-                  | t: { active: activeCriteriaCount(), total: applicableCriteriaCount() }
-              }}
+              {{ 'rubricAuthoring.dimensionHints.' + area() | t }}
             </p>
           }
-          <!-- Not wrapped in a disclosure: the panel has its own category disclosures. -->
-          @if (showCriteria()) {
-            <app-rubric-criteria-panel
-              [catalog]="catalog()"
-              [language]="language()"
-              [criteria]="criteria()"
-              [pendingPolicy]="pendingPolicy()"
-              [issuesByCriterion]="issuesByCriterion()"
-              [policyError]="policyError()"
-              [weightsOfTotal]="weightsOfTotal()"
-              [blockPercent]="share()"
-              [disabled]="saving() || !applicable()"
-              (criterionChange)="criterionChange.emit($event)"
-              (policyChange)="policyChange.emit($event)"
-            />
-          }
         }
+      </generic-disclosure>
+
+      <generic-disclosure
+        flush
+        [order]="2"
+        [title]="'rubricAuthoring.plan.whenTitle' | t"
+        [summary]="
+          (applicable() ? 'rubricAuthoring.plan.always' : 'rubricAuthoring.plan.never') | t
+        "
+      >
+        <p class="line">
+          {{
+            (applicable() ? 'rubricAuthoring.plan.whenAlways' : 'rubricAuthoring.notApplicable') | t
+          }}
+        </p>
+      </generic-disclosure>
+
+      @if (area() === 'correctness') {
+        <generic-disclosure
+          flush
+          [order]="3"
+          [title]="'rubricAuthoring.plan.minimumTitle' | t"
+          [summary]="('rubricAuthoring.threshold.label' | t) + ': ' + threshold()"
+        >
+          <p class="line">
+            {{ 'rubricAuthoring.threshold.label' | t }}:
+            <strong>{{ threshold() }}</strong>
+          </p>
+          <p class="line">{{ 'rubricAuthoring.plan.minimumNote' | t }}</p>
+        </generic-disclosure>
       }
     </section>
   `,
@@ -130,6 +184,23 @@ export class PlanAreaPanelComponent {
   readonly saving = input(false);
   /** Correctness threshold (read-only). */
   readonly threshold = input<string | number>('-');
+  /** One line the closed "what it looks at" section keeps in view. */
+  protected readonly looksAtSummary = computed(() => {
+    this.i18n.lang();
+    if (this.area() === 'style' && !this.styleWeightless()) {
+      return this.i18n.t('rubricAuthoring.style.summary', {
+        active: this.activeStyleCount(),
+        total: this.totalStyleCount(),
+      });
+    }
+    return this.area() === 'customCriteria' && this.applicable()
+      ? this.i18n.t('rubricAuthoring.areas.criteriaCount', {
+          active: this.activeCriteriaCount(),
+          total: this.applicableCriteriaCount(),
+        })
+      : '';
+  });
+  private readonly i18n = inject(I18nPort);
 
   readonly styleWeightless = input(false);
   readonly activeStyleCount = input(0);
