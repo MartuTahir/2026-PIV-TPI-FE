@@ -86,6 +86,7 @@
   flex-direction: column;
   gap: var(--space-3, 0.75rem);
   min-width: 0;
+  padding: var(--space-4, 1rem) var(--space-5, 1.5rem);
 }
 
 .rubric-heading {

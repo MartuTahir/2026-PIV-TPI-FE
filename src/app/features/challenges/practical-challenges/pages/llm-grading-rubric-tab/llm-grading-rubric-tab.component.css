@@ -17,6 +17,7 @@
 
 .plan-main {
   min-width: 0;
+  padding: var(--space-4, 1rem) var(--space-5, 1.5rem);
 }
 
 .side-bottom {
