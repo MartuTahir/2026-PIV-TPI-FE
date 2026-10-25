@@ -21,26 +21,41 @@ describe('NotificationGuideDrawerComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('shows the student steps and hides the course-bot setup', async () => {
+  it('shows the student channel steps and hides the course-bot setup', async () => {
     component.open.set(true);
     fixture.detectChanges();
     await fixture.whenStable();
 
     expect(host().textContent).toContain('Guía de notificaciones');
     expect(host().textContent).toContain('Estás viendo lo que te toca como alumno');
-    expect(component.tabs().map(tab => tab.id)).toEqual(['join', 'personal']);
-    expect(component.activeTab()).toBe('join');
-    expect(host().textContent).toContain('Mirá tus invitaciones');
+    expect(component.tabs().map(tab => tab.id)).toEqual(['personal']);
+    expect(component.activeTab()).toBe('personal');
+    expect(host().textContent).toContain('Esto es un chat privado');
+    expect(host().textContent).not.toContain('Agregá el bot de la facultad');
+    expect(host().textContent).not.toContain('Mirá tus invitaciones');
     expect(host().textContent).not.toContain('1:1');
     expect(host().textContent).not.toContain('1:N');
     expect(host().textContent?.toLowerCase()).not.toContain('webhook');
+  });
 
-    component.onTabChange('personal');
+  it('shows the invitation steps instead of the channel setup', async () => {
+    fixture.componentRef.setInput('topic', 'invitations');
+    component.open.set(true);
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(component.activeTab()).toBe('personal');
-    expect(host().textContent).toContain('Esto es un chat privado');
+    expect(host().textContent).toContain('Guía de invitaciones');
+    expect(component.tabs().map(tab => tab.id)).toEqual(['join']);
+    expect(host().textContent).toContain('Mirá tus invitaciones');
+    expect(host().textContent).not.toContain('Agregá el bot de la facultad');
+
+    fixture.componentRef.setInput('forProfessor', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.tabs().map(tab => tab.id)).toEqual(['send']);
+    expect(host().textContent).toContain('Elegí el curso');
+    expect(host().textContent).not.toContain('Creá el grupo del curso');
   });
 
   it('shows the professor how to set up the course bots', async () => {

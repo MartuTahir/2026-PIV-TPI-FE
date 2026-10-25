@@ -16,9 +16,7 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericIcon,
-  GenericIconButton,
   GenericSpinner,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -52,9 +50,7 @@ import { NotificationGuideDrawerComponent } from '../notification-guide-drawer/n
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
-    GenericIconButton,
     GenericSpinner,
-    GenericTooltip,
     TPipe,
     DiscordReturnDrawerComponent,
     ExternalGroupLinksComponent,
@@ -91,18 +87,6 @@ export class ExternalGroupsPanelComponent {
   readonly reopeningCampaign = signal(false);
   readonly purging = signal(false);
   readonly guideOpen = signal(false);
-
-  groupsManual(): string {
-    const steps = ['telegram', 'discord'] as const;
-    return steps
-      .flatMap(channel =>
-        [1, 2, 3, 4].map(
-          step =>
-            `${this.i18n.t(`notifications.guide.${channel}.step${step}Title`)} ${this.i18n.t(`notifications.guide.${channel}.step${step}Desc`)}`,
-        ),
-      )
-      .join(' ');
-  }
 
   readonly heading = computed(() => {
     this.i18n.lang();

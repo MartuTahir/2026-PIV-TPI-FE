@@ -6708,6 +6708,7 @@
       "messageHistory": "Message history",
       "composeTitle": "Write a message",
       "private": "Private messages",
+      "privateHelp": "Each person gets it in their own chat.",
       "namePlaceholder": "Name",
       "draftPlaceholder": "New message for the broadcast to student groups",
       "hint": "Text only · You can use @name to mention someone",
@@ -21349,6 +21350,7 @@
     },
     "invitations": {
       "lead": "Invitations to the Telegram groups and Discord servers of your courses. Each group is accepted or declined on its own.",
+      "what": "What an invitation is",
       "telegramTitle": "Telegram group of {{ course }}",
       "discordTitle": "Discord server of {{ course }}",
       "telegramHelp": "Accepting opens Telegram and sends your join request; the teacher approves it in the group.",
@@ -21570,6 +21572,26 @@
       "closeLabel": "Close guide",
       "audienceProfessor": "You are seeing what you do as a teacher: set up the course group and, if you want, your private chat.",
       "audienceStudent": "You are seeing what you do as a student: join the course group and, if you want, get notices in a private chat.",
+      "audienceStudentChannels": "You are seeing what you do as a student: link a private chat so your notices reach you.",
+      "invitations": {
+        "title": "Invitation guide",
+        "subtitle": "Each group is accepted or declined on its own.",
+        "audienceProfessor": "You are seeing what you do as a teacher: tell students when the course group is ready.",
+        "audienceStudent": "You are seeing what you do as a student: accept or decline each group invitation.",
+        "tabs": {
+          "send": "Course invitations"
+        },
+        "send": {
+          "step1Title": "1. Pick the course",
+          "step1Desc": "On Invitations you pick the course. There you see whether the Telegram group and the Discord server are ready.",
+          "step2Title": "2. Save the link",
+          "step2Desc": "When you paste a new link and tap Save groups, we tell the students of that course.",
+          "step3Title": "3. Each person answers",
+          "step3Desc": "Each student gets their own invitation. Accept opens Telegram or Discord. Decline keeps them out of the group.",
+          "step4Title": "4. Grades do not go to the group",
+          "step4Desc": "Joining the group does not send grades or private messages. Those reach the personal chat, if they linked it in Channel settings."
+        }
+      },
       "tabs": {
         "join": "Your course groups",
         "telegram": "Telegram group",

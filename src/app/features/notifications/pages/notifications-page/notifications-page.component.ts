@@ -58,6 +58,7 @@ import { NotificationChannelsComponent } from '../../ui/notification-channels/no
 import { NotificationFiltersComponent } from '../../ui/notification-filters/notification-filters.component';
 import { InvitationListComponent } from '../../ui/invitation-list/invitation-list.component';
 import { InvitationManagerComponent } from '../../ui/invitation-manager/invitation-manager.component';
+import { NotificationGuideDrawerComponent } from '../../ui/notification-guide-drawer/notification-guide-drawer.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Items per page, as agreed for this screen. */
@@ -101,6 +102,7 @@ const TABS_ID_PREFIX = 'notifications';
     NotificationFiltersComponent,
     InvitationListComponent,
     InvitationManagerComponent,
+    NotificationGuideDrawerComponent,
     TPipe,
   ],
   templateUrl: './notifications-page.component.html',
@@ -123,6 +125,7 @@ export class NotificationsPageComponent {
 
   /** Professors manage the invites of their courses; students answer them. */
   protected readonly isProfessor = computed(() => this.tokens.roles().includes('PROFESSOR'));
+  protected readonly invitationGuideOpen = signal(false);
   protected readonly isStudent = computed(() => this.tokens.roles().includes('STUDENT'));
   protected readonly hasInvitations = computed(() => this.isProfessor() || this.isStudent());
 

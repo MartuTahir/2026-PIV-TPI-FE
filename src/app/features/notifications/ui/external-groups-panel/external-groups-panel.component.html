@@ -2,21 +2,7 @@
   <section class="panel" [attr.aria-label]="heading()">
     <div class="panel-header">
       <div class="panel-header-title">
-        <h3 class="panel-title">
-          {{ heading() }}
-          @if (canConfigure()) {
-            <generic-tooltip [text]="groupsManual()">
-              <button
-                genericIconButton
-                type="button"
-                class="help-mark"
-                [attr.aria-label]="'notifications.guide.openButton' | t"
-              >
-                ?
-              </button>
-            </generic-tooltip>
-          }
-        </h3>
+        <h3 class="panel-title">{{ heading() }}</h3>
         @if (isCampaignClosed()) {
           <generic-badge tone="neutral" size="sm">
             {{ 'notifications.externalGroups.statusClosed' | t }}
@@ -139,6 +125,7 @@
 
     <app-notification-guide-drawer
       [(open)]="guideOpen"
+      topic="invitations"
       [forProfessor]="canConfigure()"
       (closed)="onGuideClosed()"
     />

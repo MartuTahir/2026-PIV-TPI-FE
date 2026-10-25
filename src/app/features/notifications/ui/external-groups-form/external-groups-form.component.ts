@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  inject,
   input,
   linkedSignal,
   output,
@@ -12,15 +11,13 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
-  GenericIconButton,
   GenericInput,
   GenericSelect,
   GenericSpinner,
-  GenericTooltip,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 import type {
@@ -39,11 +36,9 @@ import { telegramAppHref } from '../../data-access/telegram-app-link';
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
-    GenericIconButton,
     GenericInput,
     GenericSelect,
     GenericSpinner,
-    GenericTooltip,
     HelpHintComponent,
     TPipe,
   ],
@@ -52,8 +47,6 @@ import { telegramAppHref } from '../../data-access/telegram-app-link';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ExternalGroupsFormComponent {
-  private readonly i18n = inject(I18nPort);
-
   readonly saving = input(false);
   readonly bind = input<TelegramBindCodeResponse | null>(null);
   readonly discordInvite = input<DiscordBotInviteResponse | null>(null);
@@ -98,21 +91,6 @@ export class ExternalGroupsFormComponent {
     titleKey: 'notifications.help.discordThreadTitle',
     stepKeys: ['notifications.help.discordThreadStep1', 'notifications.help.discordThreadStep2'],
   };
-
-  /** The bot setup instructions, shown from the "?" instead of as a paragraph. */
-  readonly botSetupHelp = computed(() => {
-    this.i18n.lang();
-    return [
-      'notifications.externalGroups.setupLead',
-      'notifications.externalGroups.setupStep1',
-      'notifications.externalGroups.setupStep2',
-      'notifications.externalGroups.setupStep3',
-      'notifications.externalGroups.setupStep4',
-      'notifications.externalGroups.setupStep5',
-    ]
-      .map(key => this.i18n.t(key))
-      .join(' ');
-  });
 
   submit(): void {
     const rawTelegramThread = this.telegramThreadId().trim();

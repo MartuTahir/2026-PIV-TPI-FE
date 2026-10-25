@@ -17,10 +17,8 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericIcon,
-  GenericIconButton,
   GenericSpinner,
   GenericSwitch,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format/regional-format.service';
@@ -70,10 +68,8 @@ function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
-    GenericIconButton,
     GenericSpinner,
     GenericSwitch,
-    GenericTooltip,
     DiscordMarkComponent,
     DiscordReturnDrawerComponent,
     NotificationGuideDrawerComponent,
@@ -378,12 +374,6 @@ export class NotificationChannelsComponent {
         this.toast.error(this.i18n.t('notifications.personalPreferences.errorSaving'));
       },
     });
-  }
-
-  channelManual(channel: 'telegram' | 'discord'): string {
-    return [1, 2, 3, 4]
-      .map(step => this.i18n.t(`notifications.personalPreferences.${channel}.step${step}`))
-      .join(' ');
   }
 
   formatExpiresAt(iso: string): string {

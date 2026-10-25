@@ -78,27 +78,28 @@ import {
                   <span class="request-text">
                     {{ 'chat.requests.invitedTo' | t: { group: invitation.groupTitle } }}
                   </span>
-                  <div class="request-actions">
-                    <generic-button
-                      size="sm"
-                      type="button"
-                      class="request-accept"
-                      [disabled]="pendingIds().has(invitation.invitationId)"
-                      (click)="acceptInvitation.emit(invitation)"
-                    >
-                      {{ 'chat.requests.accept' | t }}
-                    </generic-button>
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      type="button"
-                      class="request-decline"
-                      [disabled]="pendingIds().has(invitation.invitationId)"
-                      (click)="declineInvitation.emit(invitation)"
-                    >
-                      {{ 'chat.requests.decline' | t }}
-                    </generic-button>
-                  </div>
+                </div>
+                <div class="request-actions">
+                  <button
+                    genericIconButton
+                    type="button"
+                    class="request-accept"
+                    [disabled]="pendingIds().has(invitation.invitationId)"
+                    [attr.aria-label]="'chat.requests.accept' | t"
+                    (click)="acceptInvitation.emit(invitation)"
+                  >
+                    <generic-icon name="check" [size]="16" />
+                  </button>
+                  <button
+                    genericIconButton
+                    type="button"
+                    class="request-decline"
+                    [disabled]="pendingIds().has(invitation.invitationId)"
+                    [attr.aria-label]="'chat.requests.decline' | t"
+                    (click)="declineInvitation.emit(invitation)"
+                  >
+                    <generic-icon name="close" [size]="16" />
+                  </button>
                 </div>
               </li>
             }
@@ -283,7 +284,16 @@ import {
     .request-actions {
       display: flex;
       flex: 0 0 auto;
+      align-items: center;
       gap: var(--space-1);
+    }
+
+    .request-accept.tpi-btn {
+      color: var(--tpi-primary);
+    }
+
+    .request-decline.tpi-btn {
+      color: var(--tpi-danger);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

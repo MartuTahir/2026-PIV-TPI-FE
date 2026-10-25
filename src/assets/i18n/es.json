@@ -6708,6 +6708,7 @@
       "messageHistory": "Historial de mensajes",
       "composeTitle": "Redactar mensaje",
       "private": "Mensajes privados",
+      "privateHelp": "Cada persona lo recibe en su propio chat.",
       "namePlaceholder": "Nombre",
       "draftPlaceholder": "Nuevo mensaje para la difusión de mensajes a grupos de alumnos",
       "hint": "Solo texto · Podés usar @nombre para mencionar",
@@ -21349,6 +21350,7 @@
     },
     "invitations": {
       "lead": "Invitaciones a los grupos de Telegram y Discord de tus cursos. Cada grupo se acepta o se rechaza por separado.",
+      "what": "Qué es una invitación",
       "telegramTitle": "Grupo de Telegram de {{ course }}",
       "discordTitle": "Servidor de Discord de {{ course }}",
       "telegramHelp": "Al aceptar se abre Telegram y se envía tu solicitud de ingreso; el docente la aprueba en el grupo.",
@@ -21570,6 +21572,26 @@
       "closeLabel": "Cerrar guía",
       "audienceProfessor": "Estás viendo lo que te toca como docente: armar el grupo del curso y, si querés, tu chat privado.",
       "audienceStudent": "Estás viendo lo que te toca como alumno: entrar al grupo del curso y, si querés, recibir avisos en un chat privado.",
+      "audienceStudentChannels": "Estás viendo lo que te toca como alumno: vincular un chat privado para recibir tus avisos.",
+      "invitations": {
+        "title": "Guía de invitaciones",
+        "subtitle": "Cada grupo se acepta o se rechaza por separado.",
+        "audienceProfessor": "Estás viendo lo que te toca como docente: avisarles a los alumnos cuando el grupo del curso está listo.",
+        "audienceStudent": "Estás viendo lo que te toca como alumno: aceptar o rechazar la invitación de cada grupo.",
+        "tabs": {
+          "send": "Invitaciones del curso"
+        },
+        "send": {
+          "step1Title": "1. Elegí el curso",
+          "step1Desc": "En Invitaciones elegís el curso. Ahí ves si el grupo de Telegram y el servidor de Discord están listos.",
+          "step2Title": "2. Guardá el enlace",
+          "step2Desc": "Cuando pegás un enlace nuevo y tocás Guardar grupos, les avisamos a los alumnos de ese curso.",
+          "step3Title": "3. Cada uno responde",
+          "step3Desc": "La invitación le llega a cada alumno por separado. Aceptar abre Telegram o Discord. Rechazar no lo suma al grupo.",
+          "step4Title": "4. Las notas no van al grupo",
+          "step4Desc": "Entrar al grupo no manda notas ni mensajes privados. Eso llega al chat personal, si lo vinculó en Configuración de canales."
+        }
+      },
       "tabs": {
         "join": "Grupos de tus cursos",
         "telegram": "Grupo de Telegram",
