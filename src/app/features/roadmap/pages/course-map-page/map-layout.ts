@@ -266,6 +266,16 @@ export function unitRadiusOf(spread: number): number {
   return Math.max(MIN_UNIT_RADIUS, spread + NODE_SLOT_WIDTH / 2 + 16);
 }
 
+/**
+ * Radius a unit of `count` nodes needs when they sit in a compact block: half the side of the
+ * smallest square grid that fits them. It never depends on the simulation, so a unit cannot start
+ * larger than its own nodes justify.
+ */
+export function compactSpread(count: number): number {
+  const columns = Math.max(1, Math.ceil(Math.sqrt(count)));
+  return (columns * (NODE_SLOT_WIDTH + NODE_MIN_GAP)) / 2;
+}
+
 /** Circle a unit is placed with, before its nodes are laid out. */
 export interface UnitSeed {
   id: string;

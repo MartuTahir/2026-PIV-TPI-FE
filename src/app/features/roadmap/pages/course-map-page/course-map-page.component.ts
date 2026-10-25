@@ -92,6 +92,7 @@ import { RoadmapGraphViewService } from '../../data-access/roadmap-http/graph-vi
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import {
   COLLAPSED_UNIT_RADIUS,
+  compactSpread,
   edgeGeometry,
   layoutChildCircles,
   layoutCollapsedRing,
@@ -1048,16 +1049,35 @@ export class CourseMapPageComponent {
       members: readonly NodeDraft[],
       center: Point,
     ): Map<string, Point> => {
+      const saved = this.savedPointsOf(members);
       const placed = layoutForceNodes(
         members.map(member => member.id),
         prerequisites,
-        { seed: seedOf(unitId), center, saved: this.savedPointsOf(members) },
+        { seed: seedOf(unitId), center, saved },
       );
       const points = new Map<string, Point>();
       for (const member of members) {
         const point = placed.get(member.id) ?? center;
         const offset = free.get(member.id);
         points.set(member.id, offset ? { x: point.x + offset.x, y: point.y + offset.y } : point);
+      }
+      // A unit with nothing saved starts compact: a couple of outliers from the simulation must not
+      // stretch the circle over an empty ring. Saved positions stay where the teacher left them.
+      if (saved.size === 0 && points.size > 1) {
+        const list = [...points.values()];
+        const cx = list.reduce((sum, point) => sum + point.x, 0) / list.length;
+        const cy = list.reduce((sum, point) => sum + point.y, 0) / list.length;
+        const spread = list.reduce(
+          (max, point) => Math.max(max, Math.hypot(point.x - cx, point.y - cy)),
+          0,
+        );
+        const cap = compactSpread(points.size);
+        if (spread > cap) {
+          const factor = cap / spread;
+          for (const [id, point] of points) {
+            points.set(id, { x: cx + (point.x - cx) * factor, y: cy + (point.y - cy) * factor });
+          }
+        }
       }
       return points;
     };
