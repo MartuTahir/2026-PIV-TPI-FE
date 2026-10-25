@@ -570,6 +570,28 @@
   pointer-events: none;
 }
 
+/* A node picked as a prerequisite: a second ring, dashed and numbered, never colour alone. */
+.node-requirement-ring {
+  fill: none;
+  stroke: var(--tpi-primary);
+  stroke-width: 2;
+  stroke-dasharray: 2 3;
+  pointer-events: none;
+}
+
+.node-requirement-order-bg {
+  fill: var(--bg-surface);
+  stroke: var(--tpi-primary);
+  stroke-width: 2;
+}
+
+.node-requirement-order-text {
+  fill: var(--tpi-text);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  pointer-events: none;
+}
+
 .map-minimap {
   position: absolute;
   right: 1rem;

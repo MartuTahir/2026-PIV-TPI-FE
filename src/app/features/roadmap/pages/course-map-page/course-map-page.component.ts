@@ -54,7 +54,19 @@ import {
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { combinedRuleOf, flatRule, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
-import { draftFromRule, draftLeafIds, draftToRule, removeDraftLeaf, requirementSummary, setDraftOp, type RequirementDraft } from '../../domain/requirement-picker';
+import {
+  draftFromRule,
+  draftLeafIds,
+  draftToRule,
+  invalidMinXpGroupIds,
+  removeDraftLeaf,
+  requirementGroupViews,
+  requirementSummary,
+  setDraftOp,
+  toggleDraftLeaf,
+  type RequirementDraft,
+  type RequirementDraftNode,
+} from '../../domain/requirement-picker';
 import {
   nodeRuleCandidates,
   prerequisitesOf,
@@ -604,6 +616,19 @@ export class CourseMapPageComponent {
   readonly liveAnnouncement = signal('');
   /** Edge the keyboard focused: its label shows even when the density hid it. */
   readonly focusedEdgeId = signal<string | null>(null);
+
+  /**
+   * Node whose prerequisites the map is picking (PR 4): the plainly selected node. With the mode
+   * open, Ctrl/Cmd + click (or Space / Enter on a focused node) adds and removes prerequisites.
+   */
+  readonly multiOwnerId = signal<string | null>(null);
+  /**
+   * Rule being built, as the same draft the requirements picker edits: a leaf per picked node, the
+   * all / any choice at its root and the saved groups untouched. Keeping the picker's draft is what
+   * lets the map reuse its removals, its operator choice and `draftToRule` when saving.
+   */
+  private readonly multiDraft = signal<RequirementDraft | null>(null);
+  readonly multiSaving = signal(false);
 
   /**
    * Many units open at once shrink every node to fit the canvas. Start with one open and collapse
@@ -1518,6 +1543,8 @@ export class CourseMapPageComponent {
    * map, so the two gestures do not fight over the same pointer.
    */
   startNodeDrag(node: N, event: PointerEvent): void {
+    // The modifier belongs to the prerequisite picker: no drag, no plain selection either.
+    if (event.ctrlKey || event.metaKey) return;
     if (this.connectSourceId() || node.kind !== 'node' || node.boundary) return;
     if (event.button !== 0) return;
     event.stopPropagation();
@@ -1534,6 +1561,8 @@ export class CourseMapPageComponent {
    * local to this visit until the graph endpoint accepts a unit position.
    */
   startUnitDrag(unit: SectionGroupBounds, event: PointerEvent): void {
+    // Ctrl / Cmd + click picks a prerequisite node; it never moves a unit bubble.
+    if (event.ctrlKey || event.metaKey) return;
     if (this.connectSourceId() || event.button !== 0) return;
     const point = this.canvasPoint(event);
     if (!point) return;
@@ -1553,8 +1582,10 @@ export class CourseMapPageComponent {
    * Click on a unit circle. A drag ends with a click too, and selecting the unit would expand it
    * and collapse the rest; the click that closes a drag is therefore ignored.
    */
-  onUnitClick(sectionId: string, event: Event): void {
+  onUnitClick(sectionId: string, event: MouseEvent): void {
     event.stopPropagation();
+    // The modifier belongs to the node prerequisite picker: a unit is not one here.
+    if (event.ctrlKey || event.metaKey) return;
     if (this.suppressUnitClick) {
       this.suppressUnitClick = false;
       return;
@@ -2352,6 +2383,8 @@ export class CourseMapPageComponent {
   }
 
   select(id: string): void {
+    // Another anchor closes the multi-selection: its draft belongs to the node selected before.
+    if (this.multiOwnerId() && this.multiOwnerId() !== id) this.cancelMultiSelection(false);
     if (id) {
       const section = this.store.sectionById(id);
       if (section) {
@@ -2454,6 +2487,10 @@ export class CourseMapPageComponent {
         keys: [this.i18n.t('courseMap.shortcutKeySpace')],
         label: this.i18n.t('courseMap.shortcutSelect'),
       },
+      {
+        keys: ['Ctrl / ⌘', '+', this.i18n.t('courseMap.shortcutKeyClick')],
+        label: this.i18n.t('courseMap.shortcutMulti'),
+      },
       { keys: ['Enter'], label: this.i18n.t('courseMap.shortcutOpenPanel') },
       { keys: ['C'], label: this.i18n.t('courseMap.shortcutConnect') },
       { keys: ['E'], label: this.i18n.t('courseMap.shortcutEdges') },
@@ -2550,6 +2587,219 @@ export class CourseMapPageComponent {
       node.id,
       tree ? { mode: next.op, prerequisiteIds: ids, rule: tree } : { mode: next.op, prerequisiteIds: [] },
       () => undefined,
+    );
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Multi-selection of prerequisites on the graph (PR 4). It is the same rule the fold and the
+  // picker read, only picked with the map instead of with the canvas: the draft comes from
+  // `draftFromRule`, every change goes through the picker helpers and the save through
+  // `draftToRule`, so the two screens can never build different rules.
+  // -------------------------------------------------------------------------------------------
+
+  /** Whether the side panel is building a rule instead of reading the selected node. */
+  readonly multiSelecting = computed(() => this.multiOwnerId() !== null);
+
+  /** The picked elements, in the order they will be saved and numbered on the map. */
+  readonly multiRows = computed<RequirementsRuleRow[]>(() => {
+    const draft = this.multiDraft();
+    return draft ? draftLeafIds(draft).map(id => this.requirementRowOf(id)) : [];
+  });
+
+  /** All / any of the rule being built; a flat list starts with the saved one. */
+  readonly multiMode = computed<PrerequisiteMode>(() => this.multiDraft()?.op ?? 'AND');
+
+  /** 1-based place of a node in the rule, 0 when it is not part of it; the map prints it. */
+  private readonly multiOrder = computed<ReadonlyMap<string, number>>(() => {
+    const order = new Map<string, number>();
+    const draft = this.multiDraft();
+    if (draft) draftLeafIds(draft).forEach((id, index) => order.set(id, index + 1));
+    return order;
+  });
+
+  multiOrderOf(nodeId: string): number {
+    return this.multiOrder().get(nodeId) ?? 0;
+  }
+
+  /** What the accessible name of a node adds when it is one of the prerequisites picked. */
+  multiOrderLabel(nodeId: string): string {
+    const order = this.multiOrderOf(nodeId);
+    return order ? ` · ${this.i18n.t('courseMap.multiSelectedOrder', { n: order })}` : '';
+  }
+
+  /**
+   * Action of the panel by what the rule is: one operator is a rule, mixed AND and OR is a group of
+   * rules. The text follows the same call the save makes, so it never promises another thing.
+   */
+  readonly multiSubmitLabel = computed(() => {
+    this.i18n.lang();
+    const draft = this.multiDraft();
+    if (!draft) return '';
+    const operators = new Set(
+      requirementGroupViews(
+        draft,
+        id => this.elementNameOf(id),
+        id => this.i18n.t('requirementsPicker.groupLabel', { n: id }),
+      ).map(group => group.op),
+    );
+    return this.i18n.t(
+      operators.size > 1 ? 'courseMap.multiCreateGroup' : 'courseMap.multiCreateRule',
+    );
+  });
+
+  /**
+   * Ctrl/Cmd + click, or Space / Enter on the focused node: the node joins the rule of the selected
+   * node or leaves it. The plain selection never moves, so the panel keeps saying whose rule is
+   * being built, and a refused node says why in the live region instead of disappearing silently.
+   */
+  toggleRequirementSelection(node: N): void {
+    const owner = this.selected();
+    if (owner?.kind !== 'node' || owner.boundary) {
+      this.liveAnnouncement.set(this.i18n.t('courseMap.multiNeedsNode'));
+      return;
+    }
+    if (node.boundary) {
+      this.liveAnnouncement.set(this.i18n.t('courseMap.multiNotAllowed', { name: node.label }));
+      return;
+    }
+    if (this.multiOwnerId() !== owner.id) this.startMultiSelection(owner);
+    const draft = this.multiDraft();
+    if (!draft) return;
+    if (draftLeafIds(draft).includes(node.id)) {
+      this.multiDraft.set(removeDraftLeaf(draft, node.id));
+      this.liveAnnouncement.set(this.i18n.t('courseMap.multiRemoved', { name: node.label }));
+      return;
+    }
+    if (node.id === owner.id || !this.canRequire(owner.id, node.id)) {
+      // Same rule as the picker and the rules editor: the node must come before the owner in its
+      // unit and the new edge must close no `requires` cycle.
+      this.liveAnnouncement.set(this.i18n.t('courseMap.multiNotAllowed', { name: node.label }));
+      return;
+    }
+    this.multiDraft.set(toggleDraftLeaf(draft, node.id));
+    this.liveAnnouncement.set(this.i18n.t('courseMap.multiAdded', { name: node.label }));
+  }
+
+  /** Opens the mode from the selected node, starting from its saved rule: nothing is lost. */
+  private startMultiSelection(owner: N): void {
+    if (owner.kind !== 'node' || owner.boundary) return;
+    if (this.multiOwnerId() === owner.id) return;
+    const saved =
+      this.savedRuleOf(owner.id) ??
+      flatRule(this.savedModeOf(owner.id), this.savedPrerequisitesOf(owner.id));
+    // Everything the roadmap knows is a valid reference. A prerequisite of another unit stays; only
+    // an element that no longer exists is dropped, and the live region says how many.
+    const known = new Set([
+      ...this.allActivities().map(activity => activity.id),
+      ...this.sections().map(section => section.id),
+    ]);
+    const { draft, dropped } = draftFromRule(saved, known);
+    this.multiOwnerId.set(owner.id);
+    this.multiDraft.set(this.flattenSingleGroups(draft));
+    this.liveAnnouncement.set(
+      dropped.length
+        ? this.i18n.t('courseMap.multiDropped', { n: dropped.length })
+        : this.i18n.t('courseMap.multiStarted', { name: owner.label }),
+    );
+  }
+
+  /**
+   * A group of one operand says nothing and its minimum XP would be lost if it vanished, so only
+   * those without a minimum are dissolved. Empty groups never reach the draft: removing a leaf
+   * prunes them and `draftFromRule` leaves them out, so the saved rule never grows a group the
+   * picker would not create.
+   */
+  private flattenSingleGroups(draft: RequirementDraft): RequirementDraft {
+    const flatten = (node: RequirementDraftNode): RequirementDraftNode[] => {
+      if (node.kind === 'leaf') return [node];
+      const saysNothing = node.operands.length <= 1 && node.minXpText.trim() === '';
+      return saysNothing
+        ? node.operands.flatMap(flatten)
+        : [{ ...node, operands: node.operands.flatMap(flatten) }];
+    };
+    return { ...draft, operands: draft.operands.flatMap(flatten) };
+  }
+
+  /**
+   * Whether the owner's rule can require the node. Order stopped mattering (PR #1424): any other
+   * mandatory node of the roadmap qualifies, in the same or another unit and before or after the
+   * owner. Only the owner itself, boundary nodes, optional nodes and a cycle are refused.
+   */
+  private canRequire(ownerId: string, nodeId: string): boolean {
+    if (nodeId === ownerId) return false;
+    const target = this.allActivities().find(activity => activity.id === nodeId);
+    if (!target || !isEditableActivity(target) || !target.isMandatory) return false;
+    return !closesRequiresCycle(nodeId, ownerId, this.relationLinks());
+  }
+
+  /** Takes an element out of the rule from the panel, wherever it sits in the tree. */
+  removeMultiRequirement(itemId: string): void {
+    const draft = this.multiDraft();
+    if (!draft) return;
+    this.multiDraft.set(removeDraftLeaf(draft, itemId));
+    this.liveAnnouncement.set(
+      this.i18n.t('courseMap.multiRemoved', { name: this.elementNameOf(itemId) }),
+    );
+  }
+
+  /** All / any of the picked elements; the groups keep their own operator. */
+  setMultiMode(mode: PrerequisiteMode): void {
+    this.multiDraft.update(draft => (draft ? setDraftOp(draft, 0, mode) : draft));
+  }
+
+  /** Esc, the close button or another anchor: the mode closes and nothing is saved. */
+  cancelMultiSelection(announce = true): void {
+    const wasOpen = this.multiOwnerId() !== null;
+    this.multiOwnerId.set(null);
+    this.multiDraft.set(null);
+    this.multiSaving.set(false);
+    if (wasOpen && announce) {
+      this.liveAnnouncement.set(this.i18n.t('courseMap.multiCancelled'));
+    }
+  }
+
+  /** The groups are still edited in the shared rules editor, which owns their minimum XP. */
+  editMultiRuleGroups(ownerId: string): void {
+    this.cancelMultiSelection(false);
+    this.openRules(ownerId);
+  }
+
+  /**
+   * Saves the picked prerequisites as the node's rule, keeping the all / any mode. An empty list
+   * saves a clean rule without a tree, exactly like the fold's removal does.
+   */
+  saveMultiRequirements(): void {
+    const ownerId = this.multiOwnerId();
+    const draft = this.multiDraft();
+    if (!ownerId || !draft || this.multiSaving()) return;
+    if (invalidMinXpGroupIds(draft).length > 0) {
+      this.liveAnnouncement.set(this.i18n.t('courseMap.multiInvalidXp'));
+      return;
+    }
+    const ids = draftLeafIds(draft);
+    const order = new Map(this.nodeCandidates(ownerId).map((entry, index) => [entry.id, index]));
+    const rule =
+      ids.length === 0 ? undefined : draftToRule(draft, id => order.get(id) ?? ids.length);
+    // The flat form is what the backend already knows: only a nested group or a minimum XP needs
+    // the tree, exactly as the picker decides. An empty list clears the rule without a tree.
+    const choice =
+      rule && needsRuleTree(rule)
+        ? { mode: draft.op, prerequisiteIds: ids, rule }
+        : { mode: draft.op, prerequisiteIds: ids };
+    this.multiSaving.set(true);
+    this.store.saveRules(
+      ownerId,
+      choice,
+      () => {
+        this.multiSaving.set(false);
+        this.graphTick.update(tick => tick + 1);
+        this.cancelMultiSelection(false);
+        this.liveAnnouncement.set(this.i18n.t('courseMap.multiSaved'));
+      },
+      () => {
+        this.multiSaving.set(false);
+        this.liveAnnouncement.set(this.i18n.t('courseMap.multiSaveFailed'));
+      },
     );
   }
 
@@ -2876,6 +3126,8 @@ export class CourseMapPageComponent {
     if (!target) return;
     this.store.removeActivity(target.sectionId, target.id, () => {
       if (this.selId() === target.id) this.selId.set('');
+      // The rule being built belonged to the node that is gone.
+      if (this.multiOwnerId() === target.id) this.cancelMultiSelection(false);
     });
   }
 
@@ -3022,13 +3274,18 @@ export class CourseMapPageComponent {
     }
   }
 
-  onNodeClick(n: N): void {
+  onNodeClick(n: N, event?: MouseEvent): void {
     if (this.connectSourceId()) {
       if (this.connectSourceId() === n.id) {
         this.cancelConnectMode();
       } else {
         this.confirmConnect(n.id);
       }
+      return;
+    }
+    // Ctrl / Cmd + click picks prerequisites: it never drags and never moves the plain selection.
+    if (event && (event.ctrlKey || event.metaKey)) {
+      this.toggleRequirementSelection(n);
       return;
     }
     this.select(n.id);
@@ -3055,6 +3312,9 @@ export class CourseMapPageComponent {
     } else if (e.key === 'Escape') {
       if (this.connectSourceId()) {
         this.cancelConnectMode();
+      } else if (this.multiOwnerId()) {
+        // Leaving the mode clears what was picked; nothing was saved before pressing the action.
+        this.cancelMultiSelection();
       } else {
         this.select('');
         this.selectedEdgeId.set(null);
@@ -3080,13 +3340,22 @@ export class CourseMapPageComponent {
       e.preventDefault();
       if (this.connectSourceId()) {
         this.confirmConnect(n.id);
+      } else if (this.selected()?.kind === 'node') {
+        // Enter and Space pick prerequisites, exactly like Ctrl + click (PR 4).
+        this.toggleRequirementSelection(n);
       } else {
         // Actions live in the panel: the keyboard opens it, it never triggers an action directly.
         this.select(n.id);
       }
     } else if (e.key === ' ') {
       e.preventDefault();
-      this.select(n.id);
+      if (this.connectSourceId()) {
+        this.select(n.id);
+      } else if (this.selected()?.kind === 'node') {
+        this.toggleRequirementSelection(n);
+      } else {
+        this.select(n.id);
+      }
     } else if (e.key === 'c' || e.key === 'C') {
       e.preventDefault();
       if (n.kind === 'node') {
@@ -3129,13 +3398,17 @@ export class CourseMapPageComponent {
     }
 
     if (best) {
-      this.select(best.id);
+      // With the multi-selection open the plain selection is the anchor of the rule: moving the
+      // focus must not change it, or the draft would be saved onto another node.
+      if (!this.multiOwnerId()) this.select(best.id);
       const el = document.getElementById(`node-elem-${best.id}`);
       el?.focus();
     }
   }
 
   startPan(e: PointerEvent): void {
+    // The modifier belongs to the prerequisite picker: it never pans the map under the pointer.
+    if (e.ctrlKey || e.metaKey) return;
     // Dragging a node or a unit is its own gesture: the canvas does not pan under it.
     if (this.draggingNodeId() || this.draggingUnitId()) return;
     this.dragging = true;

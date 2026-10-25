@@ -24,6 +24,8 @@ export interface RequirementsRuleRow {
  * The rule of a node or a unit, painted the way the prerequisites picker paints it: one list of
  * what the student has to complete, the all / any choice when it means something, and the way into
  * the groups. It only paints and reports: the caller owns the rule and decides when to save it.
+ * It is read in the selected node's fold and, with `editing`, it is the panel that builds the rule
+ * the multi-selection on the map is picking.
  */
 @Component({
   selector: 'app-requirements-rule-panel',
@@ -31,15 +33,27 @@ export interface RequirementsRuleRow {
   imports: [GenericBadge, GenericButton, GenericIcon, GenericSegmented, TPipe],
   styleUrl: './requirements-rule-panel.component.css',
   template: `
-    <section class="block" [attr.aria-label]="'requirementsPicker.sideTitle' | t">
-      <p class="block-title">{{ 'requirementsPicker.ruleLead' | t }}</p>
+    <section
+      class="block"
+      [attr.aria-label]="
+        (editing() ? 'requirementsPicker.editingTitle' : 'requirementsPicker.sideTitle') | t
+      "
+    >
+      <p class="block-title">
+        {{ (editing() ? 'requirementsPicker.editingLead' : 'requirementsPicker.ruleLead') | t }}
+      </p>
 
       @if (rows().length === 0) {
-        <p class="hint">{{ 'requirementsPicker.pickedEmpty' | t }}</p>
+        <p class="hint">
+          {{ (editing() ? 'requirementsPicker.editingEmpty' : 'requirementsPicker.pickedEmpty') | t }}
+        </p>
       } @else {
         <ul class="picked-list">
-          @for (row of rows(); track row.id) {
+          @for (row of rows(); track row.id; let position = $index) {
             <li class="picked-row">
+              @if (editing()) {
+                <span class="picked-order" aria-hidden="true">{{ position + 1 }}</span>
+              }
               <span class="picked-text">
                 <generic-badge size="sm" [tone]="row.kind === 'node' ? 'neutral' : 'primary'">
                   {{
@@ -74,6 +88,19 @@ export interface RequirementsRuleRow {
           />
         }
       }
+
+      <!-- The caller owns the label and when it may be pressed: the folded panel shows no action. -->
+      @if (submitLabel()) {
+        <generic-button
+          variant="primary"
+          size="sm"
+          class="submit"
+          [disabled]="submitDisabled()"
+          (click)="submitRule.emit()"
+        >
+          {{ submitLabel() }}
+        </generic-button>
+      }
     </section>
 
     <generic-button variant="link" size="sm" class="advanced-toggle" (click)="advanced.emit()">
@@ -86,10 +113,20 @@ export class RequirementsRulePanelComponent {
 
   readonly rows = input.required<readonly RequirementsRuleRow[]>();
   readonly mode = input<PrerequisiteMode>('AND');
+  /**
+   * The rule is being built on the map instead of being read in a fold: the panel then numbers
+   * the chosen elements and shows the action that saves the rule. Default off, so the folded use
+   * keeps its own texts and no action.
+   */
+  readonly editing = input(false);
+  /** Text of the action that saves the rule; empty (the default) hides it. */
+  readonly submitLabel = input('');
+  readonly submitDisabled = input(false);
 
   readonly remove = output<string>();
   readonly modeChange = output<PrerequisiteMode>();
   readonly advanced = output<void>();
+  readonly submitRule = output<void>();
 
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();

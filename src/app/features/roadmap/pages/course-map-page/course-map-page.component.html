@@ -397,14 +397,15 @@
               <g
                 [id]="'node-elem-' + n.id"
                 [attr.transform]="'translate(' + nodeX(n) + ' ' + nodeY(n) + ')'"
-                (click)="onNodeClick(n); $event.stopPropagation()"
+                (click)="onNodeClick(n, $event); $event.stopPropagation()"
                 (pointerdown)="startNodeDrag(n, $event)"
                 (keydown)="handleNodeKey(n, $event)"
                 tabindex="0"
                 role="button"
-                [attr.aria-label]="nodeAriaLabel(n)"
+                [attr.aria-label]="nodeAriaLabel(n) + multiOrderLabel(n.id)"
                 class="map-node"
                 [class.node-selected]="selected()?.id === n.id"
+                [class.node-requirement-selected]="multiOrderOf(n.id) > 0"
                 [class.node-connect-source]="connectSourceId() === n.id"
                 [class.node-locked]="n.available === false"
                 [class.node-optional]="n.mandatory === false"
@@ -415,7 +416,7 @@
                 [class.node-labels-compact]="!labelsWrapped()"
                 [class.node-labels-hidden]="!labelsReadable()"
               >
-                <title>{{ nodeAriaLabel(n) }}</title>
+                <title>{{ nodeAriaLabel(n) + multiOrderLabel(n.id) }}</title>
 
                 <g class="node-scale">
                   <!-- The node itself: one circle, no card -->
@@ -495,6 +496,24 @@
                   }
                   @if (connectSourceId() === n.id) {
                     <circle [attr.r]="n.r + 12" class="node-connect-ring" />
+                  }
+
+                  <!-- Picked as a prerequisite: a second ring plus its place in the rule, so the
+                       selection never rests on colour alone. -->
+                  @if (multiOrderOf(n.id); as requirementOrder) {
+                    <circle [attr.r]="n.r + 9" class="node-requirement-ring" />
+                    <g
+                      class="node-requirement-order"
+                      [attr.transform]="'translate(0 ' + (0 - n.r - 18) + ')'"
+                    >
+                      <title>
+                        {{ 'courseMap.multiSelectedOrder' | t: { n: requirementOrder } }}
+                      </title>
+                      <circle r="9" class="node-requirement-order-bg" />
+                      <text y="4" text-anchor="middle" class="node-requirement-order-text">
+                        {{ requirementOrder }}
+                      </text>
+                    </g>
                   }
                 </g>
               </g>
@@ -579,7 +598,48 @@
 
     <!-- Side Detail and Editing Panel: every action of the map lives here -->
     <aside class="map-side" aria-live="polite">
-      @if (selectedEdge(); as edge) {
+      @if (multiOwnerId(); as ownerId) {
+        <!-- Multi-selection: the panel builds the rule of the node the plain click selected. -->
+        <div class="side-head">
+          <generic-badge tone="primary" appearance="outline" size="sm">
+            {{ 'courseMap.prerequisites' | t }}
+          </generic-badge>
+          <generic-button
+            iconOnly
+            variant="ghost"
+            size="sm"
+            [ariaLabel]="'courseMap.closePanel' | t"
+            (click)="cancelMultiSelection()"
+          >
+            <generic-icon name="close" [size]="16" />
+          </generic-button>
+        </div>
+
+        <generic-title [level]="2" class="side-title">
+          {{ 'courseMap.multiTitle' | t: { name: nodeNameOf(ownerId) } }}
+        </generic-title>
+        <p class="side-text">{{ 'courseMap.multiHint' | t }}</p>
+
+        <div class="side-rule-panel">
+          <app-requirements-rule-panel
+            [editing]="true"
+            [rows]="multiRows()"
+            [mode]="multiMode()"
+            [submitLabel]="multiSubmitLabel()"
+            [submitDisabled]="multiSaving()"
+            (remove)="removeMultiRequirement($event)"
+            (modeChange)="setMultiMode($event)"
+            (submitRule)="saveMultiRequirements()"
+            (advanced)="editMultiRuleGroups(ownerId)"
+          />
+        </div>
+
+        <div class="side-actions">
+          <generic-button variant="ghost" size="sm" class="wide" (click)="cancelMultiSelection()">
+            {{ 'courseMap.multiCancel' | t }}
+          </generic-button>
+        </div>
+      } @else if (selectedEdge(); as edge) {
         <div class="side-head">
           <generic-badge tone="neutral" appearance="outline" size="sm">
             {{ 'courseMap.edgeDetails' | t }}
