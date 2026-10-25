@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCheckbox,
@@ -25,6 +26,8 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
+  GenericStepper,
+  type GenericStep,
   GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -78,12 +81,13 @@ function stringifyDefaultValue(value: unknown): string {
  * Drawer form for creating a new dynamic parameter definition (HU18, S3-07).
  *
  * Accessible by keyboard through OverlayFocusDirective, powered by signals,
- * and composed strictly with @2026-p4-fe/ui GenericDrawer components.
+ * guided by GenericStepper, and composed strictly with @2026-p4-fe/ui GenericDrawer components.
  */
 @Component({
   selector: 'app-parameter-create-drawer',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
@@ -93,6 +97,7 @@ function stringifyDefaultValue(value: unknown): string {
     GenericInput,
     GenericSelect,
     GenericSpinner,
+    GenericStepper,
     GenericTextarea,
     GenericTitle,
     HelpHintComponent,
@@ -112,6 +117,7 @@ export class ParameterCreateDrawerComponent {
 
   readonly open = input.required<boolean>();
   readonly defaultClassification = input<ParameterClassification>('COURSE');
+  readonly lockClassification = input<boolean>(false);
   readonly submitting = input<boolean>(false);
   readonly requestError = input<string | null>(null);
   readonly ownerMicroservice = model('T12_BACKOFFICE');
@@ -124,6 +130,8 @@ export class ParameterCreateDrawerComponent {
   readonly created = output<ParameterDefinitionRequest>();
   readonly cancelled = output<void>();
   readonly retryCapabilities = output<void>();
+
+  readonly currentStep = signal<number>(0);
 
   readonly selectedCapabilityKey = signal<string>(MANUAL_CAPABILITY);
 
@@ -375,6 +383,23 @@ export class ParameterCreateDrawerComponent {
     }
   });
 
+  readonly defaultValueHint = computed(() => {
+    switch (this.valueType()) {
+      case 'INTEGER':
+        return this.i18n.t('admin.backoffice.parameters.create.defaultValueIntegerHint');
+      case 'DECIMAL':
+        return this.i18n.t('admin.backoffice.parameters.create.defaultValueDecimalHint');
+      case 'STRING':
+        return this.i18n.t('admin.backoffice.parameters.create.defaultValueStringHint');
+      case 'ARRAY':
+        return this.i18n.t('admin.backoffice.parameters.create.defaultValueArrayHint');
+      case 'OBJECT':
+        return this.i18n.t('admin.backoffice.parameters.create.defaultValueObjectHint');
+      default:
+        return this.i18n.t('admin.backoffice.parameters.create.defaultValueHint');
+    }
+  });
+
   // Validations
   readonly keyError = computed(() => {
     const val = this.paramKey().trim();
@@ -446,62 +471,16 @@ export class ParameterCreateDrawerComponent {
   });
 
   readonly numericRangeError = computed(() => {
-    if (!this.isNumericType() || this.minValError() || this.maxValError()) {
+    if (!this.isNumericType()) {
       return '';
     }
-    const min = this.minVal().trim();
-    const max = this.maxVal().trim();
-    if (min !== '' && max !== '' && Number(min) > Number(max)) {
-      return this.i18n.t('admin.backoffice.parameters.create.validation.numericRangeOrder');
-    }
-    return '';
+    return this.rangeOrderError(
+      this.minVal(),
+      this.maxVal(),
+      this.minValError() || this.maxValError(),
+      'admin.backoffice.parameters.create.validation.numericRangeOrder',
+    );
   });
-
-  readonly minLengthError = computed(() =>
-    this.isStringType() ? this.countError(this.minLength()) : '',
-  );
-
-  readonly maxLengthError = computed(() =>
-    this.isStringType() ? this.countError(this.maxLength()) : '',
-  );
-
-  readonly lengthRangeError = computed(() =>
-    this.isStringType()
-      ? this.rangeOrderError(
-          this.minLength(),
-          this.maxLength(),
-          this.minLengthError() || this.maxLengthError(),
-          'admin.backoffice.parameters.create.validation.lengthRangeOrder',
-        )
-      : '',
-  );
-
-  readonly patternError = computed(() => {
-    const raw = this.trimmedPattern();
-    if (!this.isStringType() || raw === '' || isValidRegex(raw)) {
-      return '';
-    }
-    return this.i18n.t('admin.backoffice.parameters.create.validation.patternInvalid');
-  });
-
-  readonly minItemsError = computed(() =>
-    this.isArrayType() ? this.countError(this.minItems()) : '',
-  );
-
-  readonly maxItemsError = computed(() =>
-    this.isArrayType() ? this.countError(this.maxItems()) : '',
-  );
-
-  readonly itemsRangeError = computed(() =>
-    this.isArrayType()
-      ? this.rangeOrderError(
-          this.minItems(),
-          this.maxItems(),
-          this.minItemsError() || this.maxItemsError(),
-          'admin.backoffice.parameters.create.validation.itemsRangeOrder',
-        )
-      : '',
-  );
 
   readonly jsonRulesError = computed(() => {
     if (!this.isObjectType()) {
@@ -522,14 +501,62 @@ export class ParameterCreateDrawerComponent {
     }
   });
 
+  readonly minLengthError = computed(() => {
+    if (!this.isStringType()) return '';
+    return this.countError(this.minLength());
+  });
+
+  readonly maxLengthError = computed(() => {
+    if (!this.isStringType()) return '';
+    return this.countError(this.maxLength());
+  });
+
+  readonly lengthRangeError = computed(() => {
+    if (!this.isStringType()) return '';
+    return this.rangeOrderError(
+      this.minLength(),
+      this.maxLength(),
+      this.minLengthError() || this.maxLengthError(),
+      'admin.backoffice.parameters.create.validation.lengthRangeOrder',
+    );
+  });
+
+  readonly patternError = computed(() => {
+    if (!this.isStringType()) return '';
+    const val = this.trimmedPattern();
+    if (val === '' || isValidRegex(val)) return '';
+    return this.i18n.t('admin.backoffice.parameters.create.validation.patternInvalid');
+  });
+
+  readonly minItemsError = computed(() => {
+    if (!this.isArrayType()) return '';
+    return this.countError(this.minItems());
+  });
+
+  readonly maxItemsError = computed(() => {
+    if (!this.isArrayType()) return '';
+    return this.countError(this.maxItems());
+  });
+
+  readonly itemsRangeError = computed(() => {
+    if (!this.isArrayType()) return '';
+    return this.rangeOrderError(
+      this.minItems(),
+      this.maxItems(),
+      this.minItemsError() || this.maxItemsError(),
+      'admin.backoffice.parameters.create.validation.itemsRangeOrder',
+    );
+  });
+
   readonly defaultValueError = computed(() => {
     const raw = this.defaultValue().trim();
-    if (!raw) {
+    if (!raw && (!this.isStringType() || !this.allowBlank())) {
       return this.i18n.t('admin.backoffice.parameters.create.validation.defaultValueRequired');
     }
+
     switch (this.valueType()) {
       case 'INTEGER': {
-        if (!/^-?\d+$/.test(raw)) {
+        if (!/^-?\d+$/.test(raw) || !Number.isInteger(Number(raw))) {
           return this.i18n.t(
             'admin.backoffice.parameters.create.validation.defaultValueInvalidInteger',
           );
@@ -616,6 +643,61 @@ export class ParameterCreateDrawerComponent {
     }
   });
 
+  readonly isStep0Valid = computed(() => {
+    if (!this.ownerMicroservice()) return false;
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return false;
+    if (this.isCatalogMode()) {
+      return this.selectedCapability() !== undefined;
+    }
+    return true;
+  });
+
+  readonly isStep1Valid = computed(() => {
+    if (this.isCatalogMode()) {
+      return this.selectedCapability() !== undefined;
+    }
+    return (
+      !this.keyError() &&
+      !this.nameError() &&
+      !this.minValError() &&
+      !this.maxValError() &&
+      !this.numericRangeError() &&
+      !this.jsonRulesError() &&
+      !this.minLengthError() &&
+      !this.maxLengthError() &&
+      !this.lengthRangeError() &&
+      !this.patternError() &&
+      !this.minItemsError() &&
+      !this.maxItemsError() &&
+      !this.itemsRangeError()
+    );
+  });
+
+  readonly isStep2Valid = computed(() => {
+    return this.isCatalogMode() ? !this.catalogDefaultError() : !this.defaultValueError();
+  });
+
+  readonly steps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: 'source',
+        label: this.i18n.t('admin.backoffice.parameters.create.sourceStepTitle'),
+        locked: false,
+      },
+      {
+        id: 'details',
+        label: this.i18n.t('admin.backoffice.parameters.create.detailsStepTitle'),
+        locked: !this.isStep0Valid(),
+      },
+      {
+        id: 'initial_value',
+        label: this.i18n.t('admin.backoffice.parameters.create.initialValueStepTitle'),
+        locked: !this.isStep0Valid() || !this.isStep1Valid(),
+      },
+    ];
+  });
+
   readonly isValid = computed(() => {
     if (this.isCatalogMode()) {
       return this.selectedCapability() !== undefined && !this.catalogDefaultError();
@@ -646,6 +728,48 @@ export class ParameterCreateDrawerComponent {
     });
   }
 
+  onStepClick(event: { step: GenericStep; index: number }): void {
+    if (event.step.locked) return;
+    this.goToStep(event.index);
+  }
+
+  goToStep(index: number): void {
+    if (index < 0 || index > 2) return;
+    if (index >= 1 && !this.isStep0Valid()) {
+      this.touched.set(true);
+      return;
+    }
+    if (index >= 2 && !this.isStep1Valid()) {
+      this.touched.set(true);
+      this.focusFirstInvalid();
+      return;
+    }
+    this.currentStep.set(index);
+  }
+
+  nextStep(): void {
+    if (this.currentStep() === 0) {
+      if (!this.isStep0Valid()) {
+        this.touched.set(true);
+        return;
+      }
+      this.currentStep.set(1);
+    } else if (this.currentStep() === 1) {
+      if (!this.isStep1Valid()) {
+        this.touched.set(true);
+        this.focusFirstInvalid();
+        return;
+      }
+      this.currentStep.set(2);
+    }
+  }
+
+  previousStep(): void {
+    if (this.currentStep() > 0) {
+      this.currentStep.set(this.currentStep() - 1);
+    }
+  }
+
   onCancel(): void {
     if (this.submitting()) {
       return;
@@ -656,7 +780,17 @@ export class ParameterCreateDrawerComponent {
 
   onSubmit(): void {
     this.touched.set(true);
+    if (!this.isStep0Valid()) {
+      this.currentStep.set(0);
+      return;
+    }
+    if (!this.isStep1Valid()) {
+      this.currentStep.set(1);
+      this.focusFirstInvalid();
+      return;
+    }
     if (!this.isValid() || this.submitting()) {
+      this.currentStep.set(2);
       this.focusFirstInvalid();
       return;
     }
@@ -752,6 +886,7 @@ export class ParameterCreateDrawerComponent {
   }
 
   private resetForm(): void {
+    this.currentStep.set(0);
     this.selectedCapabilityKey.set(MANUAL_CAPABILITY);
     this.ownerMicroservice.set('T12_BACKOFFICE');
     this.resetManualFields();

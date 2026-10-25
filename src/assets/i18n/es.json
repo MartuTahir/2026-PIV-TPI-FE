@@ -9270,12 +9270,12 @@
             "system": "Sistema"
           },
           "valueTypes": {
-            "integer": "Entero",
-            "decimal": "Decimal",
-            "boolean": "Booleano",
-            "string": "Texto",
-            "object": "Estructura JSON",
-            "array": "Lista / Array"
+            "integer": "Número entero (sin decimales)",
+            "decimal": "Número con decimales",
+            "boolean": "Activado / Desactivado (Sí / No)",
+            "string": "Texto libre",
+            "object": "Configuración avanzada (JSON)",
+            "array": "Lista de elementos"
           },
           "validation": {
             "keyRequired": "La clave es obligatoria.",
@@ -9317,11 +9317,11 @@
           "maxItemsLabel": "Máximo de elementos",
           "maxItemsPlaceholder": "Ej.: 10",
           "capabilitySelectLabel": "Capacidad del microservicio",
-          "sourceStepTitle": "1. Elegí el módulo y una capacidad",
-          "manualDetailsTitle": "2. Completá la definición manual",
-          "catalogDetailsTitle": "Datos declarados por el módulo",
-          "catalogDetailsHint": "Estos datos no se modifican acá. Revisalos antes de definir el valor inicial.",
-          "initialValueTitle": "2. Ajustá el valor inicial",
+          "sourceStepTitle": "Origen y microservicio",
+          "manualDetailsTitle": "Definición del parámetro",
+          "catalogDetailsTitle": "Especificación declarada por el microservicio",
+          "catalogDetailsHint": "Los atributos y reglas de validación fueron informados por el microservicio.",
+          "initialValueTitle": "Valor inicial",
           "capabilitySelectHint": "Elegí una capacidad declarada o cargá una definición libre",
           "capabilitySearchPlaceholder": "Buscar por nombre, clave o descripción",
           "capabilitySearchEmpty": "No hay capacidades que coincidan con la búsqueda",
@@ -9349,7 +9349,22 @@
           "rejectedCalloutTitle": "Parámetros rechazados por el microservicio",
           "rejectedReason": "No se pudo cargar esta definición. Podés registrarla manualmente.",
           "plannedCalloutTitle": "Capacidad planificada",
-          "plannedCalloutMessage": "Esta capacidad está declarada como PLANNED en {{ micro }}. Podés registrar el parámetro, pero el microservicio aún no lo tiene listo."
+          "plannedCalloutMessage": "Esta capacidad está declarada como PLANNED en {{ micro }}. Podés registrar el parámetro, pero el microservicio aún no lo tiene listo.",
+          "detailsStepTitle": "Definición del parámetro",
+          "initialValueStepTitle": "Valor inicial",
+          "catalogInitialValueHint": "Revisá o ajustá el valor inicial sugerido por el microservicio antes de confirmar la creación.",
+          "manualInitialValueHint": "Ingresá el valor inicial con el que comenzará a operar este parámetro.",
+          "defaultValueBooleanLabel": "Habilitar por defecto (marcar para activado)",
+          "defaultValueBooleanHint": "Define si el parámetro iniciará encendido o apagado en el sistema.",
+          "defaultValueIntegerHint": "Ingresá un número entero sin coma ni decimales.",
+          "defaultValueDecimalHint": "Ingresá un número con coma o punto decimal (ej: 10.5).",
+          "defaultValueStringHint": "Texto con el que se inicializa el parámetro.",
+          "defaultValueArrayHint": "Lista de valores entre corchetes (ej: [\"opcion1\", \"opcion2\"]).",
+          "defaultValueObjectHint": "Estructura de configuración en formato clave-valor (JSON).",
+          "next": "Siguiente",
+          "previous": "Anterior",
+          "lockedCourseHint": "Fijada como Curso para este módulo (configurable por cohorte).",
+          "lockedSystemHint": "Fijada como Sistema para esta pantalla (configuración global de la plataforma)."
         },
         "help": {
           "catalog": {

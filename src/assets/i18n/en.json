@@ -9270,12 +9270,12 @@
             "system": "System"
           },
           "valueTypes": {
-            "integer": "Integer",
-            "decimal": "Decimal",
-            "boolean": "Boolean",
-            "string": "Text",
-            "object": "JSON Structure",
-            "array": "List / Array"
+            "integer": "Whole number (no decimals)",
+            "decimal": "Decimal number",
+            "boolean": "Enabled / Disabled (Yes / No)",
+            "string": "Free text",
+            "object": "Advanced structured configuration (JSON)",
+            "array": "List of items"
           },
           "validation": {
             "keyRequired": "Key is required.",
@@ -9317,11 +9317,11 @@
           "maxItemsLabel": "Maximum number of items",
           "maxItemsPlaceholder": "E.g. 10",
           "capabilitySelectLabel": "Microservice capability",
-          "sourceStepTitle": "1. Choose the module and a capability",
-          "manualDetailsTitle": "2. Complete the custom definition",
-          "catalogDetailsTitle": "Details declared by the module",
-          "catalogDetailsHint": "These details cannot be changed here. Review them before setting the initial value.",
-          "initialValueTitle": "2. Set the initial value",
+          "sourceStepTitle": "Source and microservice",
+          "manualDetailsTitle": "Parameter definition",
+          "catalogDetailsTitle": "Specification declared by microservice",
+          "catalogDetailsHint": "Attributes and validation rules were reported by the microservice.",
+          "initialValueTitle": "Initial value",
           "capabilitySelectHint": "Choose a declared capability or enter a custom definition",
           "capabilitySearchPlaceholder": "Search by name, key or description",
           "capabilitySearchEmpty": "No capabilities match your search",
@@ -9349,7 +9349,22 @@
           "rejectedCalloutTitle": "Parameters rejected by microservice",
           "rejectedReason": "This definition could not be loaded. You can register it manually.",
           "plannedCalloutTitle": "Planned capability",
-          "plannedCalloutMessage": "This capability is declared as PLANNED in {{ micro }}. You can register the parameter, but the microservice does not have it ready yet."
+          "plannedCalloutMessage": "This capability is declared as PLANNED in {{ micro }}. You can register the parameter, but the microservice does not have it ready yet.",
+          "detailsStepTitle": "Parameter definition",
+          "initialValueStepTitle": "Initial value",
+          "catalogInitialValueHint": "Review or adjust the initial value suggested by the microservice before confirming creation.",
+          "manualInitialValueHint": "Enter the initial value with which this parameter will start operating.",
+          "defaultValueBooleanLabel": "Enable by default (check to activate)",
+          "defaultValueBooleanHint": "Defines whether the parameter starts enabled or disabled in the system.",
+          "defaultValueIntegerHint": "Enter a whole number without decimals.",
+          "defaultValueDecimalHint": "Enter a number with decimal point (e.g. 10.5).",
+          "defaultValueStringHint": "Text with which the parameter is initialized.",
+          "defaultValueArrayHint": "List of items in brackets (e.g. [\"option1\", \"option2\"]).",
+          "defaultValueObjectHint": "Configuration structure in key-value format (JSON).",
+          "next": "Next",
+          "previous": "Previous",
+          "lockedCourseHint": "Locked as Course for this module (configurable per cohort).",
+          "lockedSystemHint": "Locked as System for this screen (global platform setting)."
         },
         "help": {
           "catalog": {

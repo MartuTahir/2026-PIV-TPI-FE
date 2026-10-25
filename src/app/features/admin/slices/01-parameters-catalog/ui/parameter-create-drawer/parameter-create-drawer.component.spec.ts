@@ -49,7 +49,7 @@ describe('ParameterCreateDrawerComponent', () => {
         key &&
         capability.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(element.textContent).toContain('Elegí el módulo y una capacidad');
+    expect(element.textContent).toContain('Origen y microservicio');
   });
 
   it('names the validation rules group by its heading and explains it beside it', () => {
@@ -602,6 +602,8 @@ describe('ParameterCreateDrawerComponent', () => {
     // GIVEN
     const createdSpy = vi.fn();
     component.created.subscribe(createdSpy);
+    component.currentStep.set(2);
+    fixture.detectChanges();
 
     const buttons = element.querySelectorAll('generic-button');
     const submitBtn = buttons[buttons.length - 1];
@@ -617,6 +619,46 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(component.keyError()).toContain('obligatoria');
     expect(component.nameError()).toContain('obligatorio');
     expect(component.defaultValueError()).toContain('obligatorio');
+  });
+
+  it('renders locked classification badge and hint when lockClassification is true', () => {
+    // GIVEN
+    fixture.componentRef.setInput('lockClassification', true);
+    fixture.componentRef.setInput('defaultClassification', 'COURSE');
+    component.currentStep.set(1);
+    fixture.detectChanges();
+
+    // THEN
+    const lockedBox = element.querySelector('.classification-locked-box');
+    expect(lockedBox).toBeTruthy();
+    expect(lockedBox?.textContent).toContain('Curso');
+    expect(element.querySelector('generic-select[label="Clasificación"]')).toBeNull();
+  });
+
+  it('renders editable classification select when lockClassification is false', () => {
+    // GIVEN
+    fixture.componentRef.setInput('lockClassification', false);
+    component.currentStep.set(1);
+    fixture.detectChanges();
+
+    // THEN
+    expect(element.querySelector('.classification-locked-box')).toBeNull();
+  });
+
+  it('navigates through steps using stepper and buttons', () => {
+    // GIVEN
+    expect(component.currentStep()).toBe(0);
+    expect(component.steps().length).toBe(3);
+
+    // WHEN: step 0 is valid (manual mode default), clicking next goes to step 1
+    component.nextStep();
+    fixture.detectChanges();
+    expect(component.currentStep()).toBe(1);
+
+    // WHEN: previous step goes back to step 0
+    component.previousStep();
+    fixture.detectChanges();
+    expect(component.currentStep()).toBe(0);
   });
 
   it('triggers submission on native form submit event', () => {
