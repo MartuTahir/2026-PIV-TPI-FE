@@ -23451,6 +23451,13 @@
         "tags": "Etiquetas",
         "filterByTag": "Filtrar por la etiqueta {{ tag }}",
         "moreTags": "{{ count }} etiquetas más",
+        "votes": "votos",
+        "answers": "respuestas",
+        "noAnswers": "sin respuestas",
+        "oneAnswer": "1 respuesta",
+        "multipleAnswers": "{{ count }} respuestas",
+        "oneVote": "1 voto",
+        "multipleVotes": "{{ count }} votos",
         "answersCount": "{{ count }} respuestas",
         "answersCountOne": "1 respuesta",
         "feature": "Destacar",
@@ -24053,8 +24060,13 @@
         "edit": "Editar",
         "archive": "Archivar",
         "restore": "Restaurar",
-        "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros."
+        "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros.",
+        "createShort": "+ Nuevo foro",
+        "editShort": "Editar foro",
+        "archiveShort": "Archivar"
       },
+      "allForums": "Todos los foros",
+      "sectionLabel": "Foros de la comunidad",
       "listTitle": "Foros",
       "archivedBadge": "Archivado",
       "archivedNotice": "Este foro está archivado: podés leer lo que hay, pero no se pueden hacer preguntas nuevas.",
@@ -24077,7 +24089,8 @@
         "message": "«{{ title }}» seguirá visible y se podrá leer, pero nadie va a poder hacer preguntas nuevas. Podés restaurarlo cuando quieras.",
         "confirm": "Archivar",
         "cancel": "Cancelar"
-      }
+      },
+      "selectLabel": "Foro"
     },
     "thread": {
       "answersCount": "Respuestas ({{ count }})",
@@ -24261,7 +24274,7 @@
     "postEditor": {
       "titleQuestion": "Hacer una pregunta",
       "titleResolution": "Publicar resolución de desafío",
-      "subtitle": "Compartí tu consulta o la solución a un desafío con tu cohorte",
+      "subtitle": "Preguntas y respuestas de tu cohorte · {{ course }}",
       "typeLabel": "Tipo de publicación",
       "typeQuestion": "Pregunta",
       "typeResolution": "Resolución de desafío",
