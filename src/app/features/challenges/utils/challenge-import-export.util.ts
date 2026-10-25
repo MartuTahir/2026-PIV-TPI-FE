@@ -195,17 +195,39 @@ export function parseImport(
     if (flag !== undefined && typeof flag !== 'boolean')
       errors.push('challengeCreate.io.errors.items');
   let xp: number | null = null;
+  const isLegacyXp = s.xpPoints === null && s.xpMultiplier !== undefined;
   if (typeof s.xpPoints === 'number') {
     xp = s.xpPoints;
   } else if (s.xpPoints !== null && s.xpPoints !== undefined) {
     errors.push('challengeCreate.io.errors.xpPoints');
-  } else if (typeof s.xpMultiplier === 'number' && s.xpMultiplier !== 1 && difficulty) {
-    const base = baseXpFor(catalogs.xpByDifficulty, difficulty);
-    if (base === null || !Number.isFinite(s.xpMultiplier))
+  } else if (isLegacyXp) {
+    const multiplier = s.xpMultiplier;
+    const base = difficulty ? baseXpFor(catalogs.xpByDifficulty, difficulty) : null;
+    const hasValidPrecision =
+      typeof multiplier === 'number' &&
+      Math.abs(multiplier * 100 - Math.round(multiplier * 100)) < Number.EPSILON * 100;
+    if (
+      typeof multiplier !== 'number' ||
+      !Number.isFinite(multiplier) ||
+      multiplier < 0 ||
+      multiplier > 10 ||
+      !hasValidPrecision ||
+      base === null ||
+      !difficulty
+    ) {
       errors.push('challengeCreate.io.errors.xpConversion');
-    else xp = Math.round(s.xpMultiplier * base);
+    } else if (multiplier !== 1) {
+      const convertedXp = Math.round(multiplier * base);
+      const range = xpRangeFor(catalogs.xpByDifficulty, difficulty);
+      if (range === null) errors.push('challengeCreate.io.errors.xpConversion');
+      else if (!isXpInRange(convertedXp, range)) {
+        xp = Math.min(range.max, Math.max(range.min, convertedXp));
+        warnings.push('challengeCreate.io.warnings.xpAdjusted');
+      } else xp = convertedXp;
+    }
   }
   if (
+    !isLegacyXp &&
     xp !== null &&
     difficulty &&
     !isXpInRange(xp, xpRangeFor(catalogs.xpByDifficulty, difficulty))

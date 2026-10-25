@@ -126,6 +126,50 @@ describe('challenge import/export', () => {
     expect(parseImport(legacy(1), catalogs).values?.xp).toBeNull();
   });
 
+  it('clamps legacy XP to the difficulty range and warns when adjusted', () => {
+    const legacy = (difficulty: string, xpMultiplier: number): string =>
+      JSON.stringify({
+        ...file,
+        difficulty,
+        settings: { ...file.settings, xpPoints: null, xpMultiplier },
+      });
+    const cases = [
+      ['MEDIUM', 0, 250],
+      ['MEDIUM', 0.5, 250],
+      ['MEDIUM', 3, 500],
+      ['ADVANCED', 0, 500],
+      ['ADVANCED', 0.5, 500],
+      ['BASIC', 3, 250],
+    ] as const;
+
+    for (const [difficulty, multiplier, expectedXp] of cases) {
+      const result = parseImport(legacy(difficulty, multiplier), catalogs);
+      expect(result.ok).toBe(true);
+      expect(result.values?.xp).toBe(expectedXp);
+      expect(result.warnings).toContain('challengeCreate.io.warnings.xpAdjusted');
+    }
+
+    const inRange = parseImport(legacy('MEDIUM', 1.5), catalogs);
+    expect(inRange.values?.xp).toBe(375);
+    expect(inRange.warnings).not.toContain('challengeCreate.io.warnings.xpAdjusted');
+
+    const standard = parseImport(legacy('MEDIUM', 1), catalogs);
+    expect(standard.values?.xp).toBeNull();
+    expect(standard.warnings).not.toContain('challengeCreate.io.warnings.xpAdjusted');
+  });
+
+  it('rejects legacy XP multipliers outside the old format domain', () => {
+    for (const xpMultiplier of [10.5, 1.234]) {
+      const result = parseImport(
+        JSON.stringify({ ...file, settings: { ...file.settings, xpPoints: null, xpMultiplier } }),
+        catalogs,
+      );
+      expect(result.ok).toBe(false);
+      expect(result.values).toBeNull();
+      expect(result.errors).toContain('challengeCreate.io.errors.xpConversion');
+    }
+  });
+
   it('ignores the opening and due dates of an older file, even invalid ones', () => {
     const legacy = {
       ...file,
