@@ -82,7 +82,7 @@
 
 .note-preview.note-placeholder {
   background: var(--note-bubble-empty);
-  color: var(--tpi-text-secondary);
+  color: var(--note-bubble-ink);
 }
 
 .note-avatar {
