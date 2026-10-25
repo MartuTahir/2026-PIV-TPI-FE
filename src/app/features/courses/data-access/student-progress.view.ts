@@ -1,10 +1,16 @@
 import { BlockState, RequestLike, blockStateOf } from '../../../core/utils/block-state';
 
+import { BackendAccountState } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { CourseBalance } from '../../accounting/data-access/accounting.models';
+import { RiskLevel, StudentActivitySummary } from '../../admin/data-access/reports.models';
+import {
+  RiskTrend,
+  riskTrendOf,
+} from '../../admin/slices/16-teacher-panel/data-access/teacher-panel.models';
 import { RankingView, Zone } from '../../ranking/data-access/ranking.models';
 import { Progress, StudentLevel } from '../../roadmap/data-access/roadmap/roadmap.models';
 
-import { AttendanceMyHistory } from './attendance/attendance.models';
+import { AttendanceHistory, AttendanceMyHistory } from './attendance/attendance.models';
 import {
   ChallengeProgressStatus,
   CourseGradeBreakdown,
@@ -277,4 +283,163 @@ function levelPercent(level: StudentLevel): number | null {
   }
   const within = level.totalXp - level.currentLevelXp;
   return Math.min(100, Math.max(0, Math.round((within / span) * 100)));
+}
+
+// --- Staff view: a professor reads the progress of one student -------------------------------------
+
+/** i18n key suffix of every risk factor the Backoffice classifier emits, by its code. */
+const RISK_FACTOR_KEYS: Readonly<Record<string, string>> = {
+  INACTIVITY_GT_10_DAYS: 'inactivityOver10Days',
+  INACTIVITY_5_TO_10_DAYS: 'inactivity5To10Days',
+  FAILURE_RATE_GT_60: 'failureRateOver60',
+  FAILURE_RATE_40_TO_60: 'failureRate40To60',
+  APPROVAL_RATE_GE_70: 'approvalRate70Plus',
+  INSUFFICIENT_SAMPLE: 'insufficientSample',
+  LIVES_EXHAUSTED: 'livesExhausted',
+  MODERATE_PERFORMANCE_GAP: 'moderatePerformanceGap',
+};
+
+/** One reason behind a risk level: the code, and its text key when the front knows the code. */
+export interface RiskFactorProgress {
+  readonly code: string;
+  /** Full i18n key, or `null` for a code the front does not know yet (shown as it arrives). */
+  readonly labelKey: string | null;
+}
+
+/** Academic risk Backoffice computed for the student. */
+export interface RiskProgress {
+  readonly level: RiskLevel | null;
+  readonly previousLevel: RiskLevel | null;
+  readonly trend: RiskTrend;
+  readonly factors: readonly RiskFactorProgress[];
+  readonly computedAt: string | null;
+  readonly lastActivityAt: string | null;
+  readonly livesExhausted: number;
+}
+
+/** What the staff screen shows: the student's progress plus what only staff can see. */
+export interface StaffStudentProgressView extends StudentProgressView {
+  readonly risk: RiskProgress | null;
+  readonly riskState: ProgressBlockState;
+}
+
+/** Raw models the staff screen received for one student. */
+export interface StaffStudentProgressSources extends Omit<
+  StudentProgressSources,
+  'account' | 'attendance' | 'ranking'
+> {
+  /** User id of the student the screen is about; picks their row out of the cohort-wide reads. */
+  readonly studentId: string;
+  readonly accountState?: BackendAccountState | null;
+  readonly attendanceHistory?: AttendanceHistory | null;
+  readonly rankingView?: RankingView | null;
+  /** Row of the student in the teacher panel, when the panel brought it. */
+  readonly student?: StudentActivitySummary | null;
+}
+
+/** Maps the account of a student read by staff; `null` when Accounting did not bring it. */
+export function staffAccountProgress(
+  account: BackendAccountState | null | undefined,
+): AccountProgress | null {
+  if (!account) {
+    return null;
+  }
+  return {
+    coins: account.availableBalance,
+    lives: account.currentLives,
+    maxLives: account.maxLives,
+  };
+}
+
+/**
+ * Picks one student out of the attendance of the whole cohort. `null` when the cohort has no
+ * history or the student does not appear in it.
+ */
+export function staffAttendanceProgress(
+  history: AttendanceHistory | null | undefined,
+  studentId: string,
+): AttendanceProgress | null {
+  const student = history?.students.find(candidate => candidate.studentId === studentId);
+  if (!history || !student) {
+    return null;
+  }
+  return {
+    percent: student.attendancePercent ?? null,
+    classesGiven: history.summary.classesGiven,
+    absences: student.absences,
+    flagged: student.flagged,
+    observation: student.observation ?? null,
+  };
+}
+
+/**
+ * Picks one student out of the staff ranking. `null` when the view is the student one (it only
+ * identifies the caller) or the student has no row.
+ */
+export function staffRankingProgress(
+  view: RankingView | null | undefined,
+  studentId: string,
+): RankingProgress | null {
+  if (view?.role !== 'TEACHER') {
+    return null;
+  }
+  const row = view.rows.find(candidate => candidate.studentId === studentId);
+  if (!row) {
+    return null;
+  }
+  return {
+    position: row.position,
+    percentile: row.percentile,
+    zone: row.zone,
+    totalEnrolled: view.totalEnrolled,
+    xpTotal: row.xpTotal,
+    nodeLevel: row.nodeLevel,
+  };
+}
+
+/** Maps the panel row of a student into their risk; `null` when the panel has no row for them. */
+export function riskProgress(
+  student: StudentActivitySummary | null | undefined,
+): RiskProgress | null {
+  if (!student) {
+    return null;
+  }
+  const codes = (student.riskFactors ?? '')
+    .split(',')
+    .map(code => code.trim())
+    .filter(code => code !== '');
+  return {
+    level: student.riskLevel,
+    previousLevel: student.previousRiskLevel,
+    trend: riskTrendOf(student),
+    factors: codes.map(code => ({
+      code,
+      labelKey: RISK_FACTOR_KEYS[code]
+        ? `dashboard.studentProgress.staff.risk.factors.${RISK_FACTOR_KEYS[code]}`
+        : null,
+    })),
+    computedAt: student.riskComputedAt,
+    lastActivityAt: student.lastActivityAt,
+    livesExhausted: student.livesExhausted,
+  };
+}
+
+/** Joins the mapped sections of a student read by staff into the screen model. */
+export function staffStudentProgressView(
+  sources: StaffStudentProgressSources,
+  states: Readonly<Record<StudentProgressBlock, ProgressBlockState>>,
+  riskState: ProgressBlockState,
+): StaffStudentProgressView {
+  const base = studentProgressView(
+    { progress: sources.progress, level: sources.level, grade: sources.grade },
+    states,
+  );
+  return {
+    ...base,
+    account: staffAccountProgress(sources.accountState),
+    attendance: staffAttendanceProgress(sources.attendanceHistory, sources.studentId),
+    ranking: staffRankingProgress(sources.rankingView, sources.studentId),
+    risk: riskProgress(sources.student),
+    riskState,
+  };
 }
