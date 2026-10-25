@@ -725,11 +725,13 @@ export class CourseListPageComponent {
    * Toasts a failed lookup: the specific reason of the backend code first, then a 403 explains the
    * role limit, anything else a translated message.
    */
-  private notifyError(error: unknown, fallbackKey: string, forbiddenKey: string): void {
+  private notifyError(error: unknown, fallbackKey: string, forbiddenKey?: string): void {
     this.toast.error(
       courseCodeMessage(error, this.i18n) ??
         (errorStatus(error) === 403
-          ? this.i18n.t(forbiddenKey)
+          ? forbiddenKey
+            ? this.i18n.t(forbiddenKey)
+            : userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey))
           : userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey))),
     );
   }
@@ -821,7 +823,7 @@ export class CourseListPageComponent {
 
     this.isLoadingInstitution.set(true);
     this.service
-      .getInstitutionByName(DEFAULT_INSTITUTION_NAME)
+      .getInstitutionByName(DEFAULT_INSTITUTION_NAME, { quiet: true })
       .pipe(finalize(() => this.isLoadingInstitution.set(false)))
       .subscribe({
         next: institution => {
@@ -892,13 +894,15 @@ export class CourseListPageComponent {
     const institution$ = this.institutionId()
       ? of({ id: this.institutionId()!, name: DEFAULT_INSTITUTION_NAME })
       : this.service
-          .getInstitutionByName(DEFAULT_INSTITUTION_NAME)
+          .getInstitutionByName(DEFAULT_INSTITUTION_NAME, { quiet: true })
           .pipe(tap(institution => this.institutionId.set(institution.id)));
 
     const bases$ = institution$.pipe(
-      switchMap(institution => this.service.getCourseBasesByInstitution(institution.id)),
+      switchMap(institution =>
+        this.service.getCourseBasesByInstitution(institution.id, { quiet: true }),
+      ),
     );
-    const profs$ = this.service.getProfessors();
+    const profs$ = this.service.getProfessors({ quiet: true });
 
     forkJoin({ bases: bases$, professors: profs$ })
       .pipe(finalize(() => this.isLoadingCohortData.set(false)))
@@ -909,11 +913,7 @@ export class CourseListPageComponent {
           this.isCreateCohortModalOpen.set(true);
         },
         error: (error: unknown) => {
-          this.notifyError(
-            error,
-            'courses.list.errors.loadSubjects',
-            'courses.list.errors.createCourseForbidden',
-          );
+          this.notifyError(error, 'courses.list.errors.loadCohortOptions');
         },
       });
   }

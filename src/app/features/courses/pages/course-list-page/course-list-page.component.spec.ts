@@ -85,6 +85,8 @@ class CoursesServiceStub {
       createdAt: '2026-09-21T00:00:00Z',
     },
   ]);
+  professorsResponse: Observable<{ id: string; name: string; email?: string; role?: string }[]> =
+    of([]);
 
   createCohortResponse: Observable<CourseCohortResponse> = of({
     id: 'cohort-created-1',
@@ -140,19 +142,10 @@ class CoursesServiceStub {
     return this.createCohortResponse;
   }
 
-  getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
-    return of([
-      {
-        id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
-        name: 'Prof. Casamayor',
-        email: 'casamayor@utn.edu.ar',
-      },
-      {
-        id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
-        name: 'Prof. Almada',
-        email: 'almada@utn.edu.ar',
-      },
-    ]);
+  getProfessors(_options?: {
+    quiet?: boolean;
+  }): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
+    return this.professorsResponse;
   }
 
   deactivateCourseCohort(_id: string): Observable<void> {
@@ -689,6 +682,23 @@ describe('CourseListPageComponent', () => {
 
       expect(toastMessages()).toEqual([
         'No se pudieron cargar los cursos bases. Revisá que el backend esté activo.',
+      ]);
+      expect(component.isCreateCohortModalOpen()).toBe(false);
+    });
+
+    it('shows a cohort-options error when fetching professors fails', () => {
+      coursesService.professorsResponse = throwError(
+        () =>
+          new HttpErrorResponse({
+            error: { message: 'User service unavailable' },
+            status: 500,
+          }),
+      );
+
+      component.openCreateCohortModal();
+
+      expect(toastMessages()).toEqual([
+        'No se pudieron cargar las opciones para crear la cursada. Volvé a intentarlo.',
       ]);
       expect(component.isCreateCohortModalOpen()).toBe(false);
     });

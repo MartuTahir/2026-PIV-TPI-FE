@@ -14,6 +14,7 @@ import { expect, it, MockInstance, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { CourseBaseResponse, InstitutionResponse } from '../../data-access/course-base.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CohortGitConfigResponse } from '../../data-access/cohort-git.models';
@@ -46,6 +47,26 @@ class ExternalGroupsServiceStub {
 }
 
 class CoursesServiceStub {
+  getInstitutionByName = vi.fn<
+    (name: string, options?: { quiet?: boolean }) => Observable<InstitutionResponse>
+  >(() => of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' }));
+  getCourseBasesByInstitution = vi.fn<
+    (id: string, options?: { quiet?: boolean }) => Observable<CourseBaseResponse[]>
+  >(() =>
+    of([
+      {
+        id: 'base-1',
+        institutionId: 'institution-1',
+        name: 'Programación IV',
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+    ]),
+  );
+  getProfessors = vi.fn<
+    (options?: {
+      quiet?: boolean;
+    }) => Observable<{ id: string; name: string; email?: string; role?: string }[]>
+  >(() => of([]));
   getCohortById = vi.fn<(id: string) => Observable<CourseCohortDetail>>();
   activateCourseCohort =
     vi.fn<(id: string, aiEnabled?: boolean) => Observable<CourseCohortResponse>>();
@@ -1157,6 +1178,29 @@ describe('CohortSettingsPageComponent', () => {
       component.onHeaderAction({ id: 'clone', label: 'Clonar curso' });
 
       expect(open).toHaveBeenCalled();
+    });
+  });
+
+  describe('clone option failures', () => {
+    it('shows a clone-specific message when loading options fails', () => {
+      service.getProfessors.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              error: { message: 'User service unavailable' },
+              status: 500,
+            }),
+        ),
+      );
+
+      component.openCloneModal();
+      fixture.detectChanges();
+
+      expect(component.cloneError()).toBe(
+        'No se pudieron cargar las opciones para clonar el curso. Volvé a intentarlo.',
+      );
+      expect(component.isCloneModalOpen()).toBe(false);
+      expect(text()).not.toContain('No se pudo guardar la configuración.');
     });
   });
 

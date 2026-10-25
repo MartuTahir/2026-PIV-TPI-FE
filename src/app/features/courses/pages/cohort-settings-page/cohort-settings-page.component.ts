@@ -130,6 +130,11 @@ function configurationErrorMessage(error: unknown, i18n: I18nPort): string {
   return courseCodeMessage(error, i18n) ?? i18n.t(configurationErrorKey(error));
 }
 
+/** Message for a failed clone operation, distinct from saving configuration. */
+function cloneErrorMessage(error: unknown, i18n: I18nPort): string {
+  return courseCodeMessage(error, i18n) ?? i18n.t('courses.settings.cloneError');
+}
+
 /** Key for a configuration failure without a known code, by status and legacy detail wording. */
 function configurationErrorKey(error: unknown): string {
   const detail = errorDetail(error, '');
@@ -856,14 +861,14 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     this.cloneError.set('');
 
     const bases$ = this.service
-      .getInstitutionByName(DEFAULT_INSTITUTION_NAME)
+      .getInstitutionByName(DEFAULT_INSTITUTION_NAME, { quiet: true })
       .pipe(
         switchMap((institution: { id: string }) =>
-          this.service.getCourseBasesByInstitution(institution.id),
+          this.service.getCourseBasesByInstitution(institution.id, { quiet: true }),
         ),
       );
 
-    const profs$ = this.service.getProfessors();
+    const profs$ = this.service.getProfessors({ quiet: true });
 
     forkJoin({ bases: bases$, profs: profs$ }).subscribe({
       next: ({ bases, profs }) => {
@@ -872,7 +877,9 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
         this.isCloneModalOpen.set(true);
       },
       error: (error: unknown) => {
-        this.cloneError.set(configurationErrorMessage(error, this.i18n));
+        this.cloneError.set(
+          courseCodeMessage(error, this.i18n) ?? this.i18n.t('courses.settings.cloneOptionsError'),
+        );
       },
     });
   }
@@ -898,7 +905,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           void this.router.navigate(['/courses', cloned.id, 'general']);
         },
         error: (error: unknown) => {
-          this.cloneError.set(configurationErrorMessage(error, this.i18n));
+          this.cloneError.set(cloneErrorMessage(error, this.i18n));
         },
       });
   }

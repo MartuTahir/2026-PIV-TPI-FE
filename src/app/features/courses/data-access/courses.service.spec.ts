@@ -236,6 +236,17 @@ describe('CoursesService', () => {
     expect(professors?.length).toBeGreaterThanOrEqual(2);
   });
 
+  it('can suppress global error toasts for lookup failures handled by the screen', () => {
+    service.getInstitutionByName('UTN', { quiet: true }).subscribe();
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    service.getCourseBasesByInstitution('inst-1', { quiet: true }).subscribe();
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    service.getProfessors({ quiet: true }).subscribe();
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
   it('sends the professor invitation payload as an object for the interceptor to convert', () => {
     let response: CourseCohortProfessorItem | undefined;
     service

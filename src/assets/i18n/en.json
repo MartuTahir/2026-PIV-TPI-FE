@@ -11871,6 +11871,7 @@
         "deactivateDraft": "Couldn't remove the course draft.",
         "createSubject": "Check that the backend is running and that the institution exists.",
         "loadSubjects": "Couldn't load the subjects. Check that the backend is running.",
+        "loadCohortOptions": "Couldn't load the options to create the course cohort. Try again.",
         "createCourse": "Check that the backend is running and that the course data is valid.",
         "cloneCourse": "Couldn't clone the course. Check that the backend is running and the data is valid.",
         "createCourseForbidden": "Your role can't create courses. Ask a manager at your institution to do it.",
@@ -12474,6 +12475,7 @@
       "activatedBody": "The course is now active and its invitation code was generated successfully.",
       "clonedBody": "Course cloned successfully.",
       "cloneError": "Couldn't clone the course.",
+      "cloneOptionsError": "Couldn't load the options to clone the course. Try again.",
       "readOnlyArchived": "The course is archived: its settings can no longer be changed.",
       "readOnlyAccess": "You have read-only access to this course: you can view its settings, but not change them.",
       "activationErrors": {

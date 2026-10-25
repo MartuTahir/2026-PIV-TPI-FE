@@ -11871,6 +11871,7 @@
         "deactivateDraft": "No se pudo dar de baja el borrador del curso.",
         "createSubject": "Revisá que el backend esté activo y que la institución exista.",
         "loadSubjects": "No se pudieron cargar los cursos bases. Revisá que el backend esté activo.",
+        "loadCohortOptions": "No se pudieron cargar las opciones para crear la cursada. Volvé a intentarlo.",
         "createCourse": "Revisá que el backend esté activo y que los datos del curso sean válidos.",
         "cloneCourse": "No se pudo clonar el curso. Revisá que el backend esté activo y los datos sean válidos.",
         "createCourseForbidden": "Tu rol no puede crear cursos. Pedile a un gestor de tu institución que lo haga.",
@@ -12474,6 +12475,7 @@
       "activatedBody": "El curso quedó activo y su código de invitación fue generado correctamente.",
       "clonedBody": "Curso clonado exitosamente.",
       "cloneError": "No se pudo clonar el curso.",
+      "cloneOptionsError": "No se pudieron cargar las opciones para clonar el curso. Volvé a intentarlo.",
       "readOnlyArchived": "El curso está archivado: su configuración ya no se puede modificar.",
       "readOnlyAccess": "Tenés acceso de solo lectura en este curso: podés ver su configuración, pero no modificarla.",
       "activationErrors": {

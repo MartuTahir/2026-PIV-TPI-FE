@@ -80,14 +80,24 @@ export class CoursesService {
   private readonly i18n = inject(I18nPort, { optional: true });
 
   /** Retrieves the active Institution used to create Course Bases. */
-  getInstitutionByName(name: string): Observable<InstitutionResponse> {
-    return this.httpService.get<InstitutionResponse>('/course/institution', { params: { name } });
+  getInstitutionByName(
+    name: string,
+    options: { quiet?: boolean } = {},
+  ): Observable<InstitutionResponse> {
+    return this.httpService.get<InstitutionResponse>('/course/institution', {
+      params: { name },
+      ...(options.quiet ? inlineErrorOptions() : {}),
+    });
   }
 
   /** Retrieves the list of active Course Bases for a given institution. */
-  getCourseBasesByInstitution(institutionId: string): Observable<CourseBaseResponse[]> {
+  getCourseBasesByInstitution(
+    institutionId: string,
+    options: { quiet?: boolean } = {},
+  ): Observable<CourseBaseResponse[]> {
     return this.httpService.get<CourseBaseResponse[]>(
       `/course/course-base/institution/${institutionId}`,
+      options.quiet ? inlineErrorOptions() : undefined,
     );
   }
 
@@ -221,7 +231,9 @@ export class CoursesService {
    * Retrieves available professors for cohort assignment.
    * Queries GET /api/users on the User/Identity microservice via the API gateway.
    */
-  getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
+  getProfessors(
+    options: { quiet?: boolean } = {},
+  ): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
     return this.httpService
       .get<
         {
@@ -233,7 +245,7 @@ export class CoursesService {
           role?: string;
           accountStatus?: string;
         }[]
-      >('/users')
+      >('/users', options.quiet ? inlineErrorOptions() : undefined)
       .pipe(
         map(users =>
           users

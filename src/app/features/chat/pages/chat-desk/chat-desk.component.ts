@@ -131,16 +131,17 @@ interface DeskCourse {
                 </generic-callout>
               } @else if (admins().length === 0) {
                 <p class="rail__empty">No hay administradores para abrir un chat.</p>
-              }
-              @for (person of admins(); track person.userId) {
-                <generic-button
-                  variant="secondary"
-                  size="sm"
-                  type="button"
-                  (click)="openAdmin(person)"
-                >
-                  {{ person.name }} · Admin
-                </generic-button>
+              } @else {
+                @for (person of admins(); track person.userId) {
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    (click)="openAdmin(person)"
+                  >
+                    {{ person.name }} · Admin
+                  </generic-button>
+                }
               }
             </section>
           }
