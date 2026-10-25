@@ -920,6 +920,8 @@ export class PracticalReviewPageComponent {
   readonly refactoringEvidence = computed(() =>
     refactoringEvidenceView(this.refactoringCorrection()?.refactoring),
   );
+  /** A published LLM grade does not cap its verdict with the deterministic gates. */
+  readonly refactoringGradedByLlm = computed(() => !!this.refactoringCorrection()?.gradingFeedback);
 
   retryRefactoringCorrection(): void {
     if (this.refactoringByIdTarget()) this.refactoringCorrectionById.reload();
