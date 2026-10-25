@@ -1082,6 +1082,7 @@
     },
     "teacher": {
       "back": "Voltar ao rastreamento",
+      "crumbTracking": "Rastreamento",
       "openDelivery": "Ver entrega",
       "tabs": {
         "summary": {
@@ -20258,6 +20259,8 @@
     "pageStatus": "Página {{ page }} de {{ pages }}",
     "generate": "Gere com IA",
     "newQuestion": "Nova pergunta",
+    "newQuestionByHand": "Escrevê-la à mão",
+    "newQuestionMenu": "Como criar a pergunta",
     "created": "Pergunta criada",
     "close": "Fechar",
     "searchLabel": "Pesquisar por extrato",
@@ -23620,7 +23623,8 @@
       "tabs": {
         "pending": "Brincos",
         "resolved": "Resolvido",
-        "dismissed": "Rejeitado"
+        "dismissed": "Rejeitado",
+        "audit": "Auditoria"
       },
       "column": {
         "content": "Conteúdo",
@@ -23724,6 +23728,67 @@
         "visible": "Visível",
         "restored": "Restaurado",
         "gone": "Já não existe"
+      },
+      "audit": {
+        "title": "Auditoria de Moderação",
+        "subtitle": "Histórico imutável de ações de moderação na turma",
+        "emptyTitle": "Nenhum registro de auditoria",
+        "emptyDescription": "Ainda não foram registradas ações de moderação nesta turma.",
+        "filterActionLabel": "Ação",
+        "filterActionAll": "Todas as ações",
+        "filterModeratorLabel": "Moderador",
+        "filterModeratorAll": "Todos os moderadores",
+        "filterReset": "Limpar filtros",
+        "filteredEmptyTitle": "Nenhum resultado para os filtros selecionados",
+        "filteredEmptyDescription": "Tente alterar os filtros de ação ou de moderador.",
+        "table": {
+          "caption": "Histórico de auditoria de moderação",
+          "date": "Data",
+          "moderator": "Moderador",
+          "role": "Papel",
+          "delegated": "Por delegação",
+          "action": "Ação",
+          "target": "Alvo",
+          "reason": "Motivo"
+        },
+        "delegated": {
+          "yes": "Sim",
+          "no": "Não"
+        },
+        "actions": {
+          "HIDE_CONTENT": "Ocultar conteúdo",
+          "RESTORE_CONTENT": "Restaurar conteúdo",
+          "CLOSE_QUESTION": "Fechar pergunta",
+          "REOPEN": "Reabrir pergunta",
+          "LOCK": "Bloquear",
+          "UNLOCK": "Desbloquear",
+          "DUPLICATE": "Marcar como duplicada",
+          "FEATURE": "Destacar",
+          "DISMISS_REPORT": "Descartar denúncia"
+        },
+        "roles": {
+          "STUDENT": "Aluno",
+          "PROFESSOR": "Professor",
+          "PROFESSOR_READ_ONLY": "Professor (somente leitura)",
+          "GESTOR": "Gestor",
+          "ADMIN": "Administrador"
+        },
+        "target": {
+          "viewPost": "Ver pergunta",
+          "viewAnswer": "Ver resposta",
+          "viewComment": "Ver comentário",
+          "unknown": "Ver alvo"
+        },
+        "pagination": {
+          "noun": "registros",
+          "showing": "Mostrando",
+          "of": "de",
+          "pageSize": "Por página",
+          "nav": "Paginação da auditoria",
+          "previous": "Página anterior",
+          "next": "Próxima página",
+          "page": "Página"
+        }
       }
     },
     "postModeration": {
