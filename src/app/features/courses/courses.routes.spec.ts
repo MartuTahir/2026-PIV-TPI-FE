@@ -70,6 +70,7 @@ describe('COURSES_ROUTES', () => {
 
     for (const section of [
       'general',
+      'community',
       'participants',
       'roster',
       'import',

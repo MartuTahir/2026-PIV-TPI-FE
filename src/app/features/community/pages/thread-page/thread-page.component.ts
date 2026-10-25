@@ -7,8 +7,10 @@ import {
   OnInit,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -83,6 +85,7 @@ import { CommentButtonComponent } from '../../ui/comment-button/comment-button.c
 import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { CommunityAuthorComponent } from '../../ui/community-author/community-author.component';
 import { CommunityMarkdownComponent } from '../../ui/community-markdown/community-markdown.component';
+import { HiddenContentNoticeComponent } from '../../ui/hidden-content-notice/hidden-content-notice.component';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
 import {
   PostModerationPanelComponent,
@@ -127,6 +130,7 @@ export const AGENT_MAX_CHECKS = 24;
     CommunityAuthorComponent,
     CommunityMarkdownComponent,
     HelpHintComponent,
+    HiddenContentNoticeComponent,
     PostAttachmentsComponent,
     PostModerationPanelComponent,
     PostAttachmentUploadComponent,
@@ -326,6 +330,14 @@ export class ThreadPageComponent implements OnInit {
    */
   canReport(authorUserId: string): boolean {
     return canReport(authorUserId, this.viewerContext());
+  }
+
+  /**
+   * Whether moderation hid the answer from this viewer: the backend flags it hidden and sends no
+   * text. Whoever may read it (staff, student moderators, its author) still gets the text.
+   */
+  hiddenFromViewer(answer: ThreadAnswer): boolean {
+    return answer.isHidden && answer.contentMarkdown === null;
   }
 
   /** Gets menu items for post ⋮ dropdown. */
@@ -1251,6 +1263,44 @@ export class ThreadPageComponent implements OnInit {
       },
       { isBusy: () => this.refreshingAgent() },
     );
+    // A link to an answer or a comment (`#answer-<id>`, `#comment-<id>`): once the thread is on
+    // screen, bring that element into view. The answers are read too, so every page of them that
+    // arrives is searched again.
+    effect(() => {
+      const target = this.pendingReveal();
+      this.answers();
+      if (!target || this.isLoading() || this.hasError() || !this.post()) return;
+      untracked(() => this.revealFragment(target));
+    });
+  }
+
+  /**
+   * Id of the answer or comment the URL points at (its fragment) that is still waiting to be
+   * brought into view. It is cleared once shown, or once there is nowhere left to look for it.
+   */
+  private readonly pendingReveal = signal<string | null>(null);
+
+  /**
+   * Scrolls to the element with that id and gives it the focus, so a screen reader reads it. It
+   * may sit in a page of answers that is not loaded yet: then the next page is read and the
+   * search starts again when it arrives. If it is nowhere, the thread stays at the top.
+   */
+  private revealFragment(id: string): void {
+    afterNextRender(
+      () => {
+        const element = this.document.getElementById(id);
+        if (element) {
+          element.scrollIntoView?.({ block: 'center' });
+          element.focus({ preventScroll: true });
+          this.pendingReveal.set(null);
+        } else if (this.hasMoreAnswers()) {
+          if (!this.isLoadingMore()) this.onLoadMoreAnswers();
+        } else {
+          this.pendingReveal.set(null);
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Whether the user can post answers to this thread. */
@@ -1353,6 +1403,9 @@ export class ThreadPageComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.route.fragment
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(fragment => this.pendingReveal.set(fragment));
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const id = params.get('postId');
       if (id) {

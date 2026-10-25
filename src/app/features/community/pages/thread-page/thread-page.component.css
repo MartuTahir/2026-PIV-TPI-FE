@@ -47,11 +47,11 @@
   box-sizing: border-box;
 }
 
-/* The vote column sits at the middle of the post body, never above or below it. */
+/* The vote column stays at the top of the post body: centred, it floated mid-air on long posts. */
 .post-layout {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   gap: var(--space-4);
 }
 
@@ -240,7 +240,7 @@
 
 .answer-layout {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-4);
 }
 
@@ -299,6 +299,12 @@
   padding: var(--space-3) 0;
   color: var(--tpi-text-secondary);
   font-style: italic;
+}
+
+/* Hidden content only reaches staff, student moderators and its author: they read it, but it
+   must not pass for a live answer. */
+.answer-card.is-hidden .markdown-content {
+  opacity: 0.7;
 }
 
 .inline-edit-form {

@@ -4,6 +4,7 @@ import { Subscription, catchError, finalize, of, tap } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { I18nPort } from '../../../core/i18n';
 
+import { canViewCohortDashboard } from './cohort-dashboard-access';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CohortRole, CourseCohortResponse, MembershipRole } from './course-cohort.models';
 import { CohortFacade } from './cohort.facade';
@@ -77,6 +78,16 @@ export class CohortContextFacade {
 
   /** Whether the authenticated professor is restricted to read-only mode. */
   readonly isReadOnly = computed<boolean>(() => !this.canWrite());
+
+  /**
+   * Whether the user can read the summary tab of the loaded cohort. The membership only counts
+   * when it is the one of that cohort, so the one of the cohort left behind never opens the tab.
+   */
+  readonly canViewDashboard = computed<boolean>(() => {
+    const membership = this.membership();
+    const current = membership?.courseCohortId === this.cohort()?.id ? membership : null;
+    return canViewCohortDashboard(current, this.authService.currentUser()?.role);
+  });
 
   /** i18n key of the descriptive role label for UI badges and screen readers. */
   readonly roleLabel = computed<string>(() => {

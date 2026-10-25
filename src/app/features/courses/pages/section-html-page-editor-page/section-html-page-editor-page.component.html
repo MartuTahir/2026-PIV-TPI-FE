@@ -173,7 +173,6 @@
   }
 </section>
 
-<!-- ui-kit#206: the kit's own size rejection text is not localizable yet; loadFile() checks it too. -->
 <generic-file-modal
   [(open)]="filePickerOpen"
   [files]="[]"
@@ -182,6 +181,7 @@
   [dropzoneLabel]="'courses.htmlPage.picker.dropzoneLabel' | t"
   [dropzoneHint]="'courses.htmlPage.picker.dropzoneHint' | t"
   [maxSizeHint]="maxSizeHint"
+  [rejectionMessage]="rejectionMessage"
   accept=".html,.htm,text/html"
   [multiple]="false"
   [maxSizeMb]="pickerMaxMb"
