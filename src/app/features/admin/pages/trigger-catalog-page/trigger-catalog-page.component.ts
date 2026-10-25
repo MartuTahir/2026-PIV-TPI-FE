@@ -16,7 +16,8 @@ import { NotificationTrigger } from '../../data-access/notification-trigger.mode
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
 import { TriggerFormModalComponent } from '../../ui/trigger-form-modal/trigger-form-modal.component';
 import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/trigger-status-dialog.component';
-import { codedErrorMessage } from '../../utils/user-error-message.util';
+import { userErrorMessage } from '../../../../core/http/user-error-message';
+import { I18nPort } from '../../../../core/i18n';
 
 /**
  * ADMIN page component for managing the Notification Trigger Catalog.
@@ -300,6 +301,7 @@ import { codedErrorMessage } from '../../utils/user-error-message.util';
 })
 export class TriggerCatalogPageComponent {
   private readonly triggerService = inject(NotificationTriggerService);
+  private readonly i18n = inject(I18nPort);
 
   /** Stores previous active element for accessible focus restoration (A11Y-14) */
   private lastActiveElement: HTMLElement | null = null;
@@ -450,7 +452,11 @@ export class TriggerCatalogPageComponent {
         error: (err: unknown) => {
           this.statusDialogTrigger.set(null);
           this.operationError.set(
-            codedErrorMessage(err, 'Ocurrió un error al cambiar el estado del disparador.'),
+            userErrorMessage(
+              err,
+              this.i18n,
+              'No pudimos cambiar el estado del disparador. Actualizá la lista y volvé a intentar.',
+            ),
           );
           this.triggerService.reload();
           this.restoreActiveElement();

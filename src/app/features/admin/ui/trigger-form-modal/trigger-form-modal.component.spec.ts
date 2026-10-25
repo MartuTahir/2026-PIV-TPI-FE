@@ -43,13 +43,17 @@ class NotificationTriggerServiceStub {
   updateId = '';
   updatePayload: UpdateNotificationTriggerRequest | null = null;
   shouldFail = false;
-  failureMessage =
-    'Ya existe un disparador con ese identificador. Usá otro identificador o editá el existente.';
-  /** When set, thrown as is by both calls (instead of the legacy-shaped failure). */
+  failureMessage = 'El identificador de disparador ya existe.';
+  failureCode?: string;
   failureError: unknown = null;
+  /** When set, the failure the interceptor would hand over (an `ApiError`). */
+  failure?: unknown;
 
   createTrigger(payload: CreateNotificationTriggerRequest): Observable<NotificationTrigger> {
     this.createPayload = payload;
+    if (this.failure) {
+      return throwError(() => this.failure);
+    }
     if (this.shouldFail) {
       if (this.failureError) return throwError(() => this.failureError);
       return throwError(() => ({
@@ -69,6 +73,9 @@ class NotificationTriggerServiceStub {
   ): Observable<NotificationTrigger> {
     this.updateId = triggerId;
     this.updatePayload = payload;
+    if (this.failure) {
+      return throwError(() => this.failure);
+    }
     if (this.shouldFail) {
       if (this.failureError) return throwError(() => this.failureError);
       return throwError(() => ({
@@ -85,6 +92,20 @@ class NotificationTriggerServiceStub {
       systemRequired: false,
     });
   }
+}
+
+/** The failure as the auth interceptor hands it over for a `problem+json` answer. */
+function apiError(status: number, type: string, code?: string): ApiError {
+  const problem: ProblemDetails = {
+    type: `https://tpi.utn.edu.ar/errors/${type}`,
+    title: 'Backend title',
+    status,
+    detail: 'Trigger 3fa85f64-5717-4562-b3fc-2c963f66afa6 failed in TriggerService',
+    instance: '/api/admin/notification-triggers',
+    requestId: 'req-1',
+    ...(code ? { code } : {}),
+  };
+  return new ApiError(problem, problemSlug(problem));
 }
 
 describe('TriggerFormModalComponent', () => {
@@ -243,11 +264,56 @@ describe('TriggerFormModalComponent', () => {
       component.onSubmit();
 
       expect(component.errorMessage()).toBe(
-        'Ya existe un disparador con ese identificador. Usá otro identificador o editá el existente.',
+        'No pudimos dar de alta el disparador. Revisá los datos ingresados y volvé a intentar.',
       );
       expect(component.isSubmitting()).toBe(false);
       // Ensure form values are preserved
       expect(component.form.controls.triggerName.value).toBe('Trigger Duplicado');
+    });
+  });
+
+  describe('CREATE mode error messages', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('mode', 'create');
+      fixture.componentRef.setInput('trigger', null);
+      fixture.detectChanges();
+      component.form.setValue({
+        triggerId: 'DESAFIO_EXPIRADO',
+        triggerName: 'Desafío expirado',
+        templateId: 'TPL_EXP',
+        status: 'ACTIVO',
+        channel: 'IN_APP',
+        modificationReason: 'Motivo prueba',
+      });
+    });
+
+    it('shows the screen text for a generic failure and never the backend detail', () => {
+      serviceStub.failure = apiError(500, 'unexpected-error');
+
+      component.onSubmit();
+
+      expect(component.errorMessage()).toBe(
+        'No pudimos dar de alta el disparador. Revisá los datos ingresados y volvé a intentar.',
+      );
+      expect(component.errorMessage()).not.toContain('3fa85f64');
+    });
+
+    it('shows the dictionary text of a known contract code', () => {
+      serviceStub.failure = apiError(409, 'conflict', 'NOTIFICATIONS_TRIGGER_ALREADY_EXISTS');
+
+      component.onSubmit();
+
+      expect(component.errorMessage()).toBe(
+        'Ya existe un disparador con ese identificador. Usá otro identificador o editá el existente.',
+      );
+    });
+
+    it('shows the agreed text of an agreed error type', () => {
+      serviceStub.failure = apiError(403, 'access-denied');
+
+      component.onSubmit();
+
+      expect(component.errorMessage()).toBe('No tenés permisos para realizar esta acción.');
     });
   });
 
@@ -340,16 +406,14 @@ describe('TriggerFormModalComponent', () => {
       expect(serviceStub.updatePayload).toBeNull();
     });
 
-    it('shows the dictionary text of NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED and resets status to ACTIVO', () => {
-      serviceStub.shouldFail = true;
-      serviceStub.failureError = codedError('NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED');
+    it('shows the dictionary text of NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED and resets the status to ACTIVO', () => {
+      serviceStub.failure = apiError(
+        409,
+        'conflict',
+        'NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED',
+      );
 
-      fixture.componentRef.setInput('trigger', {
-        ...existingTrigger,
-        systemRequired: true,
-      });
-      fixture.detectChanges();
-
+      component.form.controls.status.setValue('INACTIVO');
       component.form.controls.modificationReason.setValue('Motivo auditoría');
       component.onSubmit();
 
@@ -357,6 +421,32 @@ describe('TriggerFormModalComponent', () => {
         'Este disparador es obligatorio para el funcionamiento de la plataforma y no se puede desactivar.',
       );
       expect(component.form.controls.status.value).toBe('ACTIVO');
+    });
+
+    it('shows the dictionary text of a template code', () => {
+      serviceStub.failure = apiError(404, 'not-found', 'NOTIFICATIONS_TEMPLATE_NOT_FOUND');
+
+      component.form.controls.modificationReason.setValue('Motivo auditoría');
+      component.onSubmit();
+
+      expect(component.errorMessage()).toBe(
+        'No encontramos esa plantilla. Puede haber sido eliminada; actualizá la lista.',
+      );
+      expect(component.errorMessage()).not.toContain('3fa85f64');
+    });
+
+    it('shows the screen text for a generic failure and keeps the chosen status', () => {
+      serviceStub.failure = apiError(500, 'unexpected-error');
+
+      component.form.controls.status.setValue('INACTIVO');
+      component.form.controls.modificationReason.setValue('Motivo auditoría');
+      component.onSubmit();
+
+      expect(component.errorMessage()).toBe(
+        'No pudimos guardar los cambios del disparador. Revisá los valores ingresados y volvé a intentar.',
+      );
+      expect(component.errorMessage()).not.toContain('3fa85f64');
+      expect(component.form.controls.status.value).toBe('INACTIVO');
     });
   });
 

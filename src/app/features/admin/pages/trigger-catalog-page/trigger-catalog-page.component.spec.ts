@@ -3,13 +3,11 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
-import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   ApiError,
   ProblemDetails,
   problemSlug,
-  resolveErrorMessage,
 } from '../../../../core/models/problem-details.model';
 
 import {
@@ -18,24 +16,6 @@ import {
 } from '../../data-access/notification-trigger.models';
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
 import { TriggerCatalogPageComponent } from './trigger-catalog-page.component';
-
-/** A coded failure as the interceptor delivers it: an ApiError with the text of `errors.byCode`. */
-function codedError(code: string): ApiError {
-  const problem: ProblemDetails = {
-    type: 'about:blank',
-    title: 'Bad request',
-    status: 400,
-    detail: 'internal detail',
-    instance: '/',
-    requestId: 'r',
-    code,
-  };
-  return new ApiError(
-    problem,
-    null,
-    resolveErrorMessage(TestBed.inject(I18nPort), problem, problemSlug(problem)),
-  );
-}
 
 class NotificationTriggerServiceStub {
   readonly triggersSignal = signal<NotificationTrigger[] | undefined>([
@@ -87,6 +67,8 @@ class NotificationTriggerServiceStub {
   /** When set, thrown as is (instead of the legacy-shaped failure). */
   failureError: unknown = null;
   failureMessage?: string;
+  /** When set, the failure the interceptor would hand over (an `ApiError`). */
+  failure?: unknown;
 
   createTrigger(_payload: unknown): Observable<NotificationTrigger> {
     return of({} as NotificationTrigger);
@@ -98,6 +80,9 @@ class NotificationTriggerServiceStub {
   ): Observable<NotificationTrigger> {
     this.updateCalledWithId = triggerId;
     this.updatePayload = payload;
+    if (this.failure) {
+      return throwError(() => this.failure);
+    }
     if (this.shouldFail) {
       if (this.failureError) return throwError(() => this.failureError);
       return throwError(() => ({
@@ -114,6 +99,20 @@ class NotificationTriggerServiceStub {
       systemRequired: false,
     });
   }
+}
+
+/** The failure as the auth interceptor hands it over for a `problem+json` answer. */
+function apiError(status: number, type: string, code?: string): ApiError {
+  const problem: ProblemDetails = {
+    type: `https://tpi.utn.edu.ar/errors/${type}`,
+    title: 'Backend title',
+    status,
+    detail: 'Trigger 3fa85f64-5717-4562-b3fc-2c963f66afa6 not found',
+    instance: '/api/admin/notification-triggers/CURSO_NUEVO',
+    requestId: 'req-1',
+    ...(code ? { code } : {}),
+  };
+  return new ApiError(problem, problemSlug(problem));
 }
 
 describe('TriggerCatalogPageComponent', () => {
@@ -300,21 +299,24 @@ describe('TriggerCatalogPageComponent', () => {
 
     it('never shows the raw message of the backend when the status update fails', () => {
       const trigger = serviceStub.triggersSignal()![0];
-      serviceStub.shouldFail = true;
-      serviceStub.failureCode = 'UNEXPECTED';
-      serviceStub.failureMessage = 'Trigger 3fa85f64-5717-4562-b3fc-2c963f66afa6 not found';
+      serviceStub.failure = apiError(400, 'unexpected-error');
 
       component.onOpenStatusDialog(trigger);
       component.onConfirmStatusChange('Intento desactivar');
 
-      expect(component.operationError()).toBe('Revisá los datos ingresados.');
+      expect(component.operationError()).toBe(
+        'No pudimos cambiar el estado del disparador. Actualizá la lista y volvé a intentar.',
+      );
       expect(component.operationError()).not.toContain('3fa85f64');
     });
 
-    it('sets operationError banner with the dictionary text when the status update fails with NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED', () => {
+    it('sets operationError banner when status update fails with NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED', () => {
       const trigger = serviceStub.triggersSignal()![0];
-      serviceStub.shouldFail = true;
-      serviceStub.failureError = codedError('NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED');
+      serviceStub.failure = apiError(
+        409,
+        'conflict',
+        'NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED',
+      );
 
       component.onOpenStatusDialog(trigger);
       component.onConfirmStatusChange('Intento desactivar');
