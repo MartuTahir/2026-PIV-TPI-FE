@@ -676,6 +676,10 @@
                 [(value)]="timeLimitField"
               />
             </div>
+            <!-- What an empty field inherits, with the challenge chosen right now. -->
+            @if (retriesHint()) {
+              <p class="field-hint" role="status">{{ retriesHint() }}</p>
+            }
           </fieldset>
         }
 

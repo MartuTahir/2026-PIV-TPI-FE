@@ -275,9 +275,14 @@ export function sortOrderOf(node: Pick<Activity, 'sortOrder'>, index: number): n
   return node.sortOrder ?? index + 1;
 }
 
+/** A node or a unit required by a rule; the wire carries it in `element_type`. */
+export type RuleElementType = 'NODE' | 'SECTION';
+
 /** A node a rule requires: a leaf of the rule tree (HU-59). */
 export interface RuleLeaf {
   elementId: string;
+  /** What the id points to; absent means the owner's type (legacy rules). */
+  elementType?: RuleElementType;
 }
 
 /** Operands combined with AND (all of them) or OR (any one); operands may be groups. */
@@ -375,6 +380,8 @@ export interface Section {
   // Hidden for the student (mirror of Courses). Absent means visible; false keeps the
   // unit and its nodes in the editor, marked as hidden, instead of reading as given up.
   visible?: boolean;
+  // Id of the Courses section this unit mirrors, when the backend sends it.
+  courseSectionId?: string;
   // Visual setting (2D map and 3D world). Optional: sections created before this
   // field fall back to the theme by a name/order heuristic (see section-map.ts).
   biome?: Biome;

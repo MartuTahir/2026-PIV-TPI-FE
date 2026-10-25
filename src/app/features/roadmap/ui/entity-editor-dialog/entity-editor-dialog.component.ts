@@ -278,6 +278,8 @@ export class EntityEditorDialogComponent {
   readonly materials = input<MaterialChoices>({ status: 'unmatched', materials: [] });
   /** Motor challenges of both modalities a challenge node can link to (HU-47). */
   readonly challengePool = input<ChallengePoolCatalog>(emptyChallengePoolCatalog());
+  /** Retries reported by the Motor (P-23): shown read-only, never edited here. */
+  readonly retriesFromMotor = input<number | null>(null);
   /**
    * Configuration the chosen challenge already has in the Motor (E-03): the editor shows it in the
    * fields and the teacher overrides it for this node. `null` while it is being read or unknown.
@@ -1284,6 +1286,17 @@ export class EntityEditorDialogComponent {
 
   /** Attempts override typed by the teacher: a whole number of 0 or more, or nothing. */
   readonly retriesError = computed(() => this.countError(this.allowedRetriesField()));
+
+  /**
+   * Retries of the challenge the node has chosen right now: leaving the node's attempts empty
+   * uses the challenge's own. Hidden without a challenge.
+   */
+  readonly retriesHint = computed(() => {
+    this.i18n.lang();
+    const retries = this.retriesFromMotor();
+    if (!this.isChallengeType() || !this.challengeId() || retries === null) return '';
+    return this.i18n.t('entityEditor.retries', { n: retries });
+  });
 
   /** Time limit typed by the teacher: a whole number of 0 or more, or nothing. */
   readonly timeLimitError = computed(() => this.countError(this.timeLimitField()));
