@@ -6,10 +6,17 @@ import {
   inject,
   input,
   model,
+  signal,
   untracked,
 } from '@angular/core';
 
-import { GenericCheckbox, GenericInput, GenericSelect, GenericSwitch } from '@2026-p4-fe/ui';
+import {
+  GenericFilterChips,
+  GenericFilterChipOption,
+  GenericInput,
+  GenericSelect,
+  GenericSwitch,
+} from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
@@ -44,7 +51,7 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
   selector: 'app-challenge-rules-card',
   standalone: true,
   imports: [
-    GenericCheckbox,
+    GenericFilterChips,
     GenericInput,
     GenericSelect,
     GenericSwitch,
@@ -66,6 +73,12 @@ export class ChallengeRulesCardComponent {
   readonly type = input<ChallengeType>('PRACTICAL');
   readonly disabled = input(false);
   readonly validationErrors = input<Record<string, string>>({});
+  /** Where the AI is used. Placeholder until the course permission is wired in. */
+  protected readonly aiUses = signal<string[]>(['tutor', 'evaluator']);
+  protected readonly aiUseOptions = computed<GenericFilterChipOption[]>(() => [
+    { value: 'tutor', label: this.i18n.t('challengeCreate.rules.aiTutor') },
+    { value: 'evaluator', label: this.i18n.t('challengeCreate.rules.aiEvaluator') },
+  ]);
 
   constructor() {
     let wasSingle: boolean | null = null;

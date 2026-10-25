@@ -181,24 +181,14 @@
           [checked]="true"
           [disabled]="true"
         />
-        <div
+        <generic-filter-chips
           class="ai-uses"
-          role="group"
-          [attr.aria-label]="'challengeCreate.rules.aiGroupLabel' | t"
-        >
-          <generic-checkbox
-            id="aiTutor"
-            [label]="'challengeCreate.rules.aiTutor' | t"
-            [checked]="true"
-            [disabled]="true"
-          />
-          <generic-checkbox
-            id="aiEval"
-            [label]="'challengeCreate.rules.aiEvaluator' | t"
-            [checked]="true"
-            [disabled]="true"
-          />
-        </div>
+          [label]="'challengeCreate.rules.aiGroupLabel' | t"
+          [options]="aiUseOptions()"
+          [(value)]="aiUses"
+          [multiple]="true"
+          [disabled]="true"
+        />
       </div>
       <div class="hint" id="aiHint" role="tooltip">
         {{ 'challengeCreate.rules.aiUnavailable' | t }}
