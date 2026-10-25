@@ -453,7 +453,8 @@ export class CommunityService {
   /**
    * PUTs only the file bytes to the signed storage URL. A standalone XHR is used because browser
    * fetch has no upload progress events. Credentials are disabled and no application HTTP client,
-   * interceptor, cookie, or Authorization header is involved in this cross-origin request.
+   * interceptor, or Authorization header is involved. The platform edge rewrites signed URLs to its
+   * same-origin /_s3/ proxy, which strips cookies before forwarding to storage.
    *
    * @param uploadUrl Signed URL returned by the community API.
    * @param file Original file selected by the user.
@@ -467,7 +468,9 @@ export class CommunityService {
     onProgress: (percent: number) => void,
   ): Observable<void> {
     return new Observable<void>(subscriber => {
-      if (new URL(uploadUrl).origin === globalThis.location?.origin) {
+      // Same-origin is allowed only through the edge's /_s3/ storage proxy, which strips cookies.
+      const target = new URL(uploadUrl, globalThis.location?.href);
+      if (target.origin === globalThis.location?.origin && !target.pathname.startsWith('/_s3/')) {
         subscriber.error(new Error('Attachment storage URL must use a separate origin'));
         return;
       }

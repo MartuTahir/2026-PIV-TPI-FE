@@ -601,6 +601,18 @@ describe('CommunityService', () => {
     expect(xhrConstructor).not.toHaveBeenCalled();
   });
 
+  it('uploads through the same-origin storage proxy, which strips cookies before storage', () => {
+    vi.stubGlobal('XMLHttpRequest', MockUploadXhr);
+    const proxiedUrl = `${globalThis.location.origin}/_s3/community-attachments/pending/a?X-Amz-Signature=x`;
+
+    service
+      .uploadAttachmentBytes(proxiedUrl, new File(['code'], 'Main.java'), 'text/x-java', vi.fn())
+      .subscribe();
+
+    expect(MockUploadXhr.last.method).toBe('PUT');
+    expect(MockUploadXhr.last.url).toBe(proxiedUrl);
+  });
+
   it('confirms an uploaded object against its post and upload id', () => {
     const attachment = {
       id: 'attachment-1',
