@@ -1507,8 +1507,6 @@ export class RoadmapSectionNodesComponent {
       result.position,
       () => this.closeWizard(),
       () => this.wizardSaving.set(false),
-      // The prerequisites chosen in the wizard replace the unit's linear rule (E-01).
-      result.rule,
     );
   }
 

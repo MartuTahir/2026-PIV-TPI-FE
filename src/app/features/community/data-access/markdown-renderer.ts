@@ -179,7 +179,10 @@ export function renderMarkdown(
 }
 
 function toSegments(source: string, options: MarkdownRenderOptions): MarkdownSegment[] {
-  const tokens = markdown.lexer(source, { breaks: options.hardLineBreaks ?? true });
+  const tokens = markdown.lexer(source, {
+    ...markdown.defaults,
+    breaks: options.hardLineBreaks ?? true,
+  });
   prepareTokens(tokens, options.topHeadingLevel ?? DEFAULT_TOP_HEADING_LEVEL);
 
   const segments: MarkdownSegment[] = [];
