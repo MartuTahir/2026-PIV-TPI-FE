@@ -19,13 +19,6 @@
   gap: var(--space-3);
 }
 
-/* Match font and appearance between generic-select and course picker */
-:host ::ng-deep .form-field-indicator select,
-:host ::ng-deep .form-field-indicator .tpi-control {
-  font-family: inherit;
-  font-size: var(--fs-small, 0.875rem);
-}
-
 .immutable-rule-notice {
   display: flex;
   flex-direction: column;

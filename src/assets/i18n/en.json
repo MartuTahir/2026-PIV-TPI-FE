@@ -19129,10 +19129,7 @@
   },
   "entityEditor": {
     "challengeSource": "Challenge source",
-    "challengeTabs": {
-      "existing": "Existing challenge",
-      "new": "New challenge"
-    },
+    "challengeTabs": { "existing": "Existing challenge", "new": "New challenge" },
     "newChallengeTitle": "A new challenge is authored in the Motor",
     "newChallengeBody": "The authoring form belongs to the Motor: this button takes you there with what you already chose, and it comes back assigned to this node. This panel does not edit the challenge.",
     "challengeOpening": "Opening the challenge editor…",
