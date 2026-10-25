@@ -3626,6 +3626,9 @@
       "reLogin": "Faça login novamente",
       "checking": "Verificando…",
       "check": "Verifique o status",
+      "checkErrorTitle": "Não conseguimos consultar o status",
+      "checkErrorDescription": "Tente novamente em alguns segundos.",
+      "retry": "Tentar novamente",
       "logout": "Sair",
       "logoutConfirm": {
         "title": "Sair?",
@@ -9813,7 +9816,7 @@
           "defaultValueObjectHint": "Estrutura de configuração no formato chave-valor (JSON).",
           "next": "Próximo",
           "previous": "Anterior",
-          "lockedCourseHint": "Fixada como Curso para este módulo (configurável por turma).",
+          "lockedCourseHint": "Fixada como Curso para este módulo (configurável por coorte).",
           "lockedSystemHint": "Fixada como Sistema para esta tela (configuração global da plataforma)."
         },
         "help": {
@@ -13449,6 +13452,7 @@
       "myProgress": "Meu progresso",
       "myAttempts": "Minhas tentativas",
       "general": "Geral",
+      "dashboard": "Resumo",
       "chat": "Bate-papo",
       "participants": "Participantes",
       "attendance": "Assistências",
@@ -13485,6 +13489,10 @@
       "calibrationWizard": {
         "title": "Calibrar com borracha",
         "description": "Escolha recursos, adicione habilidades e inicie uma calibração"
+      },
+      "dashboard": {
+        "title": "Resumo",
+        "description": "Matrícula, presença, progresso e XP de toda a coorte."
       },
       "participants": {
         "title": "Participantes",
@@ -17042,7 +17050,8 @@
         "subtitle": "Seu código substitui o que está no editor.",
         "dropzoneLabel": "Arraste o arquivo .html",
         "dropzoneHint": "ou clique para escolher",
-        "maxSize": "Até {{ mb }} MB"
+        "maxSize": "Até {{ mb }} MB",
+        "rejectionMessage": "O arquivo {{ name }} excede o limite de {{ mb }} MB. Selecione um arquivo mais leve ou comprima-o antes de continuar."
       }
     }
   },
@@ -23304,7 +23313,8 @@
         "conflict": "{{ filename }} – A postagem ou comunidade não permite anexar arquivos.",
         "serverRejected": "{{ filename }} - O arquivo foi rejeitado pelo servidor."
       },
-      "success": "Anexos carregados."
+      "success": "Anexos carregados.",
+      "rejectionMessage": "O arquivo {{ name }} excede o limite de {{ maxSizeMb }} MB. Selecione um arquivo mais leve ou comprima-o antes de continuar."
     },
     "moderators": {
       "status": {
@@ -23454,6 +23464,13 @@
         "tags": "Etiquetas",
         "filterByTag": "Filtrar por tag {{ tag }}",
         "moreTags": "{{ count }} marca mais",
+        "votes": "votos",
+        "answers": "respostas",
+        "noAnswers": "sem respostas",
+        "oneAnswer": "1 resposta",
+        "multipleAnswers": "{{ count }} respostas",
+        "oneVote": "1 voto",
+        "multipleVotes": "{{ count }} votos",
         "answersCount": "{{ count }} respostas",
         "answersCountOne": "1 resposta",
         "feature": "Destaque",
@@ -24056,8 +24073,13 @@
         "edit": "Editar",
         "archive": "Arquivo",
         "restore": "Restaurar",
-        "readOnlyHint": "A comunidade está arquivada: é por isso que você não pode criar ou modificar fóruns."
+        "readOnlyHint": "A comunidade está arquivada: é por isso que você não pode criar ou modificar fóruns.",
+        "createShort": "+ Novo fórum",
+        "editShort": "Editar fórum",
+        "archiveShort": "Arquivar"
       },
+      "allForums": "Todos os fóruns",
+      "sectionLabel": "Fóruns da comunidade",
       "listTitle": "Fóruns",
       "archivedBadge": "Arquivado",
       "archivedNotice": "Este fórum está arquivado: você pode ler o que está lá, mas não pode fazer novas perguntas.",
@@ -24080,7 +24102,8 @@
         "message": "« {{ title }} » ainda estará visível e poderá ser lido, mas ninguém poderá fazer novas perguntas. Você pode restaurá-lo sempre que quiser.",
         "confirm": "Arquivo",
         "cancel": "Cancelar"
-      }
+      },
+      "selectLabel": "Fórum"
     },
     "thread": {
       "answersCount": "Respostas ({{ count }})",
@@ -24264,7 +24287,7 @@
     "postEditor": {
       "titleQuestion": "Faça uma pergunta",
       "titleResolution": "Resolução pós-desafio",
-      "subtitle": "Compartilhe sua dúvida ou a solução para um desafio com seu grupo",
+      "subtitle": "Perguntas e respostas da sua coorte · {{ course }}",
       "typeLabel": "Tipo de postagem",
       "typeQuestion": "Pergunta",
       "typeResolution": "Resolução do desafio",
@@ -25032,6 +25055,101 @@
       "title": "Painel do curso",
       "subtitle": "Métricas acadêmicas de coorte, desempenho e atividade geral",
       "cohortSelector": "Coorte selecionada",
+      "summary": {
+        "loading": "Carregando o resumo da coorte…",
+        "updatedAt": "Dados de Cursos em {{ date }}",
+        "progress": {
+          "title": "Progresso e atividade",
+          "loading": "Carregando o progresso da coorte…",
+          "updatedAt": "Dados de Roadmap em {{ date }}",
+          "averageProgress": "Progresso médio",
+          "averageXp": "XP médio",
+          "active": "Ativos nos últimos 7 dias",
+          "activeHint": "De {{ total }} alunos do roadmap. Conta atividade de aprendizagem, não conexão.",
+          "notAvailable": "Indisponível",
+          "reason": {
+            "noData": "Ainda não há atividade nem nós concluídos nesta coorte.",
+            "insufficientSample": "Estatísticas indisponíveis pela regra de amostra mínima.",
+            "unavailable": "O serviço não informou este dado."
+          },
+          "error": {
+            "title": "Não conseguimos carregar o progresso",
+            "description": "O serviço de progresso não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso a este progresso",
+            "description": "Quem administra o curso e quem o leciona, se for responsável pela coorte, pode vê-lo."
+          }
+        },
+        "xp": {
+          "title": "XP gerado por semana",
+          "loading": "Carregando o XP semanal…",
+          "updatedAt": "Dados de Roadmap em {{ date }}",
+          "period": "Últimas {{ weeks }} semanas, até {{ to }}. Não altera os cartões acima.",
+          "caption": "XP gerado por semana nas últimas {{ weeks }} semanas, até {{ to }}",
+          "weekColumn": "Semana",
+          "xpColumn": "XP gerado",
+          "activeColumn": "Alunos ativos",
+          "weekLabel": "Semana {{ week }} ({{ range }})",
+          "notAvailable": "Indisponível",
+          "noData": {
+            "title": "Ainda não há XP nestas semanas",
+            "description": "Quando os alunos começarem a somar XP, você o verá aqui semana a semana."
+          },
+          "insufficientSample": {
+            "title": "Série indisponível pela regra de amostra mínima",
+            "description": "Com poucos alunos o XP por semana não é exibido, pois seria o de uma única pessoa."
+          },
+          "unavailable": {
+            "title": "Não conseguimos ler a série",
+            "description": "O serviço de progresso enviou semanas que não podem ser exibidas."
+          },
+          "error": {
+            "title": "Não conseguimos carregar o XP semanal",
+            "description": "O serviço de progresso não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso ao XP semanal",
+            "description": "Quem administra o curso e quem o leciona, se for responsável pela coorte, pode vê-lo."
+          }
+        },
+        "error": {
+          "title": "Não conseguimos carregar o resumo",
+          "description": "O serviço de cursos não respondeu. Tente novamente em alguns minutos."
+        },
+        "forbidden": {
+          "title": "Você não tem acesso a este resumo",
+          "description": "Quem administra o curso e a equipe docente com permissão de edição podem vê-lo."
+        },
+        "enrollment": {
+          "title": "Matrícula",
+          "validated": "Inscrições validadas",
+          "pending": "Pendentes",
+          "rejected": "Rejeitadas",
+          "withdrawn": "Cancelamentos",
+          "withdrawnHint": "São contados à parte: não somam às inscrições.",
+          "empty": "Ainda não há inscrições, cancelamentos nem convites nesta coorte.",
+          "unfinished": "Convites não concluídos fora do prazo",
+          "unfinishedHint": "A coorte não tem um prazo de aviso configurado.",
+          "unfinishedHintDays": "Dias de aviso da coorte: {{ days }}. Ainda não terminaram de se inscrever.",
+          "groups": "Grupos",
+          "team": "Pessoas da equipe atribuídas",
+          "teamHint": "Inclui quem gerencia o curso."
+        },
+        "attendance": {
+          "title": "Presença",
+          "average": "Presença média",
+          "classes": "Aulas dadas",
+          "flagged": "Alunos sinalizados por presença",
+          "flaggedHint": "Chegaram ao limite de faltas da coorte.",
+          "notAvailable": "Indisponível",
+          "reason": {
+            "noData": "Ainda não houve aulas.",
+            "insufficientSample": "Média indisponível pela regra de amostra mínima.",
+            "unavailable": "O serviço não informou a média."
+          }
+        }
+      },
       "kpis": {
         "enrollment": "Matrícula total",
         "activeStudents": "Alunos ativos",
