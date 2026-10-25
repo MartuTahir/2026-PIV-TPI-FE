@@ -7086,6 +7086,9 @@
       }
     },
     "desk": {
+      "adminsLoadErrorTitle": "We couldn't load Administration",
+      "adminsLoadErrorBody": "We couldn't read the directory. Try again to look for administrators.",
+      "adminsLoading": "Loading administrators",
       "railLabel": "Courses and people",
       "title": "Chat",
       "loadingPeople": "Loading people",
@@ -7097,8 +7100,6 @@
       "noCourses": "You have no active courses to chat in.",
       "pickCourse": "Choose a course to see who you can talk to.",
       "administration": "Administration",
-      "adminsLoadErrorTitle": "We couldn't load Administration",
-      "adminsLoadErrorBody": "We couldn't read the directory. Try again to look for administrators.",
       "adminsError": "The list of administrators could not be loaded.",
       "noAdmins": "There are no administrators to open a chat with.",
       "coursesError": "The chat courses could not be read.",
@@ -13466,6 +13467,7 @@
       "ARCHIVED": "Archived"
     },
     "list": {
+      "loadingAria": "Loading courses",
       "student": {
         "loading": "Loading your courses...",
         "errorTitle": "Couldn't load your courses",

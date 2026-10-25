@@ -107,6 +107,7 @@ class CoursesServiceStub {
         email: 'almada@utn.edu.ar',
       },
     ]);
+
   createCohortResponse: Observable<CourseCohortResponse> = of({
     id: 'cohort-created-1',
     courseBaseId: 'course-1',
@@ -170,12 +171,6 @@ class CoursesServiceStub {
   getAssignableProfessors(): Observable<
     { id: string; name: string; email?: string; role?: string }[]
   > {
-    return this.professorsResponse;
-  }
-
-  getProfessors(_options?: {
-    quiet?: boolean;
-  }): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
     return this.professorsResponse;
   }
 

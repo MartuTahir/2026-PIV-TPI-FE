@@ -960,9 +960,7 @@ export class CourseListPageComponent {
         this.service.getCourseBasesByInstitution(institution.id, { quiet: true }),
       ),
     );
-    const profs$ = this.service.getProfessors({ quiet: true });
-
-    forkJoin({ bases: bases$, professors: profs$ })
+    forkJoin({ bases: bases$, professors: this.assignableProfessors() })
       .pipe(finalize(() => this.isLoadingCohortData.set(false)))
       .subscribe({
         next: ({ bases, professors }) => {

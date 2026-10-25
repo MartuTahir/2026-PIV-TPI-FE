@@ -7086,6 +7086,9 @@
       }
     },
     "desk": {
+      "adminsLoadErrorTitle": "No pudimos cargar Administración",
+      "adminsLoadErrorBody": "No se pudo consultar el directorio. Reintentá para volver a buscar administradores.",
+      "adminsLoading": "Cargando administradores",
       "railLabel": "Cursos y personas",
       "title": "Chat",
       "loadingPeople": "Cargando personas",
@@ -7097,8 +7100,6 @@
       "noCourses": "No tenés cursos activos para chatear.",
       "pickCourse": "Elegí un curso para ver con quién podés hablar.",
       "administration": "Administración",
-      "adminsLoadErrorTitle": "No pudimos cargar Administración",
-      "adminsLoadErrorBody": "No se pudo consultar el directorio. Reintentá para volver a buscar administradores.",
       "adminsError": "No se pudo cargar la lista de administradores.",
       "noAdmins": "No hay administradores para abrir un chat.",
       "coursesError": "No se pudieron leer los cursos del chat.",
@@ -13466,6 +13467,7 @@
       "ARCHIVED": "Archivado"
     },
     "list": {
+      "loadingAria": "Cargando cursos",
       "student": {
         "loading": "Cargando tus cursos...",
         "errorTitle": "Error al cargar tus cursos",

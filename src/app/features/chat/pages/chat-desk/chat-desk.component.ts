@@ -10,14 +10,15 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
-import { Observable, forkJoin, of } from 'rxjs';
+import { Observable, Subscription, forkJoin, of } from 'rxjs';
 import { catchError, filter, map, startWith, switchMap } from 'rxjs/operators';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
-import { TPipe, I18nPort } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
@@ -26,9 +27,7 @@ import { CoursesService } from '../../../courses/data-access/courses.service';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
 import type { DirectoryPerson } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
-import { Subscription } from 'rxjs';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
-import { LoggerService } from '../../../../core/logger/logger.service';
 import type { CourseChatPerson, RosterPerson } from '../../data-access/course-people.logic';
 import {
   chatRole,
@@ -123,10 +122,10 @@ interface DeskCourse {
 
           @if (isProfessor() || isAdmin()) {
             <section class="rail__course">
-              <h3 class="rail__course-name">Administración</h3>
+              <h3 class="rail__course-name">{{ 'chat.desk.administration' | t }}</h3>
               @if (adminDirectoryLoading()) {
                 <div class="rail__admin-loading">
-                  <generic-spinner label="Cargando administradores" />
+                  <generic-spinner label="{{ 'chat.desk.adminsLoading' | t }}" />
                 </div>
               } @else if (adminDirectoryFailed()) {
                 <generic-callout tone="danger" [title]="'chat.desk.adminsLoadErrorTitle' | t">
@@ -137,16 +136,17 @@ interface DeskCourse {
                 </generic-callout>
               } @else if (admins().length === 0) {
                 <p class="rail__empty">{{ 'chat.desk.noAdmins' | t }}</p>
-              }
-              @for (person of admins(); track person.userId) {
-                <generic-button
-                  variant="secondary"
-                  size="sm"
-                  type="button"
-                  (click)="openAdmin(person)"
-                >
-                  {{ 'chat.desk.adminOf' | t: { name: person.name } }}
-                </generic-button>
+              } @else {
+                @for (person of admins(); track person.userId) {
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    (click)="openAdmin(person)"
+                  >
+                    {{ 'chat.desk.adminOf' | t: { name: person.name } }}
+                  </generic-button>
+                }
               }
             </section>
           }
@@ -348,6 +348,9 @@ export class ChatDeskComponent {
       this.loading.set(true);
       this.loadError.set(null);
       this.adminDirectoryFailed.set(false);
+      if (this.isProfessor() || this.isAdmin()) {
+        this.adminDirectoryLoading.set(true);
+      }
       const coursesSub = this.coursesApi
         .getMyCohorts('ACTIVE')
         .pipe(
@@ -381,7 +384,9 @@ export class ChatDeskComponent {
                     .filter(user => user.role === 'ADMIN' && user.id !== actor.id)
                     .map(user => ({
                       userId: user.id,
-                      name: `${user.firstNames} ${user.lastNames}`.trim() || 'Administración',
+                      name:
+                        `${user.firstNames} ${user.lastNames}`.trim() ||
+                        this.i18n.t('chat.desk.administration'),
                       legajo: user.legajo ?? null,
                       role: 'ADMIN' as const,
                       kind: 'ADMIN_DIRECT' as const,
@@ -389,8 +394,10 @@ export class ChatDeskComponent {
                     }));
                   this.directory.remember(admins);
                   this.admins.set(admins);
+                  this.adminDirectoryLoading.set(false);
                 },
                 error: (error: unknown) => {
+                  this.admins.set([]);
                   this.adminDirectoryFailed.set(true);
                   this.adminDirectoryLoading.set(false);
                   this.logger.error('Admin directory read failed', error);
@@ -458,7 +465,9 @@ export class ChatDeskComponent {
             .filter(user => user.role === 'ADMIN' && user.id !== this.actor()?.id)
             .map(user => ({
               userId: user.id,
-              name: `${user.firstNames} ${user.lastNames}`.trim() || 'Administración',
+              name:
+                `${user.firstNames} ${user.lastNames}`.trim() ||
+                this.i18n.t('chat.desk.administration'),
               legajo: user.legajo ?? null,
               role: 'ADMIN' as const,
               kind: 'ADMIN_DIRECT' as const,
@@ -466,8 +475,10 @@ export class ChatDeskComponent {
             }));
           this.directory.remember(admins);
           this.admins.set(admins);
+          this.adminDirectoryLoading.set(false);
         },
         error: (error: unknown) => {
+          this.admins.set([]);
           this.adminDirectoryFailed.set(true);
           this.adminDirectoryLoading.set(false);
           this.logger.error('Admin directory read failed', error);
