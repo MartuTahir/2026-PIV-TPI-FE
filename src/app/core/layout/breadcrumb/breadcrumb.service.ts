@@ -98,11 +98,13 @@ export class BreadcrumbService {
   /** The closest linkable crumb before the current page, where the page header's back link goes; null on a section home. */
   readonly parent = computed<PageCrumb | null>(() => {
     const trail = this.trail();
-    // The nearest ancestor that links somewhere: an unlinked group label is skipped, not a dead end.
+    const here = trail.at(-1)?.path;
+    // The nearest ancestor that links somewhere: an unlinked group label is skipped, not a dead end,
+    // and so is one with the page's own URL (a section and its `path: ''` home), never a link to itself.
     return (
       trail
         .slice(0, -1)
-        .filter(crumb => !!crumb.path)
+        .filter(crumb => !!crumb.path && crumb.path !== here)
         .at(-1) ?? null
     );
   });

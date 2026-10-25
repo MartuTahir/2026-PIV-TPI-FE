@@ -100,6 +100,13 @@ describe('BreadcrumbService', () => {
     expect(service.parent()).toBeNull();
   });
 
+  it('gives no parent when the crumb before is the same page (a section and its home)', async () => {
+    const { service, router } = setup();
+    // The section crumb "Cursos" and the "Mis cursos" home both point at /courses
+    await router.navigateByUrl('/courses');
+    expect(service.parent()).toBeNull();
+  });
+
   it('appends the crumbs a page binds after the route ones', async () => {
     const { service, router } = setup();
     await router.navigateByUrl('/courses');

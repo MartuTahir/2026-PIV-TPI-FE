@@ -33,7 +33,11 @@ let nextInstanceId = 0;
         }
         <div class="title-row">
           <div class="titles">
-            <generic-title [attr.id]="titleId" [level]="1">{{ title() }}</generic-title>
+            <!-- The help sits beside the h1, never inside it, so the page keeps its own name. -->
+            <div class="heading">
+              <generic-title [attr.id]="titleId" [level]="1">{{ title() }}</generic-title>
+              <ng-content select="[help]" />
+            </div>
             @if (subtitle()) {
               <generic-subtitle>{{ subtitle() }}</generic-subtitle>
             }
