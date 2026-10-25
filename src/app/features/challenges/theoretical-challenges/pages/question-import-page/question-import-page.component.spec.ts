@@ -178,6 +178,22 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(importFile).not.toHaveBeenCalled();
   });
 
+  it('drops the previous result when the next picked file cannot be sent', () => {
+    importFile.mockReturnValue(of(result()));
+    const page = render();
+    page.onFilesSelected([csv()]);
+    page.submit();
+    refresh();
+    expect(page.result()).toBeDefined();
+
+    page.onFilesSelected([csv('preguntas.xls')]);
+    refresh();
+
+    expect(page.result()).toBeUndefined();
+    expect(pageText()).not.toContain('Importación terminada');
+    expect(pageText()).toContain('Tiene que ser un archivo .xlsx o .csv.');
+  });
+
   it('rejects a file larger than 1 MB before sending it', () => {
     const page = render();
     const big = new File(['x'.repeat(1024 * 1024 + 1)], 'grande.csv');

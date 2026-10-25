@@ -15,7 +15,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericImportButton,
@@ -73,7 +72,6 @@ export const OPEN_EXISTING_ACTION = 'open';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericImportButton,
@@ -253,9 +251,8 @@ export class QuestionImportPageComponent {
     const problem = importFileProblem(file);
     this._fileProblem.set(problem);
     this._selectedFile.set(problem ? undefined : file);
-    if (!problem) {
-      this._result.set(undefined);
-    }
+    // The result belongs to the previous file: it leaves even when the new one cannot be sent.
+    this._result.set(undefined);
   }
 
   /** Drops the picked file without sending it; the "remove" button leaves, so the focus moves. */
