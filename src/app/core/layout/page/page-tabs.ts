@@ -11,7 +11,7 @@ export interface PageTabsView {
 
 /**
  * Tabs a layout (a shell with a `<router-outlet>`) hands to the screen it routes, so `<app-page>`
- * draws them under the title, inside the header that stays in view. While no `<app-page>` takes
+ * draws them under the title, in a strip that stays in view. While no `<app-page>` takes
  * them (`taken` is 0), the layout keeps drawing them itself, so an unmigrated screen keeps its tabs.
  */
 export interface PageTabsHost {

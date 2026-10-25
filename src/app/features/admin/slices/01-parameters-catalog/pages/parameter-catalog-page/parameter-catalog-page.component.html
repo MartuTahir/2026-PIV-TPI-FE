@@ -1,33 +1,31 @@
-<app-page [title]="'admin.backoffice.sections.parameters' | t" tabsInHeader>
+<!-- The title names the group; the tabs under it name its sections, so nothing says it twice. -->
+<app-page [title]="'admin.backoffice.groups.config' | t" tabsInHeader>
   <app-help-hint help [topic]="help.catalog" />
 
-  <header class="page-head">
-    <div class="param-filters">
-      <generic-search-field
-        class="search"
-        [label]="'admin.backoffice.parameters.catalog.search.label' | t"
-        [placeholder]="'admin.backoffice.parameters.catalog.search.placeholder' | t"
-        [(value)]="searchQuery"
+  <div actions>
+    @if (!isReadOnly()) {
+      <generic-button variant="primary" (click)="openCreateDrawer()">
+        + {{ 'admin.backoffice.parameters.create.button' | t }}
+      </generic-button>
+    }
+
+    @if (exportableRows().length > 0) {
+      <generic-dropdown
+        align="right"
+        [label]="'admin.backoffice.parameters.export' | t"
+        [items]="exportFormats"
+        (itemSelect)="exportCatalog($event.id)"
       />
-    </div>
+    }
+  </div>
 
-    <div class="head-actions">
-      @if (!isReadOnly()) {
-        <generic-button variant="primary" (click)="openCreateDrawer()">
-          + {{ 'admin.backoffice.parameters.create.button' | t }}
-        </generic-button>
-      }
-
-      @if (exportableRows().length > 0) {
-        <generic-dropdown
-          align="right"
-          [label]="'admin.backoffice.parameters.export' | t"
-          [items]="exportFormats"
-          (itemSelect)="exportCatalog($event.id)"
-        />
-      }
-    </div>
-  </header>
+  <!-- The search filters the table, so it stays with it. -->
+  <generic-search-field
+    class="search"
+    [label]="'admin.backoffice.parameters.catalog.search.label' | t"
+    [placeholder]="'admin.backoffice.parameters.catalog.search.placeholder' | t"
+    [(value)]="searchQuery"
+  />
 
   <div class="table-area">
     @if (parametersResource.isLoading() && !parametersResource.value()) {

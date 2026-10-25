@@ -9,13 +9,13 @@
   gap: var(--page-gap);
 }
 
-/* The header runs to the edges of the shell padding so the content scrolls under a full strip. */
-.head {
-  display: grid;
-  gap: var(--space-2);
-  margin-inline: calc(-1 * var(--shell-pad-inline));
-  padding: 0 var(--shell-pad-inline) var(--space-2);
-  background: var(--bg-app);
+/* The back link above the title and the tabs under it read as one header with the title row. */
+.page > app-back-link {
+  margin-bottom: calc(var(--space-1) - var(--page-gap));
+}
+
+.head + app-route-tabs {
+  margin-top: calc(var(--space-2) - var(--page-gap));
 }
 
 .title-row {
@@ -50,19 +50,18 @@
   display: none;
 }
 
+/* The pinned strips run to the edges of the shell padding so the content scrolls under a full band. */
+.pinned {
+  margin-inline: calc(-1 * var(--shell-pad-inline));
+  padding-inline: var(--shell-pad-inline);
+  background: var(--bg-app);
+}
+
 /* Kept in view only where it leaves room to read: at 200% zoom or on a short screen it scrolls away. */
 @media (height > 40rem) {
-  .head {
+  .pinned {
     position: sticky;
     top: var(--shell-header-height);
     z-index: 20;
-    container-type: scroll-state;
-  }
-
-  @container scroll-state(stuck: top) {
-    .title-row {
-      padding-bottom: var(--space-2);
-      border-bottom: var(--border-width) solid var(--border-subtle);
-    }
   }
 }

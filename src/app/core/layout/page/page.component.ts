@@ -20,12 +20,13 @@ import { PAGE_TABS_HOST } from './page-tabs';
 let nextInstanceId = 0;
 
 /**
- * Root of a screen (T-06): the back link, the `h1` and the actions in one header that stays in view
- * under the top bar while the page scrolls, then the content. The back link goes to the parent
- * crumb by default, so every screen gets one in the same place; pass `backLink` only when the way
- * back needs something the crumb drops (a tab, filters). Under a layout with URL tabs
- * (`PAGE_TABS_HOST`), `tabsInHeader` draws them between the back link and the title, in the same
- * sticky header. See `docs/design/navigation.md`.
+ * Root of a screen (T-06): the back link, the `h1` with its actions, the layout's URL tabs, then the
+ * content. The back link and the tabs stay in view under the top bar while the page scrolls; the
+ * title row scrolls away. The back link goes to the parent crumb by default, so every screen gets
+ * one in the same place; pass `backLink` only when the way back needs something the crumb drops (a
+ * tab, filters). Under a layout with URL tabs (`PAGE_TABS_HOST`), `tabsInHeader` draws them under
+ * the title, and the screen is a section home with no back link: the tabs are the way across, the
+ * breadcrumb the way up. See `docs/design/navigation.md`.
  *
  * TODO(ui-kit#251): replace with GenericPageHeader once the kit ships it.
  */
@@ -34,23 +35,17 @@ let nextInstanceId = 0;
   imports: [BackLinkComponent, GenericSubtitle, GenericTitle, RouteTabsComponent],
   template: `
     <section class="page" [attr.aria-labelledby]="titleId">
+      <!-- The back link and the tabs stay in view while the page scrolls; the title and actions go. -->
+      @if (back(); as back) {
+        <app-back-link
+          class="pinned"
+          [to]="back.to"
+          [queryParams]="back.queryParams"
+          [label]="back.label"
+          [ariaLabel]="back.ariaLabel"
+        />
+      }
       <header class="head">
-        @if (back(); as back) {
-          <app-back-link
-            [to]="back.to"
-            [queryParams]="back.queryParams"
-            [label]="back.label"
-            [ariaLabel]="back.ariaLabel"
-          />
-        }
-        @if (tabs(); as tabs) {
-          <app-route-tabs
-            [items]="tabs.items"
-            [activeId]="tabs.activeId"
-            align="center"
-            [navLabel]="tabs.navLabel"
-          />
-        }
         <div class="title-row">
           <div class="titles">
             <!-- The help sits beside the h1, never inside it, so the page keeps its own name. -->
@@ -65,6 +60,14 @@ let nextInstanceId = 0;
           <div class="actions"><ng-content select="[actions]" /></div>
         </div>
       </header>
+      @if (tabs(); as tabs) {
+        <app-route-tabs
+          class="pinned"
+          [items]="tabs.items"
+          [activeId]="tabs.activeId"
+          [navLabel]="tabs.navLabel"
+        />
+      }
       <ng-content />
     </section>
   `,
@@ -85,7 +88,7 @@ export class PageComponent {
   readonly backLabel = input<string>();
   /** Query `backLink` keeps (a tab, filters). Leave out when `backLink` is a `UrlTree`. */
   readonly backQueryParams = input<Params | null>(null);
-  /** Draws the layout's URL tabs in the sticky header, under the back link, instead of above the screen. */
+  /** Draws the layout's URL tabs under the title instead of above the screen. */
   readonly tabsInHeader = input(false, { transform: booleanAttribute });
 
   protected readonly titleId = `app-page-title-${nextInstanceId++}`;
@@ -107,6 +110,8 @@ export class PageComponent {
   /** The link shows the destination's name; its accessible name says the action. */
   protected readonly back = computed(() => {
     this.i18n.lang();
+    // A screen with tabs is a section home: its siblings are the tabs, not a step back.
+    if (this.tabs()) return null;
     const parent = this.breadcrumb.parent();
     const explicit = this.backLink();
     const to = explicit ?? parent?.path;

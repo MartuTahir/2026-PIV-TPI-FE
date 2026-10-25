@@ -292,7 +292,7 @@ describe('ParameterCatalogPageComponent', () => {
 
     // THEN: the page owns the only h1 under the Backoffice tabs (AD-07), and it is on screen
     const title = element().querySelector('generic-title [role="heading"]');
-    expect(title?.textContent?.trim()).toBe('Parámetros de cursos');
+    expect(title?.textContent?.trim()).toBe('Configuración');
     expect(title?.getAttribute('aria-level')).toBe('1');
     expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
     expect(element().querySelector('.visually-hidden')).toBeNull();
@@ -1168,7 +1168,7 @@ describe('ParameterCatalogPageComponent', () => {
     it('offers to export the catalog from the header, with the formats it can download', async () => {
       await createFixture();
 
-      const trigger = element().querySelector('.page-head generic-dropdown');
+      const trigger = element().querySelector('app-page [actions] generic-dropdown');
       expect(trigger?.textContent).toContain('Exportar');
     });
 
@@ -1206,7 +1206,7 @@ describe('ParameterCatalogPageComponent', () => {
     it('offers nothing to export while there is no data', async () => {
       await createFixture({ value: [] });
 
-      expect(element().querySelector('.page-head generic-dropdown')).toBeNull();
+      expect(element().querySelector('app-page [actions] generic-dropdown')).toBeNull();
       fixture.componentInstance.exportCatalog('json');
       expect(exportService.exportToJson).not.toHaveBeenCalled();
     });

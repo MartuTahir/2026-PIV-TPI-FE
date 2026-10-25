@@ -187,15 +187,15 @@ describe('PageComponent with the tabs of its layout', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   };
 
-  it('draws the tabs under the title, inside the header, and takes them from the layout', () => {
+  it('draws the tabs of the layout and takes them, so the layout leaves its own out', () => {
     // GIVEN a layout with two URL tabs
     // WHEN
     const { fixture, element } = render();
 
     // THEN
-    const header = element.querySelector('header.head');
-    expect(header?.querySelectorAll('app-route-tabs a.tpi-tab')).toHaveLength(2);
-    expect(header?.querySelector('[aria-current="page"]')?.textContent).toContain(
+    const tabs = element.querySelector('app-route-tabs');
+    expect(tabs?.querySelectorAll('a.tpi-tab')).toHaveLength(2);
+    expect(tabs?.querySelector('[aria-current="page"]')?.textContent).toContain(
       'Parámetros de cursos',
     );
     expect(taken()).toBe(1);
@@ -204,14 +204,17 @@ describe('PageComponent with the tabs of its layout', () => {
     expect(taken()).toBe(0);
   });
 
-  it('keeps the back link on top, then the tabs, then the title', () => {
-    // GIVEN / WHEN
+  it('puts the tabs under the title, pinned, and shows no back link on a section home', () => {
+    // GIVEN a parent crumb, which a screen without tabs would turn into a back link
+    // WHEN
     const { element } = render();
 
-    // THEN
-    const order = [...(element.querySelector('header.head')?.children ?? [])].map(
-      child => child.tagName.toLowerCase() + (child.className ? `.${child.className}` : ''),
+    // THEN the siblings are the tabs, not a step back
+    expect(element.querySelector('app-back-link')).toBeNull();
+    const order = [...(element.querySelector('section.page')?.children ?? [])].map(child =>
+      child.tagName.toLowerCase(),
     );
-    expect(order).toEqual(['app-back-link', 'app-route-tabs', 'div.title-row']);
+    expect(order.slice(0, 2)).toEqual(['header', 'app-route-tabs']);
+    expect(element.querySelector('app-route-tabs')?.classList).toContain('pinned');
   });
 });
