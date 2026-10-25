@@ -59,11 +59,13 @@ generic-page-loading {
 
 /*
  * Kept in place and for screen readers, only not painted, so the header does not change size. Not
- * selectable either, so a drag over the back link does not pick up the hidden text.
+ * selectable either, so a drag over the back link does not pick up the hidden text. Its opacity
+ * paints it over the back link that shares its cell, so it lets the pointer through to the link.
  */
 .unseen {
   opacity: 0;
   user-select: none;
+  pointer-events: none;
 }
 
 /* Room kept and nothing else: not seen, not focused, not read. */

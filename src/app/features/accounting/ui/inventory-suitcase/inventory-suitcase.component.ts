@@ -42,8 +42,6 @@ export interface SuitcaseCell {
   chosen: boolean;
   /** The unit in the slot is the picked one. */
   picked: boolean;
-  /** No challenge would use the unit: another one of its effect goes first (see `spareUnits`). */
-  spare: boolean;
 }
 
 /** A row of the backpack: one kind of challenge and its slots. */

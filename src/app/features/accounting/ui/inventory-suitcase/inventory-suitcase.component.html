@@ -51,12 +51,7 @@
               @if (cell.item && cell.id) {
                 <!-- ui-kit#249: generic-item-slot "filled" always draws a remove button;
                      this slot uses its kit classes without it, removal is "Quitar" or a drag. -->
-                <div
-                  class="tpi-slot tpi-filled"
-                  [class.spare]="cell.spare"
-                  role="group"
-                  [attr.aria-label]="cell.label"
-                >
+                <div class="tpi-slot tpi-filled" role="group" [attr.aria-label]="cell.label">
                   <div
                     #pickTile
                     class="drag"
@@ -71,7 +66,6 @@
                     <app-accounting-item-slot
                       [item]="cell.item"
                       [selected]="cell.picked"
-                      [spare]="cell.spare"
                       (picked)="picked.emit(cell.id)"
                       (dblclick)="removed.emit(cell.id)"
                     />
