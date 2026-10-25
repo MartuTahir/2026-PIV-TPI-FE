@@ -11,6 +11,7 @@ import {
 import { GenericCallout, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import { JAVA_LANGUAGE, LanguageDescriptor } from '../../data-access/language-registry';
 import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
@@ -76,6 +77,7 @@ interface SummaryIssue {
   imports: [
     GenericCallout,
     GenericSelect,
+    HelpHintComponent,
     PlanAreaPanelComponent,
     PlanNavComponent,
     PlanTotalComponent,
@@ -84,34 +86,58 @@ interface SummaryIssue {
     TPipe,
   ],
   template: `
-    <form class="rubric-editor" novalidate (submit)="submit($event)">
+    <form
+      class="rubric-editor"
+      [class.rubric-editor-rail]="navCollapsed()"
+      novalidate
+      (submit)="submit($event)"
+    >
       <app-plan-nav
         [items]="planItems()"
         [selected]="selectedKey()"
         [groupLabel]="'rubricAuthoring.plan.groupSystem' | t"
+        [(collapsed)]="navCollapsed"
         (selectItem)="selectedKey.set($event)"
       >
         <div planNavTop class="side-top">
-          <generic-select
-            [label]="'rubricAuthoring.preset.label' | t"
-            [hint]="'rubricAuthoring.preset.hint' | t"
-            [placeholder]="'rubricAuthoring.preset.placeholder' | t"
-            [options]="presetOptions()"
-            [value]="presetKey()"
-            [disabled]="saving()"
-            (valueChange)="choosePreset($event)"
-          />
-          <app-rubric-split-summary [parts]="splitParts()" />
+          @if (threshold() !== '-') {
+            <section class="approve" [attr.aria-label]="'rubricAuthoring.plan.approveTitle' | t">
+              <h3>{{ 'rubricAuthoring.plan.approveTitle' | t }}</h3>
+              <p class="approve-row">
+                <span>{{ 'rubricAuthoring.threshold.label' | t }}</span>
+                <strong>{{ threshold() }}</strong>
+              </p>
+              <p class="approve-note">{{ 'rubricAuthoring.plan.approveNote' | t }}</p>
+            </section>
+          }
+          <div class="preset">
+            <generic-select
+              [label]="'rubricAuthoring.preset.label' | t"
+              [placeholder]="'rubricAuthoring.preset.placeholder' | t"
+              [options]="presetOptions()"
+              [value]="presetKey()"
+              [disabled]="saving()"
+              (valueChange)="choosePreset($event)"
+            />
+            <app-help-hint
+              [title]="'rubricAuthoring.preset.label' | t"
+              [steps]="['rubricAuthoring.preset.hint' | t]"
+            />
+          </div>
         </div>
-        <div planNavBottom>
-          <app-plan-total [total]="assignedTotal()" />
+        <app-plan-total planNavTop [total]="assignedTotal()" />
+        <div planNavBottom class="side-bottom">
+          <app-rubric-split-summary [parts]="splitParts()" />
         </div>
       </app-plan-nav>
 
       <div class="plan-main">
         <header class="rubric-heading">
           <h2>{{ 'rubricAuthoring.title' | t }}</h2>
-          <p>{{ 'rubricAuthoring.intro' | t }}</p>
+          <app-help-hint
+            [title]="'rubricAuthoring.title' | t"
+            [steps]="['rubricAuthoring.intro' | t]"
+          />
         </header>
 
         @if (summaryIssues().length > 0) {
@@ -225,6 +251,8 @@ export class RubricEditorComponent {
   readonly areas = RUBRIC_AREAS;
   /** Key of the plan item whose panel is open. */
   readonly selectedKey = signal('area:correctness');
+  /** The plan is folded into its rail: the main panel gets the width back. */
+  readonly navCollapsed = signal(false);
   /** Whether the popup with the style criteria is open. */
   readonly styleDialogOpen = signal(false);
 

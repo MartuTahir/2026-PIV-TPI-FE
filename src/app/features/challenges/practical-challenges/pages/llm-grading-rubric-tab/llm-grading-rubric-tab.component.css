@@ -31,13 +31,17 @@ fieldset[hidden],
   display: none;
 }
 
-.llm-heading h2 {
-  margin: 0 0 0.25rem;
+.llm-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
 }
 
-.llm-heading p {
-  margin: 0 0 0.75rem;
-  color: var(--tpi-text-secondary);
+.llm-heading h2 {
+  margin: 0;
+  font-size: var(--fs-h3);
+  line-height: 1.2;
 }
 
 .version {
@@ -45,6 +49,7 @@ fieldset[hidden],
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
+  margin: 0 0 0 auto;
 }
 
 .llm-form {
@@ -53,13 +58,14 @@ fieldset[hidden],
   margin-top: 1rem;
 }
 
+/* On the page background, like the mock: no card around the open item, only dividers. */
 fieldset {
   display: grid;
   gap: 0.85rem;
+  min-width: 0;
   margin: 0;
-  padding: 1rem;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--tpi-radius-md);
+  padding: 0;
+  border: 0;
 }
 
 legend {
@@ -78,10 +84,22 @@ legend {
 .section {
   display: grid;
   gap: 0.65rem;
-  padding: 0.85rem;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--tpi-radius-sm);
-  background: color-mix(in srgb, var(--tpi-border) 18%, var(--tpi-surface));
+  padding: 0 0 var(--space-3, 0.75rem);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.criterion-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.criterion-name {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-h2);
+  line-height: 1.2;
 }
 
 .criterion-grid {
@@ -117,8 +135,14 @@ legend {
   gap: 0.5rem;
 }
 
+/* Folded into the rail: the column is only as wide as the rail, the panel takes the rest. */
+.plan-layout-rail {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
 @media (width <= 62.5rem) {
-  .plan-layout {
+  .plan-layout,
+  .plan-layout-rail {
     grid-template-columns: minmax(0, 1fr);
   }
 }

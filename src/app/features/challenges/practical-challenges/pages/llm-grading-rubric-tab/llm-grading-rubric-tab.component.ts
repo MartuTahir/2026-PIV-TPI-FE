@@ -25,6 +25,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import {
   LlmGradingRubric,
@@ -70,13 +71,18 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
     GenericInput,
     GenericSkeleton,
     GenericTextarea,
+    HelpHintComponent,
     PlanNavComponent,
     PlanTotalComponent,
     TPipe,
   ],
   template: `
     <section class="llm-rubric" [attr.aria-busy]="loading()">
-      <div class="plan-layout" [class.plan-layout-solo]="!draft()">
+      <div
+        class="plan-layout"
+        [class.plan-layout-solo]="!draft()"
+        [class.plan-layout-rail]="navCollapsed()"
+      >
         @if (draft(); as form) {
           <app-plan-nav
             [items]="planItems()"
@@ -105,7 +111,10 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
         <div class="plan-main">
           <header class="llm-heading">
             <h2>{{ 'llmGradingRubric.title' | t }}</h2>
-            <p>{{ 'llmGradingRubric.intro' | t }}</p>
+            <app-help-hint
+              [title]="'llmGradingRubric.title' | t"
+              [steps]="['llmGradingRubric.intro' | t]"
+            />
             @if (savedRubric(); as saved) {
               <p class="version">
                 <generic-badge tone="success" size="sm">
@@ -162,6 +171,14 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
                     [attr.data-criterion]="criterion.criterionId"
                     [hidden]="activeKey() !== 'llm:' + criterion.criterionId"
                   >
+                    <header class="criterion-head">
+                      <generic-badge size="sm" appearance="outline">
+                        {{ 'rubricAuthoring.plan.groupAi' | t }}
+                      </generic-badge>
+                      <h2 class="criterion-name">
+                        {{ criterion.label || ('rubricAuthoring.plan.untitled' | t) }}
+                      </h2>
+                    </header>
                     <div class="criterion-grid">
                       <generic-input
                         [label]="'llmGradingRubric.criteria.label' | t"
@@ -347,6 +364,8 @@ export class LlmGradingRubricTabComponent {
   });
 
   readonly saving = signal(false);
+  /** The plan is folded into its rail: the main panel gets the width back. */
+  readonly navCollapsed = signal(false);
 
   readonly total = computed(() => weightsTotal(this.draft()?.criteria ?? []));
 
