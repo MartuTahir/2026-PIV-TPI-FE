@@ -16,6 +16,7 @@ import { disabled, form, FormField, maxLength } from '@angular/forms/signals';
 import { GenericButton, GenericCallout, GenericDrawer, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
@@ -240,7 +241,11 @@ export class ParameterEditModalComponent {
   });
 
   /** Editing state of the new value (`ParameterValueDraft`); it starts over with each parameter. */
-  readonly valueDraft = createParameterValueDraft(this.parameter, this.hasSubmitted);
+  readonly valueDraft = createParameterValueDraft(
+    this.parameter,
+    this.hasSubmitted,
+    inject(I18nPort),
+  );
   /** Help beside the new value, for the parameters whose options grow (HC-05). */
   protected readonly help = PARAMETER_MUTATION_HELP_TOPICS;
   /**

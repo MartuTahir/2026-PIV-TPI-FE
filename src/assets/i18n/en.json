@@ -65,6 +65,8 @@
       "action": "Back to start"
     },
     "byCode": {
+      "FRONTEND_KIND_UNKNOWN": "The selected frontend is unavailable. Reload the page and choose an option from the list.",
+      "FRONTEND_KIND_REQUIRES_JAVA": "The selected frontend can only be used with Java challenges. Choose Java or “No frontend”.",
       "NOTIFICATIONS_MAIL_NOT_FOUND": "We couldn't find a mail delivery recorded for that event. Check that the event is correct.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "That notification is no longer available. You may have removed it from another device; refresh the list.",
       "NOTIFICATIONS_TRIGGER_NOT_FOUND": "We couldn't find that notification trigger. It may have been removed; refresh the list.",
@@ -312,7 +314,7 @@
       "BACKOFFICE_PARAMETER_VALUE_REQUIRED": "The parameter needs a value. Fill it in and try again.",
       "BACKOFFICE_PARAMETER_DIFFICULTIES_INVALID": "The list of difficulties is not valid: the base difficulties must be there and the maximum count cannot be exceeded.",
       "BACKOFFICE_PARAMETER_XP_NOT_INCREASING": "Each difficulty must grant a different XP, and the base difficulties must grant more XP as they get harder.",
-      "BACKOFFICE_PARAMETER_LEVEL_CURVE_INVALID": "The level curve is not valid: it must have up to 10 levels and the XP must increase from one level to the next.",
+      "BACKOFFICE_PARAMETER_LEVEL_CURVE_INVALID": "The level curve is not valid: it must have between 1 and 10 levels and the XP must increase from one level to the next.",
       "BACKOFFICE_ALERT_THRESHOLD_INVALID": "The alert threshold is not valid. Check the values you entered.",
       "BACKOFFICE_ALERT_THRESHOLD_IMMUTABLE_FIELD": "That field of the threshold cannot change. To change it, delete the threshold and create a new one.",
       "BACKOFFICE_COURSE_ID_RESERVED": "That course cannot be used here. Pick another course from the list.",
@@ -458,6 +460,8 @@
       "student-not-eligible": "You do not meet the requirements to take this challenge yet.",
       "practical-content-not-ready": "The challenge content is not confirmed yet.",
       "theoretical-content-not-ready": "The challenge content is not confirmed yet.",
+      "refactoring-baseline-not-ready": "The teacher has not finished validating this challenge yet. Try again later.",
+      "bug-fix-baseline-not-ready": "The teacher has not finished validating this challenge yet. Try again later.",
       "terms-pending": "You have to accept the current terms and conditions before continuing.",
       "resource-not-found": "We could not find what you were looking for.",
       "attempt-not-found": "We could not find the attempt.",
@@ -1371,6 +1375,9 @@
         "contextErrorBody": "Instructions are unavailable or could not be loaded. Retry without losing the rest of the review.",
         "delivered": "The submission",
         "submissionScope": "Files come from the saved submission, never the student's current workspace.",
+        "openReview": "View and grade the submission",
+        "openReviewHint": "The submission is reviewed like on GitHub: the changes of each file, line comments and the grade adjustment.",
+        "reviewInTab": "The changes, the comments and the grade of this submission are in the Delivery tab.",
         "submissionError": "Submission unavailable",
         "submissionErrorBody": "No submission is available to inspect with your current access.",
         "correction": "Technical score",
@@ -3794,6 +3801,7 @@
       "emptyTitle": "No active sessions",
       "emptyDescription": "Your account has no sessions available to display.",
       "listLabel": "Active sessions",
+      "searchPlaceholder": "Search sessions",
       "current": "Current session",
       "close": "Close",
       "location": "Location",
@@ -4223,6 +4231,7 @@
       "intro": "Your personal API keys. Only you see them. They are used only in the courses where you turn them on, for what you generate and for your students’ tutor."
     },
     "publicProfile": {
+      "title": "User profile",
       "detailsSubtitle": "Profile information of the user.",
       "activitySubtitle": "Activity and sign-in log of the user.",
       "noActivity": "No activity recorded",
@@ -7265,6 +7274,63 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "parameterValues": {
+      "yes": "Yes",
+      "no": "No",
+      "single": "Value",
+      "level": "Level {{ n }}",
+      "entries": {
+        "PAR-01": {
+          "easy": "Easy",
+          "medium": "Medium",
+          "hard": "Hard"
+        },
+        "PAR-02": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        },
+        "PAR-03": {
+          "mandatory": "Mandatory",
+          "optional": "Optional"
+        },
+        "PAR-07": {
+          "avatarBorder": "Avatar border",
+          "badgeGlow": "Badge glow",
+          "titleColor": "Title color"
+        },
+        "PAR-09": {
+          "level_1": "Level 1",
+          "level_2": "Level 2",
+          "level_3": "Level 3",
+          "level_4": "Level 4",
+          "level_5": "Level 5"
+        },
+        "PAR-12": {
+          "initialLives": "Initial lives",
+          "maxLives": "Max lives"
+        },
+        "PAR-14": {
+          "average": "Average",
+          "dimension": "Per dimension"
+        }
+      },
+      "units": {
+        "coins": "coins",
+        "attempts": "attempts",
+        "years": "years",
+        "days": "days",
+        "answers": "answers",
+        "challengesPerDay": "challenges/day"
+      },
+      "errors": {
+        "valueRequired": "The value is required.",
+        "fieldsNeedNumber": "Fill in every field with a number.",
+        "extraNameRequired": "Give each new option a name.",
+        "extraDuplicate": "An option named \"{{ name }}\" already exists.",
+        "extraValueRequired": "Fill in the value of each new option."
+      }
+    },
     "triggers": {
       "statusDialog": {
         "titleDeactivate": "Pause the trigger?",
@@ -7652,7 +7718,12 @@
       "removeAria": "Delete {{ name }}",
       "newOption": "the new option",
       "frequencyLabel": "Update frequency",
-      "levelCurveHint": "The curve must have exactly {{ count }} levels.",
+      "levelCurveHint": "The curve must have between {{ min }} and {{ max }} levels.",
+      "sortedByValueHint": "Difficulties sort themselves by the XP they grant: a new one takes its place when you save.",
+      "deleteBlocked": {
+        "baseDifficulty": "The base difficulties (with the Delete button disabled) cannot be deleted because challenges use them to work out the XP. You can still change their XP.",
+        "firstLevel": "Level 1 starts at 0 XP and cannot be deleted or changed: Roadmap needs it to work out each student's level."
+      },
       "newOptionNameLabel": "Name of the new option",
       "newOptionNamePlaceholder": "Name, e.g. Very easy",
       "optionValue": "Value of {{ name }}",
@@ -8872,9 +8943,9 @@
           },
           "difficultiesAndLevels": {
             "title": "Difficulties and levels",
-            "step1": "In PAR-01 and PAR-02 you can add new difficulties besides the base ones.",
+            "step1": "In PAR-01 and PAR-02 you can add new difficulties besides the base ones. The base ones (Easy, Medium and Hard) cannot be deleted because challenges use them to work out the XP; the ones you added can, and all of them sort themselves by the XP they grant.",
             "step2": "If a new one grants less XP than any base one, you are asked to confirm it before saving.",
-            "step3": "The level curve (PAR-09) always has 10 levels: you change the XP of each one, not how many there are."
+            "step3": "The level curve (PAR-09) can have 1 to 10 levels. Level 1 always starts at 0 XP and cannot be deleted or changed; you set the XP of the others, and deleting a level renumbers the ones after it."
           }
         }
       },
@@ -11533,7 +11604,8 @@
         "xpUnit": "XP",
         "max": "Maximum level",
         "next": "{{ xp }} XP left for the next level.",
-        "empty": "Your level is not available yet."
+        "empty": "Your level is not available yet.",
+        "progress": "{{ current }} of {{ required }} XP to complete this level."
       },
       "account": {
         "title": "Course economy",
@@ -12090,6 +12162,9 @@
         "enrollment": "3. Capacity and Confirmation"
       },
       "errorTitle": "Couldn't process the course",
+      "loadErrorTitle": "Some options couldn't be loaded",
+      "professorsLoadError": "The professor list couldn't be loaded, so you can't pick professors here for now.",
+      "optionsLoadError": "The subject or professor list couldn't be loaded. Cloning the course doesn't need it.",
       "modeNew": "New from scratch",
       "modeClone": "Clone existing course",
       "originLabel": "Source course to clone *",
@@ -13381,6 +13456,7 @@
       "filtersDone": "Done"
     },
     "participantsTable": {
+      "paginationNoun": "participants",
       "aria": "Participants roster",
       "name": "Participant",
       "role": "Role",
@@ -14604,6 +14680,8 @@
         "previousAttempts": "Previous attempts ({{ count }})",
         "telemetry": "View telemetry",
         "telemetryNamed": "View telemetry for {{ attempt }} in {{ challenge }}",
+        "delivery": "View submission",
+        "deliveryNamed": "View submission of {{ attempt }} in {{ challenge }}",
         "correct": "Grade submission",
         "correctNamed": "Grade {{ attempt }} in {{ challenge }}",
         "type": {
@@ -15865,7 +15943,9 @@
         "forbidden": "You are not allowed to add content to this section.",
         "rejected": "The server did not accept the page. Check its content and try again.",
         "generic": "Something went wrong while saving. Try again in a moment.",
-        "typeNotAllowed": "The courses server does not accept HTML pages yet. It has been requested to the courses team; until then the page cannot be saved."
+        "typeNotAllowed": "The courses server does not accept HTML pages yet. It has been requested to the courses team; until then the page cannot be saved.",
+        "nodesNotRestored": "Also, some reading nodes were left showing the new version and both versions are still in the unit: check the roadmap before deleting either.",
+        "newVersionNotRemoved": "Also, the new version was left in the unit as a separate page: delete it from the unit."
       },
       "leave": {
         "title": "Leave without saving?",
@@ -15914,8 +15994,8 @@
     "statusTitle": "App status",
     "lastSignal": "Last signal received: {{ time }}",
     "requestFailedTitle": "The code could not be requested",
-    "requestAnother": "Request another code",
-    "generate": "Generate the command",
+    "requestAnother": "Generate another code",
+    "generate": "Generate code",
     "terminalLabel": "Terminal",
     "commandErrorTitle": "The command could not be built",
     "contactTeacher": "Ask your teacher.",
@@ -15923,7 +16003,7 @@
     "imageMissingBody": "There is no assessment app image available yet. Use the code below once the app is installed, or ask your teacher.",
     "codeExpiredTitle": "The code expired",
     "codeExpiredBody": "Request another code. If the app is already open, type it in its window.",
-    "codeValidity": "The code works only once and expires in",
+    "codeValidity": "One-time code · expires in",
     "troubleTitle": "If the terminal shows an error",
     "diagnosticsIntro": "To check that Docker and WSL are ready you can run:",
     "requirementsTitle": "Your computer's requirements",
@@ -15938,14 +16018,14 @@
       "cmd": "Command Prompt (cmd)"
     },
     "status": {
-      "expired": "The attempt closed because the deadline passed.",
-      "submitted": "The attempt was submitted from the app.",
-      "revoked": "The app session was closed. Request a new code to link it again.",
-      "ended": "The app session ended. Request a new code to continue.",
-      "none": "You have not linked the app to this attempt yet.",
-      "online": "The app is linked and connected.",
-      "offline": "The app is linked but offline. The deadline keeps running.",
-      "unknown": "The app is linked. It is not known yet whether it is connected."
+      "expired": "Attempt closed: the deadline passed",
+      "submitted": "Attempt submitted",
+      "revoked": "Session closed, ask for another code",
+      "ended": "Session ended, ask for another code",
+      "none": "App not linked",
+      "online": "App connected",
+      "offline": "App offline, the deadline runs",
+      "unknown": "App linked"
     },
     "failure": {
       "generic": "The code could not be requested. Check your connection and try again.",
@@ -16003,10 +16083,9 @@
         "remedy": "The code expires after 5 minutes and works only once. Request another code here and type it in the app's field: there is no need to run the command again."
       }
     },
-    "eyebrow": "Practical challenge",
+    "eyebrow": "Practical challenge · Put what you know into practice",
     "briefChipsLabel": "Challenge details",
     "difficultyChip": "Difficulty: {{ level }}",
-    "deadlineSummary": "Deadline: {{ date }} · {{ left }}",
     "timeLeft": {
       "remaining": "{{ amount }} left",
       "lessThanMinute": "less than 1 min left",
@@ -16018,10 +16097,8 @@
     },
     "statementErrorTitle": "The statement could not be loaded",
     "statementErrorBody": "You can still open the app. Reload the page to try again.",
-    "howTitle": "How it is solved",
-    "howBody": "Practical challenges are solved in the assessment app, which runs in Docker on your computer. From here you generate the command that opens it and see your session status.",
     "emptyTitle": "Open the app to start",
-    "emptyBody": "We generate a command with a one-time code. You paste it in your terminal and the app opens with this attempt.",
+    "emptyBody": "Generate your access code and copy the command in your terminal to open this attempt.",
     "liveTitle": "Open the app",
     "stepTitle": {
       "pull": "Download the app",
@@ -16036,7 +16113,7 @@
       "blocked": "Step that needs attention"
     },
     "waitingForApp": "Waiting for the app to connect…",
-    "pairHint": "Is the app already open? Type this code in it:",
+    "pairHint": "Your one-time code:",
     "connectedTitle": "Your app is connected",
     "connectedBody": "Solve the challenge in the app window. To submit, use the “Submit” button in the app.",
     "connectedReopen": "If you closed the window by mistake, request another code and open it again.",
@@ -16047,33 +16124,27 @@
     },
     "closedTitle": "This attempt is closed",
     "closedBody": "The app can no longer be opened for this attempt.",
-    "helpTitle": "Help",
-    "troubleSummary": "“docker is not recognized”, “Cannot connect to the Docker daemon”, “no display”, invalid code…",
-    "requirementsSummary": "Windows 10/11 · Docker Desktop with WSL 2 · 8 GB of memory · 15 GB free",
-    "recordSummary": "Files, terminal, Git and tutor chat · kept for 5 years · seen by your teachers",
+    "helpTitle": "Need a hand?",
+    "troubleSummary": "Docker, permissions, the app window or an expired code.",
+    "requirementsSummary": "What you need to run the app.",
+    "recordSummary": "Files, terminal, Git and conversations with the tutor.",
     "requirementLabels": {
       "os": "Operating system",
       "docker": "Docker Desktop",
       "wsl": "WSL and WSLg",
       "resources": "Memory and storage"
     },
-    "beforeStartTitle": "Before you start",
-    "beforeStartBody": "Use a Windows 10/11 computer with Docker Desktop running and updated WSL 2 with WSLg. You need at least 8 GB of memory and 15 GB of free disk space.",
-    "overview": {
-      "download": "Download the app from your terminal.",
-      "open": "Run the command to open this attempt.",
-      "connect": "Review consent in the app and start solving."
-    },
-    "generateHint": "Generate the command when Docker is ready: the pairing code is only valid for a limited time.",
+    "generateHint": "Keep Docker Desktop open. The code lasts 5 minutes and works only once.",
     "terminalHint": "Open {{ terminal }} on your computer. Copy and run the commands in the order shown.",
     "pullHint": "Wait for the download to finish before continuing. If you already have the image, Docker checks whether it is available.",
     "runHint": "Copy the entire command, paste it in the same terminal and press Enter. Keep Docker running while you work.",
     "manualPairTitle": "Is the app already open?",
-    "manualPairSummary": "Link this attempt by entering the code in the app, without running the command again.",
+    "manualPairSummary": "Link this attempt without downloading it again.",
     "guideIntro": "Prepare your computer, open the desktop app and link this attempt. Follow the steps below.",
     "fullCommand": {
       "title": "Full command (if the short one does not work)",
-      "hint": "Use it if scripts are blocked, an antivirus stops the short one, or you want to see each step."
+      "hint": "Unfold the steps to download the app and open the attempt.",
+      "intro": "Use this option if the short command is blocked or you want to run each step on its own."
     },
     "shortCommand": {
       "shown": "Showing the command for {{ os }}",
@@ -16084,7 +16155,6 @@
         "linux": "Linux",
         "macos": "macOS"
       },
-      "whatItDoes": "It downloads the app and opens it. Once the window appears, you can close the terminal.",
       "linuxExperimental": "Linux is experimental: it needs an X11 server (DISPLAY) and Docker running. If the window does not appear, check the help.",
       "macosExperimental": "macOS is experimental and has not been validated on a real Mac. Docker Desktop must support linux/amd64 emulation, including on Apple Silicon.",
       "macosInstall": "First install Docker Desktop. If Homebrew is already installed, install XQuartz with this command in a macOS terminal:",
@@ -16092,6 +16162,40 @@
       "macosManualInstallLink": "the official XQuartz website.",
       "macosSetup": "In XQuartz Preferences > Security, enable Allow connections from network clients, then quit and reopen XQuartz. Run this setup command in an XQuartz terminal, then run the challenge command below. Afterwards revoke access with /opt/X11/bin/xhost -localhost. Never use xhost +.",
       "unavailable": "There is no short command available for this system."
+    },
+    "helpLead": "Open the help that matches your case.",
+    "nextStep": "Your next step",
+    "liveBody": "Copy the command in your terminal and run it to open this attempt.",
+    "pairPending": "Generate a code above and it will show up here.",
+    "pairSteps": {
+      "open": "In the app, open the option to link an attempt.",
+      "enter": "Enter the one-time code.",
+      "consent": "Review the consent to start."
+    },
+    "quickSteps": {
+      "label": "How to open the app",
+      "terminal": {
+        "title": "Open your terminal",
+        "body": "Search for PowerShell in the Windows Start menu, or open Terminal on Linux or macOS."
+      },
+      "run": {
+        "title": "Paste the command and run it",
+        "body": "Press Enter and wait for the app to open."
+      },
+      "start": {
+        "title": "Start your challenge",
+        "body": "Review the consent and start solving."
+      }
+    },
+    "statementTitle": "The brief",
+    "deadlineLabel": "Deadline",
+    "deadlineValue": "{{ date }} · {{ left }}",
+    "requirementsIntro": "For the Windows setup of this guide:",
+    "breadcrumb": {
+      "label": "Challenge trail",
+      "courses": "My courses",
+      "roadmap": "Roadmap unit",
+      "current": "Practical challenge"
     }
   },
   "attemptWorkspace": {
@@ -16154,6 +16258,19 @@
   "practicalLanguages": {
     "unsupported": "This challenge language is not enabled. Contact your teaching team to continue.",
     "workspaceNotConfigured": "The environment for this language is not configured yet. Contact your teaching team before trying again."
+  },
+  "practicalFrontend": {
+    "label": "Frontend",
+    "options": {
+      "none": "No frontend",
+      "angular": "Angular",
+      "typescript": "TypeScript",
+      "javascript": "JavaScript",
+      "static": "Static (HTML/CSS)"
+    },
+    "rejected": "The selected frontend can only be used with Java challenges. Choose Java or \"No frontend\".",
+    "badge": "Frontend: {{ kind }}",
+    "emptyFolder": "The challenge uses {{ kind }} but does not have any files in frontend/ yet. Create the frontend files inside that folder."
   },
   "writeError": {
     "http": "{{ action }} failed (HTTP {{ status }}).",
@@ -16482,6 +16599,9 @@
     "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question."
   },
   "contentPage": {
+    "statementPreviewLabel": "Statement preview",
+    "statementPreviewTitle": "Preview",
+    "statementPreviewEmpty": "Write the statement to see the preview.",
     "back": "← Back to the catalog",
     "courseQuestion": "Which course is this challenge taught in?",
     "courseHint": "Choose the course and, if you already know it, the cohort where it will be solved, so we can prepare the challenge's working template.",
@@ -16608,7 +16728,8 @@
       "publicTestsOptional": "the public tests (optional)",
       "hiddenTests": "the required hidden private tests",
       "answerKey": "the answer key",
-      "answerKeyProblem": "the answer key ({{ problem }})"
+      "answerKeyProblem": "the answer key ({{ problem }})",
+      "frontendFile": "the file {{ path }}"
     },
     "preparingRepository": "We're preparing your repository",
     "preparingHint": "This may take a few seconds. You'll be able to edit the challenge content shortly.",
@@ -18517,6 +18638,7 @@
       "validation": "We could not prepare the attempt with these values. Return to the course node and open it from there.",
       "missing": "This challenge is no longer available. Return to the course and refresh the roadmap.",
       "exhausted": "You have no attempts left for this challenge.",
+      "contentPending": "The teacher has not finished validating this challenge yet. Try again later.",
       "cooldown": "You cannot open another attempt yet. Wait a few minutes and try again.",
       "unavailable": "The challenge service is not responding right now. Try again in a few seconds.",
       "generic": "There was a problem preparing your attempt. Try again in a few moments.",
@@ -19138,6 +19260,7 @@
     "points": "{{ points }} pts"
   },
   "quizList": {
+    "gradeScaleRange": "0 to {{ max }}",
     "correction": {
       "IMMEDIATE": "Immediate",
       "DEFERRED": "Deferred"
@@ -19488,6 +19611,10 @@
     "keepMine": "Keep my changes",
     "useRepository": "Use the repository version"
   },
+  "markdownViewer": {
+    "diagramLabel": "Diagram {{ index }}",
+    "diagramError": "The diagram could not be displayed."
+  },
   "practicalAuthoringV2": {
     "validatingSave": "Validating and saving…",
     "invalidLanguageTestPath": "Place tests in the language public or private test directory and use a .test.js or .spec.js name.",
@@ -19565,11 +19692,14 @@
       "preview": "Test the draft",
       "previewRunning": "Testing the draft…",
       "previewHint": "Testing the draft runs the tests and computes the metrics against the unsaved editor code: it changes neither the baseline nor the attempt gate.",
-      "retryStored": "Retry saved validation",
+      "retryStored": "Validate again",
+      "retryRead": "Retry read",
       "status": {
         "NOT_RUN": "Not run",
         "UNAVAILABLE": "Status unavailable",
         "PENDING": "Running",
+        "PENDING_DELAYED": "Running (delayed)",
+        "STALE": "Outdated",
         "READY": "Valid",
         "INVALID": "Invalid",
         "FAILED": "Execution failed"
@@ -19586,15 +19716,25 @@
         "READY": "The starter is valid",
         "INVALID": "The starter is not valid",
         "FAILED": "The starter could not be validated",
-        "LOAD_FAILED": "The baseline status could not be read"
+        "LOAD_FAILED": "The baseline status could not be read",
+        "FORBIDDEN": "You cannot view this validation",
+        "STALE": "The saved validation belongs to another version"
       },
       "body": {
         "READY": "{{ passing }} regression test(s) pass and the metrics were frozen as the baseline. Attempts are now enabled.",
         "INVALID": "The starter does not pass every regression test or its metrics could not be computed. Check that it compiles and that every test passes without being skipped. The challenge does not allow attempts yet.",
         "FAILED": "The starter validation could not be run. Check that it compiles and run it again.",
-        "LOAD_FAILED": "The result could not be retrieved. Use “Retry saved validation” to request a new run."
+        "LOAD_FAILED": "The result could not be retrieved. Retry the read.",
+        "FORBIDDEN": "Only the challenge creator can view and validate the baseline.",
+        "STALE": "The last validation ran against another version of the template. Save to validate the current version."
       },
       "rerunFailed": "A new starter validation could not be requested. Try again.",
+      "runTemplateNotSaved": "Save the challenge content first; then it can be validated again.",
+      "runForbidden": "Only the challenge creator can validate the starter.",
+      "runNotRefactoring": "This challenge is not a refactoring one.",
+      "runNotFound": "We could not find the challenge. Reload the page and try again.",
+      "runConflict": "The validation could not be requested because the challenge changed. Reload the page and try again.",
+      "saveIncomplete": "The challenge was not saved because required content is missing. Check the project, the private tests and tests/refactoring.yml before saving again.",
       "previewFinished": "Draft preview finished",
       "previewFailedTitle": "The draft could not be tested",
       "previewSummary": "{{ passing }} test/s pass and {{ failing }} fail with the current editor code.",
@@ -19604,6 +19744,12 @@
       "previewLoadFailed": "The result of the draft test could not be read. Test it again.",
       "previewRequestFailed": "The draft test could not be requested. Try again.",
       "previewRejected": "The draft was rejected. Check the file paths and limits; this preview uses the saved private tests.",
+      "previewUnsafePath": "The file {{ path }} does not have a safe path for the draft preview. Check its name and location.",
+      "previewTestPath": "The file {{ path }} is inside a tests folder, which the backend reserves for tests. Move it outside tests/ before testing the draft.",
+      "previewBaselineNotReady": "Save the challenge content, including the private tests, before testing the draft.",
+      "previewLanguageUnsupported": "Draft previews are only available for Java challenges.",
+      "previewForbidden": "Only the challenge creator can test the draft.",
+      "previewNotFound": "The draft preview expired or does not exist. Test it again.",
       "previewLimits": {
         "files": "The draft must have between 1 and 100 files (tests excluded) to be tested.",
         "size": "The draft code exceeds the 512 KB the test accepts.",
@@ -19619,6 +19765,8 @@
       "draftMetrics": "Draft",
       "deltaMetrics": "Delta and thresholds",
       "metricsEmpty": "No metrics yet: save the template to compute the baseline or test the draft.",
+      "noBaselineTitle": "There is no valid baseline to compare against",
+      "noBaselineBody": "The starter was not frozen as a baseline. Check the saved validation, fix what failed, save and test the draft again.",
       "testsBaselineTitle": "Saved validation tests",
       "testsPreviewTitle": "Draft tests",
       "testsFailing": "Failing",
@@ -19755,7 +19903,9 @@
     "deleted": "Item deleted: {{ path }}. Pending save.",
     "loadingTitle": "Loading challenge…",
     "untitledChallenge": "Untitled challenge",
-    "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again"
+    "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again",
+    "statementPreviewTab": "Preview",
+    "statementPreviewEmpty": "Write the statement in Content to see the preview."
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
@@ -21446,7 +21596,8 @@
           "assigned": "Moderator assigned.",
           "revoked": "Assignment revoked."
         },
-        "entryLink": "Manage moderators"
+        "entryLink": "Manage moderators",
+        "back": "Back to moderation"
       }
     },
     "markdown": {
@@ -22497,7 +22648,8 @@
     "management": {
       "title": "Management",
       "moderation": "Moderation",
-      "moderators": "Moderators"
+      "moderators": "Moderators",
+      "back": "Back to the community"
     },
     "tagExplorer": {
       "viewAll": "View all ({{ count }})",
