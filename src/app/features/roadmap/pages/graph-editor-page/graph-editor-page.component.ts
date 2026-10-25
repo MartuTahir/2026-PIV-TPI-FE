@@ -21,17 +21,12 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericConfirmModal,
-  GenericCurriculumGraph,
   GenericDisclosure,
   GenericInput,
   GenericPageLoading,
   GenericSegmented,
   GenericSelect,
   GenericTabs,
-  type GenericCurriculumEdge,
-  type GenericCurriculumLabels,
-  type GenericCurriculumNode,
-  type GenericCurriculumRejectedConnection,
   type GenericSegmentedOption,
   type GenericSelectOption,
   type GenericTabItem,
@@ -43,6 +38,7 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import {
   CATALOG_RELATION_LABEL_KEY,
   CREATEABLE_RELATION_TYPES,
+  RELATION_LINE_STYLE,
   isCatalogRelationType,
   validateGraphConnection,
 } from '../../data-access/roadmap/generic-graph.models';
@@ -56,6 +52,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import {
   editorGraphEdgesOf,
   editorNodesOf,
+  editorUnitsOf,
   editorRelationsOf,
   savedNodeRuleOf,
   visibleEditorRelations,
@@ -100,6 +97,12 @@ import {
   RequirementsCanvasComponent,
   type RequirementPick,
 } from '../../ui/requirements-canvas/requirements-canvas.component';
+import {
+  LearningMapCanvasComponent,
+  type LearningMapConnection,
+  type LearningMapRelation,
+  type LearningMapUnit,
+} from '../../ui/learning-map-canvas/learning-map-canvas.component';
 import { RuleGroupEditorComponent } from '../../ui/rule-group-editor/rule-group-editor.component';
 
 /** Id of the root group of a rule. */
@@ -146,13 +149,13 @@ interface PendingConnection {
     GenericCallout,
     GenericCheckbox,
     GenericConfirmModal,
-    GenericCurriculumGraph,
     GenericDisclosure,
     GenericInput,
     GenericPageLoading,
     GenericSegmented,
     GenericSelect,
     GenericTabs,
+    LearningMapCanvasComponent,
     RequirementsCanvasComponent,
     RouterLink,
     RuleGroupEditorComponent,
@@ -188,7 +191,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly mode = signal<EditorMode>('select');
   readonly relationFilter = signal<EditorRelationFilter>('all');
   readonly showHidden = signal(true);
-  readonly zoom = signal(1);
 
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => [
     { value: 'select', label: this.i18n.t('graphEditor.mode.select') },
@@ -252,42 +254,55 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     visibleEditorRelations(this.relations(), this.relationFilter(), this.showHidden()),
   );
 
-  readonly graphNodes = computed<GenericCurriculumNode[]>(() =>
-    this.nodes().map(node => ({
-      id: node.id,
-      label: node.name,
-      subtitle: this.subtitleOf(node),
-      x: node.x,
-      y: node.y,
-    })),
-  );
+  /** Directed pairs of the shown relations, one per pair (parallel ones collapse here). */
+  readonly graphEdges = computed(() => editorGraphEdgesOf(this.shownRelations()));
 
-  readonly graphEdges = computed<GenericCurriculumEdge[]>(() =>
-    editorGraphEdgesOf(this.shownRelations()),
-  );
-
-  /** Every text of the graph, so nothing falls back to the kit's Spanish unit wording. */
-  readonly graphLabels = computed<GenericCurriculumLabels>(() => {
-    const t = (key: string): string => this.i18n.t(`graphEditor.graph.${key}`);
-    return {
-      zoomIn: t('zoomIn'),
-      zoomOut: t('zoomOut'),
-      zoomReset: t('zoomReset'),
-      requires: t('requires'),
-      unlocks: t('unlocks'),
-      inCycle: t('inCycle'),
-      connecting: t('connecting'),
-      pickTarget: t('pickTarget'),
-      // The graph only proposes the pair: the bar below confirms it, so nothing is «created» yet.
-      connected: t('proposed'),
-      rejectedSelf: t('rejected.self'),
-      rejectedDuplicate: t('rejected.duplicate'),
-      rejectedCycle: t('rejected.cycle'),
-      cancelled: t('cancelled'),
-      selected: t('selected'),
-      minimap: t('minimap'),
-    };
+  /** Bands of the canvas: every unit, empty ones too, with each card's rule in words. */
+  readonly canvasUnits = computed<LearningMapUnit[]>(() => {
+    const byId = this.nodesById();
+    const drafts = this.drafts();
+    return editorUnitsOf(this.store.sections()).map(unit => ({
+      id: unit.id,
+      name: unit.name,
+      nodes: unit.nodeIds.flatMap(id => {
+        const node = byId.get(id);
+        if (!node) return [];
+        const draft = drafts.get(id) ?? this.savedDraftOf(id);
+        return [
+          {
+            id,
+            name: node.name,
+            typeLabel: this.typeLabel(node),
+            optional: !node.mandatory,
+            summary: draft
+              ? requirementSummary(draft, ref => this.nameOf(ref), this.summaryWords())
+              : '',
+            draft: drafts.has(id),
+          },
+        ];
+      }),
+    }));
   });
+
+  /** Relations as the canvas draws them: line style, direction and translated label. */
+  readonly canvasRelations = computed<LearningMapRelation[]>(() =>
+    this.shownRelations().map(relation => {
+      const own = relation.label?.trim() ? relation.label : '';
+      const label = own || this.i18n.t(CATALOG_RELATION_LABEL_KEY[relation.type]);
+      return {
+        key: relation.key,
+        sourceId: relation.sourceId,
+        targetId: relation.targetId,
+        kind: relation.kind,
+        lineStyle: RELATION_LINE_STYLE[relation.type],
+        directed: relation.type !== 'RELATED_TO',
+        label: relation.visible
+          ? label
+          : this.i18n.t('graphEditor.relations.hidden', { text: label }),
+        hidden: !relation.visible,
+      };
+    }),
+  );
 
   /** The relation list: the accessible, typed alternative to the arrows. */
   readonly relationRows = computed(() =>
@@ -296,13 +311,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       text: this.relationText(relation),
     })),
   );
-
-  private subtitleOf(node: EditorNode): string {
-    const parts = [node.unitName];
-    if (node.type) parts.push(this.i18n.t(NODE_TYPE_LABEL[node.type]));
-    if (!node.mandatory) parts.push(this.i18n.t('graphEditor.node.optional'));
-    return parts.join(' · ');
-  }
 
   /** «Entrega final requiere Introducción»; symmetric relations never read as a direction. */
   private relationText(relation: EditorRelation): string {
@@ -550,14 +558,16 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     }));
   });
 
+  private readonly summaryWords = computed(() => ({
+    and: this.i18n.t('rulesWizard.group.and'),
+    or: this.i18n.t('rulesWizard.group.or'),
+    xp: (minXp: number) => this.i18n.t('graphEditor.rule.xpAtLeast', { xp: minXp }),
+  }));
+
   readonly summary = computed(() => {
     const draft = this.draft();
     if (!draft) return '';
-    return requirementSummary(draft, id => this.nameOf(id), {
-      and: this.i18n.t('rulesWizard.group.and'),
-      or: this.i18n.t('rulesWizard.group.or'),
-      xp: minXp => this.i18n.t('graphEditor.rule.xpAtLeast', { xp: minXp }),
-    });
+    return requirementSummary(draft, id => this.nameOf(id), this.summaryWords());
   });
 
   readonly invalidXpGroup = linkedSignal({ source: this.selectedId, computation: () => -1 });
@@ -583,7 +593,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return this.activeGroup() === groupId;
   }
 
-  onSelectNode(node: GenericCurriculumNode): void {
+  onSelectNode(node: { readonly id: string }): void {
     if (this.mode() === 'connect') return;
     this.selectedId.set(node.id);
     this.closeEdgeEditor(false);
@@ -832,7 +842,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       : '';
   });
 
-  onConnect(edge: GenericCurriculumEdge): void {
+  onConnect(edge: LearningMapConnection): void {
     this.pending.set({ from: edge.from, to: edge.to });
     this.pendingType.set('REQUIRES');
     this.pendingError.set('');
@@ -840,10 +850,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       source: this.nameOf(edge.from),
       target: this.nameOf(edge.to),
     });
-  }
-
-  onConnectRejected(rejection: GenericCurriculumRejectedConnection): void {
-    this.liveAlert.set(this.i18n.t(`graphEditor.graph.rejected.${rejection.reason}`));
   }
 
   setPendingType(value: string): void {

@@ -239,9 +239,9 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     const { page } = mount();
     page.setOp(1, 'AND');
 
-    page.onSelectNode({ id: 'F', label: 'Validación final', x: 0, y: 0 });
+    page.onSelectNode({ id: 'F' });
     expect(page.dirty()).toBe(false);
-    page.onSelectNode({ id: 'E', label: 'Entrega final', x: 0, y: 0 });
+    page.onSelectNode({ id: 'E' });
 
     expect(page.dirty()).toBe(true);
     expect(page.summary()).toContain('Práctica guiada y Cuestionario');
@@ -484,7 +484,7 @@ describe('GraphEditorPageComponent edge editor', () => {
 
   it('takes a REQUIRES leaf out of the target draft without saving, and opens its rule', () => {
     const { page, saveRules, updateRelation } = mount();
-    page.onSelectNode({ id: 'F', label: 'Validación final', x: 0, y: 0 });
+    page.onSelectNode({ id: 'F' });
     page.selectRelation(relationOf(page, 'A', 'E'));
     expect(page.requiresInDraft()).toBe(true);
 
@@ -503,7 +503,7 @@ describe('GraphEditorPageComponent edge editor', () => {
 
   it('opens the full rule of the target from a REQUIRES relation', () => {
     const { page } = mount();
-    page.onSelectNode({ id: 'F', label: 'Validación final', x: 0, y: 0 });
+    page.onSelectNode({ id: 'F' });
     page.setTab('data');
     page.selectRelation(relationOf(page, 'E', 'F'));
 
@@ -518,7 +518,7 @@ describe('GraphEditorPageComponent edge editor', () => {
     const { page } = mount();
     page.selectRelation(relationOf(page, 'A', 'B'));
 
-    page.onSelectNode({ id: 'C', label: 'Cuestionario', x: 0, y: 0 });
+    page.onSelectNode({ id: 'C' });
 
     expect(page.selectedRelation()).toBeNull();
     expect(page.selectedId()).toBe('C');

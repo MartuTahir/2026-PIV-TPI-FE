@@ -21,12 +21,19 @@ import { prerequisitesOf } from './unlock-rules';
  * and informational relations keep their own identity and never satisfy a prerequisite.
  */
 
-/** Horizontal distance between node centres of one unit row, in graph units. */
-export const EDITOR_COLUMN_GAP = 210;
-/** Vertical distance between unit rows, in graph units. */
-export const EDITOR_ROW_GAP = 150;
+/** Horizontal distance between node centres of one row, in graph units. */
+export const EDITOR_COLUMN_GAP = 200;
+/** Vertical distance between two rows of the same unit, in graph units. */
+export const EDITOR_ROW_GAP = 90;
+/** Extra space between two units, so each unit reads as its own band. */
+export const EDITOR_UNIT_GAP = 70;
+/**
+ * Nodes per row. The graph scales its whole content to the available width, so a long unit in a
+ * single row shrinks every node until it is unreadable; wrapping keeps the drawing near 1:1.
+ */
+export const EDITOR_COLUMNS = 5;
 const ORIGIN_X = 110;
-const ORIGIN_Y = 70;
+const ORIGIN_Y = 60;
 
 /** A learning node as the editor draws and lists it. */
 export interface EditorNode {
@@ -36,31 +43,55 @@ export interface EditorNode {
   readonly unitName: string;
   readonly type?: NodeType;
   readonly mandatory: boolean;
-  /** Centre of the node in graph units: a deterministic fallback, one row per unit. */
+  /** Centre of the node in graph units: a deterministic band per unit, wrapped every few nodes. */
   readonly x: number;
   readonly y: number;
 }
 
 /**
- * Every editable node, unit by unit (subsections included once each), laid out in one row per unit
- * in display order. The layout depends only on ids and order, so unrelated data never moves a node.
+ * Every editable node, unit by unit (subsections included once each), laid out as one band per
+ * unit in display order, wrapped every {@link EDITOR_COLUMNS} nodes. The layout depends only on ids and order, so unrelated data never moves a node.
  * Saved canvas coordinates are not used: the wire cannot tell a saved zero from a missing one.
  */
 export function editorNodesOf(sections: readonly Section[]): EditorNode[] {
   const units = [
     ...new Map(withSubsections(sections).map(section => [section.id, section])).values(),
   ];
-  return units.flatMap((unit, row) =>
-    unit.activities.filter(isEditableActivity).map((activity, column) => ({
+  let top = ORIGIN_Y;
+  return units.flatMap(unit => {
+    const nodes = unit.activities.filter(isEditableActivity);
+    const bandTop = top;
+    const rows = Math.max(1, Math.ceil(nodes.length / EDITOR_COLUMNS));
+    top += rows * EDITOR_ROW_GAP + EDITOR_UNIT_GAP;
+    return nodes.map((activity, index) => ({
       id: activity.id,
       name: activity.name,
       unitId: unit.id,
       unitName: unit.name,
       type: activity.type,
       mandatory: activity.isMandatory,
-      x: ORIGIN_X + column * EDITOR_COLUMN_GAP,
-      y: ORIGIN_Y + row * EDITOR_ROW_GAP,
-    })),
+      x: ORIGIN_X + (index % EDITOR_COLUMNS) * EDITOR_COLUMN_GAP,
+      y: bandTop + Math.floor(index / EDITOR_COLUMNS) * EDITOR_ROW_GAP,
+    }));
+  });
+}
+
+/** A unit or subsection as the learning map draws it: a band, even when it has no nodes yet. */
+export interface EditorUnit {
+  readonly id: string;
+  readonly name: string;
+  /** Editable nodes of the unit, in display order. */
+  readonly nodeIds: readonly string[];
+}
+
+/** Every unit and subsection once, in display order, empty ones included. */
+export function editorUnitsOf(sections: readonly Section[]): EditorUnit[] {
+  return [...new Map(withSubsections(sections).map(section => [section.id, section])).values()].map(
+    unit => ({
+      id: unit.id,
+      name: unit.name,
+      nodeIds: unit.activities.filter(isEditableActivity).map(activity => activity.id),
+    }),
   );
 }
 

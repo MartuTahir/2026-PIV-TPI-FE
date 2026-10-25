@@ -23215,6 +23215,17 @@
       "message": "There are unsaved rules in: {{ names }}. If you leave, they are discarded.",
       "discard": "Discard and leave",
       "stay": "Keep editing"
+    },
+    "canvas": {
+      "collapsed": "“{{ unit }}” collapsed: its nodes are hidden.",
+      "expanded": "“{{ unit }}” expanded.",
+      "unlocksWith": "Unlocks with {{ rule }}",
+      "draft": "The rule has unsaved changes",
+      "draftShort": "unsaved",
+      "source": "Source of the relation",
+      "pickTarget": "Source: “{{ name }}”. Choose the target.",
+      "nodeCount": "{{ n }} nodes",
+      "emptyUnit": "No nodes yet."
     }
   }
 }

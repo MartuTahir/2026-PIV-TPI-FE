@@ -75,19 +75,13 @@
 
     <div class="workspace">
       <div class="graph-pane">
-        <generic-curriculum-graph
-          class="graph"
-          [caption]="'graphEditor.graph.caption' | t"
-          [nodes]="graphNodes()"
-          [edges]="graphEdges()"
+        <app-learning-map-canvas
+          [units]="canvasUnits()"
+          [relations]="canvasRelations()"
+          [selectedId]="selectedId()"
           [connectMode]="mode() === 'connect'"
-          [minimap]="true"
-          [labels]="graphLabels()"
-          [(selectedId)]="selectedId"
-          [(zoom)]="zoom"
-          (selectNode)="onSelectNode($event)"
+          (selectNode)="onSelectNode({ id: $event })"
           (connect)="onConnect($event)"
-          (connectRejected)="onConnectRejected($event)"
         />
 
         <generic-disclosure

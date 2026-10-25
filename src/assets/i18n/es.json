@@ -23215,6 +23215,17 @@
       "message": "Hay reglas sin guardar en: {{ names }}. Si salís, se descartan.",
       "discard": "Descartar y salir",
       "stay": "Seguir editando"
+    },
+    "canvas": {
+      "collapsed": "«{{ unit }}» colapsada: sus nodos quedan ocultos.",
+      "expanded": "«{{ unit }}» expandida.",
+      "unlocksWith": "Se desbloquea con {{ rule }}",
+      "draft": "La regla tiene cambios sin guardar",
+      "draftShort": "sin guardar",
+      "source": "Origen de la relación",
+      "pickTarget": "Origen: «{{ name }}». Elegí el destino.",
+      "nodeCount": "{{ n }} nodos",
+      "emptyUnit": "Sin nodos todavía."
     }
   }
 }
