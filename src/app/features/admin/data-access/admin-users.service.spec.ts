@@ -208,6 +208,22 @@ describe('AdminUsersService whitelist pagination', () => {
     expect(result).toEqual(response);
   });
 
+  it('sends a trimmed email search so the backend filters the whole whitelist', () => {
+    service.listWhitelist(1, 10, '  prof@utn.edu.ar ').subscribe();
+    const request = http.expectOne(item => item.url === API.whitelist);
+    expect(request.request.params.get('email')).toBe('prof@utn.edu.ar');
+    expect(request.request.params.get('page')).toBe('1');
+    expect(request.request.params.get('size')).toBe('10');
+    request.flush({ content: [], page: 1, size: 10, totalElements: 11, totalPages: 2 });
+  });
+
+  it('leaves a blank email search out of the request', () => {
+    service.listWhitelist(0, 10, '   ').subscribe();
+    const request = http.expectOne(`${API.whitelist}?page=0&size=10`);
+    expect(request.request.params.has('email')).toBe(false);
+    request.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
+  });
+
   it('sends the requested page and size as query parameters', () => {
     service.listWhitelist(2, 10).subscribe();
     const request = http.expectOne(`${API.whitelist}?page=2&size=10`);
