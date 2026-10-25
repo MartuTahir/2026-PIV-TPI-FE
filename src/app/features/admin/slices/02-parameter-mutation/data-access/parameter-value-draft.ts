@@ -1,10 +1,12 @@
 import { computed, linkedSignal, Signal, WritableSignal } from '@angular/core';
 
+import { I18nPort } from '../../../../../core/i18n';
 import {
-  humanizeEntryKey,
+  entryLabelOf,
   ownValue,
   PARAMETER_VALUE_DISPLAY,
   ParameterValueDisplay,
+  unitOf,
 } from '../../01-parameters-catalog/data-access/parameter-value-labels';
 import { orderKeys } from '../../01-parameters-catalog/data-access/parameter-value-view';
 import {
@@ -121,10 +123,13 @@ export interface ParameterValueDraft {
  *
  * @param source The parameter being edited.
  * @param showErrors Whether problems are reported yet (after the first save attempt).
+ * @param i18n Translation port: the labels of the platform's options, the units and the
+ *   messages follow the active language; the name of an option a user adds is kept as typed.
  */
 export function createParameterValueDraft(
   source: Signal<ParameterValueSource>,
   showErrors: Signal<boolean>,
+  i18n: I18nPort,
 ): ParameterValueDraft {
   const draftValue = linkedSignal<unknown>(() => source().value);
   const extras = linkedSignal<ParameterValueSource, ExtraOption[]>({
@@ -140,13 +145,18 @@ export function createParameterValueDraft(
   );
 
   const extraRows = computed<readonly ExtraRow[]>(() => {
+    i18n.lang();
     const draft = draftValue();
     const existing = isRecord(draft) ? Object.keys(draft) : [];
     const lastLevel = Math.max(0, ...existing.map(levelNumber));
     return extras().map((extra, index) => {
       if (hasFixedNames()) {
         const level = lastLevel + index + 1;
-        return { ...extra, key: `level_${level}`, label: `Nivel ${level}` };
+        return {
+          ...extra,
+          key: `level_${level}`,
+          label: i18n.t('admin.parameterValues.level', { n: level }),
+        };
       }
       const name = extra.name.trim().replace(/\s+/g, ' ');
       return { ...extra, key: name.toLowerCase().replace(/ /g, '_'), label: name };
@@ -196,8 +206,8 @@ export function createParameterValueDraft(
     if (!isRecord(draft)) {
       return [];
     }
+    i18n.lang();
     const display = parameterDisplay();
-    const entryLabels = display.entryLabels ?? {};
     let keys = Object.keys(draft);
     if (isLevelCurve()) {
       keys = [...keys].sort((a, b) => levelNumber(a) - levelNumber(b));
@@ -209,42 +219,46 @@ export function createParameterValueDraft(
     }
     return keys.map(key => ({
       key,
-      label: ownValue(entryLabels, key) ?? humanizeEntryKey(key),
+      label: entryLabelOf(i18n, display, key),
       value: draft[key],
     }));
   });
 
   const extrasError = computed(() => {
     if (!showErrors()) return '';
+    i18n.lang();
     const draft = draftValue();
-    const entryLabels = parameterDisplay().entryLabels ?? {};
+    const display = parameterDisplay();
     const taken = new Set<string>();
     if (isRecord(draft)) {
       for (const key of Object.keys(draft)) {
         taken.add(key.toLowerCase());
-        taken.add((ownValue(entryLabels, key) ?? humanizeEntryKey(key)).toLowerCase());
+        taken.add(entryLabelOf(i18n, display, key).toLowerCase());
       }
     }
     for (const row of extraRows()) {
-      if (!row.key) return 'Poné un nombre a cada opción nueva.';
+      if (!row.key) return i18n.t('admin.parameterValues.errors.extraNameRequired');
       if (taken.has(row.key) || taken.has(row.label.toLowerCase())) {
-        return `Ya existe una opción llamada "${row.label}".`;
+        return i18n.t('admin.parameterValues.errors.extraDuplicate', { name: row.label });
       }
       taken.add(row.key);
       taken.add(row.label.toLowerCase());
-      if (!isFiniteNumber(row.value)) return 'Completá el valor de cada opción nueva.';
+      if (!isFiniteNumber(row.value)) {
+        return i18n.t('admin.parameterValues.errors.extraValueRequired');
+      }
     }
     return '';
   });
 
   const valueError = computed(() => {
     if (!showErrors()) return '';
+    i18n.lang();
     const draft = draftValue();
     if (draft === undefined || draft === null || draft === '') {
-      return 'El valor es obligatorio.';
+      return i18n.t('admin.parameterValues.errors.valueRequired');
     }
     if (isRecord(draft) && Object.values(draft).some(entry => !isFiniteNumber(entry))) {
-      return 'Completá todos los campos con un número.';
+      return i18n.t('admin.parameterValues.errors.fieldsNeedNumber');
     }
     // An unfinished added option is reported by `extrasError`; validating it here would repeat it.
     return extrasError() ? '' : validateParameterValue(source().key, finalValue());
@@ -309,7 +323,10 @@ export function createParameterValueDraft(
     extraRows,
     finalValue,
     parameterDisplay,
-    unitLabel: computed(() => parameterDisplay().unit ?? ''),
+    unitLabel: computed(() => {
+      i18n.lang();
+      return unitOf(i18n, parameterDisplay()) ?? '';
+    }),
     prefixLabel: computed(() => parameterDisplay().prefix ?? ''),
     isPar15: computed(() => source().key === 'PAR-15'),
     isNumericScalar,
@@ -336,9 +353,7 @@ export function createParameterValueDraft(
 
     labelOf(key: string): string {
       const added = extraRows().find(row => row.key === key);
-      return (
-        added?.label ?? ownValue(parameterDisplay().entryLabels ?? {}, key) ?? humanizeEntryKey(key)
-      );
+      return added?.label ?? entryLabelOf(i18n, parameterDisplay(), key);
     },
     canDeleteField,
     isFixedField,

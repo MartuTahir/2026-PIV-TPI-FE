@@ -14,4 +14,13 @@ describe('Monaco setup', () => {
     expect(ids).toContain('html');
     expect(ids).toContain('css');
   });
+
+  it('registers frontend authoring languages', () => {
+    const ids = monaco.languages.getLanguages().map(language => language.id);
+    expect(ids).toContain('typescript');
+    expect(ids).toContain('scss');
+    expect(ids).toContain('markdown');
+    expect(ids).toContain('yaml');
+    expect(ids).toContain('xml');
+  });
 });

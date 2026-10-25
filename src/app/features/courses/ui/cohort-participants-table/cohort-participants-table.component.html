@@ -91,6 +91,7 @@
                 @if (participant.userId) {
                   <app-user-mini-profile
                     [userId]="participant.userId"
+                    [openOnHover]="true"
                     [name]="getDisplayName(participant)"
                   >
                     <generic-tooltip [text]="getDisplayName(participant)" position="top">
