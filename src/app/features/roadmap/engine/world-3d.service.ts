@@ -47,7 +47,10 @@ import {
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
-import { sanitizeModularConfig } from '../../harbor/data-access/avatar-config';
+import {
+  sanitizeModularConfig,
+  type AvatarModularConfig,
+} from '../../harbor/data-access/avatar-config';
 import { buildPortal, portalLabel, type PortalState } from './zone-portal';
 import { fogAnchorsOf, fogNodeOf, fogPuffsOf } from '../domain/world-gen/fog-spots';
 import { worldBackgroundAsset } from './world-background-assets';
@@ -489,7 +492,7 @@ const BIOME_STYLE: Record<
   { sky: number; hemiGround: number; sand: number; road: number; water: number }
 > = {
   meadow: { sky: 0x87ceeb, hemiGround: 0x668866, sand: 0, road: 0, water: 0 },
-  desert: { sky: 0xf5a45b, hemiGround: 0x8c4320, sand: 0xe5aa54, road: 0xba6832, water: 0x9e472a },
+  desert: { sky: 0xf5a45b, hemiGround: 0x8c4320, sand: 0xe5aa54, road: 0xba6832, water: 0xd48842 },
   snow: { sky: 0xdcecf5, hemiGround: 0xb9c8d4, sand: 0xeef3f6, road: 0x6b7280, water: 0xa8cdea },
   lava: { sky: 0x2b0f0a, hemiGround: 0x7a2d12, sand: 0x2e2a28, road: 0x5a514d, water: 0xff5a1a },
   space: { sky: 0x0b1026, hemiGround: 0x3a3f4b, sand: 0xb8b8c0, road: 0x5c5f6b, water: 0x24124a },
@@ -6184,13 +6187,41 @@ export class World3dService {
     this.disposeDesertScenery();
 
     const group = new THREE.Group();
+
+    // 1. Vast continuous canyon basin floor (consistent desert sand/clay ground)
+    const span = Math.max(380, islandR * 5);
+    const groundGeo = new THREE.PlaneGeometry(span, span, 48, 48);
+    groundGeo.rotateX(-Math.PI / 2);
+    const pos = groundGeo.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const gx = pos.getX(i);
+      const gz = pos.getZ(i);
+      const dist = Math.hypot(gx, gz);
+      if (dist > islandR * 1.15) {
+        const dune =
+          Math.sin(gx * 0.05) * Math.cos(gz * 0.04) * 0.4 + Math.sin((gx + gz) * 0.025) * 0.25;
+        pos.setY(i, dune);
+      } else {
+        pos.setY(i, 0);
+      }
+    }
+    groundGeo.computeVertexNormals();
+    const groundMat = new THREE.MeshLambertMaterial({
+      color: 0xd48842,
+      flatShading: true,
+    });
+    const canyonFloor = new THREE.Mesh(groundGeo, groundMat);
+    canyonFloor.position.set(cx, -0.22, cz);
+    canyonFloor.receiveShadow = true;
+    group.add(canyonFloor);
+
+    // 2. Outer ring of massive sandstone canyon cliffs and mesas
     const MOUNTAINS = [
       '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/mountain_A.gltf',
       '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/mountain_B.gltf',
       '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/mountain_C.gltf',
     ];
 
-    // Ring of 14 massive canyon cliffs and plateaus
     const count = 14;
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2 + (i % 2 === 0 ? 0.1 : -0.08);
@@ -6204,7 +6235,7 @@ export class World3dService {
         if (this.isDestroyed || this.biome !== 'desert') return;
         const scale = 4.2 + (i % 3) * 1.5;
         m.scale.set(scale, scale * (0.85 + (i % 2) * 0.4), scale);
-        m.position.set(x, -0.2, z);
+        m.position.set(x, -0.22, z);
         m.rotation.y = angle + Math.PI + (i % 3) * 0.5;
         this.sand(m, 0xb85435, false);
         group.add(m);
@@ -6213,10 +6244,10 @@ export class World3dService {
       }
     }
 
-    // Giant saguaro cacti near canyon walls
+    // 3. Saguaro cacti correctly proportioned to human scale (0.11 - 0.135 scale = ~2.3 - 2.8 units tall)
     for (let i = 0; i < 6; i++) {
       const angle = (i / 6) * Math.PI * 2 + 0.3;
-      const dist = islandR * 1.4 + 9;
+      const dist = islandR * 1.35 + 8;
       const x = cx + Math.cos(angle) * dist;
       const z = cz + Math.sin(angle) * dist;
       try {
@@ -6224,8 +6255,9 @@ export class World3dService {
           '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_1.glb',
         );
         if (this.isDestroyed || this.biome !== 'desert') return;
-        c.scale.setScalar(2.6 + (i % 2) * 0.6);
-        c.position.set(x, 0, z);
+        const scale = 0.11 + (i % 3) * 0.025;
+        c.scale.setScalar(scale);
+        c.position.set(x, -0.22, z);
         c.rotation.y = Math.random() * Math.PI * 2;
         group.add(c);
       } catch {
@@ -6244,12 +6276,51 @@ export class World3dService {
    * - Right arm raised forward aiming/firing the gun ("con el otro disparar")
    * - Attaches the weapon to the right hand slot
    */
+  private randomGunslingerConfig(): AvatarModularConfig {
+    const classes = [
+      'Ranger',
+      'Rogue',
+      'Knight',
+      'Barbarian',
+      'Mage',
+      'Skeleton_Warrior',
+      'Skeleton_Rogue',
+    ];
+    const cls = classes[Math.floor(Math.random() * classes.length)];
+    const hairStyles = ['default', 'short', 'long', 'spiky', 'ponytail', 'none'];
+    const beards = ['none', 'short', 'full', 'mustache'];
+    const hairColors = ['#2b1d0c', '#6a4e23', '#a87333', '#1a1a1a', '#8a2b2b', '#dcdcdc'];
+    return sanitizeModularConfig({
+      characterClass: cls,
+      headStyle: cls,
+      topStyle: cls,
+      pantsStyle: cls,
+      shoesStyle: cls,
+      hairStyle: hairStyles[Math.floor(Math.random() * hairStyles.length)],
+      hairColor: hairColors[Math.floor(Math.random() * hairColors.length)],
+      beardStyle: beards[Math.floor(Math.random() * beards.length)],
+      beardColor: hairColors[Math.floor(Math.random() * hairColors.length)],
+      rightHandItem: 'none',
+      leftHandItem: 'none',
+      pet: 'none',
+      backItem: 'none',
+      headItem: 'none',
+      showCape: false,
+    });
+  }
+
+  /**
+   * Poses a gunslinger modular character:
+   * - Left arm relaxed naturally down at the side ("la mano izquierda la tiene que tener al lado del cuerpo")
+   * - Right arm raised straight forward aiming/firing the gun ("la mano derecha al frente, con el arma en la punta")
+   * - Attaches the weapon to the right hand slot
+   */
   private poseGunslinger(
     g: THREE.Group,
     gun: THREE.Object3D,
     gunScale: number,
   ): { tip: THREE.Object3D } {
-    // 1. Left arm relaxed down at the side ("un brazo a los costados")
+    // 1. Left arm relaxed down along the torso
     const armL = this.findPart(
       g,
       n =>
@@ -6257,17 +6328,28 @@ export class World3dService {
         (n.endsWith('.l') || n.endsWith('_l') || n.endsWith('l')),
     );
     if (armL) {
-      armL.rotation.x = -1.31; // -75 degrees: drops down naturally at side
+      const qL_base = new THREE.Quaternion(
+        -0.5141214728355408,
+        -0.485467791557312,
+        -0.4854677617549896,
+        0.5141218900680542,
+      );
+      // Rotate from (+1, 0, 0) in rest pose to down along torso (0.12, -0.98, 0)
+      const rotL = new THREE.Quaternion().setFromUnitVectors(
+        new THREE.Vector3(1, 0, 0),
+        new THREE.Vector3(0.12, -0.98, 0).normalize(),
+      );
+      armL.quaternion.copy(rotL.multiply(qL_base));
       const lowerL = this.findPart(
         armL,
         n =>
           (n.includes('lowerarm') || n.includes('arm')) &&
           (n.endsWith('.l') || n.endsWith('_l') || n.endsWith('l')),
       );
-      if (lowerL) lowerL.rotation.x = 0.2; // slight natural elbow relax
+      if (lowerL) lowerL.rotation.set(0.15, 0, 0);
     }
 
-    // 2. Right arm raised forward aiming/shooting ("con el otro disparar")
+    // 2. Right arm raised straight forward aiming/firing
     const armR = this.findPart(
       g,
       n =>
@@ -6275,18 +6357,28 @@ export class World3dService {
         (n.endsWith('.r') || n.endsWith('_r') || n.endsWith('r')),
     );
     if (armR) {
-      armR.rotation.z = Math.PI / 2; // +90 degrees: points straight forward
-      armR.rotation.x = 0.08;
+      const qR_base = new THREE.Quaternion(
+        -0.514121413230896,
+        0.48546773195266724,
+        0.4854677617549896,
+        0.514121949672699,
+      );
+      // Rotate from (-1, 0, 0) in rest pose to straight forward (0, 0, 1) in local character space
+      const rotR = new THREE.Quaternion().setFromUnitVectors(
+        new THREE.Vector3(-1, 0, 0),
+        new THREE.Vector3(0, 0, 1),
+      );
+      armR.quaternion.copy(rotR.multiply(qR_base));
       const lowerR = this.findPart(
         armR,
         n =>
           (n.includes('lowerarm') || n.includes('arm')) &&
           (n.endsWith('.r') || n.endsWith('_r') || n.endsWith('r')),
       );
-      if (lowerR) lowerR.rotation.z = -0.04;
+      if (lowerR) lowerR.rotation.set(0, 0, 0);
     }
 
-    // 3. Attach gun into right hand slot
+    // 3. Attach gun into right hand pointing forward
     const handR = this.findPart(
       g,
       n => n.includes('handslot') && (n.endsWith('.r') || n.endsWith('r')),
@@ -6297,7 +6389,7 @@ export class World3dService {
 
     // Tip anchor at the barrel muzzle for muzzle flash and tracer line
     const tip = new THREE.Object3D();
-    tip.position.set(1.1, 0, 0); // barrel length along X
+    tip.position.set(1.05, 0.15, 0); // barrel length along X
     gun.add(tip);
 
     g.updateMatrixWorld(true);
@@ -6306,7 +6398,7 @@ export class World3dService {
 
   /**
    * Initializes the animated Wild West shootout duel between two gunslingers.
-   * Both characters are built using the modular avatar system (exact same scale as student/NPCs).
+   * Characters are randomly chosen from available classes every time the world is entered.
    */
   private async initDesertDuel(cx: number, cz: number, islandR: number): Promise<void> {
     this.disposeDesertDuel();
@@ -6323,45 +6415,26 @@ export class World3dService {
     const PISTOL = '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/pirate/pistol.glb';
 
     try {
-      // Duelist 1: The Lawman (Sheriff Ranger)
-      const duelistAConfig = sanitizeModularConfig({
-        characterClass: 'Ranger',
-        headStyle: 'Ranger',
-        topStyle: 'Ranger',
-        pantsStyle: 'Ranger',
-        shoesStyle: 'Ranger',
-        hairStyle: 'default',
-        beardStyle: 'short',
-        rightHandItem: 'none',
-        leftHandItem: 'none',
-        pet: 'none',
-        backItem: 'none',
-        headItem: 'none',
-        showCape: false,
-      });
+      // Pick random modular character styles and classes each time
+      const duelistAConfig = this.randomGunslingerConfig();
+      let duelistBConfig = this.randomGunslingerConfig();
+      while (duelistBConfig.characterClass === duelistAConfig.characterClass) {
+        duelistBConfig = this.randomGunslingerConfig();
+      }
 
-      // Duelist 2: The Outlaw (Bandit Rogue)
-      const duelistBConfig = sanitizeModularConfig({
-        characterClass: 'Rogue',
-        headStyle: 'Rogue',
-        topStyle: 'Rogue',
-        pantsStyle: 'Rogue',
-        shoesStyle: 'Rogue',
-        hairStyle: 'default',
-        beardStyle: 'none',
-        rightHandItem: 'none',
-        leftHandItem: 'none',
-        pet: 'none',
-        backItem: 'none',
-        headItem: 'none',
-        showCape: false,
-      });
+      // Pick random weapons (pistol or shotgun)
+      const WEAPONS = [
+        { path: PISTOL, scale: 0.65 },
+        { path: SHOTGUN, scale: 0.55 },
+      ];
+      const wepA = WEAPONS[Math.floor(Math.random() * WEAPONS.length)];
+      const wepB = WEAPONS[Math.floor(Math.random() * WEAPONS.length)];
 
       const [buildA, buildB, gunA, gunB, rock1, rock2] = await Promise.all([
         this.avatarModular.buildAvatar(duelistAConfig),
         this.avatarModular.buildAvatar(duelistBConfig),
-        this.assets.load(SHOTGUN),
-        this.assets.load(PISTOL),
+        this.assets.load(wepA.path),
+        this.assets.load(wepB.path),
         this.assets.load(rockPath),
         this.assets.load(rockPath),
       ]);
@@ -6400,9 +6473,9 @@ export class World3dService {
       duelistB.position.set(duelCenterX, duelY, duelCenterZ + offsetZ);
       duelistB.rotation.y = Math.PI; // facing -Z towards duelist A
 
-      // Pose arms: one at the side, the other aiming/shooting
-      const { tip: tipA } = this.poseGunslinger(duelistA, gunA, 0.35);
-      const { tip: tipB } = this.poseGunslinger(duelistB, gunB, 0.42);
+      // Pose arms: right arm aiming forward with weapon, left arm relaxed at side
+      const { tip: tipA } = this.poseGunslinger(duelistA, gunA, wepA.scale);
+      const { tip: tipB } = this.poseGunslinger(duelistB, gunB, wepB.scale);
 
       // Dynamic muzzle flash positions from barrel tips
       const posA = new THREE.Vector3();
@@ -6475,9 +6548,6 @@ export class World3dService {
     }
   }
 
-  /**
-   * Animates the shootout duel cycle each frame (standoff, gunshots, recoil, and dodge).
-   */
   private updateDesertDuel(t: number, dt: number): void {
     if (!this.effectsOn || this.reducedMotion || !this.desertDuelState?.duelistA) return;
     const st = this.desertDuelState;
