@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { provideSpanishI18n } from '../../i18n/i18n-testing';
 import { BreadcrumbService, PageCrumb } from '../breadcrumb/breadcrumb.service';
 import { PageComponent } from './page.component';
-import { PAGE_TABS_HOST, PageTabsView } from './page-tabs';
+import { PAGE_TABS, PageTabsView } from './page-tabs';
 
 @Component({
   imports: [PageComponent],
@@ -151,13 +151,14 @@ describe('PageComponent', () => {
 @Component({
   imports: [PageComponent],
   template: `
-    <app-page title="Parámetros de cursos" tabsInHeader><p>Contenido</p></app-page>
+    <app-page title="Parámetros de cursos"><p>Contenido</p></app-page>
   `,
 })
 class TabsHostComponent {}
 
 describe('PageComponent with the tabs of its layout', () => {
   const tabs = signal<PageTabsView | null>({
+    title: 'Configuración',
     items: [
       { id: '/admin/parameters', href: '/admin/parameters', label: 'Parámetros de cursos' },
       { id: '/admin/settings', href: '/admin/settings', label: 'Configuración del sistema' },
@@ -165,7 +166,6 @@ describe('PageComponent with the tabs of its layout', () => {
     activeId: '/admin/parameters',
     navLabel: 'Secciones',
   });
-  const taken = signal(0);
 
   const render = (): { fixture: ComponentFixture<TabsHostComponent>; element: HTMLElement } => {
     TestBed.resetTestingModule();
@@ -179,7 +179,7 @@ describe('PageComponent with the tabs of its layout', () => {
           provide: BreadcrumbService,
           useValue: { parent: signal({ label: 'Configuración', path: '/admin/parameters' }) },
         },
-        { provide: PAGE_TABS_HOST, useValue: { tabs, taken } },
+        { provide: PAGE_TABS, useValue: tabs },
       ],
     });
     const fixture = TestBed.createComponent(TabsHostComponent);
@@ -187,21 +187,18 @@ describe('PageComponent with the tabs of its layout', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   };
 
-  it('draws the tabs of the layout and takes them, so the layout leaves its own out', () => {
-    // GIVEN a layout with two URL tabs
+  it('draws the tabs of the layout and names their group in the h1, so it never repeats the tab', () => {
+    // GIVEN a layout with two URL tabs of the "Configuración" group
     // WHEN
-    const { fixture, element } = render();
+    const { element } = render();
 
     // THEN
-    const tabs = element.querySelector('app-route-tabs');
-    expect(tabs?.querySelectorAll('a.tpi-tab')).toHaveLength(2);
-    expect(tabs?.querySelector('[aria-current="page"]')?.textContent).toContain(
+    const tabList = element.querySelector('app-route-tabs');
+    expect(tabList?.querySelectorAll('a.tpi-tab')).toHaveLength(2);
+    expect(tabList?.querySelector('[aria-current="page"]')?.textContent).toContain(
       'Parámetros de cursos',
     );
-    expect(taken()).toBe(1);
-
-    fixture.destroy();
-    expect(taken()).toBe(0);
+    expect(element.querySelector('[aria-level="1"]')?.textContent?.trim()).toBe('Configuración');
   });
 
   it('puts the tabs under the title, pinned, and shows no back link on a section home', () => {

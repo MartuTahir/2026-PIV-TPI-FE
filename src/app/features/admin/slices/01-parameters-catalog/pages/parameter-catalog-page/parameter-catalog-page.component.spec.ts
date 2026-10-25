@@ -292,7 +292,7 @@ describe('ParameterCatalogPageComponent', () => {
 
     // THEN: the page owns the only h1 under the Backoffice tabs (AD-07), and it is on screen
     const title = element().querySelector('generic-title [role="heading"]');
-    expect(title?.textContent?.trim()).toBe('Configuración');
+    expect(title?.textContent?.trim()).toBe('Parámetros de cursos');
     expect(title?.getAttribute('aria-level')).toBe('1');
     expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
     expect(element().querySelector('.visually-hidden')).toBeNull();

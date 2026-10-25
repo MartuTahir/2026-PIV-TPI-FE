@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  booleanAttribute,
-  computed,
-  effect,
-  inject,
-  input,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Params, UrlTree } from '@angular/router';
 
 import { GenericSubtitle, GenericTitle } from '@2026-p4-fe/ui';
@@ -15,7 +7,7 @@ import { I18nPort } from '../../i18n';
 import { BackLinkComponent } from '../../../shared/ui/back-link/back-link.component';
 import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
 import { RouteTabsComponent } from '../route-tabs/route-tabs.component';
-import { PAGE_TABS_HOST } from './page-tabs';
+import { PAGE_TABS } from './page-tabs';
 
 let nextInstanceId = 0;
 
@@ -24,9 +16,9 @@ let nextInstanceId = 0;
  * content. The back link and the tabs stay in view under the top bar while the page scrolls; the
  * title row scrolls away. The back link goes to the parent crumb by default, so every screen gets
  * one in the same place; pass `backLink` only when the way back needs something the crumb drops (a
- * tab, filters). Under a layout with URL tabs (`PAGE_TABS_HOST`), `tabsInHeader` draws them under
- * the title, and the screen is a section home with no back link: the tabs are the way across, the
- * breadcrumb the way up. See `docs/design/navigation.md`.
+ * tab, filters). Under a layout with URL tabs (`PAGE_TABS`), the tabs go under the title, the `h1`
+ * names their group (the active tab already names the screen) and there is no back link: the tabs
+ * are the way across, the breadcrumb the way up. See `docs/design/navigation.md`.
  *
  * TODO(ui-kit#251): replace with GenericPageHeader once the kit ships it.
  */
@@ -50,7 +42,7 @@ let nextInstanceId = 0;
           <div class="titles">
             <!-- The help sits beside the h1, never inside it, so the page keeps its own name. -->
             <div class="heading">
-              <generic-title [attr.id]="titleId" [level]="1">{{ title() }}</generic-title>
+              <generic-title [attr.id]="titleId" [level]="1">{{ heading() }}</generic-title>
               <ng-content select="[help]" />
             </div>
             @if (subtitle()) {
@@ -77,9 +69,9 @@ let nextInstanceId = 0;
 export class PageComponent {
   private readonly breadcrumb = inject(BreadcrumbService);
   private readonly i18n = inject(I18nPort);
-  private readonly tabsHost = inject(PAGE_TABS_HOST, { optional: true });
+  private readonly layoutTabs = inject(PAGE_TABS, { optional: true });
 
-  /** The `h1`, already translated. */
+  /** The `h1`, already translated; under a layout with tabs, the group's name shows instead. */
   readonly title = input.required<string>();
   readonly subtitle = input<string>();
   /** Where back goes when the parent crumb is not enough; leave out to use the parent crumb. */
@@ -88,24 +80,12 @@ export class PageComponent {
   readonly backLabel = input<string>();
   /** Query `backLink` keeps (a tab, filters). Leave out when `backLink` is a `UrlTree`. */
   readonly backQueryParams = input<Params | null>(null);
-  /** Draws the layout's URL tabs under the title instead of above the screen. */
-  readonly tabsInHeader = input(false, { transform: booleanAttribute });
 
   protected readonly titleId = `app-page-title-${nextInstanceId++}`;
 
-  protected readonly tabs = computed(() =>
-    this.tabsInHeader() ? (this.tabsHost?.tabs() ?? null) : null,
-  );
+  protected readonly tabs = computed(() => this.layoutTabs?.() ?? null);
 
-  constructor() {
-    // While this page draws the tabs, the layout leaves its own out.
-    effect(onCleanup => {
-      const host = this.tabsHost;
-      if (!host || !this.tabsInHeader()) return;
-      host.taken.update(count => count + 1);
-      onCleanup(() => host.taken.update(count => count - 1));
-    });
-  }
+  protected readonly heading = computed(() => this.tabs()?.title ?? this.title());
 
   /** The link shows the destination's name; its accessible name says the action. */
   protected readonly back = computed(() => {

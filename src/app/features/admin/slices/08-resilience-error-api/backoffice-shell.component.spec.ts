@@ -8,6 +8,7 @@ import { vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { matchScreen } from '../../../../core/layout/navigation/backoffice-catalog';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { Role } from '../../../../core/models/auth.model';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -17,7 +18,12 @@ import { BackofficeShellComponent } from './backoffice-shell.component';
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
 import { createErrorApiFixture } from './data-access/error-api.fixtures';
 
-@Component({ selector: 'app-dummy-screen', template: '' })
+/** A routed screen as the real ones are: an `<app-page>`, which draws the tabs the shell hands it. */
+@Component({
+  selector: 'app-dummy-screen',
+  imports: [PageComponent],
+  template: '<app-page title="Pantalla" />',
+})
 class DummyScreenComponent {}
 
 /** Everything the shell needs, with the permission rules left to each test. */
@@ -131,9 +137,11 @@ describe('BackofficeShellComponent', () => {
 
       expect(host.querySelector('.group-label')).toBeNull();
       expect(tabButtons(host).map(tabName)).toEqual(['Usuarios', 'Solicitudes de acceso']);
+      // Under the title and aligned with it, which names the group the tabs split
       expect(
         host.querySelector('generic-nav-tabs nav.tpi-tabs')?.classList.contains('tpi-tabs-center'),
-      ).toBe(true);
+      ).toBe(false);
+      expect(host.querySelector('app-page [aria-level="1"]')?.textContent?.trim()).toBe('Cuentas');
       const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-current') === 'page');
       expect(selected.map(tabName)).toEqual(['Usuarios']);
     });

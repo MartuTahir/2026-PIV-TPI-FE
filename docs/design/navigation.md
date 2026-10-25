@@ -20,7 +20,7 @@ Classify every back link before adding or keeping it:
 
 ## How to write the ones that stay
 
-Every screen starts with `<app-page>` (`core/layout/page/`): the back link, the `h1`, optional subtitle and actions in one header that stays in view under the top bar while the page scrolls (WCAG 1.4.10: sticky only when viewport height > 40rem).
+Every screen starts with `<app-page>` (`core/layout/page/`). Its header is one band on the surface, under the top bar: the back link (when there is one), the `h1` with its help (`[help]`, beside the title) and actions (`[actions]`, on the right), then the layout's tabs (when there are any). While the page scrolls the back link and the tabs stay in view; the title row scrolls away (WCAG 1.4.10: pinned only when viewport height > 40rem). Controls that filter the content, such as a search, stay with that content, not in the header.
 
 The back link is **automatic**: with no `backLink` input it goes to the parent crumb (`BreadcrumbService.parent()`), naming its destination (`‹ Funcionalidades`). Its accessible name is `Volver a {name}` (`common.actions.backTo`). A section home (no parent crumb) shows no back link.
 
@@ -46,6 +46,8 @@ Pass `backLink` (+ `backQueryParams`) only when the way back needs state the cru
 `<app-back-link>` (`shared/ui/back-link`) is used exclusively inside `<app-page>`: do not use `<app-back-link>` directly in screens (`scripts/check-back-links.mjs` enforces this). Do not write a back link by hand (a button, `generic-back-link`, or an arrow drawn in SVG): `scripts/check-back-links.mjs` rejects the kit `<generic-back-link>` and hand-drawn arrows.
 
 Tabs that change the URL use `<app-route-tabs>` (`core/layout/route-tabs/`). It renders `<generic-nav-tabs>` with in-app `routerLink` tabs and renders nothing when there are fewer than two tabs. Detail screens have no tabs: they have the back link.
+
+A layout whose sections are tabs (the Backoffice shell) does not draw them itself: it provides `PAGE_TABS` (`core/layout/page/page-tabs.ts`) and the routed screen's `<app-page>` draws them under the title, left-aligned. On those screens the `h1` names the **group** ("Configuración") and the active tab names the screen ("Parámetros de cursos"), so nothing is said twice, and there is no back link: the tabs are the way across, the breadcrumb the way up. The screen's own `title` still shows where it has no tabs (its detail views, tests).
 
 Leaving a flow (cancel, exit, previous step) is **not** a back link: it is an action button, worded as the action ("Cancelar", "Salir", the step name).
 

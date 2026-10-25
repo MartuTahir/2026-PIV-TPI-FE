@@ -1,10 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  Signal,
   computed,
   effect,
   inject,
-  signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
@@ -12,9 +12,8 @@ import { filter, map, startWith } from 'rxjs';
 
 import { GenericNavTabItem } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_TABS_HOST, PageTabsHost } from '../../../../core/layout/page/page-tabs';
-import { RouteTabsComponent } from '../../../../core/layout/route-tabs/route-tabs.component';
+import { I18nPort } from '../../../../core/i18n';
+import { PAGE_TABS, PageTabsView } from '../../../../core/layout/page/page-tabs';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -40,36 +39,25 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
 }
 
 /**
- * Layout for the Backoffice (Tema 12) admin routes: the sections of the active group as navigation
- * tabs above the routed screen (the groups themselves live in the shell rail), with the ErrorApi
- * notifications captured by `adminErrorInterceptor` above whichever is active. Each tab is a real
- * link (`GenericNavTabs`), since choosing one changes the URL.
+ * Layout for the Backoffice (Tema 12) admin routes: hands the sections of the active group, as URL
+ * tabs, to the routed screen's `<app-page>`, which draws them in its header under the group's name
+ * (the groups themselves live in the shell rail), with the ErrorApi notifications captured by
+ * `adminErrorInterceptor` above whichever is active.
  */
 @Component({
   selector: 'app-backoffice-shell',
   standalone: true,
-  imports: [RouteTabsComponent, RouterOutlet, TPipe, AdminNotificationCenterComponent],
+  imports: [RouterOutlet, AdminNotificationCenterComponent],
   providers: [
     BackofficeStatusService,
     CourseLookupService,
     {
-      provide: PAGE_TABS_HOST,
+      provide: PAGE_TABS,
       // Runs when a screen asks for it, so the class is already defined.
-      useFactory: (): PageTabsHost => inject(BackofficeShellComponent).tabsHost,
+      useFactory: (): Signal<PageTabsView | null> => inject(BackofficeShellComponent).pageTabs,
     },
   ],
   template: `
-    <!-- A screen whose app-page draws the tabs in its header takes them; the rest keep them here. -->
-    @if (tabsHost.tabs() && !tabsHost.taken()) {
-      <header class="section-header">
-        <app-route-tabs
-          [items]="tabs()"
-          [activeId]="activeRoute()"
-          align="center"
-          [navLabel]="'admin.backoffice.nav.sections' | t"
-        />
-      </header>
-    }
     <app-admin-notification-center />
     <router-outlet />
   `,
@@ -182,18 +170,17 @@ export class BackofficeShellComponent {
   });
 
   /** The tabs the routed screen gets: none on a detail screen or in a group with one section. */
-  readonly tabsHost: PageTabsHost = {
-    tabs: computed(() =>
-      this.activeGroup() && !this.onDetail() && this.tabs().length > 1
-        ? {
-            items: this.tabs(),
-            activeId: this.activeRoute(),
-            navLabel: this.i18n.t('admin.backoffice.nav.sections'),
-          }
-        : null,
-    ),
-    taken: signal(0),
-  };
+  readonly pageTabs = computed<PageTabsView | null>(() => {
+    const group = this.activeGroup();
+    return group && !this.onDetail() && this.tabs().length > 1
+      ? {
+          title: this.i18n.t(group.labelKey),
+          items: this.tabs(),
+          activeId: this.activeRoute(),
+          navLabel: this.i18n.t('admin.backoffice.nav.sections'),
+        }
+      : null;
+  });
 
   /**
    * Crumbs after the group, which the top bar already derives from the rail: the section the tabs
