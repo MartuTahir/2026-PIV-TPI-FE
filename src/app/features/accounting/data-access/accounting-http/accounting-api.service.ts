@@ -198,6 +198,10 @@ export class AccountingApiService {
               context: quietContext(),
             }),
           row => row.id,
+          first => first.totalPages,
+          // One page now holds every row read: its size and page count say so, `totalElements`
+          // keeps the real count so `content.length < totalElements` still flags a cut ledger.
+          (first, content) => ({ ...first, content, size: content.length, totalPages: 1 }),
         ),
     });
   }

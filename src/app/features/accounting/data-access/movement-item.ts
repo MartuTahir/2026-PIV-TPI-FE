@@ -30,11 +30,20 @@ export interface BackendMarketOrder {
   itemType?: string | null;
 }
 
-/** Spring page of the own Mercado orders. */
+/**
+ * Page of the own Mercado orders (`PageResponseDto`): unlike the Accounting histories, the
+ * counters are nested under `page`, not in the root.
+ */
 export interface BackendMarketOrdersPage {
   content: BackendMarketOrder[];
-  /** Pages the orders span; a missing count is read as a single page. */
-  totalPages?: number;
+  page?: {
+    /** Zero-based index of the page. */
+    number: number;
+    /** Page size requested. */
+    size: number;
+    totalElements: number;
+    totalPages: number;
+  };
 }
 
 /** Item a purchase movement bought, as its detail shows it. */
@@ -157,6 +166,12 @@ export class MovementItemService {
               context: new HttpContext().set(SKIP_ERROR_TOAST, true),
             }),
           order => order.orderId,
+          first => first.page?.totalPages,
+          (first, content) => ({
+            ...first,
+            content,
+            page: first.page && { ...first.page, size: content.length, totalPages: 1 },
+          }),
         ),
     });
   }

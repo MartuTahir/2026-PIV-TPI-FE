@@ -7,11 +7,9 @@ import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
  */
 export const MAX_PAGES_PER_READ = 10;
 
-/** The part of a Spring page envelope that paging needs. */
+/** The part of a page envelope that paging needs; each backend keeps its counters elsewhere. */
 export interface PagedContent {
   content: unknown[];
-  /** Pages the whole result spans; a missing count is read as a single page. */
-  totalPages?: number;
 }
 
 /**
@@ -24,6 +22,11 @@ export interface PagedContent {
  * a cut ledger only when the cap stopped the read. If any page fails the whole read fails:
  * partial data is never shown as complete.
  *
+ * `pagesOf` says how many pages the first answer reports (the counters sit in the root of the
+ * Accounting envelopes and under `page` in Mercado's); a missing count reads as a single page.
+ * `merge` builds the answer from the first page and the merged rows, so the emitted envelope
+ * does not claim the size or page count of one request.
+ *
  * The pages are read at slightly different moments, and the backends page by offset, so a row
  * created in between shifts the rest and the last row of one page shows up again as the first of
  * the next. `keyOf` identifies a row and the repeats are dropped (the first one wins), so totals
@@ -33,21 +36,25 @@ export interface PagedContent {
 export function readAllPages<P extends PagedContent>(
   fetchPage: (page: number) => Observable<P>,
   keyOf: (row: P['content'][number]) => string | number,
+  pagesOf: (first: P) => number | undefined,
+  merge: (first: P, content: P['content']) => P,
   maxPages: number = MAX_PAGES_PER_READ,
 ): Observable<P> {
   return fetchPage(0).pipe(
     switchMap(first => {
-      const pages = Math.min(first.totalPages ?? 1, maxPages);
+      const pages = Math.min(pagesOf(first) ?? 1, maxPages);
       if (pages <= 1) return of(first);
       const rest = Array.from({ length: pages - 1 }, (_, index) => fetchPage(index + 1));
       return forkJoin(rest).pipe(
-        map(others => ({
-          ...first,
-          content: withoutRepeats(
-            [first, ...others].flatMap(page => page.content),
-            keyOf,
+        map(others =>
+          merge(
+            first,
+            withoutRepeats(
+              [first, ...others].flatMap(page => page.content),
+              keyOf,
+            ),
           ),
-        })),
+        ),
       );
     }),
   );

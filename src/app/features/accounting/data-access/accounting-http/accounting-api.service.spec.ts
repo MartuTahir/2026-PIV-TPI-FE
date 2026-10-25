@@ -432,6 +432,17 @@ describe('AccountingApiService own movements over several pages', () => {
     expect(pageNumber(http.expectOne(r => r.url === COINS_URL))).toBe('1');
   });
 
+  it('answers one page that no longer claims the size or page count of a single request', async () => {
+    const { resource } = coins();
+    TestBed.tick();
+
+    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 2, 3, 2));
+    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(1, 3, 1, 3, 2));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()).toMatchObject({ size: 3, totalPages: 1, totalElements: 3 });
+  });
+
   it('reads the lives ledger the same way, without the error toast', async () => {
     const resource = TestBed.runInInjectionContext(() =>
       api.myLivesMovementsResource(() => ({ courseId: 'c-1', size: 100 })),
