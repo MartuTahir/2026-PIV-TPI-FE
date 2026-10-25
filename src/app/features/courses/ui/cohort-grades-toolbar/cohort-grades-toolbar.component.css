@@ -65,72 +65,6 @@ app-cohort-grades-toolbar {
   border-top: 1px solid var(--tpi-border);
 }
 
-/* Searchable dropdown inside popover */
-.searchable-dropdown-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-}
-
-.searchable-input-wrapper {
-  margin-bottom: var(--space-1);
-}
-
-.searchable-options-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  max-height: 220px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.searchable-option-item {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  width: 100%;
-  min-height: 2rem;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid transparent;
-  border-radius: var(--tpi-radius-sm);
-  background: transparent;
-  color: var(--tpi-text);
-  font-size: var(--fs-small);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
-}
-
-.searchable-option-item:hover {
-  background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
-}
-
-.searchable-option-item:focus-visible,
-.searchable-option-item.is-active {
-  background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: -2px;
-}
-
-.searchable-option-item.is-selected {
-  background: color-mix(in srgb, var(--tpi-primary) 18%, transparent);
-  border-color: var(--tpi-border);
-  color: var(--tpi-primary);
-  font-weight: 600;
-}
-
-.searchable-empty {
-  margin: 0;
-  padding: var(--space-3);
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-  text-align: center;
-}
-
 .challenge-searchable {
   display: block;
   position: relative;
@@ -139,14 +73,4 @@ app-cohort-grades-toolbar {
 
 .tpi-popover-panel:has(.filters-panel) {
   overflow: visible;
-}
-
-/* Dropdown trigger chevron */
-.dropdown-chev {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  margin-left: var(--space-1);
 }
