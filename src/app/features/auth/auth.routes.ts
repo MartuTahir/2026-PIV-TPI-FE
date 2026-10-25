@@ -37,6 +37,14 @@ export const AUTH_ROUTES: Routes = [
           ),
       },
       {
+        // No guard: an unusable public reset link must still offer recovery when a session is open.
+        path: 'forgot-password',
+        loadComponent: () =>
+          import('./pages/forgot-password-page/forgot-password-page.component').then(
+            m => m.ForgotPasswordPageComponent,
+          ),
+      },
+      {
         // Public email link (`/staff-invitation#token=`). No guestGuard: a session
         // must not drop the fragment before the page reads it.
         path: 'staff-invitation',
@@ -66,14 +74,6 @@ export const AUTH_ROUTES: Routes = [
   // the token against the backend themselves, so no guard is needed.
   // These paths are an external contract: do not rename them without changing
   // the backend emails first.
-  {
-    // An unusable public reset link must still offer recovery when a session is open.
-    path: 'forgot-password',
-    loadComponent: () =>
-      import('./pages/forgot-password-page/forgot-password-page.component').then(
-        m => m.ForgotPasswordPageComponent,
-      ),
-  },
   {
     path: 'activate',
     loadComponent: () =>

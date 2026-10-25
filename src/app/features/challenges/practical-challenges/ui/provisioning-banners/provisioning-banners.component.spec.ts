@@ -65,6 +65,26 @@ describe('ProvisioningBannersComponent', () => {
     expect(buttons().length).toBe(0);
   });
 
+  it('explains that the challenge no longer exists when provisioning returns 404', () => {
+    fixture.componentRef.setInput('retryable', false);
+    fixture.componentRef.setInput('errorCode', 'not-found');
+    render('FAILED');
+
+    expect(text()).toContain(i18n.t('challengeProvisioning.notFoundTitle'));
+    expect(text()).toContain(i18n.t('challengeProvisioning.notFound'));
+    expect(buttons()).toHaveLength(0);
+  });
+
+  it('explains that the teacher cannot access the challenge when provisioning returns 403', () => {
+    fixture.componentRef.setInput('retryable', false);
+    fixture.componentRef.setInput('errorCode', 'access-denied');
+    render('FAILED');
+
+    expect(text()).toContain(i18n.t('challengeProvisioning.accessDeniedTitle'));
+    expect(text()).toContain(i18n.t('challengeProvisioning.accessDenied'));
+    expect(buttons()).toHaveLength(0);
+  });
+
   it('disables and relabels the retry while the request is in flight', () => {
     fixture.componentRef.setInput('retrying', true);
     render('FAILED');

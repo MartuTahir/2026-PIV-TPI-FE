@@ -16,6 +16,7 @@ import { GenericSelect } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../../core/services/toast.service';
 
 import {
   JAVA_LANGUAGE,
@@ -62,6 +63,9 @@ describe('ChallengeContentPageComponent', () => {
     ensureFromMotor: vi.fn(),
     updateStatement: vi.fn(),
     syncTemplate: vi.fn(),
+    provisioningHint: (): unknown => undefined,
+    provisioningStatus: vi.fn(),
+    retryProvisioning: vi.fn(),
     readTemplateBaseline: vi.fn(),
     adoptBaselineRefs: vi.fn(),
     templateResourceRefs: vi.fn((): { ref: string; sha: string | null }[] => []),
@@ -76,6 +80,7 @@ describe('ChallengeContentPageComponent', () => {
     language: 'JAVA',
     repositoryUrl: 'https://git.test/org/repo',
     versionCommitSha: 'sha-0',
+    provisioningStatus: 'READY',
   };
 
   let fixture: ComponentFixture<ChallengeContentPageComponent>;
@@ -379,7 +384,9 @@ describe('ChallengeContentPageComponent', () => {
     );
     setChallenge('challenge-1', 'course-1', 'cohort-1');
     fixture.detectChanges();
-    expect(serviceStub.select).not.toHaveBeenCalled();
+    // Only the read on entry: the challenge prepared for another cohort is never taken up.
+    expect(serviceStub.select).toHaveBeenCalledTimes(1);
+    expect(serviceStub.reload).not.toHaveBeenCalled();
     expect(fixture.componentInstance.ensureError()).toContain('otra comisión');
   });
 
@@ -549,14 +556,18 @@ describe('ChallengeContentPageComponent', () => {
     fixture.detectChanges();
     fixture.detectChanges();
 
-    expect(serviceStub.select).not.toHaveBeenCalled();
+    // Only the read on entry: a failed hand-off never takes the challenge up.
+    expect(serviceStub.select).toHaveBeenCalledTimes(1);
+    expect(serviceStub.reload).not.toHaveBeenCalled();
     expect(nativeText()).toContain('No se pudo preparar el desafío');
     expect(nativeText()).toContain('no está disponible');
 
     serviceStub.ensureFromMotor.mockImplementation(() => of(readyChallenge));
     fixture.componentInstance.retryEnsure();
 
-    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+    expect(serviceStub.select).toHaveBeenCalledTimes(2);
+    expect(serviceStub.select.mock.lastCall).toEqual(['challenge-1']);
+    expect(serviceStub.reload).toHaveBeenCalled();
   });
 
   it('shows the frontend recovery copy when the backend rejects the selected combination', () => {
@@ -565,7 +576,8 @@ describe('ChallengeContentPageComponent', () => {
       throwError(
         () =>
           new ChallengeAuthoringWriteError(400, 'backend frontend detail', {
-            type: 'https://tpi.utn.frc/errors/frontend-kind-invalid',
+            code: 'FRONTEND_KIND_REQUIRES_JAVA',
+            type: 'https://tpi.utn.frc/errors/frontend-kind-requires-java',
             title: 'Invalid frontend kind',
             detail: 'This detail must not reach the professor',
             retryAfter: undefined,
@@ -638,10 +650,20 @@ describe('ChallengeContentPageComponent', () => {
   it('stops the save with an inline error while the statement is empty', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
+    const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
 
     fixture.componentInstance.onStatementChange('   ');
     fixture.componentInstance.saveContent();
     fixture.detectChanges();
+
+    // The save failure goes to the toast at the bottom right, like the other errors.
+    expect(toastError).toHaveBeenCalledWith(
+      'No se pudo guardar el contenido',
+      fixture.componentInstance.statementError(),
+    );
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.save-area generic-callout'),
+    ).toBeNull();
 
     expect(serviceStub.updateStatement).not.toHaveBeenCalled();
     expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
@@ -1267,17 +1289,18 @@ describe('ChallengeContentPageComponent', () => {
     ]);
   });
 
-  it('only lists the creatable workspace types in the type selector', () => {
+  it('lists algorithms, bug fixing, refactoring and the inline types for Java in the type selector', () => {
     fixture.detectChanges();
 
     const options = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
     );
-    const refactoring = options.find(option => option.value === 'REFACTORING');
-    expect(refactoring).toBeUndefined();
     expect(options.map(option => option.value)).toEqual([
       'ALGORITHMS_WITH_AUTOMATIC_TESTS',
       'BUG_FIXING',
+      'REFACTORING',
+      'BUG_HUNTING',
+      'CODE_COMPLETION',
     ]);
   });
 
@@ -1298,14 +1321,14 @@ describe('ChallengeContentPageComponent', () => {
     ).toBe(true);
   });
 
-  it('only offers bug fixing for Java and falls back to algorithms when the language changes', () => {
+  it('only offers bug fixing, refactoring and the inline types for Java and falls back to algorithms when the language changes', () => {
     const component = fixture.componentInstance;
     fixture.detectChanges();
     const typeValues = (): string[] =>
       Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
       ).map(option => option.value);
-    component.courseForm.controls.type.setValue(ChallengeType.BugFixing);
+    component.courseForm.controls.type.setValue(ChallengeType.Refactoring);
 
     component.courseForm.controls.language.setValue('JAVASCRIPT');
     fixture.detectChanges();
@@ -1318,7 +1341,100 @@ describe('ChallengeContentPageComponent', () => {
     component.courseForm.controls.language.setValue('JAVA');
     fixture.detectChanges();
 
-    expect(typeValues()).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'BUG_FIXING']);
+    expect(typeValues()).toEqual([
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      'BUG_FIXING',
+      'REFACTORING',
+      'BUG_HUNTING',
+      'CODE_COMPLETION',
+    ]);
+  });
+
+  describe('with a challenge practical already prepared (from the creation screen)', () => {
+    const PROVISIONING_REFUSAL = {
+      status: 409,
+      error: { type: 'https://tpi.utn.frc/errors/challenge-provisioning' },
+    };
+
+    const seedPrepared = (detail: Record<string, unknown>, files?: unknown): void => {
+      teachingStub.enabled.set(true);
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => ({ ...readyChallenge, ...detail });
+      if (files === undefined) {
+        serviceStub.templateFiles.error = (): unknown => PROVISIONING_REFUSAL;
+      } else {
+        serviceStub.templateFiles.hasValue = (): boolean => true;
+        serviceStub.templateFiles.value = (): unknown => files;
+      }
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+    };
+
+    it('skips the hand-off form and opens the answer key editor of an inline challenge', () => {
+      seedPrepared({ type: ChallengeType.BugHunting, provisioningStatus: 'READY' }, [
+        { path: 'src/main/java/ar/edu/utn/Main.java', content: 'a\nb\n' },
+      ]);
+      fixture.detectChanges();
+
+      expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+      expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+      expect(nativeText()).not.toContain('¿En qué curso se dicta este desafío?');
+      expect(nativeText()).toContain('Código que lee el alumno');
+    });
+
+    it('waits for the repository instead of failing, and reads the challenge again once ready', () => {
+      vi.useFakeTimers();
+      try {
+        serviceStub.provisioningStatus.mockReturnValue(
+          of({ status: 'READY', retryable: true, errorCode: null, baselineMatches: null }),
+        );
+        seedPrepared({ type: ChallengeType.CodeCompletion, provisioningStatus: 'PROVISIONING' });
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.repositoryPending()).toBe(true);
+        expect(nativeText()).toContain('Creando el repositorio en GitHub');
+        expect(nativeText()).not.toContain('¿En qué curso se dicta este desafío?');
+        expect(nativeText()).not.toContain('No se pudo cargar el desafío');
+        expect(serviceStub.reload).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(1000);
+        fixture.detectChanges();
+
+        expect(serviceStub.provisioningStatus).toHaveBeenCalledWith('challenge-1');
+        expect(serviceStub.reload).toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('offers to retry a repository that could not be created', () => {
+      serviceStub.retryProvisioning.mockReturnValue(
+        of({ status: 'PROVISIONING', retryable: true, errorCode: null, baselineMatches: null }),
+      );
+      seedPrepared({
+        type: ChallengeType.BugHunting,
+        provisioningStatus: 'FAILED',
+        provisioningErrorCode: 'GIT_UNAVAILABLE',
+      });
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('No pudimos crear el repositorio');
+      expect(nativeText()).toContain('GIT_UNAVAILABLE');
+      const retry = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+      ).find(button => button.textContent?.trim() === 'Reintentar');
+      retry?.click();
+
+      expect(serviceStub.retryProvisioning).toHaveBeenCalledWith('challenge-1');
+    });
+
+    it('sends a repository challenge to the template editor, where it is authored', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+      seedPrepared({ provisioningStatus: 'READY' }, []);
+      fixture.detectChanges();
+
+      expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+      expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges/practical/edit', 'challenge-1']);
+    });
   });
 
   describe('content status read', () => {
@@ -1413,7 +1529,7 @@ describe('ChallengeContentPageComponent', () => {
       type: ChallengeType.BugHunting,
       scoringMode: 'ALL_OR_NOTHING',
       answerMode: 'OPTIONS',
-      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' }],
+      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 } }],
       blanks: [],
     });
     fixture.componentInstance.saveContent();
@@ -1425,7 +1541,7 @@ describe('ChallengeContentPageComponent', () => {
       'README.md',
     ]);
     expect((JSON.parse(files[1].content) as { bugs: unknown[] }).bugs).toEqual([
-      { id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' },
+      { id: 'bug-1', lines: { from: 2, to: 3 } },
     ]);
     expect(files[2].content).toContain('# Suma');
   });
@@ -1461,7 +1577,7 @@ describe('ChallengeContentPageComponent', () => {
       type: ChallengeType.BugHunting,
       scoringMode: 'ALL_OR_NOTHING',
       answerMode: 'OPTIONS',
-      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' }],
+      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 } }],
       blanks: [],
     });
     fixture.componentInstance.saveContent();
@@ -1683,8 +1799,8 @@ describe('ChallengeContentPageComponent', () => {
           ? { blanks: [{ id: 'a', options: ['x', 'y'], correct: 'x', accepted: [] }] }
           : {
               bugs: [
-                { id: 'a', lines: { from: 1, to: 2 }, description: 'First' },
-                { id: 'b', lines: { from: 2, to: 2 }, description: 'Second' },
+                { id: 'a', lines: { from: 1, to: 2 } },
+                { id: 'b', lines: { from: 2, to: 2 } },
               ],
             }),
       });
@@ -1692,7 +1808,7 @@ describe('ChallengeContentPageComponent', () => {
       expect(serviceStub.updateStatement).not.toHaveBeenCalled();
       expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
       expect(page.savingContent()).toBe(false);
-      expect(page.contentError()).toContain(duplicate ? 'identificador' : 'comparten l?neas');
+      expect(page.contentError()).toContain(duplicate ? 'identificador' : 'comparten líneas');
     },
   );
 
@@ -1713,7 +1829,7 @@ describe('ChallengeContentPageComponent', () => {
       page.onInlineSource('a');
       page.onInlineKey({
         ...page.inlineKey(),
-        bugs: [{ id: 'a', lines: { from: 1, to: 1 }, description: 'Bug' }],
+        bugs: [{ id: 'a', lines: { from: 1, to: 1 } }],
       });
       page.onStatementChange('Updated statement');
       page.saveContent();

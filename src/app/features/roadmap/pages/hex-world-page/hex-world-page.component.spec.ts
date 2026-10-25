@@ -203,7 +203,10 @@ describe('PlayComponent', () => {
     expect(objective?.status).toBe('ready');
   });
 
-  async function mountStudentWorld(init: () => Promise<void>): Promise<{
+  async function mountStudentWorld(
+    init: () => Promise<void>,
+    role = 'student',
+  ): Promise<{
     fixture: ComponentFixture<HexWorldPageComponent>;
     init: MockInstance;
   }> {
@@ -229,8 +232,8 @@ describe('PlayComponent', () => {
         {
           provide: AuthService,
           useValue: {
-            currentUser: signal({ id: 'student-1', role: 'student' }),
-            roles: computed(() => 'student'),
+            currentUser: signal({ id: 'student-1', role }),
+            roles: computed(() => role),
           },
         },
         {
@@ -292,6 +295,25 @@ describe('PlayComponent', () => {
     expect(read).toHaveBeenCalledTimes(2);
     expect(html(fixture).textContent).not.toContain('No pudimos consultar tu progreso de lectura');
     expect(init).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats an expected 403 reading-progress answer as no data, not as a failed read', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve());
+    const port = TestBed.inject(RoadmapDataPort);
+    vi.spyOn(port, 'getSectionReadingProgress').mockReturnValueOnce(
+      throwError(() => ({ status: 403, code: 'student.not-enrolled' })),
+    );
+    fixture.componentInstance.retryReadingProgress();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    expect(html(fixture).textContent).not.toContain('No pudimos consultar tu progreso de lectura');
+  });
+
+  it('does not ask the student-only reading-progress endpoint in a teacher preview', async () => {
+    const read = vi.spyOn(InMemoryRoadmapAdapter.prototype, 'getSectionReadingProgress');
+    await mountStudentWorld(() => Promise.resolve(), 'teacher');
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('shows a spinner, announced as a status, while the world loads', async () => {
@@ -1678,7 +1700,6 @@ describe('PlayComponent', () => {
     const seedUnitSize = roadmapSeed().sections[0].activities.length;
 
     const goToNode = vi.fn().mockReturnValue('walking');
-    const setSelectedNode = vi.fn();
 
     async function openSection(
       sectionId: string,
@@ -1722,7 +1743,6 @@ describe('PlayComponent', () => {
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
                   goToNode,
-                  setSelectedNode,
                   destroy: vi.fn(),
                   dispose: vi.fn(),
                 },
@@ -1939,7 +1959,7 @@ describe('PlayComponent', () => {
       expect(goToNode).toHaveBeenLastCalledWith('u1-a1');
     });
 
-    it('walks as soon as a different node is tapped, without waiting for the URL (M-03)', async () => {
+    it('leaves a tap on a different node to the URL change, so it does not walk twice', async () => {
       const fixture = await openSection('u1');
       vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
       fixture.componentRef.setInput('node', 'u1-a3');
@@ -1951,19 +1971,7 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       await settle();
 
-      // The link still keeps ?node= for a reload, but the character starts walking on the click.
-      expect(goToNode).toHaveBeenCalledTimes(1);
-      expect(goToNode).toHaveBeenLastCalledWith('u1-a1');
-    });
-
-    it('keeps the blue selection ring of the picked node on the world (M-01)', async () => {
-      const fixture = await openSection('u1');
-
-      fixture.componentRef.setInput('node', 'u1-a1');
-      fixture.detectChanges();
-      await settle();
-
-      expect(setSelectedNode).toHaveBeenLastCalledWith('u1-a1');
+      expect(goToNode).not.toHaveBeenCalled();
     });
 
     it('says nothing while the world or the character are still loading', async () => {
@@ -2001,8 +2009,7 @@ describe('PlayComponent', () => {
       const panel = panelOf(fixture)!;
       const heading = panel.querySelector('.hud-contents-head')!;
       const close = heading.querySelector<HTMLButtonElement>('button')!;
-      expect(heading.lastElementChild?.tagName.toLowerCase()).toBe('generic-tooltip');
-      expect(heading.lastElementChild?.contains(close)).toBe(true);
+      expect(heading.lastElementChild).toBe(close);
       expect(close.getAttribute('aria-label')).toBe('Ocultar la lista de nodos');
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       expect(panel.id).toBe(toggle.getAttribute('aria-controls'));
