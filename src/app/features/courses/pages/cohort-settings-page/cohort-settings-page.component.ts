@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 
-import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, of, switchMap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -509,6 +509,8 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
           [cloneOriginCohort]="cohortAsItem()"
           [submitting]="isCloning()"
           [requestError]="cloneError()"
+          [loadError]="cloneOptionsError()"
+          (loadRetried)="reloadCloneOptions()"
           (cloneSubmitted)="onCloneSubmitted($event)"
           (cancelled)="closeCloneModal()"
         />
@@ -623,6 +625,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly cloneSuccess = signal('');
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
   readonly availableProfessors = signal<ProfessorOption[]>([]);
+  /** Shown in the clone form when its subject or professor list failed to load. */
+  readonly cloneOptionsError = signal('');
 
   // Deactivate Draft state
   readonly isDeleteModalOpen = signal(false);
@@ -854,21 +858,39 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     const current = this.cohort();
     if (!current) return;
     this.cloneError.set('');
+    this.loadCloneOptions().subscribe(() => this.isCloneModalOpen.set(true));
+  }
+
+  /** Asks for the clone form options again; the form stays open. */
+  reloadCloneOptions(): void {
+    this.loadCloneOptions().subscribe();
+  }
+
+  /**
+   * Subjects and professors for the clone form. A failure does not block the clone, which does
+   * not need them: the lists stay empty and `cloneOptionsError` says why.
+   */
+  private loadCloneOptions(): Observable<void> {
+    this.cloneOptionsError.set('');
+    const failed = (): Observable<never[]> => {
+      this.cloneOptionsError.set(this.i18n.t('courses.cohortForm.optionsLoadError'));
+      return of([]);
+    };
 
     const bases$ = this.service.getInstitutionByName(DEFAULT_INSTITUTION_NAME).pipe(
       switchMap((institution: { id: string }) =>
         this.service.getCourseBasesByInstitution(institution.id),
       ),
-      catchError(() => of([] as CourseBaseResponse[])),
+      catchError(failed),
     );
+    const profs$ = this.service.getAssignableProfessors().pipe(catchError(failed));
 
-    const profs$ = this.service.getProfessors().pipe(catchError(() => of([] as ProfessorOption[])));
-
-    forkJoin({ bases: bases$, profs: profs$ }).subscribe(({ bases, profs }) => {
-      this.availableCourseBases.set(bases);
-      this.availableProfessors.set(profs);
-      this.isCloneModalOpen.set(true);
-    });
+    return forkJoin({ bases: bases$, profs: profs$ }).pipe(
+      map(({ bases, profs }) => {
+        this.availableCourseBases.set(bases);
+        this.availableProfessors.set(profs);
+      }),
+    );
   }
 
   closeCloneModal(): void {

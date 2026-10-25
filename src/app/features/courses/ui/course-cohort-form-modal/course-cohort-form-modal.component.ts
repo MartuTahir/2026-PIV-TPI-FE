@@ -109,6 +109,14 @@ function cohortYear(startDate: string): number {
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
+        @if (loadError()) {
+          <generic-callout tone="danger" [title]="'courses.cohortForm.loadErrorTitle' | t">
+            <p>{{ loadError() }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="loadRetried.emit()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
 
         <!-- STEP 0: base course and assigned professors (or clone-origin course selection) -->
         @if (currentStep() === 0) {
@@ -1415,11 +1423,15 @@ export class CourseCohortFormModalComponent {
   readonly initialCourseBaseId = input<string>('');
   readonly submitting = input(false);
   readonly requestError = input('');
+  /** Why part of the form's options could not be loaded; the form stays usable without them. */
+  readonly loadError = input('');
   /** True when the backend rejected the last submit because the course name is taken. */
   readonly nameConflict = input(false);
   /** Shows the "new subject" action next to the subject picker; the parent opens the subject form. */
   readonly canCreateCourseBase = input(false);
   readonly createCourseBaseRequested = output<void>();
+  /** The user asked to load the options of `loadError` again. */
+  readonly loadRetried = output<void>();
   readonly submitted = output<CreateCourseCohortRequest>();
   readonly cloneSubmitted = output<{ originCohortId: string; payload: CloneCourseCohortRequest }>();
   readonly cancelled = output<void>();

@@ -12046,6 +12046,9 @@
         "enrollment": "3. Cupos y Confirmación"
       },
       "errorTitle": "Error al procesar el curso",
+      "loadErrorTitle": "No pudimos cargar algunas opciones",
+      "professorsLoadError": "La lista de docentes no se pudo cargar, así que por ahora no podés elegirlos acá.",
+      "optionsLoadError": "La lista de materias o de docentes no se pudo cargar. Para clonar el curso no hace falta.",
       "modeNew": "Nueva desde cero",
       "modeClone": "Clonar curso existente",
       "originLabel": "Curso de Origen a Clonar *",
@@ -15761,7 +15764,9 @@
         "forbidden": "No tenés permiso para agregar contenido en esta sección.",
         "rejected": "El servidor no aceptó la página. Revisá el contenido y probá de nuevo.",
         "generic": "Ocurrió un error al guardar. Probá de nuevo en un momento.",
-        "typeNotAllowed": "El servidor de cursos todavía no acepta páginas HTML. Ya está pedido al equipo de cursos; mientras tanto la página no se puede guardar."
+        "typeNotAllowed": "El servidor de cursos todavía no acepta páginas HTML. Ya está pedido al equipo de cursos; mientras tanto la página no se puede guardar.",
+        "nodesNotRestored": "Además, algunos nodos de lectura quedaron mostrando la versión nueva y las dos versiones siguen en la unidad: revisá el roadmap antes de borrar alguna.",
+        "newVersionNotRemoved": "Además, la versión nueva quedó en la unidad como una página aparte: eliminala desde la unidad."
       },
       "leave": {
         "title": "¿Salir sin guardar?",
