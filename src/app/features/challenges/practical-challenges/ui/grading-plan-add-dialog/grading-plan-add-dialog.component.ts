@@ -20,6 +20,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { PlanDimension } from '../../data-access/grading-plan.models';
@@ -75,6 +76,7 @@ type Kind = 'dimension' | 'catalog' | 'ai';
     GenericDrawer,
     GenericInput,
     GenericSegmented,
+    OverlayFocusDirective,
     GenericTextarea,
     TPipe,
   ],
