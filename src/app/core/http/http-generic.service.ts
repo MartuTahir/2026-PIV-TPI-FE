@@ -116,6 +116,20 @@ export class HttpGenericService {
   }
 
   /**
+   * POST returning the full response, so callers can read the status next to the body.
+   */
+  postResponse<T, B = unknown>(
+    endpoint: string,
+    body: B,
+    options?: RequestOptions,
+  ): Observable<HttpResponse<T>> {
+    return this.http.post<T>(this.resolveUrl(endpoint), body, {
+      ...(options ?? {}),
+      observe: 'response',
+    });
+  }
+
+  /**
    * Standard PUT request for complete updates.
    */
   put<T, B = unknown>(endpoint: string, body: B, options?: RequestOptions): Observable<T> {
