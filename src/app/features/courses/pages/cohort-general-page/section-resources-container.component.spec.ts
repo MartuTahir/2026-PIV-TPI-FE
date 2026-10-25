@@ -44,11 +44,17 @@ class CourseContentServiceStub {
   } as unknown as HttpResourceRef<CourseContent[] | undefined>;
   cohortIdSignal: (() => string | undefined) | undefined;
   sectionIdSignal: (() => string | undefined) | undefined;
+  includeSectionsSignal: (() => boolean) | undefined;
 
-  readonly listSectionContents = vi.fn(
-    (cohortId: () => string | undefined, sectionId: () => string | undefined) => {
+  readonly listContents = vi.fn(
+    (
+      cohortId: () => string | undefined,
+      sectionId: () => string | undefined,
+      _includeSections?: () => boolean,
+    ) => {
       this.cohortIdSignal = cohortId;
       this.sectionIdSignal = sectionId;
+      this.includeSectionsSignal = _includeSections;
       return this.contentsResource;
     },
   );
@@ -116,6 +122,16 @@ describe('SectionResourcesContainerComponent', () => {
 
     service.contentsValue.set([{ ...FILE_CONTENT, status: 'PENDING' }, FILE_CONTENT]);
 
+    expect(fixture.componentInstance.contents()).toEqual([FILE_CONTENT]);
+  });
+
+  it('loads course-wide content for an OWN roadmap unit without assigning a Courses section', () => {
+    fixture.componentRef.setInput('roadmapOnly', true);
+    fixture.detectChanges();
+
+    expect(service.cohortIdSignal?.()).toBe('cohort-1');
+    expect(service.sectionIdSignal?.()).toBeUndefined();
+    expect(service.includeSectionsSignal?.()).toBe(true);
     expect(fixture.componentInstance.contents()).toEqual([FILE_CONTENT]);
   });
 
@@ -623,15 +639,18 @@ describe('SectionResourcesContainerComponent', () => {
       contentType: 'text/html',
     };
 
-    it('lists them among the reading resources, marked so their code can be edited', () => {
+    it('lists HTML pages with their editable source format', () => {
       service.contentsValue.set([FILE_CONTENT, PAGE]);
 
-      const resources = fixture.componentInstance.resources();
-      expect(resources.map(resource => [resource.id, !!resource.htmlPage])).toEqual([
-        [FILE_CONTENT.id, false],
-        ['page-1', true],
+      expect(
+        fixture.componentInstance
+          .resources()
+          .map(resource => [resource.id, resource.richContentFormat]),
+      ).toEqual([
+        [FILE_CONTENT.id, undefined],
+        ['page-1', 'html'],
       ]);
-      expect(resources[1].detail).toBe('Página HTML');
+      expect(fixture.componentInstance.resources()[1].detail).toBe('Página HTML');
     });
 
     it('opens a page in its sandboxed viewer, never as a raw file', () => {
@@ -661,6 +680,19 @@ describe('SectionResourcesContainerComponent', () => {
         [editor, { queryParams: { returnUrl: router.url } }],
         [editor, { queryParams: { contentId: 'page-1', returnUrl: router.url } }],
       ]);
+    });
+
+    it('opens cohort-level resource creation for a non-primary roadmap without a section id', () => {
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      fixture.componentRef.setInput('roadmapOnly', true);
+
+      fixture.componentInstance.openSectionResources('file');
+
+      expect(navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-1', 'general', 'resources', 'new'],
+        { queryParams: { returnUrl: router.url } },
+      );
     });
   });
 });

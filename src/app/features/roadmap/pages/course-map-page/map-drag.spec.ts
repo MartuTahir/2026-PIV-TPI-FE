@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { flatRule, ruleGroup, ruleLeaf } from '../../domain/rule-tree';
-import {
-  nodeAtPoint,
-  planNodeDrop,
-  swapRuleChoices,
-  unitAtPoint,
-  type DropNode,
-  type DropUnit,
-} from './map-drag';
+import { nodeAtPoint, planNodeDrop, unitAtPoint, type DropNode, type DropUnit } from './map-drag';
 import { NODE_SLOT_HEIGHT, NODE_SLOT_WIDTH } from './map-layout';
 
 const UNITS: DropUnit[] = [
@@ -63,65 +55,6 @@ describe('map-drag', () => {
       const plan = planNodeDrop(NODES[0], { x: -400, y: -180 }, NODES, UNITS);
 
       expect(plan).toEqual({ kind: 'none' });
-    });
-  });
-
-  describe('swapRuleChoices', () => {
-    it('crosses the flat rules of both siblings', () => {
-      const choices = swapRuleChoices(
-        { id: 'a', mode: 'AND', prerequisiteIds: ['x'] },
-        { id: 'b', mode: 'OR', prerequisiteIds: ['y', 'z'] },
-      );
-
-      expect(choices.first).toEqual({ mode: 'OR', prerequisiteIds: ['y', 'z'] });
-      expect(choices.second).toEqual({ mode: 'AND', prerequisiteIds: ['x'] });
-    });
-
-    it('clears the rule of the node that receives the empty one', () => {
-      const choices = swapRuleChoices(
-        { id: 'a', mode: 'AND', prerequisiteIds: [] },
-        { id: 'b', mode: 'AND', prerequisiteIds: ['y'] },
-      );
-
-      // The first node receives the rule of the second one; the second one receives an empty rule.
-      expect(choices.first).toEqual({ mode: 'AND', prerequisiteIds: ['y'] });
-      expect(choices.second).toEqual({ mode: 'AND', prerequisiteIds: [] });
-    });
-
-    it('keeps a grouped rule as a tree', () => {
-      const nested = ruleGroup('AND', [
-        ruleLeaf('x'),
-        ruleGroup('OR', [ruleLeaf('y'), ruleLeaf('z')]),
-      ]);
-
-      const choices = swapRuleChoices(
-        { id: 'a', mode: 'AND', prerequisiteIds: ['x', 'y', 'z'], rule: nested },
-        { id: 'b', mode: 'AND', prerequisiteIds: [] },
-      );
-
-      expect(choices.second.rule).toEqual(nested);
-      expect(choices.second.prerequisiteIds.sort()).toEqual(['x', 'y', 'z']);
-      expect(choices.first.prerequisiteIds).toEqual([]);
-    });
-
-    it('drops the two nodes that traded places from their new rule, so no self loop is saved', () => {
-      const choices = swapRuleChoices(
-        { id: 'a', mode: 'AND', prerequisiteIds: ['b', 'x'] },
-        { id: 'b', mode: 'AND', prerequisiteIds: ['a', 'y'] },
-      );
-
-      expect(choices.first.prerequisiteIds).toEqual(['y']);
-      expect(choices.second.prerequisiteIds).toEqual(['x']);
-    });
-
-    it('turns a flat rule without prerequisites into the body that clears it', () => {
-      const choices = swapRuleChoices(
-        { id: 'a', mode: 'OR', prerequisiteIds: [], rule: flatRule('OR', []) },
-        { id: 'b', mode: 'AND', prerequisiteIds: ['x'] },
-      );
-
-      expect(choices.first).toEqual({ mode: 'AND', prerequisiteIds: ['x'] });
-      expect(choices.second).toEqual({ mode: 'AND', prerequisiteIds: [] });
     });
   });
 });

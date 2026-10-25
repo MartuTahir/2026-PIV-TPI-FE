@@ -90,6 +90,7 @@ export class CohortProfessorHeaderComponent {
   readonly isStudent = input<boolean>(false);
   readonly isGestor = input<boolean>(false);
   readonly isArchived = input<boolean>(false);
+  readonly roleLabel = input<string>('');
 
   /** Asks the host to open the professor assignment modal. */
   readonly assignProfessors = output<void>();

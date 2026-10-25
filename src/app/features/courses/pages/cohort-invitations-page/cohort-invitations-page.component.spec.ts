@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   InvitationRosterPageResponse,
@@ -166,8 +166,10 @@ describe('CohortInvitationsPageComponent', () => {
           },
         },
         {
-          provide: BLOB_SAVER,
-          useValue: (blob: Blob, filename: string): number => savedBlobs.push({ blob, filename }),
+          provide: ExportService,
+          useValue: {
+            saveBlob: (blob: Blob, filename: string): number => savedBlobs.push({ blob, filename }),
+          },
         },
       ],
     });

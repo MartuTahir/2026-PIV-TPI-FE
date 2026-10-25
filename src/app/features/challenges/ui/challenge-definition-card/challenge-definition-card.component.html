@@ -108,7 +108,7 @@
           [label]="'contentPage.language' | t"
           [labelHidden]="true"
           [value]="programmingLanguage()"
-          (valueChange)="programmingLanguage.set($event)"
+          (valueChange)="onLanguageChange($event)"
           [options]="languageOptions()"
           [disabled]="disabled() || readOnly()"
           [required]="true"
@@ -117,6 +117,28 @@
           {{ 'challengeCreate.ui.definition.languageHint' | t }}
         </div>
       </div>
+      @if (offersFrontendChoices()) {
+        <div class="field practical-only">
+          <label class="lbl" for="frontendKind">
+            <span>{{ 'practicalFrontend.label' | t }}</span>
+            <span class="req">*</span>
+          </label>
+          <generic-select
+            id="frontendKind"
+            class="field-select"
+            [label]="'practicalFrontend.label' | t"
+            [labelHidden]="true"
+            [value]="frontendKind()"
+            (valueChange)="frontendKind.set($event)"
+            [options]="frontendOptions()"
+            [disabled]="disabled() || readOnly()"
+            [required]="true"
+          />
+          <div class="hint" role="tooltip">
+            {{ 'practicalFrontend.hint' | t }}
+          </div>
+        </div>
+      }
     }
   </div>
 </section>

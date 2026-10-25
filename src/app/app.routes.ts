@@ -12,7 +12,7 @@ import { onboardingGuard } from './features/onboarding/onboarding.guard';
  * read again when the language changes (see `LocalizedTitleStrategy`).
  */
 const sectionTitle =
-  (item: 'dashboard' | 'courses' | 'ranking' | 'marketplace'): ResolveFn<string> =>
+  (item: 'dashboard' | 'courses' | 'ranking' | 'wallet' | 'marketplace'): ResolveFn<string> =>
   () =>
     inject(I18nPort).t(`navbar.items.${item}`);
 
@@ -118,6 +118,7 @@ export const routes: Routes = [
           // ── G08: Accounting (Gamification Ledger) ──────────────────
           {
             path: 'accounting',
+            title: sectionTitle('wallet'),
             loadChildren: () =>
               import('./features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),
           },

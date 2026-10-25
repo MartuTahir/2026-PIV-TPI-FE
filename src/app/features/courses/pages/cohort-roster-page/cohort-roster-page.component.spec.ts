@@ -7,7 +7,7 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
 import { RosterFacade } from '../../data-access/roster.facade';
@@ -111,7 +111,7 @@ describe('CohortRosterPageComponent', () => {
         { provide: RosterFacade, useValue: facade },
         { provide: CohortContextFacade, useValue: cohortFacade },
         { provide: CoursesService, useValue: coursesService },
-        { provide: BLOB_SAVER, useValue: saveSpy },
+        { provide: ExportService, useValue: { saveBlob: saveSpy } },
       ],
     }).compileComponents();
 

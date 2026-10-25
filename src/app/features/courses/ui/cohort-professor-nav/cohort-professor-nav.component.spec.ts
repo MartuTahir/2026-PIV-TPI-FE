@@ -108,13 +108,14 @@ describe('CohortProfessorNavComponent', () => {
     ).toBeNull();
   });
 
-  it('shows student navigation including community', () => {
+  it('shows student navigation with community and wellbeing', () => {
     fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
 
-    const hrefs = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a.nav-link'),
-    ).map(link => link.getAttribute('href'));
+    const compiled = fixture.nativeElement as HTMLElement;
+    const hrefs = Array.from(compiled.querySelectorAll<HTMLAnchorElement>('a.nav-link')).map(link =>
+      link.getAttribute('href'),
+    );
 
     expect(hrefs).toEqual([
       '/courses/test-cohort-123/general',
@@ -122,7 +123,13 @@ describe('CohortProfessorNavComponent', () => {
       '/courses/test-cohort-123/my-attempts',
       '/courses/test-cohort-123/my-attendance',
       '/courses/test-cohort-123/community',
+      '/courses/test-cohort-123/wellbeing',
     ]);
+    expect(compiled.textContent).toContain('Asistencias');
+    expect(compiled.textContent).toContain('Mis intentos');
+    expect(compiled.textContent).toContain('Comunidad');
+    expect(compiled.textContent).toContain('Bienestar');
+    expect(hrefs.some(href => href?.endsWith('/ai-consumption'))).toBe(false);
   });
 
   it('highlights only the current remaining tab', async () => {
