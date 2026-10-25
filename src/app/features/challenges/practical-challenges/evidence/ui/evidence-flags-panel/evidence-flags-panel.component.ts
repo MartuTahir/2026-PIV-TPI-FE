@@ -18,6 +18,10 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
   IMAGE_DIGEST_MISMATCH: 'imageDigestMismatch',
   DEVICE_CHANGED: 'deviceChanged',
   EGRESS_BLOCKED: 'egressBlocked',
+  EXTERNAL_PASTE: 'externalPaste',
+  PASTE_AFTER_FOCUS_LOSS: 'pasteAfterFocusLoss',
+  SUDDEN_COMPLETION: 'suddenCompletion',
+  TYPING_PACE_EXCEEDED: 'typingPaceExceeded',
 };
 
 /**

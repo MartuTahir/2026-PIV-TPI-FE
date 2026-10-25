@@ -1714,6 +1714,105 @@
         "counts": "Signals: {{ count }} · Events: {{ events }}",
         "chainReason": "These records have a continuity link that does not match the expected value. This is a sequence-integrity issue, not a conclusion about the content or the student's conduct.",
         "notice": "This summary covers the entire attempt, not just the selected period. These signals may guide a review of possible copying or unauthorized use; they do not prove plagiarism or cheating. An event may appear in several signal types.",
+        "sections": {
+          "integrity": {
+            "title": "Evidence reliability",
+            "count": "Notices: {{ count }}",
+            "description": "Notices about how complete or reliable the records of this attempt are. They say nothing about the student’s conduct."
+          },
+          "technical": {
+            "title": "Technical notes",
+            "count": "Notes: {{ count }}",
+            "description": "Connection, clock and device context that explains gaps in the timeline. They are not signs of copying."
+          }
+        },
+        "explainLabels": {
+          "what": "What happened",
+          "why": "Why it was flagged",
+          "limit": "What it does not prove"
+        },
+        "explain": {
+          "pasteBurstVsAi": {
+            "what": "A large block of text was pasted shortly after an AI tutor response, and it closely matches that response.",
+            "why": "It is the most direct sign that part of the code may have come from the AI instead of being written in the editor.",
+            "limit": "It does not prove misconduct: the AI tutor may be allowed, and the student may have pasted a suggestion they chose to use."
+          },
+          "externalPaste": {
+            "what": "A large block of text was pasted that had not been copied inside the editor first, so it came from outside the application.",
+            "why": "Code coming from elsewhere (a website, another program or another file) deserves a look, especially if it solves much of the challenge.",
+            "limit": "On its own it does not indicate copying: it may be their own material, allowed notes or an example from the statement."
+          },
+          "pasteAfterFocusLoss": {
+            "what": "The student left the application and, on coming back, pasted a large block of text that had not been copied in the editor.",
+            "why": "It combines two facts: they were somewhere else and brought text from there. It is the clearest pattern of outside help.",
+            "limit": "They may have consulted their own notes or allowed documentation."
+          },
+          "suddenCompletion": {
+            "what": "A single edit added a lot of code at once, with no recorded paste to explain it.",
+            "why": "Writing that much code in an instant is not normal: it may come from an outside tool or from a paste the editor did not record.",
+            "limit": "Autocomplete, automatic formatting or a personal template also produce large changes."
+          },
+          "typingPaceExceeded": {
+            "what": "In a short span, more code per minute was written than a person can sustainably type.",
+            "why": "A sustained pace that high suggests the text is not being typed but inserted.",
+            "limit": "A very fast typist or autocomplete can approach that pace. Check the content before concluding."
+          },
+          "unexplainedDiffLines": {
+            "what": "A submission brought lines of code that no edit recorded in the editor explains.",
+            "why": "The code may have been written outside the application and uploaded without going through the editor.",
+            "limit": "It may be a generated file, a formatting pass or an edit that was not recorded."
+          },
+          "pushWithoutTelemetry": {
+            "what": "A submission was accepted with no recorded editing activity in the minutes before.",
+            "why": "If there was no typing or terminal use before submitting, the code may have been prepared outside the application.",
+            "limit": "A connection loss in the application can leave the earlier activity unrecorded."
+          },
+          "chainBreak": {
+            "what": "The session’s record sequence does not chain as it should at this point.",
+            "why": "The records of that stretch may be incomplete or altered, so they should be taken with caution.",
+            "limit": "It is a data integrity problem, not a conclusion about the content or the student’s conduct."
+          },
+          "imageDigestMismatch": {
+            "what": "The runtime environment reported by the application does not match the one configured for the challenge.",
+            "why": "The results of the runs in that stretch may not be comparable with other students’.",
+            "limit": "It says nothing about the student’s conduct: it is usually an outdated installation."
+          },
+          "unexplainedGap": {
+            "what": "There is a stretch in which the application stopped sending records.",
+            "why": "It explains why the timeline has a gap at that moment.",
+            "limit": "Usually a connection loss or a computer in sleep mode. It is not a sign of copying."
+          },
+          "clockSkew": {
+            "what": "The declared send time and the recorded time differ.",
+            "why": "It may slightly shift the times shown in the timeline.",
+            "limit": "It is usually due to the network, waiting or retries. It is not a sign of copying nor proof of a clock change."
+          },
+          "deviceChanged": {
+            "what": "The attempt continued from another installation of the application.",
+            "why": "It tells you part of the records comes from another computer.",
+            "limit": "Reinstalling or switching computers is normal. It is not a sign of copying."
+          },
+          "egressBlocked": {
+            "what": "The environment blocked a connection attempt to a site that is not allowed.",
+            "why": "It is context about what the program tried to do during a run.",
+            "limit": "Many programs try to connect on their own. It does not indicate the student was looking for help."
+          },
+          "unknown": {
+            "what": "The system recorded a signal this screen cannot describe yet.",
+            "why": "It is shown so it does not go unnoticed.",
+            "limit": "An automatic signal does not prove plagiarism or cheating."
+          }
+        },
+        "facts": {
+          "pasteBurstVsAi": "Pasted {{ chars }} characters, {{ similarity }}% similar to the AI response, within {{ window }} s of it.",
+          "externalPaste": "Pasted {{ chars }} characters into {{ file }}.",
+          "pasteAfterFocusLoss": "Was out of the application for {{ absence }} s and pasted {{ chars }} characters {{ after }} s after returning.",
+          "suddenCompletion": "{{ chars }} characters were added at once in {{ file }}.",
+          "typingPaceExceeded": "{{ chars }} characters in {{ edits }} edits: {{ rate }} per minute (the limit considered is {{ max }}).",
+          "unexplainedDiffLines": "{{ added }} lines added and {{ removed }} removed with no edit that explains them.",
+          "pushWithoutTelemetry": "There was no recorded activity in the {{ minutes }} min before the submission.",
+          "egressBlocked": "{{ count }} connection attempts to {{ host }}."
+        },
         "types": {
           "chainBreak": "Inconsistent event sequence",
           "unexplainedGap": "Unexplained gap in recorded activity",
@@ -1724,6 +1823,10 @@
           "imageDigestMismatch": "Environment differs from configuration",
           "deviceChanged": "Device change",
           "egressBlocked": "Blocked unauthorized connection",
+          "externalPaste": "Large paste from outside the editor",
+          "pasteAfterFocusLoss": "Large paste after returning from another application",
+          "suddenCompletion": "Code added all at once",
+          "typingPaceExceeded": "Non-human writing pace",
           "unknown": "Other review signal"
         }
       },
@@ -2173,7 +2276,11 @@
         "unexplainedDiffLines": "The push contains lines not explained by edit events.",
         "imageDigestMismatch": "A reported image is not in the challenge configuration.",
         "deviceChanged": "The attempt continued on another device (the installation changed).",
-        "egressBlocked": "Connection attempts to a disallowed host were blocked."
+        "egressBlocked": "Connection attempts to a disallowed host were blocked.",
+        "externalPaste": "A large block that did not come from the editor was pasted.",
+        "pasteAfterFocusLoss": "A large block was pasted after returning from another application.",
+        "suddenCompletion": "A lot of code was added at once with no paste to explain it.",
+        "typingPaceExceeded": "Code was written faster than a person can type."
       }
     },
     "gaps": {
@@ -10807,6 +10914,7 @@
         "lastAttemptPrefix": "Last: ",
         "noticeSection": "Pedagogical reminder",
         "composeNotice": "Compose reminder",
+        "openProgress": "View full progress",
         "noticeHelp": "Send a pedagogical notice or direct reminder to the student without leaving this panel.",
         "noticeReasonLabel": "Reminder reason",
         "cancel": "Cancel",
@@ -12506,6 +12614,7 @@
         "classes": "Classes given",
         "absences": "Absences",
         "flagged": "You reached the course absence threshold.",
+        "flaggedStaff": "The student reached the course absence threshold.",
         "empty": "There is no attendance recorded yet.",
         "open": "View my attendance"
       },
@@ -12522,6 +12631,62 @@
       "agenda": {
         "title": "Upcoming challenges",
         "soon": "Soon you will see your deadlines and submissions here."
+      },
+      "staff": {
+        "routeTitle": "Student progress",
+        "practical": {
+          "title": "Practical deliveries",
+          "empty": "This student has no practical deliveries yet.",
+          "noAccess": "Only the professor of the course can open the delivery and the evidence of each attempt."
+        },
+        "attendanceClasses": {
+          "title": "Attendance by class",
+          "empty": "There is no attendance to show for this student.",
+          "cellAria": "Status of the student in the class of {{ date }}: {{ status }}"
+        },
+        "title": "Student progress",
+        "titleNamed": "{{ name }}'s progress",
+        "subtitle": "The student's progress, economy and results in this course.",
+        "group": {
+          "title": "Pick a group",
+          "hint": "This student is in more than one group. Pick one to see their progress on the map.",
+          "label": "Group",
+          "placeholder": "Pick a group",
+          "waiting": "Pick a group to see the progress on the map."
+        },
+        "notInCourse": {
+          "title": "This student is not in the course",
+          "body": "We could not find them among the students of this course, so there is no progress to show."
+        },
+        "risk": {
+          "title": "Academic risk",
+          "empty": "There is no risk computed for this student yet.",
+          "level": {
+            "high": "High risk",
+            "medium": "Medium risk",
+            "low": "Low risk",
+            "none": "Not computed"
+          },
+          "trend": {
+            "worsened": "Worse than the previous measurement",
+            "improved": "Better than the previous measurement",
+            "same": "Same as the previous measurement",
+            "unknown": "First measurement"
+          },
+          "factorsLabel": "Reasons for the risk level",
+          "noFactors": "There are no reasons recorded.",
+          "computedAt": "Computed on {{ date }}",
+          "factors": {
+            "inactivityOver10Days": "More than 10 days without activity",
+            "inactivity5To10Days": "Between 5 and 10 days without activity",
+            "failureRateOver60": "More than 60% of challenges failed",
+            "failureRate40To60": "Between 40% and 60% of challenges failed",
+            "approvalRate70Plus": "70% approval or more",
+            "insufficientSample": "Fewer than 3 challenges evaluated",
+            "livesExhausted": "Ran out of lives",
+            "moderatePerformanceGap": "Performance somewhat below expected"
+          }
+        }
       }
     }
   },
@@ -14308,6 +14473,7 @@
       "cohortGroups": "Course groups",
       "noGroups": "There are no groups in this course.",
       "withdrawn": "Participant withdrawn",
+      "progress": "View progress",
       "editAria": "Edit {{ name }}",
       "closeEdit": "Close editing",
       "editParticipant": "Edit participant",
@@ -15567,8 +15733,6 @@
         "optional": "Optional",
         "noAttempts": "No attempts yet.",
         "previousAttempts": "Previous attempts ({{ count }})",
-        "telemetry": "View telemetry",
-        "telemetryNamed": "View telemetry for {{ attempt }} in {{ challenge }}",
         "delivery": "View submission",
         "deliveryNamed": "View submission of {{ attempt }} in {{ challenge }}",
         "correct": "Grade submission",
@@ -18717,6 +18881,14 @@
     "shortcutZoom": "Zoom and reset"
   },
   "entityEditor": {
+    "challengeSource": "Challenge source",
+    "challengeTabs": { "existing": "Existing challenge", "new": "New challenge" },
+    "newChallengeTitle": "A new challenge is authored in the Motor",
+    "newChallengeBody": "The authoring form belongs to the Motor: this button takes you there with what you already chose, and it comes back assigned to this node. This panel does not edit the challenge.",
+    "challengeOpening": "Opening the challenge editor…",
+    "challengeAuthoringUnavailable": "Your current role cannot create challenges. You can select an existing one.",
+    "scopeTitle": "Scope of these changes",
+    "scopeBody": "These changes apply only to this node in this course. They do not modify the challenge's general configuration in the catalog.",
     "challengeList": {
       "difficulty": "Difficulty",
       "allDifficulties": "All",
@@ -18730,7 +18902,7 @@
       "type": "Challenge type",
       "selected": "Chosen challenge: {{ title }}",
       "untitled": "Untitled challenge",
-      "emptyBody": "You have no challenges yet. Create one with «Create a new challenge».",
+      "emptyBody": "There are no published challenges available to select. Drafts do not appear in this catalog.",
       "types": {
         "ALL": "All",
         "THEORETICAL": "Theoretical",
@@ -19147,6 +19319,8 @@
     "editNodeHeading": "Edit node"
   },
   "roadmapNodes": {
+    "challengeDraftNotSaved": "We could not keep the node draft. Enable site storage before opening the challenge editor.",
+    "challengeAuthoringFailed": "We could not open the challenge editor. Your node data is preserved: try again or select an existing challenge.",
     "unitMissing": "This section is not a unit of the course roadmap, so it cannot hold challenges yet.",
     "createdChallengeMissing": "The created challenge was not found to link it to the node. Pick it from the list once it is ready.",
     "removeResourceConfirmTitle": "Delete this material?",
@@ -19904,6 +20078,19 @@
         },
         "cell": {
           "error": "The cell has an Excel error (#N/A, #DIV/0!, #REF!…): fix it or type the value"
+        },
+        "moodle": {
+          "multiple_correct": "It has more than one correct answer: a multiple choice question of the bank has only one",
+          "multiple_answer_mode": "It is set to allow several answers: in the bank the student picks only one. In Moodle, change it to \"One answer only\"",
+          "partial_credit": "An answer is worth part of the score or takes points away: the bank only grades answers that are worth all or nothing",
+          "multiple_numeric": "It has more than one numeric answer that gives points: the bank takes only one, with its tolerance",
+          "embedded_file": "It has an image, a video or a Moodle file: the bank does not import them yet",
+          "case_sensitive": "It tells upper case from lower case: the bank grades without telling them apart, so the question would grade differently",
+          "wildcard": "It uses the * wildcard: the bank grades without wildcards, so the question would grade differently",
+          "malformed": "The question could not be read from the Moodle XML file"
+        },
+        "gift": {
+          "malformed": "The question is not in GIFT format: check the braces { } and the = and ~ signs of its answers"
         }
       }
     },
@@ -20218,7 +20405,7 @@
     "import": {
       "open": "Import from file",
       "title": "Import questions from a file",
-      "intro": "Load several questions at once into the bank of this course from an Excel spreadsheet or a CSV. Rows with errors are reported and the rest are imported; a question you already imported is not repeated.",
+      "intro": "Load several questions at once into the bank of this course from an Excel spreadsheet, a CSV or a Moodle export (Moodle XML or GIFT). Questions with errors are reported and the rest are imported; a question you already imported is not repeated.",
       "template": {
         "title": "Download the template",
         "body": "It has one column per field and an example of each type: multiple choice, true/false, short answer, numeric and open answer.",
@@ -20229,12 +20416,13 @@
         "excel": "Fill it in Excel and upload it as it is. If you prefer the CSV, save it as \"CSV UTF-8 (Comma delimited)\": the plain CSV breaks accented characters and the file is rejected.",
         "downloading": "Downloading…",
         "failedTitle": "The template was not downloaded",
-        "failed": "We could not download the template. Try again in a few minutes."
+        "failed": "We could not download the template. Try again in a few minutes.",
+        "moodle": "Are your questions in Moodle? You do not need the template: export them from the Moodle question bank as \"Moodle XML\" or \"GIFT\" and upload that file."
       },
       "file": {
         "title": "Choose the completed file",
         "choose": "Choose file",
-        "hint": "An .xlsx or .csv file of up to {{ maxSize }} and {{ maxQuestions }} questions.",
+        "hint": "An .xlsx or .csv spreadsheet, or a Moodle .xml or .gift (.txt) export, of up to {{ maxSize }} and {{ maxQuestions }} questions.",
         "selected": "Chosen file:",
         "remove": "Remove",
         "send": "Import",
@@ -20242,7 +20430,7 @@
       },
       "invalidFile": {
         "title": "That file cannot be imported",
-        "extension": "It must be an .xlsx or .csv file.",
+        "extension": "It must be an .xlsx or .csv spreadsheet, or a Moodle .xml, .gift or .txt export.",
         "empty": "The file is empty.",
         "size": "The file is larger than {{ maxSize }}."
       },
@@ -20251,8 +20439,8 @@
         "empty": "The file is empty.",
         "format": "That format cannot be imported. Supported formats: {{ allowed }}.",
         "tooLarge": "The file is larger than {{ max }}.",
-        "encoding": "The file is not UTF-8. In Excel, save it as \"CSV UTF-8 (Comma delimited)\" and upload it again.",
-        "malformed": "The file cannot be read. If it is a CSV, check that there are no unclosed quotes or repeated columns; if it is from Excel, that it is saved as .xlsx (the .xls of Excel 97-2003 is not supported).",
+        "encoding": "The file is not in UTF-8. If it is a CSV, save it in Excel as \"CSV UTF-8 (Comma delimited)\"; if it is a GIFT, save it with the UTF-8 encoding. Then upload it again.",
+        "malformed": "The file cannot be read. If it is a CSV, check that no quotes are left open and no column is repeated; if it is from Excel, that it is saved as .xlsx (the .xls of Excel 97-2003 is not supported); if it is from Moodle, that it is the Moodle XML or GIFT export, unchanged.",
         "headerMissing": "Required columns are missing: {{ columns }}.",
         "headerUnknown": "The file has columns we do not recognize: {{ columns }}. Use the names of the template.",
         "tooManyRows": "The file has more than {{ max }} questions. Split it into several files.",
@@ -20286,7 +20474,17 @@
         "wholeRow": "Whole row",
         "unknownReason": "The row could not be imported.",
         "another": "Import another file",
-        "backToBank": "Back to the bank"
+        "backToBank": "Back to the bank",
+        "moodle": {
+          "row": "No. in the file",
+          "name": "Name in Moodle",
+          "partialTitle": "Import finished, with questions to review",
+          "duplicatesBody": "These questions of the file did not create a new one: they were already in your bank.",
+          "duplicatesCaption": "Questions of the file that were already in the bank, with their number in the file and a button to view them",
+          "errorsBody": "Fix these questions in Moodle, export them again and upload the file: the ones already imported are not repeated.",
+          "errorsCaption": "Questions that were not imported, with their number and name in the file and the reason of each error",
+          "unknownReason": "The question could not be imported."
+        }
       }
     }
   },
