@@ -21455,15 +21455,15 @@
     "title": "Execution and limits",
     "tab": "Execution and limits",
     "missingFileTitle": "Configuration not available",
-    "missingFileDescription": "The tests/grading.yml file was not found in the draft.",
+    "missingFileDescription": "The file tests/grading.yml was not found in the draft. Add it from the Content tab to configure the execution.",
     "invalidYamlTitle": "Invalid YAML file",
-    "invalidYamlDescription": "The tests/grading.yml file contains errors or is not a valid mapping.",
+    "invalidYamlDescription": "The file tests/grading.yml has format errors. Fix it in the Content tab and come back to this tab.",
     "loading": "Loading profiles...",
-    "errorTitle": "Error loading profiles",
-    "errorDescription": "Could not connect to the service.",
+    "errorTitle": "The execution profiles could not be loaded",
+    "errorDescription": "We could not reach the Sandbox. Check your connection and try again.",
     "retry": "Retry",
     "emptyTitle": "No profiles available",
-    "emptyDescription": "No profiles found.",
+    "emptyDescription": "The Sandbox offers no execution profiles right now. Try again later.",
     "profile": "Execution profile",
     "profilePlaceholder": "Select a profile",
     "configure": "Configure",
@@ -21483,20 +21483,20 @@
       },
       "tests": {
         "title": "Tests",
-        "step1": "A test is a group of tests from the challenge's private tests that are graded together and are worth a score.",
+        "step1": "A test groups challenge tests that are graded together and are worth a part of the 100 points.",
         "step2": "On each submission, the Sandbox runs the tests on the student's code and adds up the score earned in each one.",
         "step3": "The scores of all the tests must add up to exactly 100."
       },
       "scoring": {
         "title": "Scoring mode",
-        "step1": "The scoring mode sets how the test's score is computed from its tests.",
-        "step2": "Proportional: gives the share of the score that matches the passed tests (for example, 3 out of 4 give 75%).",
-        "step3": "All or nothing: gives the full score only if every test passes; if one fails, it gives 0."
+        "step1": "Proportional: the student earns points according to how many methods of the test pass. If 3 of 4 pass, they get 75 %.",
+        "step2": "All or nothing: the test only adds its points if all its methods pass."
       },
       "visibility": {
-        "title": "Visibility for the student",
-        "step1": "It sets how much of this test's result the student sees.",
-        "step2": "It lets you have hidden tests: with \"score only\", the student cannot tell what is checked from the test names."
+        "title": "What the student sees",
+        "step1": "All the detail: they see each method and whether it passed or failed.",
+        "step2": "Only whether it passed or failed: they see the result of the test, without the detail of each method.",
+        "step3": "Only the score: they see how many points they got. Useful for tests you do not want them to be able to guess."
       },
       "id": {
         "title": "ID",
@@ -21505,20 +21505,14 @@
       },
       "classMethods": {
         "title": "Test class and methods",
-        "step1": "The test class is a JUnit class from the private tests of the challenge template.",
-        "step2": "With \"Métodos específicos de una clase\" you choose which @Test methods count for this test; with \"Clase completa\" all the tests of the class run.",
+        "step1": "The test class is a class of the private tests of the challenge template.",
+        "step2": "In \"Methods\" you choose which of that class count for this test.",
         "step3": "If the class is not in the list, you can type its name by hand."
       },
       "limits": {
         "title": "Execution limits",
         "step1": "They are the maximum time and memory each run of the tests gets.",
-        "step2": "You can choose up to the cap the profile allows."
-      },
-      "dryRun": {
-        "title": "Try with the model solution",
-        "step1": "It runs your configuration against the model solution, without saving anything or affecting grades.",
-        "step2": "It is asynchronous: it can take up to a minute, and each challenge has a limit of tries per hour.",
-        "step3": "To publish, the try must score 100/100 with the current configuration."
+        "step2": "Pick one of the preset values or type your own, up to the maximum the profile allows."
       },
       "target": {
         "title": "Execution target",
@@ -21531,38 +21525,43 @@
     "timeoutUnit": "{{ n }} s",
     "memory": "Memory limit",
     "memoryUnit": "{{ n }} MB",
+    "limitOther": "Other",
+    "limitMaxTimeout": "The profile maximum is {{ n }} s.",
+    "limitMaxMemory": "The profile maximum is {{ n }} MB.",
+    "limitMaxHint": "max. {{ n }} {{ unit }}",
+    "limitWholeNumber": "Enter a whole number of 1 or more.",
     "validation": {
-      "profileRequired": "A profile must be selected",
-      "badRequest": "The request is not valid",
-      "forbidden": "You do not have permission to validate the grading",
-      "unavailable": "Could not validate; try again",
+      "profileRequired": "Choose an execution profile.",
+      "badRequest": "The Sandbox could not read the configuration. Check the file tests/grading.yml.",
+      "forbidden": "You do not have permission to validate this configuration in the Sandbox.",
+      "unavailable": "We could not check the configuration with the Sandbox. It is tried again on your next change.",
       "generalTitle": "General configuration errors",
       "executionTitle": "Execution and limits errors",
-      "moreErrors": "There are {{ n }} more errors the Sandbox did not detail. Fix these and validate again.",
-      "moreErrorsOne": "There is 1 more error the Sandbox did not detail. Fix these and validate again."
+      "moreErrors": "There are {{ n }} more errors the Sandbox did not detail. Fix these and they are checked again on their own.",
+      "moreErrorsOne": "There is 1 more error the Sandbox did not detail. Fix these and they are checked again on their own."
     },
     "totals": {
-      "summary": "Tests: {{ n }} · Methods: {{ m }} of 500 · {{ status }}",
-      "complete": "Tests total 100 points.",
-      "missing": "Tests total {{ p }} points. Add {{ n }} points to be able to save.",
-      "missingOne": "Tests total {{ p }} points. Add 1 point to be able to save.",
-      "over": "Tests total {{ p }} points. Reduce {{ n }} points to be able to save.",
-      "overOne": "Tests total {{ p }} points. Reduce 1 point to be able to save.",
-      "overlaps": "Overlaps: {{ value }}",
-      "overlapsNotValidated": "not validated",
+      "complete": "{{ p }} / 100 points",
+      "missing": "{{ p }} / 100 points. {{ n }} more to reach 100",
+      "missingOne": "{{ p }} / 100 points. 1 more to reach 100",
+      "over": "{{ p }} / 100 points. {{ n }} too many: they must add up to 100",
+      "overOne": "{{ p }} / 100 points. 1 too many: they must add up to 100",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
-      "splitEvenly": "Split points evenly",
+      "splitEvenly": "Split evenly",
       "splitNoCards": "Add at least one test to split the points.",
       "splitTooMany": "At most 100 tests (each one is worth at least 1 point)",
-      "overlapsNone": "none",
-      "validate": "Validate",
-      "validating": "Validating…",
-      "validationValid": "The Sandbox validated the configuration: it has no errors.",
-      "validationInvalid": "The Sandbox found {{ n }} errors in the configuration.",
-      "validationInvalidOne": "The Sandbox found 1 error in the configuration.",
-      "counts": "Tests: {{ n }} · Methods: {{ m }} of 500",
-      "validateNeeds100": "The tests must add up to exactly 100 points to be validated."
+      "counts": "{{ tests }} · {{ methods }}",
+      "testsOne": "1 test",
+      "testsMany": "{{ n }} tests",
+      "testsMax": " (maximum)",
+      "methodsOne": "1 method",
+      "methodsMany": "{{ n }} methods",
+      "sandboxValidating": "Sandbox: validating…",
+      "sandboxOk": "Sandbox: no errors",
+      "sandboxOne": "Sandbox: 1 test with errors",
+      "sandboxMany": "Sandbox: {{ n }} tests with errors",
+      "sandboxOverlaps": " · tests repeated across tests: {{ n }}"
     },
     "dryRun": {
       "sectionTitle": "3. Try and publish",
@@ -21641,9 +21640,8 @@
       }
     },
     "testTree": {
-      "classLabel": "Test class",
+      "classLabel": "Test class (required)",
       "classPlaceholder": "Choose a class",
-      "foundInRepo": "Found in the test repository.",
       "manualNotice": "The template has no private test classes (tests/src/test/java); type the names by hand.",
       "classManualHint": "Binary name, for example ar.edu.utn.GraphTest",
       "methodsLabel": "Methods",
@@ -21653,7 +21651,7 @@
       "errors": {
         "classRequired": "Enter the test class.",
         "classInvalid": "The class name is not valid: use Java identifiers separated by dots.",
-        "classNotInTree": "The class is no longer in the test repository",
+        "classNotInTree": "The class is no longer in the challenge tests. Choose another one.",
         "methodsRequired": "Choose at least one method",
         "invalidName": "\"{{ name }}\" is not a valid method name.",
         "duplicate": "\"{{ name }}\" is repeated.",
@@ -21661,8 +21659,9 @@
       }
     },
     "cards": {
-      "sectionTitle": "2. Tests",
+      "sectionTitle": "Tests",
       "defaultName": "Test {{ n }}",
+      "unnamed": "Unnamed",
       "copySuffix": " (copy)",
       "add": "Add test",
       "addMaxReached": "At most 100 tests (each one is worth at least 1 point)",
@@ -21676,12 +21675,9 @@
       "errorCount": "{{ n }} errors",
       "errorCountOne": "1 error",
       "typeUnavailable": "type not available",
-      "moved": "Test {{ n }} moved to position {{ m }} of {{ total }}",
       "actions": {
         "collapse": "Collapse {{ name }}",
         "expand": "Expand {{ name }}",
-        "moveUp": "Move {{ name }} up",
-        "moveDown": "Move {{ name }} down",
         "more": "More actions for {{ name }}",
         "duplicate": "Duplicate",
         "remove": "Remove"
@@ -21690,7 +21686,7 @@
         "name": "Name",
         "id": "ID",
         "idHint": "Generated from the name; once you edit it, it stops following it.",
-        "points": "Score",
+        "points": "Points",
         "scoring": "Scoring mode"
       },
       "scoring": {
@@ -21709,14 +21705,48 @@
         "pointsMin": "The minimum score is 1.",
         "scoringRequired": "Choose a scoring mode.",
         "scoringInvalid": "Choose a valid scoring mode.",
-        "typeUnavailable": "Type not available: the chosen profile no longer offers this test type. Change the profile or remove the test."
-      }
+        "typeUnavailable": "Type not available: the chosen profile no longer offers this test type. Change the profile or remove the test.",
+        "idRetired": "A deleted test used that ID and it cannot be reused.",
+        "generic": "This test has an error."
+      },
+      "fallbackName": "Test"
+    },
+    "cardUi": {
+      "testNumberSr": "Test {{ n }}",
+      "untitled": "Untitled",
+      "noClass": "No class",
+      "pts": "{{ n }} pts",
+      "pt": "1 pt",
+      "errorsCount": "{{ n }} errors",
+      "errorCountOne": "1 error",
+      "groupIdentity": "What test it is",
+      "groupScoring": "How much it is worth",
+      "groupVisibility": "What the student sees",
+      "classLabel": "Test class",
+      "classPlaceholder": "Select a class",
+      "noClassesFound": "No matching classes",
+      "classRequired": "Select a class.",
+      "methodsLegend": "Methods",
+      "methodsCount": "{{ chosen }} of {{ total }}",
+      "selectAll": "Select all",
+      "selectNone": "None",
+      "searchMethodsPlaceholder": "Search method",
+      "searchMethodsLabel": "Search method",
+      "selectClassFirst": "Select a class to see its methods.",
+      "methodUsedBy": "already used in \"{{ name }}\"",
+      "methodUsedByOther": "already used in another test",
+      "classChangedNotice": "Class changed: methods were reset.",
+      "methodsSkippedOne": "Skipped 1 method already used by another test: a method can only belong to one test.",
+      "methodsSkippedMany": "Skipped {{ count }} methods already used by another test: a method can only belong to one test.",
+      "actionDuplicateMax": "Duplicate (maximum of 100 reached)",
+      "actionsMore": "More actions for {{ name }}",
+      "classFieldLabel": "Test class (required)"
     },
     "saveDisabled": {
       "yamlInvalid": "The YAML file is not valid.",
       "needsProfile": "Choose an execution profile.",
-      "cardErrors": "There are errors in the configured tests.",
-      "sandboxInvalid": "The configuration has errors according to Sandbox validation.",
+      "cardErrors": "Fix the errors marked in the tests.",
+      "sandboxInvalid": "The Sandbox found errors in the configuration. Check the marked tests.",
       "sandboxValidating": "Validating configuration against Sandbox…"
     },
     "yamlPanel": {
@@ -21729,7 +21759,16 @@
       "noChanges": "There are no changes against the saved version.",
       "lineSummary": "{{ added }} lines added and {{ removed }} lines removed.",
       "neverPublishedTitle": "There is no saved version yet",
-      "neverPublishedBody": "This challenge has no saved grading.yml file, so there is nothing to compare against. The YAML above is what you are going to save."
+      "neverPublishedBody": "This challenge has no saved grading.yml file, so there is nothing to compare against. The YAML above is what you are going to save.",
+      "valid": "Ready to save",
+      "validWithDiff": "Ready to save: {{ added }} lines added and {{ removed }} removed in the YAML.",
+      "blockedErrorsOne": "This YAML cannot be saved yet: 1 test has errors.",
+      "blockedErrorsMany": "This YAML cannot be saved yet: {{ count }} tests have errors.",
+      "noTests": "No tests. The YAML has no suites yet.",
+      "pointsSum": "Points add up to {{ total }}: they must add up to exactly 100 to save.",
+      "review": "Review",
+      "moreErrors": "...and {{ count }} more",
+      "targetChange": "Execution target: {{ from }} → {{ to }} (not in the YAML: assigned in Sandbox on save)."
     },
     "limitsEdit": {
       "title": "Profile and limits",
@@ -21753,7 +21792,159 @@
       "errorTitle": "The target could not be assigned",
       "saveFailed": "The target could not be saved. Try again.",
       "unavailable": "The chosen target is no longer available. Pick another one and try again."
-    }
+    },
+    "listTools": {
+      "searchPlaceholder": "Name, {{ classNoun }} or {{ methodNoun }}",
+      "searchAriaLabel": "Search tests",
+      "onlyErrors": "Errors only",
+      "showingCount": "Showing {{ shown }} of {{ total }}",
+      "bulkButton": "Apply to all",
+      "bulkMenu": {
+        "ariaLabel": "Actions for all tests",
+        "changeMode": "Change scoring mode…",
+        "changeVisibility": "Change student visibility…"
+      },
+      "addMenu": {
+        "primary": "Add test",
+        "ariaLabel": "More ways to add tests",
+        "byClass": "One for each {{ what }} in the repo…",
+        "byClassMax": "One for each {{ what }} in the repo… (maximum of 100 reached)",
+        "import": "Import from file…",
+        "importMax": "Import from file… (maximum 100 reached)"
+      },
+      "emptySearch": {
+        "title": "No tests match.",
+        "subtitle": "Try a different search query.",
+        "clear": "Clear filters"
+      },
+      "emptyInitial": {
+        "title": "There are no tests yet.",
+        "subtitle": "Each test groups suite tests and is worth a share of the 100 points.",
+        "byClass": "Create one test for each {{ what }} in the repo",
+        "add": "Add a test",
+        "import": "Import from file"
+      },
+      "bulkDialog": {
+        "titleMode": "Change scoring mode",
+        "titleVis": "Change student visibility",
+        "helpModeFiltered": "Applies to filtered tests ({{ count }}).",
+        "helpModeAll": "Applies to all tests ({{ count }}).",
+        "labelMode": "Scoring mode",
+        "labelVis": "Student sees",
+        "okButton": "Apply to {{ count }} {{ testLabel }}",
+        "okButtonEmpty": "Apply",
+        "testSingular": "test",
+        "testPlural": "tests",
+        "cancel": "Cancel"
+      },
+      "byClassDialog": {
+        "title": "Create a test per each {{ what }} in repo",
+        "help": "Creates a test for each {{ what }} you select, with all its {{ methodsLabel }}, proportional scoring and detail visible to the student. Remaining points up to 100 are split equally among new tests. You can adjust them later.",
+        "allExist": "Tests already exist for all {{ classPlural }} in the repository.",
+        "selectAll": "Select all",
+        "selectNone": "Select none",
+        "groupAriaLabel": "Available {{ classPlural }}",
+        "summaryWillCreate": "{{ count }} {{ testLabel }} will be created.",
+        "summaryMustSelect": "Select at least one.",
+        "summaryOver": "Only {{ room }} more fit: the maximum is 100 tests. Deselect {{ excess }}.",
+        "okButton": "Create {{ count }} {{ testLabel }}",
+        "okButtonEmpty": "Create",
+        "cancel": "Cancel"
+      },
+      "importDialog": {
+        "title": "Import tests from file",
+        "help": "Load many tests at once using a .json or .csv file. Each row defines name, {{ classLabel }}, {{ methodsLabel }}, points, scoring, and visibility. No ID required: the system assigns it. If you provide a ref and that test already exists, it updates instead of duplicating so you can re-import the file safely.",
+        "downloadJson": "Download JSON template",
+        "downloadCsv": "Download CSV template",
+        "dropzonePrompt": "Drag a file here or browse from your computer",
+        "replaceWarning": "Data will be replaced for {{ count }} {{ testLabel }} (name, methods, points, mode and visibility). You can undo this afterwards.",
+        "existingSingular": "existing test",
+        "existingPlural": "existing tests",
+        "summaryReady": "{{ count }} {{ testLabel }} ({{ added }} new, {{ updated }} updates)",
+        "summaryOmitted": " · {{ count }} with errors, omitted",
+        "badgeNew": "New",
+        "badgeUpdate": "Updates",
+        "badgeError": "Errors",
+        "tableNumber": "#",
+        "tableName": "Name",
+        "tableClass": "Class",
+        "tableMethods": "Methods",
+        "tablePoints": "Points",
+        "tableStatus": "Status",
+        "okButton": "Import {{ count }} {{ testLabel }}",
+        "okButtonEmpty": "Import",
+        "cancel": "Cancel",
+        "chooseFile": "Choose file",
+        "canUndo": "You can undo it afterwards."
+      },
+      "importErrors": {
+        "fileEmpty": "The file is empty.",
+        "notText": "The file is not text. Use a .json or a .csv file.",
+        "jsonInvalid": "The JSON is not valid: {{ detail }}",
+        "wrongShape": "Expected a list of tests or an object with a \"pruebas\" key.",
+        "noTests": "The file has no tests.",
+        "csvNoNameColumn": "The CSV is missing the \"nombre\" column in its first row.",
+        "tooMany": "With this file there would be {{ total }} tests and the maximum is {{ max }}.",
+        "missingName": "The name is missing.",
+        "badPoints": "Points: enter a whole number of 1 or more.",
+        "badScoring": "Scoring: use \"proporcional\" or \"todo_o_nada\".",
+        "badVisibility": "Visibility: use \"detalle\", \"estado\" or \"puntaje\".",
+        "classMissing": "{{ classLabel }}: «{{ className }}» does not exist in the repo.",
+        "missingMethods": "The methods are missing.",
+        "unknownMethods": "These do not exist in {{ className }}: {{ methods }}.",
+        "repeatedRef": "The reference «{{ ref }}» is repeated in the file.",
+        "overlaps": "Overlaps with «{{ owner }}»: {{ methods }}.",
+        "overlapsUnknown": "Overlaps with another test: {{ methods }}.",
+        "tooLarge": "The file is larger than 1 MB: it does not look like a list of tests.",
+        "unreadable": "The file could not be read."
+      },
+      "undo": {
+        "deleted": "Test «{{ name }}» deleted.",
+        "deletedMultiple": "{{ count }} tests deleted.",
+        "bulkMode": "Changed scoring mode on {{ count }} tests.",
+        "bulkVis": "Changed student visibility on {{ count }} tests.",
+        "imported": "Imported: {{ added }} new and {{ updated }} updated.",
+        "created": "{{ count }} tests created.",
+        "split": "Points distributed equally.",
+        "button": "Undo",
+        "closeAriaLabel": "Close notice",
+        "pendingCount": " ({{ count }} pending)"
+      },
+      "nouns": {
+        "classOne": "class",
+        "classMany": "classes",
+        "fileOne": "file",
+        "fileMany": "files",
+        "methodOne": "method",
+        "methodMany": "methods",
+        "testOne": "test",
+        "testMany": "tests"
+      },
+      "importTemplateFile": "tests-template"
+    },
+    "saveBar": {
+      "regionAria": "Save",
+      "noChanges": "No changes",
+      "ready": "Unsaved changes · Ready to save",
+      "blockedPrefix": "Unsaved changes · ",
+      "blockedErrorsOne": "There is 1 test with errors",
+      "blockedErrorsMany": "There are {{ count }} tests with errors",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "save": "Save",
+      "review": "Review",
+      "toTop": "Back to top",
+      "cannotSaveBlocked": "Cannot save yet: {{ reason }}.",
+      "profileResetLimits": "You changed the profile to {{ profile }}: the limits are now {{ timeout }} s and {{ memory }} MB.",
+      "profileKeptLimits": "You changed the profile to {{ profile }}: the limits stay at {{ timeout }} s and {{ memory }} MB.",
+      "profileAvailableClasses": "Tests with classes this profile does not have are marked with an error.",
+      "profileAvailableFiles": "Tests with files this profile does not have are marked with an error.",
+      "blockedLimits": "Finish editing Profile and limits: apply or cancel the changes",
+      "blockedEmpty": "Add at least one test",
+      "blockedPoints": "Points add up to {{ total }}: they must add up to 100"
+    },
+    "limitOtherTimeout": "Other time limit",
+    "limitOtherMemory": "Other memory limit"
   },
   "studentAttempts": {
     "title": "Student Attempts",
@@ -23197,7 +23388,7 @@
   },
   "grading": {
     "errors": {
-      "YAML_SYNTAX": "The grading.yml file is not valid YAML.",
+      "YAML_SYNTAX": "The grading.yml file is not valid YAML. Fix it in the Content tab.",
       "REQUIRED": "This field is required.",
       "INVALID_FORMAT": "The value does not have the expected format.",
       "TOO_LONG": "It exceeds the maximum of {{ max }}.",
@@ -23213,19 +23404,15 @@
       "OVERLAP": "It overlaps with test {{ otherSuiteIndex }}: the same JUnit test cannot count in two tests.",
       "METHODS_NEED_ONE_CLASS": "To choose methods, the test must have a single class.",
       "POINTS_SUM": "The points add up to {{ actual }} and must add up to {{ expected }}.",
+      "ID_RETIRED": "That id was used by a deleted test and cannot be reused.",
       "UNSPECIFIED": "The Sandbox rejected this value."
     },
     "visibility": {
-      "label": "Visibility for the student",
+      "label": "The student sees",
       "options": {
-        "tests": "Per-test detail",
-        "status": "Status only",
-        "score": "Score only"
-      },
-      "help": {
-        "tests": "Sees each test, passed or not.",
-        "status": "Sees whether the test passed and its score.",
-        "score": "Sees only the score."
+        "tests": "All the detail",
+        "status": "Only whether it passed or failed",
+        "score": "Only the score"
       },
       "summary": {
         "status": "Visibility: status only",

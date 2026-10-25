@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, input, output, signal } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -73,8 +73,6 @@ import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-d
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
-import { PublishState } from '../../auto-grading/data-access/publish-state';
-import { DryRunSectionComponent } from '../../auto-grading/pages/dry-run-section/dry-run-section.component';
 import { TestCardsSectionComponent } from '../../auto-grading/pages/test-cards-section/test-cards-section.component';
 import {
   AutoGradingProfilesStatus,
@@ -88,14 +86,6 @@ import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.c
 @Component({ selector: 'app-test-cards-section', template: '' })
 class TestCardsSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
-}
-
-/** Stands in for the dry-run section, which has its own spec and needs the real store. */
-@Component({ selector: 'app-dry-run-section', template: '' })
-class DryRunSectionStubComponent {
-  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
-  readonly publishState = input<PublishState>('idle');
-  readonly publish = output<void>();
 }
 
 describe('TemplateAuthoringV2PageComponent', () => {
@@ -166,6 +156,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     memoryOptions: signal([256, 512, 1024]),
     yamlInvalid: signal(false),
     cards: signal([]),
+    cardErrors: signal({}),
     suitesUnsupported: signal(false),
     canSaveGradingConfig: autoGradingCanSaveSignal,
     saveDisabledReason: autoGradingSaveReasonSignal,
@@ -418,8 +409,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ],
     });
     TestBed.overrideComponent(AutoGradingPageComponent, {
-      remove: { imports: [TestCardsSectionComponent, DryRunSectionComponent] },
-      add: { imports: [TestCardsSectionStubComponent, DryRunSectionStubComponent] },
+      remove: { imports: [TestCardsSectionComponent] },
+      add: { imports: [TestCardsSectionStubComponent] },
     });
   });
 
@@ -802,6 +793,46 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ],
       [],
     );
+  });
+
+  describe('save asked by the execution tab', () => {
+    it('saves the whole draft, as the header does, and answers that it was saved', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      const answers: boolean[] = [];
+
+      fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+
+      expect(api.syncTemplate).toHaveBeenCalledWith(
+        [{ path: 'Main.java', content: 'class Main { int answer = 42; }' }],
+        [],
+      );
+      expect(answers).toEqual([true]);
+    });
+
+    it('answers that it was not saved when the sync fails', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      const answers: boolean[] = [];
+
+      fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+
+      expect(answers).toEqual([false]);
+    });
+
+    it('answers at once, and sends nothing, when there is nothing it can save', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      const answers: boolean[] = [];
+
+      fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(answers).toEqual([false]);
+    });
   });
 
   it('shows save failures in a visible callout as well as the live status', () => {
@@ -2575,12 +2606,27 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(host.querySelector('.status-dirty')).toBeNull();
       expect(headerButtons(host).map(button => button.disabled)).toEqual([true, true]);
 
-      for (const tab of ['content', 'execution', 'rubric']) {
+      for (const tab of ['content', 'rubric']) {
         fixture.componentInstance.selectTab(tab);
         fixture.detectChanges();
         expect(statusText(host)).toContain('Sin cambios');
         expect(headerButtons(host).map(button => button.disabled)).toEqual([true, true]);
       }
+    });
+
+    it('leaves the saving to the bar of the execution tab, so there is one save button there', () => {
+      const host = openRubric();
+
+      fixture.componentInstance.selectTab('execution');
+      fixture.detectChanges();
+
+      expect(statusText(host)).toContain('Sin cambios');
+      expect(host.querySelector('[data-testid="action-group-save"]')).toBeNull();
+
+      fixture.componentInstance.selectTab('rubric');
+      fixture.detectChanges();
+
+      expect(host.querySelector('[data-testid="action-group-save"]')).not.toBeNull();
     });
 
     it('does not save an unchanged rubric from the header, only the edited IDE content', () => {

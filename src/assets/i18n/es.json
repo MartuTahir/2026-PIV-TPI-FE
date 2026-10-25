@@ -21455,15 +21455,15 @@
     "title": "Ejecución y límites",
     "tab": "Ejecución y límites",
     "missingFileTitle": "Configuración no disponible",
-    "missingFileDescription": "No se encontró el archivo tests/grading.yml en el borrador.",
+    "missingFileDescription": "No se encontró el archivo tests/grading.yml en el borrador. Agregalo desde la pestaña Contenido para poder configurar la ejecución.",
     "invalidYamlTitle": "Archivo YAML inválido",
-    "invalidYamlDescription": "El archivo tests/grading.yml contiene errores o no es un mapeo válido.",
+    "invalidYamlDescription": "El archivo tests/grading.yml tiene errores de formato. Corregilo en la pestaña Contenido y volvé a esta pestaña.",
     "loading": "Cargando perfiles...",
-    "errorTitle": "Error al cargar perfiles",
-    "errorDescription": "No se pudo conectar con el servicio.",
+    "errorTitle": "No se pudieron cargar los perfiles de ejecución",
+    "errorDescription": "No pudimos conectar con el Sandbox. Revisá tu conexión y probá de nuevo.",
     "retry": "Reintentar",
     "emptyTitle": "No hay perfiles disponibles",
-    "emptyDescription": "No se encontraron perfiles.",
+    "emptyDescription": "El Sandbox no ofrece perfiles de ejecución por ahora. Probá de nuevo más tarde.",
     "profile": "Perfil de ejecución",
     "profilePlaceholder": "Seleccionar un perfil",
     "configure": "Configurar",
@@ -21483,20 +21483,20 @@
       },
       "tests": {
         "title": "Pruebas",
-        "step1": "Una prueba es un grupo de tests de los tests privados del desafío que se corrigen juntos y valen un puntaje.",
+        "step1": "Una prueba agrupa tests del desafío que se corrigen juntos y valen una parte de los 100 puntos.",
         "step2": "En cada entrega, el Sandbox corre las pruebas sobre el código del alumno y suma el puntaje que obtuvo en cada una.",
         "step3": "Los puntajes de todas las pruebas tienen que sumar exactamente 100."
       },
       "scoring": {
         "title": "Modo de puntaje",
-        "step1": "El modo de puntaje define cómo se calcula el puntaje de la prueba a partir de sus tests.",
-        "step2": "Proporcional: da la parte del puntaje que corresponde a los tests aprobados (por ejemplo, 3 de 4 dan el 75 %).",
-        "step3": "Todo o nada: da el puntaje completo solo si aprueban todos los tests; si falla uno, da 0."
+        "step1": "Proporcional: el alumno suma puntos según cuántos métodos de la prueba pasan. Si pasan 3 de 4, saca el 75 %.",
+        "step2": "Todo o nada: la prueba solo suma sus puntos si pasan todos los métodos."
       },
       "visibility": {
-        "title": "Visibilidad para el alumno",
-        "step1": "Define cuánto ve el alumno del resultado de esta prueba.",
-        "step2": "Sirve para tener tests ocultos: con \"solo puntaje\", el alumno no puede deducir qué se evalúa mirando los nombres de los tests."
+        "title": "Qué ve el alumno",
+        "step1": "Todo el detalle: ve cada método y si pasó o falló.",
+        "step2": "Solo si pasó o falló: ve el resultado de la prueba, sin el detalle de cada método.",
+        "step3": "Solo el puntaje: ve cuántos puntos sacó. Sirve para pruebas que no querés que pueda adivinar."
       },
       "id": {
         "title": "ID",
@@ -21504,21 +21504,15 @@
         "step2": "Tiene que ser único entre las pruebas y usar solo letras, números, punto, guion o guion bajo."
       },
       "classMethods": {
-        "title": "Clase de prueba y métodos",
-        "step1": "La clase de prueba es una clase JUnit de los tests privados de la plantilla del desafío.",
-        "step2": "Con \"Métodos específicos de una clase\" elegís qué métodos @Test cuentan para esta prueba; con \"Clase completa\" se corren todos los de la clase.",
+        "title": "Clase de test y métodos",
+        "step1": "La clase de test es una clase de los tests privados de la plantilla del desafío.",
+        "step2": "En «Métodos» indicás cuáles de esa clase cuentan para esta prueba.",
         "step3": "Si la clase no aparece en la lista, podés escribir su nombre a mano."
       },
       "limits": {
         "title": "Límites de ejecución",
         "step1": "Son el tiempo y la memoria máximos que tiene cada corrida de las pruebas.",
-        "step2": "Podés elegir hasta el tope que permite el perfil."
-      },
-      "dryRun": {
-        "title": "Probar con la solución modelo",
-        "step1": "Corre tu configuración contra la solución modelo, sin guardar nada ni afectar notas.",
-        "step2": "Es asincrónica: puede tardar hasta un minuto y hay un límite de pruebas por hora en cada desafío.",
-        "step3": "Para publicar, la prueba tiene que dar 100/100 con la configuración actual."
+        "step2": "Elegí uno de los valores predefinidos o escribí el tuyo, hasta el tope que permite el perfil."
       },
       "target": {
         "title": "Destino de ejecución",
@@ -21531,38 +21525,43 @@
     "timeoutUnit": "{{ n }} s",
     "memory": "Límite de memoria",
     "memoryUnit": "{{ n }} MB",
+    "limitOther": "Otro",
+    "limitMaxTimeout": "El máximo del perfil es {{ n }} s.",
+    "limitMaxMemory": "El máximo del perfil es {{ n }} MB.",
+    "limitMaxHint": "máx. {{ n }} {{ unit }}",
+    "limitWholeNumber": "Escribí un número entero de 1 o más.",
     "validation": {
-      "profileRequired": "Debe seleccionar un perfil",
-      "badRequest": "La solicitud no es válida",
-      "forbidden": "No tenés permiso para validar la corrección",
-      "unavailable": "No se pudo validar; reintentá",
+      "profileRequired": "Elegí un perfil de ejecución.",
+      "badRequest": "El Sandbox no pudo leer la configuración. Revisá el archivo tests/grading.yml.",
+      "forbidden": "No tenés permiso para validar esta configuración en el Sandbox.",
+      "unavailable": "No pudimos comprobar la configuración con el Sandbox. Se vuelve a intentar con el próximo cambio.",
       "generalTitle": "Errores generales de la configuración",
       "executionTitle": "Errores de ejecución y límites",
-      "moreErrors": "Hay {{ n }} errores más que el Sandbox no detalló. Corregí estos y validá de nuevo.",
-      "moreErrorsOne": "Hay 1 error más que el Sandbox no detalló. Corregí estos y validá de nuevo."
+      "moreErrors": "Hay {{ n }} errores más que el Sandbox no detalló. Corregí estos y se vuelven a revisar solos.",
+      "moreErrorsOne": "Hay 1 error más que el Sandbox no detalló. Corregí estos y se vuelven a revisar solos."
     },
     "totals": {
-      "summary": "Pruebas: {{ n }} · Métodos: {{ m }} de 500 · {{ status }}",
-      "complete": "Las pruebas suman 100 puntos.",
-      "missing": "Las pruebas suman {{ p }} puntos. Sumá {{ n }} puntos para poder guardar.",
-      "missingOne": "Las pruebas suman {{ p }} puntos. Sumá 1 punto para poder guardar.",
-      "over": "Las pruebas suman {{ p }} puntos. Reducí {{ n }} puntos para poder guardar.",
-      "overOne": "Las pruebas suman {{ p }} puntos. Reducí 1 punto para poder guardar.",
-      "overlaps": "Solapamientos: {{ value }}",
-      "overlapsNotValidated": "sin validar",
+      "complete": "{{ p }} / 100 puntos",
+      "missing": "{{ p }} / 100 puntos. Faltan {{ n }} para llegar a 100",
+      "missingOne": "{{ p }} / 100 puntos. Falta 1 para llegar a 100",
+      "over": "{{ p }} / 100 puntos. Sobran {{ n }}: tienen que sumar 100",
+      "overOne": "{{ p }} / 100 puntos. Sobra 1: tienen que sumar 100",
       "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
       "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
-      "splitEvenly": "Repartir puntos en partes iguales",
+      "splitEvenly": "Repartir en partes iguales",
       "splitNoCards": "Agregá al menos una prueba para repartir los puntos.",
       "splitTooMany": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
-      "overlapsNone": "ninguno",
-      "validate": "Validar",
-      "validating": "Validando…",
-      "validationValid": "El Sandbox validó la configuración: no tiene errores.",
-      "validationInvalid": "El Sandbox encontró {{ n }} errores en la configuración.",
-      "validationInvalidOne": "El Sandbox encontró 1 error en la configuración.",
-      "counts": "Pruebas: {{ n }} · Métodos: {{ m }} de 500",
-      "validateNeeds100": "Las pruebas deben sumar exactamente 100 puntos para poder validar."
+      "counts": "{{ tests }} · {{ methods }}",
+      "testsOne": "1 prueba",
+      "testsMany": "{{ n }} pruebas",
+      "testsMax": " (máximo)",
+      "methodsOne": "1 método",
+      "methodsMany": "{{ n }} métodos",
+      "sandboxValidating": "Sandbox: validando…",
+      "sandboxOk": "Sandbox: sin errores",
+      "sandboxOne": "Sandbox: 1 prueba con errores",
+      "sandboxMany": "Sandbox: {{ n }} pruebas con errores",
+      "sandboxOverlaps": " · tests repetidos entre pruebas: {{ n }}"
     },
     "dryRun": {
       "sectionTitle": "3. Probar y publicar",
@@ -21641,9 +21640,8 @@
       }
     },
     "testTree": {
-      "classLabel": "Clase de prueba",
+      "classLabel": "Clase de test (obligatorio)",
       "classPlaceholder": "Elegí una clase",
-      "foundInRepo": "Encontrada en el repo de tests.",
       "manualNotice": "La plantilla no tiene clases de test privadas (tests/src/test/java); escribí los nombres a mano.",
       "classManualHint": "Nombre binario, por ejemplo ar.edu.utn.GrafoTest",
       "methodsLabel": "Métodos",
@@ -21651,9 +21649,9 @@
       "methodGone": "{{ name }} (ya no está en la clase)",
       "methodsChosen": "{{ n }} de {{ total }} elegidos",
       "errors": {
-        "classRequired": "Indicá la clase de prueba.",
+        "classRequired": "Indicá la clase de test.",
         "classInvalid": "El nombre de la clase no es válido: usá identificadores Java separados por punto.",
-        "classNotInTree": "La clase ya no está en el repo de tests",
+        "classNotInTree": "La clase ya no está en los tests del desafío. Elegí otra.",
         "methodsRequired": "Elegí al menos un método",
         "invalidName": "\"{{ name }}\" no es un nombre de método válido.",
         "duplicate": "\"{{ name }}\" está repetido.",
@@ -21661,8 +21659,9 @@
       }
     },
     "cards": {
-      "sectionTitle": "2. Pruebas",
+      "sectionTitle": "Pruebas",
       "defaultName": "Prueba {{ n }}",
+      "unnamed": "Sin nombre",
       "copySuffix": " (copia)",
       "add": "Agregar prueba",
       "addMaxReached": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
@@ -21676,12 +21675,9 @@
       "errorCount": "{{ n }} errores",
       "errorCountOne": "1 error",
       "typeUnavailable": "tipo no disponible",
-      "moved": "Prueba {{ n }} movida a la posición {{ m }} de {{ total }}",
       "actions": {
         "collapse": "Contraer {{ name }}",
         "expand": "Expandir {{ name }}",
-        "moveUp": "Subir {{ name }}",
-        "moveDown": "Bajar {{ name }}",
         "more": "Más acciones de {{ name }}",
         "duplicate": "Duplicar",
         "remove": "Eliminar"
@@ -21690,7 +21686,7 @@
         "name": "Nombre",
         "id": "ID",
         "idHint": "Se genera a partir del nombre; si lo editás, deja de seguirlo.",
-        "points": "Puntaje",
+        "points": "Puntos",
         "scoring": "Modo de puntaje"
       },
       "scoring": {
@@ -21709,14 +21705,48 @@
         "pointsMin": "El puntaje mínimo es 1.",
         "scoringRequired": "Elegí un modo de puntaje.",
         "scoringInvalid": "Elegí un modo de puntaje válido.",
-        "typeUnavailable": "Tipo no disponible: el perfil elegido ya no ofrece este tipo de prueba. Cambiá el perfil o eliminá la prueba."
-      }
+        "typeUnavailable": "Tipo no disponible: el perfil elegido ya no ofrece este tipo de prueba. Cambiá el perfil o eliminá la prueba.",
+        "idRetired": "Ese id lo usó una prueba eliminada y no se puede reutilizar.",
+        "generic": "Esta prueba tiene un error."
+      },
+      "fallbackName": "Prueba"
+    },
+    "cardUi": {
+      "testNumberSr": "Prueba {{ n }}",
+      "untitled": "Sin nombre",
+      "noClass": "Sin clase",
+      "pts": "{{ n }} pts",
+      "pt": "1 pt",
+      "errorsCount": "{{ n }} errores",
+      "errorCountOne": "1 error",
+      "groupIdentity": "Qué prueba es",
+      "groupScoring": "Cuánto vale",
+      "groupVisibility": "Qué ve el alumno",
+      "classLabel": "Clase de test",
+      "classPlaceholder": "Elegí una clase",
+      "noClassesFound": "Ninguna clase coincide",
+      "classRequired": "Elegí una clase.",
+      "methodsLegend": "Métodos",
+      "methodsCount": "{{ chosen }} de {{ total }}",
+      "selectAll": "Marcar todos",
+      "selectNone": "Ninguno",
+      "searchMethodsPlaceholder": "Buscar método",
+      "searchMethodsLabel": "Buscar método",
+      "selectClassFirst": "Elegí una clase para ver sus métodos.",
+      "methodUsedBy": "ya está en «{{ name }}»",
+      "methodUsedByOther": "ya está en otra prueba",
+      "classChangedNotice": "Cambiaste de clase: se reiniciaron los métodos.",
+      "methodsSkippedOne": "Se omitió 1 método que ya está en otra prueba: un método solo puede estar en una.",
+      "methodsSkippedMany": "Se omitieron {{ count }} métodos que ya están en otra prueba: un método solo puede estar en una.",
+      "actionDuplicateMax": "Duplicar (máximo de 100 alcanzado)",
+      "actionsMore": "Más acciones de {{ name }}",
+      "classFieldLabel": "Clase de test (obligatorio)"
     },
     "saveDisabled": {
       "yamlInvalid": "El archivo YAML no es válido.",
       "needsProfile": "Elegí un perfil de ejecución.",
-      "cardErrors": "Hay errores en las pruebas configuradas.",
-      "sandboxInvalid": "La configuración contiene errores según la validación del Sandbox.",
+      "cardErrors": "Corregí los errores marcados en las pruebas.",
+      "sandboxInvalid": "El Sandbox encontró errores en la configuración. Revisá las pruebas marcadas.",
       "sandboxValidating": "Validando la configuración en el Sandbox…"
     },
     "yamlPanel": {
@@ -21729,7 +21759,16 @@
       "noChanges": "No hay cambios respecto de la versión guardada.",
       "lineSummary": "{{ added }} líneas agregadas y {{ removed }} líneas eliminadas.",
       "neverPublishedTitle": "Todavía no hay una versión guardada",
-      "neverPublishedBody": "Este desafío no tiene un archivo grading.yml guardado, así que no hay nada con qué comparar. El YAML de arriba es lo que vas a guardar."
+      "neverPublishedBody": "Este desafío no tiene un archivo grading.yml guardado, así que no hay nada con qué comparar. El YAML de arriba es lo que vas a guardar.",
+      "valid": "Listo para guardar",
+      "validWithDiff": "Listo para guardar: {{ added }} líneas agregadas y {{ removed }} quitadas en el YAML.",
+      "blockedErrorsOne": "Este YAML todavía no se puede guardar: 1 prueba tiene errores.",
+      "blockedErrorsMany": "Este YAML todavía no se puede guardar: {{ count }} pruebas tienen errores.",
+      "noTests": "No hay pruebas. El YAML no tiene suites todavía.",
+      "pointsSum": "Los puntos suman {{ total }}: tienen que sumar exactamente 100 para poder guardar.",
+      "review": "Revisar",
+      "moreErrors": "…y {{ count }} más",
+      "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar)."
     },
     "limitsEdit": {
       "title": "Perfil y límites",
@@ -21753,7 +21792,159 @@
       "errorTitle": "No se pudo asignar el destino",
       "saveFailed": "No se pudo guardar el destino. Probá de nuevo.",
       "unavailable": "El destino elegido ya no está disponible. Elegí otro y probá de nuevo."
-    }
+    },
+    "listTools": {
+      "searchPlaceholder": "Nombre, {{ classNoun }} o {{ methodNoun }}",
+      "searchAriaLabel": "Buscar pruebas",
+      "onlyErrors": "Solo con errores",
+      "showingCount": "Mostrando {{ shown }} de {{ total }}",
+      "bulkButton": "Aplicar a todas",
+      "bulkMenu": {
+        "ariaLabel": "Acciones para todas las pruebas",
+        "changeMode": "Cambiar el modo de puntaje…",
+        "changeVisibility": "Cambiar qué ve el alumno…"
+      },
+      "addMenu": {
+        "primary": "Agregar prueba",
+        "ariaLabel": "Más formas de agregar pruebas",
+        "byClass": "Una por cada {{ what }} del repo…",
+        "byClassMax": "Una por cada {{ what }} del repo… (máximo de 100 alcanzado)",
+        "import": "Importar desde archivo…",
+        "importMax": "Importar desde archivo… (máximo de 100 alcanzado)"
+      },
+      "emptySearch": {
+        "title": "Ninguna prueba coincide.",
+        "subtitle": "Probá con otra búsqueda.",
+        "clear": "Limpiar filtros"
+      },
+      "emptyInitial": {
+        "title": "Todavía no hay pruebas.",
+        "subtitle": "Cada prueba agrupa tests del desafío y vale una parte de los 100 puntos.",
+        "byClass": "Crear una prueba por cada {{ what }} del repo",
+        "add": "Agregar una prueba",
+        "import": "Importar desde archivo"
+      },
+      "bulkDialog": {
+        "titleMode": "Cambiar el modo de puntaje",
+        "titleVis": "Cambiar qué ve el alumno",
+        "helpModeFiltered": "Se aplica a las pruebas que muestra el filtro ({{ count }}).",
+        "helpModeAll": "Se aplica a todas las pruebas ({{ count }}).",
+        "labelMode": "Modo de puntaje",
+        "labelVis": "El alumno ve",
+        "okButton": "Aplicar a {{ count }} {{ testLabel }}",
+        "okButtonEmpty": "Aplicar",
+        "testSingular": "prueba",
+        "testPlural": "pruebas",
+        "cancel": "Cancelar"
+      },
+      "byClassDialog": {
+        "title": "Crear una prueba por cada {{ what }} del repo",
+        "help": "Se crea una prueba por cada {{ what }} que marques, con todos sus {{ methodsLabel }}, modo proporcional y el detalle visible para el alumno. Los puntos que faltan para llegar a 100 se reparten en partes iguales entre las nuevas. Después podés ajustar lo que quieras.",
+        "allExist": "Ya hay pruebas para todas las {{ classPlural }} del repo.",
+        "selectAll": "Marcar todas",
+        "selectNone": "Ninguna",
+        "groupAriaLabel": "{{ classPlural }} disponibles",
+        "summaryWillCreate": "Se van a crear {{ count }} {{ testLabel }}.",
+        "summaryMustSelect": "Marcá al menos una.",
+        "summaryOver": "Solo caben {{ room }} más: el máximo es 100 pruebas. Desmarcá {{ excess }}.",
+        "okButton": "Crear {{ count }} {{ testLabel }}",
+        "okButtonEmpty": "Crear",
+        "cancel": "Cancelar"
+      },
+      "importDialog": {
+        "title": "Importar pruebas desde un archivo",
+        "help": "Cargá muchas pruebas de una vez con un archivo .json o .csv. Cada fila define nombre, {{ classLabel }}, {{ methodsLabel }}, puntos, puntaje y visibilidad. No hace falta un ID: el sistema se lo asigna. Si ponés una ref y esa prueba ya existe, se actualiza en vez de duplicarse, así podés volver a importar el mismo archivo sin crear copias.",
+        "downloadJson": "Descargar plantilla JSON",
+        "downloadCsv": "Descargar plantilla CSV",
+        "dropzonePrompt": "Arrastrá un archivo acá o elegilo desde tu equipo",
+        "replaceWarning": "Se van a reemplazar los datos de {{ count }} {{ testLabel }} (nombre, métodos, puntos, modo y visibilidad). Podés deshacerlo después.",
+        "existingSingular": "prueba existente",
+        "existingPlural": "pruebas existentes",
+        "summaryReady": "{{ count }} {{ testLabel }} ({{ added }} nuevas, {{ updated }} actualizaciones)",
+        "summaryOmitted": " · {{ count }} con errores, se omiten",
+        "badgeNew": "Nueva",
+        "badgeUpdate": "Actualiza",
+        "badgeError": "Con errores",
+        "tableNumber": "#",
+        "tableName": "Nombre",
+        "tableClass": "Clase",
+        "tableMethods": "Métodos",
+        "tablePoints": "Puntos",
+        "tableStatus": "Qué pasa",
+        "okButton": "Importar {{ count }} {{ testLabel }}",
+        "okButtonEmpty": "Importar",
+        "cancel": "Cancelar",
+        "chooseFile": "Elegir archivo",
+        "canUndo": "Podés deshacerlo después."
+      },
+      "importErrors": {
+        "fileEmpty": "El archivo está vacío.",
+        "notText": "El archivo no es de texto. Usá un .json o un .csv.",
+        "jsonInvalid": "El JSON no es válido: {{ detail }}",
+        "wrongShape": "Esperaba una lista de pruebas o un objeto con la clave \"pruebas\".",
+        "noTests": "El archivo no tiene pruebas.",
+        "csvNoNameColumn": "Al CSV le falta la columna \"nombre\" en la primera fila.",
+        "tooMany": "Con este archivo habría {{ total }} pruebas y el máximo es {{ max }}.",
+        "missingName": "Falta el nombre.",
+        "badPoints": "Puntos: ingresá un entero de 1 o más.",
+        "badScoring": "Puntaje: usá \"proporcional\" o \"todo_o_nada\".",
+        "badVisibility": "Visibilidad: usá \"detalle\", \"estado\" o \"puntaje\".",
+        "classMissing": "{{ classLabel }}: «{{ className }}» no existe en el repo.",
+        "missingMethods": "Faltan los métodos.",
+        "unknownMethods": "No existen en {{ className }}: {{ methods }}.",
+        "repeatedRef": "La referencia «{{ ref }}» está repetida en el archivo.",
+        "overlaps": "Solapa con «{{ owner }}»: {{ methods }}.",
+        "overlapsUnknown": "Solapa con otra prueba: {{ methods }}.",
+        "tooLarge": "El archivo pesa más de 1 MB: no parece una lista de pruebas.",
+        "unreadable": "No se pudo leer el archivo."
+      },
+      "undo": {
+        "deleted": "Prueba «{{ name }}» eliminada.",
+        "deletedMultiple": "{{ count }} pruebas eliminadas.",
+        "bulkMode": "Cambiaste el modo de puntaje en {{ count }} pruebas.",
+        "bulkVis": "Cambiaste qué ve el alumno en {{ count }} pruebas.",
+        "imported": "Importación: {{ added }} nuevas y {{ updated }} actualizadas.",
+        "created": "Se crearon {{ count }} pruebas.",
+        "split": "Puntos repartidos en partes iguales.",
+        "button": "Deshacer",
+        "closeAriaLabel": "Cerrar aviso",
+        "pendingCount": " ({{ count }} en espera)"
+      },
+      "nouns": {
+        "classOne": "clase",
+        "classMany": "clases",
+        "fileOne": "archivo",
+        "fileMany": "archivos",
+        "methodOne": "método",
+        "methodMany": "métodos",
+        "testOne": "test",
+        "testMany": "tests"
+      },
+      "importTemplateFile": "plantilla-pruebas"
+    },
+    "saveBar": {
+      "regionAria": "Guardado",
+      "noChanges": "Sin cambios",
+      "ready": "Cambios sin guardar · Listo para guardar",
+      "blockedPrefix": "Cambios sin guardar · ",
+      "blockedErrorsOne": "Hay 1 prueba con errores",
+      "blockedErrorsMany": "Hay {{ count }} pruebas con errores",
+      "saving": "Guardando…",
+      "saved": "Guardado",
+      "save": "Guardar",
+      "review": "Revisar",
+      "toTop": "Volver arriba",
+      "cannotSaveBlocked": "No se puede guardar todavía: {{ reason }}.",
+      "profileResetLimits": "Cambiaste el perfil a {{ profile }}: los límites pasaron a {{ timeout }} s y {{ memory }} MB.",
+      "profileKeptLimits": "Cambiaste el perfil a {{ profile }}: los límites siguen en {{ timeout }} s y {{ memory }} MB.",
+      "profileAvailableClasses": "Las pruebas con clases que este perfil no tiene quedan marcadas con error.",
+      "profileAvailableFiles": "Las pruebas con archivos que este perfil no tiene quedan marcadas con error.",
+      "blockedLimits": "Terminá de editar Perfil y límites: aplicá o cancelá los cambios",
+      "blockedEmpty": "Agregá al menos una prueba",
+      "blockedPoints": "Los puntos suman {{ total }}: tienen que sumar 100"
+    },
+    "limitOtherTimeout": "Otro tiempo límite",
+    "limitOtherMemory": "Otra memoria límite"
   },
   "studentAttempts": {
     "title": "Intentos por alumno",
@@ -23197,7 +23388,7 @@
   },
   "grading": {
     "errors": {
-      "YAML_SYNTAX": "El archivo grading.yml no es un YAML válido.",
+      "YAML_SYNTAX": "El archivo grading.yml no es un YAML válido. Corregilo en la pestaña Contenido.",
       "REQUIRED": "Este campo es obligatorio.",
       "INVALID_FORMAT": "El valor no tiene el formato esperado.",
       "TOO_LONG": "Supera el máximo de {{ max }}.",
@@ -23213,19 +23404,15 @@
       "OVERLAP": "Se solapa con la prueba {{ otherSuiteIndex }}: un mismo test de JUnit no puede contar en dos pruebas.",
       "METHODS_NEED_ONE_CLASS": "Para elegir métodos, la prueba tiene que tener una sola clase.",
       "POINTS_SUM": "Los puntos suman {{ actual }} y tienen que sumar {{ expected }}.",
+      "ID_RETIRED": "Ese id lo usó una prueba eliminada y no se puede reutilizar.",
       "UNSPECIFIED": "El Sandbox rechazó este valor."
     },
     "visibility": {
-      "label": "Visibilidad para el alumno",
+      "label": "El alumno ve",
       "options": {
-        "tests": "Detalle por test",
-        "status": "Solo estado",
-        "score": "Solo puntaje"
-      },
-      "help": {
-        "tests": "Ve cada test aprobado o no.",
-        "status": "Ve si la prueba aprobó y su puntaje.",
-        "score": "Ve únicamente el puntaje."
+        "tests": "Todo el detalle",
+        "status": "Solo si pasó o falló",
+        "score": "Solo el puntaje"
       },
       "summary": {
         "status": "Visibilidad: solo estado",
