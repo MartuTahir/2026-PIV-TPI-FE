@@ -50,7 +50,7 @@ import { DashboardService } from '../../data-access/dashboard.service';
       <generic-stat
         icon="clock"
         [label]="'homeSummary.manager.pendingAccounts' | t"
-        [value]="users.isLoading() || users.error() ? '—' : pendingAccounts().length"
+        [value]="accountsLoading() || accountsFailed() ? '—' : pendingAccounts()"
       />
       <generic-stat
         icon="book"
@@ -105,7 +105,7 @@ import { DashboardService } from '../../data-access/dashboard.service';
       </generic-card>
       <div class="stack">
         <generic-card padding="md">
-          <section aria-labelledby="accounts-heading" [attr.aria-busy]="users.isLoading()">
+          <section aria-labelledby="accounts-heading" [attr.aria-busy]="accountsLoading()">
             <div class="panel-head">
               <generic-title [level]="2" id="accounts-heading">
                 {{ 'homeSummary.manager.accountsTitle' | t }}
@@ -114,11 +114,11 @@ import { DashboardService } from '../../data-access/dashboard.service';
                 {{ 'homeSummary.manager.viewUsers' | t }}
               </a>
             </div>
-            @if (users.isLoading()) {
+            @if (accountsLoading()) {
               <generic-skeleton variant="text" [lines]="2" />
-            } @else if (users.error()) {
+            } @else if (accountsFailed()) {
               <generic-empty-state [description]="'homeSummary.loadError' | t" />
-              <generic-button variant="ghost" size="sm" (click)="users.reload()">
+              <generic-button variant="ghost" size="sm" (click)="reloadAccounts()">
                 {{ 'homeSummary.retry' | t }}
               </generic-button>
             } @else {
@@ -201,7 +201,12 @@ export class ManagerHomeComponent {
   private readonly admin = inject(AdminUsersService);
   private readonly router = inject(Router);
   protected readonly currentUser = inject(AuthService).currentUser;
-  protected readonly users = rxResource({ stream: () => this.admin.listUsers() });
+  private readonly emailCount = rxResource({
+    stream: () => this.admin.countUsersByStatus('PENDING_EMAIL'),
+  });
+  private readonly courseCount = rxResource({
+    stream: () => this.admin.countUsersByStatus('PENDING_COURSE'),
+  });
   protected readonly requests = rxResource({ stream: () => this.admin.listWhitelistRequests() });
   protected readonly cohorts = inject(DashboardService).activeCohorts(() => true);
   protected readonly pendingRequests = computed(() =>
@@ -209,20 +214,27 @@ export class ManagerHomeComponent {
       request => request.status === 'PENDING',
     ),
   );
-  protected readonly pendingAccounts = computed(() =>
-    (this.users.hasValue() ? this.users.value() : []).filter(user =>
-      ['PENDING_EMAIL', 'PENDING_COURSE'].includes(user.accountStatus),
-    ),
+  protected readonly pendingEmail = computed(() =>
+    this.emailCount.hasValue() ? this.emailCount.value() : 0,
   );
-  protected readonly pendingEmail = computed(
-    () => this.pendingAccounts().filter(user => user.accountStatus === 'PENDING_EMAIL').length,
+  protected readonly pendingCourse = computed(() =>
+    this.courseCount.hasValue() ? this.courseCount.value() : 0,
   );
-  protected readonly pendingCourse = computed(
-    () => this.pendingAccounts().filter(user => user.accountStatus === 'PENDING_COURSE').length,
+  protected readonly pendingAccounts = computed(() => this.pendingEmail() + this.pendingCourse());
+  protected readonly accountsLoading = computed(
+    () => this.emailCount.isLoading() || this.courseCount.isLoading(),
+  );
+  protected readonly accountsFailed = computed(
+    () => !!this.emailCount.error() || !!this.courseCount.error(),
   );
   protected readonly activeCourses = computed(() =>
     this.cohorts.hasValue() ? this.cohorts.value().content : [],
   );
+
+  protected reloadAccounts(): void {
+    this.emailCount.reload();
+    this.courseCount.reload();
+  }
 
   protected openCourse(cohortId: string): void {
     void this.router.navigate(['/courses', cohortId]);

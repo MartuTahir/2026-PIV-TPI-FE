@@ -1,9 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpContext } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { API } from '../../../core/config/api.config';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { AccountStatus } from '../../../core/models/auth.model';
+import { SpringPage } from '../../../core/pagination/pagination';
 import {
   AddEmailRequest,
   AdminUser,
@@ -27,6 +29,17 @@ export class AdminUsersService {
     return this.http.get<AdminUser[]>(API.users, {
       context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
     });
+  }
+
+  /**
+   * How many accounts are in an account state — GET /api/users/paged?status=...&size=1.
+   * Only `totalElements` is read, so a count never downloads the directory.
+   * @param status account state to count
+   */
+  countUsersByStatus(status: AccountStatus): Observable<number> {
+    return this.http
+      .get<SpringPage<AdminUser>>(API.usersPaged, { params: { status, size: 1 } })
+      .pipe(map(page => page.totalElements));
   }
 
   deleteUser(id: string, body: DeleteUserRequest): Observable<void> {

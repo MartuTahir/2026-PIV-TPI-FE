@@ -38,6 +38,18 @@ describe('AdminUsersService (wire contract)', () => {
     request.flush({ accepted: true });
   });
 
+  it('counts the accounts in a state from the paged directory, without downloading it', () => {
+    let count: number | undefined;
+    service.countUsersByStatus('PENDING_EMAIL').subscribe(value => (count = value));
+
+    const req = controller.expectOne(r => r.method === 'GET' && r.url === API.usersPaged);
+    expect(req.request.params.get('status')).toBe('PENDING_EMAIL');
+    expect(req.request.params.get('size')).toBe('1');
+    req.flush({ content: [], page: 0, size: 1, total_elements: 7, total_pages: 7 });
+
+    expect(count).toBe(7);
+  });
+
   it('reads the admin directory from snake_case', () => {
     let users: AdminUser[] | undefined;
     service.listUsers().subscribe(value => (users = value));

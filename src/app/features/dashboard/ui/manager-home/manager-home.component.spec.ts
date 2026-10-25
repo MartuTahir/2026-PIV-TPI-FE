@@ -1,76 +1,111 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
-import { AdminUser, WhitelistRequest } from '../../../admin/data-access/admin-users.model';
+import { WhitelistRequest } from '../../../admin/data-access/admin-users.model';
 import { DashboardService } from '../../data-access/dashboard.service';
 import { ManagerHomeComponent } from './manager-home.component';
 
+const COUNTS: Record<string, number> = { PENDING_EMAIL: 3, PENDING_COURSE: 2 };
+
+function setUp(count: (status: string) => Observable<number>): {
+  host: HTMLElement;
+  listUsers: ReturnType<typeof vi.fn>;
+  fixture: ReturnType<typeof TestBed.createComponent<ManagerHomeComponent>>;
+} {
+  const listUsers = vi.fn(() => of([]));
+  TestBed.configureTestingModule({
+    imports: [ManagerHomeComponent],
+    providers: [
+      provideRouter([]),
+      provideSpanishI18n(),
+      {
+        provide: AdminUsersService,
+        useValue: {
+          listUsers,
+          countUsersByStatus: count,
+          listWhitelistRequests: (): Observable<WhitelistRequest[]> =>
+            of([
+              { id: 'r1', email: 'prof@example.test', status: 'PENDING' },
+              { id: 'r2', email: 'old@example.test', status: 'APPROVED' },
+            ]),
+        },
+      },
+      {
+        provide: DashboardService,
+        useValue: {
+          activeCohorts: (): unknown => ({
+            value: signal({
+              content: [{ id: 'c1', courseBaseName: 'Programación IV' }],
+              totalElements: 1,
+            }),
+            isLoading: signal(false),
+            error: signal(undefined),
+            hasValue: (): boolean => true,
+          }),
+        },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(ManagerHomeComponent);
+  return { host: fixture.nativeElement as HTMLElement, listUsers, fixture };
+}
+
+/** The count badges of the accounts card; the page has other badges (request states). */
+function accountBadges(host: HTMLElement): (string | undefined)[] {
+  return Array.from(
+    host.querySelectorAll('[aria-labelledby="accounts-heading"] generic-badge'),
+  ).map(badge => badge.textContent?.trim());
+}
+
+async function settle(fixture: { detectChanges(): void }): Promise<void> {
+  fixture.detectChanges();
+  await new Promise<void>(resolve => setTimeout(resolve));
+  fixture.detectChanges();
+}
+
 describe('ManagerHomeComponent', () => {
   it('summarizes only the gestor-accessible queues and cohorts', async () => {
-    TestBed.configureTestingModule({
-      imports: [ManagerHomeComponent],
-      providers: [
-        provideRouter([]),
-        provideSpanishI18n(),
-        {
-          provide: AdminUsersService,
-          useValue: {
-            listUsers: (): Observable<AdminUser[]> =>
-              of([
-                {
-                  id: 'u1',
-                  firstNames: 'Ana',
-                  lastNames: 'A',
-                  email: 'ana@example.test',
-                  role: 'STUDENT',
-                  accountStatus: 'PENDING_EMAIL',
-                },
-                {
-                  id: 'u2',
-                  firstNames: 'Beto',
-                  lastNames: 'B',
-                  email: 'beto@example.test',
-                  role: 'STUDENT',
-                  accountStatus: 'ACTIVE',
-                },
-              ]),
-            listWhitelistRequests: (): Observable<WhitelistRequest[]> =>
-              of([
-                { id: 'r1', email: 'prof@example.test', status: 'PENDING' },
-                { id: 'r2', email: 'old@example.test', status: 'APPROVED' },
-              ]),
-          },
-        },
-        {
-          provide: DashboardService,
-          useValue: {
-            activeCohorts: (): unknown => ({
-              value: signal({
-                content: [{ id: 'c1', courseBaseName: 'Programación IV' }],
-                totalElements: 1,
-              }),
-              isLoading: signal(false),
-              error: signal(undefined),
-              hasValue: (): boolean => true,
-            }),
-          },
-        },
-      ],
-    });
-    const fixture = TestBed.createComponent(ManagerHomeComponent);
-    fixture.detectChanges();
-    await new Promise<void>(resolve => setTimeout(resolve));
-    fixture.detectChanges();
+    const { host, fixture } = setUp(status => of(COUNTS[status]));
+    await settle(fixture);
 
-    const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('prof@example.test');
     expect(host.textContent).not.toContain('old@example.test');
     expect(host.textContent).toContain('Programación IV');
     expect(host.querySelectorAll('generic-stat').length).toBe(3);
     expect(host.querySelector('a[href="/admin/whitelist"]')).not.toBeNull();
+  });
+
+  it('shows the pending accounts counted by the server, without downloading the directory', async () => {
+    const { host, fixture, listUsers } = setUp(status => of(COUNTS[status]));
+    await settle(fixture);
+
+    expect(accountBadges(host)).toEqual(['3', '2']);
+    // The summary tile is the sum of both states.
+    expect(host.textContent).toContain('5');
+    expect(listUsers).not.toHaveBeenCalled();
+  });
+
+  it('shows a dash and a retry when a count fails, and counts again on retry', async () => {
+    let failing = true;
+    const { host, fixture } = setUp(status =>
+      failing ? throwError(() => new Error('down')) : of(COUNTS[status]),
+    );
+    await settle(fixture);
+    expect(host.textContent).toContain('—');
+    expect(accountBadges(host)).toEqual([]);
+
+    failing = false;
+    const retry = Array.from(host.querySelectorAll('button')).find(b =>
+      b.textContent?.includes('Reintentar'),
+    );
+    retry?.click();
+    await settle(fixture);
+
+    expect(accountBadges(host)).toEqual(['3', '2']);
   });
 });
