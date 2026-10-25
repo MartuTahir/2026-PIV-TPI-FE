@@ -77,7 +77,7 @@ function isSort(value: string): value is CatalogManageSort {
 /**
  * Tienda section of the professor market: the market header, type and status filters in the side
  * column (each option with its count), and a toolbar with search, result count, order, view and
- * "Publicar ítem" over the offers as cards or rows, ten per page. Each offer can be paused or
+ * "Publicar ítem" over the offers as cards or rows, eight per page. Each offer can be paused or
  * activated right from its card. The catalog totals live in Análisis. `courseId` is bound from the route
  * (see `marketplace.routes.ts`). A read-only professor or an archived cohort
  * gets the same catalog without publishing, editing or toggling.
