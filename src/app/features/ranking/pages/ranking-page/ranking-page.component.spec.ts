@@ -1923,6 +1923,11 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
     if (req.length > 0) {
       req[0].flush({ content: options.courses ?? COURSES });
     }
+    for (const roadmapRequest of TestBed.inject(HttpTestingController).match(
+      r => r.url.includes('/roadmap/courses/') && r.url.endsWith('/roadmaps'),
+    )) {
+      roadmapRequest.flush({ data: [] });
+    }
     await fixture.whenStable();
     fixture.detectChanges();
     return { el: fixture.nativeElement as HTMLElement };
@@ -1982,6 +1987,11 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
     );
     if (req.length > 0) {
       req[0].flush({ content: [{ id: 'c-1', courseBaseName: 'Programación IV' }] });
+    }
+    for (const roadmapRequest of TestBed.inject(HttpTestingController).match(
+      r => r.url.includes('/roadmap/courses/') && r.url.endsWith('/roadmaps'),
+    )) {
+      roadmapRequest.flush({ data: [] });
     }
     await fixture.whenStable();
     fixture.detectChanges();

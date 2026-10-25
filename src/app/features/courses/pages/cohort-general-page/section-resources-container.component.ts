@@ -38,6 +38,7 @@ import {
 } from '../../ui/section-resource-list/section-resource-list.component';
 import {
   RoadmapSectionNodesComponent,
+  nodeRequirementsOf,
   type ResourceTarget,
   type SectionResource,
 } from '../../../roadmap/embeds';
@@ -97,6 +98,9 @@ export class SectionResourcesContainerComponent {
 
   readonly courseCohortId = input.required<string>();
   readonly courseSectionId = input.required<string>();
+  readonly roadmapOnly = input(false);
+  /** Set only for a top-level card that represents an OWN roadmap unit. */
+  readonly roadmapUnitId = input<string | null>(null);
   readonly showCompletion = input(false);
   readonly completionLabel = input('');
   readonly completionDescription = input('');
@@ -115,8 +119,14 @@ export class SectionResourcesContainerComponent {
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
 
-  /** Roadmap unit the section maps to, matched by name (same rule as the editor's node list). */
-  readonly unit = computed(() => this.store?.unitOfCourseSection(this.sectionTitle()));
+  /** Own-roadmap cards map by id; primary/Courses sections retain the existing name pairing. */
+  readonly unit = computed(() => {
+    if (this.roadmapOnly()) {
+      const unitId = this.roadmapUnitId();
+      return unitId ? this.store?.sectionById(unitId) : undefined;
+    }
+    return this.store?.unitOfCourseSection(this.sectionTitle());
+  });
 
   /** Challenge nodes of the unit, in order: the student's direct entry to each one. */
   readonly challengeNodes = computed<readonly Activity[]>(() =>
@@ -373,14 +383,44 @@ export class SectionResourcesContainerComponent {
     return node.type === 'practical-challenge' ? 'swords' : 'quiz';
   }
 
-  /** Line under the challenge name: only its kind of challenge, never its difficulty or XP. */
+  /** Line under the challenge name: kind of challenge, obligatoriedad, and prerequisites (#581). */
   challengeDetails(node: Activity): string {
     this.i18n.lang();
-    return node.type ? this.i18n.t(NODE_TYPE_LABEL[node.type]) : '';
+    const parts: string[] = [];
+    if (node.type) {
+      parts.push(this.i18n.t(NODE_TYPE_LABEL[node.type]));
+    }
+    if (this.store) {
+      const summary = nodeRequirementsOf(node, this.store, this.i18n);
+      parts.push(summary.mandatoryLabel);
+      parts.push(summary.ruleText);
+    }
+    return parts.join(' · ');
   }
-  readonly contentsResource = this.contentService.listSectionContents(
+  /** Map of course content id to formatted obligatoriedad and requirements for reading nodes (#581). */
+  readonly resourceRequirements = computed<ReadonlyMap<string, string>>(() => {
+    const store = this.store;
+    const unit = this.unit();
+    if (!store || !unit) return new Map();
+    const map = new Map<string, string>();
+    const theoryNodes = unit.activities.filter(a => a.type === 'theory');
+    for (const content of this.contents()) {
+      const node = theoryNodes.find(n =>
+        content.type === 'FILE'
+          ? n.contentId === content.id
+          : !!content.externalUrl && n.resourceUrl === content.externalUrl,
+      );
+      if (node) {
+        const summary = nodeRequirementsOf(node, store, this.i18n);
+        map.set(content.id, summary.formatted);
+      }
+    }
+    return map;
+  });
+  readonly contentsResource = this.contentService.listContents(
     () => this.courseCohortId(),
-    () => this.courseSectionId(),
+    () => (this.roadmapOnly() ? undefined : this.courseSectionId()),
+    () => this.roadmapOnly(),
   );
   readonly contents = computed<readonly CourseContent[]>(() => {
     const contents = this.contentsResource.error() ? [] : (this.contentsResource.value() ?? []);
@@ -453,7 +493,15 @@ export class SectionResourcesContainerComponent {
    */
   openSectionResources(target: ResourceTarget = 'file'): void {
     if (target === 'html') {
+      if (this.roadmapOnly()) return;
       this.openHtmlPageEditor();
+      return;
+    }
+    if (this.roadmapOnly()) {
+      void this.router.navigate(
+        ['/courses', this.courseCohortId(), 'general', 'resources', 'new'],
+        { queryParams: { returnUrl: this.router.url } },
+      );
       return;
     }
     void this.router.navigate(

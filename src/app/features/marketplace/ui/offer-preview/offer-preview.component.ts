@@ -65,6 +65,9 @@ import { ItemVariantSpriteComponent } from '../item-icon-picker/item-variant-spr
 
           @if (view.price !== null) {
             <generic-offer-card
+              [dealLabel]="'kit.offer.deal' | t"
+              [wasTerm]="'kit.offer.was' | t"
+              [discountTerm]="'kit.offer.discount' | t"
               [name]="view.name"
               [typeLabel]="view.typeLabel"
               [effect]="view.effect"

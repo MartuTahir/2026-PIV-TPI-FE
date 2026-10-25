@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { TPipe } from '../../../../../core/i18n';
 import monaco from './monaco-setup';
 
 /**
@@ -39,9 +40,10 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
 @Component({
   selector: 'app-monaco-diff-editor',
   standalone: true,
+  imports: [TPipe],
   template: `
     @if (editorUnavailable()) {
-      <p class="monaco-diff__fallback">No se pudo cargar el comparador de cambios.</p>
+      <p class="monaco-diff__fallback">{{ 'monaco.diffUnavailable' | t }}</p>
     } @else {
       <div class="monaco-diff-host" #diffHost></div>
     }

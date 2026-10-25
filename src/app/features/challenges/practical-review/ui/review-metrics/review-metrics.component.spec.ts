@@ -1,3 +1,4 @@
+import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { I18nPort } from '../../../../../core/i18n';
@@ -14,7 +15,7 @@ describe('ReviewMetricsComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ReviewMetricsComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSystemSettingsTesting(), provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ReviewMetricsComponent);

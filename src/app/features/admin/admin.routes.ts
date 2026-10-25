@@ -137,16 +137,6 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Corridas del golden set' },
       },
-      // 20-calibration-governance (ADMIN-only): audit trail, drafts and verification policy
-      {
-        path: 'llm/golden-set/governance',
-        canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: () =>
-          import('./slices/20-calibration-governance/pages/calibration-governance-page/calibration-governance-page.component').then(
-            m => m.CalibrationGovernancePageComponent,
-          ),
-        data: { sectionTitle: 'Gobierno de la calibración' },
-      },
       // 21-rubric-templates (ADMIN-only): institutional rubric templates, llm-service
       // /api/llm/admin/rubric-templates. Under golden-set so the "Calibración" tab stays selected.
       {

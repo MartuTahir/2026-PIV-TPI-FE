@@ -116,6 +116,8 @@ export interface BackendSectionResponse {
   rule?: BackendRuleNode | null;
   /** Hidden for the student (mirror of Courses `is_visible`); absent means visible. */
   visible?: boolean;
+  /** Visibility of an OWN section; recent backend versions use `is_visible`. */
+  isVisible?: boolean;
   /**
    * Availability window start (`available_from` on the wire), as an ISO-8601 instant the backend
    * normalizes to UTC. Null or absent means the unit has no lower bound.

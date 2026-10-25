@@ -1,9 +1,12 @@
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { Challenge, ChallengeResponse } from '../../../types/challenge-response';
 import { ChallengeQueryFilters } from '../../../types/challenge-response';
@@ -41,10 +44,15 @@ describe('MyQuizzesPageComponent', () => {
   const error = signal<Error | undefined>(undefined);
   const reload = vi.fn();
   let filters: (() => ChallengeQueryFilters | undefined) | undefined;
+  let context: HttpContext | undefined;
 
   const serviceStub = {
-    getChallengesResource: (fn?: () => ChallengeQueryFilters | undefined): object => {
+    getChallengesResource: (
+      fn?: () => ChallengeQueryFilters | undefined,
+      ctx?: HttpContext,
+    ): object => {
       filters = fn;
+      context = ctx;
       return {
         value,
         isLoading: loading,
@@ -72,6 +80,7 @@ describe('MyQuizzesPageComponent', () => {
     error.set(undefined);
     reload.mockClear();
     filters = undefined;
+    context = undefined;
 
     TestBed.configureTestingModule({
       providers: [
@@ -118,6 +127,45 @@ describe('MyQuizzesPageComponent', () => {
     expect(root.querySelector('generic-callout')).toBeTruthy();
     root.querySelector<HTMLButtonElement>('generic-callout generic-button')?.click();
     expect(reload).toHaveBeenCalled();
+  });
+
+  it('reports the failure in the callout, so the global toast stays quiet (ERR-056)', () => {
+    render();
+
+    expect(context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('names the refusal instead of blaming the service (ERR-056)', () => {
+    const problem: ProblemDetails = {
+      type: 'about:blank',
+      title: 'Forbidden',
+      status: 403,
+      detail: 'Access denied',
+      instance: '/api/engine-challenge/challenges',
+      requestId: 'request-1',
+    };
+    error.set(new ApiError(problem, null));
+    const { fixture } = render();
+
+    const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
+    expect(callout?.textContent).toContain('No tenés permiso para ver estos desafíos teóricos');
+    expect(callout?.textContent).not.toContain('no está respondiendo');
+  });
+
+  it('blames the connection when the request never reached the server (ERR-056)', () => {
+    error.set(new HttpErrorResponse({ status: 0 }));
+    const { fixture } = render();
+
+    const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
+    expect(callout?.textContent).toContain('Revisá tu conexión');
+  });
+
+  it('falls back to its own text for a failure with no status to read (ERR-056)', () => {
+    error.set(new Error('boom'));
+    const { fixture } = render();
+
+    const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
+    expect(callout?.textContent).toContain('No pudimos traer tus desafíos teóricos');
   });
 
   it('renders the empty state when there are no theoretical challenges', () => {

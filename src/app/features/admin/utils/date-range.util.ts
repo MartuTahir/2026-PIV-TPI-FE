@@ -39,19 +39,19 @@ export function nowLocalDateTime(now: Date = new Date()): string {
 
 /**
  * First day of the default period, the one that ends on the day of `now`: it
- * covers DEFAULT_PERIOD_DAYS days with both ends included, as the backend
- * resolves a missing start. The day is moved on the calendar, not by a number
+ * covers the requested days with both ends included, as the backend resolves
+ * a missing start. The day is moved on the calendar, not by a number
  * of milliseconds, so a daylight saving change does not shift it.
  *
  * @param now instant the period ends on; defaults to the current one
+ * @param days inclusive period length, from SYS-05 when supplied by the caller
  * @returns the first day, `yyyy-MM-dd`, in local time
  */
-export function defaultPeriodStartIsoDate(now: Date = new Date()): string {
-  const start = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() - (DEFAULT_PERIOD_DAYS - 1),
-  );
+export function defaultPeriodStartIsoDate(
+  now: Date = new Date(),
+  days = DEFAULT_PERIOD_DAYS,
+): string {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
   return todayIsoDate(start);
 }
 

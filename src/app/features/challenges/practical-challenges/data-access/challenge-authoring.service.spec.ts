@@ -425,6 +425,21 @@ describe('ChallengeAuthoringService', () => {
       expect(resourceCallbacks[6]?.()).toBeUndefined();
     });
 
+    it('keeps the previous preview when the new preview request fails', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-old', status: 'PENDING' });
+      await firstValueFrom(service.rerunRefactoringBaseline([], 'old-signature'));
+
+      postResult$ = throwError(() => new Error('down'));
+      await firstValueFrom(service.rerunRefactoringBaseline([], 'new-signature')).catch(
+        () => undefined,
+      );
+
+      expect(service.hasRefactoringPreview()).toBe(true);
+      expect(service.refactoringPreviewSignature()).toBe('old-signature');
+    });
+
     it('forgets the refactoring preview when another challenge is selected', () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       service.select('challenge-1');
