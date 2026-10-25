@@ -23637,7 +23637,7 @@
       "backendReason": "Motivo del backend:",
       "needsRubric": "El evaluador LLM necesita una rúbrica guardada para este desafío. Guardá los criterios primero y volvé a intentar.",
       "preparingTitle": "Revisá la rúbrica LLM antes de activarla",
-      "preparingBody": "El evaluador sigue en el motor interno. Ajustá los criterios y guardá la rúbrica: al guardarla se activa el evaluador LLM para los intentos nuevos.",
+      "preparingBody": "El evaluador sigue en el motor interno. Ajustá los criterios y guardá la rúbrica: después vas a revisar y aprobar el prompt, y recién ahí se activa el evaluador LLM para los intentos nuevos.",
       "activated": "Evaluador LLM activado para los intentos nuevos.",
       "deactivated": "El desafío vuelve al motor interno.",
       "unsavedTitle": "Guardá o descartá los cambios de la rúbrica primero",
@@ -24248,6 +24248,74 @@
     "table": {
       "actions": "Acciones",
       "empty": "Sin resultados"
+    }
+  },
+  "llmPromptApproval": {
+    "title": "Revisá y aprobá el prompt de corrección",
+    "subtitle": "Esto es lo que se le envía a la IA para corregir las entregas de este desafío.",
+    "close": "Cerrar",
+    "later": "Ahora no",
+    "approve": "Aprobar este prompt",
+    "approving": "Aprobando…",
+    "approved": "Prompt aprobado. El evaluador LLM ya puede usarse en este desafío.",
+    "confirm": "Leí el prompt completo y estoy de acuerdo",
+    "confirmHint": "Aprobás esta versión exacta. Si cambiás la rúbrica, vas a tener que aprobarla de nuevo.",
+    "private": "Solo lo ves vos",
+    "template": "Plantilla: {{ version }}",
+    "fingerprint": "Huella: {{ value }}…",
+    "why": {
+      "title": "Por qué tenés que aprobarlo",
+      "body": "El evaluador LLM corrige con este prompt. Hasta que lo apruebes no se puede activar ni empezar intentos nuevos con LLM. Aprobar no cambia tu rúbrica ni los intentos que ya existen."
+    },
+    "stale": {
+      "title": "La rúbrica cambió mientras revisabas",
+      "body": "Cargamos la versión más reciente. Revisala de nuevo antes de aprobar: no se aprobó nada de la anterior."
+    },
+    "empty": {
+      "title": "Todavía no hay una rúbrica guardada",
+      "body": "Guardá los criterios del evaluador LLM primero. Después vas a poder revisar y aprobar el prompt."
+    },
+    "rawOnly": {
+      "title": "No pudimos ordenar el contenido",
+      "body": "Mostramos el texto completo tal como se envía, para que lo puedas revisar igual."
+    },
+    "document": {
+      "label": "Prompt completo",
+      "intro": "Así lo lee la IA, de arriba hacia abajo. Lo único que cambia en cada corrección son los datos de la última sección.",
+      "rules": "Reglas de la plataforma",
+      "rulesHint": "Son iguales para todos los desafíos y no se pueden editar. Están en inglés porque así se las enviamos al modelo.",
+      "criteria": "Qué tiene que evaluar",
+      "guidance": "Tus instrucciones privadas",
+      "guidanceHint": "El alumno no las ve",
+      "data": "Datos de cada corrección",
+      "dataBody": "A cada corrección se le suman estos datos, que completa el sistema con lo que entregó el alumno y con el resultado de sus pruebas:"
+    },
+    "criteria": {
+      "weight": "Peso {{ weight }} %"
+    },
+    "placeholders": {
+      "attempt_language": "Lenguaje del alumno",
+      "attempt_frozen_statement": "Consigna del desafío",
+      "attempt_file_path": "Nombre de cada archivo",
+      "attempt_file_content": "Código de cada archivo",
+      "sandbox_tests_total": "Pruebas ejecutadas",
+      "sandbox_case_outcomes_reported": "Casos de prueba informados",
+      "sandbox_case_outcomes_passed": "Casos que pasaron",
+      "sandbox_case_outcomes_timed_out": "Casos que excedieron el tiempo",
+      "refactoring": "Medida de refactorización"
+    },
+    "errors": {
+      "loadTitle": "No pudimos cargar el prompt",
+      "loadBody": "No se pudo leer el prompt guardado. Probá de nuevo.",
+      "retry": "Reintentar",
+      "approve": "No se pudo aprobar el prompt. Probá de nuevo.",
+      "forbidden": "Solo quien creó el desafío puede aprobar su prompt."
+    },
+    "pending": {
+      "title": "Falta aprobar el prompt",
+      "activateBody": "El evaluador LLM no se activa hasta que apruebes el prompt. Mientras tanto el desafío sigue con el motor interno.",
+      "keepBody": "Los intentos nuevos de este desafío no pueden empezar hasta que apruebes el prompt de la rúbrica guardada.",
+      "review": "Revisar y aprobar"
     }
   }
 }

@@ -23637,7 +23637,7 @@
       "backendReason": "Backend reason:",
       "needsRubric": "The LLM evaluator needs a saved rubric for this challenge. Save the criteria first and try again.",
       "preparingTitle": "Review the LLM rubric before turning it on",
-      "preparingBody": "The evaluator stays on the internal engine. Adjust the criteria and save the rubric: saving it turns the LLM evaluator on for new attempts.",
+      "preparingBody": "The evaluator is still the internal engine. Adjust the criteria and save the rubric: then you will review and approve the prompt, and only then is the LLM evaluator activated for new attempts.",
       "activated": "LLM evaluator enabled for new attempts.",
       "deactivated": "The challenge is back on the internal engine.",
       "unsavedTitle": "Save or discard the rubric changes first",
@@ -24248,6 +24248,74 @@
     "table": {
       "actions": "Actions",
       "empty": "No results"
+    }
+  },
+  "llmPromptApproval": {
+    "title": "Review and approve the grading prompt",
+    "subtitle": "This is what is sent to the AI to grade the submissions of this challenge.",
+    "close": "Close",
+    "later": "Not now",
+    "approve": "Approve this prompt",
+    "approving": "Approving…",
+    "approved": "Prompt approved. The LLM evaluator can now be used on this challenge.",
+    "confirm": "I read the full prompt and I agree with it",
+    "confirmHint": "You approve this exact version. If you change the rubric, you will have to approve it again.",
+    "private": "Only you can see this",
+    "template": "Template: {{ version }}",
+    "fingerprint": "Fingerprint: {{ value }}…",
+    "why": {
+      "title": "Why you have to approve it",
+      "body": "The LLM evaluator grades with this prompt. Until you approve it, it cannot be activated and no new LLM attempts can start. Approving changes neither your rubric nor the attempts that already exist."
+    },
+    "stale": {
+      "title": "The rubric changed while you were reviewing",
+      "body": "We loaded the latest version. Review it again before approving: nothing was approved from the previous one."
+    },
+    "empty": {
+      "title": "There is no saved rubric yet",
+      "body": "Save the LLM evaluator criteria first. Then you can review and approve the prompt."
+    },
+    "rawOnly": {
+      "title": "We could not organize the content",
+      "body": "We show the full text exactly as it is sent, so you can still review it."
+    },
+    "document": {
+      "label": "Full prompt",
+      "intro": "This is how the AI reads it, from top to bottom. The only thing that changes in each grading is the data in the last section.",
+      "rules": "Platform rules",
+      "rulesHint": "They are the same for every challenge and cannot be edited. They are in English because that is how they are sent to the model.",
+      "criteria": "What it has to evaluate",
+      "guidance": "Your private instructions",
+      "guidanceHint": "The student cannot see them",
+      "data": "Data of each grading",
+      "dataBody": "Each grading adds this data, which the system fills in with what the student submitted and the result of their tests:"
+    },
+    "criteria": {
+      "weight": "Weight {{ weight }} %"
+    },
+    "placeholders": {
+      "attempt_language": "Student language",
+      "attempt_frozen_statement": "Challenge statement",
+      "attempt_file_path": "Name of each file",
+      "attempt_file_content": "Code of each file",
+      "sandbox_tests_total": "Tests run",
+      "sandbox_case_outcomes_reported": "Test cases reported",
+      "sandbox_case_outcomes_passed": "Cases that passed",
+      "sandbox_case_outcomes_timed_out": "Cases that exceeded the time limit",
+      "refactoring": "Refactoring measure"
+    },
+    "errors": {
+      "loadTitle": "We could not load the prompt",
+      "loadBody": "The saved prompt could not be read. Try again.",
+      "retry": "Retry",
+      "approve": "The prompt could not be approved. Try again.",
+      "forbidden": "Only the creator of the challenge can approve its prompt."
+    },
+    "pending": {
+      "title": "The prompt still needs approval",
+      "activateBody": "The LLM evaluator is not activated until you approve the prompt. Meanwhile the challenge keeps using the internal engine.",
+      "keepBody": "New attempts of this challenge cannot start until you approve the prompt of the saved rubric.",
+      "review": "Review and approve"
     }
   }
 }
