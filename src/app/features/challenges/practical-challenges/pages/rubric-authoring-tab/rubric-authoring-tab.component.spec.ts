@@ -947,6 +947,11 @@ describe('RubricAuthoringTabComponent', () => {
           .componentInstance as LlmGradingRubricTabComponent;
         llmTab.saved.emit(storedLlmRubric);
 
+        expect(fixture.componentInstance.approvalOpen()).toBe(true);
+        expect(llm.selectEvaluator).not.toHaveBeenCalled();
+
+        fixture.componentInstance.promptApproved();
+
         expect(llm.selectEvaluator).toHaveBeenCalledWith('challenge-1', 'LLM');
         expect(fixture.componentInstance.preparingLlm()).toBe(false);
         expect(toast.success).toHaveBeenCalledWith(
