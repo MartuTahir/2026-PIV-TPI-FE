@@ -82,6 +82,8 @@ describe('WorldsComponent (island map)', () => {
     /** Roadmap adapter; the in-memory one answers at once with the seed course. */
     port?: new () => InMemoryRoadmapAdapter;
     beforeCreate?: () => void;
+    /** Session role as `AuthService.roles()` reports it; a student unless a test says otherwise. */
+    role?: string;
   }
 
   async function create({
@@ -91,6 +93,7 @@ describe('WorldsComponent (island map)', () => {
     cachedCohort = null,
     port = InMemoryRoadmapAdapter,
     beforeCreate = (): void => undefined,
+    role = 'student',
   }: CreateOptions = {}): Promise<ComponentFixture<WorldsPageComponent>> {
     routeCourseId = COURSE_SEED_ID;
     if (webgl) {
@@ -123,8 +126,8 @@ describe('WorldsComponent (island map)', () => {
         {
           provide: AuthService,
           useValue: {
-            currentUser: signal({ id: 'student-1', role: 'student' }),
-            roles: computed(() => 'student'),
+            currentUser: signal({ id: 'student-1', role }),
+            roles: computed(() => role),
           },
         },
       ],
@@ -159,6 +162,34 @@ describe('WorldsComponent (island map)', () => {
 
     expect(back.getAttribute('href')).toBe(`/courses/${COURSE_SEED_ID}`);
     expect(back.getAttribute('aria-label')).toContain('Mis cursos');
+  });
+
+  describe('link to the student inventory (HU-35)', () => {
+    function inventoryLink(
+      fixture: ComponentFixture<WorldsPageComponent>,
+    ): HTMLAnchorElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+        '.worlds-hud-right app-inventory-link a',
+      );
+    }
+
+    it('lets a student open the inventory of this course without typing the address', async () => {
+      const fixture = await create();
+
+      expect(inventoryLink(fixture)?.getAttribute('href')).toBe(
+        `/roadmap/student/inventory?course=${COURSE_SEED_ID}`,
+      );
+      expect(inventoryLink(fixture)?.textContent?.trim()).toBe('Inventario');
+    });
+
+    it.each(['teacher', 'admin', 'gestor'])(
+      'is not offered to a %s, whom the inventory page would only show a notice',
+      async role => {
+        const fixture = await create({ role });
+
+        expect(fixture.debugElement.query(By.css('app-inventory-link'))).toBeNull();
+      },
+    );
   });
 
   it('titles the archipelago with the course name from Courses', async () => {
