@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  computed,
   input,
   output,
   viewChildren,
@@ -121,7 +122,5 @@ export class InventorySuitcaseComponent {
   protected readonly itemUseParams = { max: SLOTS_PER_ROW };
 
   /** One mark per slot of the backpack, lit for the ones in use. */
-  protected marks(): number[] {
-    return Array.from({ length: this.capacity() }, (_, n) => n);
-  }
+  protected readonly marks = computed(() => Array.from({ length: this.capacity() }, (_, n) => n));
 }
