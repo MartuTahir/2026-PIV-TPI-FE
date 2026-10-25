@@ -4186,6 +4186,7 @@
       "backToKey": "Show the key again",
       "loadErrorTitle": "We could not load this section",
       "loadErrorText": "We could not read the status. Try again in a few seconds.",
+      "refreshErrorText": "We could not refresh the status, so it may be out of date. Try again in a few seconds.",
       "retry": "Try again",
       "useRecovery": "I don't have my phone: use a recovery code",
       "useApp": "Use the code from my app",

@@ -81,6 +81,8 @@ export class TotpCardComponent {
   readonly error = input<string | null>(null);
   /** The status could not be read, so there is nothing to show yet: say so and offer to retry. */
   readonly loadFailed = input(false);
+  /** A later read failed: the status shown may be out of date, so say so and offer to retry. */
+  readonly refreshFailed = input(false);
 
   readonly setupSubmit = output<string>();
   readonly confirmSubmit = output<string>();

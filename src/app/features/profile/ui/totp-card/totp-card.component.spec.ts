@@ -285,6 +285,29 @@ describe('TotpCardComponent', () => {
       expect(host.textContent).not.toContain('No pudimos leer el estado');
     });
 
+    it('warns the status it shows may be out of date when a later read failed, and offers to retry', () => {
+      create(ON);
+      const retried = vi.fn();
+      fixture.componentInstance.retry.subscribe(retried);
+      expect(host.textContent).not.toContain('No pudimos actualizar el estado');
+
+      set('refreshFailed', true);
+
+      expect(host.textContent).toContain('Activada');
+      expect(host.textContent).toContain('No pudimos actualizar el estado');
+      click('Reintentar');
+      expect(retried).toHaveBeenCalledOnce();
+    });
+
+    it('does not offer to retry the refresh while a command is running', () => {
+      create(ON);
+      set('refreshFailed', true);
+
+      set('busy', true);
+
+      expect(button('Reintentar')?.disabled).toBe(true);
+    });
+
     it('does not close on Esc, the backdrop or the X while the recovery codes are not saved', () => {
       create();
       const dismissed = vi.fn();

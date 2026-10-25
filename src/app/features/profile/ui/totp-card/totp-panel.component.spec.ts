@@ -279,6 +279,26 @@ describe('TotpPanelComponent', () => {
           recoveryCodesRemaining: 10,
         });
       });
+
+      it('warns the status may be out of date, without a toast, and drops the warning once a retry reads it', async () => {
+        expect(text()).not.toContain('No pudimos actualizar el estado');
+
+        panel().confirm('123456');
+        await answerStatus(null);
+
+        expect(text()).toContain('No pudimos actualizar el estado');
+        expect(toast.error).not.toHaveBeenCalled();
+
+        const retry = Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+        ).find(item => item.textContent?.includes('Reintentar'));
+        retry?.click();
+        fixture.detectChanges();
+        await answerStatus({ enabled: true, pending: false, recoveryCodesRemaining: 1 });
+
+        expect(text()).not.toContain('No pudimos actualizar el estado');
+        expect(text()).toContain('Activada');
+      });
     });
   });
 });

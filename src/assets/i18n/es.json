@@ -4186,6 +4186,7 @@
       "backToKey": "Volver a ver la clave",
       "loadErrorTitle": "No pudimos cargar esta sección",
       "loadErrorText": "No pudimos leer el estado. Probá de nuevo en unos segundos.",
+      "refreshErrorText": "No pudimos actualizar el estado, así que puede no estar al día. Probá de nuevo en unos segundos.",
       "retry": "Reintentar",
       "useRecovery": "No tengo mi celular: usar un código de recuperación",
       "useApp": "Usar el código de mi app",

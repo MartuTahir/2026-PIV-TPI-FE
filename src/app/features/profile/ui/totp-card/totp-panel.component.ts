@@ -43,6 +43,7 @@ const ERROR_KEYS: Record<string, string> = {
       [recoveryCodes]="recoveryCodes()"
       [error]="error()"
       [loadFailed]="loadFailed()"
+      [refreshFailed]="refreshFailed()"
       (retry)="retry()"
       (setupSubmit)="startSetup($event)"
       (confirmSubmit)="confirm($event)"
@@ -63,7 +64,8 @@ export class TotpPanelComponent {
 
   /**
    * What the card shows. A mutation answer writes it right away, and each successful read
-   * replaces it. A failed read keeps what was already known: no toast on every visit.
+   * replaces it. A failed read keeps what was already known, and `refreshFailed` says it may
+   * be out of date: no toast on every visit.
    */
   protected readonly status = linkedSignal<TotpStatus | undefined, TotpStatus | null>({
     source: () => (this.statusResource.hasValue() ? this.statusResource.value() : undefined),
@@ -76,6 +78,10 @@ export class TotpPanelComponent {
   /** The read of the status failed and there is nothing to show yet, so the card offers to retry. */
   protected readonly loadFailed = computed(
     () => this.statusResource.status() === 'error' && !this.status(),
+  );
+  /** A later read failed while a status is shown, so the card warns it may be out of date. */
+  protected readonly refreshFailed = computed(
+    () => this.statusResource.status() === 'error' && !!this.status(),
   );
 
   protected startSetup(password: string): void {

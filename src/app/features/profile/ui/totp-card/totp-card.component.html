@@ -14,6 +14,15 @@
       <app-help-hint [topic]="help.totp" />
     </div>
 
+    @if (refreshFailed() && status()) {
+      <generic-callout tone="warning" density="compact">
+        {{ 'profile.totp.refreshErrorText' | t }}
+        <generic-button action variant="ghost" size="sm" [disabled]="busy()" (click)="retry.emit()">
+          {{ 'profile.totp.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+
     @if (loadFailed() && !status()) {
       <generic-callout tone="danger" density="compact">
         {{ 'profile.totp.loadErrorText' | t }}
