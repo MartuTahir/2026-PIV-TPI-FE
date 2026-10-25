@@ -278,8 +278,6 @@
               @if (p.attachments && p.attachments.length > 0) {
                 <app-post-attachments
                   [attachments]="p.attachments"
-                  [previewUrls]="attachmentUrls()"
-                  [previewFailedIds]="attachmentUrlFailures()"
                   [currentUserId]="currentUserId()"
                   [isReadOnly]="isReadOnly()"
                   [isLocked]="p.status === 'LOCKED'"

@@ -23695,6 +23695,15 @@
           "loading": "Cargando vista previa",
           "error": "No se pudo mostrar {{ filename }}. Probá descargarla.",
           "thumbnailError": "Sin vista previa"
+        },
+        "text": {
+          "copy": "Copiar",
+          "copyAria": "Copiar el contenido de {{ filename }}",
+          "copied": "Copiado",
+          "copyError": "No se pudo copiar. Descargá el archivo para usar su contenido.",
+          "loading": "Cargando el contenido del archivo",
+          "error": "No se pudo mostrar el contenido del archivo. Probá descargarlo.",
+          "truncated": "El archivo pesa más de 1 MB: solo se muestra el comienzo. Descargalo para verlo completo."
         }
       },
       "errors": {

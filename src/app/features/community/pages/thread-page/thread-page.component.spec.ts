@@ -273,6 +273,7 @@ describe('ThreadPageComponent', () => {
         fileSize: 2048,
         contentType: 'image/png',
         uploadedByUserId: 'user-other',
+        previewUrl: 'https://garage.example.com/diagram.png?signed=preview',
       },
     ],
     comments: [],
@@ -307,8 +308,17 @@ describe('ThreadPageComponent', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
   });
   beforeEach(async () => {
+    // The text preview of an attachment reads its file with fetch.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: () => Promise.resolve(new TextEncoder().encode('code').buffer),
+      }),
+    );
     communityService = {
       getPostThread: vi.fn().mockReturnValue(of(mockPost)),
       createAnswer: vi.fn(),
@@ -673,6 +683,28 @@ describe('ThreadPageComponent', () => {
       true,
     );
     expect(component.attachmentUploads()).toEqual([]);
+  });
+
+  it('shows attachments from the preview URLs of the detail without signing one per image', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(communityService.getAttachmentDownloadUrl).not.toHaveBeenCalled();
+    const img = (fixture.nativeElement as HTMLElement).querySelector('app-post-attachments img');
+    expect(img?.getAttribute('src')).toBe('https://garage.example.com/diagram.png?signed=preview');
+  });
+
+  it('signs a preview for an uploaded text file, which the upload answer does not carry', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.onAttachmentFilesSelected([new File(['code'], 'Main.java')]);
+    component.onUploadAttachments();
+
+    expect(communityService.getAttachmentDownloadUrl).toHaveBeenCalledWith('attachment-uploaded');
+    const uploaded = component.post()?.attachments.find(item => item.id === 'attachment-uploaded');
+    expect(uploaded?.previewUrl).toBe('https://garage.example.com/file?signed=true');
   });
 
   it('keeps a failed thread upload retryable and does not add it before confirmation', async () => {

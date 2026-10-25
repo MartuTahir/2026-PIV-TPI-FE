@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   attachmentIcon,
   attachmentPreviewKind,
+  fetchTextPreview,
   formatFileSize,
+  TEXT_PREVIEW_MAX_BYTES,
   safePreviewUrl,
 } from './attachment-preview';
 
@@ -57,5 +59,47 @@ describe('attachmentIcon', () => {
     expect(attachmentIcon('source.zip')).toBe('folder');
     expect(attachmentIcon('diagram.png')).toBe('eye');
     expect(attachmentIcon('Main.java')).toBe('scroll');
+  });
+});
+
+describe('fetchTextPreview', () => {
+  const answer = (body: Uint8Array | string, ok = true): Response =>
+    ({
+      ok,
+      status: ok ? 200 : 403,
+      arrayBuffer: () =>
+        Promise.resolve((typeof body === 'string' ? new TextEncoder().encode(body) : body).buffer),
+    }) as Response;
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads the file without credentials and returns it as text', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(answer('SELECT 1;\n  -- ñ'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(fetchTextPreview('https://s3.test/a.sql')).resolves.toEqual({
+      text: 'SELECT 1;\n  -- ñ',
+      truncated: false,
+    });
+    expect(fetchMock).toHaveBeenCalledWith('https://s3.test/a.sql', {
+      credentials: 'omit',
+      signal: undefined,
+    });
+  });
+
+  it('keeps only the first megabyte of a larger file and says it was cut', async () => {
+    const bytes = new Uint8Array(TEXT_PREVIEW_MAX_BYTES + 10).fill(97);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(bytes)));
+
+    const preview = await fetchTextPreview('https://s3.test/big.txt');
+
+    expect(preview.truncated).toBe(true);
+    expect(preview.text).toHaveLength(TEXT_PREVIEW_MAX_BYTES);
+  });
+
+  it('fails on an error status, such as an expired URL', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer('denied', false)));
+
+    await expect(fetchTextPreview('https://s3.test/a.txt')).rejects.toThrow();
   });
 });

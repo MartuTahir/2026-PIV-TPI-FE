@@ -77,3 +77,33 @@ export function attachmentIcon(filename: string): GenericIconName {
   if (attachmentPreviewKind(filename) === 'image') return 'eye';
   return 'scroll';
 }
+
+/** Bytes of a text file the preview shows; the rest is left to the download. */
+export const TEXT_PREVIEW_MAX_BYTES = 1024 * 1024;
+
+/** The text of an attachment as the preview shows it. */
+export interface TextPreview {
+  text: string;
+  /** The file is larger than {@link TEXT_PREVIEW_MAX_BYTES} and only its start is shown. */
+  truncated: boolean;
+}
+
+/**
+ * Reads a text attachment from its preview URL, without cookies (the URL carries its own
+ * signature). The whole file is read and cut here rather than asked for with a `Range` header:
+ * uploads are capped at 5 MB, and a plain GET needs no CORS preflight nor proxy support for ranges.
+ * A character split by the cut decodes as a replacement mark, which is fine for a preview.
+ * @param url the presigned preview URL
+ * @param signal aborts the request when the preview goes away
+ * @returns the text, cut at {@link TEXT_PREVIEW_MAX_BYTES}
+ */
+export async function fetchTextPreview(url: string, signal?: AbortSignal): Promise<TextPreview> {
+  const response = await fetch(url, { credentials: 'omit', signal });
+  if (!response.ok) {
+    throw new Error(`Text preview failed with status ${response.status}`);
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const truncated = bytes.byteLength > TEXT_PREVIEW_MAX_BYTES;
+  const shown = truncated ? bytes.subarray(0, TEXT_PREVIEW_MAX_BYTES) : bytes;
+  return { text: new TextDecoder().decode(shown), truncated };
+}
