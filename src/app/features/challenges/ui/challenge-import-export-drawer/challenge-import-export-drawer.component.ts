@@ -25,6 +25,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   ChallengeCreateFormValues,
@@ -75,6 +76,7 @@ const SAMPLE = {
     GenericTextarea,
     GenericBadge,
     GenericIcon,
+    OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './challenge-import-export-drawer.component.html',
