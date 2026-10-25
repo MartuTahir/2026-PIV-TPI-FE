@@ -119,7 +119,7 @@ export class ActiveSessionsPageComponent {
   });
 
   protected readonly rows = computed<GenericTableRow[]>(() => {
-    const locale = this.i18n.lang() === 'es' ? 'es-AR' : 'en-US';
+    const locale = this.i18n.locale();
     const now = Date.now();
     return this.otherSessions().map(session => ({
       id: session.id,
@@ -151,7 +151,7 @@ export class ActiveSessionsPageComponent {
     if (date.getTime() <= 0 || Number.isNaN(date.getTime())) {
       return this.i18n.t('profile.sessions.noData');
     }
-    return date.toLocaleString(this.i18n.lang() === 'es' ? 'es-AR' : 'en-US', {
+    return date.toLocaleString(this.i18n.locale(), {
       dateStyle: 'medium',
       timeStyle: 'short',
     });

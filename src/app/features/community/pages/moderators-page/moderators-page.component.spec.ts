@@ -86,6 +86,7 @@ describe('ModeratorsPageComponent', () => {
         provideFakeI18n({
           'core.helpHint.trigger': 'Ayuda: {{ topic }}',
           'community.help.moderators.title': 'Moderadores',
+          'community.moderators.page.back': 'Volver a moderación',
         }),
         provideRouter([]),
         { provide: ToastService, useValue: toast },
@@ -131,6 +132,28 @@ describe('ModeratorsPageComponent', () => {
     if (!button) throw new Error('Assign button not rendered');
     return button;
   }
+
+  it('goes back to the moderation tray from above the heading', () => {
+    render();
+
+    const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
+    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community/moderation');
+    expect(link?.textContent?.trim()).toBe('Volver a moderación');
+    expect(
+      link!.compareDocumentPosition(host.querySelector('.moderators-head')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('keeps the way back when the caller may not assign moderators', () => {
+    communityStore.setMe(me(false));
+    canAssign.set(false);
+    render();
+
+    expect(host.querySelector('app-back-link a')?.getAttribute('href')).toBe(
+      '/courses/cohort-1/community/moderation',
+    );
+  });
 
   it('explains moderators from a help button beside the title, not inside the heading', () => {
     render();

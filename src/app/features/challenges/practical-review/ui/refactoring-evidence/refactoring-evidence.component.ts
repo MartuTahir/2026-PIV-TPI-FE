@@ -60,6 +60,8 @@ export class RefactoringEvidenceComponent {
   readonly loading = input(false);
   readonly error = input(false);
   readonly showAudit = input(false);
+  /** Whether the published grade is the LLM one: its gates cap nothing, unlike the internal one. */
+  readonly llmGraded = input(false);
 
   readonly retry = output<void>();
 
@@ -86,9 +88,11 @@ export class RefactoringEvidenceComponent {
     return this.i18n.t(`${KEY}.behavior.tests`, { passed, total });
   });
 
-  readonly maintainabilityTone = computed<'success' | 'gold' | 'neutral'>(() => {
+  readonly maintainabilityTone = computed<'success' | 'gold' | 'danger' | 'neutral'>(() => {
     const improved = this.evidence()?.maintainability?.improved;
-    return improved === true ? 'success' : improved === false ? 'gold' : 'neutral';
+    if (improved === true) return 'success';
+    if (improved === false) return this.llmGraded() ? 'gold' : 'danger';
+    return 'neutral';
   });
 
   readonly maintainabilityLabelKey = computed(() => {

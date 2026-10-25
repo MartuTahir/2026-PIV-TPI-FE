@@ -119,6 +119,7 @@ describe('requirementCanvasOf', () => {
       ['u2', false],
       ['u3', false],
     ]);
+    expect(canvas?.units.map(item => item.self)).toEqual([false, true, false]);
     expect(canvas?.units[0].nodeNames).toEqual(['Nodo a', 'Nodo b']);
   });
 

@@ -98,6 +98,8 @@ export interface PracticalChallengeDetail {
   readonly language: ProgrammingLanguage | string;
   readonly repositoryUrl: string;
   readonly versionCommitSha: string;
+  /** Frontend enum next to Java (`NONE`, `ANGULAR`, ...); absent means `NONE`. */
+  readonly frontendKind?: string;
 }
 
 /**

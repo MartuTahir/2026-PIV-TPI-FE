@@ -34,6 +34,8 @@ export interface RequirementUnit {
   readonly order: number;
   /** The unit comes before the owner unit, so a unit rule can require it. */
   readonly eligible: boolean;
+  /** The owner unit itself: shown as context, never selectable. */
+  readonly self?: boolean;
   /** Names of the unit's nodes, only to draw them inside the shape. */
   readonly nodeNames: readonly string[];
   /** What the rule can require inside this unit: only a node owner has targets. */
@@ -69,6 +71,7 @@ export function requirementCanvasOf(
         name: section.name,
         order,
         eligible: order < index,
+        self: order === index,
         nodeNames: section.activities.filter(isEditableActivity).map(node => node.name),
         items: [],
       })),

@@ -37,8 +37,8 @@ describe('RelativeTimePipe', () => {
     const fiveMin = new Date('2026-10-21T11:55:00Z');
     const threeDays = new Date('2026-10-18T12:00:00Z');
 
-    expect(formatRelativeTime(justNow, now, 'es')).toBe('recién');
-    expect(formatRelativeTime(justNow, now, 'en')).toBe('just now');
+    expect(formatRelativeTime(justNow, now, 'es')).toBe('ahora');
+    expect(formatRelativeTime(justNow, now, 'en')).toBe('now');
 
     expect(formatRelativeTime(fiveMin, now, 'es')).toBe('hace 5 minutos');
     expect(formatRelativeTime(fiveMin, now, 'en')).toBe('5 minutes ago');

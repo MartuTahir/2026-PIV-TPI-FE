@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, type UrlTree } from '@angular/router';
 
 import { catchError, distinctUntilChanged, of, startWith, switchMap } from 'rxjs';
 
@@ -112,6 +112,8 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
+  GenericDisclosure,
+  GenericDropdown,
   GenericEmptyState,
   GenericInput,
   GenericIcon,
@@ -120,6 +122,7 @@ import {
   GenericSelect,
   GenericSwitch,
   GenericTitle,
+  type GenericMenuItem,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
@@ -349,6 +352,8 @@ function linesFor(s: string, untitled: string): string[] {
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
+    GenericDisclosure,
+    GenericDropdown,
     GenericEmptyState,
     GenericInput,
     GenericIcon,
@@ -1279,6 +1284,44 @@ export class CourseMapPageComponent {
   );
   readonly selectedUnitId = computed(() => this.selected()?.sectionId ?? '');
 
+  /** Folded sections of the selected node's panel: closed until the teacher asks for them (M-11). */
+  readonly requirementsSectionOpen = signal(false);
+  readonly locationSectionOpen = signal(false);
+
+  /**
+   * The less frequent actions of the selected node, behind one menu so the panel keeps a single
+   * primary action. The destructive one goes last (M-11).
+   */
+  readonly nodeMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const items: GenericMenuItem[] = [];
+    if (this.hasMaterial()) {
+      items.push({ id: 'material', label: this.i18n.t('courseMap.viewMaterial') });
+    }
+    items.push({ id: 'connect', label: `${this.i18n.t('courseMap.connect')} (C)` });
+    items.push({ id: 'delete', label: this.i18n.t('courseMap.delete'), danger: true });
+    return items;
+  });
+
+  onNodeMenuSelect(item: GenericMenuItem): void {
+    switch (item.id) {
+      case 'material':
+        this.openMaterial();
+        break;
+      case 'connect':
+        this.startConnectMode();
+        break;
+      case 'delete':
+        this.requestRemoveSelected();
+        break;
+    }
+  }
+
+  /** Name of the unit the selected node lives in, shown while the location section is folded. */
+  readonly selectedUnitName = computed(
+    () => this.unitOptions().find(option => option.value === this.selectedUnitId())?.label ?? '',
+  );
+
   /** Moves the selected node to the unit picked in the panel: the keyboard path of the drag. */
   onMoveUnitChange(sectionId: string): void {
     const node = this.selected();
@@ -1567,10 +1610,13 @@ export class CourseMapPageComponent {
   }
 
   /** Where the requirements picker goes back to: this map, as it is now. */
-  requirementsLink(owner: 'node' | 'section', id: string): string {
+  requirementsLink(owner: 'node' | 'section', id: string): UrlTree {
     const course = this.store.courseCohortId() ?? '';
-    const returnUrl = encodeURIComponent(this.router.url);
-    return `/roadmap/teacher/course/${course}/requirements?owner=${owner}&id=${id}&returnUrl=${returnUrl}`;
+    // A UrlTree keeps `?owner=…&id=…&returnUrl=…` as query params; a string with the query inside
+    // was encoded as part of the path and led to the not-found page.
+    return this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
+      queryParams: { owner, id, returnUrl: this.router.url },
+    });
   }
 
   /**

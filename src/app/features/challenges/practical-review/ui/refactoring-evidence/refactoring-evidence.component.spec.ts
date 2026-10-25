@@ -52,12 +52,14 @@ describe('RefactoringEvidenceComponent', () => {
       loading: boolean;
       error: boolean;
       showAudit: boolean;
+      llmGraded: boolean;
     }> = {},
   ): void => {
     fixture.componentRef.setInput('evidence', 'evidence' in patch ? patch.evidence : view());
     fixture.componentRef.setInput('loading', patch.loading ?? false);
     fixture.componentRef.setInput('error', patch.error ?? false);
     fixture.componentRef.setInput('showAudit', patch.showAudit ?? false);
+    fixture.componentRef.setInput('llmGraded', patch.llmGraded ?? false);
     fixture.detectChanges();
   };
 
@@ -85,6 +87,18 @@ describe('RefactoringEvidenceComponent', () => {
     const root = elementOf(fixture);
     expect(root.textContent).toContain('Sin evaluar');
     expect(root.textContent).not.toContain('No preservado');
+  });
+
+  it('uses danger for a failed deterministic gate and gold for the LLM grade', () => {
+    const failed = refactoringEvidenceView({
+      maintainability: { improved: false },
+    })!;
+    fixture.componentRef.setInput('evidence', failed);
+    fixture.componentRef.setInput('llmGraded', false);
+    expect(fixture.componentInstance.maintainabilityTone()).toBe('danger');
+
+    fixture.componentRef.setInput('llmGraded', true);
+    expect(fixture.componentInstance.maintainabilityTone()).toBe('gold');
   });
 
   it('shows the audit identifiers only when asked', () => {
