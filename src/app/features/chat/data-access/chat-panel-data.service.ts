@@ -5,6 +5,7 @@ import { Observable, catchError, forkJoin, of, tap, throwError } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { I18nPort } from '../../../core/i18n';
+import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 import type {
   CohortParticipant,
@@ -422,7 +423,7 @@ export class ChatPanelDataService {
     const role = this.actorRole();
     if (role !== 'ADMIN' && role !== 'PROFESSOR') return;
     this.http
-      .get<readonly DirectoryUser[]>('/users')
+      .get<readonly DirectoryUser[]>('/users', { context: skipErrorToast() })
       .pipe(
         catchError(() => of<readonly DirectoryUser[]>([])),
         takeUntilDestroyed(this.destroyRef),
@@ -487,6 +488,7 @@ export class ChatPanelDataService {
     return this.http
       .get<CohortParticipantPageResponse>(
         `/course/course-cohorts/${encodeURIComponent(cohortId)}/participants?role=${role}&page=0&size=100`,
+        { context: skipErrorToast() },
       )
       .pipe(
         catchError(() => of<CohortParticipantPageResponse>({ content: [] })),

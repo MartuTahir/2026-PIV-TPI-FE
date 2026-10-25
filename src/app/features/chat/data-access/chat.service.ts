@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import {
   ChannelMuteState,
   ChannelMessagePage,
@@ -24,9 +24,10 @@ const CHAT_API = '/notifications/chat';
 /**
  * Context of the calls that the chat panel makes for its own sake (badges, channel lookup,
  * directory) and whose failure it already absorbs: the person did not ask for them, so a toast
- * about a channel they never opened only gets in the way.
+ * about a channel they never opened only gets in the way. A new context per call, because the
+ * interceptor writes to it when it retries a 503.
  */
-const QUIET_FAILURE = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+const quietFailure = (): { context: HttpContext } => ({ context: skipErrorToast() });
 
 /** Lines asked for around one message: 15 before, the message and 15 after (HU3/16). */
 export const AROUND_PAGE_SIZE = 31;
@@ -110,7 +111,7 @@ export class ChatService {
     return this.http.post<ConversationOffer[], DirectoryRequest>(
       `${CHAT_API}/directory`,
       request,
-      QUIET_FAILURE,
+      quietFailure(),
     );
   }
 
@@ -144,7 +145,7 @@ export class ChatService {
     return this.http.post<unknown, Record<string, never>>(
       `${CHAT_API}/channels/${channelId}/read`,
       {},
-      QUIET_FAILURE,
+      quietFailure(),
     );
   }
 
@@ -168,7 +169,7 @@ export class ChatService {
    * `GET /api/notifications/chat/unread`.
    */
   unreadBreakdown(): Observable<ChatUnreadBreakdown> {
-    return this.http.get<ChatUnreadBreakdown>(`${CHAT_API}/unread`, QUIET_FAILURE);
+    return this.http.get<ChatUnreadBreakdown>(`${CHAT_API}/unread`, quietFailure());
   }
 
   /**
@@ -177,7 +178,7 @@ export class ChatService {
    */
   fetchCourseChannel(courseId: string): Observable<CourseChannel> {
     return this.http
-      .get<unknown>(`${CHAT_API}/courses/${courseId}/channel`, QUIET_FAILURE)
+      .get<unknown>(`${CHAT_API}/courses/${courseId}/channel`, quietFailure())
       .pipe(map(normalizeCourseChannel));
   }
 }
