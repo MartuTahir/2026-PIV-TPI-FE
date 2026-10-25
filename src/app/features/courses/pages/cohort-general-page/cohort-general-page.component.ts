@@ -17,7 +17,7 @@ import {
   Injector,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 
@@ -37,6 +37,8 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
+import { CourseContentService } from '../../data-access/course-content.service';
+import { countReadyResourcesBySection } from '../../data-access/section-resource-counts';
 import {
   courseCodeMessage,
   errorStatus,
@@ -132,8 +134,17 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
               <app-help-hint [topic]="help.sectionVisibility" />
             }
           </span>
-          @if (canWrite()) {
-            <ng-container ngProjectAs="[actions]">
+          <ng-container ngProjectAs="[actions]">
+            @if (sections().length > 0) {
+              <generic-button variant="ghost" size="sm" (click)="toggleExpandAll()">
+                {{
+                  allExpanded()
+                    ? ('courses.general.collapseAll' | t)
+                    : ('courses.general.expandAll' | t)
+                }}
+              </generic-button>
+            }
+            @if (canWrite()) {
               <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                 {{ 'courses.general.newSection' | t }}
               </generic-button>
@@ -143,8 +154,8 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
                 [items]="workspaceItems()"
                 (itemSelect)="onWorkspaceAction($event)"
               />
-            </ng-container>
-          }
+            }
+          </ng-container>
         </app-course-tab-header>
       }
 
@@ -225,6 +236,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
                 [restrictions]="restrictionSummariesById()"
                 [mutatingId]="mutatingSectionId()"
                 [isDragging]="isDraggingSection()"
+                [expandAll]="allExpanded()"
                 (action)="handleSectionAction($event.section, $event.item)"
                 (completionRequested)="toggleSectionCompletion($event)"
               />
@@ -370,6 +382,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
 export class CohortGeneralPageComponent {
   private readonly injector = inject(Injector);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly logger = inject(LoggerService);
   private readonly facade = inject(CohortContextFacade);
   private readonly cohortGroupsService = inject(CohortGroupsService);
@@ -440,17 +453,46 @@ export class CohortGeneralPageComponent {
     return [...optimisticRoots, ...roots.filter(section => !includedIds.has(section.id))];
   });
 
+  private readonly contentService = inject(CourseContentService);
+
+  /** Contents of every section, read once: the cards and the summary count its resources. */
+  private readonly sectionContents = this.contentService.listContentsBySection(
+    () => this.cohortId(),
+    () => this.allSections().map(section => section.id),
+  );
+
+  /** Published resources per section id; null while they load or after a failure. */
+  readonly resourceCounts = computed<ReadonlyMap<string, number> | null>(() => {
+    if (this.sectionContents.error()) {
+      return null;
+    }
+    const contents = this.sectionContents.value();
+    return contents ? countReadyResourcesBySection(contents) : null;
+  });
+
+  /** State of expand/collapse all sections; null initially to respect individual defaults. */
+  readonly allExpanded = signal<boolean | null>(null);
+
+  toggleExpandAll(): void {
+    this.allExpanded.update(v => !v);
+  }
+
   /**
    * Compact "N units · M activities" summary shown under the content heading. The activities are
-   * the roadmap nodes living inside the units (Courses no longer counts them per section, since the
-   * content of a unit is its roadmap nodes).
+   * the published resources of the sections plus the other roadmap nodes of the units (challenges
+   * and the like). A reading node points to one of those resources, so it is not counted twice;
+   * while the resources load, the reading nodes stand in for them.
    */
   readonly contentSummary = computed<string>(() => {
     this.i18n.lang();
     const units = this.sections().length;
-    const activities = this.roadmapStore
-      .sections()
-      .reduce((total, section) => total + section.activities.length, 0);
+    const nodes = this.roadmapStore.sections().flatMap(section => section.activities);
+    const readings = nodes.filter(node => node.type === 'theory').length;
+    const counts = this.resourceCounts();
+    const resources = counts
+      ? [...counts.values()].reduce((total, count) => total + count, 0)
+      : readings;
+    const activities = resources + nodes.length - readings;
     if (units === 0 && activities === 0) return '';
     return this.i18n.t('courses.general.contentSummary', { units, activities });
   });
@@ -512,6 +554,16 @@ export class CohortGeneralPageComponent {
   private sectionReorderEpoch = 0;
 
   constructor() {
+    const qp = this.route.snapshot.queryParamMap;
+    const targetSection = qp.get('sectionId');
+    const targetAction = qp.get('action');
+    if (targetSection) {
+      this.allExpanded.set(true);
+    }
+    if (targetAction === 'add-resource' || targetAction === 'add-challenge') {
+      this.assistantOpen.set(true);
+    }
+
     effect(() => {
       this.cohortId();
       this.sectionReorderEpoch++;
