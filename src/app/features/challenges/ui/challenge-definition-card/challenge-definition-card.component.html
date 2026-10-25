@@ -1,7 +1,11 @@
 <section class="card" aria-labelledby="hChallenge" aria-describedby="tipChallenge">
   <div class="cardh">
     <span class="ch-ic" aria-hidden="true">✎</span>
-    <h2 id="hChallenge" tabindex="0">{{ 'challengeCreate.ui.definition.title' | t }}</h2>
+    <generic-tooltip [text]="headerTitle() || ('challengeCreate.ui.definition.title' | t)">
+      <h2 id="hChallenge" class="card-title" tabindex="0">
+        {{ headerTitle() || ('challengeCreate.ui.definition.title' | t) }}
+      </h2>
+    </generic-tooltip>
     <span class="ch-tip" id="tipChallenge" role="tooltip">
       {{ 'challengeCreate.ui.definition.tooltip' | t }}
     </span>

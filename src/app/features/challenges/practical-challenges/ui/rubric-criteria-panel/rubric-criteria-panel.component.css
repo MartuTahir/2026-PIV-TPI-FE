@@ -18,6 +18,13 @@
   gap: 0.25rem 0.75rem;
 }
 
+.criteria-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1, 0.25rem);
+  min-width: 0;
+}
+
 .criteria-head h3 {
   margin: 0;
   font-size: var(--fs-h3);
@@ -30,7 +37,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.criteria-intro {
+.criteria-empty {
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
@@ -38,7 +45,21 @@
 }
 
 .criteria-policy {
-  max-width: 28rem;
+  width: 100%;
+  max-width: none;
+}
+
+.criteria-groups generic-disclosure {
+  display: block;
+  border-inline-start: 3px solid var(--accent-primary);
+
+  --fs-h2: 18px;
+  --fs-h2-px: 18px;
+}
+
+:host-context(:root:not([data-appearance='sober'])) .criteria-groups generic-disclosure {
+  --font-retro: var(--font-arcade);
+  --fs-h2-px: 18px;
 }
 
 /* Two columns when there is room, so a group of criteria does not turn into a long column. */
@@ -55,10 +76,10 @@
   min-width: 0;
 }
 
-/* Groups side by side when there is room: eleven closed headers must not become a long column. */
+/* Keep category disclosures in one vertical sequence, regardless of available width. */
 .criteria-groups {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 0.5rem;
+  gap: 1rem;
 }

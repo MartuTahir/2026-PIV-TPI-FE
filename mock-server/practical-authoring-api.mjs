@@ -77,7 +77,7 @@ export function registerPracticalAuthoringMock(app, { requireSession }) {
       createdAt: Date.now(),
       retriedAt: null,
       committed: null,
-      courseCohortId: null,
+      courseCohortId: DEMO_IDS.includes(id) ? 'mock-course-cohort' : null,
       ...extra,
     };
     if (state.scenario === 'demo-ready') state.createdAt -= readyAfterMs;

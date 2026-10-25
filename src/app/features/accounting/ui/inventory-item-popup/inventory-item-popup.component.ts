@@ -9,9 +9,9 @@ import {
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import type { HorizontalConnectionPos } from '@angular/cdk/overlay';
 
-import { GenericButton, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
-import type { AccountingItem } from '../../data-access/accounting.models';
+import type { AccountingItem, ItemScopeSection } from '../../data-access/accounting.models';
 import { TPipe } from '../../../../core/i18n';
 import { MascotComponent } from '../../../../core/ui/mascot/mascot.component';
 import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
@@ -29,7 +29,15 @@ export interface ItemUses {
  */
 @Component({
   selector: 'app-inventory-item-popup',
-  imports: [CdkTrapFocus, TPipe, GenericButton, GenericIcon, GenericItemIcon, MascotComponent],
+  imports: [
+    CdkTrapFocus,
+    TPipe,
+    GenericBadge,
+    GenericButton,
+    GenericIcon,
+    GenericItemIcon,
+    MascotComponent,
+  ],
   templateUrl: './inventory-item-popup.component.html',
   styleUrl: './inventory-item-popup.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,15 +48,13 @@ export class InventoryItemPopupComponent {
   readonly from = input.required<'pool' | 'slot'>();
   /** Units of the item in the list. */
   readonly free = input(0);
-  /** Key of the name of the item's scope. */
-  readonly scopeKey = input.required<string>();
+  /** The item's kind of challenge, shown as its badge. */
+  readonly section = input.required<ItemScopeSection>();
   readonly description = input<string | null>(null);
   readonly uses = input<ItemUses | null>(null);
   /** Why a unit of the list has no slot to go to now; `null` when it has one. */
   readonly noSlotReason = input<string | null>(null);
   readonly saving = input(false);
-  /** A unit of a slot that no challenge would use, since another of its effect goes first. */
-  readonly spare = input(false);
   readonly mood = input<MascotMood>('happy');
   /** The popup opened above the tile, so its arrow points down. */
   readonly above = input(false);
