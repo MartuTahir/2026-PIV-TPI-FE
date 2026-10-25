@@ -7,6 +7,7 @@ import {
   inject,
   input,
   output,
+  linkedSignal,
   signal,
 } from '@angular/core';
 
@@ -264,6 +265,8 @@ export interface PrerequisiteRow {
     /* A unit or a subsection reads as a header: heavier text, its own surface and the line that
        closes it, so it never looks like one more node. */
     .section-row {
+      /* A little air above a header, so the group it opens reads as its own block. */
+      margin-block-start: var(--space-2);
       border-block-end: 1px solid var(--tpi-border);
       border-radius: var(--radius-control);
       background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-surface));
@@ -323,6 +326,7 @@ export interface PrerequisiteRow {
       font-weight: 500;
     }
     .node-row {
+      margin-block-start: var(--space-1);
       border: 2px solid transparent;
       border-radius: var(--radius-control);
       height: auto;
@@ -398,8 +402,21 @@ export class PrerequisitePickerComponent {
   /** Esc while selecting: the caller drops the pick it owns. */
   readonly cleared = output<void>();
 
-  /** Sections the teacher closed; one starts open, so its content is read without a step. */
-  private readonly closed = signal<ReadonlySet<string>>(new Set<string>());
+  /** Every unit and subsection: the picker starts with the whole list folded. */
+  private readonly allSectionIds = computed<ReadonlySet<string>>(() => {
+    const ids = new Set<string>();
+    const walk = (list: readonly PrerequisiteSection[]): void => {
+      for (const section of list) {
+        ids.add(section.element.id);
+        walk(section.sections);
+      }
+    };
+    walk(this.sections());
+    return ids;
+  });
+
+  /** Sections the teacher closed; it starts with every section closed. */
+  private readonly closed = linkedSignal<ReadonlySet<string>>(() => this.allSectionIds());
 
   private readonly orders = computed(
     () => new Map(this.selected().map((id, index) => [id, index + 1])),
