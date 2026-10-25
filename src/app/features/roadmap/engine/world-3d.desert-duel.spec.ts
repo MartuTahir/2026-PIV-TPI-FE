@@ -75,6 +75,15 @@ interface DuelInternals {
   disposeDesertDuel(): void;
 }
 
+/** Advance using normal frames rather than a single background-tab catch-up. */
+function advance(state: DuelInternals, seconds: number): void {
+  for (let remaining = seconds; remaining > 1e-6;) {
+    const dt = Math.min(remaining, 1 / 30);
+    state.updateDesertDuel(0, dt);
+    remaining -= dt;
+  }
+}
+
 describe('complete desert gunslingers', () => {
   let state: DuelInternals;
   const modular = vi.fn();
@@ -115,6 +124,15 @@ describe('complete desert gunslingers', () => {
     state.disposeDesertDuel();
     vi.clearAllMocks();
     vi.restoreAllMocks();
+  });
+
+  it('bounds cosmetic catch-up after a long background-tab frame', async () => {
+    await state.initDesertDuel(0, 0, 20);
+    const model = state.desertDuelState.duelistA;
+    const matrices = vi.spyOn(model, 'updateMatrixWorld');
+    state.updateDesertDuel(120, 120);
+    expect(matrices.mock.calls.length).toBeLessThan(100);
+    expect(state.desertDuelState.hits).toEqual([0, 0]);
   });
 
   it('does not attach a duel whose model loading finished after disposal', async () => {
@@ -204,7 +222,7 @@ describe('complete desert gunslingers', () => {
     await state.initDesertDuel(0, 0, 20);
     const model = state.desertDuelState.duelistA;
     const start = model.position.x;
-    state.updateDesertDuel(0.6, 0.6);
+    advance(state, 0.6);
     expect(Math.abs(model.position.x - start)).toBeGreaterThan(0.1);
     expect(new THREE.Box3().setFromObject(model, true).min.y).toBeCloseTo(-0.24, 3);
   });
@@ -229,13 +247,13 @@ describe('complete desert gunslingers', () => {
     const feet = [duelistA.position.y, duelistB.position.y];
     const aimA = gunA.quaternion.clone();
     const aimB = gunB.quaternion.clone();
-    state.updateDesertDuel(1.1, 1.1);
+    advance(state, 1.1);
     expect(gunA.quaternion.angleTo(aimA)).toBeGreaterThan(0.05);
-    state.updateDesertDuel(1.7, 0.6);
+    advance(state, 0.6);
     expect(gunA.quaternion.angleTo(aimA)).toBeLessThan(0.001);
-    state.updateDesertDuel(2.7, 1);
+    advance(state, 1);
     expect(gunB.quaternion.angleTo(aimB)).toBeGreaterThan(0.05);
-    state.updateDesertDuel(3.3, 0.6);
+    advance(state, 0.6);
     expect(gunB.quaternion.angleTo(aimB)).toBeLessThan(0.001);
     expect([duelistA.position.y, duelistB.position.y]).toEqual(feet);
     for (const model of [duelistA, duelistB]) {
@@ -245,12 +263,12 @@ describe('complete desert gunslingers', () => {
 
   it('misses without damage, then reacts only after a centered shot reaches its target', async () => {
     await state.initDesertDuel(0, 0, 20);
-    state.updateDesertDuel(3.3, 3.3);
+    advance(state, 3.3);
     expect(state.desertDuelState.hits).toEqual([0, 0]);
     expect(state.desertDuelState.misses).toBe(2);
-    state.updateDesertDuel(9.05, 5.75);
+    advance(state, 5.75);
     expect(state.desertDuelState.hits).toEqual([0, 0]);
-    state.updateDesertDuel(10.3, 1.25);
+    advance(state, 1.25);
     expect(state.desertDuelState.hits[1]).toBe(1);
   });
 
@@ -258,12 +276,12 @@ describe('complete desert gunslingers', () => {
     await state.initDesertDuel(0, 0, 20);
     const position = state.desertDuelState.duelistA.position.clone();
     state.reducedMotion = true;
-    state.updateDesertDuel(20, 20);
+    advance(state, 20);
     expect(state.desertDuelState.duelistA.position.equals(position)).toBe(true);
     expect(state.desertDuelState.hits).toEqual([0, 0]);
     state.reducedMotion = false;
     state.effectsOn = false;
-    state.updateDesertDuel(20, 20);
+    advance(state, 20);
     expect(state.desertDuelState.duelistA.position.equals(position)).toBe(true);
   });
 
@@ -282,11 +300,11 @@ describe('complete desert gunslingers', () => {
     await state.initDesertDuel(0, 0, 20);
     const chest = state.desertDuelState.duelistB.getObjectByName('chest')!;
     const rest = chest.quaternion.clone();
-    state.updateDesertDuel(3.3, 3.3);
+    advance(state, 3.3);
     expect(chest.quaternion.angleTo(rest)).toBeLessThan(0.001);
-    state.updateDesertDuel(10.3, 7);
+    advance(state, 7);
     expect(chest.quaternion.angleTo(rest)).toBeGreaterThan(0.05);
-    state.updateDesertDuel(10.8, 0.5);
+    advance(state, 0.5);
     expect(chest.quaternion.angleTo(rest)).toBeLessThan(0.001);
   });
 });

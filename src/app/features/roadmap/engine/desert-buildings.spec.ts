@@ -5,6 +5,40 @@ import { DESERT_KIT } from '../domain/world-gen/desert-kit';
 import { fitDesertBuilding, batchDesertBuilding } from './desert-buildings';
 
 describe('desert buildings', () => {
+  it('fits repeatedly without shrinking or rotating again, preserving the caller scale', () => {
+    const group = new THREE.Group();
+    group.add(new THREE.Mesh(new THREE.BoxGeometry(4, 5, 6)));
+    group.scale.setScalar(2);
+    group.position.set(12, 0, -6);
+    fitDesertBuilding(group, DESERT_KIT.castle);
+    const first = new THREE.Box3().setFromObject(group);
+    fitDesertBuilding(group, DESERT_KIT.castle);
+    expect(new THREE.Box3().setFromObject(group)).toEqual(first);
+    expect(first.getSize(new THREE.Vector3()).y).toBeCloseTo(5 * 2 * 0.45);
+    group.position.set(20, 1, 8);
+    fitDesertBuilding(group, DESERT_KIT.castle);
+    const moved = new THREE.Box3().setFromObject(group);
+    expect(moved.min.y).toBeCloseTo(1.02);
+    expect(moved.getCenter(new THREE.Vector3()).x).toBeCloseTo(20);
+  });
+
+  it('ignores unused vertex colours and leaves mirrored meshes unbaked', () => {
+    const group = new THREE.Group();
+    const geometry = new THREE.BoxGeometry();
+    const colours = new Float32Array(geometry.getAttribute('position').count * 3).fill(0.1);
+    geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    const material = new THREE.MeshStandardMaterial({ color: 'red', vertexColors: false });
+    group.add(new THREE.Mesh(geometry, material));
+    const mirror = new THREE.Mesh(geometry, material);
+    mirror.scale.x = -1;
+    group.add(mirror);
+    batchDesertBuilding(group);
+    expect(mirror.parent).toBe(group);
+    const baked = group.children.find(o => o.name === 'western-building-batch') as THREE.Mesh;
+    expect(baked.geometry.getAttribute('color').getX(0)).toBe(1);
+    expect(baked.geometry.getAttribute('color').getY(0)).toBe(0);
+  });
+
   it('uses the western assets for annexes, challenges and the final building', () => {
     expect(BIOME_BUILDINGS.desert).toMatchObject({
       tower: { model: DESERT_KIT.tower },
@@ -27,7 +61,10 @@ describe('desert buildings', () => {
     expect(center.x).toBeCloseTo(12);
     expect(center.z).toBeCloseTo(-6);
     expect(box.min.y).toBeCloseTo(0.02);
-    expect(group.rotation.y).toBeCloseTo(Math.PI / 3 + Math.PI);
+    const facing = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(0, Math.PI / 3 + Math.PI, 0),
+    );
+    expect(mesh.getWorldQuaternion(new THREE.Quaternion()).angleTo(facing)).toBeLessThan(0.00001);
   });
 
   it('batches static colours without changing shape, shading or cached source resources', () => {

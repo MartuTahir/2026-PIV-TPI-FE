@@ -15,6 +15,7 @@ export interface DesertScenery {
   group: THREE.Group;
   sky: THREE.Texture;
   update(dt: number, reducedMotion: boolean): void;
+  setTimeCar(model: THREE.Group): void;
   dispose(): void;
 }
 
@@ -424,7 +425,7 @@ export function buildDesertScenery(
       }
     }
   }
-  const timeCar = timeCarModel
+  let timeCar = timeCarModel
     ? buildRailTimeCar(timeCarModel)
     : {
         group: new THREE.Group(),
@@ -452,18 +453,26 @@ export function buildDesertScenery(
 
   // Only the rolling stock fades in the deep tunnel; shared track materials stay opaque.
   const trainMaterials = new Map<THREE.Material, THREE.Material>();
-  train.traverse(object => {
-    const mesh = object as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-    if (!mesh.isMesh || mesh.material === puffMaterial) return;
-    let owned = trainMaterials.get(mesh.material);
+  const fadeMaterial = (source: THREE.Material): THREE.Material => {
+    if (source === puffMaterial) return source;
+    let owned = trainMaterials.get(source);
     if (!owned) {
-      owned = material(mesh.material.clone());
+      owned = material(source.clone());
       owned.transparent = true;
       owned.alphaTest = 0.01;
-      trainMaterials.set(mesh.material, owned);
+      trainMaterials.set(source, owned);
     }
-    mesh.material = owned;
-  });
+    return owned;
+  };
+  const prepareFade = (root: THREE.Object3D): void =>
+    root.traverse(object => {
+      const mesh = object as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
+      if (!mesh.isMesh) return;
+      mesh.material = Array.isArray(mesh.material)
+        ? mesh.material.map(fadeMaterial)
+        : fadeMaterial(mesh.material);
+    });
+  prepareFade(train);
 
   // Shared meshes become a handful of draw calls rather than hundreds of individual rocks/sleepers.
   const batch = (parent: THREE.Group): void => {
@@ -501,7 +510,9 @@ export function buildDesertScenery(
   batch(gravel);
 
   let elapsed = 0;
+  let lastReducedMotion = false;
   const update = (dt: number, reducedMotion: boolean): void => {
+    lastReducedMotion = reducedMotion;
     if (reducedMotion) {
       timeCar.updateEffects(0, 0);
       train.visible = true;
@@ -561,6 +572,18 @@ export function buildDesertScenery(
     group,
     sky,
     update,
+    setTimeCar: (model: THREE.Group): void => {
+      if (disposed) return;
+      const replacement = buildRailTimeCar(model);
+      replacement.group.position.set(4.1, -0.055, 0);
+      replacement.group.visible = timeCar.group.visible;
+      prepareFade(replacement.group);
+      timeCar.group.removeFromParent();
+      timeCar.dispose();
+      timeCar = replacement;
+      train.add(timeCar.group);
+      update(0, lastReducedMotion);
+    },
     dispose: (): void => {
       if (disposed) return;
       disposed = true;

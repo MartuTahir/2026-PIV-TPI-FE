@@ -64,6 +64,7 @@ import {
 import { CYBER, cyberDeckY } from './cyberpunk-kit';
 import { JAPAN_KIT } from './japan-kit';
 import { DESERT_KIT } from './desert-kit';
+import { desertExtraDecor } from './desert-decor';
 
 // Space (moon) biome: Quaternius' Ultimate Space Kit (CC0), lowercased into gltf/decoration/space/.
 // The kit is 4-8x bigger than the hexagon pack: world-3d.service.ts normalizes it (SPACE_SCALE).
@@ -1241,46 +1242,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         s: 0.9 + rand() * 0.3,
       });
     }
-    const isNearRoad = (t: TileRef, d: number): boolean =>
-      roads.some(rd => dist(t.q - rd.q, t.r - rd.r) === d);
-    const campSpot = free.find(
-      t => isNearRoad(t, 2) && !decor.some(d => d.q === t.q && d.r === t.r),
-    );
-    if (campSpot) {
-      decor.push({
-        ...campSpot,
-        model: ZOMBIE_CAMPFIRE,
-        ox: 0,
-        oz: 0,
-        rotY: rand() * Math.PI * 2,
-        s: 1.1,
-      });
-    }
-    const windmillSpot = free.find(
-      t => isNearRoad(t, 3) && !decor.some(d => d.q === t.q && d.r === t.r),
-    );
-    if (windmillSpot) {
-      decor.push({
-        ...windmillSpot,
-        model: 'proc:desert_windmill',
-        ox: 0,
-        oz: 0,
-        rotY: rand() * Math.PI * 2,
-        s: 1.0,
-      });
-    }
-    for (let i = 0; i < 2; i++) {
-      const fenceSpot = free.find(t => !decor.some(d => d.q === t.q && d.r === t.r));
-      if (!fenceSpot) break;
-      decor.push({
-        ...fenceSpot,
-        model: 'proc:ranch_fence',
-        ox: (rand() - 0.5) * 0.2,
-        oz: (rand() - 0.5) * 0.2,
-        rotY: rand() * Math.PI * 2,
-        s: 1.0,
-      });
-    }
+    decor.push(...desertExtraDecor(free, roads, decor, `${subjectId}:${u.id}`));
   }
 
   // Moon craters: 3 on free tiles spread along the seeded order (not the first ones in a row);

@@ -4,6 +4,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetCacheService } from './asset-cache.service';
 
 describe('AssetCacheService', () => {
+  it('rejects an obsolete western load instead of returning a clone after disposal', async () => {
+    let finish!: (value: GLTF) => void;
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValueOnce(
+      new Promise<GLTF>(resolve => {
+        finish = resolve;
+      }),
+    );
+    const assets = new AssetCacheService();
+    const pending = assets.loadDesertBuilding('/western.glb');
+    const cancelled = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    assets.dispose();
+    const obsolete = createGltf('obsolete');
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    obsolete.scene.add(mesh);
+    const geometryDisposed = vi.spyOn(mesh.geometry, 'dispose');
+    const materialDisposed = vi.spyOn(mesh.material, 'dispose');
+    finish(obsolete);
+    await cancelled;
+    expect(geometryDisposed).toHaveBeenCalledTimes(1);
+    expect(materialDisposed).toHaveBeenCalledTimes(1);
+  });
   it('shares batched western geometry between concurrent loads and releases it once', async () => {
     const scene = new THREE.Group();
     const geometry = new THREE.BoxGeometry();
@@ -119,12 +140,13 @@ describe('AssetCacheService', () => {
     const url = '/assets/roadmap/world/characters/keeper.glb';
 
     const oldModel = assets.load(url);
+    const obsolete = expect(oldModel).rejects.toMatchObject({ name: 'AbortError' });
     assets.dispose();
     const currentModel = assets.load(url);
 
     const staleGltf = createGltf('stale');
     resolveOld(staleGltf);
-    await oldModel;
+    await obsolete;
 
     const secondCurrentModel = assets.load(url);
     resolveCurrent(createGltf('current'));

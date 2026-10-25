@@ -258,7 +258,8 @@ export function buildDesertDuel(
         step(0, animate);
         return;
       }
-      let remaining = Math.min(dt, 30);
+      // Ambient animation must never catch up a whole background-tab pause in one frame.
+      let remaining = Math.min(dt, 0.1);
       while (remaining > 0.000001) {
         const delta = Math.min(remaining, 1 / 30);
         step(delta, true);

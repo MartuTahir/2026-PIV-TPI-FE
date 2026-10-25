@@ -17,6 +17,12 @@ interface DesertInternals {
   environmentGroup: THREE.Group;
   desertSceneryGroup: THREE.Group | null;
   tabletopBg: THREE.Texture;
+  arcadeBg: THREE.Texture;
+  currentTheme: 'arcade' | 'tabletop';
+  dirLight: THREE.DirectionalLight;
+  hemiLight: THREE.HemisphereLight;
+  accentLight1: THREE.PointLight;
+  accentLight2: THREE.PointLight;
   initDesertScenery(cx: number, cz: number, radius: number): Promise<void>;
   applyDesertEffectsState(on: boolean): void;
   updateDesertScenery(dt: number): void;
@@ -63,6 +69,56 @@ describe('desert immersive scenery', () => {
     state.disposeDesertScenery();
     vi.restoreAllMocks();
   });
+
+  it('accepts multi-material vehicle meshes and disposes each owned fade material', async () => {
+    const car = new THREE.Group();
+    const originals = [new THREE.MeshStandardMaterial(), new THREE.MeshStandardMaterial()];
+    car.add(new THREE.Mesh(new THREE.BoxGeometry(9, 3, 4), originals));
+    load.mockResolvedValueOnce(car);
+    await expect(state.initDesertScenery(0, 0, 20)).resolves.toBeUndefined();
+    const body = state.desertSceneryGroup!.getObjectByName('desert-delorean')!;
+    const mesh = body.getObjectByProperty('isMesh', true) as THREE.Mesh;
+    expect(Array.isArray(mesh.material)).toBe(true);
+    const owned = mesh.material as THREE.Material[];
+    expect(owned[0]).not.toBe(originals[0]);
+    const disposed = owned.map(m => vi.spyOn(m, 'dispose'));
+    state.disposeDesertScenery();
+    disposed.forEach(spy => expect(spy).toHaveBeenCalledTimes(1));
+  });
+
+  it('constructs the canyon immediately while the optional vehicle is still loading', async () => {
+    let finish!: (value: THREE.Group) => void;
+    load.mockReturnValueOnce(
+      new Promise<THREE.Group>(resolve => {
+        finish = resolve;
+      }),
+    );
+    const pending = state.initDesertScenery(0, 0, 20);
+    expect(state.desertSceneryGroup).not.toBeNull();
+    finish(new THREE.Group());
+    await pending;
+  });
+
+  it.each(['arcade', 'tabletop'] as const)(
+    'restores %s lights and backdrop after repeated FX toggles',
+    async theme => {
+      state.currentTheme = theme;
+      state.arcadeBg = new THREE.Texture();
+      state.dirLight = new THREE.DirectionalLight();
+      state.hemiLight = new THREE.HemisphereLight();
+      state.accentLight1 = new THREE.PointLight();
+      state.accentLight2 = new THREE.PointLight();
+      await state.initDesertScenery(0, 0, 20);
+      for (let i = 0; i < 3; i++) {
+        state.applyDesertEffectsState(true);
+        state.applyDesertEffectsState(false);
+        expect(state.dirLight.position.toArray()).toEqual([15, 35, 12]);
+        expect(state.scene.background).toBe(theme === 'arcade' ? state.arcadeBg : state.tabletopBg);
+        expect(state.dirLight.intensity).toBe(theme === 'arcade' ? 1.4 : 1.8);
+        expect(state.accentLight2.visible).toBe(theme === 'arcade');
+      }
+    },
+  );
 
   it('uses a procedural sky with FX on and restores the room with FX off', async () => {
     await state.initDesertScenery(0, 0, 20);
@@ -215,6 +271,7 @@ describe('desert immersive scenery', () => {
     await state.initDesertScenery(0, 0, 20);
     state.updateDesertScenery(16);
     const train = state.desertSceneryGroup!.getObjectByName('desert-train')!;
+    expect(train.getObjectByName('desert-delorean')!.visible).toBe(false);
     expect(train.visible).toBe(true);
     const position = train.position.clone();
     state.updateDesertScenery(60);

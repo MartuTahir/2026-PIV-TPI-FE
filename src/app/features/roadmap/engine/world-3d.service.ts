@@ -6,6 +6,12 @@ import { buildDesertDuel, type DesertDuel } from './desert-duel';
 import { buildDesertScenery, DESERT_DAY, type DesertScenery } from './desert-scenery';
 import { RAIL_TIME_CAR_ASSET } from './rail-time-car';
 import {
+  DESERT_DUEL_CLASSES,
+  DESERT_DUEL_CLIPS,
+  DESERT_DUEL_WEAPONS,
+  desertCharacterAsset,
+} from './desert-assets';
+import {
   applyVolcanoMaterial,
   buildProcedural,
   buildProceduralBird,
@@ -2584,8 +2590,10 @@ export class World3dService {
       const { cx, cz, radius } = this.islandBounds();
       this.islandCenterX = cx;
       this.islandCenterZ = cz;
-      await this.initDesertScenery(cx, cz, radius);
-      await this.initDesertDuel(cx, cz, radius);
+      await Promise.all([
+        this.initDesertScenery(cx, cz, radius),
+        this.initDesertDuel(cx, cz, radius),
+      ]);
     }
 
     this.refreshVisibility();
@@ -6172,47 +6180,65 @@ export class World3dService {
       if (this.accentLight2) this.accentLight2.intensity = 0;
       this.updateDesertScenery(0);
     } else {
-      this.scene.background = this.tabletopBg ?? new THREE.Color(0x231610);
-      this.scene.fog = new THREE.Fog(0x231610, 50, 130);
+      const arcade = this.currentTheme === 'arcade';
+      this.scene.background =
+        (arcade ? this.arcadeBg : this.tabletopBg) ?? new THREE.Color(arcade ? 0x0f0b1a : 0x231610);
+      this.scene.fog = new THREE.Fog(
+        arcade ? 0x0f0b1a : 0x231610,
+        arcade ? 40 : 50,
+        arcade ? 120 : 130,
+      );
       if (this.hemiLight) {
-        this.hemiLight.color.setHex(0xfff1e0);
-        this.hemiLight.groundColor.setHex(0x3d271d);
-        this.hemiLight.intensity = 1.1;
+        this.hemiLight.color.setHex(arcade ? 0xd8b4fe : 0xfff1e0);
+        this.hemiLight.groundColor.setHex(arcade ? 0x1e1b4b : 0x3d271d);
+        this.hemiLight.intensity = arcade ? 0.9 : 1.1;
       }
       if (this.dirLight) {
-        this.dirLight.color.setHex(0xffedd5);
-        this.dirLight.intensity = 1.8;
+        this.dirLight.position.set(15, 35, 12);
+        this.dirLight.color.setHex(arcade ? 0xf8fafc : 0xffedd5);
+        this.dirLight.intensity = arcade ? 1.4 : 1.8;
       }
       if (this.accentLight1) {
-        this.accentLight1.position.set(0, 15, 0);
-        this.accentLight1.color.setHex(0xf59e0b);
-        this.accentLight1.intensity = 0.6;
+        this.accentLight1.position.set(arcade ? -15 : 0, arcade ? 12 : 15, arcade ? 10 : 0);
+        this.accentLight1.color.setHex(arcade ? 0x06b6d4 : 0xf59e0b);
+        this.accentLight1.intensity = arcade ? 2.2 : 0.6;
         this.accentLight1.visible = true;
       }
       if (this.accentLight2) {
-        this.accentLight2.visible = false;
+        this.accentLight2.position.set(15, 12, 10);
+        this.accentLight2.color.setHex(0xec4899);
+        this.accentLight2.intensity = arcade ? 2.2 : 0;
+        this.accentLight2.visible = arcade;
       }
     }
   }
 
   /** Procedural resources are owned by the backdrop, independently of the shared asset cache. */
-  private async initDesertScenery(cx: number, cz: number, islandR: number): Promise<void> {
+  private initDesertScenery(cx: number, cz: number, islandR: number): Promise<void> {
     this.disposeDesertScenery();
     const generation = this.desertSceneryGeneration;
-    let timeCar: THREE.Group | null = null;
-    try {
-      timeCar = await this.assets.load(RAIL_TIME_CAR_ASSET);
-    } catch (error) {
-      this.logger.warn('Could not load the railway DeLorean', error);
-    }
-    if (this.isDestroyed || generation !== this.desertSceneryGeneration || this.biome !== 'desert')
-      return;
-    this.desertScenery = buildDesertScenery(this.textures, cx, cz, islandR, timeCar);
+    this.desertScenery = buildDesertScenery(this.textures, cx, cz, islandR, null);
     this.desertSceneryGroup = this.desertScenery.group;
     this.scene.add(this.desertSceneryGroup);
     this.desertSceneryGroup.visible = this.effectsOn;
     this.desertScenery.update(0, this.reducedMotion);
     this.applyDesertEffectsState(this.effectsOn);
+    // The optional car must not hold up the canyon, duel or playable world.
+    void this.assets
+      .load(RAIL_TIME_CAR_ASSET)
+      .then(timeCar => {
+        if (
+          this.isDestroyed ||
+          generation !== this.desertSceneryGeneration ||
+          this.biome !== 'desert'
+        )
+          return;
+        this.desertScenery?.setTimeCar(timeCar);
+      })
+      .catch((error: unknown) => {
+        this.logger.warn('Could not load the railway DeLorean', error);
+      });
+    return Promise.resolve();
   }
 
   private updateDesertScenery(dt: number): void {
@@ -6228,30 +6254,12 @@ export class World3dService {
     this.disposeDesertDuel();
     const generation = this.desertDuelGeneration;
     try {
-      const classes = [
-        'Ranger',
-        'Rogue',
-        'Knight',
-        'Barbarian',
-        'Mage',
-        'Skeleton_Warrior',
-        'Skeleton_Rogue',
-      ];
+      const classes = DESERT_DUEL_CLASSES;
       const first = Math.floor(Math.random() * classes.length);
       const second =
         (first + 1 + Math.floor(Math.random() * (classes.length - 1))) % classes.length;
-      const path = (index: number): string =>
-        '/assets/harbor/character-v2/characters/gltf/' + classes[index] + '.glb';
-      const weapons = [
-        {
-          path: '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/pirate/pistol.glb',
-          scale: 0.65,
-        },
-        {
-          path: '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/pirate/shotgun.glb',
-          scale: 0.55,
-        },
-      ];
+      const path = (index: number): string => desertCharacterAsset(classes[index]);
+      const weapons = DESERT_DUEL_WEAPONS;
       const a = weapons[Math.floor(Math.random() * weapons.length)];
       const b = weapons[Math.floor(Math.random() * weapons.length)];
       const [modelA, modelB, gunA, gunB, walking, general] = await Promise.all([
@@ -6259,8 +6267,8 @@ export class World3dService {
         this.assets.load(path(second)),
         this.assets.load(a.path),
         this.assets.load(b.path),
-        this.assets.loadClips('/assets/roadmap/world/characters/Rig_Medium_MovementBasic.glb'),
-        this.assets.loadClips('/assets/roadmap/world/characters/Rig_Medium_General.glb'),
+        this.assets.loadClips(DESERT_DUEL_CLIPS.walking),
+        this.assets.loadClips(DESERT_DUEL_CLIPS.general),
       ]);
       if (this.isDestroyed || this.biome !== 'desert' || generation !== this.desertDuelGeneration)
         return;

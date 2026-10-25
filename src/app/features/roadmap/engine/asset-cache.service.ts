@@ -17,6 +17,13 @@ export class AssetCacheService {
   private readonly cache = new Map<string, THREE.Group>();
   private readonly clipCache = new Map<string, THREE.AnimationClip[]>();
 
+  private assertCurrent(generation: number): void {
+    if (generation === this.generation && !this.disposed) return;
+    const error = new Error('Asset load belongs to a disposed world');
+    error.name = 'AbortError';
+    throw error;
+  }
+
   private normalizeUrl(url: string): string {
     if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/')) {
       return url;
@@ -41,7 +48,11 @@ export class AssetCacheService {
         .loadAsync(url)
         .then(gltf => {
           if (this.inFlightGltfs.get(url) === pending) this.inFlightGltfs.delete(url);
-          if (generation === this.generation && !this.disposed) this.gltfCache.set(url, gltf);
+          if (generation !== this.generation || this.disposed) {
+            this.releaseGroups([gltf.scene]);
+            this.assertCurrent(generation);
+          }
+          this.gltfCache.set(url, gltf);
           return gltf;
         })
         .catch(error => {
@@ -56,12 +67,9 @@ export class AssetCacheService {
   async load(url: string): Promise<THREE.Group> {
     const normUrl = this.normalizeUrl(url);
     const generation = this.generation;
-    const hit = this.cache.get(normUrl);
-    if (hit) {
-      return SkeletonUtils.clone(hit) as THREE.Group;
-    }
     const gltf = await this.loadGltf(normUrl);
-    if (generation === this.generation && !this.disposed) this.cache.set(normUrl, gltf.scene);
+    this.assertCurrent(generation);
+    this.cache.set(normUrl, gltf.scene);
     return SkeletonUtils.clone(gltf.scene) as THREE.Group;
   }
 
@@ -86,9 +94,13 @@ export class AssetCacheService {
     const generation = this.generation;
     const key = `western:${normUrl}`;
     const cached = this.cache.get(key);
-    if (cached) return cached.clone(true);
+    if (cached) {
+      await Promise.resolve();
+      this.assertCurrent(generation);
+      return cached.clone(true);
+    }
     const gltf = await this.loadGltf(normUrl);
-    if (generation !== this.generation || this.disposed) return gltf.scene.clone(true);
+    this.assertCurrent(generation);
     // Recheck after awaiting: concurrent annexes must share one set of merged buffers.
     let model = this.cache.get(key);
     if (!model) {
@@ -99,15 +111,9 @@ export class AssetCacheService {
     return model.clone(true);
   }
 
-  dispose(): void {
-    this.generation++;
-    this.disposed = true;
+  private releaseGroups(groups: Iterable<THREE.Group>): void {
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
-    const groups = [
-      ...this.cache.values(),
-      ...[...this.gltfCache.values()].map(gltf => gltf.scene),
-    ];
     for (const group of groups) {
       group.traverse(obj => {
         if ((obj as THREE.Mesh).isMesh) {
@@ -123,6 +129,16 @@ export class AssetCacheService {
     }
     geometries.forEach(geometry => geometry.dispose());
     materials.forEach(material => material.dispose());
+  }
+
+  /** Ends a world's asset lifetime: all returned clones must be detached before this call. */
+  dispose(): void {
+    this.generation++;
+    this.disposed = true;
+    this.releaseGroups([
+      ...this.cache.values(),
+      ...[...this.gltfCache.values()].map(gltf => gltf.scene),
+    ]);
     this.cache.clear();
     this.gltfCache.clear();
     this.clipCache.clear();

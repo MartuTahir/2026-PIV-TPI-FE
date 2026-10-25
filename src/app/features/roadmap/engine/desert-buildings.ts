@@ -13,15 +13,26 @@ export const isDesertBuilding = (model: string): boolean => model in SCALES;
 export function fitDesertBuilding(group: THREE.Group, model: string): void {
   const scale = SCALES[model];
   if (!scale) return;
-  const spot = group.position.clone();
-  group.scale.multiplyScalar(scale);
-  group.rotation.y += Math.PI;
+  let fitted = group.children.find(child => child.name === 'desert-building-fit');
+  if (!fitted) {
+    fitted = new THREE.Group();
+    fitted.name = 'desert-building-fit';
+    fitted.add(...group.children.slice());
+    fitted.scale.setScalar(scale);
+    fitted.rotation.y = Math.PI;
+    group.add(fitted);
+  }
   group.updateMatrixWorld(true);
+  const spot = group.getWorldPosition(new THREE.Vector3());
   const box = new THREE.Box3().setFromObject(group);
   const center = box.getCenter(new THREE.Vector3());
-  group.position.x += spot.x - center.x;
-  group.position.z += spot.z - center.z;
-  group.position.y += spot.y + 0.02 - box.min.y;
+  const correction = new THREE.Vector3(
+    spot.x - center.x,
+    spot.y + 0.02 - box.min.y,
+    spot.z - center.z,
+  );
+  correction.applyMatrix3(new THREE.Matrix3().setFromMatrix4(group.matrixWorld).invert());
+  if (correction.lengthSq() > 1e-20) fitted.position.add(correction);
 }
 
 /** Static, untextured western buildings only. Bake colour into vertices, retaining PBR shading. */
@@ -32,6 +43,9 @@ export function batchDesertBuilding(group: THREE.Group): void {
   group.traverse(object => {
     if (!(object instanceof THREE.Mesh) || object instanceof THREE.SkinnedMesh) return;
     const mesh = object as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
+    // Preserve mirrored winding and mesh-parent transforms through Three.js's normal rendering path.
+    if (mesh.children.length || inverse.clone().multiply(mesh.matrixWorld).determinant() < 0)
+      return;
     const material = mesh.material;
     if (!(material instanceof THREE.MeshStandardMaterial) || material.map || material.transparent)
       return;
@@ -51,7 +65,7 @@ export function batchDesertBuilding(group: THREE.Group): void {
         .applyMatrix4(inverse.clone().multiply(mesh.matrixWorld));
       const count = geometry.getAttribute('position').count;
       const colours = new Float32Array(count * 3);
-      const previous = geometry.getAttribute('color');
+      const previous = mesh.material.vertexColors ? geometry.getAttribute('color') : undefined;
       for (let i = 0; i < count; i++) {
         colours[i * 3] = mesh.material.color.r * (previous?.getX(i) ?? 1);
         colours[i * 3 + 1] = mesh.material.color.g * (previous?.getY(i) ?? 1);

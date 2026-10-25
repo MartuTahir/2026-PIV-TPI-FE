@@ -4,10 +4,12 @@ import { buildTimeCarEffects } from './time-car-effects';
 
 export const RAIL_TIME_CAR_LENGTH = 3.8;
 
-export const RAIL_TIME_CAR_ASSET =
-  '/assets/roadmap/world-3d/Assets/Vehicles/Delorean-time-machine.glb';
+export { RAIL_TIME_CAR_ASSET } from './desert-assets';
 
-/** Fits the supplied GLB clone, retaining its materials and all of its original parts. */
+/**
+ * Consumes an exclusively owned scene clone (e.g. AssetCacheService.load), never a cache root.
+ * Mutates its hierarchy, transforms and mesh flags; shared source buffers/materials stay unchanged.
+ */
 export function buildRailTimeCar(model: THREE.Group): {
   group: THREE.Group;
   body: THREE.Group;
