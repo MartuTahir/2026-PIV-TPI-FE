@@ -42,6 +42,15 @@ describe('LaunchHeroComponent', () => {
     );
   });
 
+  it('leaves the desktop guidance out when it does not apply', () => {
+    fixture.componentRef.setInput('heading', 'Encontrá el bug');
+    fixture.componentRef.setInput('showIntro', false);
+    fixture.detectChanges();
+
+    expect(heading()?.textContent?.trim()).toBe('Encontrá el bug');
+    expect(host().querySelector('.launch-intro')).toBeNull();
+  });
+
   it('holds the title with a skeleton and a readable name while it loads', () => {
     fixture.componentRef.setInput('titleLoading', true);
     fixture.detectChanges();

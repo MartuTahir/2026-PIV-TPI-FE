@@ -41,7 +41,7 @@ import { DockerRunTrouble } from '../../data-access/docker-run-help';
               <p class="help-text">{{ 'attemptLaunch.diagnosticsIntro' | t }}</p>
               <generic-code-block
                 [code]="diagnostics()"
-                filename="PowerShell"
+                filename="Terminal"
                 [showCopyButton]="true"
               />
             </div>

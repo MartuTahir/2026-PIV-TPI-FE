@@ -36,7 +36,10 @@
   padding: var(--space-3) var(--space-4);
   border: 1px solid color-mix(in srgb, var(--pill-color) 35%, var(--bg-surface));
   border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--pill-color) 10%, var(--bg-surface));
+
+  /* 5 %: the tone text of the kit label keeps 4.5:1 on the tint (at 10 % the warning text drops to
+     4.38:1 in the light theme). */
+  background: color-mix(in srgb, var(--pill-color) 5%, var(--bg-surface));
   font-size: var(--fs-small);
 }
 
