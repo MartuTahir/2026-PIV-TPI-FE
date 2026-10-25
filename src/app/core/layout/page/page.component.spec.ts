@@ -123,16 +123,17 @@ describe('PageComponent', () => {
     expect(link?.getAttribute('aria-label')).toBe('Volver a Panel anterior');
   });
 
-  it('renders subtitle when provided, and omits it when undefined', () => {
+  it('shows only the title, and puts the subtitle in an "i" beside it', () => {
     fixture.detectChanges();
-    expect(element.querySelector('generic-subtitle')).toBeNull();
+    expect(element.querySelector('.heading app-help-hint')).toBeNull();
 
     host.subtitle.set('Subtítulo explicativo');
     fixture.detectChanges();
 
-    const subtitleEl = element.querySelector('generic-subtitle');
-    expect(subtitleEl).not.toBeNull();
-    expect(subtitleEl?.textContent?.trim()).toBe('Subtítulo explicativo');
+    // Nothing under the title, so the header keeps one height; the text is one click away
+    expect(element.querySelector('generic-subtitle')).toBeNull();
+    expect(element.querySelector('.head')?.textContent).not.toContain('Subtítulo explicativo');
+    expect(element.querySelector('.heading app-help-hint')).not.toBeNull();
   });
 
   it('projects actions and default body content into the page', () => {
@@ -201,17 +202,16 @@ describe('PageComponent with the tabs of its layout', () => {
     expect(element.querySelector('[aria-level="1"]')?.textContent?.trim()).toBe('Configuración');
   });
 
-  it('puts the tabs under the title, pinned, and shows no back link on a section home', () => {
+  it('puts the tabs under the title in the band and shows no back link on a section home', () => {
     // GIVEN a parent crumb, which a screen without tabs would turn into a back link
     // WHEN
     const { element } = render();
 
     // THEN the siblings are the tabs, not a step back
     expect(element.querySelector('app-back-link')).toBeNull();
-    const order = [...(element.querySelector('section.page')?.children ?? [])].map(child =>
-      child.tagName.toLowerCase(),
-    );
-    expect(order.slice(0, 2)).toEqual(['header', 'app-route-tabs']);
-    expect(element.querySelector('app-route-tabs')?.classList).toContain('pinned');
+    // One band holds the title row and, under it, the tabs; the whole band stays in view
+    const band = element.querySelector('section.page > .band');
+    const order = [...(band?.children ?? [])].map(child => child.tagName.toLowerCase());
+    expect(order).toEqual(['header', 'app-route-tabs']);
   });
 });

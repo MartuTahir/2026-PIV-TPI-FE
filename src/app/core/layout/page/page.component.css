@@ -9,48 +9,38 @@
   gap: var(--page-gap);
 }
 
-/* The header band: the back link, the title row and the tabs share the surface, from the top bar
-   down to the tabs' rule, so the header reads as one block and the content as what sits under it.
-   Each strip runs to the edges of the shell padding. */
-.page > app-back-link,
-.page > .head,
-.page > app-route-tabs {
-  /* The back link sits at the start on its own; as a strip of the band it spans the full width. */
-  justify-self: stretch;
-  margin-inline: calc(-1 * var(--shell-pad-inline));
-  padding-inline: var(--shell-pad-inline);
+/* The header band: the back link, the title row and the tabs on the surface, from the top bar down
+   to the band's rule, across the shell padding, so the header reads as one block and the content as
+   what sits under it. */
+.band {
+  display: grid;
+  margin: calc(-1 * var(--shell-pad-top)) calc(-1 * var(--shell-pad-inline)) 0;
+  padding: var(--space-4) var(--shell-pad-inline) 0;
   background: var(--tpi-surface);
-}
-
-.page > .head {
-  padding-bottom: var(--space-4);
   border-bottom: var(--border-width) solid var(--border-subtle);
 }
 
-/* The band starts right under the top bar. */
-.page > :first-child {
-  margin-top: calc(-1 * var(--shell-pad-top));
-  padding-top: var(--space-4);
+/* The back link sits at the start on its own; in the band it spans its row. */
+.band > app-back-link {
+  justify-self: stretch;
+  margin-bottom: var(--space-1);
 }
 
-/* No gap inside the band: the strips touch. */
-.page > app-back-link + .head,
-.page > .head + app-route-tabs {
-  margin-top: calc(-1 * var(--page-gap));
-}
-
-.page > app-back-link + .head {
-  padding-top: var(--space-1);
+.head {
+  padding-bottom: var(--space-4);
 }
 
 /* With tabs, their own rule closes the band. */
-.page > .head:has(+ app-route-tabs) {
-  padding-bottom: var(--space-3);
+.band:has(> app-route-tabs) {
   border-bottom: 0;
 }
 
+.head:has(+ app-route-tabs) {
+  padding-bottom: var(--space-3);
+}
+
 /* The kit leaves room under the tab rule for content; in the band the rule is the band's edge. */
-.page > app-route-tabs ::ng-deep .tpi-tabs {
+.band > app-route-tabs ::ng-deep .tpi-tabs {
   margin-bottom: 0;
 }
 
@@ -88,10 +78,10 @@
   display: none;
 }
 
-/* The back link and the tabs stay in view; the title row scrolls away. Only where it leaves room to
-   read: at 200% zoom or on a short screen everything scrolls. */
+/* The whole band stays in view, only where it leaves room to read: at 200% zoom or on a short
+   screen it scrolls away with the page (WCAG 1.4.10). */
 @media (height > 40rem) {
-  .pinned {
+  .band {
     position: sticky;
     top: var(--shell-header-height);
     z-index: 20;

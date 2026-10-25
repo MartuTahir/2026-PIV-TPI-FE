@@ -31,12 +31,15 @@
     gap: var(--space-7);
   }
 
-  /* Never taller than the screen left under the top bar: on a very short screen the panel scrolls
-     inside instead of hiding its buttons. The confirmation opens in a drawer, never in here. */
+  /* Sits under the sticky page header (app-page publishes its bottom edge) and is never taller than
+     the screen left below it: on a very short screen the panel scrolls inside instead of hiding its
+     buttons. The confirmation opens in a drawer, never in here. */
   .summary {
+    --summary-top: calc(var(--page-header-bottom, var(--space-7)) + var(--space-3));
+
     position: sticky;
-    top: calc(var(--space-7) + var(--space-6));
-    max-height: calc(100dvh - var(--space-7) - var(--space-6) - var(--space-5));
+    top: var(--summary-top);
+    max-height: calc(100dvh - var(--summary-top) - var(--space-5));
     overflow-y: auto;
   }
 }

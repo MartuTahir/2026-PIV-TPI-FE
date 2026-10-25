@@ -1,10 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
   computed,
   contentChild,
   inject,
   input,
+  viewChild,
 } from '@angular/core';
 import { Params, UrlTree } from '@angular/router';
 
@@ -20,9 +24,9 @@ import { PAGE_TABS } from './page-tabs';
 let nextInstanceId = 0;
 
 /**
- * Root of a screen (T-06): the back link, the `h1` with its actions, the layout's URL tabs, then the
- * content. The back link and the tabs stay in view under the top bar while the page scrolls; the
- * title row scrolls away. The back link goes to the parent crumb by default, so every screen gets
+ * Root of a screen (T-06): one header band (the back link, the `h1` with its actions, the layout's
+ * URL tabs) that stays in view under the top bar while the page scrolls, then the content. Content
+ * that is sticky itself reads `--page-header-bottom` to sit under the band. The back link goes to the parent crumb by default, so every screen gets
  * one in the same place; pass `backLink` only when the way back needs something the crumb drops (a
  * tab, filters). Under a layout with URL tabs (`PAGE_TABS`), the tabs go under the title, the `h1`
  * names their group (the active tab already names the screen) and there is no back link: the tabs
@@ -35,40 +39,40 @@ let nextInstanceId = 0;
   imports: [BackLinkComponent, GenericTitle, HelpHintComponent, RouteTabsComponent],
   template: `
     <section class="page" [attr.aria-labelledby]="titleId">
-      <!-- The back link and the tabs stay in view while the page scrolls; the title and actions go. -->
-      @if (back(); as back) {
-        <app-back-link
-          class="pinned"
-          [to]="back.to"
-          [queryParams]="back.queryParams"
-          [label]="back.label"
-          [ariaLabel]="back.ariaLabel"
-        />
-      }
-      <header class="head">
-        <div class="title-row">
-          <div class="titles">
-            <!-- Only the title shows: what the screen is about goes in the "i" beside it, never
+      <!-- The whole band stays in view while the page scrolls. -->
+      <div #band class="band">
+        @if (back(); as back) {
+          <app-back-link
+            [to]="back.to"
+            [queryParams]="back.queryParams"
+            [label]="back.label"
+            [ariaLabel]="back.ariaLabel"
+          />
+        }
+        <header class="head">
+          <div class="title-row">
+            <div class="titles">
+              <!-- Only the title shows: what the screen is about goes in the "i" beside it, never
                  inside the h1, so the page keeps its own name and the header keeps one height. -->
-            <div class="heading">
-              <generic-title [attr.id]="titleId" [level]="1">{{ heading() }}</generic-title>
-              <ng-content select="[help]" />
-              @if (subtitle() && !ownHelp()) {
-                <app-help-hint [title]="heading()" [steps]="[subtitle()!]" />
-              }
+              <div class="heading">
+                <generic-title [attr.id]="titleId" [level]="1">{{ heading() }}</generic-title>
+                <ng-content select="[help]" />
+                @if (subtitle() && !ownHelp()) {
+                  <app-help-hint [title]="heading()" [steps]="[subtitle()!]" />
+                }
+              </div>
             </div>
+            <div class="actions"><ng-content select="[actions]" /></div>
           </div>
-          <div class="actions"><ng-content select="[actions]" /></div>
-        </div>
-      </header>
-      @if (tabs(); as tabs) {
-        <app-route-tabs
-          class="pinned"
-          [items]="tabs.items"
-          [activeId]="tabs.activeId"
-          [navLabel]="tabs.navLabel"
-        />
-      }
+        </header>
+        @if (tabs(); as tabs) {
+          <app-route-tabs
+            [items]="tabs.items"
+            [activeId]="tabs.activeId"
+            [navLabel]="tabs.navLabel"
+          />
+        }
+      </div>
       <ng-content />
     </section>
   `,
@@ -93,6 +97,28 @@ export class PageComponent {
   readonly backQueryParams = input<Params | null>(null);
 
   protected readonly titleId = `app-page-title-${nextInstanceId++}`;
+
+  private readonly band = viewChild.required<ElementRef<HTMLElement>>('band');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // Sticky content of the screen sits under the band: the band's bottom edge, kept up to date as
+    // the band changes height (a wrapped title row, a back link that appears).
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      const band = this.band().nativeElement;
+      const publish = (): void => {
+        const top = parseFloat(getComputedStyle(band).top) || 0;
+        this.host.nativeElement.style.setProperty(
+          '--page-header-bottom',
+          `${top + band.offsetHeight}px`,
+        );
+      };
+      const observer = new ResizeObserver(publish);
+      observer.observe(band);
+      destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
 
   protected readonly ownHelp = contentChild(HelpHintComponent);
 

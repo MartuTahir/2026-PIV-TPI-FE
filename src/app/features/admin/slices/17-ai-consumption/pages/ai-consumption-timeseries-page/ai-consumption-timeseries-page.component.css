@@ -1,7 +1,4 @@
 :host {
-  /* Height of the sticky top bar of the shell plus the sticky page header: the focused chart heading must clear them. */
-  --sticky-bar-clearance: 9rem;
-
   /* Short enough not to delay reading the answer, long enough not to flash. */
   --stale-transition: 160ms;
 }
@@ -74,7 +71,8 @@
 /* The focus lands on the heading of the chart after a page change: it must be seen, and clear the
    sticky top bar. */
 .block-heading {
-  scroll-margin-top: var(--sticky-bar-clearance);
+  /* The sticky top bar and page header: app-page publishes their bottom edge to what it contains. */
+  scroll-margin-top: calc(var(--page-header-bottom, 9rem) + var(--space-3));
 }
 
 /* The focus goes to the heading inside generic-title, so the ring is drawn from its host. */
