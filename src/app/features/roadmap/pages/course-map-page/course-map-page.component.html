@@ -629,7 +629,6 @@
             (remove)="removeMultiRequirement($event)"
             (modeChange)="setMultiMode($event)"
             (submitRule)="saveMultiRequirements()"
-            (advanced)="editMultiRuleGroups(ownerId)"
           />
         </div>
 
@@ -813,7 +812,6 @@
                 [mode]="requirementMode()"
                 (remove)="removeRequirement($event)"
                 (modeChange)="setRequirementMode($event)"
-                (advanced)="openRules(s.id)"
               />
               <a
                 genericButton

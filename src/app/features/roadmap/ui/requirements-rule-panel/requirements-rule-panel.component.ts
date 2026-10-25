@@ -39,13 +39,22 @@ export interface RequirementsRuleRow {
         (editing() ? 'requirementsPicker.editingTitle' : 'requirementsPicker.sideTitle') | t
       "
     >
-      <p class="block-title">
-        {{ (editing() ? 'requirementsPicker.editingLead' : 'requirementsPicker.ruleLead') | t }}
-      </p>
+      <div class="rule-head">
+        <p class="block-title">
+          {{ (editing() ? 'requirementsPicker.editingLead' : 'requirementsPicker.ruleLead') | t }}
+        </p>
+        @if (rows().length > 0) {
+          <generic-badge size="sm" tone="neutral">
+            {{ (mode() === 'OR' ? 'requirementsPicker.opOr' : 'requirementsPicker.opAnd') | t }}
+          </generic-badge>
+        }
+      </div>
 
       @if (rows().length === 0) {
         <p class="hint">
-          {{ (editing() ? 'requirementsPicker.editingEmpty' : 'requirementsPicker.pickedEmpty') | t }}
+          {{
+            (editing() ? 'requirementsPicker.editingEmpty' : 'requirementsPicker.pickedEmpty') | t
+          }}
         </p>
       } @else {
         <ul class="picked-list">
@@ -57,8 +66,10 @@ export interface RequirementsRuleRow {
               <span class="picked-text">
                 <generic-badge size="sm" [tone]="row.kind === 'node' ? 'neutral' : 'primary'">
                   {{
-                    (row.kind === 'node' ? 'requirementsPicker.kindNode' : 'requirementsPicker.kindUnit')
-                      | t
+                    (row.kind === 'node'
+                      ? 'requirementsPicker.kindNode'
+                      : 'requirementsPicker.kindUnit'
+                    ) | t
                   }}
                 </generic-badge>
                 <span class="picked-name">{{ row.name }}</span>
@@ -102,10 +113,6 @@ export interface RequirementsRuleRow {
         </generic-button>
       }
     </section>
-
-    <generic-button variant="link" size="sm" class="advanced-toggle" (click)="advanced.emit()">
-      {{ 'requirementsPicker.advancedGroups' | t }}
-    </generic-button>
   `,
 })
 export class RequirementsRulePanelComponent {
@@ -125,7 +132,6 @@ export class RequirementsRulePanelComponent {
 
   readonly remove = output<string>();
   readonly modeChange = output<PrerequisiteMode>();
-  readonly advanced = output<void>();
   readonly submitRule = output<void>();
 
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {

@@ -70,15 +70,15 @@ export interface ForceLayoutOptions {
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const DEFAULT_ITERATIONS = 260;
 /** Distance under which two nodes of a unit start repelling each other. */
-const REPULSION_RADIUS = 200;
+const REPULSION_RADIUS = 170;
 const REPULSION_STRENGTH = 3200;
 /** Rest length of the spring of a prerequisite. */
-const SPRING_REST = NODE_SLOT_WIDTH * 0.95;
+const SPRING_REST = NODE_SLOT_WIDTH * 0.85;
 const SPRING_STRENGTH = 0.035;
 /** Horizontal pull that makes a prerequisite read left to right. */
 const DIRECTION_BIAS = 0.055;
 /** Pull towards the centre of the unit, so the circle stays round instead of a sprawl. */
-const GRAVITY = 0.012;
+const GRAVITY = 0.02;
 const DAMPING = 0.55;
 const MAX_STEP = 32;
 

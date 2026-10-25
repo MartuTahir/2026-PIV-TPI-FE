@@ -370,7 +370,7 @@ function unitColorOf(index: number): string {
  * a set spread wider than this comes from the old grid and would turn the unit into a huge empty
  * circle around a few clustered nodes.
  */
-const MAX_SAVED_SPREAD = 320;
+const MAX_SAVED_SPREAD = 220;
 
 /** Centre the geometry is measured around before the map knows where a circle is drawn. */
 const ORIGIN: Point = { x: 0, y: 0 };
@@ -965,7 +965,7 @@ export class CourseMapPageComponent {
     const medianDistance = median(distances);
     // Keep the compact cluster and drop an isolated point; with fewer than two points left the
     // automatic layout is better than a circle around one node.
-    const limit = Math.max(90, medianDistance * 2);
+    const limit = Math.max(90, medianDistance * 1.4);
     const kept = new Map(
       [...relative].filter(([, point]) => Math.hypot(point.x, point.y) <= limit),
     );
@@ -1111,7 +1111,9 @@ export class CourseMapPageComponent {
     let activityIndex = 0;
     // Numeral of every circle, fixed in roadmap order: collapsing a unit or moving it by hand never
     // renumbers the map, and a zone carries the same numeral inside its unit and in the legend.
-    const codes = new Map(units.map((unit, index) => [unit.id, romanNumeralOf(index + 1)] as const));
+    const codes = new Map(
+      units.map((unit, index) => [unit.id, romanNumeralOf(index + 1)] as const),
+    );
 
     const branchOf = (unit: UnitDraft, base: Point): UnitBranch => {
       const color = colors.get(unit.id) ?? unitColorOf(0);
@@ -2582,10 +2584,13 @@ export class CourseMapPageComponent {
     const next = change(draft);
     const ids = draftLeafIds(next);
     // An empty list with no tree clears the rule; a tree with no operands is not a rule.
-    const tree = ids.length === 0 ? undefined : draftToRule(next, id => order.get(id) ?? ids.length);
+    const tree =
+      ids.length === 0 ? undefined : draftToRule(next, id => order.get(id) ?? ids.length);
     this.store.saveRules(
       node.id,
-      tree ? { mode: next.op, prerequisiteIds: ids, rule: tree } : { mode: next.op, prerequisiteIds: [] },
+      tree
+        ? { mode: next.op, prerequisiteIds: ids, rule: tree }
+        : { mode: next.op, prerequisiteIds: [] },
       () => undefined,
     );
   }
@@ -2759,11 +2764,6 @@ export class CourseMapPageComponent {
   }
 
   /** The groups are still edited in the shared rules editor, which owns their minimum XP. */
-  editMultiRuleGroups(ownerId: string): void {
-    this.cancelMultiSelection(false);
-    this.openRules(ownerId);
-  }
-
   /**
    * Saves the picked prerequisites as the node's rule, keeping the all / any mode. An empty list
    * saves a clean rule without a tree, exactly like the fold's removal does.
