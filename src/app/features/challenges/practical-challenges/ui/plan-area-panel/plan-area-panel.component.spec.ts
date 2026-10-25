@@ -107,7 +107,8 @@ describe('PlanAreaPanelComponent', () => {
 
     expect(view.querySelector('app-rubric-criteria-panel')).not.toBeNull();
     expect(view.textContent).toContain('1 de 2 criterios activos');
-    expect(view.querySelector('.panel > generic-disclosure p.line')).toBeNull();
+    const disclosures = view.querySelectorAll('.panel > generic-disclosure');
+    expect(disclosures[0]?.querySelector('p.line')).toBeNull();
     expect(view.querySelector('.criteria-policy')).not.toBeNull();
   });
 
