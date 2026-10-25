@@ -72,7 +72,9 @@ refuses to select `LLM` and to start new LLM attempts (`409`,
   button, and a pending activation stays pending (the evaluator in force does not change).
 - The pop-up is a modal on purpose: it is a blocking decision (the evaluator cannot be used
   without it) that must show the exact text being acknowledged. See `overlays-and-disclosure` §1.1.
-- The student-side start of an attempt does not handle this `409` yet: it shows the generic error.
+- A student who starts an attempt meanwhile reads, from the shared error dictionary
+  (`errors.byCode.PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED`), that the challenge is not enabled
+  yet because its author still has to approve the automatic grading.
 
 ## Automatic feedback
 
