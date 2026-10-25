@@ -16,7 +16,6 @@ import {
   TemplateRef,
   untracked,
   viewChild,
-  viewChildren,
   ViewContainerRef,
 } from '@angular/core';
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
@@ -89,15 +88,12 @@ import {
   type EditorResult,
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
+import { PrerequisiteJumpService } from '../../ui/prerequisite-chips/prerequisite-jump.service';
+import { DIFFICULTY_LABEL, NODE_TYPE_LIST_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
-  type DependencyLayout,
-  type DependencyTarget,
-  dependencyLayout,
-  EMPTY_DEPENDENCY_LAYOUT,
-  NodeDependencyLinksComponent,
-  type RowBox,
-} from '../../ui/node-dependency-links/node-dependency-links.component';
-import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
+  type PrerequisiteChip,
+  PrerequisiteChipsComponent,
+} from '../../ui/prerequisite-chips/prerequisite-chips.component';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
@@ -159,6 +155,7 @@ interface Prerequisite {
   readonly name: string;
   /** Name of its unit when it is another one than the list's; null when it is in this list. */
   readonly otherUnit: string | null;
+  readonly type: NodeType | null;
   /** Mode of the group it is in: all of them (AND) or any one (OR). */
   readonly mode: PrerequisiteMode;
 }
@@ -198,15 +195,6 @@ const FOCUS_LEAVE_DELAY_MS = 120;
 /** Page size of the fallback catalogue read; the Motor caps `size` at 100. */
 const CATALOG_PAGE_SIZE = 100;
 
-/** Never a decorative name (trophy, medal…): GenericIcon hides those in the sober appearance. */
-const NODE_ICON: Record<NodeType, GenericIconName> = {
-  theory: 'book',
-  'theoretical-challenge': 'quiz',
-  'practical-challenge': 'swords',
-  boss: 'survey',
-  milestone: 'star',
-};
-
 /**
  * Nodes of one Courses section, edited where the section lives (the course content of Courses).
  * Its resources are its reading nodes: they are listed together with the challenges, all with the
@@ -223,8 +211,8 @@ export type ResourceTarget = 'file' | 'html';
   imports: [
     EntityEditorDialogComponent,
     NodeCreationWizardComponent,
-    NodeDependencyLinksComponent,
     OverlayFocusDirective,
+    PrerequisiteChipsComponent,
     RulesWizardComponent,
     GenericBadge,
     GenericButton,
@@ -352,6 +340,7 @@ export class RoadmapSectionNodesComponent {
   private readonly dialogs = viewChild.required<TemplateRef<unknown>>('dialogs');
   private readonly viewContainer = inject(ViewContainerRef);
   private readonly document = inject(DOCUMENT);
+  private readonly jump = inject(PrerequisiteJumpService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dragAutoScroll = inject(DragAutoScrollService);
   private readonly appRef = inject(ApplicationRef);
@@ -379,25 +368,12 @@ export class RoadmapSectionNodesComponent {
       this.rows();
       untracked(() => this.restoreFocus());
     });
-    // The links follow the rows: measured once they are drawn, and again when the list resizes.
-    effect(() => {
-      this.dependencyFocus();
-      this.rows();
-      untracked(() => {
-        // Links of the node in focus before are wrong for the new one: none until measured.
-        if (this.dependencyLayout().links.length)
-          this.dependencyLayout.set(EMPTY_DEPENDENCY_LAYOUT);
-        afterNextRender(() => this.measureLinks(), { injector: this.injector });
-      });
-    });
-    afterNextRender(() => this.observeListSize());
     const hostElement = this.host.nativeElement;
     this.dragAutoScroll.listen(hostElement);
     hostElement.addEventListener('mouseover', this.onPointerOver);
     inject(DestroyRef).onDestroy(() => {
       hostElement.removeEventListener('mouseover', this.onPointerOver);
       this.dialogOutlet?.dispose();
-      this.resizeObserver?.disconnect();
       clearTimeout(this.focusClearTimer);
     });
   }
@@ -429,18 +405,9 @@ export class RoadmapSectionNodesComponent {
     return row.kind === 'node' ? row.node.name : row.resource.title;
   }
 
-  prerequisiteLabel(prerequisite: Prerequisite): string {
-    return prerequisite.otherUnit
-      ? this.i18n.t('roadmapNodes.dependency.inUnit', {
-          name: prerequisite.name,
-          unit: prerequisite.otherUnit,
-        })
-      : prerequisite.name;
-  }
-
   iconOf(row: NodeRow): GenericIconName {
     if (row.resource) return row.resource.icon;
-    return row.kind === 'node' ? NODE_ICON[row.node.type] : 'book';
+    return row.kind === 'node' ? NODE_TYPE_LIST_ICON[row.node.type] : 'book';
   }
 
   /** Rows that are nodes, in order: the keyboard moves a node only among these. */
@@ -481,7 +448,9 @@ export class RoadmapSectionNodesComponent {
   /** Whether the press that may start a drag began on the row's action buttons. */
   private pressedOnActions = false;
   onRowMouseDown(event: MouseEvent): void {
-    this.pressedOnActions = !!(event.target as HTMLElement | null)?.closest('.node-actions');
+    this.pressedOnActions = !!(event.target as HTMLElement | null)?.closest(
+      '.node-actions, .dependency-chip',
+    );
   }
 
   /** Accepts the drop (rejected by default) and marks which half of the row is under the pointer. */
@@ -752,7 +721,7 @@ export class RoadmapSectionNodesComponent {
 
   private focusNode(nodeId: string): void {
     clearTimeout(this.focusClearTimer);
-    if (this.dragRow() || nodeId === this.dismissedNodeId) return;
+    if (this.jump.isMovingFocus || this.dragRow() || nodeId === this.dismissedNodeId) return;
     this.dismissedNodeId = null;
     this.focusedNodeId.set(nodeId);
   }
@@ -811,12 +780,39 @@ export class RoadmapSectionNodesComponent {
     return nodeId ? this.dependenciesOf(nodeId, this.dependencyIndex()) : null;
   });
 
-  readonly dependencySummary = computed(() => {
-    const focus = this.dependencyFocus();
-    if (!focus?.prerequisites.length) return '';
-    const names = focus.prerequisites.map(prerequisite => this.prerequisiteLabel(prerequisite));
-    return `${this.i18n.t('roadmapNodes.dependency.title')}: ${names.join(', ')}`;
+  /** Chips of every node of the list, built once per change so the inputs stay stable. */
+  readonly prerequisiteChips = computed(() => {
+    const index = this.dependencyIndex();
+    const byNode = new Map<
+      string,
+      { readonly chips: readonly PrerequisiteChip[]; readonly modeKey: string | null }
+    >();
+    for (const row of this.rows()) {
+      if (row.kind !== 'node') continue;
+      const dependencies = this.dependenciesOf(row.node.id, index);
+      if (!dependencies?.prerequisites.length) continue;
+      byNode.set(row.node.id, {
+        modeKey: dependencies.modeKey,
+        chips: dependencies.prerequisites.map(prerequisite => ({
+          id: prerequisite.id,
+          name: prerequisite.name,
+          type: prerequisite.type,
+          unit: prerequisite.otherUnit,
+          mode: prerequisite.mode,
+          completed: null,
+        })),
+      });
+    }
+    return byNode;
   });
+
+  /** Reveals the unit containing a prerequisite and focuses its row. */
+  goToPrerequisite(nodeId: string): void {
+    const entry = this.dependencyIndex().activities.get(nodeId);
+    if (!entry) return;
+    this.focusedNodeId.set(null);
+    this.jump.go(entry.sectionName.split(' › '), `roadmap-node-${nodeId}`);
+  }
 
   /** What each node of the list requires, in words, for screen readers (the summary is visual). */
   readonly dependencyTexts = computed(() => {
@@ -876,6 +872,7 @@ export class RoadmapSectionNodesComponent {
         id: activity.id,
         name: activity.name,
         otherUnit: sectionId === unitId ? null : sectionName,
+        type: activity.type ?? null,
         mode: modes.get(activity.id) ?? mode,
       });
     }
@@ -908,60 +905,6 @@ export class RoadmapSectionNodesComponent {
       modeKey,
       combined: !!combined,
     };
-  }
-
-  /** Links from the focused node to its prerequisites in this list, in list coordinates. */
-  readonly dependencyLayout = signal<DependencyLayout>(EMPTY_DEPENDENCY_LAYOUT);
-  private readonly nodeList = viewChild<ElementRef<HTMLElement>>('nodeList');
-  private readonly rowItems = viewChildren<ElementRef<HTMLElement>>('rowItem');
-  private resizeObserver: ResizeObserver | null = null;
-
-  /** Reads where the rows are drawn and lays the links over them. */
-  private measureLinks(): void {
-    const focus = this.dependencyFocus();
-    const list = this.nodeList()?.nativeElement;
-    if (!focus || !list) {
-      if (this.dependencyLayout().links.length) this.dependencyLayout.set(EMPTY_DEPENDENCY_LAYOUT);
-      return;
-    }
-    const origin = list.getBoundingClientRect();
-    const boxes = new Map<string, RowBox>();
-    for (const { nativeElement: item } of this.rowItems()) {
-      const key = item.dataset['rowKey'];
-      if (!key) continue;
-      const rect = item.getBoundingClientRect();
-      boxes.set(key, {
-        top: rect.top - origin.top,
-        left: rect.left - origin.left,
-        height: rect.height,
-      });
-    }
-    const target = boxes.get(focus.nodeId);
-    const targets: DependencyTarget[] = [];
-    if (target) {
-      const local = focus.prerequisites.filter(p => p.otherUnit === null && boxes.has(p.id));
-      local.forEach(p => {
-        const from = boxes.get(p.id);
-        if (from) {
-          targets.push({
-            id: p.id,
-            mode: p.mode,
-            box: from,
-          });
-        }
-      });
-    }
-    this.dependencyLayout.set(target ? dependencyLayout(target, targets) : EMPTY_DEPENDENCY_LAYOUT);
-  }
-
-  /** Measures the links again when the list changes size while a node is in focus. */
-  private observeListSize(): void {
-    const list = this.nodeList()?.nativeElement;
-    if (!list || typeof ResizeObserver === 'undefined') return;
-    this.resizeObserver = new ResizeObserver(() => {
-      if (this.focusedNodeId()) this.measureLinks();
-    });
-    this.resizeObserver.observe(list);
   }
 
   /** Polite announcement of the last keyboard move, read by screen readers. */
@@ -1651,10 +1594,12 @@ export class RoadmapSectionNodesComponent {
   }
 }
 
-/** Whether a node is the reading node of a resource: a file by its content id, a link by its URL. */
+/** Whether a node is the reading node of a resource: by its content id, or a link by its URL. */
 function readsResource(node: Activity, resource: SectionResource): boolean {
   if (node.type !== 'theory') return false;
-  if (resource.kind === 'FILE') return node.contentId === resource.id;
+  // A node linked to a Courses content points at its id, whatever the kind of resource is.
+  if (node.contentId === resource.id) return true;
+  if (resource.kind === 'FILE') return false;
   return !!resource.url && node.resourceUrl === resource.url;
 }
 

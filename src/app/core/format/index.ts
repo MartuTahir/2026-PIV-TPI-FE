@@ -17,5 +17,7 @@ export type {
   RelativeTimeStyle,
   RelativeTimeUnit,
 } from './relative-time';
+export { LocalDateTimePipe, LocalDayPipe } from './local-date.pipes';
+export { formatInstantDay, formatIsoDay } from './day-format';
 export { RegionalFormatService } from './regional-format.service';
 export { AppDatePipe, AppDateTimePipe, AppNumberPipe, AppTimePipe } from './regional-format.pipes';

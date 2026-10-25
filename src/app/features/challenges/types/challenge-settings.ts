@@ -75,7 +75,7 @@ export const CHALLENGE_SETTINGS_DEFAULTS: ChallengeSettings = {
   qualityVariationEnabled: true,
   aiAdjustmentEnabled: true,
   itemsAllowed: true,
-  allowedItemEffects: [],
+  allowedItemEffects: CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias),
   maxItemsPerAttempt: null,
   llmAllowed: true,
   resultsVisibility: 'ON_CORRECTION',

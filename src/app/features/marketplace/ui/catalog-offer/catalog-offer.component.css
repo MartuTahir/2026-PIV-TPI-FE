@@ -57,7 +57,7 @@ generic-offer-card ::ng-deep .tpi-offer-card {
   display: grid;
 
   /* Fixed tracks: an auto one sizes to each row's own content and misaligns the columns. */
-  grid-template-columns: 6rem minmax(0, 1fr) 24rem 11.5rem;
+  grid-template-columns: 4rem minmax(0, 1fr) 24rem 11.5rem;
   align-items: center;
   column-gap: var(--space-4);
   min-height: 5.75rem;
@@ -67,7 +67,7 @@ generic-offer-card ::ng-deep .tpi-offer-card {
 
 /* The shop row has no sold column, and its actions also carry the "Te faltan" line. */
 .row.is-shop {
-  grid-template-columns: 6rem minmax(0, 1fr) 15rem 17rem;
+  grid-template-columns: 4rem minmax(0, 1fr) 15rem 17rem;
 }
 
 .row.tone-secondary {
@@ -192,7 +192,7 @@ generic-offer-card ::ng-deep .tpi-offer-card {
 
 @media (width <= 70rem) {
   .row {
-    grid-template-columns: 6rem minmax(0, 1fr);
+    grid-template-columns: 4rem minmax(0, 1fr);
     row-gap: var(--space-2);
   }
 

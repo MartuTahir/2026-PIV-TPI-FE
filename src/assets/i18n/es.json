@@ -312,7 +312,7 @@
       "BACKOFFICE_PARAMETER_VALUE_REQUIRED": "El parámetro necesita un valor. Completalo e intentá de nuevo.",
       "BACKOFFICE_PARAMETER_DIFFICULTIES_INVALID": "La lista de dificultades no es válida: tienen que estar las dificultades base y no se puede superar la cantidad máxima.",
       "BACKOFFICE_PARAMETER_XP_NOT_INCREASING": "Cada dificultad tiene que dar una XP distinta, y las dificultades base tienen que dar más XP a medida que son más difíciles.",
-      "BACKOFFICE_PARAMETER_LEVEL_CURVE_INVALID": "La curva de niveles no es válida: tiene que tener hasta 10 niveles y la XP tiene que aumentar de un nivel al siguiente.",
+      "BACKOFFICE_PARAMETER_LEVEL_CURVE_INVALID": "La curva de niveles no es válida: tiene que tener entre 1 y 10 niveles y la XP tiene que aumentar de un nivel al siguiente.",
       "BACKOFFICE_ALERT_THRESHOLD_INVALID": "El umbral de alerta no es válido. Revisá los valores ingresados.",
       "BACKOFFICE_ALERT_THRESHOLD_IMMUTABLE_FIELD": "Ese dato del umbral no se puede cambiar. Para cambiarlo, eliminá el umbral y creá uno nuevo.",
       "BACKOFFICE_COURSE_ID_RESERVED": "Ese curso no se puede usar acá. Elegí otro curso de la lista.",
@@ -512,6 +512,14 @@
     }
   },
   "core": {
+    "accentPresets": {
+      "cyber": "Cyber Clan",
+      "neon": "Neón",
+      "hacker": "Hacker",
+      "gold": "Oro Épico",
+      "violet": "Violeta",
+      "crimson": "Carmesí"
+    },
     "helpHint": {
       "trigger": "Ayuda: {{ topic }}",
       "close": "Cerrar la ayuda",
@@ -1350,6 +1358,9 @@
         "contextErrorBody": "La consigna no está disponible o no se pudo cargar. Podés reintentar sin perder el resto de la revisión.",
         "delivered": "La entrega",
         "submissionScope": "Los archivos se leen de la entrega guardada, nunca del espacio de trabajo actual del alumno.",
+        "openReview": "Ver entrega y corregir",
+        "openReviewHint": "La entrega se revisa como en GitHub: los cambios de cada archivo, comentarios en las líneas y el ajuste de la nota.",
+        "reviewInTab": "Los cambios, los comentarios y la nota de esta entrega están en la pestaña Entrega.",
         "submissionError": "Entrega no disponible",
         "submissionErrorBody": "No hay una entrega disponible para consultar con tu acceso actual.",
         "correction": "Puntaje técnico",
@@ -3502,6 +3513,11 @@
       }
     },
     "changePassword": {
+      "title": "Cambiar contraseña",
+      "subtitle": "Actualizá tu contraseña de acceso",
+      "subtitleForced": "Tenés que cambiar tu contraseña antes de continuar",
+      "forcedTitle": "Cambio obligatorio",
+      "forcedBody": "Tu cuenta requiere un cambio de contraseña obligatorio antes de seguir.",
       "sessionNoticeTitle": "Tu sesión se cerrará",
       "sessionNoticeText": "Al cambiar la contraseña se cierra tu sesión actual. Vas a tener que volver a iniciar sesión.",
       "currentPassword": "Contraseña actual",
@@ -3638,6 +3654,13 @@
       "action": "Solicitar habilitación"
     },
     "whitelistRequest": {
+      "title": "Solicitar lista blanca",
+      "lead": "Pedí que se habilite un email para que un profesor pueda registrarse.",
+      "emailLabel": "Email a habilitar",
+      "reasonLabel": "Motivo",
+      "reasonPlaceholder": "ej. designación de cátedra",
+      "sending": "Enviando…",
+      "submit": "Enviar solicitud",
       "sent": "Enviamos la solicitud. Un administrador o gestor la va a revisar.",
       "sentTitle": "Solicitud enviada",
       "errorTitle": "No se pudo enviar la solicitud",
@@ -4190,6 +4213,9 @@
       "intro": "Tus keys de API personales. Solo vos las ves. Se usan únicamente en los cursos donde las actives, para lo que generás vos y para el tutor de tus alumnos."
     },
     "publicProfile": {
+      "detailsSubtitle": "Información de perfil del usuario.",
+      "activitySubtitle": "Registro de actividad e inicios de sesión del usuario.",
+      "noActivity": "Sin actividad registrada",
       "hint": "Este es el perfil público: solo muestra nombre, apellido, usuario de GitHub y foto.",
       "adminDataFailed": "No pudimos cargar todos los datos de este usuario. Puede que falten algunos; recargá la página para volver a intentarlo."
     }
@@ -4878,7 +4904,8 @@
         "overCutoff": "El plazo supera el tiempo restante de la cohorte. Revisá los días, las horas y los minutos; el servidor confirma el límite al guardar.",
         "reviewTitle": "Revisá la duración",
         "unavailableTitle": "La cohorte está por finalizar",
-        "unavailable": "Queda menos de un minuto de cohorte. Ya no se puede configurar una publicación."
+        "unavailable": "Queda menos de un minuto de cohorte. Ya no se puede configurar una publicación.",
+        "hint": "Opcional. Si lo dejás en blanco, la publicación dura hasta el fin de la cohorte."
       },
       "icon": {
         "label": "Ícono",
@@ -6201,7 +6228,13 @@
             "finalPhase": "Ingresá los minutos de la fase final; tiene que ser menor que la duración.",
             "start": "Elegí una apertura en el futuro."
           },
-          "requiredNote": "Los campos con * son obligatorios."
+          "requiredNote": "Los campos con * son obligatorios.",
+          "timingGroup": "Duración y cierre",
+          "amountsGroup": "Montos de la puja",
+          "startDate": "Fecha",
+          "startTime": "Hora (24 h)",
+          "hourLabel": "Hora",
+          "minuteLabel": "Minutos"
         },
         "viewLabel": "Vista de las subastas"
       },
@@ -7609,7 +7642,12 @@
       "removeAria": "Eliminar {{ name }}",
       "newOption": "la opción nueva",
       "frequencyLabel": "Frecuencia de actualización",
-      "levelCurveHint": "La curva debe tener exactamente {{ count }} niveles.",
+      "levelCurveHint": "La curva debe tener entre {{ min }} y {{ max }} niveles.",
+      "sortedByValueHint": "Las dificultades se ordenan solas por el XP que dan: una nueva queda en su lugar al guardar.",
+      "deleteBlocked": {
+        "baseDifficulty": "Las dificultades base (con el botón Eliminar deshabilitado) no se pueden eliminar porque los desafíos las usan para calcular el XP. Sí podés cambiar su XP.",
+        "firstLevel": "El nivel 1 arranca en 0 XP y no se puede eliminar ni cambiar: Roadmap lo necesita para calcular el nivel de cada alumno."
+      },
       "newOptionNameLabel": "Nombre de la opción nueva",
       "newOptionNamePlaceholder": "Nombre, ej. Muy fácil",
       "optionValue": "Valor de {{ name }}",
@@ -8520,7 +8558,6 @@
         "colScope": "Alcance",
         "scopePlatform": "Plataforma / Global",
         "scopeUnknown": "Sin dato",
-        "courseIdHint": "Id del curso: {{ id }}",
         "noSourcesTitle": "Sin fuentes de ingesta",
         "noSourcesDescription": "El backend no informó ninguna fuente de eventos.",
         "summaryCaption": "Resumen de fuentes de ingesta",
@@ -8830,9 +8867,9 @@
           },
           "difficultiesAndLevels": {
             "title": "Dificultades y niveles",
-            "step1": "En PAR-01 y PAR-02 podés sumar dificultades nuevas además de las de base.",
+            "step1": "En PAR-01 y PAR-02 podés sumar dificultades nuevas además de las de base. Las de base (Fácil, Medio y Difícil) no se pueden eliminar porque los desafíos las usan para calcular el XP; las que sumaste sí, y todas se ordenan solas por el XP que dan.",
             "step2": "Si una nueva da menos XP que alguna de base, se te pide confirmarlo antes de guardar.",
-            "step3": "La curva de niveles (PAR-09) tiene siempre 10 niveles: se cambia el XP de cada uno, no la cantidad."
+            "step3": "La curva de niveles (PAR-09) puede tener de 1 a 10 niveles. El nivel 1 arranca siempre en 0 XP y no se puede eliminar ni cambiar; el XP de los demás lo definís vos, y al eliminar un nivel los siguientes se renumeran."
           }
         }
       },
@@ -9865,6 +9902,7 @@
         "challengesSection": "Desafíos",
         "totalAttempts": "intentos en total",
         "livesExhaustedPrefix": "Se quedó sin vidas ",
+        "livesUnavailable": "Saldo de vidas no informado.",
         "riskSection": "Riesgo y evolución",
         "movedTo": "pasó a",
         "comparedPrefix": "Comparado con la medición anterior. Calculado el ",
@@ -12905,7 +12943,9 @@
       "externalVideo": "Video externo",
       "file": "Archivo · {{ size }}",
       "sizeUnavailable": "Tamaño no disponible",
-      "openVideoAria": "Ver el video {{ title }}"
+      "openVideoAria": "Ver el video {{ title }}",
+      "read": "Leído",
+      "blocked": "Bloqueado"
     },
     "content": {
       "types": {
@@ -13278,6 +13318,7 @@
       "filtersDone": "Listo"
     },
     "participantsTable": {
+      "paginationNoun": "participantes",
       "aria": "Nómina de participantes",
       "name": "Participante",
       "role": "Rol",
@@ -14501,6 +14542,8 @@
         "previousAttempts": "Intentos anteriores ({{ count }})",
         "telemetry": "Ver telemetría",
         "telemetryNamed": "Ver telemetría de {{ attempt }} en {{ challenge }}",
+        "delivery": "Ver entrega",
+        "deliveryNamed": "Ver entrega de {{ attempt }} en {{ challenge }}",
         "correct": "Corregir entrega",
         "correctNamed": "Corregir {{ attempt }} en {{ challenge }}",
         "type": {
@@ -15076,6 +15119,7 @@
         "modelNotSelected": "Todavía no hay un modelo para el Evaluador. Elegilo en IA del curso o pedíselo a un administrador.",
         "goldenSetIncomplete": "El Golden Set necesita al menos 3 casos con nota del docente en todas las dimensiones de la rúbrica.",
         "previewInvalid": "El estado de la calibración cambió. Revisá la nueva lista y confirmá de nuevo.",
+        "previewInvalidVisibleOnly": "Solo fallan tests visibles, así que ningún test privado detecta el bug en el borrador: agregá o corregí un test privado.",
         "activationConflict": "Otra persona activó una calibración recién. Revisá la nueva lista y confirmá de nuevo.",
         "runNotPassed": "Esta calibración no está aprobada, así que no se puede activar.",
         "recalibrationRequired": "Cambió la configuración del curso desde que se calibró. Iniciá una calibración nueva."
@@ -16378,6 +16422,9 @@
     "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta."
   },
   "contentPage": {
+    "statementPreviewLabel": "Vista previa de la consigna",
+    "statementPreviewTitle": "Vista previa",
+    "statementPreviewEmpty": "Escribí el enunciado para ver la vista previa.",
     "back": "← Volver al catálogo",
     "courseQuestion": "¿En qué curso se dicta este desafío?",
     "courseHint": "Elegí el curso y, si ya lo sabés, la comisión en la que se va a resolver, así preparamos la plantilla de trabajo del desafío.",
@@ -17968,8 +18015,17 @@
     "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad, o usá Subir y Bajar en su menú de acciones (o Alt + ↑ / Alt + ↓ desde el nodo).",
     "movedTo": "«{{ name }}» quedó en la posición {{ position }} de {{ total }}.",
     "moveMenuAria": "Mover el nodo {{ name }}",
+    "studentStatus": {
+      "resolved": "Resuelto",
+      "blocked": "Bloqueado"
+    },
     "dependency": {
       "title": "Depende de",
+      "goTo": "Ir al nodo {{ name }}",
+      "goToStatus": "Ir al nodo {{ name }}. Estado: {{ status }}",
+      "pending": "Pendiente",
+      "showMore": "Ver {{ count }} más",
+      "showLess": "Ver menos",
       "modeAll": "todos",
       "modeAny": "alguno",
       "modeCombined": "regla combinada",
@@ -19375,13 +19431,28 @@
     "keepMine": "Mantener mis cambios",
     "useRepository": "Usar la versión del repositorio"
   },
+  "markdownViewer": {
+    "diagramLabel": "Diagrama {{ index }}",
+    "diagramError": "No se pudo mostrar el diagrama."
+  },
   "practicalAuthoringV2": {
+    "validatingSave": "Validando y guardando…",
     "invalidLanguageTestPath": "Ubicá los tests en la carpeta pública o privada del lenguaje y usá un nombre .test.js o .spec.js.",
     "bugFixBaseline": {
+      "saveGate": {
+        "required": "No se guardó el desafío porque falta la validación de este guardado. Volvé a guardar para iniciar una validación nueva.",
+        "pending": "La validación del guardado sigue en ejecución. Los archivos todavía no se guardaron.",
+        "invalid": "No se guardó el desafío: ningún test privado detecta el bug en el código original. Corregí los tests privados y volvé a guardar. Los tests públicos pueden pasar o fallar.",
+        "failed": "No se guardó el desafío porque su validación no pudo completarse. Revisá los errores de compilación o ejecución y volvé a guardar; si fue un problema del servicio, reintentá el guardado.",
+        "stale": "No se guardó el desafío porque el contenido cambió durante la validación. Revisá los archivos y volvé a guardar para validarlos nuevamente.",
+        "misplaced": "No se guardó el desafío porque hay tests fuera de las carpetas admitidas. Ubicá los públicos en src/test/java y los privados en tests/src/test/java, y volvé a guardar.",
+        "incomplete": "No se guardó el desafío porque falta contenido obligatorio. Revisá el proyecto, los tests privados y tests/grading.yml antes de volver a guardar."
+      },
       "retryStored": "Reintentar validación guardada",
       "status": {
         "NOT_RUN": "Sin ejecutar",
         "UNAVAILABLE": "Estado no disponible",
+        "OUTDATED": "Desactualizado",
         "PENDING": "En ejecución",
         "READY": "Válido",
         "INVALID": "Inválido",
@@ -19402,6 +19473,11 @@
       "rerunFailed": "No se pudo pedir una nueva corrida del código original. Volvé a intentar.",
       "previewFinished": "Vista previa de los tests finalizada",
       "previewSummary": "{{ passing }} test/s pasan y {{ failing }} fallan con el código actual del editor.",
+      "previewGradingInvalid": "La configuración de evaluación no es válida. Revisá tests/grading.yml en la pestaña de evaluación automática: corregí los errores y asegurate de que los puntos sumen 100. No se guardó nada.",
+      "previewGradingUnavailable": "No se pudo validar tests/grading.yml porque el servicio de evaluación no está disponible. Volvé a probar cuando se restablezca. No se guardó nada.",
+      "previewLocalUnsupported": "La ejecución local no admite borradores completos con tests/grading.yml. Usá un entorno conectado a Sandbox para probarlos. No se guardó nada.",
+      "previewCompilationFailed": "El código o los tests del borrador no compilan. Revisalos y volvé a probar. No se guardó nada.",
+      "previewNoPrivateTests": "No se ejecutó ningún test privado. Revisá su selección en tests/grading.yml y volvé a probar. No se guardó nada.",
       "previewFailed": "No se pudo ejecutar la vista previa de los tests.",
       "markFailing": "✗ Detecta el bug",
       "markPassing": "✓ Ya pasa con el código original",
@@ -19409,19 +19485,25 @@
       "previewStatus": "Borrador: {{ status }}",
       "preview": "Probar el borrador",
       "previewRunning": "Probando el borrador…",
-      "previewHint": "Probar el borrador corre los tests con el código del editor sin guardar y no habilita los intentos: solo los habilita la validación guardada.",
+      "previewHint": "Probar el borrador corre los tests del borrador completo del editor (código, tests visibles, tests privados y configuración de calificación) sin guardarlo. No habilita los intentos ni cambia la validación guardada: solo la habilita la validación guardada.",
       "previewInvalidTitle": "Ningún test detecta el bug en el borrador",
       "previewInvalid": "Todos los tests pasan con el código del editor: revisá que tenga el bug o agregá un test que lo detecte.",
       "previewLoadFailed": "No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.",
       "previewLimits": {
-        "files": "El borrador debe tener entre 1 y 100 archivos (sin contar los tests) para probarlo.",
-        "size": "El código del borrador supera los 512 KB que admite la prueba.",
-        "java": "El borrador necesita al menos un archivo .java para probarlo."
+        "files": "El borrador debe tener entre 1 y 100 archivos para probarlo.",
+        "size": "El borrador supera los 512 KB que admite la prueba.",
+        "java": "El borrador necesita al menos un archivo .java de producción para probarlo.",
+        "privateTests": "El borrador necesita al menos un test privado en tests/src/test/java/ para probarlo.",
+        "grading": "El borrador necesita un tests/grading.yml con contenido para probarlo."
       },
       "testsTitle": "Tests de la validación guardada",
       "testsNone": "Ninguno.",
       "previewRequestFailed": "No se pudo pedir la prueba del borrador. Volvé a intentar.",
-      "previewRejected": "El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados."
+      "previewRejected": "El borrador fue rechazado. Revisá que tenga código, un test privado y tests/grading.yml, y las rutas y los límites de los archivos. No se guardó nada.",
+      "previewResultsTitle": "Resultados de la prueba del borrador",
+      "previewPrivateTitle": "Tests privados (muestran si se detecta el bug)",
+      "previewVisibleTitle": "Tests visibles (lo que ven los estudiantes)",
+      "previewOutdated": "El editor cambió después de esta prueba: volvé a probar el borrador. Estos resultados no describen el código actual."
     },
     "refactoringBaseline": {
       "panelTitle": "Validación del código inicial",
@@ -19620,7 +19702,9 @@
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar.",
     "loadingTitle": "Cargando desafío…",
     "untitledChallenge": "Desafío sin título",
-    "tabFocusHint": "Tab mueve el foco · Ctrl+M para volver a indentar"
+    "tabFocusHint": "Tab mueve el foco · Ctrl+M para volver a indentar",
+    "statementPreviewTab": "Vista previa",
+    "statementPreviewEmpty": "Escribí la consigna en Contenido para ver la vista previa."
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",
@@ -19754,6 +19838,14 @@
     },
     "clipboard": {
       "copyFailed": "No pudimos copiar al portapapeles. Revisá los permisos de tu navegador o copiá el texto manualmente."
+    },
+    "dateField": {
+      "placeholder": "dd/mm/aaaa",
+      "picker": "Abrir calendario",
+      "previousMonth": "Mes anterior",
+      "nextMonth": "Mes siguiente",
+      "invalid": "Escribí una fecha real con el formato dd/mm/aaaa.",
+      "outOfRange": "Elegí una fecha dentro del rango permitido."
     }
   },
   "groupProgress": {

@@ -16,7 +16,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
-  GenericDateTimeField,
+  GenericDateField,
   GenericInput,
   GenericOptionCard,
   GenericOptionCards,
@@ -27,6 +27,7 @@ import {
   GenericStep,
   GenericStepper,
   GenericTextarea,
+  GenericTimeField,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -58,6 +59,18 @@ export interface AuctionTemplateOption {
 
 const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as const;
 
+/** Minutes between the time options of the opening. */
+const START_MINUTE_STEP = 5;
+/** Margin of the suggested opening, so it is still in the future when the form is sent. */
+const START_LEAD_MINUTES = 10;
+
+/** Today, `START_LEAD_MINUTES` ahead and rounded up to the next time option, in local time. */
+function defaultStart(now: Date): string {
+  const step = START_MINUTE_STEP * 60_000;
+  const lead = now.getTime() + START_LEAD_MINUTES * 60_000;
+  return localDateTimeValue(new Date(Math.ceil(lead / step) * step));
+}
+
 /**
  * Four-step editor of an auction (item type, details and mechanics, rules, opening) with the open
  * card as the students would see it. Presentational: it validates each step before moving on and
@@ -70,13 +83,14 @@ const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as con
     GenericButton,
     GenericCallout,
     GenericCard,
-    GenericDateTimeField,
+    GenericDateField,
     GenericInput,
     GenericOptionCards,
     GenericRadioGroup,
     GenericSelect,
     GenericStepper,
     GenericTextarea,
+    GenericTimeField,
     TPipe,
   ],
   template: `
@@ -205,8 +219,7 @@ const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as con
             @case (2) {
               <fieldset class="pane" tabindex="-1">
                 <legend class="pane-title">{{ t('rulesTitle') }}</legend>
-                <p class="pane-sub">{{ t('rulesHint') }}</p>
-                <p class="pane-sub">{{ t('requiredNote') }}</p>
+                <p class="pane-sub">{{ t('rulesHint') }} {{ t('requiredNote') }}</p>
                 <generic-option-cards
                   name="auction-mode"
                   [label]="t('modeLabel')"
@@ -214,69 +227,80 @@ const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as con
                   [value]="value().mode"
                   (valueChange)="patch({ mode: $event === 'BLIND' ? 'BLIND' : 'VISIBLE' })"
                 />
-                <div class="grid">
-                  <fieldset class="duration full">
-                    <legend>{{ t('durationLegend') }}</legend>
-                    <div class="duration-fields">
+
+                <!-- Time first (how long it runs and when bids go blind), then the coin amounts. -->
+                <fieldset class="group">
+                  <legend class="group-title">{{ t('timingGroup') }}</legend>
+                  <div class="group-grid">
+                    <fieldset class="duration">
+                      <legend>{{ t('durationLegend') }}</legend>
+                      <div class="duration-fields">
+                        <generic-input
+                          type="number"
+                          [label]="t('days')"
+                          [min]="0"
+                          [max]="14"
+                          [value]="value().days"
+                          (valueChange)="patch({ days: $event })"
+                        />
+                        <generic-input
+                          type="number"
+                          [label]="t('hours')"
+                          [min]="0"
+                          [max]="23"
+                          [value]="value().hours"
+                          (valueChange)="patch({ hours: $event })"
+                        />
+                      </div>
+                      @if (errors().duration) {
+                        <p class="error" role="alert">{{ error('duration') }}</p>
+                      } @else {
+                        <p class="hint">{{ t('durationHint') }}</p>
+                      }
+                    </fieldset>
+                    @if (value().mode === 'VISIBLE') {
                       <generic-input
                         type="number"
-                        [label]="t('days')"
-                        [min]="0"
-                        [max]="14"
-                        [value]="value().days"
-                        (valueChange)="patch({ days: $event })"
+                        [label]="t('finalPhase')"
+                        [hint]="t('finalPhaseHint')"
+                        [min]="1"
+                        [required]="true"
+                        [error]="error('finalPhase')"
+                        [value]="value().finalPhase"
+                        (valueChange)="patch({ finalPhase: $event })"
                       />
-                      <generic-input
-                        type="number"
-                        [label]="t('hours')"
-                        [min]="0"
-                        [max]="23"
-                        [value]="value().hours"
-                        (valueChange)="patch({ hours: $event })"
-                      />
-                    </div>
-                    <!-- TODO(ui-kit#pending): no kit duration field (days + hours) with one error. -->
-                    @if (errors().duration) {
-                      <p class="error" role="alert">{{ error('duration') }}</p>
-                    } @else {
-                      <p class="hint">{{ t('durationHint') }}</p>
                     }
-                  </fieldset>
-                  <generic-input
-                    type="number"
-                    [label]="t('base')"
-                    [hint]="t('baseHint')"
-                    [min]="0"
-                    [error]="error('base')"
-                    [value]="value().base"
-                    (valueChange)="patch({ base: $event })"
-                  />
-                  @if (value().mode === 'VISIBLE') {
+                  </div>
+                </fieldset>
+
+                <fieldset class="group">
+                  <legend class="group-title">{{ t('amountsGroup') }}</legend>
+                  <div class="group-grid">
                     <generic-input
                       type="number"
-                      [label]="t('increment')"
-                      [hint]="t('incrementHint')"
-                      [min]="1"
-                      [error]="error('increment')"
-                      [value]="value().increment"
-                      (valueChange)="patch({ increment: $event })"
+                      [label]="t('base')"
+                      [hint]="t('baseHint')"
+                      [min]="0"
+                      [error]="error('base')"
+                      [value]="value().base"
+                      (valueChange)="patch({ base: $event })"
                     />
-                    <generic-input
-                      class="full"
-                      type="number"
-                      [label]="t('finalPhase')"
-                      [hint]="t('finalPhaseHint')"
-                      [min]="1"
-                      [required]="true"
-                      [error]="error('finalPhase')"
-                      [value]="value().finalPhase"
-                      (valueChange)="patch({ finalPhase: $event })"
-                    />
-                  }
-                </div>
-                <generic-callout tone="info" [title]="t('reservedTitle')" [live]="false">
-                  <p>{{ t('reservedBody') }}</p>
-                </generic-callout>
+                    @if (value().mode === 'VISIBLE') {
+                      <generic-input
+                        type="number"
+                        [label]="t('increment')"
+                        [hint]="t('incrementHint')"
+                        [min]="1"
+                        [error]="error('increment')"
+                        [value]="value().increment"
+                        (valueChange)="patch({ increment: $event })"
+                      />
+                    }
+                  </div>
+                  <generic-callout tone="info" [title]="t('reservedTitle')" [live]="false">
+                    <p>{{ t('reservedBody') }}</p>
+                  </generic-callout>
+                </fieldset>
               </fieldset>
             }
             @default {
@@ -291,16 +315,38 @@ const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as con
                   (valueChange)="patchLaunch($event)"
                 />
                 @if (value().launch === 'SCHEDULED') {
-                  <p class="pane-sub">{{ t('requiredNote') }}</p>
-                  <generic-date-time-field
-                    [label]="t('startLabel')"
-                    [hint]="t('startHint')"
-                    [required]="true"
-                    [min]="minStart()"
-                    [error]="error('start')"
-                    [value]="value().start"
-                    (valueChange)="patch({ start: $event })"
-                  />
+                  <!-- Date always typed as dd/mm/aaaa and time in 24 h, whatever the browser locale. -->
+                  <fieldset class="group">
+                    <legend class="group-title tpi-req">{{ t('startLabel') }}</legend>
+                    <div class="start-fields">
+                      <generic-date-field
+                        [label]="t('startDate')"
+                        [required]="true"
+                        [min]="minStart().slice(0, 10)"
+                        [hint]="t('startHint')"
+                        [error]="startErrorOn() === 'date' ? error('start') : ''"
+                        [placeholder]="'common.dateField.placeholder' | t"
+                        [pickerLabel]="'common.dateField.picker' | t"
+                        [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                        [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                        [invalidLabel]="'common.dateField.invalid' | t"
+                        [outOfRangeLabel]="'common.dateField.outOfRange' | t"
+                        [locale]="i18n.locale()"
+                        [value]="startDate()"
+                        (valueChange)="setStart($event, startTime())"
+                      />
+                      <generic-time-field
+                        [label]="t('startTime')"
+                        [required]="true"
+                        [minuteStep]="startMinuteStep"
+                        [error]="startErrorOn() === 'time' ? error('start') : ''"
+                        [hourLabel]="t('hourLabel')"
+                        [minuteLabel]="t('minuteLabel')"
+                        [value]="startTime()"
+                        (valueChange)="setStart(startDate(), $event)"
+                      />
+                    </div>
+                  </fieldset>
                 }
               </fieldset>
             }
@@ -334,7 +380,7 @@ const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as con
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuctionFormComponent {
-  private readonly i18n = inject(I18nPort);
+  protected readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -359,6 +405,8 @@ export class AuctionFormComponent {
   readonly step = signal(0);
   /** Errors of the step the professor tried to leave; cleared when it passes. */
   readonly errors = signal<AuctionFormErrors>({});
+
+  protected readonly startMinuteStep = START_MINUTE_STEP;
 
   protected readonly last = computed(() => this.step() === AUCTION_FORM_STEPS.length - 1);
 
@@ -510,8 +558,42 @@ export class AuctionFormComponent {
   }
 
   protected patchLaunch(value: string | undefined): void {
-    if (value === 'DRAFT' || value === 'SCHEDULED' || value === 'OPEN')
-      this.patch({ launch: value });
+    if (value !== 'DRAFT' && value !== 'SCHEDULED' && value !== 'OPEN') return;
+    // Scheduling starts from today, a few minutes ahead, so the professor only moves what differs.
+    const start = value === 'SCHEDULED' && !this.value().start ? defaultStart(new Date()) : null;
+    this.patch(start ? { launch: value, start } : { launch: value });
+  }
+
+  /**
+   * Day (`yyyy-MM-dd`) and time (`HH:mm`) of the opening, read from the combined value. While one
+   * half is missing the value is `''`, and each field keeps what was already picked in it.
+   */
+  protected readonly startDate = linkedSignal<string, string>({
+    source: () => this.value().start,
+    computation: (start, previous) => (start ? start.slice(0, 10) : (previous?.value ?? '')),
+  });
+  protected readonly startTime = linkedSignal<string, string>({
+    source: () => this.value().start,
+    computation: (start, previous) => (start ? start.slice(11, 16) : (previous?.value ?? '')),
+  });
+
+  /**
+   * The field the opening error belongs to, so its message and `aria-invalid` sit on the control
+   * to fix: the half that is missing, else the time when the day is today (an hour already gone),
+   * else the day.
+   */
+  protected readonly startErrorOn = computed((): 'date' | 'time' | null => {
+    if (!this.errors().start) return null;
+    if (!this.startDate()) return 'date';
+    if (!this.startTime()) return 'time';
+    return this.startDate() === localDateTimeValue(new Date()).slice(0, 10) ? 'time' : 'date';
+  });
+
+  /** Keeps each half while the other one is incomplete; the opening exists once both are set. */
+  protected setStart(date: string, time: string): void {
+    this.startDate.set(date);
+    this.startTime.set(time);
+    this.patch({ start: date && time ? `${date}T${time}` : '' });
   }
 
   /** Moves on only when the current step is valid. */

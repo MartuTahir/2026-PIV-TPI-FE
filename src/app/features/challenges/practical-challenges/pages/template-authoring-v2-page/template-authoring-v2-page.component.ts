@@ -48,6 +48,8 @@ import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
+import { supportsStatementPreview } from '../../data-access/statement-preview';
+import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
 import { monacoLanguageForPath, validLanguageTestPath } from '../../data-access/language-registry';
 import { httpStatus } from '../../data-access/attempt-workspace.state';
 import {
@@ -97,8 +99,11 @@ import {
   bugFixBaselineNotice,
   bugFixPreviewNotice,
   bugFixPreviewProblem,
+  bugFixPreviewRequestProblem,
+  bugFixSnapshotKey,
   bugFixPreviewStatus,
   bugFixRunStatus,
+  bugFixSaveRequestProblem,
 } from '../../data-access/bug-fix-baseline-notice';
 import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
 import {
@@ -129,7 +134,10 @@ import { CohortMembershipService } from '../../../../courses/data-access/cohort-
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { canWriteCohort } from '../../../../courses/data-access/cohort-context.facade';
 
-type AuthoringTab = 'content' | 'rubric' | 'execution' | 'calibration';
+type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution' | 'calibration';
+
+const STATEMENT_FILE_NAME = 'consigna.md';
+const PREVIEW_DEBOUNCE_MS = 400;
 
 const GRADING_YAML_PATH = 'tests/grading.yml';
 
@@ -162,6 +170,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     TPipe,
     MonacoEditorComponent,
     RefactoringBaselinePanelComponent,
+    MarkdownViewerComponent,
     ProvisioningBannersComponent,
   ],
   template: `
@@ -209,8 +218,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     !canPreviewBugFix() ||
                     rerunningBaseline() ||
                     bugFixPreviewPending() ||
-                    bugFixBaselinePending() ||
-                    bugFixBaselineNotRun()
+                    bugFixBaselinePending()
                   "
                   (click)="rerunBugFixBaseline()"
                 >
@@ -391,7 +399,12 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 (click)="saveHeader()"
               >
                 {{
-                  (headerSaving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.save') | t
+                  (headerSaving()
+                    ? isBugFixing()
+                      ? 'practicalAuthoringV2.validatingSave'
+                      : 'practicalAuthoringV2.saving'
+                    : 'practicalAuthoringV2.save'
+                  ) | t
                 }}
               </button>
             </div>
@@ -424,6 +437,26 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               <p class="calibration-no-course">
                 {{ 'courses.calibration.challenge.noCourse' | t }}
               </p>
+            }
+          </section>
+        }
+        @if (previewTabEnabled()) {
+          <section
+            class="tab-panel statement-preview"
+            role="tabpanel"
+            data-testid="statement-preview"
+            [hidden]="activeTab() !== 'preview'"
+            [id]="authoringTabs.panelId('preview')"
+            [attr.aria-labelledby]="authoringTabs.tabId('preview')"
+          >
+            @if (activeTab() === 'preview') {
+              @if (previewSource().trim()) {
+                <app-markdown-viewer [source]="previewSource()" />
+              } @else {
+                <p class="statement-preview-hint">
+                  {{ 'practicalAuthoringV2.statementPreviewEmpty' | t }}
+                </p>
+              }
             }
           </section>
         }
@@ -655,6 +688,65 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 />
               </section>
             </section>
+          }
+          @if (bugFixPreviewResults(); as results) {
+            <generic-disclosure
+              class="bug-fix-tests"
+              data-testid="bug-fix-preview-results"
+              [title]="'practicalAuthoringV2.bugFixBaseline.previewResultsTitle' | t"
+              [count]="
+                results.visible.failing.length +
+                results.visible.passing.length +
+                results.private.failing.length +
+                results.private.passing.length
+              "
+            >
+              @if (bugFixPreviewOutdated()) {
+                <p role="status" data-testid="bug-fix-preview-outdated">
+                  {{ 'practicalAuthoringV2.bugFixBaseline.previewOutdated' | t }}
+                </p>
+              }
+              <h3>{{ 'practicalAuthoringV2.bugFixBaseline.previewPrivateTitle' | t }}</h3>
+              <p data-testid="bug-fix-preview-private-summary">
+                {{
+                  'practicalAuthoringV2.bugFixBaseline.previewSummary'
+                    | t
+                      : {
+                          passing: results.private.passing.length,
+                          failing: results.private.failing.length,
+                        }
+                }}
+              </p>
+              @if (results.private.failing.length) {
+                <ul data-testid="bug-fix-preview-private-failing">
+                  @for (test of results.private.failing; track test) {
+                    <li>
+                      <code>{{ test }}</code>
+                    </li>
+                  }
+                </ul>
+              }
+              <h3>{{ 'practicalAuthoringV2.bugFixBaseline.previewVisibleTitle' | t }}</h3>
+              <p data-testid="bug-fix-preview-visible-summary">
+                {{
+                  'practicalAuthoringV2.bugFixBaseline.previewSummary'
+                    | t
+                      : {
+                          passing: results.visible.passing.length,
+                          failing: results.visible.failing.length,
+                        }
+                }}
+              </p>
+              @if (results.visible.failing.length) {
+                <ul data-testid="bug-fix-preview-visible-failing">
+                  @for (test of results.visible.failing; track test) {
+                    <li>
+                      <code>{{ test }}</code>
+                    </li>
+                  }
+                </ul>
+              }
+            </generic-disclosure>
           }
           @if (bugFixTestOutcomes(); as outcomes) {
             <generic-disclosure
@@ -915,11 +1007,27 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly calibrationVisited = signal(false);
   /** The rubric tab was opened once: its course is read once and kept for the next visits. */
   protected readonly rubricVisited = signal(false);
+  /** The live statement preview tab exists only for the challenge types that support it. */
+  readonly previewTabEnabled = computed(() =>
+    supportsStatementPreview(this.service.challenge.value()?.type),
+  );
+  /** Working copy of the statement (`consigna.md`, any folder), unsaved edits included. */
+  private readonly statementDraft = computed(() =>
+    this.draftFiles().find(
+      file => (file.path.split('/').pop() ?? '').toLowerCase() === STATEMENT_FILE_NAME,
+    ),
+  );
+  /** Debounced copy of the statement working copy that feeds the preview tab. */
+  readonly previewSource = signal('');
+  private seededStatementPath: string | undefined;
   readonly tabItems = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     const tabs: GenericTabItem[] = [
       { id: 'content', label: this.i18n.t('rubricAuthoring.tabs.content') },
     ];
+    if (this.previewTabEnabled()) {
+      tabs.push({ id: 'preview', label: this.i18n.t('practicalAuthoringV2.statementPreviewTab') });
+    }
     if (this.permissions.can('configureAutoGrading')) {
       tabs.push({ id: 'execution', label: this.i18n.t('autoGrading.tab') });
     }
@@ -1164,10 +1272,34 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.awaitingBaseline(),
     ),
   );
+  /** Files the last draft preview was requested with, as a fingerprint. */
+  private readonly previewedSnapshot = signal<string | null>(null);
+  /** Whether the editor changed after the last draft preview, so its result is not about these files. */
+  readonly bugFixPreviewOutdated = computed(() => {
+    const requested = this.previewedSnapshot();
+    return (
+      requested !== null &&
+      this.bugFixPreview() !== null &&
+      requested !== bugFixSnapshotKey(this.draftFiles())
+    );
+  });
   /** Badge of the last draft preview, apart from the saved validation; null when none was run. */
   readonly bugFixPreviewStatus = computed(() =>
-    bugFixPreviewStatus(this.bugFixPreview(), this.bugFixPreviewLoadFailed()),
+    this.bugFixPreviewOutdated()
+      ? {
+          labelKey: 'practicalAuthoringV2.bugFixBaseline.status.OUTDATED',
+          tone: 'neutral' as const,
+          appearance: 'outline' as const,
+        }
+      : bugFixPreviewStatus(this.bugFixPreview(), this.bugFixPreviewLoadFailed()),
   );
+  /** The finished draft preview whose tests are listed apart, visible and private. */
+  readonly bugFixPreviewResults = computed(() => {
+    const preview = this.bugFixPreview();
+    return preview && preview.status !== 'PENDING' && preview.privateTests && preview.visibleTests
+      ? { visible: preview.visibleTests, private: preview.privateTests }
+      : null;
+  });
   private announcedPreview: string | null = null;
   private reportedPreviewError: unknown;
   /** Whether the last run against the original code is still running. */
@@ -1463,6 +1595,25 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   constructor() {
+    // Follows the statement working copy: the first value of a file shows at once, later edits
+    // wait for a short pause in typing so a Mermaid diagram is not redrawn on every keystroke.
+    effect(onCleanup => {
+      const file = this.statementDraft();
+      const content = file?.content ?? '';
+      if (!this.previewTabEnabled() || !file) {
+        this.seededStatementPath = undefined;
+        this.previewSource.set('');
+        return;
+      }
+      if (this.seededStatementPath !== file.path) {
+        this.seededStatementPath = file.path;
+        this.previewSource.set(content);
+        return;
+      }
+      if (content === untracked(this.previewSource)) return;
+      const timer = setTimeout(() => this.previewSource.set(content), PREVIEW_DEBOUNCE_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
     // The browser asks before the tab is closed or reloaded with unsaved changes. In-app
     // navigation is covered by the leave guard; switching tabs loses nothing, because the rubric
     // tab stays mounted.
@@ -1494,6 +1645,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const notice = bugFixPreviewNotice(preview);
       if (!notice || notice.key === this.announcedPreview) return;
       this.announcedPreview = notice.key;
+      if (this.bugFixPreviewOutdated()) return;
       this.showBugFixNotice(notice);
     });
     const themeObserver = new MutationObserver(() =>
@@ -1904,6 +2056,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   selectTab(id: string): void {
     if (id === 'content' || id === 'rubric' || id === 'calibration') {
       this.activeTab.set(id);
+    } else if (id === 'preview' && this.previewTabEnabled()) {
+      this.activeTab.set(id);
     } else if (id === 'execution' && this.permissions.can('configureAutoGrading')) {
       this.activeTab.set(id);
     }
@@ -2115,16 +2269,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Runs the hidden tests against the code in the editor, saved or not, as a draft preview. It
-   * never changes the saved validation, so it does not open the attempts: only a save or a retry
-   * of the saved validation does.
+   * Runs the tests against the complete draft in the editor (sources, visible tests, private tests
+   * and grading configuration), saved or not, as a draft preview. It never changes the saved
+   * validation, so it does not open the attempts: only a save or a retry of the saved validation
+   * does. The files it was requested with are remembered, so the result is marked as outdated as
+   * soon as the editor differs from them.
    */
   rerunBugFixBaseline(): void {
     if (this.rerunningBaseline()) return;
-    const files = this.draftFiles().filter(file => {
-      const path = file.path.replaceAll('\\', '/').toLowerCase();
-      return !path.startsWith('tests/') && !/(^|\/)src\/test\//.test(path);
-    });
+    const files = this.draftFiles().map(file => ({ path: file.path, content: file.content }));
     const problem = bugFixPreviewProblem(files);
     if (problem) {
       this.toast.error(this.i18n.t(problem));
@@ -2133,17 +2286,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.rerunningBaseline.set(true);
     this.service.rerunBugFixBaseline(files).subscribe({
       next: () => {
+        this.previewedSnapshot.set(bugFixSnapshotKey(files));
         this.rerunningBaseline.set(false);
       },
       error: (failure: unknown) => {
+        this.previewedSnapshot.set(null);
         this.rerunningBaseline.set(false);
-        this.toast.error(
-          this.i18n.t(
-            httpStatus(failure) === 400
-              ? 'practicalAuthoringV2.bugFixBaseline.previewRejected'
-              : 'practicalAuthoringV2.bugFixBaseline.previewRequestFailed',
-          ),
-        );
+        this.toast.error(this.i18n.t(bugFixPreviewRequestProblem(failure)));
       },
     });
   }
@@ -2234,6 +2383,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (!this.canSave()) return;
     this.saving.set(true);
     this.saveError.set('');
+    if (this.isBugFixing())
+      this.saveMessage.set(this.i18n.t('practicalAuthoringV2.validatingSave'));
     const savedFiles = this.draftFiles().map(file => ({ ...file }));
     this.service
       .syncTemplate(
@@ -2242,6 +2393,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           .filter(file => !savedFiles.some(draft => draft.path === file.path))
           .map(file => file.path),
       )
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
           this.baseline.set(savedFiles);
@@ -2278,7 +2430,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
             onSettled?.(false);
             return;
           }
-          const error = this.i18n.t('practicalAuthoringV2.saveError');
+          const error = this.i18n.t(
+            bugFixSaveRequestProblem(failure) ?? 'practicalAuthoringV2.saveError',
+          );
           this.saveMessage.set(error);
           this.saveError.set(error);
           this.saving.set(false);

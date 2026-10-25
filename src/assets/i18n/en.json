@@ -312,7 +312,7 @@
       "BACKOFFICE_PARAMETER_VALUE_REQUIRED": "The parameter needs a value. Fill it in and try again.",
       "BACKOFFICE_PARAMETER_DIFFICULTIES_INVALID": "The list of difficulties is not valid: the base difficulties must be there and the maximum count cannot be exceeded.",
       "BACKOFFICE_PARAMETER_XP_NOT_INCREASING": "Each difficulty must grant a different XP, and the base difficulties must grant more XP as they get harder.",
-      "BACKOFFICE_PARAMETER_LEVEL_CURVE_INVALID": "The level curve is not valid: it must have up to 10 levels and the XP must increase from one level to the next.",
+      "BACKOFFICE_PARAMETER_LEVEL_CURVE_INVALID": "The level curve is not valid: it must have between 1 and 10 levels and the XP must increase from one level to the next.",
       "BACKOFFICE_ALERT_THRESHOLD_INVALID": "The alert threshold is not valid. Check the values you entered.",
       "BACKOFFICE_ALERT_THRESHOLD_IMMUTABLE_FIELD": "That field of the threshold cannot change. To change it, delete the threshold and create a new one.",
       "BACKOFFICE_COURSE_ID_RESERVED": "That course cannot be used here. Pick another course from the list.",
@@ -512,6 +512,14 @@
     }
   },
   "core": {
+    "accentPresets": {
+      "cyber": "Cyber Clan",
+      "neon": "Neon",
+      "hacker": "Hacker",
+      "gold": "Epic Gold",
+      "violet": "Violet",
+      "crimson": "Crimson"
+    },
     "helpHint": {
       "trigger": "Help: {{ topic }}",
       "close": "Close the help",
@@ -1350,6 +1358,9 @@
         "contextErrorBody": "Instructions are unavailable or could not be loaded. Retry without losing the rest of the review.",
         "delivered": "The submission",
         "submissionScope": "Files come from the saved submission, never the student's current workspace.",
+        "openReview": "View and grade the submission",
+        "openReviewHint": "The submission is reviewed like on GitHub: the changes of each file, line comments and the grade adjustment.",
+        "reviewInTab": "The changes, the comments and the grade of this submission are in the Delivery tab.",
         "submissionError": "Submission unavailable",
         "submissionErrorBody": "No submission is available to inspect with your current access.",
         "correction": "Technical score",
@@ -3502,6 +3513,11 @@
       }
     },
     "changePassword": {
+      "title": "Change password",
+      "subtitle": "Update your sign-in password",
+      "subtitleForced": "You must change your password before continuing",
+      "forcedTitle": "Change required",
+      "forcedBody": "Your account requires a password change before you can continue.",
       "sessionNoticeTitle": "Your session will be closed",
       "sessionNoticeText": "Changing your password will close your current session. You will need to log in again.",
       "currentPassword": "Current password",
@@ -3638,6 +3654,13 @@
       "action": "Request access"
     },
     "whitelistRequest": {
+      "title": "Request whitelist access",
+      "lead": "Ask for an email to be enabled so a teacher can sign up.",
+      "emailLabel": "Email to enable",
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "e.g. course assignment",
+      "sending": "Sending…",
+      "submit": "Send request",
       "sent": "We sent the request. An administrator or manager will review it.",
       "sentTitle": "Request sent",
       "errorTitle": "The request could not be sent",
@@ -4190,6 +4213,9 @@
       "intro": "Your personal API keys. Only you see them. They are used only in the courses where you turn them on, for what you generate and for your students’ tutor."
     },
     "publicProfile": {
+      "detailsSubtitle": "Profile information of the user.",
+      "activitySubtitle": "Activity and sign-in log of the user.",
+      "noActivity": "No activity recorded",
       "hint": "This is the public profile: it only shows name, last name, GitHub username and photo.",
       "adminDataFailed": "We could not load all the data of this user. Some may be missing; reload the page to try again."
     }
@@ -4878,7 +4904,8 @@
         "overCutoff": "The duration exceeds the time left in the cohort. Review days, hours and minutes; the server confirms the limit when saving.",
         "reviewTitle": "Review duration",
         "unavailableTitle": "The cohort is about to end",
-        "unavailable": "Less than one minute remains in the cohort. A publication can no longer be configured."
+        "unavailable": "Less than one minute remains in the cohort. A publication can no longer be configured.",
+        "hint": "Optional. Leave it blank and the offer lasts until the cohort ends."
       },
       "icon": {
         "label": "Icon",
@@ -6201,7 +6228,13 @@
             "finalPhase": "Enter the final phase minutes; it must be shorter than the duration.",
             "start": "Choose an opening in the future."
           },
-          "requiredNote": "Fields marked with * are required."
+          "requiredNote": "Fields marked with * are required.",
+          "timingGroup": "Duration and closing",
+          "amountsGroup": "Bid amounts",
+          "startDate": "Date",
+          "startTime": "Time (24 h)",
+          "hourLabel": "Hour",
+          "minuteLabel": "Minutes"
         },
         "viewLabel": "Auctions view"
       },
@@ -7609,7 +7642,12 @@
       "removeAria": "Delete {{ name }}",
       "newOption": "the new option",
       "frequencyLabel": "Update frequency",
-      "levelCurveHint": "The curve must have exactly {{ count }} levels.",
+      "levelCurveHint": "The curve must have between {{ min }} and {{ max }} levels.",
+      "sortedByValueHint": "Difficulties sort themselves by the XP they grant: a new one takes its place when you save.",
+      "deleteBlocked": {
+        "baseDifficulty": "The base difficulties (with the Delete button disabled) cannot be deleted because challenges use them to work out the XP. You can still change their XP.",
+        "firstLevel": "Level 1 starts at 0 XP and cannot be deleted or changed: Roadmap needs it to work out each student's level."
+      },
       "newOptionNameLabel": "Name of the new option",
       "newOptionNamePlaceholder": "Name, e.g. Very easy",
       "optionValue": "Value of {{ name }}",
@@ -8520,7 +8558,6 @@
         "colScope": "Scope",
         "scopePlatform": "Platform / Global",
         "scopeUnknown": "No data",
-        "courseIdHint": "Course id: {{ id }}",
         "noSourcesTitle": "No ingestion sources",
         "noSourcesDescription": "The backend reported no event sources.",
         "summaryCaption": "Ingestion sources summary",
@@ -8830,9 +8867,9 @@
           },
           "difficultiesAndLevels": {
             "title": "Difficulties and levels",
-            "step1": "In PAR-01 and PAR-02 you can add new difficulties besides the base ones.",
+            "step1": "In PAR-01 and PAR-02 you can add new difficulties besides the base ones. The base ones (Easy, Medium and Hard) cannot be deleted because challenges use them to work out the XP; the ones you added can, and all of them sort themselves by the XP they grant.",
             "step2": "If a new one grants less XP than any base one, you are asked to confirm it before saving.",
-            "step3": "The level curve (PAR-09) always has 10 levels: you change the XP of each one, not how many there are."
+            "step3": "The level curve (PAR-09) can have 1 to 10 levels. Level 1 always starts at 0 XP and cannot be deleted or changed; you set the XP of the others, and deleting a level renumbers the ones after it."
           }
         }
       },
@@ -9865,6 +9902,7 @@
         "challengesSection": "Challenges",
         "totalAttempts": "total attempts",
         "livesExhaustedPrefix": "Ran out of lives ",
+        "livesUnavailable": "Lives balance not reported.",
         "riskSection": "Risk and evolution",
         "movedTo": "moved to",
         "comparedPrefix": "Compared to previous measurement. Calculated on ",
@@ -12905,7 +12943,9 @@
       "externalVideo": "External video",
       "file": "File · {{ size }}",
       "sizeUnavailable": "Size not available",
-      "openVideoAria": "Watch the video {{ title }}"
+      "openVideoAria": "Watch the video {{ title }}",
+      "read": "Read",
+      "blocked": "Blocked"
     },
     "content": {
       "types": {
@@ -13278,6 +13318,7 @@
       "filtersDone": "Done"
     },
     "participantsTable": {
+      "paginationNoun": "participants",
       "aria": "Participants roster",
       "name": "Participant",
       "role": "Role",
@@ -14501,6 +14542,8 @@
         "previousAttempts": "Previous attempts ({{ count }})",
         "telemetry": "View telemetry",
         "telemetryNamed": "View telemetry for {{ attempt }} in {{ challenge }}",
+        "delivery": "View submission",
+        "deliveryNamed": "View submission of {{ attempt }} in {{ challenge }}",
         "correct": "Grade submission",
         "correctNamed": "Grade {{ attempt }} in {{ challenge }}",
         "type": {
@@ -15076,6 +15119,7 @@
         "modelNotSelected": "There is no model for the Evaluator yet. Choose it in Course AI or ask an administrator.",
         "goldenSetIncomplete": "The Golden Set needs at least 3 cases with a teacher score in every rubric dimension.",
         "previewInvalid": "The calibration state changed. Review the new list and confirm again.",
+        "previewInvalidVisibleOnly": "Only visible tests fail, so no private test detects the bug in the draft: add or fix a private test.",
         "activationConflict": "Someone else just activated a calibration. Review the new list and confirm again.",
         "runNotPassed": "This calibration has not passed, so it cannot be activated.",
         "recalibrationRequired": "The course configuration changed since it was calibrated. Start a new calibration."
@@ -16378,6 +16422,9 @@
     "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question."
   },
   "contentPage": {
+    "statementPreviewLabel": "Statement preview",
+    "statementPreviewTitle": "Preview",
+    "statementPreviewEmpty": "Write the statement to see the preview.",
     "back": "← Back to the catalog",
     "courseQuestion": "Which course is this challenge taught in?",
     "courseHint": "Choose the course and, if you already know it, the cohort where it will be solved, so we can prepare the challenge's working template.",
@@ -17968,8 +18015,17 @@
     "dragHint": "Drag a node to change its order in the unit, or use Move up and Move down in its actions menu (or Alt + ↑ / Alt + ↓ from the node).",
     "movedTo": "“{{ name }}” is now in position {{ position }} of {{ total }}.",
     "moveMenuAria": "Move the node {{ name }}",
+    "studentStatus": {
+      "resolved": "Resolved",
+      "blocked": "Blocked"
+    },
     "dependency": {
       "title": "Depends on",
+      "goTo": "Go to node {{ name }}",
+      "goToStatus": "Go to node {{ name }}. Status: {{ status }}",
+      "pending": "Pending",
+      "showMore": "Show {{ count }} more",
+      "showLess": "Show less",
       "modeAll": "all",
       "modeAny": "any one",
       "modeCombined": "combined rule",
@@ -19375,13 +19431,28 @@
     "keepMine": "Keep my changes",
     "useRepository": "Use the repository version"
   },
+  "markdownViewer": {
+    "diagramLabel": "Diagram {{ index }}",
+    "diagramError": "The diagram could not be displayed."
+  },
   "practicalAuthoringV2": {
+    "validatingSave": "Validating and saving…",
     "invalidLanguageTestPath": "Place tests in the language public or private test directory and use a .test.js or .spec.js name.",
     "bugFixBaseline": {
+      "saveGate": {
+        "required": "The challenge was not saved because this save has no validation. Save again to start a fresh validation.",
+        "pending": "The save validation is still running. The files have not been saved yet.",
+        "invalid": "The challenge was not saved: no private test detects the bug in the original code. Correct the private tests and save again. Public tests may pass or fail.",
+        "failed": "The challenge was not saved because its validation could not complete. Review compilation or execution errors and save again; retry saving if the service was unavailable.",
+        "stale": "The challenge was not saved because the content changed during validation. Review the files and save again to validate them afresh.",
+        "misplaced": "The challenge was not saved because some tests are outside the supported folders. Put public tests in src/test/java and private tests in tests/src/test/java, then save again.",
+        "incomplete": "The challenge was not saved because required content is missing. Review the project, private tests and tests/grading.yml before saving again."
+      },
       "retryStored": "Retry saved validation",
       "status": {
         "NOT_RUN": "Not run",
         "UNAVAILABLE": "Status unavailable",
+        "OUTDATED": "Outdated",
         "PENDING": "Running",
         "READY": "Valid",
         "INVALID": "Invalid",
@@ -19402,6 +19473,11 @@
       "rerunFailed": "A new run of the original code could not be requested. Try again.",
       "previewFinished": "Test preview finished",
       "previewSummary": "{{ passing }} test/s pass and {{ failing }} fail with the current editor code.",
+      "previewGradingInvalid": "The grading configuration is invalid. Check tests/grading.yml in the auto-grading tab: fix the errors and make sure the points total 100. Nothing was saved.",
+      "previewGradingUnavailable": "The grading service is unavailable, so tests/grading.yml could not be validated. Try again when the service is available. Nothing was saved.",
+      "previewLocalUnsupported": "Local execution does not support complete drafts with tests/grading.yml. Use an environment connected to Sandbox to preview them. Nothing was saved.",
+      "previewCompilationFailed": "The draft code or tests do not compile. Check them and try again. Nothing was saved.",
+      "previewNoPrivateTests": "No private test ran. Check their selection in tests/grading.yml and try again. Nothing was saved.",
       "previewFailed": "The test preview could not be run.",
       "markFailing": "✗ Detects the bug",
       "markPassing": "✓ Already passes with the original code",
@@ -19409,19 +19485,25 @@
       "previewStatus": "Draft: {{ status }}",
       "preview": "Test the draft",
       "previewRunning": "Testing the draft…",
-      "previewHint": "Testing the draft runs the tests against the unsaved editor code and does not open attempts: only the saved validation does.",
+      "previewHint": "Testing the draft runs the tests of the complete editor draft (code, visible tests, private tests and grading configuration) without saving it. It does not open attempts or change the saved validation: only the saved validation does.",
       "previewInvalidTitle": "No test detects the bug in the draft",
       "previewInvalid": "Every test passes with the editor code: check that it has the bug or add a test that detects it.",
       "previewLoadFailed": "The result of the draft test could not be read. Test it again.",
       "previewLimits": {
-        "files": "The draft must have between 1 and 100 files (tests excluded) to be tested.",
-        "size": "The draft code exceeds the 512 KB the test accepts.",
-        "java": "The draft needs at least one .java file to be tested."
+        "files": "The draft must have between 1 and 100 files to be tested.",
+        "size": "The draft exceeds the 512 KB the test accepts.",
+        "java": "The draft needs at least one production .java file to be tested.",
+        "privateTests": "The draft needs at least one private test under tests/src/test/java/ to be tested.",
+        "grading": "The draft needs a non-empty tests/grading.yml to be tested."
       },
       "testsTitle": "Tests of the saved validation",
       "testsNone": "None.",
       "previewRequestFailed": "The draft test could not be requested. Try again.",
-      "previewRejected": "The draft was rejected. Check the file paths and limits; this preview uses the saved private tests."
+      "previewRejected": "The draft was rejected. Check that it has code, a private test and tests/grading.yml, and the file paths and limits. Nothing was saved.",
+      "previewResultsTitle": "Draft test results",
+      "previewPrivateTitle": "Private tests (they show whether the bug is detected)",
+      "previewVisibleTitle": "Visible tests (what students see)",
+      "previewOutdated": "The editor changed after this test: test the draft again. These results do not describe the current code."
     },
     "refactoringBaseline": {
       "panelTitle": "Starter validation",
@@ -19620,7 +19702,9 @@
     "deleted": "Item deleted: {{ path }}. Pending save.",
     "loadingTitle": "Loading challenge…",
     "untitledChallenge": "Untitled challenge",
-    "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again"
+    "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again",
+    "statementPreviewTab": "Preview",
+    "statementPreviewEmpty": "Write the statement in Content to see the preview."
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
@@ -19754,6 +19838,14 @@
     },
     "clipboard": {
       "copyFailed": "We couldn't copy to the clipboard. Check your browser permissions or copy the text manually."
+    },
+    "dateField": {
+      "placeholder": "dd/mm/yyyy",
+      "picker": "Open calendar",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "invalid": "Type a real date in the dd/mm/yyyy format.",
+      "outOfRange": "Pick a date inside the allowed range."
     }
   },
   "groupProgress": {

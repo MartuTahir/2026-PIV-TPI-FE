@@ -70,6 +70,26 @@ const STATEMENT = [
   ...Array.from({ length: 40 }, (_, line) => `Línea de relleno ${line}`),
 ].join('\n');
 
+vi.mock('mermaid', () => ({
+  default: {
+    initialize: vi.fn(),
+    render: vi.fn(() =>
+      Promise.resolve({
+        svg: '<svg><title id="t">Capas</title><text>Controller</text></svg>',
+      }),
+    ),
+  },
+}));
+
+const ARCHITECTURE_STATEMENT = [
+  '# Arquitectura en capas',
+  '',
+  '```mermaid',
+  'flowchart LR',
+  '  Controller --> Service --> Repository',
+  '```',
+].join('\n');
+
 const attemptDetail = (overrides: Partial<AttemptDetail> = {}): AttemptDetail => ({
   id: ATTEMPT,
   practicalChallengeId: 'challenge-1',
@@ -746,6 +766,30 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
 
       expect(query('[data-testid="statement"]')?.textContent).toBe(STATEMENT);
+    });
+
+    it('renders the statement of an architecture challenge as Markdown with its diagram', async () => {
+      attemptResource.answer.set(attemptDetail({ statement: ARCHITECTURE_STATEMENT }));
+      challengeResource.answer.set({
+        ...challengeDetail,
+        type: ChallengeType.ArchitectureAndMicroservicesModeling,
+      });
+      render();
+
+      const statement = query('[data-testid="statement"]');
+      expect(statement?.querySelector('h1')?.textContent).toBe('Arquitectura en capas');
+      await vi.waitFor(() =>
+        expect(statement?.querySelector('figure.md-diagram svg')).not.toBeNull(),
+      );
+      expect(statement?.textContent).not.toContain('flowchart LR');
+    });
+
+    it('keeps the statement of the other challenge types as written', () => {
+      attemptResource.answer.set(attemptDetail({ statement: ARCHITECTURE_STATEMENT }));
+      render();
+
+      expect(query('[data-testid="statement"]')?.textContent).toBe(ARCHITECTURE_STATEMENT);
+      expect(query('[data-testid="statement"] figure')).toBeNull();
     });
 
     it('shows language, difficulty and modality as chips', () => {
