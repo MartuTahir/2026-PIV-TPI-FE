@@ -48,6 +48,8 @@ export function seaRoute(
   const grid = new SeaGrid(options, blocked);
   const start = grid.nearestFree(grid.cellOf(from));
   const goal = grid.nearestFree(grid.cellOf(to));
+  // No free water near a pier, or no way between them (an island fills the sea): the straight
+  // line, so the boat still heads there and the island colliders stop it, as before the route
   if (start === null || goal === null) return [from, to];
   const cells = grid.shortestPath(start, goal);
   if (!cells) return [from, to];

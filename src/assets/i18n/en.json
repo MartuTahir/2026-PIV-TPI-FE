@@ -17957,11 +17957,7 @@
     "shortcutsButton": "Keyboard shortcuts",
     "mentorAdvice": "Complete activities in order to reinforce your knowledge before the next challenge.",
     "nodesBadgeLabel": "{{ n }} nodes",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}",
-    "subsections": "Subsections of the unit",
-    "subsectionNodes": "{{ name }} · Nodes: {{ n }}",
-    "newNodeInSubsection": "+ Challenge",
-    "newNodeInSubsectionOf": "Add a challenge to the subsection {{ name }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}"
   },
   "entityEditor": {
     "challengeList": {

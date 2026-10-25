@@ -66,8 +66,6 @@ export interface BackendNodeResponse {
   prerequisiteNodeIds?: string[];
   /** The rule as a tree (HU-59); absent when the node has no rules, a flat rule is a one-level group. */
   rule?: BackendRuleNode | null;
-  /** Courses section it mirrors (HU-36, HU-58); null or absent when it is the roadmap's own. */
-  courseSectionId?: string | null;
   /** Visible but not startable when false (T-01.4). Absent means available. */
   available?: boolean;
   /** Effects of the items the challenge allows; absent = no override, [] = none. */
