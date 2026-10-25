@@ -61,20 +61,31 @@ export function registerGradingPlanMock(
   const send = (res, body) => res.set('Cache-Control', 'no-store').json(body);
 
   /** Fills what the server owns for system items: label, description and default parameters. */
+  /** What the server stores for a catalog criterion: the defaults plus what the teacher set. */
+  const catalogParams = (criterion, given) => ({
+    ...Object.fromEntries(
+      criterion.params
+        .filter(param => param.default !== undefined)
+        .map(param => [param.id, param.default]),
+    ),
+    ...given,
+  });
+
+  /** Fills what the server owns for system items: label, description and default parameters. */
   const filled = item => {
     if (item.source !== 'DETERMINISTIC') return item;
     const catalog = item.ref_type === 'CATALOG_CRITERION' ? criteria.get(item.ref_id) : undefined;
     const isStyle = item.ref_type === 'DIMENSION' && item.ref_id === 'STYLE';
-    const params = item.configuration?.params ?? {};
+    const given = item.configuration?.params ?? {};
+    let params = given;
+    if (isStyle) params = { style_checks: given.style_checks ?? styleChecks.slice(0, 3) };
+    if (catalog) params = catalogParams(catalog, given);
     return {
       ...item,
       configuration: {
         label: catalog?.name ?? DIMENSION_LABELS[item.ref_id] ?? item.ref_id,
         description: catalog?.description ?? '',
-        params:
-          isStyle && !params.style_checks?.length
-            ? { style_checks: styleChecks.slice(0, 3) }
-            : params,
+        params,
       },
     };
   };
@@ -110,11 +121,45 @@ export function registerGradingPlanMock(
     return errors;
   };
 
+  /** The params a system item may carry: Style only style_checks, a catalog criterion its own. */
+  const paramsInvalid = (item, language) => {
+    const params = item.configuration?.params ?? {};
+    const keys = Object.keys(params);
+    if (item.ref_type === 'DIMENSION') {
+      if (!DIMENSION_LABELS[item.ref_id]) return true;
+      if (item.ref_id !== 'STYLE') return keys.length > 0;
+      if (keys.some(key => key !== 'style_checks')) return true;
+      const checks = params.style_checks;
+      return (
+        checks !== undefined &&
+        (!Array.isArray(checks) ||
+          checks.length === 0 ||
+          checks.some(check => !styleChecks.includes(check)))
+      );
+    }
+    const criterion = criteria.get(item.ref_id);
+    if (!criterion) return true;
+    const support = criterion.support?.find(entry => entry.language === language);
+    if (support?.applicability === 'NOT_APPLICABLE') return true;
+    if (keys.some(key => !criterion.params.some(param => param.id === key))) return true;
+    return criterion.params.some(param => {
+      const value = params[param.id];
+      return typeof value === 'number' && (value < param.min || value > param.max);
+    });
+  };
+
   const semanticallyInvalid = document => {
     const items = document.items ?? [];
     const total = Math.round(items.reduce((sum, item) => sum + Number(item.weight), 0) * 100) / 100;
     const ids = items.map(item => item.item_id);
-    return items.length === 0 || total !== 100 || new Set(ids).size !== ids.length;
+    const refs = items.map(item => `${item.source}:${item.ref_type}:${item.ref_id}`);
+    return (
+      items.length === 0 ||
+      total !== 100 ||
+      new Set(ids).size !== ids.length ||
+      new Set(refs).size !== refs.length ||
+      items.some(item => item.source === 'DETERMINISTIC' && paramsInvalid(item, document.language))
+    );
   };
 
   const promptOf = (plan, version, item) => {

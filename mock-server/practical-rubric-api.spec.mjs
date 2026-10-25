@@ -253,3 +253,90 @@ test('the catalog leaves out the criteria a language cannot grade when asked wit
     assert.ok(!js.includes('inheritance_polymorphism'));
   });
 });
+
+const GENERIC = 'PRACTICAL_EVALUATION_RUBRIC_INVALID';
+const putPlan = (call, document) =>
+  call(PLAN, 'PUT', { expected_candidate_version_id: null, document });
+const styleItem = (weight, params) =>
+  planItem('style', weight, { configuration: { label: '', description: '', params } });
+const catalogItem = (weight, params, refId = 'short_functions') =>
+  planItem(refId, weight, {
+    ref_type: 'CATALOG_CRITERION',
+    ref_id: refId,
+    configuration: { label: '', description: '', params },
+  });
+
+test('the grading plan rejects unsupported or empty style checks and extra dimension params', async () => {
+  await withMock(async ({ call }) => {
+    for (const params of [{ style_checks: ['NOPE'] }, { style_checks: [] }, { other: 1 }]) {
+      const rejected = await putPlan(
+        call,
+        planOf([planItem('correctness', 50), styleItem(50, params)]),
+      );
+      assert.equal(rejected.status, 400);
+      assert.equal((await rejected.json()).code, GENERIC);
+    }
+    const defaults = await putPlan(call, planOf([planItem('correctness', 50), styleItem(50, {})]));
+    assert.equal(defaults.status, 200);
+    const body = await defaults.json();
+    assert.ok(body.candidate.document.items[1].configuration.params.style_checks.length > 0);
+    const withParams = await call(PLAN, 'PUT', {
+      expected_candidate_version_id: body.candidate.plan_version_id,
+      document: planOf([
+        {
+          ...planItem('correctness', 100),
+          configuration: { label: '', description: '', params: { x: 1 } },
+        },
+      ]),
+    });
+    assert.equal(withParams.status, 400);
+  });
+});
+
+test('the grading plan rejects the same source, type and reference twice', async () => {
+  await withMock(async ({ call }) => {
+    const twice = await putPlan(
+      call,
+      planOf([planItem('correctness', 50), planItem('again', 50, { ref_id: 'CORRECTNESS' })]),
+    );
+    assert.equal(twice.status, 400);
+    assert.equal((await twice.json()).code, GENERIC);
+  });
+});
+
+test('the grading plan validates catalog params, fills defaults and refuses what the language cannot grade', async () => {
+  await withMock(async ({ call }) => {
+    const filledIn = await putPlan(
+      call,
+      planOf([planItem('correctness', 70), catalogItem(30, {})]),
+    );
+    assert.equal(filledIn.status, 200);
+    const stored = await filledIn.json();
+    assert.equal(stored.candidate.document.items[1].configuration.params.max_statements, 25);
+  });
+  await withMock(async ({ call }) => {
+    const outOfRange = await putPlan(
+      call,
+      planOf([planItem('correctness', 70), catalogItem(30, { max_statements: 999 })]),
+    );
+    assert.equal(outOfRange.status, 400);
+    assert.equal((await outOfRange.json()).code, GENERIC);
+    const unknown = await putPlan(
+      call,
+      planOf([planItem('correctness', 70), catalogItem(30, { nope: 1 })]),
+    );
+    assert.equal(unknown.status, 400);
+    const missing = await putPlan(
+      call,
+      planOf([planItem('correctness', 70), catalogItem(30, {}, 'missing')]),
+    );
+    assert.equal(missing.status, 400);
+    const notForJs = await putPlan(
+      call,
+      planOf([planItem('correctness', 70), catalogItem(30, {}, 'inheritance_polymorphism')], {
+        language: 'JAVASCRIPT',
+      }),
+    );
+    assert.equal(notForJs.status, 400);
+  });
+});
