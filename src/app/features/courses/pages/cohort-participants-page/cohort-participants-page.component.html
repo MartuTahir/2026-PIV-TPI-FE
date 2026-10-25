@@ -201,6 +201,7 @@
           [sortKey]="sortKey()"
           [sortDir]="sortDir()"
           [canEdit]="canWrite()"
+          [showProgress]="effectiveCohortId() !== ''"
           [emptyTitle]="
             hasActiveFilters()
               ? 'courses.participants.noMatchesTitle'
@@ -215,6 +216,7 @@
           (pageChange)="onPageChange($event)"
           (changeRole)="onDirectRoleChange($event)"
           (toggleGroup)="onToggleParticipantGroup($event)"
+          (viewProgress)="openProgress($event)"
           (deactivate)="openStatusModal($event)"
           (reactivate)="openReactivateModal($event)"
         />

@@ -1,5 +1,6 @@
 import {
   Component,
+  type OnInit,
   computed,
   DestroyRef,
   effect,
@@ -234,7 +235,7 @@ interface PublishedResource {
   templateUrl: './entity-editor-dialog.component.html',
   styleUrl: './entity-editor-dialog.component.css',
 })
-export class EntityEditorDialogComponent {
+export class EntityEditorDialogComponent implements OnInit {
   readonly kind = input<EditorKind>('section');
   readonly heading = input('');
   readonly initialTitle = input('');
@@ -278,6 +279,7 @@ export class EntityEditorDialogComponent {
   readonly isNew = input(false);
   /** Whether the current role can complete the authoring flow this button starts. */
   readonly canCreateChallenge = input(false);
+  readonly challengeAuthoring = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
   readonly hideNodeType = input(false);
 
@@ -628,6 +630,9 @@ export class EntityEditorDialogComponent {
       `${this.i18n.t(title)} ${this.i18n.t(body)}`;
     if (this.kind() !== 'node') return '';
     if (!this.isChallengeType()) return '';
+    if (this.challengeTab() === 'new') {
+      return read('entityEditor.newChallengeTitle', 'entityEditor.newChallengeBody');
+    }
     switch (this.challengeCatalog().status) {
       case 'error':
         return read('challengePool.errorTitle', 'challengePool.errorKeep');
@@ -760,40 +765,42 @@ export class EntityEditorDialogComponent {
     return `${TAB_PREFIX}-tab-${tab}`;
   }
 
+  /** Portal creation may precede input binding; initialize only once Angular bound the inputs. */
+  ngOnInit(): void {
+    this.title.set(this.initialTitle());
+    this.description.set(this.initialDescription());
+    this.color.set(this.initialColor());
+    this.biome.set(this.initialBiome());
+    this.type.set(this.initialType());
+    this.url.set(this.initialUrl());
+    this.nodeType.set(this.initialNodeType());
+    this.challengeId.set(this.initialChallengeId());
+    this.isMandatory.set(this.initialIsMandatory());
+    // The editor never shows nor saves the LLM policy: a node saved with it falls back to
+    // consuming a life, which is the explicit choice the teacher sees here.
+    this.livesPolicy.set(this.initialLivesPolicy() === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
+    this.usesAi.set(this.aiEnabled() && this.initialUsesAi());
+    this.available.set(this.initialAvailable());
+    this.iconKey.set(this.initialIconKey());
+    this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
+    this.materialTouched.set(false);
+    this.ruleIds.set([...this.initialRuleIds()]);
+    this.ruleMode.set(this.initialRuleMode());
+
+    this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
+    this.availableFromField.set(isoToLocalDateTime(this.initialAvailableFrom()));
+    this.availableUntilField.set(isoToLocalDateTime(this.initialAvailableUntil()));
+    this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
+    this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
+    this.itemEffects.set([...(this.initialItemEffects() ?? [])]);
+    this.initialized.set(true);
+    const richContentFormat = this.openRichContentFormat();
+    if (richContentFormat) this.openHtmlEditor(richContentFormat);
+  }
+
   constructor() {
     this.destroyRef.onDestroy(() => {
       if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
-    });
-    queueMicrotask(() => {
-      this.title.set(this.initialTitle());
-      this.description.set(this.initialDescription());
-      this.color.set(this.initialColor());
-      this.biome.set(this.initialBiome());
-      this.type.set(this.initialType());
-      this.url.set(this.initialUrl());
-      this.nodeType.set(this.initialNodeType());
-      this.challengeId.set(this.initialChallengeId());
-      this.isMandatory.set(this.initialIsMandatory());
-      // The editor never shows nor saves the LLM policy: a node saved with it falls back to
-      // consuming a life, which is the explicit choice the teacher sees here.
-      this.livesPolicy.set(this.initialLivesPolicy() === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
-      this.usesAi.set(this.aiEnabled() && this.initialUsesAi());
-      this.available.set(this.initialAvailable());
-      this.iconKey.set(this.initialIconKey());
-      this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
-      const richContentFormat = this.openRichContentFormat();
-      if (richContentFormat) this.openHtmlEditor(richContentFormat);
-      this.materialTouched.set(false);
-      this.ruleIds.set([...this.initialRuleIds()]);
-      this.ruleMode.set(this.initialRuleMode());
-
-      this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
-      this.availableFromField.set(isoToLocalDateTime(this.initialAvailableFrom()));
-      this.availableUntilField.set(isoToLocalDateTime(this.initialAvailableUntil()));
-      this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
-      this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
-      this.itemEffects.set([...(this.initialItemEffects() ?? [])]);
-      this.initialized.set(true);
     });
     // The parent can select a challenge authored elsewhere on a dialog that is already open
     // (hand-back from the authoring flow). The initial inputs are copied only once above, so
@@ -1184,11 +1191,11 @@ export class EntityEditorDialogComponent {
    * node needs its material too: there are no nodes without content.
    */
   readonly canSave = computed(() => {
-    if (this.uploadingResource()) return false;
+    if (this.challengeAuthoring() || this.uploadingResource()) return false;
     if (!this.title().trim() || this.titleError()) return false;
     if (this.windowError() || this.retriesError() || this.timeLimitError()) return false;
     if (this.kind() !== 'node') return true;
-    if (this.isChallengeType()) return !!this.challengeId();
+    if (this.isChallengeType()) return this.challengeTab() === 'existing' && !!this.challengeId();
     return this.nodeType() !== 'theory' || this.hasMaterial();
   });
 
@@ -1509,8 +1516,24 @@ export class EntityEditorDialogComponent {
    * is deliberately not checked: it is asked for when the node is saved, so a teacher can author
    * the challenge first and name the node afterwards.
    */
+  readonly challengeTab = signal<'existing' | 'new'>('existing');
+  readonly challengeTabOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'existing', label: this.i18n.t('entityEditor.challengeTabs.existing') },
+      { value: 'new', label: this.i18n.t('entityEditor.challengeTabs.new') },
+    ];
+  });
+  readonly canAuthorChallenge = computed(
+    () => this.kind() === 'node' && this.isChallengeType() && this.canCreateChallenge(),
+  );
+
+  setChallengeTab(value: string): void {
+    if (value === 'existing' || value === 'new') this.challengeTab.set(value);
+  }
+
   requestNewChallenge(): void {
-    if (!this.isChallengeType() || !this.canCreateChallenge()) return;
+    if (!this.canAuthorChallenge() || this.challengeAuthoring()) return;
     this.createChallenge.emit(this.snapshot());
   }
 

@@ -835,6 +835,35 @@ describe('TeacherPanelPageComponent', () => {
     expect(dialog()).toBeNull();
   });
 
+  it('should open the full progress of the student in the course of the panel, and come back here', async () => {
+    openCourse();
+    await answer(
+      panel({
+        students: [student({ studentId: 'red-0001', riskLevel: 'RED' })],
+        riskDistribution: { RED: 1 },
+      }),
+    );
+    openDetailOf(0);
+    navigate.mockClear();
+
+    fixture.componentInstance.openSelectedProgress();
+
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'CURS-1', 'students', 'red-0001', 'progress'],
+      { queryParams: { returnTo: '/admin/reports/teacher/CURS-1' } },
+    );
+  });
+
+  it('should not go anywhere when no student is open', async () => {
+    openCourse();
+    await answer(panel());
+    navigate.mockClear();
+
+    fixture.componentInstance.openSelectedProgress();
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('should keep the detail open when a filter hides that student from the table', async () => {
     openCourse();
     await answer(panel());
