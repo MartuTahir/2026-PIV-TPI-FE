@@ -15,6 +15,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericContentCard,
   GenericDisclosure,
   GenericEmptyState,
@@ -32,10 +33,7 @@ import {
   failureAnswer,
   RubricVersion,
 } from '../../../../../course-calibration/data-access/calibration.models';
-import {
-  emptyTemplateDimensions,
-  RubricTemplatesService,
-} from '../../data-access/rubric-templates.service';
+import { RubricTemplatesService } from '../../data-access/rubric-templates.service';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
 /** Where the templates live in the Backoffice, next to the institutional calibration. */
@@ -49,6 +47,8 @@ const LIST_PAGE_SIZE = 8;
 export const TEMPLATE_NAME_MAX = 160;
 
 const NEXT_VERSION = 'next-version';
+const EDIT = 'edit';
+const DELETE_DRAFT = 'delete-draft';
 
 function savedView(): ViewMode {
   try {
@@ -73,6 +73,7 @@ function savedView(): ViewMode {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericContentCard,
     GenericDisclosure,
     GenericEmptyState,
@@ -123,6 +124,9 @@ export class RubricTemplatesPageComponent {
   readonly createOpen = signal(false);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
+  /** The draft the admin was asked to confirm deleting; null closes the dialog. */
+  readonly deleting = signal<RubricVersion | null>(null);
+  readonly deleteOpen = computed(() => this.deleting() !== null);
 
   /** @param mode cards or list, remembered for this screen */
   setMode(mode: ViewMode): void {
@@ -151,9 +155,16 @@ export class RubricTemplatesPageComponent {
 
   /** @param template a version @returns the ⋮ entries it allows */
   actionsOf(template: RubricVersion): GenericMenuItem[] {
-    return template.state === 'PUBLISHED'
-      ? [{ id: NEXT_VERSION, label: this.i18n.t('admin.rubricTemplates.nextVersion') }]
-      : [];
+    if (template.state === 'PUBLISHED') {
+      return [{ id: NEXT_VERSION, label: this.i18n.t('admin.rubricTemplates.nextVersion') }];
+    }
+    if (template.state === 'DRAFT') {
+      return [
+        { id: EDIT, label: this.i18n.t('admin.rubricTemplates.edit') },
+        { id: DELETE_DRAFT, label: this.i18n.t('admin.rubricTemplates.delete'), danger: true },
+      ];
+    }
+    return [];
   }
 
   /** @param template a version @returns the badge tone that goes with its state text */
@@ -175,26 +186,89 @@ export class RubricTemplatesPageComponent {
   }
 
   onAction(template: RubricVersion, item: GenericMenuItem): void {
+    if (item.id === EDIT) {
+      void this.router.navigateByUrl(this.hrefOf(template));
+      return;
+    }
+    if (item.id === DELETE_DRAFT) {
+      this.error.set(null);
+      this.deleting.set(template);
+      return;
+    }
     if (item.id === NEXT_VERSION) {
-      this.run(this.service.nextVersion(template.id), 'admin.rubricTemplates.errors.nextConflict');
+      // The service does not stop two drafts of the same family: open the one that already
+      // exists instead of asking for another.
+      const draft = this.draftOf(template);
+      if (draft) {
+        void this.router.navigateByUrl(this.hrefOf(draft));
+        return;
+      }
+      this.run(this.service.nextVersion(template.id), {
+        message: 'admin.rubricTemplates.errors.nextConflict',
+      });
     }
   }
 
-  /** Creates a draft with the five dimensions empty and opens it to be written. */
+  cancelDelete(): void {
+    this.deleting.set(null);
+  }
+
+  /** Deletes the draft the dialog asked about; the list refreshes without it. */
+  confirmDelete(): void {
+    const target = this.deleting();
+    if (!target || this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    this.service
+      .remove(target.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.deleting.set(null);
+          this.templates.reload();
+        },
+        error: (failure: unknown) => {
+          this.busy.set(false);
+          this.deleting.set(null);
+          const status = failureAnswer(failure)?.status;
+          this.error.set(this.i18n.t(this.deleteFailureKey(status)));
+          // The draft was already deleted from another tab: the list must stop showing it.
+          if (status === 404) {
+            this.templates.reload();
+          }
+        },
+      });
+  }
+
+  /** Creates a draft and opens it to be written: the five dimensions start empty in the editor. */
   create(): void {
     const name = this.name().trim();
     if (!name) {
+      // A previous failure of the list is not about an empty name: it would only confuse.
+      this.error.set(null);
       this.nameError.set(this.i18n.t('admin.rubricTemplates.create.required'));
       return;
     }
-    this.run(this.service.create({ name, dimensions: emptyTemplateDimensions() }));
+    // The name is unique among the templates (409): it is the field that is wrong.
+    this.run(
+      this.service.create(name),
+      { action: () => this.nameError.set(this.i18n.t('admin.rubricTemplates.create.duplicate')) },
+      'admin.rubricTemplates.create.invalid',
+    );
   }
 
   /**
    * @param request the write that creates a version
-   * @param conflictKey what a 409 means for it, when it has its own message
+   * @param conflict what a 409 means for it: its own message, or an action that replaces it
+   * @param invalid message of a rejected body (400/422), when the write explains it on its own
    */
-  private run(request: Observable<RubricVersion>, conflictKey?: string): void {
+  private run(
+    request: Observable<RubricVersion>,
+    conflict?: { message?: string; action?: () => void },
+    invalid?: string,
+  ): void {
     if (this.busy()) {
       return;
     }
@@ -208,16 +282,58 @@ export class RubricTemplatesPageComponent {
       error: (failure: unknown) => {
         this.busy.set(false);
         const status = failureAnswer(failure)?.status;
-        this.error.set(
-          this.i18n.t(
-            status === 409 && conflictKey
-              ? conflictKey
-              : status === 403
-                ? 'admin.rubricTemplates.errors.forbidden'
-                : 'admin.rubricTemplates.errors.generic',
-          ),
-        );
+        if (status === 409 && conflict?.action) {
+          conflict.action();
+          return;
+        }
+        this.error.set(this.i18n.t(this.failureKey(status, conflict?.message, invalid)));
       },
     });
+  }
+
+  /**
+   * @param status HTTP status of the failed write, when it had one
+   * @param message the write's own message for a 409, when it has one
+   * @param invalid message of a rejected body (400/422), when the write explains it on its own
+   * @returns the i18n key that says what happened
+   */
+  private failureKey(status: number | undefined, message?: string, invalid?: string): string {
+    if (status === 409 && message) {
+      return message;
+    }
+    if ((status === 400 || status === 422) && invalid) {
+      return invalid;
+    }
+    return status === 403
+      ? 'admin.rubricTemplates.errors.forbidden'
+      : 'admin.rubricTemplates.errors.generic';
+  }
+
+  /**
+   * @param template a version @returns the draft of its family, when it already has one
+   *
+   * llm-service does not reject a second draft of the same family, so the page opens the existing
+   * one instead of creating a duplicate.
+   */
+  private draftOf(template: RubricVersion): RubricVersion | undefined {
+    return this.items().find(
+      item => item.family_id === template.family_id && item.state === 'DRAFT',
+    );
+  }
+
+  /**
+   * @param status HTTP status of the failed delete, when it had one
+   * @returns the i18n key that says why the draft could not be deleted
+   */
+  private deleteFailureKey(status: number | undefined): string {
+    if (status === 409) {
+      return 'admin.rubricTemplates.errors.deleteConflict';
+    }
+    if (status === 404) {
+      return 'admin.rubricTemplates.errors.deleteMissing';
+    }
+    return status === 403
+      ? 'admin.rubricTemplates.errors.forbidden'
+      : 'admin.rubricTemplates.errors.generic';
   }
 }

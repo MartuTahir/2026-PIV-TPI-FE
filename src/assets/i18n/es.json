@@ -7456,7 +7456,7 @@
         "curveGrowing": "El XP de la curva de niveles ({{ key }}) debe ser estrictamente creciente de un nivel al siguiente.",
         "numericType": "El tipo de dato para {{ key }} debe ser numérico."
       },
-    "errors": {
+      "errors": {
         "valueRequired": "El valor es obligatorio.",
         "fieldsNeedNumber": "Completá todos los campos con un número.",
         "extraNameRequired": "Poné un nombre a cada opción nueva.",
@@ -8890,7 +8890,6 @@
         "parameterHistory": "Historial de {{ name }}",
         "goldenSetRuns": "Corridas de calibración",
         "goldenSetCases": "Golden set institucional",
-        "goldenSetGovernance": "Gobierno de la calibración",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "Nuevo administrador",
@@ -10174,6 +10173,12 @@
       "link": "Plantillas de rúbrica",
       "version": "Versión {{ version }}",
       "nextVersion": "Nueva versión",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "deleteTitle": "¿Eliminar el borrador «{{ name }}»?",
+      "deleteBody": "Solo se puede eliminar un borrador que ninguna calibración usó; no se puede deshacer.",
+      "deleteConfirm": "Eliminar",
+      "deleteCancel": "Cancelar",
       "noun": "plantillas",
       "noDelete": "Las versiones publicadas se conservan para auditoría: para cambiar una, sacá una nueva versión.",
       "loading": "Cargando las plantillas…",
@@ -10195,17 +10200,21 @@
       },
       "create": {
         "title": "Nueva plantilla",
-        "summary": "Empieza como borrador con las cinco dimensiones vacías.",
+        "summary": "Empieza como borrador con las cinco dimensiones al 20 % cada una, listas para completar.",
         "name": "Nombre de la plantilla",
         "hint": "Los docentes lo ven al crear la rúbrica del curso.",
         "submit": "Crear borrador",
         "creating": "Creando…",
-        "required": "Poné un nombre para la plantilla."
+        "required": "Poné un nombre para la plantilla.",
+        "duplicate": "Ya existe una plantilla con ese nombre. Elegí otro.",
+        "invalid": "El servidor rechazó la plantilla. Revisá el nombre y los datos, y probá de nuevo."
       },
       "errors": {
         "generic": "No se pudo completar. Probá de nuevo en un rato.",
         "forbidden": "Solo un administrador puede gestionar las plantillas.",
         "nextConflict": "Solo una plantilla publicada puede sacar una nueva versión. Recargá la página.",
+        "deleteConflict": "No se puede eliminar: ya se publicó o alguna calibración lo usó.",
+        "deleteMissing": "Ese borrador ya no existe; actualizamos la lista.",
         "network": "No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo."
       },
       "editor": {
@@ -10230,133 +10239,6 @@
         "creatingNext": "Creando la nueva versión…",
         "saved": "Borrador guardado.",
         "published": "Plantilla publicada."
-      }
-    },
-    "calibrationGovernance": {
-      "limits": {
-        "intro": "Los límites cuidan el costo y el tiempo de cada calibración. Valen para todos los cursos desde que los guardás, y el docente los ve en el asistente de calibración antes de lanzar.",
-        "saved": "Límites guardados: hasta {{ skills }} skills y {{ size }} KB entre todas, {{ tokens }} tokens de contexto y {{ requests }} calibraciones cada {{ minutes }} minutos.",
-        "saving": "Guardando…",
-        "save": "Guardar límites",
-        "reason": "Motivo del cambio",
-        "reasonHint": "Queda registrado en la auditoría. Entre {{ min }} y {{ max }} caracteres.",
-        "fields": {
-          "maxSkillCount": "Skills por calibración",
-          "maxSkillKilobytes": "Tamaño total de skills (KB)",
-          "maxContextTokens": "Tokens de contexto",
-          "maxRequestsPerWindow": "Calibraciones por período",
-          "windowMinutes": "Período (minutos)"
-        },
-        "errors": {
-          "number": "Poné un número entero desde 0.",
-          "window": "El período tiene que ser de al menos 1 minuto.",
-          "reason": "El motivo tiene que tener entre {{ min }} y {{ max }} caracteres.",
-          "save": "No se pudieron guardar los límites de calibración. Probá de nuevo en unos momentos.",
-          "validation": "No se pudieron guardar los límites. Verificá que los valores ingresados estén dentro de los rangos permitidos.",
-          "network": "No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo."
-        },
-        "howTo": "llm-service no deja leer los valores vigentes: cargá los cinco y reemplazan a los anteriores. Mientras no se guarden límites, no hay tope de skills y el contexto lo limita el modelo de IA.",
-        "hints": {
-          "maxSkillCount": "Cuántos archivos de instrucciones (.md) puede sumar un docente a una calibración.",
-          "maxSkillKilobytes": "Lo que pueden pesar todas las skills de una calibración sumadas. 1 KB son unas 1.000 letras.",
-          "maxContextTokens": "Cuánto texto puede leer el Evaluador por cada respuesta que corrige: rúbrica, skills y respuesta. Si el modelo admite menos, manda el modelo.",
-          "maxRequestsPerWindow": "Cuántas calibraciones puede lanzar un curso dentro del período de al lado.",
-          "windowMinutes": "El período de la cuenta anterior. Por ejemplo, 5 calibraciones cada 60 minutos."
-        }
-      },
-      "searching": "Consultando…",
-      "link": "Auditoría, verificación y límites",
-      "title": "Gobierno de la calibración",
-      "intro": "Herramientas para controlar la calibración del Evaluador en todos los cursos: qué se hizo, si las calibraciones activas siguen corrigiendo bien y cuánto puede usar cada calibración.",
-      "tabs": {
-        "audit": "Auditoría",
-        "policy": "Verificación periódica",
-        "limits": "Límites"
-      },
-      "search": "Consultar",
-      "audit": {
-        "intro": "Historial de lo que pasó con la calibración en cada curso: quién empezó o descartó un borrador, quién lanzó una calibración y quién cambió los límites. Sirve para revisar un reclamo o entender por qué cambió una calibración. No muestra el contenido de las conversaciones.",
-        "action": "Qué pasó",
-        "caption": "Eventos de auditoría de la calibración",
-        "noun": "eventos",
-        "emptyTitle": "Sin eventos",
-        "emptyBody": "No hay movimientos de ese tipo.",
-        "allActions": "Todo",
-        "reason": "¿Para qué lo consultás?",
-        "reasonHint": "Es información auditada: llm-service guarda quién la consultó y por qué. Entre {{ min }} y {{ max }} caracteres.",
-        "wholePlatform": "Toda la plataforma",
-        "columns": {
-          "occurred": "Fecha",
-          "action": "Qué pasó",
-          "course": "Curso",
-          "actor": "Quién",
-          "reason": "Motivo"
-        },
-        "roles": {
-          "TEACHER": "Docente",
-          "ADMIN": "Administrador",
-          "SYSTEM": "Automático"
-        },
-        "reasons": {
-          "RUN_QUEUED": "Se lanzó la corrida"
-        },
-        "actions": {
-          "DRAFT_CREATED": "Un docente empezó un borrador de calibración",
-          "DRAFT_UPDATED": "Un docente cambió la rúbrica o el Golden Set de un borrador",
-          "DRAFT_SKILL_UPLOADED": "Un docente sumó una skill a un borrador",
-          "DRAFT_CONSUMED": "Se lanzó la calibración de un borrador",
-          "DRAFT_ABANDONED": "Se descartó un borrador",
-          "DRAFT_READ": "Un docente abrió un borrador",
-          "DRAFT_RESOURCES_READ": "Un docente revisó lo elegido en un borrador",
-          "ADMIN_DRAFT_READ": "Un administrador consultó borradores",
-          "LIMIT_POLICY_VERSION_CREATED": "Un administrador cambió los límites",
-          "EVALUATOR_PROMOTED": "El Evaluador calibrado empezó a corregir en el curso",
-          "EVALUATOR_PROMOTION_FAILED": "No se pudo poner en uso el Evaluador calibrado",
-          "other": "Otra acción"
-        }
-      },
-      "policy": {
-        "intro": "Una calibración aprobada puede dejar de corregir bien con el tiempo, por ejemplo si cambia el modelo de IA. Con la verificación periódica, llm-service vuelve a corregir el Golden Set del curso cada cierto tiempo y avisa si las notas del Evaluador se alejaron de las del docente. Elegí un curso para ver o cambiar su verificación.",
-        "course": "Curso",
-        "courseHint": "Buscalo por su nombre.",
-        "state": "Estado",
-        "on": "Activa",
-        "off": "Apagada",
-        "nextDue": "Próxima verificación",
-        "lastRun": "Última verificación",
-        "enabled": "Verificar este curso periódicamente",
-        "interval": "Cada cuánto",
-        "intervalHint": "Más seguido detecta antes un problema, pero cada verificación usa el modelo de IA y tiene costo.",
-        "reason": "Motivo del cambio",
-        "reasonHint": "Obligatorio para apagarla. Queda registrado.",
-        "none": "Este curso todavía no tiene verificación periódica. Podés activarla y guardarla.",
-        "save": "Guardar cambios",
-        "saving": "Guardando…",
-        "saved": "Se guardó la verificación del curso.",
-        "errors": {
-          "interval": "Elegí cada cuánto verificar.",
-          "reasonRequired": "Para apagar la verificación hace falta un motivo.",
-          "reasonTooLong": "El motivo admite hasta 500 caracteres."
-        },
-        "frequency": "Frecuencia",
-        "every": {
-          "days": "Cada {{ count }} días",
-          "daysOne": "Todos los días",
-          "hours": "Cada {{ count }} horas",
-          "hoursOne": "Cada hora",
-          "minutes": "Cada {{ count }} minutos",
-          "minutesOne": "Cada minuto",
-          "seconds": "Cada {{ count }} segundos",
-          "secondsOne": "Cada segundo"
-        }
-      },
-      "errors": {
-        "badRequest": "La consulta no es válida: revisá el motivo.",
-        "saveRejected": "Se rechazó el cambio: revisá la frecuencia y el motivo, y que el curso siga existiendo.",
-        "forbidden": "No tenés permiso para ver esto.",
-        "notFound": "No se encontró lo que pediste.",
-        "conflict": "Otro cambio se guardó antes: volvé a cargar y probá de nuevo.",
-        "unavailable": "El servicio no respondió. Probá de nuevo en unos minutos."
       }
     },
     "settings": {
@@ -10586,7 +10468,8 @@
       "actionsLabel": "Acciones de {{ name }}",
       "subtitleOf": "Versión {{ version }} · {{ count }} casos",
       "nextVersion": "Nueva versión",
-      "deleteDraft": "Borrar borrador",
+      "edit": "Editar",
+      "deleteDraft": "Eliminar",
       "view": {
         "label": "Ver el golden set como",
         "cards": "Tarjetas",
@@ -10603,9 +10486,9 @@
         "duplicate": "Ya hay un golden set institucional con ese nombre. Elegí otro."
       },
       "delete": {
-        "title": "¿Borrar el borrador «{{ name }}»?",
+        "title": "¿Eliminar el borrador «{{ name }}»?",
         "body": "Se borran sus casos. Solo se puede borrar un borrador que ninguna calibración usó; no se puede deshacer.",
-        "confirm": "Borrar borrador",
+        "confirm": "Eliminar",
         "cancel": "Cancelar"
       },
       "errors": {
