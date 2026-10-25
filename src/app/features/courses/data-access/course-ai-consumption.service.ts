@@ -118,8 +118,12 @@ export class CourseAiConsumptionService {
           const next = await fetchPage(page);
           students.push(...next.content);
         }
-        const unique = new Map(students.map(student => [student.userId, student]));
-        if (unique.size < first.totalElements) throw new Error('Incomplete cohort roster');
+        // Completeness is about the records received: pending invitations have no account
+        // (`userId` null), so counting unique accounts would wrongly report a partial roster.
+        if (students.length < first.totalElements) throw new Error('Incomplete cohort roster');
+        const unique = new Map(
+          students.filter(student => student.userId).map(student => [student.userId, student]),
+        );
         return {
           ...first,
           content: [...unique.values()],

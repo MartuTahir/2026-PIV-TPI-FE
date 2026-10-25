@@ -12,10 +12,14 @@ import { TokenStoreService } from '../../../core/services/token-store.service';
 import { CohortContextFacade } from './cohort-context.facade';
 import {
   canRetryCourseCredits,
+  compareCreditDecimal,
   courseCreditDomain,
+  courseCreditDomainsByCost,
+  courseCreditStudentAlert,
   courseCreditUsd,
   createCourseCreditContext,
 } from './course-ai-credit-context';
+import type { CourseCreditGroup, ProfessorCreditStudent } from './course-ai-credit.models';
 
 describe('professor credit query context', () => {
   beforeEach(() => TestBed.resetTestingModule());
@@ -78,5 +82,51 @@ describe('professor credit query context', () => {
     expect(courseCreditDomain(null, i18n)).toBe(courseCreditDomain('future', i18n));
     expect(canRetryCourseCredits(new HttpErrorResponse({ status: 403 }))).toBe(false);
     expect(canRetryCourseCredits(new HttpErrorResponse({ status: 503 }))).toBe(true);
+  });
+
+  it('orders decimal cost strings digit by digit without converting them to numbers', () => {
+    expect(compareCreditDecimal('0.06000000', '0.00010000')).toBeGreaterThan(0);
+    expect(compareCreditDecimal('10.5', '9.99999999')).toBeGreaterThan(0);
+    expect(compareCreditDecimal('0.1', '0.10000000')).toBe(0);
+    expect(compareCreditDecimal('900719925474099312345.00000001', '900719925474099312345')).toBe(1);
+  });
+
+  it('lists only used features, most expensive first, with unknown totals at their known cost', () => {
+    const group = (
+      key: string,
+      cost: string | null,
+      known: string,
+      attempts: number,
+    ): CourseCreditGroup =>
+      ({
+        key,
+        totals: {
+          usage: { recordedAttempts: attempts },
+          costs: { costUsd: cost, knownCostUsd: known },
+        },
+      }) as unknown as CourseCreditGroup;
+    const ordered = courseCreditDomainsByCost([
+      group('moderation', '0.00010000', '0.00010000', 1),
+      group('platform', '0', '0', 0),
+      group('practical_grader', null, '0.02000000', 2),
+      group('tutor', '0.06000000', '0.06000000', 1),
+    ]);
+    expect(ordered.map(domain => domain.key)).toEqual(['tutor', 'practical_grader', 'moderation']);
+  });
+
+  it('flags only debt or availability that limits the student', () => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    const i18n = TestBed.inject(I18nPort);
+    const student = (status: string, debt = '0.000'): ProfessorCreditStudent =>
+      ({
+        balance: { debt: { exactCredits: debt } },
+        availability: { status },
+      }) as unknown as ProfessorCreditStudent;
+    expect(courseCreditStudentAlert(student('NOT_ENFORCED'), i18n)).toBe('');
+    expect(courseCreditStudentAlert(student('CHECK_ON_REQUEST'), i18n)).toBe('');
+    expect(courseCreditStudentAlert(student('INSUFFICIENT_BUDGET'), i18n)).toBe(
+      'Saldo insuficiente',
+    );
+    expect(courseCreditStudentAlert(student('NOT_ENFORCED', '0.100'), i18n)).toBe('Deuda');
   });
 });

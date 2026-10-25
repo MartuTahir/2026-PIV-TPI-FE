@@ -190,6 +190,22 @@ describe('CourseAiConsumptionService', () => {
     expect(roster.hasValue()).toBe(false);
   });
 
+  it('keeps a complete roster that includes pending invitations without an account', async () => {
+    const roster = start(() => service.studentsRosterResource(() => 'cohort-1'));
+    http
+      .expectOne(req => req.url === '/api/course/course-cohorts/cohort-1/participants')
+      .flush({
+        content: [{ user_id: 's1' }, { user_id: null }, { user_id: null }],
+        page: 0,
+        size: 100,
+        total_pages: 1,
+        total_elements: 3,
+      });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(roster.error()).toBeUndefined();
+    expect(roster.value()?.content.map(student => student.userId)).toEqual(['s1']);
+  });
+
   it('sends true top-ups with an amount, reason and stable caller key', async () => {
     const response = firstValueFrom(
       service.topUp('cohort-1', 's1', '2.0000', 'Teacher adjustment', 'same-key'),

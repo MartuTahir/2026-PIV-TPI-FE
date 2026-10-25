@@ -23311,21 +23311,25 @@
       "caveats": "Hay registros con cobertura limitada o estimada. Consultá el detalle de tokens."
     },
     "students": {
-      "title": "Créditos por alumno",
+      "title": "Gasto por alumno",
       "name": "Alumno",
       "detail": "Ver detalle",
       "unknownName": "Nombre del alumno no disponible",
-      "coverage": "Costo del período y saldos actuales. Solo alumnos confirmados con registros.",
       "namesUnavailable": "No pudimos cargar los nombres. Los importes siguen disponibles.",
       "empty": "Sin alumnos confirmados con registros",
       "emptyHint": "Puede haber alumnos sin registros. Esta lista no indica que sus saldos sean cero.",
-      "unconfirmed": "La última página omitió {{ count }} registros sin matrícula confirmada.",
       "loaded": "{{ count }} alumnos con registros cargados.",
-      "view": "Vista de alumnos con créditos",
-      "cost": "Costo del período (USD)",
-      "consumed": "Créditos consumidos (acumulados)",
-      "available": "Créditos disponibles",
-      "status": "Estado"
+      "cost": "Gastó (USD)",
+      "consumed": "Créditos consumidos",
+      "domains": "En qué",
+      "moreDomains": "+{{ count }}",
+      "alert": "Aviso",
+      "search": "Buscar alumno",
+      "searchPlaceholder": "Nombre del alumno",
+      "searchClear": "Limpiar búsqueda",
+      "noLimit": "En este curso los créditos no limitan el uso de IA.",
+      "noMatches": "Ningún alumno de la lista coincide con la búsqueda.",
+      "otherMatches": "Otros alumnos del curso con ese nombre (sin consumo cargado en la lista):"
     },
     "history": {
       "period": "Movimientos del período. Cada página tiene su fecha de consulta."
@@ -23364,7 +23368,7 @@
       "consumedHint": "Consumidos desde el inicio, con ajustes aplicados.",
       "availableHint": "Disponibles ahora para asistencia con IA.",
       "held": "{{ amount }} créditos reservados para solicitudes pendientes.",
-      "courseSummary": "Resumen del curso",
+      "courseSummary": "Saldo de créditos del curso",
       "accountDetails": "Detalle de la cuenta y disponibilidad"
     },
     "activity": {
@@ -23378,6 +23382,13 @@
       "groupBy": "Desglosar por",
       "periods": "Evolución"
     },
-    "autoRefresh": "Los datos se actualizan automáticamente."
+    "autoRefresh": "Los datos se actualizan automáticamente.",
+    "summary": {
+      "title": "Gasto del curso",
+      "cost": "Gasto del curso en el período",
+      "topDomains": "Lo que más gastó",
+      "noUsage": "Sin uso de IA en el período.",
+      "updated": "Actualizado: {{ date }}"
+    }
   }
 }

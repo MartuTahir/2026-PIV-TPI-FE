@@ -19,285 +19,193 @@
       [description]="'aiCredits.errors.authentication' | t"
     />
   } @else {
-    @if (!context.canWrite()) {
-      <generic-callout tone="info">{{ 'courseAiCredits.readOnly' | t }}</generic-callout>
-    }
-    <generic-tabs
-      #sections
-      align="start"
-      idPrefix="course-credit-sections"
-      [tabs]="sectionTabs()"
-      [(activeId)]="section"
-    />
-    <div
-      class="credit-panel"
-      role="tabpanel"
-      tabindex="0"
-      [id]="sections.panelId(section())"
-      [attr.aria-labelledby]="sections.tabId(section())"
+    <generic-disclosure
+      [flush]="true"
+      [title]="'courseAiCredits.period.title' | t"
+      [summary]="
+        context.range().from
+          ? context.range().from + ' / ' + context.range().to
+          : ('courseAiCredits.layout.filterHint' | t)
+      "
     >
-      @if (section() === 'activity') {
-        <div class="activity-controls">
-          <generic-select
-            [label]="'courseAiCredits.activity.show' | t"
-            [options]="activityOptions()"
-            [value]="activityType()"
-            (valueChange)="setActivityType($event)"
-          />
-        </div>
-      }
-      @if (section() !== 'summary') {
-        <generic-disclosure
-          [flush]="true"
-          [title]="'courseAiCredits.period.title' | t"
-          [summary]="
-            context.range().from
-              ? context.range().from + ' / ' + context.range().to
-              : ('courseAiCredits.layout.filterHint' | t)
-          "
-        >
-          <div class="filter-content">
-            <p>{{ 'courseAiCredits.period.description' | t }}</p>
-            <form class="filters" (submit)="$event.preventDefault(); applyRange()">
-              <generic-input
-                #fromControl
-                type="date"
-                name="from"
-                [label]="'aiCredits.period.from' | t"
-                [(value)]="context.from"
-                [error]="context.rangeError() ? ('aiCredits.period.invalid' | t) : ''"
-              />
-              <generic-input
-                #toControl
-                type="date"
-                name="to"
-                [label]="'aiCredits.period.to' | t"
-                [(value)]="context.to"
-                [error]="context.rangeError() ? ('aiCredits.period.invalid' | t) : ''"
-              />
-              @if (section() === 'activity' && activityType() === 'periods') {
-                <generic-select
-                  [label]="'courseAiCredits.period.granularity' | t"
-                  [options]="granularityOptions()"
-                  [value]="context.granularity()"
-                  (valueChange)="context.setGranularity($event)"
-                />
-              }
-              <generic-button type="submit" variant="primary">
-                {{ 'aiCredits.period.apply' | t }}
-              </generic-button>
-              <generic-button variant="ghost" (click)="context.clearRange()">
-                {{ 'aiCredits.period.clear' | t }}
-              </generic-button>
-            </form>
-          </div>
-        </generic-disclosure>
-      }
-      @if (summary.error(); as error) {
-        <app-error-state
-          [title]="'aiCredits.errors.title' | t"
-          [description]="errorKey(error) | t"
-          [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
-          (retry)="summary.reload()"
+      <form class="filters" (submit)="$event.preventDefault(); applyRange()">
+        <generic-input
+          #fromControl
+          type="date"
+          name="from"
+          [label]="'aiCredits.period.from' | t"
+          [(value)]="context.from"
+          [error]="context.rangeError() ? ('aiCredits.period.invalid' | t) : ''"
         />
-      }
-      @if (displayed(); as data) {
-        @if (
-          section() === 'activity' && (activityType() === 'usage' || activityType() === 'periods')
-        ) {
-          <app-course-credit-physical
-            [report]="data.physical"
-            [breakdown]="activityType() === 'periods' ? 'periods' : 'domains'"
-          />
-        }
-      } @else if (summary.isLoading() && section() === 'activity') {
-        <generic-skeleton variant="card" aria-hidden="true" />
-      }
-      @if (section() === 'students') {
-        <section
-          aria-labelledby="credit-students-title"
-          [attr.aria-busy]="!studentsCurrent() || cursor.studentsPage.isLoading()"
-        >
-          <div class="section-head">
-            <h3 id="credit-students-title">{{ 'courseAiCredits.students.title' | t }}</h3>
-            <generic-view-toggle
-              [mode]="studentViewMode()"
-              (modeChange)="studentViewMode.set($event)"
-              [groupLabel]="'courseAiCredits.students.view' | t"
-              [cardsLabel]="'aiCredits.history.cards' | t"
-              [cardsTitle]="'aiCredits.history.cards' | t"
-              [listLabel]="'aiCredits.history.list' | t"
-              [listTitle]="'aiCredits.history.list' | t"
-            />
-          </div>
-          <p>{{ 'courseAiCredits.students.coverage' | t }}</p>
-          @if (roster.error()) {
-            <generic-callout tone="info">
-              {{ 'courseAiCredits.students.namesUnavailable' | t }}
-            </generic-callout>
-          }
-          @if (
-            !studentsCurrent() ||
-            (cursor.studentsPage.isLoading() && cursor.studentsAsOf() === null)
-          ) {
-            <span class="tpi-sr-only" role="status">{{ 'aiCredits.loading' | t }}</span>
-            <generic-skeleton variant="card" aria-hidden="true" />
+        <generic-input
+          #toControl
+          type="date"
+          name="to"
+          [label]="'aiCredits.period.to' | t"
+          [(value)]="context.to"
+          [error]="context.rangeError() ? ('aiCredits.period.invalid' | t) : ''"
+        />
+        <generic-button type="submit" variant="primary">
+          {{ 'aiCredits.period.apply' | t }}
+        </generic-button>
+        <generic-button variant="ghost" (click)="context.clearRange()">
+          {{ 'aiCredits.period.clear' | t }}
+        </generic-button>
+      </form>
+    </generic-disclosure>
+
+    @if (summary.error(); as error) {
+      <app-error-state
+        [title]="'aiCredits.errors.title' | t"
+        [description]="errorKey(error) | t"
+        [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+        (retry)="summary.reload()"
+      />
+    } @else if (displayed(); as data) {
+      <section class="course-strip" aria-labelledby="course-spend-title">
+        <h3 id="course-spend-title" class="tpi-sr-only">
+          {{ 'courseAiCredits.summary.title' | t }}
+        </h3>
+        <generic-stat [label]="'courseAiCredits.summary.cost' | t" [value]="courseCost()" />
+        <div class="top-domains">
+          <p class="strip-label">{{ 'courseAiCredits.summary.topDomains' | t }}</p>
+          @if (courseTopDomains().length) {
+            <ol>
+              @for (domain of courseTopDomains(); track domain.key) {
+                <li>
+                  <span>{{ domain.label }}</span>
+                  <span class="domain-cost">{{ domain.cost }}</span>
+                </li>
+              }
+            </ol>
           } @else {
-            @if (cursor.studentsPage.error() || cursor.studentsRefresh.error(); as error) {
-              @if (studentRows().length) {
-                <generic-callout tone="danger" [title]="'aiCredits.errors.title' | t">
-                  <p>{{ errorKey(error) | t }}</p>
-                  @if (canRetry(error)) {
-                    <generic-button action variant="ghost" (click)="cursor.retryStudents()">
-                      {{ 'aiCredits.retry' | t }}
-                    </generic-button>
-                  }
-                </generic-callout>
-              } @else {
-                <app-error-state
-                  [title]="'aiCredits.errors.title' | t"
-                  [description]="errorKey(error) | t"
-                  [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
-                  (retry)="cursor.retryStudents()"
-                />
-              }
-            } @else if (!studentRows().length) {
-              <generic-empty-state
-                [title]="'courseAiCredits.students.empty' | t"
-                [description]="
-                  (cursor.studentsNextCursor() !== null
-                    ? 'aiCredits.history.emptyPage'
-                    : 'courseAiCredits.students.emptyHint'
-                  ) | t
-                "
-              />
-            }
-            @if (cursor.unconfirmedCandidates()) {
-              <generic-callout tone="info">
-                {{
-                  'courseAiCredits.students.unconfirmed'
-                    | t: { count: cursor.unconfirmedCandidates() }
-                }}
-              </generic-callout>
-            }
-            @if (studentRows().length) {
-              @if (studentViewMode() === 'cards') {
-                <ul class="student-cards">
-                  @for (row of studentRows(); track row['id']) {
-                    <li>
-                      <generic-card>
-                        <h4>{{ row['name'] }}</h4>
-                        @for (key of ['cost', 'consumed', 'available', 'status']; track key) {
-                          <p>{{ 'courseAiCredits.students.' + key | t }}: {{ row[key] }}</p>
-                        }
-                        <a
-                          genericButton
-                          variant="link"
-                          [routerLink]="[
-                            '/courses',
-                            context.cohortId(),
-                            'ai-consumption',
-                            'credits',
-                            'students',
-                            row['id'],
-                          ]"
-                        >
-                          {{ 'courseAiCredits.students.detail' | t }}
-                        </a>
-                      </generic-card>
-                    </li>
-                  }
-                </ul>
-              } @else {
-                <generic-table
-                  [columns]="studentColumns()"
-                  [rows]="studentRows()"
-                  rowKey="id"
-                  [searchable]="false"
-                  [pageSize]="studentRows().length || 20"
-                  [caption]="'courseAiCredits.students.title' | t"
-                >
-                  <ng-template genericTableCell="detail" let-row>
-                    <a
-                      genericButton
-                      variant="link"
-                      [routerLink]="[
-                        '/courses',
-                        context.cohortId(),
-                        'ai-consumption',
-                        'credits',
-                        'students',
-                        row.id,
-                      ]"
-                    >
-                      {{ 'courseAiCredits.students.detail' | t }}
-                    </a>
-                  </ng-template>
-                </generic-table>
-              }
-            }
-            @if (cursor.studentsAsOf(); as observed) {
-              <p role="status">
-                {{ 'courseAiCredits.students.loaded' | t: { count: studentRows().length } }}
-              </p>
-              <p>
-                {{
-                  'aiCredits.asOf'
-                    | t: { date: (observed | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
-                }}
-              </p>
-            }
-            @if (
-              cursor.studentsNextCursor() !== null &&
-              !(cursor.studentsPage.error() || cursor.studentsRefresh.error())
-            ) {
-              <div class="more">
-                <generic-button
-                  variant="secondary"
-                  [disabled]="cursor.studentsPage.isLoading() || cursor.studentsRefresh.isLoading()"
-                  (click)="cursor.moreStudents()"
-                >
-                  {{
-                    (cursor.studentsPage.isLoading()
-                      ? 'aiCredits.loading'
-                      : 'aiCredits.history.more'
-                    ) | t
-                  }}
-                </generic-button>
-              </div>
-            }
+            <p>{{ 'courseAiCredits.summary.noUsage' | t }}</p>
           }
-        </section>
+        </div>
+        <p class="updated">
+          {{
+            'courseAiCredits.summary.updated'
+              | t: { date: (data.asOf | date: 'short' : undefined : i18n.locale()) ?? '' }
+          }}
+        </p>
+      </section>
+    } @else if (summary.isLoading()) {
+      <generic-skeleton variant="card" aria-hidden="true" />
+    }
+
+    <section
+      class="students"
+      aria-labelledby="credit-students-title"
+      [attr.aria-busy]="!studentsCurrent() || cursor.studentsPage.isLoading()"
+    >
+      <div class="section-head">
+        <h3 id="credit-students-title">{{ 'courseAiCredits.students.title' | t }}</h3>
+        <generic-search-field
+          [(value)]="search"
+          [label]="'courseAiCredits.students.search' | t"
+          [placeholder]="'courseAiCredits.students.searchPlaceholder' | t"
+          [clearLabel]="'courseAiCredits.students.searchClear' | t"
+        />
+      </div>
+      @if (roster.error()) {
+        <generic-callout tone="info">
+          {{ 'courseAiCredits.students.namesUnavailable' | t }}
+        </generic-callout>
+      }
+      @if (noLimit()) {
+        <p>{{ 'courseAiCredits.students.noLimit' | t }}</p>
       }
       @if (
-        section() === 'activity' &&
-        (activityType() === 'MOVEMENTS' || activityType() === 'RESERVATIONS')
+        !studentsCurrent() || (cursor.studentsPage.isLoading() && cursor.studentsAsOf() === null)
       ) {
-        <app-course-credit-history
-          [items]="historyCurrent() ? cursor.historyItems() : []"
-          [loading]="!historyCurrent() || cursor.historyPage.isLoading()"
-          [error]="historyCurrent() ? cursor.historyPage.error() : undefined"
-          [asOf]="historyCurrent() ? cursor.historyAsOf() : null"
-          [nextCursor]="historyCurrent() ? cursor.historyNextCursor() : null"
-          [view]="view()"
-          [names]="names()"
-          [showStudent]="true"
-          (more)="cursor.moreHistory()"
-          (retry)="cursor.retryHistory()"
-        />
-      }
-      @if (section() === 'students' && displayed(); as data) {
-        <generic-disclosure [flush]="true" [title]="'courseAiCredits.layout.courseSummary' | t">
-          <div class="filter-content">
-            <app-course-credit-financial
-              [balance]="data.financial.balance"
-              [totals]="data.financial.recordedTotals"
-              [quality]="data.financial.financialQuality"
-              [aggregate]="true"
+        <span class="tpi-sr-only" role="status">{{ 'aiCredits.loading' | t }}</span>
+        <generic-skeleton variant="card" aria-hidden="true" />
+      } @else {
+        @if (cursor.studentsPage.error() || cursor.studentsRefresh.error(); as error) {
+          @if (studentRows().length) {
+            <generic-callout tone="danger" [title]="'aiCredits.errors.title' | t">
+              <p>{{ errorKey(error) | t }}</p>
+              @if (canRetry(error)) {
+                <generic-button action variant="ghost" (click)="cursor.retryStudents()">
+                  {{ 'aiCredits.retry' | t }}
+                </generic-button>
+              }
+            </generic-callout>
+          } @else {
+            <app-error-state
+              [title]="'aiCredits.errors.title' | t"
+              [description]="errorKey(error) | t"
+              [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+              (retry)="cursor.retryStudents()"
             />
+          }
+        } @else if (!studentRows().length) {
+          <generic-empty-state
+            [title]="'courseAiCredits.students.empty' | t"
+            [description]="
+              (cursor.studentsNextCursor() !== null
+                ? 'aiCredits.history.emptyPage'
+                : 'courseAiCredits.students.emptyHint'
+              ) | t
+            "
+          />
+        }
+        @if (filteredRows().length) {
+          <generic-table
+            [columns]="studentColumns()"
+            [rows]="filteredRows()"
+            rowKey="id"
+            [searchable]="false"
+            [stickyHeader]="true"
+            maxHeight="32rem"
+            [pageSize]="filteredRows().length"
+            [caption]="'courseAiCredits.students.title' | t"
+            (rowClick)="openStudent($event)"
+          >
+            <ng-template genericTableCell="name" let-row>
+              <a class="student-link" [routerLink]="studentLink(row.id)">{{ row.name }}</a>
+            </ng-template>
+          </generic-table>
+        } @else if (search() && studentRows().length) {
+          <p>{{ 'courseAiCredits.students.noMatches' | t }}</p>
+        }
+        @if (rosterMatches().length) {
+          <div class="roster-matches">
+            <p>{{ 'courseAiCredits.students.otherMatches' | t }}</p>
+            <ul>
+              @for (student of rosterMatches(); track student.id) {
+                <li>
+                  <a genericButton variant="link" [routerLink]="studentLink(student.id)">
+                    {{ student.name }}
+                  </a>
+                </li>
+              }
+            </ul>
           </div>
-        </generic-disclosure>
+        }
+        @if (cursor.studentsAsOf()) {
+          <p class="tpi-sr-only" role="status">
+            {{ 'courseAiCredits.students.loaded' | t: { count: studentRows().length } }}
+          </p>
+        }
+        @if (
+          cursor.studentsNextCursor() !== null &&
+          !(cursor.studentsPage.error() || cursor.studentsRefresh.error())
+        ) {
+          <div class="more">
+            <generic-button
+              variant="secondary"
+              [disabled]="cursor.studentsPage.isLoading() || cursor.studentsRefresh.isLoading()"
+              (click)="cursor.moreStudents()"
+            >
+              {{
+                (cursor.studentsPage.isLoading() ? 'aiCredits.loading' : 'aiCredits.history.more')
+                  | t
+              }}
+            </generic-button>
+          </div>
+        }
       }
-    </div>
+    </section>
   }
 </section>

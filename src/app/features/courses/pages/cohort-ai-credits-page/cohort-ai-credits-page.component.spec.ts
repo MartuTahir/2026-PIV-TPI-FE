@@ -16,7 +16,6 @@ import type { CohortParticipantPageResponse } from '../../data-access/cohort-par
 import summary from '../../testing/credits/professor-summary.json';
 import students from '../../testing/credits/professor-students.json';
 import student from '../../testing/credits/professor-student.json';
-import history from '../../testing/credits/professor-history.json';
 import { CohortAiCreditsPageComponent } from './cohort-ai-credits-page.component';
 const BASE = '/api/llm/courses/' + summary.course_cohort_id + '/ai-consumption/credits';
 describe('CohortAiCreditsPageComponent', () => {
@@ -45,10 +44,18 @@ describe('CohortAiCreditsPageComponent', () => {
           role: 'STUDENT',
           status: 'VALIDATED',
         },
+        {
+          id: 'membership-2',
+          userId: 'student-without-records',
+          fullName: 'Bruno Díaz',
+          email: '',
+          role: 'STUDENT',
+          status: 'VALIDATED',
+        },
       ],
       page: 0,
-      size: 1,
-      totalElements: 1,
+      size: 2,
+      totalElements: 2,
       totalPages: 1,
     });
     const rosterResource = { ...roster, set: roster.value.set };
@@ -93,21 +100,22 @@ describe('CohortAiCreditsPageComponent', () => {
     tick();
     request(BASE).flush(summary);
     request(BASE + '/students').flush(students);
-    request(BASE + '/history').flush(history);
     await settle();
   }
-  it('renders a read-only professor report with exact credits/USD, names from Courses and the agreed detail link', async () => {
+  it('leads with course spend and per-student spend, names from Courses and the agreed detail link', async () => {
     await load();
-    expect(text()).toContain('no modificarlos');
-    expect(text()).toContain('0,42000000 USD');
+    expect(text()).not.toContain('no modificarlos');
+    expect(text()).toContain('Gasto del curso en el período');
+    expect(text()).toContain('0,06010000 USD · subtotal incompleto');
+    expect(text()).toContain('Lo que más gastó');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-physical'),
     ).toBeNull();
-    fixture.componentInstance.section.set('activity');
-    tick();
-    expect(text()).toContain('0,06010000 USD');
-    fixture.componentInstance.section.set('students');
-    tick();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-financial'),
+    ).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-tabs')).toBeNull();
+    expect(text()).not.toContain('Reservas de créditos');
     expect(text()).toContain('Ana Pérez');
     expect(text()).not.toContain('courseAiCredits.');
     const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
@@ -120,7 +128,6 @@ describe('CohortAiCreditsPageComponent', () => {
   it('keeps Ver más after an empty candidate page and appends confirmed students', async () => {
     tick();
     request(BASE).flush(summary);
-    request(BASE + '/history').flush(history);
     request(BASE + '/students').flush({
       ...students,
       items: [],
@@ -128,9 +135,7 @@ describe('CohortAiCreditsPageComponent', () => {
       next_cursor: 'opaque',
     });
     await settle();
-    fixture.componentInstance.section.set('students');
-    tick();
-    expect(text()).toContain('La última página omitió 1');
+    expect(text()).not.toContain('sin matrícula confirmada');
     const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
       node => node.textContent?.includes('Ver más'),
     );
@@ -146,8 +151,6 @@ describe('CohortAiCreditsPageComponent', () => {
   it('validates dates locally, keeps the current balance distinct from period activity, and sends the applied range', async () => {
     await load();
     const page = fixture.componentInstance;
-    page.section.set('activity');
-    tick();
     const filters = disclosureToggle(
       (fixture.nativeElement as HTMLElement).querySelector('generic-disclosure'),
     );
@@ -164,15 +167,13 @@ describe('CohortAiCreditsPageComponent', () => {
     page.context.to.set('2026-10-23');
     page.applyRange();
     tick();
-    for (const url of [BASE, BASE + '/students', BASE + '/history']) {
+    for (const url of [BASE, BASE + '/students']) {
       const q = request(url);
       expect(q.request.params.get('from')).toBe('2026-10-01');
-      q.flush(url === BASE ? summary : url.endsWith('/students') ? students : history);
+      q.flush(url === BASE ? summary : students);
     }
     await settle();
-    page.section.set('students');
-    tick();
-    expect(text()).toContain('El saldo es actual');
+    expect(text()).toContain('Ana Pérez');
   });
   it.each([403, 503])(
     'handles a summary failure without leaking server detail or reading its value: %s',
@@ -180,7 +181,6 @@ describe('CohortAiCreditsPageComponent', () => {
       tick();
       request(BASE).flush({ detail: 'PRIVATE' }, { status, statusText: 'Failure' });
       request(BASE + '/students').flush(students);
-      request(BASE + '/history').flush(history);
       await settle();
       expect(text()).not.toContain('PRIVATE');
       expect(text()).toContain(status === 403 ? 'No tenés acceso' : 'Reintentá en unos minutos');
@@ -190,15 +190,13 @@ describe('CohortAiCreditsPageComponent', () => {
     tick();
     const old = request(BASE);
     const oldStudents = request(BASE + '/students');
-    const oldHistory = request(BASE + '/history');
     cohort.set({ id: 'other', aiEnabled: true });
     params.next(convertToParamMap({ cohortId: 'other' }));
     tick();
     expect(old.cancelled).toBe(true);
     expect(oldStudents.cancelled).toBe(true);
-    expect(oldHistory.cancelled).toBe(true);
     const next = http.match(req => req.url.includes('/courses/other/'));
-    expect(next).toHaveLength(3);
+    expect(next).toHaveLength(2);
     subject.set(null);
     tick();
     await settle();
@@ -207,33 +205,34 @@ describe('CohortAiCreditsPageComponent', () => {
     tick();
     expect(text()).toContain('Este curso no tiene IA habilitada');
   });
-  it('keeps the summary concise and preserves loaded history when switching sections', async () => {
+  it('orders students by spend, names the features they used and flags only states to act on', async () => {
     await load();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-history'),
-    ).toBeNull();
-    fixture.componentInstance.section.set('activity');
-    fixture.componentInstance.setActivityType('MOVEMENTS');
-    tick();
-    request(BASE + '/history').flush(history);
-    await settle();
-    expect(text()).toContain('Movimientos de créditos');
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('generic-tabs')).toHaveLength(1);
-    expect(text()).toContain('Ajuste');
-    fixture.componentInstance.section.set('students');
-    tick();
-    http.expectNone(() => true);
-    expect(fixture.componentInstance.cursor.historyItems()).toHaveLength(history.items.length);
+    const rows = fixture.componentInstance.studentRows();
+    expect(rows.map(row => row['id'])).toEqual(students.items.map(item => item.student_id));
+    expect(rows[0]['domains']).toBe('Tutor · Moderación');
+    expect(rows[0]['alert']).toBe('');
+    expect(rows[1]['alert']).toBe('Cuenta sin inicializar');
+    expect(text()).toContain('En qué');
+    expect(text()).toContain('Aviso');
+    expect(text()).not.toContain('Ver detalle');
+    expect(text()).not.toContain('Se verifica en cada solicitud');
   });
-  it('switches the credit student list to cards without refetching or resetting the cursor', async () => {
+
+  it('searches loaded students by name and offers course students without a loaded row', async () => {
     await load();
-    fixture.componentInstance.section.set('students');
-    fixture.componentInstance.studentViewMode.set('cards');
+    const page = fixture.componentInstance;
+    page.search.set('ana perez');
     tick();
+    expect(page.filteredRows().map(row => row['name'])).toEqual(['Ana Pérez']);
+    expect(page.rosterMatches()).toEqual([]);
+    page.search.set('bruno');
+    tick();
+    expect(page.filteredRows()).toEqual([]);
+    expect(text()).toContain('Ningún alumno de la lista coincide');
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'a[href$="/students/student-without-records"]',
+    );
+    expect(link?.textContent).toContain('Bruno Díaz');
     http.expectNone(() => true);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('.student-cards generic-card'),
-    ).toHaveLength(students.items.length);
-    expect(text()).toContain('Ana Pérez');
   });
 });

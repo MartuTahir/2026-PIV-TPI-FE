@@ -23311,21 +23311,25 @@
       "caveats": "Some records have limited or estimated coverage. See token details."
     },
     "students": {
-      "title": "Credits by student",
+      "title": "Spend per student",
       "name": "Student",
       "detail": "View details",
       "unknownName": "Student name unavailable",
-      "coverage": "Period costs and current balances. Confirmed students with records only.",
       "namesUnavailable": "Names could not be loaded. Amounts are still available.",
       "empty": "No confirmed students with records",
       "emptyHint": "Students may have no records. This list does not mean their balances are zero.",
-      "unconfirmed": "The last page omitted {{ count }} records without confirmed enrollment.",
       "loaded": "{{ count }} students with records loaded.",
-      "view": "Students with credits view",
-      "cost": "Period cost (USD)",
-      "consumed": "Credits consumed (accumulated)",
-      "available": "Available credits",
-      "status": "Status"
+      "cost": "Spent (USD)",
+      "consumed": "Credits consumed",
+      "domains": "On what",
+      "moreDomains": "+{{ count }}",
+      "alert": "Notice",
+      "search": "Search student",
+      "searchPlaceholder": "Student name",
+      "searchClear": "Clear search",
+      "noLimit": "In this course credits do not limit AI use.",
+      "noMatches": "No student in the list matches the search.",
+      "otherMatches": "Other course students with that name (no usage loaded in the list):"
     },
     "history": {
       "period": "Period movements. Each page has its own observation time."
@@ -23364,7 +23368,7 @@
       "consumedHint": "Consumed since the start, including adjustments.",
       "availableHint": "Available now for AI assistance.",
       "held": "{{ amount }} credits held for pending requests.",
-      "courseSummary": "Course summary",
+      "courseSummary": "Course credit balance",
       "accountDetails": "Account and availability details"
     },
     "activity": {
@@ -23378,6 +23382,13 @@
       "groupBy": "Break down by",
       "periods": "Evolution"
     },
-    "autoRefresh": "Data refreshes automatically."
+    "autoRefresh": "Data refreshes automatically.",
+    "summary": {
+      "title": "Course spend",
+      "cost": "Course spend in the period",
+      "topDomains": "Most spent on",
+      "noUsage": "No AI use in the period.",
+      "updated": "Updated: {{ date }}"
+    }
   }
 }

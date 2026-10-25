@@ -1,9 +1,8 @@
-import { DOCUMENT, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  DestroyRef,
   untracked,
   computed,
   effect,
@@ -24,7 +23,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { pollEvery } from '../../../../core/utils/poll-every';
 import type { ProfessorCreditStudent } from '../../data-access/course-ai-credit.models';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { creditErrorKey } from '../../../../shared/ai-credits/data-access/ai-credit-format';
@@ -34,6 +32,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
 import {
   canRetryCourseCredits,
   createCourseCreditContext,
+  refreshCourseCreditsAutomatically,
 } from '../../data-access/course-ai-credit-context';
 import { CourseAiCreditCursorStore } from '../../data-access/course-ai-credit-cursor.store';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
@@ -173,13 +172,7 @@ export class CourseStudentAiCreditsPageComponent {
           this.retained.set({ key: JSON.stringify(query), data });
       }
     });
-    pollEvery(() => this.refresh(), { intervalMs: 30_000 });
-    const document = inject(DOCUMENT);
-    const onVisible = (): void => {
-      if (document.visibilityState === 'visible') this.refresh();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', onVisible));
+    refreshCourseCreditsAutomatically(() => this.refresh());
     let wasHistory = false;
     effect(() => {
       const visible =

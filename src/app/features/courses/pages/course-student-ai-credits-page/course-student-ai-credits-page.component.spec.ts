@@ -216,7 +216,14 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     tick();
     const original = page.displayed();
     const refresh = vi.spyOn(page, 'refresh');
+    // A burst right after loading is ignored, so slow reads are not restarted.
     document.dispatchEvent(new Event('visibilitychange'));
+    expect(refresh).not.toHaveBeenCalled();
+    const later = Date.now() + 20_000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
+    document.dispatchEvent(new Event('visibilitychange'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    clock.mockRestore();
     tick();
     expect(refresh).toHaveBeenCalledOnce();
     expect(page.displayed()).toEqual(original);

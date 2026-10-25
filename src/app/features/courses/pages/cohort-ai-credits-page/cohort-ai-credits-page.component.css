@@ -26,6 +26,7 @@ section {
   flex-wrap: wrap;
   align-items: end;
   gap: var(--space-3);
+  padding-block: var(--space-3);
 }
 
 .filters > generic-input,
@@ -60,31 +61,57 @@ p {
   gap: var(--space-3);
 }
 
-.student-cards {
+.course-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: start;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.top-domains ol,
+.roster-matches ul {
+  display: grid;
+  gap: var(--space-1);
   list-style: none;
   padding: 0;
   margin: 0;
-  gap: var(--space-4);
 }
 
-.student-cards > li {
-  min-width: 0;
+.top-domains li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--fs-small);
 }
 
-.credit-panel,
-.filter-content {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
+.domain-cost {
+  color: var(--tpi-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
-.credit-panel:focus-visible {
+.strip-label {
+  margin-block: 0 var(--space-2);
+}
+
+.updated {
+  align-self: end;
+  margin: 0;
+}
+
+.students {
+  gap: var(--space-3);
+}
+
+.student-link {
+  color: inherit;
+  font-weight: 600;
+}
+
+.student-link:focus-visible {
   outline: 2px solid var(--tpi-primary);
-  outline-offset: var(--space-1);
-}
-
-.activity-controls {
-  max-inline-size: 24rem;
+  outline-offset: 2px;
 }

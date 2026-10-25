@@ -1,4 +1,12 @@
-import { computed, inject, signal, type Signal, type WritableSignal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+  type Signal,
+  type WritableSignal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
@@ -7,6 +15,7 @@ import { combineLatest, map } from 'rxjs';
 import { I18nPort } from '../../../core/i18n';
 import { httpStatusOf } from '../../../core/interceptors/auth.interceptor';
 import { TokenStoreService } from '../../../core/services/token-store.service';
+import { pollEvery } from '../../../core/utils/poll-every';
 import {
   creditRangeIsValid,
   formatCreditDecimal,
@@ -14,11 +23,71 @@ import {
 } from '../../../shared/ai-credits/data-access/ai-credit-format';
 import { CohortContextFacade } from './cohort-context.facade';
 import type {
+  CourseCreditGroup,
   CourseCreditQuery,
   CreditGranularity,
   CourseCreditCosts,
   ProfessorCreditStudent,
 } from './course-ai-credit.models';
+
+/** How often the credit pages read their summaries again while visible. */
+const REFRESH_MS = 30_000;
+/** Some hosts fire visibilitychange in bursts; a return refresh waits at least this long. */
+const RETURN_REFRESH_MS = 15_000;
+
+/**
+ * Reads the page again every 30 s while visible and when the tab comes back, at most once per
+ * 15 s, so a burst of visibility events never restarts slow reads before they finish.
+ * Call it in an injection context.
+ */
+export function refreshCourseCreditsAutomatically(refresh: () => void): void {
+  let last = Date.now();
+  const run = (): void => {
+    last = Date.now();
+    refresh();
+  };
+  pollEvery(run, { intervalMs: REFRESH_MS });
+  const document = inject(DOCUMENT);
+  const onVisible = (): void => {
+    if (document.visibilityState === 'visible' && Date.now() - last >= RETURN_REFRESH_MS) run();
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', onVisible));
+}
+
+/**
+ * Orders two non-negative decimal strings as the backend sent them, digit by digit, without
+ * turning money into a number. Returns a negative, zero or positive value like a comparator.
+ */
+export function compareCreditDecimal(a: string, b: string): number {
+  const [aInt = '', aFrac = ''] = a.split('.');
+  const [bInt = '', bFrac = ''] = b.split('.');
+  const left = aInt.replace(/^0+(?=\d)/, '');
+  const right = bInt.replace(/^0+(?=\d)/, '');
+  if (left.length !== right.length) return left.length - right.length;
+  if (left !== right) return left < right ? -1 : 1;
+  const size = Math.max(aFrac.length, bFrac.length);
+  const leftFrac = aFrac.padEnd(size, '0');
+  const rightFrac = bFrac.padEnd(size, '0');
+  return leftFrac === rightFrac ? 0 : leftFrac < rightFrac ? -1 : 1;
+}
+
+/** Known cost of a group: the reported total, or its known subtotal when the total is unknown. */
+export function knownCourseCreditCost(costs: CourseCreditCosts): string {
+  return costs.costUsd ?? costs.knownCostUsd;
+}
+
+/** Features with recorded use, most expensive first by the backend's own cost figures. */
+export function courseCreditDomainsByCost(domains: CourseCreditGroup[]): CourseCreditGroup[] {
+  return domains
+    .filter(domain => domain.totals.usage.recordedAttempts > 0)
+    .sort((a, b) =>
+      compareCreditDecimal(
+        knownCourseCreditCost(b.totals.costs),
+        knownCourseCreditCost(a.totals.costs),
+      ),
+    );
+}
 
 export interface CourseCreditContext {
   readonly cohortId: Signal<string | null>;
@@ -141,4 +210,18 @@ export function courseCreditCost(costs: CourseCreditCosts, i18n: I18nPort): stri
 export function courseCreditStudentState(student: ProfessorCreditStudent, i18n: I18nPort): string {
   if (hasCreditValue(student.balance.debt.exactCredits)) return i18n.t('aiCredits.balance.debt');
   return i18n.t('aiCredits.availability.status.' + student.availability.status);
+}
+
+const LIMITING_STATUSES: ReadonlySet<string> = new Set([
+  'INITIALIZATION_REQUIRED',
+  'PENDING_COURSE_POOL',
+  'INSUFFICIENT_BUDGET',
+]);
+
+/** Only a state the professor should act on: debt or an availability that limits the student. */
+export function courseCreditStudentAlert(student: ProfessorCreditStudent, i18n: I18nPort): string {
+  if (hasCreditValue(student.balance.debt.exactCredits)) return i18n.t('aiCredits.balance.debt');
+  return LIMITING_STATUSES.has(student.availability.status)
+    ? i18n.t('aiCredits.availability.status.' + student.availability.status)
+    : '';
 }

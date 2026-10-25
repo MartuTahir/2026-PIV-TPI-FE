@@ -8,7 +8,7 @@ The existing AI usage/budget screen retains its controls, tables, assignments an
 
 ## Shared prerequisite
 
-The shared files under `src/app/shared/ai-credits/` and the `aiCredits` translation namespace are copied unchanged from `feature/student-ai-credits` with explicit user authorization. This keeps the professor branch executable while that PR is pending. No student page or student routes are copied, and no merge or cherry-pick was performed. Merge Student first and compare the professor PR against the updated develop baseline before merging this increment.
+The shared files under `src/app/shared/ai-credits/` and the `aiCredits` translation namespace are copied unchanged from `feature/student-ai-credits` with explicit user authorization. This keeps the professor branch executable while that PR is pending. No student page or student routes are copied, and no merge or cherry-pick was performed. This professor increment merges first and brings the shared base with it; the student branch merges later and, where the shared files differ, keeps its own version (its new inputs are opt-in and keep this page's behavior).
 
 ## Data sources
 
@@ -87,3 +87,16 @@ Dependencies were installed with Node 24.22.1; the installed institutional kit i
 - Course student refresh replays the loaded page window from the first page with fresh opaque cursors and replaces it atomically only on complete success. It neither adds displayed monetary values nor resets filters/view selection. Continuation uses the fresh next cursor.
 - Movement/reservation history is not polled while reading. Re-entering that view restarts its first page; reading older pages stays uninterrupted.
 - No backend, general course settings, participant management, or existing budget UI behavior is changed.
+
+## Spend-first course view
+
+The professor's question is how much each student spent and on what, for courses with many students. The Students tab is ordered by that:
+
+1. **Course spend strip:** period cost of the course (an unknown total shows its known subtotal, flagged incomplete), the three features that cost the most with their cost, and one local "updated" time.
+2. **Spend per student:** a compact table with a sticky header and its own scroll (max 32 rem), so long lists do not push the page. Rows are ordered by period cost, highest first, comparing the backend's decimal strings digit by digit; nothing is converted to a number or added. Columns: student (a link to the detail; the whole row also opens it), spent (USD), on what (the two most expensive features with recorded use, plus "+N"), and credits consumed. A notice column appears only when some student has debt or an availability that limits them; "no limit" is one course-level line instead of a value repeated on every row.
+3. **Name search:** filters the loaded rows by name, ignoring case and accents. It also searches the Courses roster, so a student whose row is not loaded yet (or who has no records) can still be opened directly.
+4. Activity (features, evolution, credit movements, reservations) stays in its tab, which now also holds the course credit balance disclosure.
+
+Removed from the Students tab: the coverage paragraph, the unconfirmed-candidates notice, the loaded-count and UTC observation lines (the count is announced to screen readers only), the available-credits column (still in each student's detail), the list/cards toggle and the course balance disclosure.
+
+**Refresh bursts:** some hosts fire `visibilitychange` many times per second. The pages used to re-read everything on each event, which aborted the slow student list (about 4 s on the server) and the roster before they finished, so names never loaded. Both credit pages now share `refreshCourseCreditsAutomatically`: a read every 30 seconds while visible and on tab return, at most once per 15 seconds.
