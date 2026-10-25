@@ -131,9 +131,10 @@ export function readLocalStudentPet(): HelpMascot | null | undefined {
  *   saved in the same browser.
  * - Roadmap is asked once per user, as soon as the first help of the page is drawn, and its answer is
  *   the truth: also when it says "no pet", the pet another student left in `localStorage` is not shown.
- *   While it has not answered there is no mascot.
+ *   While it has not answered, or when it cannot be reached, there is no mascot: what is saved in
+ *   the browser may belong to another student.
  * - The pet saved by the Harbor dock only counts when it changes after that answer (the student
- *   picked another one in the dock), or when Roadmap cannot be reached.
+ *   picked another one in the dock, in this session).
  *
  * The question is an `HttpGenericService.resource()` created on the first help of a student, so it
  * does not exist (and nothing is asked) for a professor or in a page without help. Root service
@@ -171,8 +172,8 @@ export class HelpMascotSourceService implements HelpMascotSource {
       case 'resolved':
         return normalizeStudentPet(answer.value()?.data);
       case 'error':
-        // Roadmap cannot be reached: the pet of the dock is the best there is.
-        return readLocalPet().pet ?? null;
+        // Roadmap cannot be reached: what the browser keeps may be another student's pet.
+        return null;
       default:
         // Not answered yet, or asking again for another user: no mascot meanwhile.
         return null;

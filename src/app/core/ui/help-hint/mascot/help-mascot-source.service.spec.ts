@@ -457,7 +457,7 @@ describe('HelpMascotSourceService', () => {
       httpMock.expectNone(r => r.url.endsWith(STUDENT_PET_ENDPOINT));
     });
 
-    it('uses the pet saved by the dock when Roadmap cannot be reached', async () => {
+    it('shows no mascot when Roadmap cannot be reached, not a pet left in the browser', async () => {
       localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'robot', robotVariant: 'B' }));
       tokenStore.setFromMe(STUDENT_ME);
 
@@ -469,7 +469,25 @@ describe('HelpMascotSourceService', () => {
         .flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
       await settle();
 
-      expect(service.mascot()).toEqual({ kind: 'robot', variant: 'B' });
+      expect(service.mascot()).toBeNull();
+    });
+
+    it('still follows a pet the student picks in the dock after Roadmap failed', async () => {
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'robot', robotVariant: 'B' }));
+      tokenStore.setFromMe(STUDENT_ME);
+      service.load();
+      await settle();
+      httpMock
+        .expectOne(r => r.url.endsWith(STUDENT_PET_ENDPOINT))
+        .flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+      await settle();
+
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'owl' }));
+      service.load();
+      await settle();
+
+      expect(service.mascot()).toEqual({ kind: 'owl' });
+      httpMock.expectNone(r => r.url.endsWith(STUDENT_PET_ENDPOINT));
     });
 
     it('shows the pet of Roadmap when nothing is saved in this browser', async () => {
