@@ -41,6 +41,7 @@ interface FakeResource<T> {
   reloadCalls: number;
   hasValue: () => boolean;
   setValue: (value: T) => void;
+  setError: (error: unknown) => void;
 }
 
 function stubResource<T>(state: {
@@ -72,6 +73,9 @@ function stubResource<T>(state: {
     hasValue: (): boolean => resourceValue() !== undefined && !fake.error(),
     setValue: (value: T): void => {
       resourceValue.set(value);
+    },
+    setError: (error: unknown): void => {
+      resourceError.set(error);
     },
   };
   return fake;
@@ -317,7 +321,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(capabilitiesResource.reloadCalls).toBe(previousReloads + 1);
   });
 
-  it('does not show the previous microservice capabilities after the owner changes', async () => {
+  it('waits for the selected owner instead of reporting a stale response as a transport failure', async () => {
     await createFixture();
     capabilitiesResource.setValue({
       owner_microservice: 'T12_BACKOFFICE',
@@ -342,7 +346,22 @@ describe('ParameterCatalogPageComponent', () => {
     page.capabilityOwner.set('T02_COURSES');
 
     expect(page.capabilities()).toEqual([]);
+    expect(page.capabilitiesLoading()).toBe(true);
+    expect(page.capabilitiesFailed()).toBe(false);
+  });
+
+  it('reports a capabilities lookup failure when the transport fails', async () => {
+    await createFixture();
+    const page = fixture.componentInstance;
+    page.openCreateDrawer();
+    capabilitiesResource.setError(new Error('network unavailable'));
+    fixture.detectChanges();
+
+    expect(page.capabilitiesLoading()).toBe(false);
     expect(page.capabilitiesFailed()).toBe(true);
+    const pageText = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(pageText).toContain('No se pudieron cargar las capacidades');
+    expect(pageText).not.toContain('network unavailable');
   });
 
   it('should merge the registry with the 5 external parameters sorted by key', async () => {

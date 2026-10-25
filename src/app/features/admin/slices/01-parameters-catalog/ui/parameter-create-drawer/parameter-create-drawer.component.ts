@@ -649,7 +649,7 @@ export class ParameterCreateDrawerComponent {
   }
 
   private resetForm(): void {
-    this.selectedCapabilityKey.set('__manual__');
+    this.selectedCapabilityKey.set(MANUAL_CAPABILITY);
     this.paramKey.set('');
     this.name.set('');
     this.description.set('');

@@ -625,9 +625,11 @@ describe('ParameterCreateDrawerComponent', () => {
 
   it('resets form fields and touched state when reopened', () => {
     // GIVEN
+    const manualCapabilityKey = component.capabilityOptions()[0].value;
     component.paramKey.set('PAR-99');
     component.name.set('Nuevo');
     component.defaultValue.set('5');
+    component.selectedCapabilityKey.set('custom.key');
     component.touched.set(true);
     fixture.detectChanges();
 
@@ -641,6 +643,7 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(component.paramKey()).toBe('');
     expect(component.name()).toBe('');
     expect(component.defaultValue()).toBe('');
+    expect(component.selectedCapabilityKey()).toBe(manualCapabilityKey);
     expect(component.touched()).toBe(false);
   });
 

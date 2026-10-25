@@ -187,16 +187,14 @@ export class ParameterCatalogPageComponent {
   readonly capabilitiesResource = this.parametersService.capabilitiesResource(() =>
     this.isCreateDrawerOpen() ? this.capabilityOwner() : undefined,
   );
-  readonly capabilitiesLoading = computed(
-    () => this.capabilitiesResource.isLoading() || this.capabilitiesResource.status() === 'idle',
-  );
-  readonly capabilitiesFailed = computed(() => {
-    if (this.capabilitiesResource.error() !== undefined) return true;
+  readonly capabilitiesFailed = computed(() => this.capabilitiesResource.error() !== undefined);
+  readonly capabilitiesLoading = computed(() => {
+    if (this.capabilitiesFailed()) return false;
     const response = this.capabilitiesResource.value();
     return (
-      !this.capabilitiesLoading() &&
-      response !== undefined &&
-      response.owner_microservice !== this.capabilityOwner()
+      this.capabilitiesResource.isLoading() ||
+      this.capabilitiesResource.status() === 'idle' ||
+      (response !== undefined && response.owner_microservice !== this.capabilityOwner())
     );
   });
   readonly capabilities = computed<ParameterCapability[]>(() => {

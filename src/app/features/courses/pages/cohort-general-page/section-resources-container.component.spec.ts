@@ -536,6 +536,63 @@ describe('SectionResourcesContainerComponent', () => {
       );
     });
 
+    it('does not associate a resource with a same-title reading that has no resource identifier', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const linkedContent: CourseContent = {
+        ...FILE_CONTENT,
+        id: 'link-1',
+        type: 'LINK',
+        title: 'Lectura compartida',
+        externalUrl: 'https://example.test/guide',
+        fileName: null,
+        contentType: null,
+        size: null,
+      };
+      service.contentsValue.set([linkedContent]);
+      const prerequisite: Activity = {
+        id: 'prerequisite-1',
+        name: 'Lectura previa',
+        type: 'theory',
+      } as Activity;
+      const unassociatedDuplicate: Activity = {
+        id: 'theory-duplicate',
+        name: linkedContent.title,
+        type: 'theory',
+      } as Activity;
+      const matchingLink: Activity = {
+        id: 'theory-link',
+        name: linkedContent.title,
+        type: 'theory',
+        resourceUrl: linkedContent.externalUrl ?? undefined,
+        isMandatory: true,
+        positionX: 50,
+        positionY: 0,
+      };
+      const unit: Section = {
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [prerequisite, unassociatedDuplicate, matchingLink],
+      };
+
+      vi.spyOn(store, 'sections').mockReturnValue([unit]);
+      vi.spyOn(store, 'connections').mockReturnValue([
+        {
+          id: 'c1',
+          nodeOriginId: prerequisite.id,
+          nodeDestinationId: unassociatedDuplicate.id,
+        },
+      ]);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue(unit);
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+
+      const requirement = fixture.componentInstance.resourceRequirements().get(linkedContent.id);
+      expect(requirement).toBeDefined();
+      expect(requirement).not.toContain('Requiere: Lectura previa');
+    });
+
     it('displays as plain resources without error when section has no roadmap unit (CA3)', () => {
       const store = TestBed.inject(RoadmapStore);
       vi.spyOn(store, 'unitOfCourseSection').mockReturnValue(undefined);

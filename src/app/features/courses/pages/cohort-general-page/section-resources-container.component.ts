@@ -400,8 +400,7 @@ export class SectionResourcesContainerComponent {
       const node = theoryNodes.find(n =>
         content.type === 'FILE'
           ? n.contentId === content.id
-          : (!!content.externalUrl && n.resourceUrl === content.externalUrl) ||
-            (!n.contentId && !n.resourceUrl && n.name === content.title),
+          : !!content.externalUrl && n.resourceUrl === content.externalUrl,
       );
       if (node) {
         const summary = nodeRequirementsOf(node, store, this.i18n);
