@@ -30,7 +30,7 @@ const titleOf = (key: string) => (): string => inject(I18nPort).t(key);
  * Routes for the courses feature.
  */
 export const COURSES_ROUTES: Routes = [
-  { path: '', component: CourseListPageComponent, providers: [provideRoadmapEditor()] },
+  { path: '', component: CourseListPageComponent },
   {
     path: 'access-denied',
     title: titleOf('courses.accessDenied.title'),

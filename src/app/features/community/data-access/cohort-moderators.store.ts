@@ -4,7 +4,7 @@ import { firstValueFrom, type Observable } from 'rxjs';
 import type { CohortParticipant } from '../../courses/data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../courses/data-access/cohort-participants.service';
 import { CohortModeratorsService } from './cohort-moderators.service';
-import { describeCommunityFailure, handleCommunityMutationError } from './community.errors';
+import { describeCommunityFailure } from './community.errors';
 import type { AssignModeratorRequest, CohortModerator } from './community.models';
 import { CommunityStore } from './community.store';
 
@@ -201,7 +201,6 @@ export class CohortModeratorsStore {
     try {
       await firstValueFrom(call(cohortId), { defaultValue: undefined });
     } catch (error) {
-      handleCommunityMutationError(error, this.communityStore);
       const key = describeCommunityFailure(error, action);
       const fields = toFields(error, key);
       if (fields) this.fieldErrorsState.set(fields);

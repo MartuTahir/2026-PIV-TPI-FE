@@ -73,6 +73,38 @@ describe('CommunityForumActionsComponent', () => {
     fixture.detectChanges();
   });
 
+  describe('part', () => {
+    it('renders both the create button and the forum menu by default', () => {
+      expect(createButton()).not.toBeNull();
+      expect(menuTrigger()).not.toBeNull();
+    });
+
+    it('renders only «Nuevo foro» for the forum list heading', () => {
+      fixture.componentRef.setInput('part', 'create');
+      fixture.detectChanges();
+
+      expect(createButton()).not.toBeNull();
+      expect(menuTrigger()).toBeNull();
+    });
+
+    it('renders only the menu of the selected forum for the hero', () => {
+      fixture.componentRef.setInput('part', 'forum');
+      fixture.detectChanges();
+
+      expect(createButton()).toBeNull();
+      expect(menuTrigger()).not.toBeNull();
+    });
+
+    it('keeps the read-only hint in the hero part', () => {
+      fixture.componentRef.setInput('part', 'forum');
+      fixture.componentRef.setInput('readOnly', true);
+      fixture.detectChanges();
+
+      expect(disabledMenuTrigger()).not.toBeNull();
+      expect(host().querySelector('[data-role="read-only-hint"]')).not.toBeNull();
+    });
+  });
+
   describe('permission', () => {
     it('renders nothing of the management UI when the caller cannot manage forums', () => {
       fixture.componentRef.setInput('canManage', false);

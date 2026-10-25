@@ -16,6 +16,7 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericInput,
+  GenericOtpInput,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -64,6 +65,7 @@ const OOPS_MS = 700;
     GenericCallout,
     GenericCheckbox,
     GenericInput,
+    GenericOtpInput,
     FormsModule,
     HelpHintComponent,
     TPipe,

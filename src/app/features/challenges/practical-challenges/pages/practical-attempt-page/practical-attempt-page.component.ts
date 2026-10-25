@@ -11,24 +11,25 @@ import {
   untracked,
 } from '@angular/core';
 
+import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCountdownTimer,
-  GenericGradeBadge,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
-  GenericSelect,
-  GenericSelectOption,
   GenericPageLoading,
-  GenericStatusIcon,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
 
 import {
-  BUGS_ITEM,
   EMPTY_ANSWER,
   InlineAnswer,
   InlineAttemptView,
@@ -53,8 +54,11 @@ import { CodeLinePickerComponent } from '../../ui/code-line-picker/code-line-pic
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
 
-/** Delay between the last edit and its autosave, in milliseconds. */
-export const AUTOSAVE_DELAY_MS = 1500;
+/**
+ * Debounce of the autosave, in milliseconds: each edit restarts it, so the answer is saved once
+ * the student stops changing it for this long.
+ */
+export const AUTOSAVE_DELAY_MS = 2000;
 
 /** Poll at most thirty seconds for the backend deadline job, then offer a manual retry. */
 export const RESULT_POLL_INTERVAL_MS = 2000;
@@ -80,7 +84,7 @@ const BLANK_PLACEHOLDER = /\[\[(\d+)\]\]/g;
 const MIN_BLANK_WIDTH = 10;
 const MAX_BLANK_WIDTH = 40;
 
-/** Characters an options blank keeps for the arrow of the select. */
+/** Characters an options blank keeps around its longest option, for the padding of the chip. */
 const SELECT_ARROW_WIDTH = 5;
 
 /** A piece of the code: plain text, or the place of a blank. */
@@ -93,7 +97,8 @@ interface CodeSegment {
  * Entry page of a practical attempt (`/challenges/practical/attempts/:attemptId`).
  * It first reads the attempt to learn how it is solved. An inline attempt (bug
  * hunting or code completion) is solved right here, in the browser: the answer
- * autosaves, the student submits it and sees the grade. A workspace attempt
+ * autosaves and, once it is submitted (or the deadline freezes it), the student goes
+ * back to the unit of the course, without a grade screen. A workspace attempt
  * goes through the attempt entry: it pairs the attempt with the desktop app,
  * except the Sokoban minigame, which it sends to its browser screen.
  */
@@ -101,15 +106,17 @@ interface CodeSegment {
   selector: 'app-practical-attempt-page',
   imports: [
     AttemptEntryComponent,
+    CdkDrag,
+    CdkDropList,
     CodeLinePickerComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCountdownTimer,
-    GenericGradeBadge,
+    GenericIcon,
+    GenericIconButton,
     GenericInput,
-    GenericSelect,
     GenericPageLoading,
-    GenericStatusIcon,
     SqlAttemptComponent,
     TPipe,
   ],
@@ -126,7 +133,7 @@ interface CodeSegment {
           {{ 'inlineAttempt.retry' | t }}
         </generic-button>
       </generic-callout>
-    } @else if (notInline() || (attemptDetail() && !inlineMode())) {
+    } @else if (notInline() || (attemptDetail() && !inlineMode() && !modeUnknown())) {
       <app-attempt-entry [attemptId]="attemptId()" />
     } @else if (sqlUnsupported()) {
       <generic-callout tone="info" [title]="'sqlAttempt.unsupportedTitle' | t">
@@ -174,13 +181,19 @@ interface CodeSegment {
               [label]="'inlineAttempt.bugs.codeLabel' | t"
               (pick)="pickLine($event)"
             />
+            <!-- A range opened with one pick and not closed yet is not part of the answer:
+                 the callout tells the student the selection is unfinished. -->
             @if (pendingStart(); as start) {
-              <p class="hint" aria-live="polite">
-                {{ 'inlineAttempt.bugs.pending' | t: { line: start } }}
-                <generic-button variant="link" size="sm" (click)="cancelPending()">
+              <generic-callout
+                tone="warning"
+                [title]="'inlineAttempt.bugs.pendingTitle' | t"
+                data-testid="pending-selection"
+              >
+                <p>{{ 'inlineAttempt.bugs.pending' | t: { line: start } }}</p>
+                <generic-button action variant="ghost" size="sm" (click)="cancelPending()">
                   {{ 'inlineAttempt.bugs.cancelPending' | t }}
                 </generic-button>
-              </p>
+              </generic-callout>
             }
             <h3>{{ 'inlineAttempt.bugs.marked' | t }}</h3>
             @if (answer().bugRanges.length === 0) {
@@ -195,9 +208,16 @@ interface CodeSegment {
                       }}
                     </span>
                     @if (!locked()) {
-                      <generic-button variant="ghost" size="sm" (click)="removeRange(index)">
-                        {{ 'inlineAttempt.bugs.remove' | t }}
-                      </generic-button>
+                      <button
+                        type="button"
+                        genericIconButton
+                        size="sm"
+                        [attr.aria-label]="'inlineAttempt.bugs.removeNamed' | t: { n: index + 1 }"
+                        [attr.title]="'inlineAttempt.bugs.remove' | t"
+                        (click)="removeRange(index)"
+                      >
+                        <generic-icon name="close" [size]="14" />
+                      </button>
                     }
                   </li>
                 }
@@ -213,13 +233,15 @@ interface CodeSegment {
                   | t
               }}
             </p>
-            <!-- TODO(ui-kit#160): use the public inline field variant when available. -->
-            <!-- Each blank is answered in its place in the code: the control takes the placeholder. -->
+            <!-- Each blank is answered in its place in the code: the control takes the placeholder.
+                 Its label only names it for assistive technology; the placeholder shows which one. -->
             <pre
               class="code-fill"
             ><code>@for (segment of codeSegments(); track $index) {@if (segment.blank; as blank) {@if (blank.kind === 'FREE_TEXT') {<generic-input
               class="code-fill-blank"
-              [style.width.ch]="blankWidth(blank.blankId)"
+              inline
+              labelHidden
+              [chars]="blankWidth(blank.blankId)"
               [label]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
               [placeholder]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
               [maxlength]="maxWrittenAnswer"
@@ -227,16 +249,80 @@ interface CodeSegment {
               [value]="answer().blanks[blank.blankId] ?? ''"
               [disabled]="locked()"
               (valueChange)="chooseBlank(blank.blankId, $event)"
-            />} @else {<generic-select
-              class="code-fill-blank code-fill-blank--select"
+            />} @else {@let chosen = answer().blanks[blank.blankId];<span
+              class="code-slot"
+              cdkDropList
+              [id]="'slot-' + blank.blankId"
+              [cdkDropListConnectedTo]="['pool-' + blank.blankId]"
+              [cdkDropListDisabled]="locked()"
+              [class.code-slot-empty]="!chosen"
               [style.width.ch]="selectWidth(blank)"
-              [label]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
-              [placeholder]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
-              [options]="optionsOf(blank.options)"
-              [value]="answer().blanks[blank.blankId] ?? ''"
-              [disabled]="locked()"
-              (valueChange)="chooseBlank(blank.blankId, $event)"
-            />}} @else {<span>{{ segment.text }}</span>}}</code></pre>
+              (cdkDropListDropped)="dropOnSlot(blank.blankId, $event)"
+              >@if (chosen) {<button
+                genericButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                class="option-chip"
+                cdkDrag
+                [cdkDragData]="chosen"
+                [cdkDragDisabled]="locked()"
+                [disabled]="locked()"
+                [attr.aria-label]="
+                  'inlineAttempt.blanks.removeChosen' | t: { option: chosen, n: blank.number }
+                "
+                (click)="chooseBlank(blank.blankId, '')"
+              >{{ chosen }}</button>} @else {<span class="code-slot-label">{{
+                'inlineAttempt.blanks.label' | t: { n: blank.number }
+              }}</span>}</span>}} @else {<span>{{ segment.text }}</span>}}</code></pre>
+
+            <!-- One pool per blank: its options only go to its own blank (the lists are connected
+                 to that slot alone), by dragging them or with a click. -->
+            @if (!writtenBlanks()) {
+              <div class="pools">
+                @for (blank of view()?.blanks ?? []; track blank.blankId) {
+                  <div class="pool">
+                    <h3 class="pool-title" [id]="'pool-title-' + blank.blankId">
+                      {{ 'inlineAttempt.blanks.label' | t: { n: blank.number } }}
+                    </h3>
+                    <div
+                      class="pool-options"
+                      cdkDropList
+                      cdkDropListOrientation="mixed"
+                      [id]="'pool-' + blank.blankId"
+                      [cdkDropListConnectedTo]="['slot-' + blank.blankId]"
+                      [cdkDropListDisabled]="locked()"
+                      [attr.aria-labelledby]="'pool-title-' + blank.blankId"
+                      role="group"
+                      (cdkDropListDropped)="dropOnPool(blank.blankId, $event)"
+                    >
+                      @for (option of poolOf(blank); track option) {
+                        <button
+                          genericButton
+                          variant="secondary"
+                          size="sm"
+                          type="button"
+                          class="option-chip"
+                          cdkDrag
+                          [cdkDragData]="option"
+                          [cdkDragDisabled]="locked()"
+                          [disabled]="locked()"
+                          [attr.aria-label]="
+                            'inlineAttempt.blanks.placeOption'
+                              | t: { option: option, n: blank.number }
+                          "
+                          (click)="chooseBlank(blank.blankId, option)"
+                        >
+                          {{ option }}
+                        </button>
+                      } @empty {
+                        <span class="hint">{{ 'inlineAttempt.blanks.poolEmpty' | t }}</span>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
           </section>
         }
 
@@ -252,25 +338,7 @@ interface CodeSegment {
             </generic-button>
           </generic-callout>
         }
-        @if (result(); as graded) {
-          <section class="card" aria-labelledby="result-title" aria-live="polite">
-            <h2 id="result-title">{{ 'inlineAttempt.result.title' | t }}</h2>
-            @if (graded.quality !== null) {
-              <div class="result-grade">
-                <generic-grade-badge [score]="graded.quality" />
-                <span>{{ 'inlineAttempt.result.quality' | t: { quality: graded.quality } }}</span>
-              </div>
-            }
-            <ul class="result-items">
-              @for (item of graded.items; track item.itemId) {
-                <li class="result-item">
-                  <generic-status-icon [tone]="item.correct ? 'success' : 'danger'" [size]="20" />
-                  <span>{{ itemText(item.itemId, item.correct) }}</span>
-                </li>
-              }
-            </ul>
-          </section>
-        } @else if (!frozen()) {
+        @if (!frozen()) {
           <section class="card submit" aria-labelledby="submit-title">
             <h2 id="submit-title" class="visually-hidden">
               {{ 'inlineAttempt.submit.title' | t }}
@@ -297,6 +365,11 @@ interface CodeSegment {
             @if (confirmingSubmit()) {
               <div class="submit-confirm" role="group" aria-labelledby="confirm-text">
                 <p id="confirm-text">{{ 'inlineAttempt.submit.confirm' | t }}</p>
+                @if (pendingStart(); as start) {
+                  <p class="hint">
+                    {{ 'inlineAttempt.submit.pendingSelection' | t: { line: start } }}
+                  </p>
+                }
                 <div class="submit-actions">
                   <generic-button
                     variant="ghost"
@@ -345,6 +418,9 @@ export class PracticalAttemptPageComponent {
   private readonly api = inject(InlineAttemptService);
   private readonly challenges = inject(PracticalChallengesService);
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(ToastService);
 
   /**
    * Detail of the attempt, which says how it is solved. It replaces the old
@@ -365,9 +441,19 @@ export class PracticalAttemptPageComponent {
     () => this.attemptDetail()?.resolutionMode === ResolutionMode.Inline,
   );
 
-  /** The inline attempt, read only once the attempt says it is solved here. */
+  /**
+   * Whether the attempt detail does not say how it is solved: practical does not send
+   * `resolution_mode` yet. Then the inline endpoint decides, as before the field existed: it
+   * answers the inline attempt, or `409 not-inline-attempt` for one solved in the desktop app.
+   */
+  readonly modeUnknown = computed(() => {
+    const detail = this.attemptDetail();
+    return !!detail && detail.resolutionMode == null;
+  });
+
+  /** The inline attempt, read when the attempt says it is solved here or does not say how. */
   readonly viewResource = this.api.viewResource(() =>
-    this.inlineMode() ? this.attemptId() : undefined,
+    this.inlineMode() || this.modeUnknown() ? this.attemptId() : undefined,
   );
 
   /** Whether the backend answered that the attempt is solved in the desktop app. */
@@ -559,15 +645,55 @@ export class PracticalAttemptPageComponent {
       }, RESULT_POLL_INTERVAL_MS);
       onCleanup(() => clearTimeout(timer));
     });
+    // A graded attempt has nothing left to do here: the student goes back to the course, whether
+    // they submitted it now, it was already submitted, or the deadline froze it.
+    effect(() => {
+      if (!this.result()) return;
+      untracked(() => this.leaveToCourse());
+    });
   }
 
   /**
-   * Options of a blank for the select.
-   * @param options the options of the blank
-   * @returns the select options
+   * Unit the attempt was opened from, when the entry point provided it.
+   * @returns the roadmap link of the unit, or null when the course or the unit is unknown
    */
-  optionsOf(options: readonly string[]): GenericSelectOption[] {
-    return options.map(option => ({ value: option, label: option }));
+  get roadmapLink(): readonly string[] | null {
+    const courseId = this.route.snapshot.queryParamMap.get('courseId');
+    const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
+    return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
+  }
+
+  /**
+   * Options still in the pool of a blank: the one placed in it is in its slot.
+   * @param blank the blank
+   * @returns its options, without the chosen one
+   */
+  poolOf(blank: InlineBlank): readonly string[] {
+    const chosen = this.answer().blanks[blank.blankId];
+    return blank.options.filter(option => option !== chosen);
+  }
+
+  /**
+   * An option dragged from its pool into its slot: it is placed there, sending the one there back
+   * to the pool. The slot only accepts the options of its own blank.
+   * @param blankId the blank of the slot
+   * @param event the drop
+   */
+  dropOnSlot(blankId: string, event: CdkDragDrop<unknown, unknown, string>): void {
+    if (event.previousContainer !== event.container) {
+      this.chooseBlank(blankId, event.item.data);
+    }
+  }
+
+  /**
+   * The option of a slot dragged back to its pool: the blank is left empty.
+   * @param blankId the blank of the pool
+   * @param event the drop
+   */
+  dropOnPool(blankId: string, event: CdkDragDrop<unknown, unknown, string>): void {
+    if (event.previousContainer !== event.container) {
+      this.chooseBlank(blankId, '');
+    }
   }
 
   /**
@@ -724,26 +850,16 @@ export class PracticalAttemptPageComponent {
   }
 
   /**
-   * Text of a graded item.
-   * @param itemId `bugs` or a blank id
-   * @param correct whether it is correct
-   * @returns the sentence shown next to its icon
+   * Goes back to the unit the attempt was opened from, or to the courses when it is unknown. The
+   * attempt is replaced in the history: back must not return to a frozen attempt.
    */
-  itemText(itemId: string, correct: boolean): string {
-    if (itemId === BUGS_ITEM) {
-      return this.i18n.t(
-        correct ? 'inlineAttempt.result.bugsFound' : 'inlineAttempt.result.bugsMissed',
-      );
+  private leaveToCourse(): void {
+    if (this.submittedResult()) {
+      this.toast.success(this.i18n.t('inlineAttempt.submit.done'));
+    } else {
+      this.toast.info(this.i18n.t('inlineAttempt.submit.alreadySubmitted'));
     }
-    // UUID-016: an id the view does not know is a technical id, never a blank number;
-    // a generic marker keeps the sentence readable without exposing it.
-    const number = this.view()?.blanks.find(blank => blank.blankId === itemId)?.number ?? '?';
-    return this.i18n.t(
-      correct ? 'inlineAttempt.result.blankRight' : 'inlineAttempt.result.blankWrong',
-      {
-        n: number,
-      },
-    );
+    void this.router.navigate(this.roadmapLink ?? ['/courses'], { replaceUrl: true });
   }
 
   private updateAnswer(answer: InlineAnswer): void {

@@ -16,6 +16,16 @@ import {
   toAuctionCardView,
 } from './auction-manage-view';
 
+/** `dd/MM/yyyy HH:mm` a person reads, in the runner's zone, for a tpi-market UTC date-time. */
+function localText(utc: string): string {
+  const date = new Date(`${utc}Z`);
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return (
+    `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
+
 function auction(partial: Partial<AuctionListItem>): AuctionListItem {
   return { id: 'a', status: 'DRAFT', mode: 'VISIBLE', ...partial };
 }
@@ -125,9 +135,13 @@ describe('auction-manage-view', () => {
       expect(auctionLotSummary(i18n, undefined)).toBe('');
     });
   });
-  it('writes a local date-time as day/month/year without shifting its zone', () => {
-    expect(formatAuctionDateTime('2026-10-28T09:05:00')).toBe('28/10/2026 09:05');
-    expect(formatAuctionDateTime('2026-12-31T23:30:00Z')).toBe('31/12/2026 23:30');
+  it('writes a tpi-market UTC date-time as day/month/year in the local zone', () => {
+    expect(formatAuctionDateTime('2026-10-28T09:05:00')).toBe(localText('2026-10-28T09:05:00'));
+    expect(formatAuctionDateTime('2026-12-31T23:30:00Z')).toBe(localText('2026-12-31T23:30:00'));
+    // Argentina is UTC-3 all year: 12:00 UTC is 09:00 there.
+    if (new Date(2026, 9, 28).getTimezoneOffset() === 180) {
+      expect(formatAuctionDateTime('2026-10-28T12:00:00')).toBe('28/10/2026 09:00');
+    }
     expect(formatAuctionDateTime('not a date')).toBe('');
     expect(formatAuctionDateTime(null)).toBe('');
   });
@@ -171,7 +185,8 @@ describe('auction-manage-view', () => {
       );
       expect(open.bidAmount).toBeNull();
       expect(open.bidText).toBe('Oculta hasta el cierre');
-      expect(open.endsAt).toBe('2026-10-30T18:00:00');
+      // The countdown gets the instant with its zone, so it does not read the UTC digits as local.
+      expect(open.endsAt).toBe('2026-10-30T18:00:00.000Z');
 
       const visible = toAuctionCardView(
         i18n,
@@ -210,7 +225,7 @@ describe('auction-manage-view', () => {
       );
       expect(closed.bidLabel).toBe('Oferta ganadora');
       expect(closed.bidAmount).toBe(500);
-      expect(closed.timeText).toBe('Cerró el 15/10/2026 18:00');
+      expect(closed.timeText).toBe(`Cerró el ${localText('2026-10-15T18:00:00')}`);
       expect(closed.endsAt).toBeNull();
 
       expect(toAuctionCardView(i18n, auction({ status: 'MARKED_DESERTED' })).bidText).toBe(
@@ -224,7 +239,7 @@ describe('auction-manage-view', () => {
           i18n,
           auction({ status: 'SCHEDULED', scheduledStartAt: '2026-10-28T09:00:00' }),
         ).timeText,
-      ).toBe('Abre el 28/10/2026 09:00');
+      ).toBe(`Abre el ${localText('2026-10-28T09:00:00')}`);
       expect(toAuctionCardView(i18n, auction({ status: 'DRAFT' })).timeText).toBe('Sin programar');
     });
 

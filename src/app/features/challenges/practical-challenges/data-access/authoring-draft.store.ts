@@ -9,6 +9,18 @@ import { DraftStorage, isWorkspaceFile } from './workspace-draft.store';
 export const AUTHORING_DRAFT_VERSION = 2;
 
 /**
+ * Stable signature of the files a draft holds, used to tell whether a result computed from an
+ * earlier draft (the refactoring preview) still describes the current one.
+ * @param files files to summarize
+ * @returns a deterministic string that changes when a path or its content changes
+ */
+export const draftFilesSignature = (files: readonly WorkspaceFileDto[]): string =>
+  [...files]
+    .sort((left, right) => left.path.localeCompare(right.path))
+    .map(file => `${file.path}\u0000${file.content}`)
+    .join('\u0001');
+
+/**
  * Local, per-device draft of a challenge template the professor is authoring.
  * It is only a cache: the source of truth is always the template the backend
  * returns. The `originalPaths` are the paths the template had when it was

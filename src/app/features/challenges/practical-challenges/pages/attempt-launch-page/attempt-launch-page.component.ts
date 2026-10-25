@@ -42,6 +42,7 @@ import { formatTimeLeft, timeLeftUntil } from '../../data-access/deadline-time-l
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { supportsStatementPreview } from '../../data-access/statement-preview';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import {
   RunCommandResult,
@@ -127,6 +128,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
           [chips]="chips()"
           [deadlineText]="deadlineText()"
           [statement]="statement()"
+          [markdown]="statementIsMarkdown()"
           [loading]="detailLoading()"
           [failed]="detailFailed()"
           [chipsLoading]="chipsLoading()"
@@ -405,6 +407,10 @@ export class AttemptLaunchPageComponent {
   });
   readonly titleLoading = computed(() => this.isDesktop() && this.detailLoading());
   readonly statement = computed(() => this.attemptDetail()?.statement ?? null);
+  /** The challenge type authors its statement as Markdown, so the brief renders it. */
+  readonly statementIsMarkdown = computed(() =>
+    supportsStatementPreview(this.challengeDetail()?.type),
+  );
   /** Language, difficulty and modality as chips; empty until the challenge is read. */
   readonly languageCatalog = inject(LanguageCatalogService);
   readonly firstLanguageDownload = computed(() => {

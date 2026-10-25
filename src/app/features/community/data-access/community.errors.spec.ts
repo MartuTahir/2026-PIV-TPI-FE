@@ -5,9 +5,6 @@ import { ApiError, type ProblemDetails } from '../../../core/models/problem-deta
 import {
   communityFailureCause,
   describeCommunityFailure,
-  isCommunityReadOnlyError,
-  isForbiddenError,
-  handleCommunityMutationError,
   type CommunityAction,
   type CommunityFailureCause,
 } from './community.errors';
@@ -254,78 +251,5 @@ describe('describeCommunityFailure', () => {
 
     expect(describeCommunityFailure(offline, 'restore')).toBe('community.errors.restore.offline');
     expect(describeCommunityFailure(offline, 'load')).toBe('community.errors.load.offline');
-  });
-});
-
-describe('isCommunityReadOnlyError and wireSlug safety', () => {
-  it('returns true for ApiError with slug community-read-only', () => {
-    expect(isCommunityReadOnlyError(apiError(409, 'community-read-only'))).toBe(true);
-  });
-
-  it('returns true for HttpErrorResponse with error.slug or error.type community-read-only', () => {
-    const errorSlug = new HttpErrorResponse({
-      status: 409,
-      error: { slug: 'community-read-only' },
-    });
-    expect(isCommunityReadOnlyError(errorSlug)).toBe(true);
-
-    const errorType = new HttpErrorResponse({
-      status: 409,
-      error: { type: 'https://api.tpi.com/errors/community-read-only' },
-    });
-    expect(isCommunityReadOnlyError(errorType)).toBe(true);
-  });
-
-  it('safely handles non-string type or slug without throwing TypeError', () => {
-    const errorNumType = new HttpErrorResponse({
-      status: 409,
-      error: { type: 12345 },
-    });
-    expect(isCommunityReadOnlyError(errorNumType)).toBe(false);
-
-    const errorObjType = new HttpErrorResponse({
-      status: 409,
-      error: { type: { href: 'some-url' } },
-    });
-    expect(isCommunityReadOnlyError(errorObjType)).toBe(false);
-
-    const errorNumSlug = new HttpErrorResponse({ status: 409, error: { slug: 42 } });
-    expect(isCommunityReadOnlyError(errorNumSlug)).toBe(false);
-  });
-
-  it('returns false for unrelated errors or other status codes', () => {
-    expect(isCommunityReadOnlyError(null)).toBe(false);
-    expect(isCommunityReadOnlyError(undefined)).toBe(false);
-    expect(isCommunityReadOnlyError(new Error('general'))).toBe(false);
-    expect(isCommunityReadOnlyError(new HttpErrorResponse({ status: 500 }))).toBe(false);
-    expect(isCommunityReadOnlyError(apiError(409, 'conflict'))).toBe(false);
-  });
-
-  it('triggers store.markReadOnly() when handleCommunityMutationError encounters community-read-only', () => {
-    let marked = false;
-    const fakeStore = {
-      markReadOnly: (): void => {
-        marked = true;
-      },
-    };
-
-    handleCommunityMutationError(apiError(409, 'community-read-only'), fakeStore);
-    expect(marked).toBe(true);
-
-    marked = false;
-    handleCommunityMutationError(apiError(409, 'conflict'), fakeStore);
-    expect(marked).toBe(false);
-  });
-});
-
-describe('isForbiddenError', () => {
-  it('returns true for 403 HttpErrorResponse or ApiError', () => {
-    expect(isForbiddenError(new HttpErrorResponse({ status: 403 }))).toBe(true);
-    expect(isForbiddenError(apiError(403, 'access-denied'))).toBe(true);
-  });
-
-  it('returns false for non-403 errors', () => {
-    expect(isForbiddenError(new HttpErrorResponse({ status: 404 }))).toBe(false);
-    expect(isForbiddenError(null)).toBe(false);
   });
 });

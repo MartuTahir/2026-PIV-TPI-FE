@@ -12,6 +12,7 @@ import {
   ConfirmAttachmentUploadRequest,
   CohortCommunity,
   CohortMe,
+  CohortStats,
   CreateAnswerRequest,
   CreateCommentRequest,
   CreateForumRequest,
@@ -37,8 +38,11 @@ import {
   UpdatePostRequest,
   VoteRequest,
   VoteResponse,
+  TagResponse,
   VoteValue,
 } from './community.models';
+// Two `FeedPage` models exist; the feed one carries `forumId`, which the side column needs.
+import { FeedPage as FeedPostsPage, FeedTab, FeedTag } from './feed.models';
 
 const COMMUNITY_BASE = '/community';
 
@@ -154,6 +158,67 @@ export class CommunityService {
   }
 
   /**
+   * Activity numbers of a cohort. The side block shows its own failure, so there is no global toast.
+   *
+   * @param cohortId Signal with the cohort, or `undefined` to keep it idle.
+   * @returns Resource with the stats.
+   */
+  stats(cohortId: () => string | undefined): HttpResourceRef<CohortStats | undefined> {
+    return this.http.resource<CohortStats>(() => {
+      const current = cohortId();
+      if (!current) return undefined;
+      return {
+        url: `${COMMUNITY_BASE}/cohorts/${current}/stats`,
+        params: new HttpParams(),
+        context: INLINE_FAILURE.context,
+      };
+    });
+  }
+
+  /**
+   * The most used tags of a cohort (the backend sends at most 20, by usage). The side column hides
+   * the block when it fails, so there is no global toast.
+   *
+   * @param cohortId Signal with the cohort, or `undefined` to keep it idle.
+   * @returns Resource with the tags.
+   */
+  popularTags(cohortId: () => string | undefined): HttpResourceRef<FeedTag[] | undefined> {
+    return this.http.resource<FeedTag[]>(() => {
+      const current = cohortId();
+      if (!current) return undefined;
+      return {
+        url: `${COMMUNITY_BASE}/cohorts/${current}/tags`,
+        params: new HttpParams(),
+        context: INLINE_FAILURE.context,
+      };
+    });
+  }
+
+  /**
+   * A few posts of the whole community (no forum) for one tab, for the side column. It hides the
+   * block when it fails, so there is no global toast.
+   *
+   * @param query Signal with the cohort, tab and size, or `undefined` to keep it idle.
+   * @returns Resource with the first page of that tab.
+   */
+  postsPreview(
+    query: () => { cohortId: string; tab: FeedTab; size: number; forumId?: string } | undefined,
+  ): HttpResourceRef<FeedPostsPage | undefined> {
+    return this.http.resource<FeedPostsPage>(() => {
+      const current = query();
+      if (!current) return undefined;
+      // Without a forum the preview covers the whole community (side column).
+      let params = new HttpParams().set('tab', current.tab).set('size', current.size);
+      if (current.forumId) params = params.set('forum_id', current.forumId);
+      return {
+        url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/posts`,
+        params,
+        context: INLINE_FAILURE.context,
+      };
+    });
+  }
+
+  /**
    * Files a report against a piece of content of a cohort.
    *
    * @param cohortId Cohort the reported content belongs to.
@@ -211,6 +276,21 @@ export class CommunityService {
    * @param body Payload with title, markdown content, tags, postType, and optional challengeId.
    * @returns Newly created post.
    */
+  /**
+   * Suggests popular tags in the cohort matching an optional prefix, ordered by usage.
+   * Calls GET /api/community/cohorts/{cohortId}/tags?q={query}.
+   */
+  getTags(cohortId: string, query?: string): Observable<TagResponse[]> {
+    let params = new HttpParams();
+    if (query?.trim()) {
+      params = params.set('q', query.trim());
+    }
+    return this.http.get<TagResponse[]>(`${COMMUNITY_BASE}/cohorts/${cohortId}/tags`, {
+      params,
+      ...INLINE_FAILURE,
+    });
+  }
+
   createPost(forumId: string, body: CreatePostRequest): Observable<PostResponse> {
     return this.http.post<PostResponse, CreatePostRequest>(
       `${COMMUNITY_BASE}/forums/${forumId}/posts`,

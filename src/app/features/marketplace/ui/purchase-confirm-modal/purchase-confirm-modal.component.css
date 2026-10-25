@@ -5,17 +5,21 @@
   font-size: var(--fs-body);
 }
 
-/* Login staging, scaled down: the card hides the lower edge of the mascot. */
+/*
+ * Login staging: the mascot heads the dialog, larger than the item card under it, and the card
+ * hides only the lower edge of the mascot (its hands rest on the card). The mascot draws at
+ * 200x150, so 176px wide is 132px tall; the padding leaves the last 12px under the card.
+ */
 .rig {
   position: relative;
-  padding-top: 80px;
+  padding-top: 120px; /* ui-review: follows the mascot height (132px) minus the 12px the card covers, not a spacing step */
 }
 
 app-mascot {
   position: absolute;
   top: 0;
   left: 50%;
-  width: 120px;
+  width: 176px;
   transform: translateX(-50%);
 }
 
