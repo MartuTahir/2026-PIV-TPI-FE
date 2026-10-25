@@ -1736,9 +1736,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Plays one unlock of the open unit: the engine takes the camera to the node and pulses the gold
-   * ring, and the sign shows when the camera arrives. A node with no place in this world (a
-   * milestone) has nothing to point at: the runner moves on.
+   * Plays one unlock of the open unit: the engine takes the camera to the node and pulses its ring.
+   * The sign names the target during the trip and anchors to it on arrival. If the target has no
+   * place in this world, a toast still names what unlocked.
    */
   private playCelebration(target: UnlockTarget, done: () => void): boolean {
     this.celebrationDone = done;
@@ -1755,8 +1755,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       onArrive: () => this.showCelebration(target),
       onDone: finish,
     });
-    if (started) return true;
+    if (started) {
+      // Name the target while the camera is moving; anchor it over the node when it arrives.
+      this.showCelebration(target);
+      return true;
+    }
     this.celebrationDone = null;
+    this.showToast(`${this.i18n.t('unlockCelebration.nodeTitle')}: ${target.name}`);
     return false;
   }
 
