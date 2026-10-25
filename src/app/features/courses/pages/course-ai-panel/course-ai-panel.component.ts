@@ -332,6 +332,7 @@ export class CourseAiPanelComponent {
             this.i18n.t(`courses.aiSettings.personal.uses.${use}.title`),
           );
           this.activations.reload();
+          this.changed.emit();
         },
         error: (failure: unknown) => this.fail(use, failure),
       });

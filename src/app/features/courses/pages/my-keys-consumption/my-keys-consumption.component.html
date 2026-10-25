@@ -1,12 +1,10 @@
-@if (empty()) {
-  <!-- nothing to show -->
-} @else if (funds.error()) {
+@if (funds.error() && !empty()) {
   <generic-callout tone="danger" [title]="'courses.aiSettings.consumption.loadError' | t">
     <generic-button action variant="ghost" size="sm" (click)="funds.reload()">
       {{ 'admin.llm.common.retry' | t }}
     </generic-button>
   </generic-callout>
-} @else if (funds.isLoading() && !funds.value()) {
+} @else if (!empty() && funds.isLoading() && !funds.value()) {
   <div aria-busy="true">
     <generic-skeleton variant="card" />
   </div>

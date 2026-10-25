@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -62,14 +63,23 @@ describe('MyKeysConsumptionComponent', () => {
     });
 
     expect(host.querySelector('.depleted')).toBeNull();
+    expect(host.querySelector('.amounts')?.textContent).toContain('—');
   });
 
   it('staysSilentWhenTheServiceHasNothingForThisTeacher', () => {
     const host = render(undefined);
-    funds.error.set({ status: 404 });
+    funds.error.set(new HttpErrorResponse({ status: 404 }));
     fixture.detectChanges();
 
     expect(host.querySelector('generic-callout')).toBeNull();
+  });
+
+  it('stillReportsAForbiddenResponse', () => {
+    const host = render(undefined);
+    funds.error.set(new HttpErrorResponse({ status: 403 }));
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-callout')).not.toBeNull();
   });
 
   it('staysOutOfTheWayWhenTheTeacherHasNoKeys', () => {

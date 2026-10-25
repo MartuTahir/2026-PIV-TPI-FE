@@ -367,8 +367,11 @@ describe('CourseAiPanelComponent', () => {
   it('probingASuspendedKeyReopensItAndRefreshesTheActivations', () => {
     render([MY_KEY], [suspended()]);
 
+    let changed = 0;
+    panel.changed.subscribe(() => changed++);
     panel.probe('tutor');
 
+    expect(changed).toBe(1);
     expect(models['probePersonalKey']).toHaveBeenCalledWith('c1', 'tutor');
     expect(toast.success).toHaveBeenCalledWith('Tu key volvió a funcionar', 'Tutor');
     expect(activations.reload).toHaveBeenCalled();

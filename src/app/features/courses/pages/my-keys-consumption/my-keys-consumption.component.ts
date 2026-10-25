@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
@@ -8,6 +9,9 @@ import {
   compareUsd,
   formatUsd,
 } from '../../../admin/slices/17-ai-consumption/data-access/decimal-usd';
+
+/** Shown instead of a balance for a key whose balance was never loaded. */
+const NO_FIGURE = '—';
 
 /** One personal key of the teacher with what it spent, ready to show. */
 export interface MyKeyConsumptionRow {
@@ -37,22 +41,25 @@ export class MyKeysConsumptionComponent {
 
   readonly funds = inject(AiConsumptionService).myCredentialsResource();
 
-  /** The teacher has no keys (or the service has no data for them): nothing to show, not an error. */
+  /** The service has no data for this teacher (404): nothing to show, not an error. */
   readonly empty = computed(() => {
-    const error = this.funds.error() as { status?: number } | undefined;
-    return error?.status === 403 || error?.status === 404;
+    const error: unknown = this.funds.error();
+    return error instanceof HttpErrorResponse && error.status === 404;
   });
 
   readonly rows = computed<MyKeyConsumptionRow[]>(() => {
     const locale = this.i18n.locale();
-    return (this.funds.value()?.items ?? []).map(item => ({
-      id: item.credentialId,
-      name: item.displayName,
-      provider: item.providerKey,
-      spent: formatUsd(item.periodSpentUsd ?? '0', locale),
-      remaining: formatUsd(item.remainingUsd, locale),
-      // A key never funded in the ledger has no balance to run out: it only has no figure yet.
-      depleted: compareUsd(item.fundedUsd, '0') > 0 && compareUsd(item.remainingUsd, '0') <= 0,
-    }));
+    return (this.funds.value()?.items ?? []).map(item => {
+      const funded = compareUsd(item.fundedUsd, '0') > 0;
+      return {
+        id: item.credentialId,
+        name: item.displayName,
+        provider: item.providerKey,
+        spent: formatUsd(item.periodSpentUsd ?? '0', locale),
+        // A key never funded in the ledger has no balance to run out: it only has no figure yet.
+        remaining: funded ? formatUsd(item.remainingUsd, locale) : NO_FIGURE,
+        depleted: funded && compareUsd(item.remainingUsd, '0') <= 0,
+      };
+    });
   });
 }
