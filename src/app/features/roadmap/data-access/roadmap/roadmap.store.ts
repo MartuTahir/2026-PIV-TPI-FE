@@ -996,6 +996,7 @@ export class RoadmapStore {
     activityId: string,
     dto: NewActivity,
     onOk: () => void = noop,
+    onError: () => void = noop,
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
@@ -1010,9 +1011,11 @@ export class RoadmapStore {
           // The rest of the edit is stored: show it. The form stays open to pick the material again.
           this.reload();
           this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnEdit'));
+          onError();
           return;
         }
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeSaveFailed')));
+        onError();
       },
     });
   }

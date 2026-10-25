@@ -23098,7 +23098,8 @@
       "requires": "“{{ target }}” requires “{{ source }}”",
       "directed": "“{{ source }}” → “{{ target }}”: {{ label }}",
       "symmetric": "“{{ source }}” and “{{ target }}”: {{ label }}",
-      "hidden": "{{ text }} (hidden)"
+      "hidden": "{{ text }} (hidden)",
+      "selectHint": "Choose a relation to edit it in the panel."
     },
     "pending": {
       "pair": "New relation: “{{ source }}” → “{{ target }}”",
@@ -23116,12 +23117,17 @@
     },
     "data": {
       "name": "Name",
-      "type": "Type",
-      "unit": "Unit",
       "mandatory": "Mandatory to complete the unit",
-      "yes": "Yes",
-      "no": "No",
-      "editHint": "To change these data use the node editor on the course map."
+      "editHint": "The rest of the node is edited on the course map.",
+      "nameHint": "Between {{ min }} and {{ max }} characters.",
+      "nameTooShort": "The name needs at least {{ n }} characters.",
+      "nameTooLong": "The name allows up to {{ n }} characters.",
+      "mandatoryHint": "Only a mandatory node can be a prerequisite of another one.",
+      "mandatoryFixed": "This node type keeps its mandatory setting.",
+      "errorTitle": "The data was not saved",
+      "saveFailed": "The data was not saved. Try again; what you typed is still here.",
+      "save": "Save data",
+      "saving": "Saving…"
     },
     "rule": {
       "root": "Root group",
@@ -23163,7 +23169,38 @@
       "saved": "Rule of “{{ name }}” saved.",
       "pending": "Proposed relation: “{{ source }}” → “{{ target }}”. Choose its type.",
       "pendingCancelled": "Relation cancelled; nothing was created.",
-      "requiresDrafted": "“{{ source }}” added to the rule of “{{ target }}”. Save the rule to confirm it."
+      "requiresDrafted": "“{{ source }}” added to the rule of “{{ target }}”. Save the rule to confirm it.",
+      "dataSaved": "Data of “{{ name }}” saved."
+    },
+    "edge": {
+      "title": "Relation",
+      "opened": "Editing the relation: {{ text }}.",
+      "label": "Label",
+      "labelHint": "Leave it empty to use the name of the relation type.",
+      "visible": "Visible to students",
+      "errorTitle": "The change could not be applied",
+      "save": "Save",
+      "saved": "Relation saved.",
+      "saveFailed": "The relation was not saved. Try again; your changes are still here.",
+      "remove": "Remove relation",
+      "removeTitle": "Remove this relation?",
+      "removeMessage": "Only “{{ text }}” is removed. Other relations between these nodes stay.",
+      "removeConfirm": "Remove relation",
+      "removeCancel": "Cancel",
+      "removed": "Relation removed: {{ text }}.",
+      "removeFailed": "The relation was not removed. Try again.",
+      "requiresExplain": "“{{ source }}” is a requirement of the rule of “{{ target }}”. It is changed from that rule.",
+      "requiresPending": "It is already out of the draft of “{{ target }}”. Save that rule to confirm it.",
+      "editRule": "Edit full rule",
+      "removeFromDraft": "Remove from draft",
+      "removedFromDraft": "“{{ source }}” removed from the draft of “{{ target }}”. Save the rule to confirm it.",
+      "close": "Close"
+    },
+    "leave": {
+      "title": "Leave without saving the rules?",
+      "message": "There are unsaved rules in: {{ names }}. If you leave, they are discarded.",
+      "discard": "Discard and leave",
+      "stay": "Keep editing"
     }
   }
 }

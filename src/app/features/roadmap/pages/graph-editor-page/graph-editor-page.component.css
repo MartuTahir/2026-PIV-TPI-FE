@@ -115,6 +115,21 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Each row is a real button; the selected one is marked by aria-pressed and its variant. */
+.relation-button {
+  justify-content: flex-start;
+  max-width: 100%;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.edge-editor {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
 .panel {
   display: grid;
   align-content: start;
@@ -256,6 +271,13 @@
 
 .status-alert {
   color: var(--tpi-danger);
+}
+
+/* Programmatic focus targets (panel heading, relation list hint) keep a visible ring. */
+.panel-title:focus-visible,
+.hint:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }
 
 /* Narrow screens: the panel moves under the map and its border goes on top. */

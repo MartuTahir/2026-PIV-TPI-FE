@@ -1,9 +1,12 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
+  Injector,
   linkedSignal,
   signal,
   untracked,
@@ -17,6 +20,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericCurriculumGraph,
   GenericDisclosure,
   GenericInput,
@@ -24,9 +28,7 @@ import {
   GenericSegmented,
   GenericSelect,
   GenericTabs,
-  GenericDataList,
   type GenericCurriculumEdge,
-  type GenericDataItem,
   type GenericCurriculumLabels,
   type GenericCurriculumNode,
   type GenericCurriculumRejectedConnection,
@@ -35,6 +37,7 @@ import {
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
+import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
@@ -48,7 +51,7 @@ import type {
   CatalogRelationType,
   PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
-import { withSubsections } from '../../data-access/roadmap/roadmap.models';
+import { isEditableActivity, withSubsections } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import {
   editorGraphEdgesOf,
@@ -90,6 +93,7 @@ import {
   type RequirementDraft,
 } from '../../domain/requirement-picker';
 import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
+import { editedNodeWith, hasMandatoryChoice } from '../../ui/entity-editor-dialog/editor-mappers';
 import { NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   RequirementsCanvasComponent,
@@ -99,6 +103,9 @@ import {
 /** Id of the root group of a rule. */
 const ROOT_GROUP = 0;
 const ALL_UNITS = 'all';
+/** Name limits of the «Datos» tab, after trimming. */
+const NAME_MIN = 3;
+const NAME_MAX = 80;
 
 type EditorMode = 'select' | 'connect';
 type PanelTab = 'data' | 'rule';
@@ -136,8 +143,8 @@ interface PendingConnection {
     GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericCurriculumGraph,
-    GenericDataList,
     GenericDisclosure,
     GenericInput,
     GenericPageLoading,
@@ -151,8 +158,10 @@ interface PendingConnection {
   templateUrl: './graph-editor-page.component.html',
   styleUrl: './graph-editor-page.component.css',
 })
-export class GraphEditorPageComponent {
+export class GraphEditorPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   readonly store = inject(RoadmapStore);
   private readonly route = inject(ActivatedRoute);
 
@@ -343,21 +352,89 @@ export class GraphEditorPageComponent {
     return id ? (this.activities().get(id) ?? null) : null;
   });
 
-  /** «Datos» tab: read-only facts; editing the node stays in the existing entity editor. */
-  readonly ownerFacts = computed<GenericDataItem[]>(() => {
+  // ---------------------------------------------------------------------------------------------
+  // «Datos» tab: name and mandatory, saved with the store's node edit (the entity editor's PUT).
+  // ---------------------------------------------------------------------------------------------
+
+  /** Saved values of the owner: typed values reset only when the owner or what is saved changes. */
+  private readonly savedDataKey = computed(() => {
+    const owner = this.owner();
+    return owner ? `${owner.id}|${owner.mandatory}|${owner.name}` : '';
+  });
+
+  readonly dataName = linkedSignal({
+    source: this.savedDataKey,
+    computation: () => untracked(() => this.owner()?.name ?? ''),
+  });
+
+  readonly dataMandatory = linkedSignal({
+    source: this.savedDataKey,
+    computation: () => untracked(() => this.owner()?.mandatory ?? true),
+  });
+
+  /** The name error shows once a save was tried, and then follows the typing. */
+  readonly dataTouched = linkedSignal({ source: this.selectedId, computation: () => false });
+  readonly dataSaving = signal(false);
+  readonly dataError = linkedSignal({ source: this.selectedId, computation: () => '' });
+
+  readonly nameMax = NAME_MAX;
+
+  /** Only a reading or a challenge has a mandatory choice; other types keep what is saved. */
+  readonly mandatoryEditable = computed(() => {
+    const type = this.owner()?.type;
+    return !!type && hasMandatoryChoice(type);
+  });
+
+  private readonly nameProblem = computed(() => {
+    const length = this.dataName().trim().length;
+    if (length < NAME_MIN) return this.i18n.t('graphEditor.data.nameTooShort', { n: NAME_MIN });
+    if (length > NAME_MAX) return this.i18n.t('graphEditor.data.nameTooLong', { n: NAME_MAX });
+    return '';
+  });
+
+  readonly nameError = computed(() => (this.dataTouched() ? this.nameProblem() : ''));
+
+  readonly dataDirty = computed(() => {
+    const owner = this.owner();
+    if (!owner) return false;
+    return this.dataName().trim() !== owner.name || this.dataMandatory() !== owner.mandatory;
+  });
+
+  /**
+   * «Guardar datos». Changing mandatory changes which nodes can be prerequisites: the store
+   * reloads on success and every candidate and verdict of this page is derived from it again.
+   * A failure keeps what the teacher typed.
+   */
+  saveData(): void {
     const owner = this.owner();
     const activity = this.ownerActivity();
-    if (!owner || !activity) return [];
-    return [
-      { label: this.i18n.t('graphEditor.data.name'), value: owner.name },
-      { label: this.i18n.t('graphEditor.data.type'), value: this.typeLabel(owner) },
-      { label: this.i18n.t('graphEditor.data.unit'), value: owner.unitName },
-      {
-        label: this.i18n.t('graphEditor.data.mandatory'),
-        value: this.i18n.t(owner.mandatory ? 'graphEditor.data.yes' : 'graphEditor.data.no'),
+    if (!owner || !activity || !isEditableActivity(activity) || this.dataSaving()) return;
+    this.dataTouched.set(true);
+    const problem = this.nameProblem();
+    if (problem) {
+      this.liveAlert.set(problem);
+      return;
+    }
+    const name = this.dataName().trim();
+    const isMandatory = this.mandatoryEditable() ? this.dataMandatory() : activity.isMandatory;
+    this.dataSaving.set(true);
+    this.dataError.set('');
+    this.store.editActivity(
+      owner.unitId,
+      owner.id,
+      editedNodeWith(activity, { name, isMandatory }),
+      () => {
+        this.dataSaving.set(false);
+        this.announce('graphEditor.announce.dataSaved', { name });
       },
-    ];
-  });
+      () => {
+        this.dataSaving.set(false);
+        const message = this.i18n.t('graphEditor.data.saveFailed');
+        this.dataError.set(message);
+        this.liveAlert.set(message);
+      },
+    );
+  }
 
   /** The unit's own rule is edited in the requirements picker, which returns here. */
   readonly unitRulesQuery = computed(() => {
@@ -499,6 +576,7 @@ export class GraphEditorPageComponent {
   onSelectNode(node: GenericCurriculumNode): void {
     if (this.mode() === 'connect') return;
     this.selectedId.set(node.id);
+    this.closeEdgeEditor(false);
     this.clearBatch();
     this.pickerOpen.set(false);
     this.saveState.set('idle');
@@ -844,6 +922,226 @@ export class GraphEditorPageComponent {
   private rejectPending(message: string): void {
     this.pendingError.set(message);
     this.liveAlert.set(message);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Edge editor: a row of the relation list opens it in the panel, in place of the node's tabs.
+  // ---------------------------------------------------------------------------------------------
+
+  readonly selectedRelationKey = signal<string | null>(null);
+
+  /** The selected relation as currently saved; it closes by itself once the relation is gone. */
+  readonly selectedRelation = computed<EditorRelation | null>(() => {
+    const key = this.selectedRelationKey();
+    return key ? (this.relations().find(relation => relation.key === key) ?? null) : null;
+  });
+
+  readonly selectedRelationText = computed(() => {
+    const relation = this.selectedRelation();
+    return relation ? this.relationText(relation) : '';
+  });
+
+  /** Saved values of the informational relation, so a failed save keeps what was typed. */
+  private readonly savedEdgeKey = computed(() => {
+    const relation = this.selectedRelation();
+    return relation ? `${relation.key}|${relation.visible}|${relation.label ?? ''}` : '';
+  });
+
+  readonly edgeLabel = linkedSignal({
+    source: this.savedEdgeKey,
+    computation: () => untracked(() => this.selectedRelation()?.label ?? ''),
+  });
+
+  readonly edgeVisible = linkedSignal({
+    source: this.savedEdgeKey,
+    computation: () => untracked(() => this.selectedRelation()?.visible ?? true),
+  });
+
+  readonly edgeSaving = signal(false);
+  readonly edgeError = linkedSignal({ source: this.selectedRelationKey, computation: () => '' });
+  readonly confirmRemoveRelation = signal(false);
+
+  readonly edgeDirty = computed(() => {
+    const relation = this.selectedRelation();
+    if (!relation) return false;
+    return (
+      this.edgeLabel().trim() !== (relation.label?.trim() ?? '') ||
+      this.edgeVisible() !== relation.visible
+    );
+  });
+
+  /** Whether the prerequisite of a selected REQUIRES relation is still in its target's draft. */
+  readonly requiresInDraft = computed(() => {
+    const relation = this.selectedRelation();
+    if (relation?.kind !== 'requires') return false;
+    const draft = this.drafts().get(relation.targetId) ?? this.savedDraftOf(relation.targetId);
+    return !!draft && draftLeafIds(draft).includes(relation.sourceId);
+  });
+
+  readonly requiresTargetName = computed(() => {
+    const relation = this.selectedRelation();
+    return relation ? this.nameOf(relation.targetId) : '';
+  });
+
+  readonly requiresSourceName = computed(() => {
+    const relation = this.selectedRelation();
+    return relation ? this.nameOf(relation.sourceId) : '';
+  });
+
+  isSelectedRelation(relation: EditorRelation): boolean {
+    return this.selectedRelationKey() === relation.key;
+  }
+
+  /** A second press on the selected row closes the editor, as the pressed state says. */
+  selectRelation(relation: EditorRelation): void {
+    if (this.isSelectedRelation(relation)) {
+      this.closeEdgeEditor(true);
+      return;
+    }
+    this.selectedRelationKey.set(relation.key);
+    this.edgeSaving.set(false);
+    this.confirmRemoveRelation.set(false);
+    this.announce('graphEditor.edge.opened', { text: this.relationText(relation) });
+  }
+
+  /** Escape and «Cerrar»: back to the node's tabs; `returnFocus` puts focus on the row again. */
+  closeEdgeEditor(returnFocus: boolean): void {
+    const key = this.selectedRelationKey();
+    if (!key) return;
+    this.selectedRelationKey.set(null);
+    this.confirmRemoveRelation.set(false);
+    if (returnFocus) this.focusAfterRender(`[data-relation-key="${CSS.escape(key)}"]`);
+  }
+
+  onEdgeEditorKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || this.confirmRemoveRelation()) return;
+    event.preventDefault();
+    this.closeEdgeEditor(true);
+  }
+
+  /** «Guardar» of an informational relation: its own label (blank falls back to the type) and visibility. */
+  saveRelation(): void {
+    const relation = this.selectedRelation();
+    if (relation?.kind !== 'info' || !relation.relationId || this.edgeSaving()) return;
+    const label = this.edgeLabel().trim();
+    this.edgeSaving.set(true);
+    this.edgeError.set('');
+    this.store.updateRelation(
+      relation.relationId,
+      { label: label || null, visible: this.edgeVisible() },
+      () => {
+        this.edgeSaving.set(false);
+        this.announce('graphEditor.edge.saved');
+      },
+      () => {
+        this.edgeSaving.set(false);
+        this.failEdge('graphEditor.edge.saveFailed');
+      },
+    );
+  }
+
+  requestRemoveRelation(): void {
+    if (this.selectedRelation()?.kind === 'info') this.confirmRemoveRelation.set(true);
+  }
+
+  /** Removes exactly that informational relation, never every connection between the pair. */
+  removeRelation(): void {
+    this.confirmRemoveRelation.set(false);
+    const relation = this.selectedRelation();
+    if (relation?.kind !== 'info' || !relation.relationId || this.edgeSaving()) return;
+    const text = this.relationText(relation);
+    this.edgeSaving.set(true);
+    this.edgeError.set('');
+    this.store.removeRelation(
+      relation.relationId,
+      () => {
+        this.edgeSaving.set(false);
+        this.selectedRelationKey.set(null);
+        this.announce('graphEditor.edge.removed', { text });
+        this.focusAfterRender('#graph-relations-heading');
+      },
+      () => {
+        this.edgeSaving.set(false);
+        this.failEdge('graphEditor.edge.removeFailed');
+      },
+    );
+  }
+
+  /** «Editar regla completa»: the target owns the prerequisite, so its rule tab opens. */
+  editRequiresRule(): void {
+    const relation = this.selectedRelation();
+    if (relation?.kind !== 'requires') return;
+    this.openRuleOf(relation.targetId);
+  }
+
+  /**
+   * «Quitar del borrador»: takes the prerequisite out of the target's draft only. Nothing is saved
+   * here; the teacher confirms it with «Guardar regla» on the target's rule, which opens.
+   */
+  removeRequiresFromDraft(): void {
+    const relation = this.selectedRelation();
+    if (relation?.kind !== 'requires') return;
+    const draft = this.drafts().get(relation.targetId) ?? this.savedDraftOf(relation.targetId);
+    if (!draft || !draftLeafIds(draft).includes(relation.sourceId)) return;
+    this.commit(removeDraftLeaf(draft, relation.sourceId), relation.targetId);
+    const source = this.nameOf(relation.sourceId);
+    const target = this.nameOf(relation.targetId);
+    this.openRuleOf(relation.targetId);
+    this.announce('graphEditor.edge.removedFromDraft', { source, target });
+  }
+
+  private openRuleOf(ownerId: string): void {
+    this.selectedId.set(ownerId);
+    this.selectedRelationKey.set(null);
+    this.tab.set('rule');
+    this.clearBatch();
+    this.pickerOpen.set(false);
+    this.focusAfterRender('#graph-panel-title');
+  }
+
+  private failEdge(key: string): void {
+    const message = this.i18n.t(key);
+    this.edgeError.set(message);
+    this.liveAlert.set(message);
+  }
+
+  private focusAfterRender(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Leaving with unsaved rule drafts: the shared unsaved-changes guard asks this page.
+  // ---------------------------------------------------------------------------------------------
+
+  readonly confirmLeave = signal(false);
+  private leaveDecision?: Promise<boolean>;
+  private leaveResolver?: (leave: boolean) => void;
+
+  readonly leaveMessage = computed(() =>
+    this.i18n.t('graphEditor.leave.message', { names: this.dirtyNames().join(', ') }),
+  );
+
+  /**
+   * Leaving keeps nothing: with drafts, the teacher discards them or stays. Saving from here is
+   * not offered, since each owner's rule is saved and confirmed on its own.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (this.drafts().size === 0) return true;
+    this.confirmLeave.set(true);
+    this.leaveDecision ??= new Promise<boolean>(resolve => {
+      this.leaveResolver = resolve;
+    });
+    return this.leaveDecision;
+  }
+
+  resolveLeave(leave: boolean): void {
+    this.confirmLeave.set(false);
+    if (leave) this.drafts.set(new Map());
+    this.leaveResolver?.(leave);
+    this.leaveResolver = undefined;
+    this.leaveDecision = undefined;
   }
 
   // ---------------------------------------------------------------------------------------------

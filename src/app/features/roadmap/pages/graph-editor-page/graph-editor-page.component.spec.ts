@@ -100,12 +100,18 @@ function fixture(): {
   return { sections, connections, relations };
 }
 
-function mount(): {
+interface Mounted {
   page: GraphEditorPageComponent;
   view: ComponentFixture<GraphEditorPageComponent>;
   saveRules: ReturnType<typeof vi.fn>;
   addRelation: ReturnType<typeof vi.fn>;
-} {
+  editActivity: ReturnType<typeof vi.fn>;
+  updateRelation: ReturnType<typeof vi.fn>;
+  removeRelation: ReturnType<typeof vi.fn>;
+  sectionsSignal: ReturnType<typeof signal<Section[]>>;
+}
+
+function mount(): Mounted {
   const { sections, connections, relations } = fixture();
   const roadmap: Roadmap = {
     courseCohortId: 'course-1',
@@ -117,6 +123,10 @@ function mount(): {
   const params = new BehaviorSubject(convertToParamMap({ id: 'course-1' }));
   const saveRules = vi.fn();
   const addRelation = vi.fn();
+  const editActivity = vi.fn();
+  const updateRelation = vi.fn();
+  const removeRelation = vi.fn();
+  const sectionsSignal = signal(sections);
   TestBed.configureTestingModule({
     imports: [GraphEditorPageComponent],
     providers: [
@@ -135,20 +145,45 @@ function mount(): {
         useValue: {
           roadmap: signal(roadmap),
           roadmapStatus: signal('ready'),
-          sections: signal(sections),
+          sections: sectionsSignal,
           connections: signal(connections),
           courseCohortId: signal('course-1'),
           ensureOpen: vi.fn(),
           reload: vi.fn(),
           saveRules,
           addRelation,
+          editActivity,
+          updateRelation,
+          removeRelation,
         },
       },
     ],
   });
   const view = TestBed.createComponent(GraphEditorPageComponent);
   view.detectChanges();
-  return { page: view.componentInstance, view, saveRules, addRelation };
+  return {
+    page: view.componentInstance,
+    view,
+    saveRules,
+    addRelation,
+    editActivity,
+    updateRelation,
+    removeRelation,
+    sectionsSignal,
+  };
+}
+
+/** The relation of the list that goes from `source` to `target`. */
+function relationOf(
+  page: GraphEditorPageComponent,
+  source: string,
+  target: string,
+): ReturnType<GraphEditorPageComponent['relations']>[number] {
+  const relation = page
+    .relations()
+    .find(item => item.sourceId === source && item.targetId === target);
+  if (!relation) throw new Error(`No relation ${source} → ${target}`);
+  return relation;
 }
 
 const INITIAL = 'Introducción y (Práctica guiada o Cuestionario) · ≥ 200 XP';
@@ -295,5 +330,234 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
       expect.any(Function),
     );
     expect(page.dirty()).toBe(false);
+  });
+});
+
+describe('GraphEditorPageComponent «Datos» tab', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('refuses a name shorter than three characters after trimming, with an inline error', () => {
+    const { page, view, editActivity } = mount();
+    page.setTab('data');
+    page.dataName.set('  ab  ');
+
+    page.saveData();
+    view.detectChanges();
+
+    expect(editActivity).not.toHaveBeenCalled();
+    expect(page.nameError()).toBe('El nombre necesita al menos 3 caracteres.');
+    expect((view.nativeElement as HTMLElement).textContent).toContain(
+      'El nombre necesita al menos 3 caracteres.',
+    );
+  });
+
+  it('saves the trimmed name and mandatory flag through the node edit, keeping the rest', () => {
+    const { page, editActivity } = mount();
+    page.setTab('data');
+    page.dataName.set('  Entrega integradora ');
+    page.dataMandatory.set(false);
+
+    page.saveData();
+
+    expect(page.dataSaving()).toBe(true);
+    expect(editActivity).toHaveBeenCalledWith(
+      'u3',
+      'E',
+      expect.objectContaining({
+        name: 'Entrega integradora',
+        type: 'practical-challenge',
+        isMandatory: false,
+      }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+    page.saveData();
+    expect(editActivity).toHaveBeenCalledTimes(1);
+
+    const onOk = editActivity.mock.calls[0][3] as () => void;
+    onOk();
+    expect(page.dataSaving()).toBe(false);
+    expect(page.liveStatus()).toBe('Datos de «Entrega integradora» guardados.');
+  });
+
+  it('keeps the typed values and shows a danger callout when the save fails', () => {
+    const { page, view, editActivity } = mount();
+    page.setTab('data');
+    page.dataName.set('Entrega integradora');
+
+    page.saveData();
+    const onError = editActivity.mock.calls[0][4] as () => void;
+    onError();
+    view.detectChanges();
+
+    expect(page.dataSaving()).toBe(false);
+    expect(page.dataName()).toBe('Entrega integradora');
+    expect(page.dataError()).toContain('Los datos no se guardaron');
+    expect(
+      (view.nativeElement as HTMLElement).querySelector('generic-callout')?.textContent,
+    ).toContain('Los datos no se guardaron');
+  });
+
+  it('rederives prerequisite eligibility from the reloaded store when D becomes mandatory', () => {
+    const { page, sectionsSignal } = mount();
+    const reasonsOfD = (): readonly string[] | undefined =>
+      page
+        .candidateUnits()
+        .flatMap(unit => unit.items)
+        .find(item => item.id === 'D')?.reasons;
+    expect(reasonsOfD()).toEqual(['optional']);
+
+    sectionsSignal.set(
+      sectionsSignal().map(section => ({
+        ...section,
+        activities: section.activities.map(activity =>
+          activity.id === 'D' ? { ...activity, isMandatory: true } : activity,
+        ),
+      })),
+    );
+
+    expect(reasonsOfD()).toEqual([]);
+  });
+});
+
+describe('GraphEditorPageComponent edge editor', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('renders every relation row as a pressed-state button', () => {
+    const { page, view } = mount();
+    const rows = (view.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+      'button[data-relation-key]',
+    );
+    expect(rows).toHaveLength(page.relationRows().length);
+    expect(rows[0].getAttribute('aria-pressed')).toBe('false');
+
+    rows[0].click();
+    view.detectChanges();
+
+    expect(rows[0].getAttribute('aria-pressed')).toBe('true');
+    expect(page.selectedRelation()?.key).toBe(page.relationRows()[0].relation.key);
+  });
+
+  it('saves the label and visibility of an informational relation by its id', () => {
+    const { page, updateRelation } = mount();
+    page.selectRelation(relationOf(page, 'A', 'B'));
+    page.edgeLabel.set('  Conviene antes ');
+    page.edgeVisible.set(false);
+
+    page.saveRelation();
+
+    expect(updateRelation).toHaveBeenCalledWith(
+      'r1',
+      { label: 'Conviene antes', visible: false },
+      expect.any(Function),
+      expect.any(Function),
+    );
+    const onError = updateRelation.mock.calls[0][3] as () => void;
+    onError();
+    expect(page.edgeLabel()).toBe('  Conviene antes ');
+    expect(page.edgeError()).toContain('La relación no se guardó');
+  });
+
+  it('removes an informational relation only after the destructive confirmation', () => {
+    const { page, view, removeRelation } = mount();
+    page.selectRelation(relationOf(page, 'D', 'C'));
+
+    page.requestRemoveRelation();
+    view.detectChanges();
+    expect(page.confirmRemoveRelation()).toBe(true);
+    expect(removeRelation).not.toHaveBeenCalled();
+
+    page.removeRelation();
+    expect(removeRelation).toHaveBeenCalledWith('r2', expect.any(Function), expect.any(Function));
+    const onOk = removeRelation.mock.calls[0][1] as () => void;
+    onOk();
+    expect(page.selectedRelation()).toBeNull();
+  });
+
+  it('takes a REQUIRES leaf out of the target draft without saving, and opens its rule', () => {
+    const { page, saveRules, updateRelation } = mount();
+    page.onSelectNode({ id: 'F', label: 'Validación final', x: 0, y: 0 });
+    page.selectRelation(relationOf(page, 'A', 'E'));
+    expect(page.requiresInDraft()).toBe(true);
+
+    page.removeRequiresFromDraft();
+
+    expect(page.selectedId()).toBe('E');
+    expect(page.tab()).toBe('rule');
+    expect(page.selectedRelation()).toBeNull();
+    expect(page.leafIds()).toEqual(['B', 'C']);
+    expect(page.dirty()).toBe(true);
+    expect(saveRules).not.toHaveBeenCalled();
+    expect(updateRelation).not.toHaveBeenCalled();
+    // The saved arrow stays until «Guardar regla» is confirmed.
+    expect(page.graphEdges()).toContainEqual({ from: 'A', to: 'E' });
+  });
+
+  it('opens the full rule of the target from a REQUIRES relation', () => {
+    const { page } = mount();
+    page.onSelectNode({ id: 'F', label: 'Validación final', x: 0, y: 0 });
+    page.setTab('data');
+    page.selectRelation(relationOf(page, 'E', 'F'));
+
+    page.editRequiresRule();
+
+    expect(page.selectedId()).toBe('F');
+    expect(page.tab()).toBe('rule');
+    expect(page.selectedRelation()).toBeNull();
+  });
+
+  it('closes when a node is selected', () => {
+    const { page } = mount();
+    page.selectRelation(relationOf(page, 'A', 'B'));
+
+    page.onSelectNode({ id: 'C', label: 'Cuestionario', x: 0, y: 0 });
+
+    expect(page.selectedRelation()).toBeNull();
+    expect(page.selectedId()).toBe('C');
+  });
+
+  it('returns focus to the row on Escape', async () => {
+    const { page, view } = mount();
+    const host = view.nativeElement as HTMLElement;
+    const key = relationOf(page, 'A', 'B').key;
+    const row = host.querySelector<HTMLButtonElement>(`[data-relation-key="${CSS.escape(key)}"]`);
+    row?.click();
+    view.detectChanges();
+
+    const editor = host.querySelector('.edge-editor');
+    expect(editor).not.toBeNull();
+    editor?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    view.detectChanges();
+    await view.whenStable();
+
+    expect(page.selectedRelation()).toBeNull();
+    expect(host.querySelector('.edge-editor')).toBeNull();
+    expect(document.activeElement?.getAttribute('data-relation-key')).toBe(key);
+  });
+});
+
+describe('GraphEditorPageComponent leaving with drafts', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('lets the teacher leave right away without drafts', () => {
+    const { page } = mount();
+    expect(page.canLeave()).toBe(true);
+  });
+
+  it('asks before leaving with drafts: stay keeps them, discard lets the navigation go', async () => {
+    const { page } = mount();
+    page.setOp(1, 'AND');
+
+    const stay = page.canLeave();
+    expect(page.confirmLeave()).toBe(true);
+    expect(page.leaveMessage()).toContain('Entrega final');
+    page.resolveLeave(false);
+    await expect(stay).resolves.toBe(false);
+    expect(page.dirty()).toBe(true);
+
+    const leave = page.canLeave();
+    page.resolveLeave(true);
+    await expect(leave).resolves.toBe(true);
+    expect(page.drafts().size).toBe(0);
   });
 });
