@@ -18140,6 +18140,7 @@
     "edgeSource": "Source",
     "edgeTarget": "Target",
     "edgeType": "Relationship type",
+    "edgeTypeChange": "Change the relationship type",
     "edgeLabel": "Label",
     "connectTypeSelected": "Relationship type: {{ type }}",
     "legendRelationTypes": "Relationship types",

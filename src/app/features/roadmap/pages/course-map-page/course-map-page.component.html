@@ -405,7 +405,6 @@
                 [attr.aria-label]="nodeAriaLabel(n) + multiOrderLabel(n.id)"
                 class="map-node"
                 [class.node-selected]="selected()?.id === n.id"
-                [class.node-requirement-selected]="multiOrderOf(n.id) > 0"
                 [class.node-connect-source]="connectSourceId() === n.id"
                 [class.node-locked]="n.available === false"
                 [class.node-optional]="n.mandatory === false"
