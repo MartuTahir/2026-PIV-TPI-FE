@@ -1,5 +1,5 @@
-<div class="page-container">
-  @if (cohortId()) {
+<div class="page-container" [class.embedded]="embedded()">
+  @if (cohortId() && !embedded()) {
     <div class="editor-top-nav">
       <app-back-link
         [to]="['/courses', cohortId(), 'community']"
@@ -34,6 +34,7 @@
       <app-post-editor
         [forums]="forums()"
         [selectedForumId]="selectedForumId()"
+        [showHeader]="!embedded()"
         [initialType]="initialType()"
         [challenges]="challengesList()"
         [attemptsLoading]="attemptsResource.isLoading()"

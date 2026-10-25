@@ -94,7 +94,9 @@ export function challengeBriefChips(
             {{ heading() }}
           }
         </h1>
-        <p class="launch-intro">{{ 'attemptLaunch.guideIntro' | t }}</p>
+        @if (showIntro()) {
+          <p class="launch-intro">{{ 'attemptLaunch.guideIntro' | t }}</p>
+        }
         @if (chipsLoading()) {
           <ul class="brief-chips" aria-busy="true" data-testid="chips-loading">
             @for (placeholder of chipPlaceholders; track placeholder) {
@@ -132,6 +134,8 @@ export class LaunchHeroComponent {
   readonly heading = input('');
   /** The title is still loading: a skeleton holds its place. */
   readonly titleLoading = input(false);
+  /** Whether the guidance to launch the desktop app applies (not for a challenge solved inline). */
+  readonly showIntro = input(true);
   /** Facts of the challenge (language, difficulty, modality); empty while they are unknown. */
   readonly chips = input<readonly LaunchBriefChip[]>([]);
   /** The facts of the challenge are loading; once they fail the chips are simply omitted. */

@@ -276,13 +276,8 @@ export function sortOrderOf(node: Pick<Activity, 'sortOrder'>, index: number): n
 }
 
 /** A node a rule requires: a leaf of the rule tree (HU-59). */
-/** A node or a unit required by a rule; the wire carries it in `element_type`. */
-export type RuleElementType = 'NODE' | 'SECTION';
-
 export interface RuleLeaf {
   elementId: string;
-  /** What the id points to; absent means the owner's type (legacy rules). */
-  elementType?: RuleElementType;
 }
 
 /** Operands combined with AND (all of them) or OR (any one); operands may be groups. */
@@ -374,12 +369,6 @@ export interface NewActivity {
 export interface Section {
   id: string;
   name: string;
-  /**
-   * Courses section this unit or zone mirrors, when the backend reports the anchor
-   * (`course_section_id`). Optional: the roadmap response does not send it yet, so the
-   * pairing falls back to the name, which the Courses sync keeps in place.
-   */
-  courseSectionId?: string;
   xpThreshold: number;
   order: number;
   activities: Activity[];

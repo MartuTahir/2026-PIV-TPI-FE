@@ -34,7 +34,7 @@ import { GoogleButtonText, GoogleIdentityService } from './google-identity.servi
       <div class="face" [attr.inert]="ready() ? '' : null">
         <generic-button
           type="button"
-          variant="primary"
+          variant="ghost"
           [block]="block()"
           [disabled]="busy()"
           (click)="unavailable.emit()"

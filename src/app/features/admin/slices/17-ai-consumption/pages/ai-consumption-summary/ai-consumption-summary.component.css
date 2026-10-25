@@ -1,5 +1,6 @@
 :host {
   display: block;
+  container-type: inline-size;
 }
 
 .summary {
@@ -8,10 +9,35 @@
   gap: var(--page-gap);
 }
 
+/* The strip on top, then the ranking on the left and the figures on the right (capped at 34rem so they do not stretch), so neither side
+   leaves a gap. The columns follow the width the page gets, not the window (the shell keeps a
+   sidebar): below 64rem everything stacks. */
 .blocks {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.body.split {
+  grid-template-columns: minmax(0, 1fr) minmax(22rem, 34rem);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+@container (max-width: 64rem) {
+  .body.split {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 header {
@@ -20,15 +46,24 @@ header {
   gap: var(--space-2);
 }
 
-.description {
-  margin: 0;
-  color: var(--tpi-text-secondary);
+/* The title and, on its right, the month: one row instead of a bar of its own. */
+.head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+}
+
+/* A select as wide as its longest month ("Septiembre de 2026") reads as a control, not a sliver. */
+.filters generic-select {
+  inline-size: min(16rem, 100%);
 }
 
 .filters {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-5);
   min-inline-size: 0;
   margin: 0;
@@ -43,4 +78,17 @@ header {
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
+}
+
+/* On a wide page the blocks get more air between them and bigger figures; the blocks read the size from `--figure-size`. */
+@container (min-width: 80rem) {
+  .summary {
+    --figure-size: var(--fs-h1);
+  }
+
+  .blocks,
+  .body,
+  .column {
+    gap: var(--space-6);
+  }
 }

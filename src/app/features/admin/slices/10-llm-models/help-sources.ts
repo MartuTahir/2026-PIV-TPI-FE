@@ -9,6 +9,8 @@ export const LLM_MODELS_HELP_SOURCES: Readonly<
   evaluator: ['defined in admin.llm.functions.EVALUATOR.description'],
   practicalGrader: ['defined in admin.llm.functions.PRACTICAL_GRADER.description'],
   generator: ['defined in admin.llm.functions.GENERATOR.description'],
+  agent: ['defined in admin.llm.functions.AGENT.description'],
+  openAnswerGrader: ['defined in admin.llm.functions.OPEN_ANSWER_GRADER.description'],
   authoring: ['defined in admin.llm.functions.AUTHORING.description'],
   embedding: ['defined in admin.llm.functions.EMBEDDING.description'],
   chatModeration: ['defined in admin.llm.chatModeration.description'],
