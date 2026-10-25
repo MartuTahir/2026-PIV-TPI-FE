@@ -10767,6 +10767,12 @@
         "sending": "Sending..."
       },
       "page": {
+        "loadingNames": "Loading the students’ names.",
+        "searchMissingOne": "The search does not include 1 student whose name could not be read.",
+        "searchMissingMany": "The search does not include {{ count }} students whose names could not be read.",
+        "loadingPanel": "Loading the course panel.",
+        "statusRefreshFailed": "The panel could not be refreshed. The latest data is shown.",
+        "statusLoaded": "Panel loaded. Showing {{ shown }} of {{ total }} students.",
         "title": "Teacher panel",
         "context": "The students of the course with their risk level, to know who to support first.",
         "freshnessUnknown": "Freshness not reported",
