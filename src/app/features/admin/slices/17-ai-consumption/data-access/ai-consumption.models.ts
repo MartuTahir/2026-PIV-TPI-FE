@@ -2,12 +2,16 @@ import { DecimalUsd } from './decimal-usd';
 
 /**
  * Models of the AI consumption screens (Backoffice, Tema 12), as the llm-service (Tema 07) answers
- * them under `/api/llm/admin/**`. The contract is the OpenAPI `llm-service.openapi.yaml`: 3.6.0 for
- * summary, providers, domains and timeseries; 3.7.0 (not merged yet) for users and course budget.
+ * them under `/api/llm/admin/**`. The contract is aligned with `llm-service.openapi.yaml` 4.26.0:
+ * summary, providers, domains, timeseries and the per-credential keys [4.17.0], including the
+ * `balance.undeclaredProviders` count and the usage that names a `credential_id`; providers group by
+ * protocol key. Users and course budget remain 3.7.0 (not merged yet).
  *
  * The wire is snake_case; `caseConverterInterceptor` turns the keys of every body into camelCase,
  * so these models are camelCase. Values are not converted: domain names, enums and dates arrive as
  * the service sends them. Amounts are always `DecimalUsd` strings and percentages are strings too.
+ * A version in brackets names the contract version that introduced that endpoint or field, not the
+ * current one.
  */
 
 /** A percentage as the service sends it, with two decimals (`"25.00"`). */
