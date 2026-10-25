@@ -2528,13 +2528,13 @@
     "noDueDate": "No deadline",
     "unavailableDate": "Date unavailable",
     "coins": "Coins",
-    "xpMultiplier": "XP multiplier",
     "multiplier": "{{ value }}×",
     "engineDefault": "Default",
     "defaultRewards": "Default rewards",
     "retriesValue": "{{ count }} retries",
     "coinsValue": "{{ count }} coins",
-    "xpValue": "{{ value }}× XP",
+    "xpValue": "up to {{ value }} XP",
+    "xpFlatValue": "{{ value }} XP",
     "createdAt": "Created",
     "closeDetails": "Close details",
     "details": "More information",
@@ -2949,7 +2949,7 @@
     "countedAttempt": "What it does: which attempt sets the result when there are several: Best (highest score), Last (most recent) or First passed. When: Last to evaluate the final state. Watch out: with Last, a worse attempt lowers the grade. It does not apply with a single attempt.",
     "retryPenaltyPercent": "What it does: discount (0 to 100 %) applied to the score for each retry. When: to discourage trial and error. Watch out: it has no effect with a single attempt.",
     "coins": "Amount of coins the student receives as a reward upon passing the challenge. If you enter 0, it grants no reward.\nIf left empty, it awards the default standard amount, which is higher if the challenge is set as mandatory.",
-    "xpMultiplier": "Experience points the student receives as a reward upon passing the challenge. If you enter 0, it grants no experience.\nIf left empty, the challenge automatically awards the standard experience points set for the chosen difficulty.",
+    "xp": "Award rule: Flat gives this fixed amount when the student passes, regardless of score. Maximum proportional gives up to this amount for a full score and the proportional share for a lower passing score.\nIf left empty, the challenge awards the standard experience of the chosen difficulty. The allowed range depends on difficulty.",
     "qualityVariationEnabled": "What it does: applies the quality and resolution-time variation to the reward. When: active to reward good, fast work. Watch out: turning it off gives everyone the base reward, regardless of quality or time.",
     "aiAdjustmentEnabled": "What it does: applies the AI-use bonus or penalty to the reward. When: turn it on if AI use should have consequences. Watch out: turning it off ignores how AI was used.",
     "itemsAllowed": "Allows students to use inventory items (such as failure shields or point boosters) while solving the challenge.\nIf turned off, students cannot reserve any helper items for this challenge.",
@@ -2978,7 +2978,7 @@
       "retryPenaltyPercent": "0 (no penalty)",
       "coinsMandatory": "Standard for a mandatory challenge",
       "coinsOptional": "Standard for an optional challenge",
-      "xpMultiplier": "Choose the difficulty",
+      "xp": "Choose the difficulty",
       "maxItemsPerAttempt": "No limit",
       "coinsStandard": "Engine standard"
     },
@@ -3008,8 +3008,7 @@
     },
     "validation": {
       "range": "Enter a value between {{ min }} and {{ max }}.",
-      "xpMultiplier": "Enter a value between 0 and {{ maximum }}, with up to {{ decimals }} decimals.",
-      "xpPoints": "Enter between 0 and {{ maximum }} points.",
+      "xpPoints": "Enter a whole number between {{ min }} and {{ maximum }}.",
       "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
       "effectsTooMany": "Up to {{ maximum }} effects are allowed."
     },
@@ -3026,9 +3025,11 @@
     "rewards": {
       "title": "Rewards",
       "coins": "Coins on approval",
-      "xpMultiplier": "Experience",
+      "xp": "Maximum XP to award",
       "qualityVariationEnabled": "Apply quality variation (PAR-04)",
-      "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)"
+      "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)",
+      "xpFlat": "XP to award",
+      "xpHelpName": "XP award rule"
     },
     "items": {
       "title": "Items",
@@ -25015,7 +25016,7 @@
         "itemsAllowed": "Store items",
         "scoreRounding": "Score rounding",
         "coins": "Coins",
-        "xpMultiplier": "XP multiplier",
+        "xp": "Maximum XP to award",
         "tutorEnabled": "Tutor",
         "evaluatorEnabled": "Evaluator"
       },
@@ -25046,13 +25047,15 @@
         "rounding": "The score rounding is invalid.",
         "items": "The store items setting is invalid.",
         "xpConversion": "XP points cannot be converted for this difficulty.",
-        "xpMultiplier": "The XP multiplier must be between 0 and 10, with up to 2 decimal places."
+        "xpPoints": "XP must be a whole number inside the range of the difficulty."
       },
       "warnings": {
         "retiredLanguage": "The imported language is retired; choose a current one before saving.",
         "retiredModality": "The imported modality is retired; choose a current one before saving.",
         "unknownLanguage": "The imported language is not in the catalog; choose a current language before saving.",
         "unknownModality": "The imported modality is not in the catalog; choose a current modality before saving.",
+        "xpAdjusted": "The file XP was outside the difficulty range and was set to the nearest limit.",
+        "xpZeroAdjusted": "The file awarded no XP, but this difficulty requires a minimum: it was set to the difficulty minimum. Check it before saving.",
         "unknownFrontend": "The imported frontend is not available for this language; no frontend was selected."
       },
       "dropTitle": "Drop the .json here",
@@ -25109,7 +25112,9 @@
       "scoreOutOf": "out of {{max}}",
       "coinsLabel": "Coins for passing",
       "coinsSuffix": "coins",
-      "xpLabel": "XP for passing",
+      "xpLabel": "Maximum XP to award",
+      "xpFlatLabel": "XP to award",
+      "xpHelpName": "XP award rule",
       "xpSuffix": "XP",
       "attemptsLabel": "Attempts",
       "attemptsSuffix": "attempts",
@@ -25156,8 +25161,9 @@
       "thresholdHint": "Minimum score.",
       "coinsHint": "For the student's store.",
       "timeLimitPlaceholder": "No limit",
-      "xpStandardHint": "This is the standard XP for this difficulty: {{baseXp}}.",
-      "xpChangedHint": "The standard XP for this difficulty is {{baseXp}}.",
+      "xpStandardHint": "Empty uses the standard XP of this difficulty: {{baseXp}}. You can enter {{min}} to {{max}}.",
+      "xpChangedHint": "A full score earns up to the entered XP; lower passing scores earn proportionally. The standard is {{baseXp}}. Enter {{min}} to {{max}}.",
+      "xpFlatHint": "Awards a fixed {{ value }} XP when the student passes, regardless of score. Enter {{ min }} to {{ max }}.",
       "itemsAllowed": "Allowed",
       "itemsNotAllowed": "Not allowed",
       "timeLimitActionDisabledHint": "Only applies when there is a time limit per attempt.",
@@ -25255,7 +25261,8 @@
       },
       "validation": {
         "titleRequired": "Enter a title.",
-        "reviewTitle": "Review: title",
+        "reviewTitle": "The challenge title is missing",
+        "reviewTitleDetail": "Write a title in “The challenge” to continue.",
         "descriptionHtmlTooLong": "The HTML description cannot exceed 20,000 characters."
       }
     },

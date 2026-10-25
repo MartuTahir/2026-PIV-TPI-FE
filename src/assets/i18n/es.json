@@ -2528,13 +2528,13 @@
     "noDueDate": "Sin vencimiento",
     "unavailableDate": "Fecha no disponible",
     "coins": "Monedas",
-    "xpMultiplier": "Multiplicador de XP",
     "multiplier": "{{ value }}×",
     "engineDefault": "Predeterminado",
     "defaultRewards": "Recompensas predeterminadas",
     "retriesValue": "{{ count }} reintentos",
     "coinsValue": "{{ count }} monedas",
-    "xpValue": "{{ value }}× XP",
+    "xpValue": "hasta {{ value }} XP",
+    "xpFlatValue": "{{ value }} XP",
     "createdAt": "Creado",
     "closeDetails": "Cerrar detalles",
     "details": "Más información",
@@ -2949,7 +2949,7 @@
     "countedAttempt": "Qué hace: qué intento define el resultado cuando hay varios: Mejor (el de mayor puntaje), Último (el más reciente) o Primer aprobado. Cuándo: Último para evaluar el estado final. Ojo: con Último, un intento peor baja la nota. No aplica con un solo intento.",
     "retryPenaltyPercent": "Qué hace: descuento (0 a 100 %) que se aplica al puntaje por cada reintento. Cuándo: para desalentar el ensayo y error. Ojo: no tiene efecto con un solo intento.",
     "coins": "Cantidad de monedas que recibirá el estudiante como recompensa al aprobar el desafío. Si ingresás 0, no otorgará ninguna moneda.\nSi lo dejás vacío, otorgará el monto estándar por defecto, que es mayor si el desafío se define como obligatorio.",
-    "xpMultiplier": "Puntos de experiencia que recibirá el estudiante como recompensa al aprobar el desafío. Si ingresás 0, no otorgará experiencia.\nSi lo dejás vacío, el desafío otorgará automáticamente la cantidad estándar de experiencia correspondiente a la dificultad elegida.",
+    "xp": "Regla de recompensa: Fija entrega esta cantidad al aprobar, independientemente del puntaje. Máxima proporcional entrega hasta esta cantidad con puntaje completo y la parte proporcional con un puntaje de aprobación menor.\nSi lo dejás vacío, el desafío otorga la experiencia estándar de la dificultad elegida. El rango permitido depende de la dificultad.",
     "qualityVariationEnabled": "Qué hace: aplica la variación por calidad y tiempo de resolución sobre la recompensa. Cuándo: activo para premiar el trabajo bueno y rápido. Ojo: desactivarlo da a todos la recompensa base, sin diferenciar calidad ni tiempo.",
     "aiAdjustmentEnabled": "Qué hace: aplica el bono o la penalización por el uso de IA sobre la recompensa. Cuándo: activalo si querés que el uso de IA tenga consecuencias. Ojo: desactivarlo ignora cómo se usó la IA en la resolución.",
     "itemsAllowed": "Permite que los estudiantes utilicen ítems de su inventario (como escudos ante fallos o potenciadores de puntos) durante la resolución del desafío.\nSi lo desactivás, los estudiantes no podrán reservar ningún ítem de ayuda para este desafío.",
@@ -2978,7 +2978,7 @@
       "retryPenaltyPercent": "0 (sin penalización)",
       "coinsMandatory": "Estándar de desafío obligatorio",
       "coinsOptional": "Estándar de desafío opcional",
-      "xpMultiplier": "Elegí la dificultad",
+      "xp": "Elegí la dificultad",
       "maxItemsPerAttempt": "Sin límite",
       "coinsStandard": "Estándar del motor"
     },
@@ -3008,8 +3008,7 @@
     },
     "validation": {
       "range": "Ingresá un valor entre {{ min }} y {{ max }}.",
-      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales.",
-      "xpPoints": "Ingresá entre 0 y {{ maximum }} puntos.",
+      "xpPoints": "Ingresá un número entero entre {{ min }} y {{ maximum }}.",
       "effectsInvalid": "El efecto \"{{ value }}\" no es válido.",
       "effectsTooMany": "Se permiten hasta {{ maximum }} efectos."
     },
@@ -3026,9 +3025,11 @@
     "rewards": {
       "title": "Premios",
       "coins": "Monedas al aprobar",
-      "xpMultiplier": "Experiencia",
+      "xp": "XP máxima a otorgar",
       "qualityVariationEnabled": "Aplicar variación por calidad (PAR-04)",
-      "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)"
+      "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)",
+      "xpFlat": "XP a otorgar",
+      "xpHelpName": "Regla de recompensa de XP"
     },
     "items": {
       "title": "Items",
@@ -25015,7 +25016,7 @@
         "itemsAllowed": "Ítems de la tienda",
         "scoreRounding": "Redondeo de la nota",
         "coins": "Monedas",
-        "xpMultiplier": "Multiplicador de XP",
+        "xp": "XP máxima a otorgar",
         "tutorEnabled": "Tutor",
         "evaluatorEnabled": "Evaluador"
       },
@@ -25046,13 +25047,15 @@
         "rounding": "El redondeo de la nota no es válido.",
         "items": "La opción de ítems de la tienda no es válida.",
         "xpConversion": "No se pueden convertir los puntos de XP para esta dificultad.",
-        "xpMultiplier": "El multiplicador de XP debe estar entre 0 y 10, con hasta 2 decimales."
+        "xpPoints": "La XP tiene que ser un número entero dentro del rango de la dificultad."
       },
       "warnings": {
         "retiredLanguage": "El lenguaje importado está retirado; elegí uno vigente antes de guardar.",
         "retiredModality": "La modalidad importada está retirada; elegí una vigente antes de guardar.",
         "unknownLanguage": "El lenguaje importado no está en el catálogo; elegí uno vigente antes de guardar.",
         "unknownModality": "La modalidad importada no está en el catálogo; elegí una vigente antes de guardar.",
+        "xpAdjusted": "La XP del archivo quedaba fuera del rango de la dificultad y se ajustó al límite más cercano.",
+        "xpZeroAdjusted": "El archivo no otorgaba XP, pero esta dificultad exige un mínimo: se puso el mínimo de la dificultad. Revisalo antes de guardar.",
         "unknownFrontend": "El frontend importado no está disponible para este lenguaje; se seleccionó «Ninguno»."
       },
       "dropTitle": "Arrastrá el .json acá",
@@ -25109,7 +25112,9 @@
       "scoreOutOf": "de {{max}}",
       "coinsLabel": "Monedas al aprobar",
       "coinsSuffix": "monedas",
-      "xpLabel": "XP al aprobar",
+      "xpLabel": "XP máxima a otorgar",
+      "xpFlatLabel": "XP a otorgar",
+      "xpHelpName": "Regla de recompensa de XP",
       "xpSuffix": "XP",
       "attemptsLabel": "Intentos",
       "attemptsSuffix": "intentos",
@@ -25156,8 +25161,9 @@
       "thresholdHint": "Puntaje mínimo.",
       "coinsHint": "Para la tienda del estudiante.",
       "timeLimitPlaceholder": "Sin límite",
-      "xpStandardHint": "Es la XP estándar para esta dificultad: {{baseXp}}.",
-      "xpChangedHint": "La XP estándar para esta dificultad es {{baseXp}}.",
+      "xpStandardHint": "Vacío usa la XP estándar de esta dificultad: {{baseXp}}. Podés poner entre {{min}} y {{max}}.",
+      "xpChangedHint": "Con puntaje completo entrega hasta la XP indicada; con un puntaje de aprobación menor, entrega la parte proporcional. El estándar es {{baseXp}}. Ingresá entre {{min}} y {{max}}.",
+      "xpFlatHint": "Entrega {{ value }} XP fijas al aprobar, independientemente del puntaje. Ingresá entre {{ min }} y {{ max }}.",
       "itemsAllowed": "Permitidos",
       "itemsNotAllowed": "No permitidos",
       "timeLimitActionDisabledHint": "Solo aplica con tiempo por intento.",
@@ -25255,7 +25261,8 @@
       },
       "validation": {
         "titleRequired": "Escribí un título.",
-        "reviewTitle": "Revisá: título",
+        "reviewTitle": "Falta el título del desafío",
+        "reviewTitleDetail": "Escribí un título en «El desafío» para continuar.",
         "descriptionHtmlTooLong": "La descripción HTML no puede superar los 20.000 caracteres."
       }
     },

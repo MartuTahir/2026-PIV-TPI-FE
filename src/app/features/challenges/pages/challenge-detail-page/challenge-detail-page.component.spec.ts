@@ -571,6 +571,19 @@ describe('ChallengeDetailPageComponent', () => {
     expect(component.baseVersion()).toBe(2);
   });
 
+  it('sends XP and its semantics in the update payload', () => {
+    component.settings.set({
+      ...CHALLENGE_SETTINGS_DEFAULTS,
+      xp: 300,
+      xpSemantics: 'MAX_PROPORTIONAL',
+    });
+
+    component.onSubmit();
+
+    expect(serviceStub.lastUpdatePayload?.settings?.xp).toBe(300);
+    expect(serviceStub.lastUpdatePayload?.settings?.xpSemantics).toBe('MAX_PROPORTIONAL');
+  });
+
   it('handles 409 conflict error properly', () => {
     serviceStub.shouldFailUpdate = true;
     serviceStub.updateError = new ApiError(
