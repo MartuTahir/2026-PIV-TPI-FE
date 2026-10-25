@@ -1567,7 +1567,17 @@ export class RoadmapSectionNodesComponent {
           saveEffects();
           return;
         }
-        this.store.updateRules(nodeId, r.ruleMode ?? 'AND', [...r.ruleIds], saveEffects);
+        // The same write the rules editor and the map use: the tree when the rule has groups, the
+        // flat rule otherwise, so a group built in this dialog reaches the backend as a group.
+        this.store.saveRules(
+          nodeId,
+          {
+            mode: r.ruleMode ?? 'AND',
+            prerequisiteIds: [...r.ruleIds],
+            ...(r.rule ? { rule: r.rule } : {}),
+          },
+          saveEffects,
+        );
       };
       const saveEffects = (): void => {
         const effects = r.allowedItemEffects;

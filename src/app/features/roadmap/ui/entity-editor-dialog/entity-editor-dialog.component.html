@@ -3,7 +3,7 @@
   [open]="true"
   size="lg"
   [title]="heading() || ('entityEditor.defaultHeading' | t)"
-  (closed)="cancelled.emit()"
+  (closed)="closeDialog()"
 >
   <!-- Always present, so a notice that appears later is announced; the callouts are not live. -->
   <p class="tpi-sr-only" aria-live="polite">{{ liveNotice() }}</p>
@@ -552,30 +552,53 @@
           {{ 'entityEditor.sections.rules' | t }} ·
           {{ 'rulesWizard.node.titleFor' | t: { name: title() } }}
         </legend>
-        @if (rulesCombined()) {
+        @if (!showsRulePicker()) {
           <p class="field-hint">{{ 'rulesWizard.combinedHint' | t }}</p>
         } @else {
-          <p class="field-hint">{{ 'rulesWizard.node.question' | t }}</p>
-          <div class="rule-options">
-            @for (candidate of ruleCandidates(); track candidate.id) {
-              <generic-checkbox
-                [label]="candidate.name"
-                [description]="
-                  candidate.misplaced ? ('rulesWizard.misplaced' | t) : (candidate.detail ?? '')
-                "
-                [disabled]="candidate.blocked"
-                [checked]="ruleSelected(candidate.id)"
-                (checkedChange)="toggleRule(candidate.id, $event)"
-              />
-            }
-          </div>
-          @if (ruleModeApplies()) {
-            <generic-select
-              [label]="'rulesWizard.modeQuestion' | t"
-              [options]="ruleModeOptions()"
-              [(value)]="ruleModeValue"
-            />
+          <p class="field-hint">{{ 'entityEditor.rulesPicker.hint' | t }}</p>
+
+          <!-- The pick works as the map's: a plain click folds a unit, Ctrl / Cmd + click picks. -->
+          <app-prerequisite-picker
+            [label]="'entityEditor.rulesPicker.unitsLabel' | t"
+            [units]="ruleUnits()"
+            [selected]="picking() ? ruleLeafIds() : []"
+            (picked)="pickRuleLeaf($event)"
+            (toggled)="toggleRuleLeaf($event)"
+            (unitToggled)="toggleRuleUnit($event)"
+            (cleared)="cancelRuleSelection()"
+          />
+
+          <!-- What is picked: its place in the rule, the way out of each one and the all / any choice. -->
+          <app-requirements-rule-panel
+            class="rule-panel"
+            [rows]="ruleRows()"
+            [marked]="ruleMarked()"
+            [mode]="ruleMode()"
+            [editing]="picking()"
+            [summary]="ruleSummary()"
+            [submitLabel]="ruleSubmitLabel()"
+            [submitDisabled]="ruleRows().length === 0"
+            (mark)="markRuleOperand($event)"
+            (group)="groupRuleOperands($event)"
+            (remove)="removeRuleOperand($event)"
+            (modeChange)="setRuleMode($event)"
+            (submitRule)="confirmRule()"
+          />
+
+          @if (picking()) {
+            <button
+              type="button"
+              genericButton
+              variant="quiet"
+              size="sm"
+              class="rule-cancel"
+              (click)="cancelRuleSelection()"
+            >
+              {{ 'entityEditor.rulesPicker.cancelSelection' | t }}
+            </button>
           }
+
+          <p class="tpi-sr-only" aria-live="polite">{{ ruleAnnouncement() }}</p>
         }
       </fieldset>
     </section>
@@ -585,7 +608,7 @@
     @if (blockingError()) {
       <p class="blocking-error" role="status">{{ blockingError() }}</p>
     }
-    <generic-button variant="ghost" size="sm" (click)="cancelled.emit()">
+    <generic-button variant="ghost" size="sm" (click)="closeDialog()">
       {{ 'entityEditor.cancel' | t }}
     </generic-button>
     <generic-button size="sm" [disabled]="!canSave()" (click)="save()">

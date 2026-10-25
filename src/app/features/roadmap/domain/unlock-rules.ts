@@ -50,6 +50,13 @@ export interface RuleCandidate {
    * be required anymore, but it stays enabled so the teacher can take it out of the rule.
    */
   readonly misplaced?: boolean;
+  /**
+   * Unit the candidate lives in, so a list can fold the candidates by unit: a node rule keeps the
+   * prerequisites saved before, which may sit in another unit. Absent in a unit rule, where every
+   * candidate is a unit of its own.
+   */
+  readonly unitId?: string;
+  readonly unitName?: string;
 }
 
 /**
@@ -86,6 +93,8 @@ export function nodeRuleCandidates(
           detail: section.name,
           blocked: blocked.has(node.id) && !saved.has(node.id),
           misplaced: sameUnit && index >= editedIndex,
+          unitId: section.id,
+          unitName: section.name,
         };
       });
   });

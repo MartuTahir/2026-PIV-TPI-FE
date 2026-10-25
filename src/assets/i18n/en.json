@@ -18344,7 +18344,22 @@
       "ADVANCED": "Advanced"
     },
     "materialSourceHtml": "HTML code",
-    "materialSourceHtmlHint": "Write or paste a web page with a preview; once saved it is linked to this reading."
+    "materialSourceHtmlHint": "Write or paste a web page with a preview; once saved it is linked to this reading.",
+    "rulesPicker": {
+      "hint": "Click to open or close a unit. Ctrl + click (or Space / Enter on the focused row) adds or removes a node; without the modifier, a click picks only that node. Esc drops the pick.",
+      "unitsLabel": "Nodes that can be a prerequisite, by unit",
+      "unitFallback": "Nodes of the unit",
+      "createRule": "Create rule",
+      "createGroup": "Create rule group",
+      "cancelSelection": "Discard the pick",
+      "pickedOnly": "“{{ name }}” is the only prerequisite of the rule.",
+      "added": "“{{ name }}” joined the rule.",
+      "removed": "“{{ name }}” left the rule.",
+      "unitAdded": "{{ n }} nodes of “{{ name }}” joined the rule.",
+      "unitRemoved": "{{ n }} nodes of “{{ name }}” left the rule.",
+      "ruleCreated": "Rule ready. Save the node to apply it.",
+      "selectionCleared": "The pick was discarded: the rule is as it was."
+    }
   },
   "courseEditor": {
     "backToCourse": "← Back to the subject",
@@ -18953,6 +18968,19 @@
       "label": "Elements that can be a prerequisite",
       "self": "This is the element itself: it cannot be a prerequisite",
       "later": "It comes after: it cannot be a prerequisite"
+    },
+    "tree": {
+      "open": "Open",
+      "closed": "Closed",
+      "openAria": "Hide the nodes of “{{ name }}”",
+      "closedAria": "Show the nodes of “{{ name }}”",
+      "unitPicked": "{{ n }} in the rule",
+      "unitAddAll": "Add all",
+      "unitRemoveAll": "Remove all",
+      "unitAddAllAria": "Add every node of “{{ name }}” to the rule",
+      "unitRemoveAllAria": "Remove every node of “{{ name }}” from the rule",
+      "leafOrder": "prerequisite {{ n }} of the rule",
+      "blocked": "It cannot be chosen: it would close a prerequisite cycle."
     },
     "announce": {
       "picked": "“{{ name }}” picked as a prerequisite.",

@@ -18344,7 +18344,22 @@
       "ADVANCED": "Avanzada"
     },
     "materialSourceHtml": "Código HTML",
-    "materialSourceHtmlHint": "Escribís o pegás una página web con vista previa y, al guardarla, queda enlazada a esta lectura."
+    "materialSourceHtmlHint": "Escribís o pegás una página web con vista previa y, al guardarla, queda enlazada a esta lectura.",
+    "rulesPicker": {
+      "hint": "Clic para abrir o cerrar una unidad. Ctrl + clic (o Espacio / Enter en la fila enfocada) suma o quita un nodo; sin modificador, el clic elige solo ese nodo. Esc descarta la selección.",
+      "unitsLabel": "Nodos que pueden ser prerrequisito, por unidad",
+      "unitFallback": "Nodos de la unidad",
+      "createRule": "Crear regla",
+      "createGroup": "Crear grupo de reglas",
+      "cancelSelection": "Descartar la selección",
+      "pickedOnly": "«{{ name }}» es el único prerrequisito de la regla.",
+      "added": "«{{ name }}» se sumó a la regla.",
+      "removed": "«{{ name }}» salió de la regla.",
+      "unitAdded": "Se sumaron {{ n }} nodos de «{{ name }}».",
+      "unitRemoved": "Se quitaron {{ n }} nodos de «{{ name }}».",
+      "ruleCreated": "Regla lista. Guardá el nodo para aplicarla.",
+      "selectionCleared": "Se descartó la selección: la regla quedó como estaba."
+    }
   },
   "courseEditor": {
     "backToCourse": "Volver a la materia",
@@ -18953,6 +18968,19 @@
       "label": "Elementos que pueden ser prerrequisito",
       "self": "Es este mismo: no puede ser prerrequisito",
       "later": "Va después: no puede ser prerrequisito"
+    },
+    "tree": {
+      "open": "Abierta",
+      "closed": "Cerrada",
+      "openAria": "Ocultar los nodos de «{{ name }}»",
+      "closedAria": "Mostrar los nodos de «{{ name }}»",
+      "unitPicked": "{{ n }} en la regla",
+      "unitAddAll": "Sumar todos",
+      "unitRemoveAll": "Quitar todos",
+      "unitAddAllAria": "Sumar todos los nodos de «{{ name }}» a la regla",
+      "unitRemoveAllAria": "Quitar todos los nodos de «{{ name }}» de la regla",
+      "leafOrder": "prerrequisito {{ n }} de la regla",
+      "blocked": "No se puede elegir: cerraría un ciclo de prerrequisitos."
     },
     "announce": {
       "picked": "«{{ name }}» marcado como prerrequisito.",

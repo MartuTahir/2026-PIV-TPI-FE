@@ -59,10 +59,40 @@ import {
   type MaterialChoices,
   type NodeType,
   type PrerequisiteMode,
+  type RuleGroup,
 } from '../../data-access/roadmap/roadmap.models';
+import {
+  addDraftLeaf,
+  draftFromRule,
+  draftLeafIds,
+  draftToRule,
+  dissolveDraftGroup,
+  groupMarkedOperands,
+  lastGroupId,
+  removeDraftLeaf,
+  requirementGroupViews,
+  requirementLeaf,
+  requirementSummary,
+  setDraftOp,
+  type RequirementDraft,
+  type RequirementGroupDraft,
+  type RequirementRef,
+} from '../../domain/requirement-picker';
+import { needsRuleTree } from '../../domain/rule-tree';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
 import { ATTACHMENT_TYPE_LABEL, ICON_KEY_LABEL, NODE_TYPE_LABEL } from '../labels';
+import {
+  PrerequisitePickerComponent,
+  type PrerequisiteLeaf,
+  type PrerequisiteUnit,
+} from '../prerequisite-picker/prerequisite-picker.component';
+import {
+  RequirementsRulePanelComponent,
+  requirementOperandRows,
+  ruleOperandRowId,
+  type RequirementsRuleOperand,
+} from '../requirements-rule-panel/requirements-rule-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import {
   countIsInvalid,
@@ -154,6 +184,9 @@ export interface EditorResult {
   // keep the current rule.
   ruleIds?: string[];
   ruleMode?: PrerequisiteMode;
+  // The same rule as a tree, only when a flat list cannot say it (groups). The host saves it with
+  // the tree endpoint; absent means the flat fields are all there is.
+  rule?: RuleGroup;
   // Difficulty of a challenge node, saved by the backend (XP by difficulty). Absent for the rest.
   difficulty?: Difficulty;
   /** Effects of the items the node allows; absent means no override, [] means none. */
@@ -224,6 +257,8 @@ interface MaterialSourceOption {
     GenericTextarea,
     GenericTooltip,
     Icon3dComponent,
+    PrerequisitePickerComponent,
+    RequirementsRulePanelComponent,
     TPipe,
   ],
   templateUrl: './entity-editor-dialog.component.html',
@@ -287,10 +322,15 @@ export class EntityEditorDialogComponent {
   /** Saved mode of the rule, the starting point of the rule section. */
   readonly initialRuleMode = input<PrerequisiteMode>('AND');
   /**
-   * The node has a rule with groups (HU-59): the checkboxes here cannot say it, so the rule is
-   * left alone and the teacher is sent to the rules editor.
+   * The node has a rule with groups (HU-59). With `initialRule` the picker edits it; without it
+   * the rule is left alone and the teacher is sent to the rules editor.
    */
   readonly rulesCombined = input(false);
+  /**
+   * Saved rule as a tree, so a rule with groups can be edited here too. Absent means the flat
+   * fields (`initialRuleIds` / `initialRuleMode`) are the whole rule.
+   */
+  readonly initialRule = input<RuleGroup | undefined>(undefined);
 
   /** A new reading can send the teacher to upload its resource (the host handles it). */
   readonly canAddResource = input(false);
@@ -337,9 +377,20 @@ export class EntityEditorDialogComponent {
   readonly contentId = signal(NO_MATERIAL);
   /** Whether the material field was left once: only then does a missing material show as an error. */
   readonly materialTouched = signal(false);
-  /** Rule of the node: what has to be completed before it (edited in this same dialog). */
-  readonly ruleIds = signal<string[]>([]);
-  readonly ruleMode = signal<PrerequisiteMode>('AND');
+  /**
+   * Rule of the node being built (what has to be completed before it), `null` while the saved one
+   * is still untouched. The picker and the panel read it; only this dialog writes it.
+   */
+  private readonly ruleDraft = signal<RequirementDraft | null>(null);
+  /**
+   * Whether the teacher is picking. The outline on the list and the panel's action only live while
+   * picking: confirming the rule or dropping the pick takes both away.
+   */
+  readonly picking = signal(false);
+  /** First-level operands marked to be wrapped in a new group; never removes anything. */
+  readonly ruleMarked = signal<readonly string[]>([]);
+  /** Last change to the rule, read by the dialog's live line. */
+  readonly ruleAnnouncement = signal('');
 
   readonly difficulty = signal<Difficulty>('MEDIUM');
 
@@ -668,8 +719,9 @@ export class EntityEditorDialogComponent {
       this.iconKey.set(this.initialIconKey());
       this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
       this.materialTouched.set(false);
-      this.ruleIds.set([...this.initialRuleIds()]);
-      this.ruleMode.set(this.initialRuleMode());
+      this.ruleDraft.set(null);
+      this.picking.set(false);
+      this.ruleMarked.set([]);
 
       this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
       // A new node is available from today; an existing one keeps the window it was saved with.
@@ -1083,34 +1135,292 @@ export class EntityEditorDialogComponent {
     () => this.kind() === 'node' && !this.isNew() && this.ruleCandidates().length > 0,
   );
 
-  /** All/any only means something with two or more prerequisites. */
-  readonly ruleModeApplies = computed(() => this.ruleIds().length >= 2);
+  /**
+   * Whether the tab can edit the rule. A rule with groups needs the tree the host passes in
+   * `initialRule`; without it the rule is left alone and the tab only points at the rules editor.
+   */
+  readonly showsRulePicker = computed(
+    () => this.showRules() && (!this.rulesCombined() || this.initialRule() !== undefined),
+  );
 
-  readonly ruleModeOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'AND', label: this.i18n.t('rulesWizard.modeAll') },
-      { value: 'OR', label: this.i18n.t('rulesWizard.modeAny') },
-    ];
+  /** Names of the candidates, so a required element always reads with the name it has today. */
+  private readonly ruleNames = computed(
+    () => new Map(this.ruleCandidates().map(candidate => [candidate.id, candidate.name])),
+  );
+
+  /** Where each candidate sits in the course, so the saved rule keeps course order. */
+  private readonly rulePositions = computed(
+    () => new Map(this.ruleCandidates().map((candidate, index) => [candidate.id, index])),
+  );
+
+  /**
+   * The rule the picker starts from: the saved tree when the host sends one, the flat fields
+   * otherwise. Nothing is written here, so opening the tab never changes the node.
+   */
+  private readonly savedRuleDraft = computed<RequirementDraft>(() => {
+    const tree = this.initialRule();
+    if (tree) {
+      const known = new Set(this.ruleCandidates().map(candidate => candidate.id));
+      return draftFromRule(tree, known).draft;
+    }
+    return {
+      op: this.initialRuleMode(),
+      minXpText: '',
+      operands: [...new Set(this.initialRuleIds())].map(id => requirementLeaf(id)),
+    };
   });
 
-  /** String bridge of the mode selector with the union. */
-  get ruleModeValue(): string {
-    return this.ruleMode();
-  }
-  set ruleModeValue(value: string | undefined) {
-    if (value === 'AND' || value === 'OR') this.ruleMode.set(value);
+  /** The rule as it is now: what the teacher built, or the saved one while nothing changed. */
+  private readonly currentRuleDraft = computed(() => this.ruleDraft() ?? this.savedRuleDraft());
+
+  /** Elements the rule requires, in the order they will be saved: the list shows their place. */
+  readonly ruleLeafIds = computed(() => draftLeafIds(this.currentRuleDraft()));
+
+  /**
+   * Candidates grouped by the unit they live in: the list folds and unfolds by unit, and their
+   * order is the course order the rule is saved in.
+   */
+  readonly ruleUnits = computed<PrerequisiteUnit[]>(() => {
+    this.i18n.lang();
+    const units = new Map<string, { id: string; name: string; leaves: PrerequisiteLeaf[] }>();
+    for (const candidate of this.ruleCandidates()) {
+      const id = candidate.unitId ?? '';
+      const name = candidate.unitName ?? candidate.detail ?? '';
+      const unit = units.get(id) ?? {
+        id,
+        name: name || this.i18n.t('entityEditor.rulesPicker.unitFallback'),
+        leaves: [],
+      };
+      unit.leaves.push({
+        id: candidate.id,
+        name: candidate.name,
+        note: candidate.misplaced ? this.i18n.t('rulesWizard.misplaced') : '',
+        blocked: candidate.blocked,
+      });
+      units.set(id, unit);
+    }
+    return [...units.values()];
+  });
+
+  /** First-level operands of the rule as the panel lists them, numbered as they will be saved. */
+  readonly ruleRows = computed<RequirementsRuleOperand[]>(() => {
+    this.i18n.lang();
+    return requirementOperandRows(
+      this.currentRuleDraft(),
+      id => this.ruleNameOf(id),
+      n => this.i18n.t('requirementsPicker.groupLabel', { n }),
+    );
+  });
+
+  /** All / any of the rule: the operator the panel edits and the one the save sends. */
+  readonly ruleMode = computed(() => this.currentRuleDraft().op);
+
+  /** The rule in words (`A y (B o C)`), so the panel answers what will be saved. */
+  readonly ruleSummary = computed(() => {
+    this.i18n.lang();
+    return requirementSummary(this.currentRuleDraft(), id => this.ruleNameOf(id), {
+      and: this.i18n.t('rulesWizard.group.and'),
+      or: this.i18n.t('rulesWizard.group.or'),
+      xp: minXp => this.i18n.t('requirementsPicker.xpValue', { xp: minXp }),
+    });
+  });
+
+  /**
+   * Action of the panel: one operator is a rule, mixed AND and OR is a group of rules — the same
+   * call the map makes, so both screens name the same rule the same way.
+   */
+  readonly ruleSubmitLabel = computed(() => {
+    if (!this.picking() || this.ruleRows().length === 0) return '';
+    this.i18n.lang();
+    const operators = new Set(
+      requirementGroupViews(
+        this.currentRuleDraft(),
+        id => this.ruleNameOf(id),
+        n => this.i18n.t('requirementsPicker.groupLabel', { n }),
+      ).map(group => group.op),
+    );
+    return this.i18n.t(
+      operators.size > 1
+        ? 'entityEditor.rulesPicker.createGroup'
+        : 'entityEditor.rulesPicker.createRule',
+    );
+  });
+
+  private ruleNameOf(id: string): string {
+    return this.ruleNames().get(id) ?? id;
   }
 
-  /** Whether a candidate is ticked as a prerequisite of the node. */
-  ruleSelected(id: string): boolean {
-    return this.ruleIds().includes(id);
+  /**
+   * Ctrl / Cmd + click, or Enter / Space on the focused row: the element joins the rule or leaves
+   * it, as many times as the teacher wants.
+   */
+  toggleRuleLeaf(id: string): void {
+    this.startRulePicking();
+    const draft = this.currentRuleDraft();
+    const wasRequired = draftLeafIds(draft).includes(id);
+    this.writeRuleDraft(wasRequired ? removeDraftLeaf(draft, id) : addDraftLeaf(draft, id));
+    this.ruleAnnouncement.set(
+      this.i18n.t(
+        wasRequired ? 'entityEditor.rulesPicker.removed' : 'entityEditor.rulesPicker.added',
+        { name: this.ruleNameOf(id) },
+      ),
+    );
   }
 
-  /** Ticks or unticks a prerequisite candidate. */
-  toggleRule(id: string, checked: boolean): void {
-    const current = this.ruleIds();
-    this.ruleIds.set(checked ? [...new Set([...current, id])] : current.filter(x => x !== id));
+  /** A plain click on a node: the rule is that node alone, as a click on the graph replaces the pick. */
+  pickRuleLeaf(id: string): void {
+    this.startRulePicking();
+    this.writeRuleDraft({ ...this.currentRuleDraft(), operands: [requirementLeaf(id)] });
+    this.ruleAnnouncement.set(
+      this.i18n.t('entityEditor.rulesPicker.pickedOnly', { name: this.ruleNameOf(id) }),
+    );
+  }
+
+  /** Ctrl / Cmd + click on a unit, or its own button: all of its nodes join the rule or leave it. */
+  toggleRuleUnit(unit: PrerequisiteUnit): void {
+    this.startRulePicking();
+    const draft = this.currentRuleDraft();
+    const ids = unit.leaves.filter(leaf => !leaf.blocked).map(leaf => leaf.id);
+    if (ids.length === 0) return;
+    const required = new Set(draftLeafIds(draft));
+    const everyOne = ids.every(id => required.has(id));
+    const kept = draft.operands.filter(
+      operand => !(operand.kind === 'leaf' && ids.includes(operand.itemId)),
+    );
+    this.writeRuleDraft({
+      ...draft,
+      operands: everyOne ? kept : [...kept, ...ids.map(id => requirementLeaf(id))],
+    });
+    this.ruleAnnouncement.set(
+      this.i18n.t(
+        everyOne ? 'entityEditor.rulesPicker.unitRemoved' : 'entityEditor.rulesPicker.unitAdded',
+        { name: unit.name, n: ids.length },
+      ),
+    );
+  }
+
+  /** Marks a first-level operand to be wrapped with another one; a mark never removes anything. */
+  markRuleOperand(rowId: string): void {
+    const marked = this.ruleMarked();
+    this.ruleMarked.set(
+      marked.includes(rowId) ? marked.filter(id => id !== rowId) : [...marked, rowId],
+    );
+  }
+
+  /** Wraps what is marked in a new group with the given operator: how a group is built here. */
+  groupRuleOperands(op: PrerequisiteMode): void {
+    this.startRulePicking();
+    const refs = this.markedRuleRefs();
+    if (refs.length === 0) return;
+    const draft = this.currentRuleDraft();
+    const groupId = lastGroupId(draft) + 1;
+    this.writeRuleDraft(groupMarkedOperands(draft, refs, op, groupId));
+    this.ruleMarked.set([]);
+    this.ruleAnnouncement.set(
+      this.i18n.t('requirementsPicker.announce.grouped', { n: groupId, count: refs.length }),
+    );
+  }
+
+  /**
+   * Takes an operand out of the rule: an element wherever it sits, or the whole group, whose
+   * elements stay in the rule instead of losing what was picked.
+   */
+  removeRuleOperand(rowId: string): void {
+    this.startRulePicking();
+    const draft = this.currentRuleDraft();
+    const group = draft.operands.find(
+      (operand): operand is RequirementGroupDraft =>
+        operand.kind === 'group' && ruleOperandRowId(operand) === rowId,
+    );
+    this.writeRuleDraft(
+      group ? dissolveDraftGroup(draft, group.id) : removeDraftLeaf(draft, rowId),
+    );
+    this.ruleMarked.set(this.ruleMarked().filter(id => id !== rowId));
+    this.ruleAnnouncement.set(
+      this.i18n.t('entityEditor.rulesPicker.removed', {
+        name: group
+          ? this.i18n.t('requirementsPicker.groupLabel', { n: group.id })
+          : this.ruleNameOf(rowId),
+      }),
+    );
+  }
+
+  /** All / any of the rule; every group keeps its own operator. */
+  setRuleMode(op: PrerequisiteMode): void {
+    this.startRulePicking();
+    this.writeRuleDraft(setDraftOp(this.currentRuleDraft(), 0, op));
+  }
+
+  /**
+   * Confirms the rule being picked: the pick stops, the outlines go away and the rule stays as the
+   * node's rule, waiting for «Guardar» like the rest of the form.
+   */
+  confirmRule(): void {
+    this.picking.set(false);
+    this.ruleMarked.set([]);
+    this.ruleAnnouncement.set(this.i18n.t('entityEditor.rulesPicker.ruleCreated'));
+  }
+
+  /**
+   * Esc, the cancel button or closing the dialog: the pick is dropped and the rule goes back to
+   * what the node had, so nothing half-built survives the tab or a reopen.
+   */
+  cancelRuleSelection(): void {
+    const wasPicking = this.picking();
+    this.ruleDraft.set(null);
+    this.picking.set(false);
+    this.ruleMarked.set([]);
+    if (wasPicking) {
+      this.ruleAnnouncement.set(this.i18n.t('entityEditor.rulesPicker.selectionCleared'));
+    }
+  }
+
+  /** The drawer asks to close: the pick is dropped before the host unmounts it. */
+  closeDialog(): void {
+    this.cancelRuleSelection();
+    this.cancelled.emit();
+  }
+
+  private startRulePicking(): void {
+    if (this.ruleDraft() === null) this.ruleDraft.set(this.savedRuleDraft());
+    if (!this.picking()) {
+      this.picking.set(true);
+      this.ruleMarked.set([]);
+    }
+  }
+
+  /** Writes the draft and forgets the marks of the operands it no longer has. */
+  private writeRuleDraft(draft: RequirementDraft): void {
+    this.ruleDraft.set(draft);
+    const rows = new Set(draft.operands.map(ruleOperandRowId));
+    this.ruleMarked.set(this.ruleMarked().filter(id => rows.has(id)));
+  }
+
+  /** What is marked, as the domain points at it: an element by its id, a group by its number. */
+  private markedRuleRefs(): RequirementRef[] {
+    const draft = this.currentRuleDraft();
+    const marked = this.ruleMarked();
+    return draft.operands.flatMap<RequirementRef>(operand => {
+      if (!marked.includes(ruleOperandRowId(operand))) return [];
+      return operand.kind === 'leaf'
+        ? [{ kind: 'leaf', itemId: operand.itemId }]
+        : [{ kind: 'group', groupId: operand.id }];
+    });
+  }
+
+  /** The rule the backend takes, only when a flat list cannot say it (groups or a minimum XP). */
+  private ruleTree(): RuleGroup | undefined {
+    const positions = this.rulePositions();
+    const tree = draftToRule(
+      this.currentRuleDraft(),
+      id => positions.get(id) ?? Number.MAX_SAFE_INTEGER,
+    );
+    return needsRuleTree(tree) ? tree : undefined;
+  }
+
+  /** The all / any the save sends: one operand is always `AND`, there is nothing to combine. */
+  private ruleModeOfSave(): PrerequisiteMode {
+    return this.ruleRows().length >= 2 ? this.ruleMode() : 'AND';
   }
 
   /** XP the node gives by the difficulty of its challenge (`XP_BY_DIFFICULTY`). */
@@ -1160,13 +1470,9 @@ export class EntityEditorDialogComponent {
       iconKey: this.iconKey(),
       // Without the list nothing was chosen: keep the current material instead of unlinking it.
       contentId: this.materials().status === 'ready' ? this.contentId() || null : undefined,
-      ruleIds: this.showRules() && !this.rulesCombined() ? this.ruleIds() : undefined,
-      ruleMode:
-        this.showRules() && !this.rulesCombined()
-          ? this.ruleModeApplies()
-            ? this.ruleMode()
-            : 'AND'
-          : undefined,
+      ruleIds: this.showsRulePicker() ? this.ruleLeafIds() : undefined,
+      ruleMode: this.showsRulePicker() ? this.ruleModeOfSave() : undefined,
+      rule: this.showsRulePicker() ? this.ruleTree() : undefined,
       difficulty: this.isChallengeType() ? this.difficulty() : undefined,
       availableFrom: this.availableFromIso(),
       availableUntil: this.availableUntilIso(),

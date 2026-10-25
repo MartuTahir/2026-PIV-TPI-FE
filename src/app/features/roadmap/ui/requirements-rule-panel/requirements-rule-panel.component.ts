@@ -12,6 +12,11 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { PrerequisiteMode } from '../../data-access/roadmap/roadmap.models';
+import {
+  draftLeafIds,
+  type RequirementDraft,
+  type RequirementDraftNode,
+} from '../../domain/requirement-picker';
 
 /** One element of the rule: a node, or a whole unit the student has to complete first. */
 export interface RequirementsRuleRow {
@@ -47,6 +52,49 @@ export interface RequirementsRuleGroupRow {
 
 /** A first-level operand of the rule: a plain element or a whole group. */
 export type RequirementsRuleOperand = RequirementsRuleRow | RequirementsRuleGroupRow;
+
+/**
+ * `id` of a first-level operand as the panel reports it: an element by its own id, a group by its
+ * number. The caller marks and removes operands with this, so a group and an element never collide.
+ */
+export function ruleOperandRowId(operand: RequirementDraftNode): string {
+  return operand.kind === 'leaf' ? operand.itemId : `group:${operand.id}`;
+}
+
+/**
+ * The first-level operands of a draft as the panel paints them, numbered in the order they will be
+ * saved. Shared by the screens that build a rule with the picker, so the same draft always reads
+ * the same way wherever it is shown.
+ */
+export function requirementOperandRows(
+  draft: RequirementDraft,
+  nameOf: (itemId: string) => string,
+  labelOf: (groupId: number) => string,
+): RequirementsRuleOperand[] {
+  const order = new Map(draftLeafIds(draft).map((itemId, index) => [itemId, index + 1]));
+  const memberOf = (operand: RequirementDraftNode): RequirementsRuleMember =>
+    operand.kind === 'group'
+      ? { id: ruleOperandRowId(operand), kind: 'group', name: labelOf(operand.id) }
+      : { id: operand.itemId, kind: 'node', name: nameOf(operand.itemId) };
+  return draft.operands.map((operand): RequirementsRuleOperand => {
+    if (operand.kind === 'leaf') {
+      return {
+        id: operand.itemId,
+        name: nameOf(operand.itemId),
+        kind: 'node',
+        order: order.get(operand.itemId),
+      };
+    }
+    return {
+      id: ruleOperandRowId(operand),
+      kind: 'group',
+      groupId: operand.id,
+      op: operand.op,
+      memberCount: operand.operands.length,
+      members: operand.operands.map(memberOf),
+    };
+  });
+}
 
 /**
  * The rule of a node or a unit, painted the way the prerequisites picker paints it: one list of

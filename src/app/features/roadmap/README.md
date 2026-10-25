@@ -231,6 +231,23 @@ mapa, que muestra el resumen de la regla guardada y el enlace «Elegir prerrequi
 - **Código**: la lógica pura —orden, armado del árbol, validación del XP y resumen— está en
   `domain/requirement-picker.ts` y sus pruebas en `requirement-picker.spec.ts`.
 
+### Selector de prerrequisitos dentro del editor del nodo
+
+La pestaña «Reglas» de `EntityEditorDialogComponent` (que abre el editor de nodos de `RoadmapSectionNodesComponent`)
+usa `PrerequisitePickerComponent` y elige con el mismo modelo que el grafo del mapa:
+
+- **Unidades**: los candidatos se agrupan por unidad (`RuleCandidate.unitId` / `unitName`) y cada unidad se abre o
+  se cierra con un clic simple, con `aria-expanded` y el estado en palabras.
+- **Selección**: `Ctrl`/`Cmd` + clic en un nodo lo suma o lo quita; en una unidad (o con su botón «Sumar todos»)
+  suma o quita todos sus nodos. El clic simple en un nodo deja la regla con ese nodo solo, como en el grafo.
+  Teclado: flechas mueven el foco, `Enter`/`Espacio` eligen como `Ctrl` + clic y `Esc` descarta la selección.
+- **Estado visible**: los elegidos llevan contorno de acento, número de orden y `aria-pressed`; nunca depende solo
+  del color.
+- **Panel y acción final**: `RequirementsRulePanelComponent` lista lo elegido con su ×, el selector Y/O con dos o
+  más y la acción «Crear regla» / «Crear grupo de reglas» (operadores mezclados). El contorno y la selección son
+  transitorios: confirmar, descartar o cerrar el drawer los limpia, y la regla queda en el formulario hasta
+  «Guardar», que la escribe con `RoadmapStore.saveRules` (árbol solo cuando hay grupos).
+
 `/roadmap/teacher/course/:id` queda como el mapa de la materia (sin edición de unidades); las rutas viejas del
 editor de lista redirigen ahí.
 

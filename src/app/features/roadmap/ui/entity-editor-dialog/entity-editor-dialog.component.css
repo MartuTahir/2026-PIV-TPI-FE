@@ -60,9 +60,15 @@
   min-width: 0;
 }
 
-.rule-options {
-  display: grid;
-  gap: var(--space-1);
+/* The rule of the node: the candidates above, the picked rule below, both full width. */
+.rule-panel {
+  display: block;
+  margin-top: var(--space-3);
+}
+
+.rule-cancel {
+  justify-self: start;
+  margin-top: var(--space-1);
 }
 
 .field-full {

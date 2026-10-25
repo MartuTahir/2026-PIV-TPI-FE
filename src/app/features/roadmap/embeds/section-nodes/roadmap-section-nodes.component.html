@@ -190,6 +190,7 @@
       [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
       [initialRuleIds]="e.nodeId ? savedPrerequisitesOf(e.nodeId) : []"
       [initialRuleMode]="e.nodeId ? savedModeOf(e.nodeId) : 'AND'"
+      [initialRule]="e.nodeId ? savedRuleOf(e.nodeId) : undefined"
       [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
       [retriesFromMotor]="retriesFromMotor()"
       [canAddResource]="canLeaveToCreate()"

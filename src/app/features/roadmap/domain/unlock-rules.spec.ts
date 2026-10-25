@@ -192,6 +192,16 @@ describe('nodeRuleCandidates', () => {
     expect(candidates[0].detail).toBe('u2');
   });
 
+  it('carries the unit of each candidate, so a list can fold them by unit', () => {
+    const candidates = nodeRuleCandidates(sections, [edge('a', 'd')], 'd');
+
+    // A prerequisite saved in another unit keeps its own unit, never the one of the node.
+    expect(candidates.map(c => [c.id, c.unitId, c.unitName])).toEqual([
+      ['a', 'u1', 'u1'],
+      ['c', 'u2', 'u2'],
+    ]);
+  });
+
   it('also offers a prerequisite of another unit saved before, so it can be removed', () => {
     expect(nodeRuleCandidates(sections, [edge('a', 'd')], 'd').map(c => c.id)).toEqual(['a', 'c']);
   });

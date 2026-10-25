@@ -7,7 +7,7 @@ import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
-import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
+import type { MaterialChoices, RuleGroup } from '../../data-access/roadmap/roadmap.models';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import { EntityEditorDialogComponent, type EditorResult } from './entity-editor-dialog.component';
 import { isoToLocalDateTime, todayFieldValue } from './editor-mappers';
@@ -766,7 +766,7 @@ describe('EntityEditorDialogComponent — pirate biome of a section', () => {
   });
 });
 
-describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', () => {
+describe('EntityEditorDialogComponent — prerequisites picked like the map (HU-59)', () => {
   let fixture: ComponentFixture<EntityEditorDialogComponent>;
   let component: EntityEditorDialogComponent;
 
@@ -777,7 +777,13 @@ describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', (
     });
   });
 
-  async function openNode(rulesCombined: boolean): Promise<void> {
+  /**
+   * The node lists two candidates of the same unit and saves `a` as its only prerequisite.
+   * `initialRule` is what the host sends when the saved rule has groups.
+   */
+  async function openNode(
+    options: { rulesCombined?: boolean; initialRule?: RuleGroup } = {},
+  ): Promise<void> {
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('kind', 'node');
@@ -785,13 +791,48 @@ describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', (
     fixture.componentRef.setInput('initialNodeType', 'boss');
     fixture.componentRef.setInput('isNew', false);
     fixture.componentRef.setInput('ruleCandidates', [
-      { id: 'a', name: 'Nodo a', blocked: false },
-      { id: 'b', name: 'Nodo b', blocked: false },
+      { id: 'a', name: 'Nodo a', unitId: 'u1', unitName: 'Unidad 1', blocked: false },
+      { id: 'b', name: 'Nodo b', unitId: 'u1', unitName: 'Unidad 1', blocked: false },
     ]);
-    fixture.componentRef.setInput('initialRuleIds', ['a', 'b']);
-    fixture.componentRef.setInput('rulesCombined', rulesCombined);
+    fixture.componentRef.setInput('initialRuleIds', ['a']);
+    fixture.componentRef.setInput('initialRuleMode', 'AND');
+    fixture.componentRef.setInput('rulesCombined', options.rulesCombined ?? false);
+    fixture.componentRef.setInput('initialRule', options.initialRule);
     await fixture.whenStable();
     fixture.detectChanges();
+    component.activeTab.set('rules');
+    fixture.detectChanges();
+  }
+
+  function root(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function leafOf(name: string): HTMLElement {
+    const found = Array.from(root().querySelectorAll<HTMLElement>('.leaf')).find(button =>
+      button.textContent?.includes(name),
+    );
+    if (!found) throw new Error(`No leaf for ${name}`);
+    return found;
+  }
+
+  /** A pointer click: a keyboard activation reaches the list with `detail` 0 and picks like Ctrl. */
+  function pointerClick(element: HTMLElement, modifiers: MouseEventInit = {}): void {
+    element.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ...modifiers }),
+    );
+  }
+
+  function actionButton(): HTMLElement | undefined {
+    return Array.from(root().querySelectorAll<HTMLElement>('generic-button')).find(button =>
+      button.textContent?.includes('Crear'),
+    );
+  }
+
+  /** Presses the kit button: the host element carries it, the click may live on the inner one. */
+  function pressAction(): void {
+    const button = actionButton();
+    (button?.querySelector<HTMLElement>('button') ?? button)?.click();
   }
 
   function saved(): EditorResult {
@@ -802,27 +843,111 @@ describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', (
     return result;
   }
 
-  it('lists the prerequisites to tick when the rule is flat', async () => {
-    await openNode(false);
-    component.activeTab.set('rules');
+  it('folds the unit of the candidates on a plain click, without picking anything', async () => {
+    await openNode();
+    const fold = root().querySelector<HTMLElement>('app-prerequisite-picker .unit-open')!;
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+
+    pointerClick(fold);
     fixture.detectChanges();
 
-    const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelectorAll('.rule-options generic-checkbox').length).toBe(2);
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(component.ruleLeafIds()).toEqual(['a']);
+  });
+
+  it('picks one node alone on a plain click and adds another one with Ctrl + click', async () => {
+    await openNode();
+
+    pointerClick(leafOf('Nodo b'));
+    expect(component.ruleLeafIds()).toEqual(['b']);
+
+    pointerClick(leafOf('Nodo a'), { ctrlKey: true });
+    expect(component.ruleLeafIds()).toEqual(['b', 'a']);
+  });
+
+  it('numbers what is picked and offers the action the map would use', async () => {
+    await openNode();
+
+    pointerClick(leafOf('Nodo b'), { ctrlKey: true });
+    fixture.detectChanges();
+
+    const picked = leafOf('Nodo b');
+    expect(picked.getAttribute('aria-pressed')).toBe('true');
+    expect(picked.textContent).toContain('2');
+    expect(actionButton()?.textContent).toContain('Crear regla');
     expect(saved().ruleIds).toEqual(['a', 'b']);
   });
 
-  it('leaves the rule alone and points to the rules editor when it has groups', async () => {
-    await openNode(true);
-    component.activeTab.set('rules');
+  it('names the action a group of rules when the rule mixes operators', async () => {
+    await openNode();
+
+    pointerClick(leafOf('Nodo b'), { ctrlKey: true });
+    component.markRuleOperand('a');
+    component.markRuleOperand('b');
+    component.groupRuleOperands('OR');
     fixture.detectChanges();
 
-    const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelectorAll('.rule-options generic-checkbox').length).toBe(0);
-    expect(root.textContent).toContain('Este nodo tiene reglas combinadas');
+    expect(actionButton()?.textContent).toContain('Crear grupo de reglas');
+    const result = saved();
+    expect(result.rule).toEqual({
+      op: 'AND',
+      operands: [{ op: 'OR', operands: [{ elementId: 'a' }, { elementId: 'b' }] }],
+    });
+    expect(result.ruleIds).toEqual(['a', 'b']);
+    expect(result.ruleMode).toBe('AND');
+  });
+
+  it('clears the pick and its outlines when the rule is confirmed', async () => {
+    await openNode();
+
+    pointerClick(leafOf('Nodo b'), { ctrlKey: true });
+    fixture.detectChanges();
+    expect(root().querySelectorAll('.leaf.picked').length).toBe(2);
+
+    pressAction();
+    fixture.detectChanges();
+
+    expect(component.picking()).toBe(false);
+    expect(root().querySelectorAll('.leaf.picked').length).toBe(0);
+    expect(saved().ruleIds).toEqual(['a', 'b']);
+  });
+
+  it('drops the pick on Esc and keeps the rule the node had', async () => {
+    await openNode();
+
+    pointerClick(leafOf('Nodo b'), { ctrlKey: true });
+    expect(component.ruleLeafIds()).toEqual(['a', 'b']);
+
+    root()
+      .querySelector('.tree')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    expect(component.picking()).toBe(false);
+    expect(component.ruleLeafIds()).toEqual(['a']);
+  });
+
+  it('edits a rule with groups when the host sends the tree', async () => {
+    const tree: RuleGroup = {
+      op: 'AND',
+      operands: [{ op: 'OR', operands: [{ elementId: 'a' }, { elementId: 'b' }] }],
+    };
+
+    await openNode({ rulesCombined: true, initialRule: tree });
+
+    expect(root().textContent).not.toContain('Este nodo tiene reglas combinadas');
+    expect(root().textContent).toContain('Grupo 1');
+    expect(saved().rule).toEqual(tree);
+  });
+
+  it('leaves the rule alone and points to the rules editor when it has groups and no tree', async () => {
+    await openNode({ rulesCombined: true });
+
+    expect(root().querySelectorAll('.leaf').length).toBe(0);
+    expect(root().textContent).toContain('Este nodo tiene reglas combinadas');
     const result = saved();
     expect(result.ruleIds).toBeUndefined();
     expect(result.ruleMode).toBeUndefined();
+    expect(result.rule).toBeUndefined();
   });
 });
 describe('EntityEditorDialogComponent — a challenge node needs a challenge to be saved', () => {
