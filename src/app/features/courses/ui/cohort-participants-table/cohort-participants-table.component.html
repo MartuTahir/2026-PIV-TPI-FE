@@ -93,17 +93,23 @@
                     [userId]="participant.userId"
                     [name]="getDisplayName(participant)"
                   >
-                    <span class="user-fullname" [title]="getDisplayName(participant)">
-                      {{ getDisplayName(participant) }}
-                    </span>
+                    <generic-tooltip [text]="getDisplayName(participant)" position="top">
+                      <span class="user-fullname">
+                        {{ getDisplayName(participant) }}
+                      </span>
+                    </generic-tooltip>
                   </app-user-mini-profile>
                 } @else {
-                  <span class="user-fullname" [title]="getDisplayName(participant)">
-                    {{ getDisplayName(participant) }}
-                  </span>
+                  <generic-tooltip [text]="getDisplayName(participant)" position="top">
+                    <span class="user-fullname" tabindex="0">
+                      {{ getDisplayName(participant) }}
+                    </span>
+                  </generic-tooltip>
                 }
                 <!-- Name and email identify the person together: one column. -->
-                <span class="email-text" [title]="participant.email">{{ participant.email }}</span>
+                <generic-tooltip [text]="participant.email" position="top">
+                  <span class="email-text" tabindex="0">{{ participant.email }}</span>
+                </generic-tooltip>
               </td>
               <td class="role-cell">
                 @if (activeEditId() === participant.id && !isInactive(participant)) {
@@ -239,7 +245,9 @@
                     @if (getParticipantGroups(participant).length > 0) {
                       <div class="groups-tag-list">
                         @for (grp of getParticipantGroups(participant); track grp.id) {
-                          <span class="group-tag" [title]="grp.name">{{ grp.name }}</span>
+                          <generic-tooltip [text]="grp.name" position="top">
+                            <span class="group-tag" tabindex="0">{{ grp.name }}</span>
+                          </generic-tooltip>
                         }
                       </div>
                     } @else {

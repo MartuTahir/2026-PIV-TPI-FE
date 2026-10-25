@@ -1,7 +1,7 @@
 import { NgStyle } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 
-import { GenericBadge, GenericEmptyState, GenericPagination } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericEmptyState, GenericPagination, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
@@ -41,6 +41,7 @@ export type ParticipantSortDir = 'asc' | 'desc';
     GenericBadge,
     GenericEmptyState,
     GenericPagination,
+    GenericTooltip,
     ParticipantGroupsMenuComponent,
     ParticipantRowActionsComponent,
     TPipe,

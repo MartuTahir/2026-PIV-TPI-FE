@@ -39,7 +39,7 @@ describe('CohortGradesToolbarComponent', () => {
       'Exportar CSV',
     );
     expect(host.querySelector('generic-search-field')).not.toBeNull();
-    expect(host.querySelectorAll('generic-select')).toHaveLength(1);
+    expect(host.querySelectorAll('generic-select')).toHaveLength(2);
     expect(host.querySelector('generic-switch')).toBeNull();
     expect(host.querySelector('generic-view-toggle')).not.toBeNull();
   });
@@ -57,7 +57,7 @@ describe('CohortGradesToolbarComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     const filters = host.querySelector('.filters');
 
-    expect(filters?.querySelectorAll('generic-select')).toHaveLength(1);
+    expect(filters?.querySelectorAll('generic-select')).toHaveLength(2);
     expect(filters?.textContent).toContain('Grupo');
     expect(filters?.textContent).toContain('Desafío');
   });

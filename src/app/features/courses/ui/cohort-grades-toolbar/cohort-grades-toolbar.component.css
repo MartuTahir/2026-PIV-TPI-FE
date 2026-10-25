@@ -78,7 +78,7 @@
 .searchable-options-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
   max-height: 220px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -87,6 +87,7 @@
 .searchable-option-item {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   width: 100%;
   min-height: 2rem;
   padding: var(--space-2) var(--space-3);
@@ -97,18 +98,26 @@
   font-size: var(--fs-small);
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
-.searchable-option-item:hover,
-.searchable-option-item:focus-visible {
-  background: var(--bg-surface-alt);
-  outline: none;
+.searchable-option-item:hover {
+  background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
+}
+
+.searchable-option-item:focus-visible,
+.searchable-option-item.is-active {
+  background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: -2px;
 }
 
 .searchable-option-item.is-selected {
-  background: var(--bg-surface-alt);
+  background: color-mix(in srgb, var(--tpi-primary) 18%, transparent);
   border-color: var(--tpi-border);
+  color: var(--tpi-primary);
   font-weight: 600;
 }
 
@@ -118,26 +127,6 @@
   color: var(--text-muted);
   font-size: var(--fs-small);
   text-align: center;
-}
-
-/* Challenge selector inside Filtros */
-.challenge-filter-box {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.filter-field-label {
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--tpi-text);
-}
-
-.challenge-filter-list {
-  max-height: 180px;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--tpi-radius-sm);
-  padding: var(--space-1);
 }
 
 /* Dropdown trigger chevron */
