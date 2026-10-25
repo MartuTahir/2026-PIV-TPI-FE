@@ -1714,6 +1714,105 @@
         "counts": "Señales: {{ count }} · Eventos: {{ events }}",
         "chainReason": "En estos registros, el enlace de continuidad no coincide con el esperado. Es un problema de integridad de la secuencia, no una conclusión sobre el contenido ni sobre la conducta del alumno.",
         "notice": "Resumen de todo el intento, no solo del período elegido. Estas señales pueden orientar una revisión de posible copia o uso no permitido; no prueban plagio ni trampa. Un evento puede aparecer en varios tipos de señal.",
+        "sections": {
+          "integrity": {
+            "title": "Confiabilidad de la evidencia",
+            "count": "Avisos: {{ count }}",
+            "description": "Avisos sobre qué tan completos o confiables son los registros de este intento. No dicen nada sobre la conducta del alumno."
+          },
+          "technical": {
+            "title": "Notas técnicas",
+            "count": "Notas: {{ count }}",
+            "description": "Contexto de conexión, reloj y equipo que explica huecos en la línea de tiempo. No son señales de copia."
+          }
+        },
+        "explainLabels": {
+          "what": "Qué pasó",
+          "why": "Por qué se marcó",
+          "limit": "Qué no prueba"
+        },
+        "explain": {
+          "pasteBurstVsAi": {
+            "what": "Se pegó un bloque grande de texto poco después de recibir una respuesta del tutor de IA, y ese texto se parece mucho a la respuesta.",
+            "why": "Es la señal más directa de que parte del código pudo venir de la IA y no escribirse en el editor.",
+            "limit": "No prueba una mala conducta: el tutor de IA puede estar permitido y el alumno pudo pegar una sugerencia que decidió usar."
+          },
+          "externalPaste": {
+            "what": "Se pegó un bloque grande de texto que no se había copiado antes dentro del editor, así que vino de afuera de la aplicación.",
+            "why": "El código que llega desde otro lugar (un sitio, otro programa u otro archivo) merece una mirada, sobre todo si resuelve gran parte del desafío.",
+            "limit": "Por sí sola no indica copia: puede ser material propio, apuntes permitidos o un ejemplo de la consigna."
+          },
+          "pasteAfterFocusLoss": {
+            "what": "El alumno salió de la aplicación y, al volver, pegó un bloque grande de texto que no había copiado en el editor.",
+            "why": "Combina dos hechos: estuvo en otro lugar y trajo texto de ahí. Es el patrón más claro de ayuda externa.",
+            "limit": "Puede haber consultado sus propios apuntes o documentación permitida."
+          },
+          "suddenCompletion": {
+            "what": "Una sola edición agregó mucho código de golpe, sin un pegado registrado que la explique.",
+            "why": "Escribir tanto código en un instante no es normal: puede venir de una herramienta externa o de un pegado que el editor no registró.",
+            "limit": "El autocompletado, un formateo automático o una plantilla propia también generan cambios grandes."
+          },
+          "typingPaceExceeded": {
+            "what": "En un lapso corto se escribió más código por minuto del que una persona puede tipear de forma sostenida.",
+            "why": "Un ritmo sostenido tan alto sugiere que el texto no se está tipeando sino insertando.",
+            "limit": "Un alumno muy rápido o el autocompletado pueden acercarse a ese ritmo. Mirá el contenido antes de concluir."
+          },
+          "unexplainedDiffLines": {
+            "what": "Una entrega trajo líneas de código que ninguna edición registrada en el editor explica.",
+            "why": "El código pudo escribirse fuera de la aplicación y subirse sin pasar por el editor.",
+            "limit": "Puede tratarse de un archivo generado, de un formateo o de una edición que no llegó a registrarse."
+          },
+          "pushWithoutTelemetry": {
+            "what": "Se aceptó una entrega sin actividad de edición registrada en los minutos previos.",
+            "why": "Si no hubo escritura ni uso de la terminal antes de entregar, el código pudo prepararse fuera de la aplicación.",
+            "limit": "Un corte de conexión de la aplicación puede dejar sin registrar la actividad previa."
+          },
+          "chainBreak": {
+            "what": "La secuencia de registros de la sesión no encadena como debería en este punto.",
+            "why": "Los registros de ese tramo pueden estar incompletos o alterados, así que conviene tomarlos con cautela.",
+            "limit": "Es un problema de integridad de los datos, no una conclusión sobre el contenido ni sobre la conducta del alumno."
+          },
+          "imageDigestMismatch": {
+            "what": "El entorno de ejecución que reportó la aplicación no coincide con el configurado para el desafío.",
+            "why": "Los resultados de las corridas de ese tramo pueden no ser comparables con los de otros alumnos.",
+            "limit": "No dice nada de la conducta del alumno: suele deberse a una instalación desactualizada."
+          },
+          "unexplainedGap": {
+            "what": "Hay un tramo en el que la aplicación dejó de enviar registros.",
+            "why": "Explica por qué la línea de tiempo tiene un hueco en ese momento.",
+            "limit": "Normalmente es un corte de conexión o la computadora en suspensión. No es una señal de copia."
+          },
+          "clockSkew": {
+            "what": "La hora de envío declarada y la hora de registro difieren.",
+            "why": "Puede correr levemente los tiempos que se ven en la línea de tiempo.",
+            "limit": "Suele deberse a la red, a la espera o a reintentos. No es una señal de copia ni demuestra un cambio del reloj."
+          },
+          "deviceChanged": {
+            "what": "El intento continuó desde otra instalación de la aplicación.",
+            "why": "Sirve para saber que parte de los registros viene de otro equipo.",
+            "limit": "Reinstalar o cambiar de computadora es normal. No es una señal de copia."
+          },
+          "egressBlocked": {
+            "what": "El entorno bloqueó un intento de conexión a un sitio no permitido.",
+            "why": "Es contexto sobre lo que intentó hacer el programa durante una corrida.",
+            "limit": "Muchos programas intentan conectarse solos. No indica que el alumno buscara ayuda."
+          },
+          "unknown": {
+            "what": "El sistema registró una señal que esta pantalla todavía no sabe describir.",
+            "why": "Se muestra para que no pase inadvertida.",
+            "limit": "Una señal automática no prueba plagio ni trampa."
+          }
+        },
+        "facts": {
+          "pasteBurstVsAi": "Pegó {{ chars }} caracteres, con {{ similarity }}% de similitud con la respuesta de la IA, dentro de los {{ window }} s posteriores.",
+          "externalPaste": "Pegó {{ chars }} caracteres en {{ file }}.",
+          "pasteAfterFocusLoss": "Estuvo {{ absence }} s fuera de la aplicación y pegó {{ chars }} caracteres {{ after }} s después de volver.",
+          "suddenCompletion": "Se agregaron {{ chars }} caracteres de una vez en {{ file }}.",
+          "typingPaceExceeded": "{{ chars }} caracteres en {{ edits }} ediciones: {{ rate }} por minuto (el límite considerado es {{ max }}).",
+          "unexplainedDiffLines": "{{ added }} líneas agregadas y {{ removed }} eliminadas sin una edición que las explique.",
+          "pushWithoutTelemetry": "No hubo actividad registrada en los {{ minutes }} min previos a la entrega.",
+          "egressBlocked": "{{ count }} intentos de conexión a {{ host }}."
+        },
         "types": {
           "chainBreak": "Inconsistencia en la secuencia de eventos",
           "unexplainedGap": "Tramo sin registros explicativos",
@@ -1724,6 +1823,10 @@
           "imageDigestMismatch": "Entorno distinto del configurado",
           "deviceChanged": "Cambio de equipo",
           "egressBlocked": "Conexión no permitida bloqueada",
+          "externalPaste": "Pegado grande desde afuera del editor",
+          "pasteAfterFocusLoss": "Pegado grande al volver de otra aplicación",
+          "suddenCompletion": "Código agregado de golpe",
+          "typingPaceExceeded": "Ritmo de escritura no humano",
           "unknown": "Otra señal para revisar"
         }
       },
@@ -2173,7 +2276,11 @@
         "unexplainedDiffLines": "El push trae líneas que no explican los eventos de edición.",
         "imageDigestMismatch": "Una imagen reportada no está en la configuración del desafío.",
         "deviceChanged": "El intento siguió en otro equipo (cambió la instalación).",
-        "egressBlocked": "Se bloquearon intentos de conexión a un host no permitido."
+        "egressBlocked": "Se bloquearon intentos de conexión a un host no permitido.",
+        "externalPaste": "Se pegó un bloque grande que no venía del editor.",
+        "pasteAfterFocusLoss": "Se pegó un bloque grande al volver de otra aplicación.",
+        "suddenCompletion": "Se agregó mucho código de golpe sin un pegado que lo explique.",
+        "typingPaceExceeded": "Se escribió más rápido de lo que una persona puede tipear."
       }
     },
     "gaps": {
