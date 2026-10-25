@@ -18917,8 +18917,13 @@
     "removeGroupAria": "Quitar el grupo {{ n }} y dejar sus elementos",
     "markGroupAria": "Marcar el grupo {{ n }} para agruparlo con otro elemento",
     "unmarkGroupAria": "Dejar de marcar el grupo {{ n }}",
+    "markLeafAria": "Marcar «{{ name }}» para agruparlo con otro elemento",
+    "unmarkLeafAria": "Dejar de marcar «{{ name }}»",
     "groupEmpty": "Este grupo no tiene elementos.",
     "markedGroups": "{{ n }} grupos marcados para agrupar.",
+    "groupKind": "Grupo",
+    "groupMembers": "{{ n }} elementos",
+    "groupMembersLabel": "Elementos del grupo {{ n }}",
     "opLabel": "Se combinan con:",
     "opAnd": "Todos (Y)",
     "opOr": "Cualquiera (O)",
@@ -18947,7 +18952,9 @@
       "grouped": "Grupo {{ n }} creado con {{ count }} elementos.",
       "groupRemoved": "Grupo {{ n }} quitado; sus elementos quedan en la regla.",
       "groupMarked": "Grupo {{ n }} marcado para agrupar.",
-      "groupUnmarked": "Grupo {{ n }} desmarcado."
+      "groupUnmarked": "Grupo {{ n }} desmarcado.",
+      "marked": "«{{ name }}» marcado para agrupar.",
+      "unmarked": "«{{ name }}» desmarcado."
     }
   },
   "inventoryRm": {

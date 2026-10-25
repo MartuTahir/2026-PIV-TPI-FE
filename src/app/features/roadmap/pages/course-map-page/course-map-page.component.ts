@@ -55,10 +55,13 @@ import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { combinedRuleOf, flatRule, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import {
+  dissolveDraftGroup,
   draftFromRule,
   draftLeafIds,
   draftToRule,
+  groupMarkedOperands,
   invalidMinXpGroupIds,
+  lastGroupId,
   removeDraftLeaf,
   requirementGroupViews,
   requirementSummary,
@@ -66,6 +69,7 @@ import {
   toggleDraftLeaf,
   type RequirementDraft,
   type RequirementDraftNode,
+  type RequirementRef,
 } from '../../domain/requirement-picker';
 import {
   nodeRuleCandidates,
@@ -140,6 +144,8 @@ import {
 } from '../../ui/rules-wizard/rules-wizard.component';
 import {
   RequirementsRulePanelComponent,
+  type RequirementsRuleMember,
+  type RequirementsRuleOperand,
   type RequirementsRuleRow,
 } from '../../ui/requirements-rule-panel/requirements-rule-panel.component';
 import {
@@ -502,6 +508,14 @@ function toSectionNode(box: SectionGroupBounds): N {
     nodeCount: box.nodeCount,
     code: box.code,
   };
+}
+
+/**
+ * Id the requirements panel gives a row of the rule: a leaf is the element it names, a group is
+ * `group-<n>`. The panel only reports the id it was given, so the map keeps pointing at the draft.
+ */
+function operandRowId(operand: RequirementDraftNode): string {
+  return operand.kind === 'leaf' ? operand.itemId : `group-${operand.id}`;
 }
 
 @Component({
@@ -2625,11 +2639,20 @@ export class CourseMapPageComponent {
   /** Whether the side panel is building a rule instead of reading the selected node. */
   readonly multiSelecting = computed(() => this.multiOwnerId() !== null);
 
-  /** The picked elements, in the order they will be saved and numbered on the map. */
-  readonly multiRows = computed<RequirementsRuleRow[]>(() => {
+  /**
+   * The operands of the rule in the order they will be saved and numbered on the map: an element
+   * is one row, and a group already built is one row of its own with what it holds inside.
+   */
+  readonly multiRows = computed<RequirementsRuleOperand[]>(() => {
     const draft = this.multiDraft();
-    return draft ? draftLeafIds(draft).map(id => this.requirementRowOf(id)) : [];
+    return draft ? draft.operands.map(operand => this.operandRowOf(operand)) : [];
   });
+
+  /**
+   * Operands of the first level marked to be combined. The mark never removes anything: it only
+   * says what the next «Agrupar en Y / O» wraps, so a group can be nested with another element.
+   */
+  readonly multiMarked = signal<readonly string[]>([]);
 
   /** All / any of the rule being built; a flat list starts with the saved one. */
   readonly multiMode = computed<PrerequisiteMode>(() => this.multiDraft()?.op ?? 'AND');
@@ -2691,7 +2714,7 @@ export class CourseMapPageComponent {
     const draft = this.multiDraft();
     if (!draft) return;
     if (draftLeafIds(draft).includes(node.id)) {
-      this.multiDraft.set(removeDraftLeaf(draft, node.id));
+      this.setMultiDraft(removeDraftLeaf(draft, node.id));
       this.liveAnnouncement.set(this.i18n.t('courseMap.multiRemoved', { name: node.label }));
       return;
     }
@@ -2701,7 +2724,7 @@ export class CourseMapPageComponent {
       this.liveAnnouncement.set(this.i18n.t('courseMap.multiNotAllowed', { name: node.label }));
       return;
     }
-    this.multiDraft.set(toggleDraftLeaf(draft, node.id));
+    this.setMultiDraft(toggleDraftLeaf(draft, node.id));
     this.liveAnnouncement.set(this.i18n.t('courseMap.multiAdded', { name: node.label }));
   }
 
@@ -2720,6 +2743,7 @@ export class CourseMapPageComponent {
     ]);
     const { draft, dropped } = draftFromRule(saved, known);
     this.multiOwnerId.set(owner.id);
+    this.multiMarked.set([]);
     this.multiDraft.set(this.flattenSingleGroups(draft));
     this.liveAnnouncement.set(
       dropped.length
@@ -2757,13 +2781,122 @@ export class CourseMapPageComponent {
     return !closesRequiresCycle(nodeId, ownerId, this.relationLinks());
   }
 
-  /** Takes an element out of the rule from the panel, wherever it sits in the tree. */
-  removeMultiRequirement(itemId: string): void {
+  /**
+   * Marks or unmarks a first-level operand so «Agrupar en Y / O» can wrap it with another one:
+   * the mark is for grouping, never for removing, and it is said in the live region.
+   */
+  toggleMultiOperand(operandId: string): void {
+    const row = this.multiRows().find(operand => operand.id === operandId);
+    if (!row || !this.multiDraft()) return;
+    const marked = this.multiMarked();
+    const wasMarked = marked.includes(operandId);
+    this.multiMarked.set(
+      wasMarked ? marked.filter(id => id !== operandId) : [...marked, operandId],
+    );
+    this.liveAnnouncement.set(this.markAnnouncementOf(row, !wasMarked));
+  }
+
+  /**
+   * Wraps what is marked in a new group with the given operator: an element and a whole group can
+   * be combined, which is how a group nests inside another one. The marks are cleared afterwards.
+   */
+  groupMultiOperands(mode: PrerequisiteMode): void {
     const draft = this.multiDraft();
     if (!draft) return;
-    this.multiDraft.set(removeDraftLeaf(draft, itemId));
+    const refs = this.markedRefs();
+    if (refs.length === 0) return;
+    const groupId = lastGroupId(draft) + 1;
+    this.setMultiDraft(groupMarkedOperands(draft, refs, mode, groupId));
+    this.multiMarked.set([]);
     this.liveAnnouncement.set(
-      this.i18n.t('courseMap.multiRemoved', { name: this.elementNameOf(itemId) }),
+      this.i18n.t('requirementsPicker.announce.grouped', { n: groupId, count: refs.length }),
+    );
+  }
+
+  /**
+   * Takes an operand out of the rule from the panel: a leaf wherever it sits, or the whole group of
+   * the first level, which leaves its elements in the rule instead of losing what was picked.
+   */
+  removeMultiRequirement(operandId: string): void {
+    const draft = this.multiDraft();
+    const row = this.multiRows().find(operand => operand.id === operandId);
+    if (!draft || !row) return;
+    if (row.kind === 'group') {
+      this.setMultiDraft(dissolveDraftGroup(draft, row.groupId));
+      this.liveAnnouncement.set(
+        this.i18n.t('requirementsPicker.announce.groupRemoved', { n: row.groupId }),
+      );
+      return;
+    }
+    this.setMultiDraft(removeDraftLeaf(draft, row.id));
+    this.liveAnnouncement.set(
+      this.i18n.t('courseMap.multiRemoved', { name: this.elementNameOf(row.id) }),
+    );
+  }
+
+  /** What is marked, as the domain points at it: a leaf by its element, a group by its id. */
+  private markedRefs(): RequirementRef[] {
+    const marked = this.multiMarked();
+    const rows = this.multiRows();
+    return rows.flatMap<RequirementRef>(row => {
+      if (!marked.includes(row.id)) return [];
+      return row.kind === 'group'
+        ? [{ kind: 'group', groupId: row.groupId }]
+        : [{ kind: 'leaf', itemId: row.id }];
+    });
+  }
+
+  /** Writes the draft and drops the marks of the operands it no longer has. */
+  private setMultiDraft(draft: RequirementDraft): void {
+    this.multiDraft.set(draft);
+    const ids = new Set(draft.operands.map(operand => operandRowId(operand)));
+    this.multiMarked.update(marked => marked.filter(id => ids.has(id)));
+  }
+
+  /** One operand of the first level as the panel paints it: a leaf with its place, or a group. */
+  private operandRowOf(operand: RequirementDraftNode): RequirementsRuleOperand {
+    if (operand.kind === 'leaf') {
+      return {
+        ...this.requirementRowOf(operand.itemId),
+        order: this.multiOrder().get(operand.itemId),
+      };
+    }
+    return {
+      id: operandRowId(operand),
+      kind: 'group',
+      groupId: operand.id,
+      op: operand.op,
+      memberCount: operand.operands.length,
+      members: operand.operands.map(child => this.ruleMemberOf(child)),
+    };
+  }
+
+  /** An element a group holds: a nested group is named as such, never taken apart one by one. */
+  private ruleMemberOf(operand: RequirementDraftNode): RequirementsRuleMember {
+    if (operand.kind === 'group') {
+      return {
+        id: operandRowId(operand),
+        kind: 'group',
+        name: this.i18n.t('requirementsPicker.groupLabel', { n: operand.id }),
+      };
+    }
+    const row = this.requirementRowOf(operand.itemId);
+    return { id: row.id, kind: row.kind, name: row.name };
+  }
+
+  /** What the live region says when a mark changes: a group by its number, an element by its name. */
+  private markAnnouncementOf(row: RequirementsRuleOperand, marked: boolean): string {
+    if (row.kind === 'group') {
+      return this.i18n.t(
+        marked
+          ? 'requirementsPicker.announce.groupMarked'
+          : 'requirementsPicker.announce.groupUnmarked',
+        { n: row.groupId },
+      );
+    }
+    return this.i18n.t(
+      marked ? 'requirementsPicker.announce.marked' : 'requirementsPicker.announce.unmarked',
+      { name: row.name },
     );
   }
 
@@ -2777,6 +2910,7 @@ export class CourseMapPageComponent {
     const wasOpen = this.multiOwnerId() !== null;
     this.multiOwnerId.set(null);
     this.multiDraft.set(null);
+    this.multiMarked.set([]);
     this.multiSaving.set(false);
     if (wasOpen && announce) {
       this.liveAnnouncement.set(this.i18n.t('courseMap.multiCancelled'));

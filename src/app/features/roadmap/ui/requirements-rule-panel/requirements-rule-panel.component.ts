@@ -1,8 +1,10 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericIcon,
   GenericSegmented,
   type GenericSegmentedOption,
@@ -18,7 +20,33 @@ export interface RequirementsRuleRow {
   readonly kind: 'node' | 'unit';
   /** Unit the node lives in, printed under its name; empty for a unit. */
   readonly unitName?: string;
+  /** 1-based place of the element in the rule, printed while the rule is being built on the map. */
+  readonly order?: number;
 }
+
+/** An element a group holds: it is read inside the group, never picked one by one. */
+export interface RequirementsRuleMember {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: 'node' | 'unit' | 'group';
+}
+
+/**
+ * A group of the rule, listed as one more operand of the level it sits in: it carries its own
+ * operator, how many elements it holds and those elements, painted read-only under it.
+ */
+export interface RequirementsRuleGroupRow {
+  readonly id: string;
+  readonly kind: 'group';
+  /** Place of the group in the draft, which is also how the screen names it: `Grupo 2`. */
+  readonly groupId: number;
+  readonly op: PrerequisiteMode;
+  readonly members: readonly RequirementsRuleMember[];
+  readonly memberCount: number;
+}
+
+/** A first-level operand of the rule: a plain element or a whole group. */
+export type RequirementsRuleOperand = RequirementsRuleRow | RequirementsRuleGroupRow;
 
 /**
  * The rule of a node or a unit, painted the way the prerequisites picker paints it: one list of
@@ -26,11 +54,23 @@ export interface RequirementsRuleRow {
  * the groups. It only paints and reports: the caller owns the rule and decides when to save it.
  * It is read in the selected node's fold and, with `editing`, it is the panel that builds the rule
  * the multi-selection on the map is picking.
+ *
+ * The list holds the first-level operands of the rule, so a group already built is one more row:
+ * marking rows and pressing «Agrupar en Y / O» combines them, which is how groups nest. Every mark
+ * and every action leaves through an output; the draft stays with the caller.
  */
 @Component({
   selector: 'app-requirements-rule-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericBadge, GenericButton, GenericIcon, GenericSegmented, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericIcon,
+    GenericSegmented,
+    NgTemplateOutlet,
+    TPipe,
+  ],
   styleUrl: './requirements-rule-panel.component.css',
   template: `
     <section
@@ -58,37 +98,76 @@ export interface RequirementsRuleRow {
         </p>
       } @else {
         <ul class="picked-list">
-          @for (row of rows(); track row.id; let position = $index) {
+          @for (row of rows(); track row.id) {
             <li class="picked-row">
-              @if (editing()) {
-                <span class="picked-order" aria-hidden="true">{{ position + 1 }}</span>
-              }
-              <span class="picked-text">
-                <generic-badge size="sm" [tone]="row.kind === 'node' ? 'neutral' : 'primary'">
-                  {{
-                    (row.kind === 'node'
-                      ? 'requirementsPicker.kindNode'
-                      : 'requirementsPicker.kindUnit'
-                    ) | t
-                  }}
-                </generic-badge>
-                <span class="picked-name">{{ row.name }}</span>
-                @if (row.unitName) {
-                  <span class="picked-unit">{{ row.unitName }}</span>
+              <div class="picked-main">
+                @if (editing()) {
+                  <button
+                    type="button"
+                    genericButton
+                    variant="quiet"
+                    size="sm"
+                    class="picked-mark"
+                    [attr.aria-pressed]="isMarked(row.id)"
+                    [attr.aria-label]="markLabel(row)"
+                    (click)="mark.emit(row.id)"
+                  >
+                    <ng-container
+                      [ngTemplateOutlet]="operandBody"
+                      [ngTemplateOutletContext]="{ $implicit: row }"
+                    />
+                  </button>
+                } @else {
+                  <span class="picked-mark">
+                    <ng-container
+                      [ngTemplateOutlet]="operandBody"
+                      [ngTemplateOutletContext]="{ $implicit: row }"
+                    />
+                  </span>
                 }
-              </span>
-              <generic-button
-                iconOnly
-                variant="quiet"
-                size="sm"
-                [ariaLabel]="'requirementsPicker.removeAria' | t: { name: row.name }"
-                (click)="remove.emit(row.id)"
-              >
-                <generic-icon name="close" [size]="16" />
-              </generic-button>
+                <generic-button
+                  iconOnly
+                  variant="quiet"
+                  size="sm"
+                  [ariaLabel]="removeLabel(row)"
+                  (click)="remove.emit(row.id)"
+                >
+                  <generic-icon name="close" [size]="16" />
+                </generic-button>
+              </div>
+
+              @if (asGroup(row); as groupRow) {
+                <!-- What the group holds is read here, never picked one by one: it is one operand. -->
+                <ul
+                  class="group-members"
+                  [attr.aria-label]="
+                    'requirementsPicker.groupMembersLabel' | t: { n: groupRow.groupId }
+                  "
+                >
+                  @for (member of groupRow.members; track member.id) {
+                    <li class="group-member">
+                      <span class="group-member-kind">{{ memberKindKey(member.kind) | t }}</span>
+                      <span class="group-member-name">{{ member.name }}</span>
+                    </li>
+                  }
+                </ul>
+              }
             </li>
           }
         </ul>
+
+        <!-- Two or more operands marked: wrap them in a new group, which is how groups nest. -->
+        @if (showsGroupActions()) {
+          <div class="group-actions">
+            <generic-button variant="secondary" size="sm" (click)="group.emit('AND')">
+              {{ 'requirementsPicker.groupAnd' | t }}
+            </generic-button>
+            <generic-button variant="secondary" size="sm" (click)="group.emit('OR')">
+              {{ 'requirementsPicker.groupOr' | t }}
+            </generic-button>
+          </div>
+          <p class="hint">{{ 'requirementsPicker.groupHint' | t }}</p>
+        }
 
         @if (showsMode()) {
           <generic-segmented
@@ -113,12 +192,51 @@ export interface RequirementsRuleRow {
         </generic-button>
       }
     </section>
+
+    <!-- What a row paints: inside the button that marks it, or as plain text in the read-only fold. -->
+    <ng-template #operandBody let-row>
+      @if (asGroup(row); as groupRow) {
+        <generic-badge size="sm" tone="primary">
+          {{ (groupRow.op === 'OR' ? 'requirementsPicker.opOr' : 'requirementsPicker.opAnd') | t }}
+        </generic-badge>
+        <span class="picked-text">
+          <span class="picked-name">
+            {{ 'requirementsPicker.groupLabel' | t: { n: groupRow.groupId } }}
+          </span>
+          <span class="picked-unit">
+            {{ 'requirementsPicker.groupMembers' | t: { n: groupRow.memberCount } }}
+          </span>
+        </span>
+      } @else if (asLeaf(row); as leaf) {
+        @if (editing() && leaf.order) {
+          <span class="picked-order" aria-hidden="true">{{ leaf.order }}</span>
+        }
+        <generic-badge size="sm" [tone]="leaf.kind === 'node' ? 'neutral' : 'primary'">
+          {{
+            (leaf.kind === 'node' ? 'requirementsPicker.kindNode' : 'requirementsPicker.kindUnit')
+              | t
+          }}
+        </generic-badge>
+        <span class="picked-text">
+          <span class="picked-name">{{ leaf.name }}</span>
+          @if (leaf.unitName) {
+            <span class="picked-unit">{{ leaf.unitName }}</span>
+          }
+        </span>
+      }
+      @if (isMarked(row.id)) {
+        <generic-icon name="check" [size]="16" />
+      }
+    </ng-template>
   `,
 })
 export class RequirementsRulePanelComponent {
   private readonly i18n = inject(I18nPort);
 
-  readonly rows = input.required<readonly RequirementsRuleRow[]>();
+  /** First-level operands of the rule, in the order they will be saved. */
+  readonly rows = input.required<readonly RequirementsRuleOperand[]>();
+  /** Ids of the operands marked to be grouped; a mark never removes anything from the rule. */
+  readonly marked = input<readonly string[]>([]);
   readonly mode = input<PrerequisiteMode>('AND');
   /**
    * The rule is being built on the map instead of being read in a fold: the panel then numbers
@@ -130,6 +248,11 @@ export class RequirementsRulePanelComponent {
   readonly submitLabel = input('');
   readonly submitDisabled = input(false);
 
+  /** An operand was marked or unmarked; the caller owns the mark. */
+  readonly mark = output<string>();
+  /** Wrap what is marked in a new group with this operator. */
+  readonly group = output<PrerequisiteMode>();
+  /** Take that operand out of the rule: a leaf, or the whole group. */
   readonly remove = output<string>();
   readonly modeChange = output<PrerequisiteMode>();
   readonly submitRule = output<void>();
@@ -142,8 +265,56 @@ export class RequirementsRulePanelComponent {
     ];
   });
 
-  /** All / any only means something with two or more elements at the root. */
+  /** All / any only means something with two or more operands at the root. */
   readonly showsMode = computed(() => this.rows().length > 1);
+
+  /** Grouping needs two operands: one alone is already what it is. */
+  readonly showsGroupActions = computed(() => this.marked().length > 1);
+
+  isMarked(rowId: string): boolean {
+    return this.marked().includes(rowId);
+  }
+
+  /** The row as a group, or null when it is a plain element; the template narrows with it. */
+  asGroup(row: RequirementsRuleOperand): RequirementsRuleGroupRow | null {
+    return row.kind === 'group' ? row : null;
+  }
+
+  /** The row as a plain element, or null when it is a group. */
+  asLeaf(row: RequirementsRuleOperand): RequirementsRuleRow | null {
+    return row.kind === 'group' ? null : row;
+  }
+
+  /** Accessible name of the mark control: it says what marking the row does, not only that it is on. */
+  markLabel(row: RequirementsRuleOperand): string {
+    if (row.kind === 'group') {
+      return this.i18n.t(
+        this.isMarked(row.id)
+          ? 'requirementsPicker.unmarkGroupAria'
+          : 'requirementsPicker.markGroupAria',
+        { n: row.groupId },
+      );
+    }
+    return this.i18n.t(
+      this.isMarked(row.id)
+        ? 'requirementsPicker.unmarkLeafAria'
+        : 'requirementsPicker.markLeafAria',
+      { name: row.name },
+    );
+  }
+
+  /** Accessible name of the removal: a group leaves as a group, keeping what it held. */
+  removeLabel(row: RequirementsRuleOperand): string {
+    return row.kind === 'group'
+      ? this.i18n.t('requirementsPicker.removeGroupAria', { n: row.groupId })
+      : this.i18n.t('requirementsPicker.removeAria', { name: row.name });
+  }
+
+  /** Dictionary key of the word that names what an element of a group is. */
+  memberKindKey(kind: RequirementsRuleMember['kind']): string {
+    if (kind === 'group') return 'requirementsPicker.groupKind';
+    return kind === 'node' ? 'requirementsPicker.kindNode' : 'requirementsPicker.kindUnit';
+  }
 
   onModeChange(value: string): void {
     this.modeChange.emit(value === 'OR' ? 'OR' : 'AND');

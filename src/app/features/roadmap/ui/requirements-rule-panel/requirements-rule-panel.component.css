@@ -36,17 +36,34 @@
   list-style: none;
 }
 
-/* A chosen element reads as chosen: tinted, with the accent on its start edge. */
+/* A chosen operand reads as chosen: tinted, with the accent on its start edge. */
 .picked-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border: 1px solid color-mix(in srgb, var(--tpi-primary) 40%, var(--tpi-border));
   border-inline-start: 4px solid var(--tpi-primary);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
+}
+
+/* The row is the control that marks the operand: the × beside it never shares its click. */
+.picked-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.picked-mark {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  text-align: start;
 }
 
 /* Place of the element in the rule the map is building: the same number the node shows. */
@@ -80,6 +97,44 @@
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
   overflow-wrap: anywhere;
+}
+
+/* What a group holds is read under it, indented: the group is one operand, not its parts. */
+.group-members {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0 0 0 var(--space-3);
+  border-inline-start: 1px dashed var(--tpi-border);
+  list-style: none;
+}
+
+.group-member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.group-member-kind {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-small);
+}
+
+.group-member-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Grouping shows up only with something to combine: two marked operands. */
+.group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 /* The action that saves the rule fills the block: it is the end of the panel, not a mid step. */

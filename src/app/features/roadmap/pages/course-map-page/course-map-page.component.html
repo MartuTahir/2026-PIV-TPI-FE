@@ -623,9 +623,12 @@
           <app-requirements-rule-panel
             [editing]="true"
             [rows]="multiRows()"
+            [marked]="multiMarked()"
             [mode]="multiMode()"
             [submitLabel]="multiSubmitLabel()"
             [submitDisabled]="multiSaving()"
+            (mark)="toggleMultiOperand($event)"
+            (group)="groupMultiOperands($event)"
             (remove)="removeMultiRequirement($event)"
             (modeChange)="setMultiMode($event)"
             (submitRule)="saveMultiRequirements()"

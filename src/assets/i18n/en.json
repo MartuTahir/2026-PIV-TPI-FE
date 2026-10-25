@@ -18917,8 +18917,13 @@
     "removeGroupAria": "Remove group {{ n }} and keep its elements",
     "markGroupAria": "Mark group {{ n }} to group it with another element",
     "unmarkGroupAria": "Unmark group {{ n }}",
+    "markLeafAria": "Mark “{{ name }}” to group it with another element",
+    "unmarkLeafAria": "Unmark “{{ name }}”",
     "groupEmpty": "This group has no elements.",
     "markedGroups": "{{ n }} groups marked to be grouped.",
+    "groupKind": "Group",
+    "groupMembers": "{{ n }} elements",
+    "groupMembersLabel": "Elements of group {{ n }}",
     "opLabel": "Combined with:",
     "opAnd": "All (AND)",
     "opOr": "Any (OR)",
@@ -18947,7 +18952,9 @@
       "grouped": "Group {{ n }} created with {{ count }} elements.",
       "groupRemoved": "Group {{ n }} removed; its elements stay in the rule.",
       "groupMarked": "Group {{ n }} marked to be grouped.",
-      "groupUnmarked": "Group {{ n }} unmarked."
+      "groupUnmarked": "Group {{ n }} unmarked.",
+      "marked": "“{{ name }}” marked for grouping.",
+      "unmarked": "“{{ name }}” unmarked."
     }
   },
   "inventoryRm": {
