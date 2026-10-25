@@ -146,12 +146,12 @@ describe('TriggerCatalogPageComponent', () => {
     expect(firstRowText).toContain('Nuevo Curso Creado');
     expect(firstRowText).not.toContain('CURSO_NUEVO');
     expect(firstRowText).toContain('Asignada');
-    expect(firstRowText).toContain('ACTIVO');
+    expect(firstRowText).toContain('Activo');
     expect(firstRowText).toContain('Configurable');
 
     const secondRowText = rows[1]?.textContent ?? '';
     expect(secondRowText).not.toContain('RANKING_P10_ALERTA');
-    expect(secondRowText).toContain('INACTIVO');
+    expect(secondRowText).toContain('Inactivo');
     expect(secondRowText).toContain('Protegido');
   });
 
