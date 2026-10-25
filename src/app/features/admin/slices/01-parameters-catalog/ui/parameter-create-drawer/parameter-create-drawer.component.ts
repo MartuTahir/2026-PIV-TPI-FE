@@ -14,14 +14,20 @@ import {
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericCombobox,
+  GenericComboboxOption,
+  GenericDataList,
   GenericDrawer,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
+  GenericStepper,
+  type GenericStep,
   GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -40,6 +46,7 @@ import {
   type ParameterRejection,
   type ParameterValueType,
 } from '../../data-access/parameter-definition-creation.models';
+import { parseCatalogDefaultValue } from '../../data-access/catalog-default-value';
 import {
   isNonNegativeInteger,
   isValidRegex,
@@ -74,19 +81,23 @@ function stringifyDefaultValue(value: unknown): string {
  * Drawer form for creating a new dynamic parameter definition (HU18, S3-07).
  *
  * Accessible by keyboard through OverlayFocusDirective, powered by signals,
- * and composed strictly with @2026-p4-fe/ui GenericDrawer components.
+ * guided by GenericStepper, and composed strictly with @2026-p4-fe/ui GenericDrawer components.
  */
 @Component({
   selector: 'app-parameter-create-drawer',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericCombobox,
+    GenericDataList,
     GenericDrawer,
     GenericInput,
     GenericSelect,
     GenericSpinner,
+    GenericStepper,
     GenericTextarea,
     GenericTitle,
     HelpHintComponent,
@@ -106,10 +117,12 @@ export class ParameterCreateDrawerComponent {
 
   readonly open = input.required<boolean>();
   readonly defaultClassification = input<ParameterClassification>('COURSE');
+  readonly lockClassification = input<boolean>(false);
   readonly submitting = input<boolean>(false);
   readonly requestError = input<string | null>(null);
   readonly ownerMicroservice = model('T12_BACKOFFICE');
   readonly capabilities = input<readonly ParameterCapability[]>([]);
+  readonly catalogVersion = input<number | null>(null);
   readonly rejectedCapabilities = input<readonly ParameterRejection[]>([]);
   readonly capabilitiesLoading = input(false);
   readonly capabilitiesFailed = input(false);
@@ -118,6 +131,8 @@ export class ParameterCreateDrawerComponent {
   readonly cancelled = output<void>();
   readonly retryCapabilities = output<void>();
 
+  readonly currentStep = signal<number>(0);
+
   readonly selectedCapabilityKey = signal<string>(MANUAL_CAPABILITY);
 
   readonly selectedCapability = computed<ParameterCapability | undefined>(() => {
@@ -125,44 +140,56 @@ export class ParameterCreateDrawerComponent {
     if (key === MANUAL_CAPABILITY) {
       return undefined;
     }
-    return this.capabilities().find(c => c.param_key === key);
+    return this.capabilities().find(c => c.param_key === key && c.status === 'OFFERED');
   });
 
+  readonly isManualMode = computed(() => this.selectedCapabilityKey() === MANUAL_CAPABILITY);
+  readonly isCatalogMode = computed(() => !this.isManualMode());
   readonly isCapabilityLocked = computed(() => this.selectedCapability() !== undefined);
 
-  readonly capabilityOptions = computed<GenericSelectOption[]>(() => {
+  readonly capabilityOptions = computed<GenericComboboxOption[]>(() => {
     this.i18n.lang();
     const caps = this.capabilities();
-    const options: GenericSelectOption[] = [
+    const options: GenericComboboxOption[] = [
       {
         value: MANUAL_CAPABILITY,
         label: this.i18n.t('admin.backoffice.parameters.create.freeEntryOption'),
       },
     ];
-    for (const cap of caps) {
-      const plannedSuffix =
-        cap.readiness === 'PLANNED'
-          ? ` (${this.i18n.t('admin.backoffice.parameters.create.plannedSuffix')})`
-          : '';
+    for (const cap of caps.filter(candidate => candidate.status === 'OFFERED')) {
       options.push({
         value: cap.param_key,
-        label: `${cap.name} (${cap.param_key})${plannedSuffix}`,
+        label: cap.name,
+        description: cap.description ? `${cap.param_key} · ${cap.description}` : cap.param_key,
+        badge:
+          cap.readiness === 'PLANNED'
+            ? this.i18n.t('admin.backoffice.parameters.create.plannedSuffix')
+            : undefined,
       });
     }
     return options;
   });
 
   onOwnerMicroserviceChange(owner: string): void {
+    if (owner === this.ownerMicroservice()) return;
     this.ownerMicroservice.set(owner);
     this.selectedCapabilityKey.set(MANUAL_CAPABILITY);
+    this.resetManualFields();
   }
 
   onCapabilityChange(key: string): void {
-    this.selectedCapabilityKey.set(key);
-    const capability = this.capabilities().find(candidate => candidate.param_key === key);
-    if (capability) {
-      this.applyCapability(capability);
+    if (key === MANUAL_CAPABILITY) {
+      if (this.isManualMode()) return;
+      this.selectedCapabilityKey.set(key);
+      this.resetManualFields();
+      return;
     }
+    const capability = this.capabilities().find(
+      candidate => candidate.param_key === key && candidate.status === 'OFFERED',
+    );
+    if (!capability) return;
+    this.selectedCapabilityKey.set(key);
+    this.applyCapability(capability);
   }
 
   private applyCapability(capability: ParameterCapability): void {
@@ -205,6 +232,8 @@ export class ParameterCreateDrawerComponent {
     }
 
     this.defaultValue.set(stringifyDefaultValue(capability.default_value));
+    this.catalogBooleanValue.set(capability.default_value === true);
+    this.touched.set(false);
   }
 
   // Options for selectors with dynamic reactive localization
@@ -239,6 +268,68 @@ export class ParameterCreateDrawerComponent {
   readonly parameterType = linkedSignal(() => this.defaultClassification());
   readonly valueType = signal<ParameterValueType>('INTEGER');
   readonly defaultValue = signal('');
+  readonly catalogBooleanValue = signal(false);
+  readonly catalogAllowsBlank = computed(
+    () => this.selectedCapability()?.validation_rules?.['allow_blank'] === true,
+  );
+  readonly catalogParsedDefault = computed(() => {
+    const capability = this.selectedCapability();
+    return capability
+      ? parseCatalogDefaultValue(
+          capability.value_type,
+          this.defaultValue(),
+          this.catalogBooleanValue(),
+          capability.validation_rules,
+        )
+      : { value: undefined, errorKey: 'courses.parameters.dynamicValue.errors.required' };
+  });
+  readonly catalogDefaultError = computed(() => {
+    const key = this.catalogParsedDefault().errorKey;
+    return key ? this.i18n.t(key) : '';
+  });
+  readonly valueError = computed(() =>
+    this.isCatalogMode() ? this.catalogDefaultError() : this.defaultValueError(),
+  );
+  readonly capabilityDetails = computed(() => {
+    this.i18n.lang();
+    const capability = this.selectedCapability();
+    if (!capability) return [];
+    const type = VALUE_TYPE_KEYS.find(option => option.value === capability.value_type);
+    return [
+      {
+        label: this.i18n.t('admin.backoffice.parameters.create.keyLabel'),
+        value: capability.param_key,
+      },
+      {
+        label: this.i18n.t('admin.backoffice.parameters.create.nameLabel'),
+        value: capability.name,
+      },
+      {
+        label: this.i18n.t('admin.backoffice.parameters.create.descriptionLabel'),
+        value:
+          capability.description ??
+          this.i18n.t('admin.backoffice.parameters.create.catalogNoDescription'),
+        wide: true,
+      },
+      {
+        label: this.i18n.t('admin.backoffice.parameters.create.paramTypeLabel'),
+        value: this.i18n.t(
+          capability.parameter_type === 'COURSE'
+            ? 'admin.backoffice.parameters.create.paramTypes.course'
+            : 'admin.backoffice.parameters.create.paramTypes.system',
+        ),
+      },
+      {
+        label: this.i18n.t('admin.backoffice.parameters.create.valueTypeLabel'),
+        value: type ? this.i18n.t(type.labelKey) : capability.value_type,
+      },
+      {
+        label: this.i18n.t('admin.backoffice.parameters.create.rulesTitle'),
+        value: this.formatCapabilityRules(capability.validation_rules),
+        wide: true,
+      },
+    ];
+  });
 
   // Rules fields
   readonly minVal = signal('');
@@ -289,6 +380,23 @@ export class ParameterCreateDrawerComponent {
         return '["item1", "item2"]';
       default:
         return '';
+    }
+  });
+
+  readonly defaultValueHint = computed(() => {
+    switch (this.valueType()) {
+      case 'INTEGER':
+        return this.i18n.t('admin.backoffice.parameters.create.defaultValueIntegerHint');
+      case 'DECIMAL':
+        return this.i18n.t('admin.backoffice.parameters.create.defaultValueDecimalHint');
+      case 'STRING':
+        return this.i18n.t('admin.backoffice.parameters.create.defaultValueStringHint');
+      case 'ARRAY':
+        return this.i18n.t('admin.backoffice.parameters.create.defaultValueArrayHint');
+      case 'OBJECT':
+        return this.i18n.t('admin.backoffice.parameters.create.defaultValueObjectHint');
+      default:
+        return this.i18n.t('admin.backoffice.parameters.create.defaultValueHint');
     }
   });
 
@@ -363,62 +471,16 @@ export class ParameterCreateDrawerComponent {
   });
 
   readonly numericRangeError = computed(() => {
-    if (!this.isNumericType() || this.minValError() || this.maxValError()) {
+    if (!this.isNumericType()) {
       return '';
     }
-    const min = this.minVal().trim();
-    const max = this.maxVal().trim();
-    if (min !== '' && max !== '' && Number(min) > Number(max)) {
-      return this.i18n.t('admin.backoffice.parameters.create.validation.numericRangeOrder');
-    }
-    return '';
+    return this.rangeOrderError(
+      this.minVal(),
+      this.maxVal(),
+      this.minValError() || this.maxValError(),
+      'admin.backoffice.parameters.create.validation.numericRangeOrder',
+    );
   });
-
-  readonly minLengthError = computed(() =>
-    this.isStringType() ? this.countError(this.minLength()) : '',
-  );
-
-  readonly maxLengthError = computed(() =>
-    this.isStringType() ? this.countError(this.maxLength()) : '',
-  );
-
-  readonly lengthRangeError = computed(() =>
-    this.isStringType()
-      ? this.rangeOrderError(
-          this.minLength(),
-          this.maxLength(),
-          this.minLengthError() || this.maxLengthError(),
-          'admin.backoffice.parameters.create.validation.lengthRangeOrder',
-        )
-      : '',
-  );
-
-  readonly patternError = computed(() => {
-    const raw = this.trimmedPattern();
-    if (!this.isStringType() || raw === '' || isValidRegex(raw)) {
-      return '';
-    }
-    return this.i18n.t('admin.backoffice.parameters.create.validation.patternInvalid');
-  });
-
-  readonly minItemsError = computed(() =>
-    this.isArrayType() ? this.countError(this.minItems()) : '',
-  );
-
-  readonly maxItemsError = computed(() =>
-    this.isArrayType() ? this.countError(this.maxItems()) : '',
-  );
-
-  readonly itemsRangeError = computed(() =>
-    this.isArrayType()
-      ? this.rangeOrderError(
-          this.minItems(),
-          this.maxItems(),
-          this.minItemsError() || this.maxItemsError(),
-          'admin.backoffice.parameters.create.validation.itemsRangeOrder',
-        )
-      : '',
-  );
 
   readonly jsonRulesError = computed(() => {
     if (!this.isObjectType()) {
@@ -439,14 +501,62 @@ export class ParameterCreateDrawerComponent {
     }
   });
 
+  readonly minLengthError = computed(() => {
+    if (!this.isStringType()) return '';
+    return this.countError(this.minLength());
+  });
+
+  readonly maxLengthError = computed(() => {
+    if (!this.isStringType()) return '';
+    return this.countError(this.maxLength());
+  });
+
+  readonly lengthRangeError = computed(() => {
+    if (!this.isStringType()) return '';
+    return this.rangeOrderError(
+      this.minLength(),
+      this.maxLength(),
+      this.minLengthError() || this.maxLengthError(),
+      'admin.backoffice.parameters.create.validation.lengthRangeOrder',
+    );
+  });
+
+  readonly patternError = computed(() => {
+    if (!this.isStringType()) return '';
+    const val = this.trimmedPattern();
+    if (val === '' || isValidRegex(val)) return '';
+    return this.i18n.t('admin.backoffice.parameters.create.validation.patternInvalid');
+  });
+
+  readonly minItemsError = computed(() => {
+    if (!this.isArrayType()) return '';
+    return this.countError(this.minItems());
+  });
+
+  readonly maxItemsError = computed(() => {
+    if (!this.isArrayType()) return '';
+    return this.countError(this.maxItems());
+  });
+
+  readonly itemsRangeError = computed(() => {
+    if (!this.isArrayType()) return '';
+    return this.rangeOrderError(
+      this.minItems(),
+      this.maxItems(),
+      this.minItemsError() || this.maxItemsError(),
+      'admin.backoffice.parameters.create.validation.itemsRangeOrder',
+    );
+  });
+
   readonly defaultValueError = computed(() => {
     const raw = this.defaultValue().trim();
-    if (!raw) {
+    if (!raw && (!this.isStringType() || !this.allowBlank())) {
       return this.i18n.t('admin.backoffice.parameters.create.validation.defaultValueRequired');
     }
+
     switch (this.valueType()) {
       case 'INTEGER': {
-        if (!/^-?\d+$/.test(raw)) {
+        if (!/^-?\d+$/.test(raw) || !Number.isInteger(Number(raw))) {
           return this.i18n.t(
             'admin.backoffice.parameters.create.validation.defaultValueInvalidInteger',
           );
@@ -533,8 +643,66 @@ export class ParameterCreateDrawerComponent {
     }
   });
 
-  readonly isValid = computed(
-    () =>
+  readonly isStep0Valid = computed(() => {
+    if (!this.ownerMicroservice()) return false;
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return false;
+    if (this.isCatalogMode()) {
+      return this.selectedCapability() !== undefined;
+    }
+    return true;
+  });
+
+  readonly isStep1Valid = computed(() => {
+    if (this.isCatalogMode()) {
+      return this.selectedCapability() !== undefined;
+    }
+    return (
+      !this.keyError() &&
+      !this.nameError() &&
+      !this.minValError() &&
+      !this.maxValError() &&
+      !this.numericRangeError() &&
+      !this.jsonRulesError() &&
+      !this.minLengthError() &&
+      !this.maxLengthError() &&
+      !this.lengthRangeError() &&
+      !this.patternError() &&
+      !this.minItemsError() &&
+      !this.maxItemsError() &&
+      !this.itemsRangeError()
+    );
+  });
+
+  readonly isStep2Valid = computed(() => {
+    return this.isCatalogMode() ? !this.catalogDefaultError() : !this.defaultValueError();
+  });
+
+  readonly steps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: 'source',
+        label: this.i18n.t('admin.backoffice.parameters.create.sourceStepTitle'),
+        locked: false,
+      },
+      {
+        id: 'details',
+        label: this.i18n.t('admin.backoffice.parameters.create.detailsStepTitle'),
+        locked: !this.isStep0Valid(),
+      },
+      {
+        id: 'initial_value',
+        label: this.i18n.t('admin.backoffice.parameters.create.initialValueStepTitle'),
+        locked: !this.isStep0Valid() || !this.isStep1Valid(),
+      },
+    ];
+  });
+
+  readonly isValid = computed(() => {
+    if (this.isCatalogMode()) {
+      return this.selectedCapability() !== undefined && !this.catalogDefaultError();
+    }
+    return (
       !this.keyError() &&
       !this.nameError() &&
       !this.defaultValueError() &&
@@ -548,8 +716,9 @@ export class ParameterCreateDrawerComponent {
       !this.patternError() &&
       !this.minItemsError() &&
       !this.maxItemsError() &&
-      !this.itemsRangeError(),
-  );
+      !this.itemsRangeError()
+    );
+  });
 
   constructor() {
     effect(() => {
@@ -557,6 +726,48 @@ export class ParameterCreateDrawerComponent {
         untracked(() => this.resetForm());
       }
     });
+  }
+
+  onStepClick(event: { step: GenericStep; index: number }): void {
+    if (event.step.locked) return;
+    this.goToStep(event.index);
+  }
+
+  goToStep(index: number): void {
+    if (index < 0 || index > 2) return;
+    if (index >= 1 && !this.isStep0Valid()) {
+      this.touched.set(true);
+      return;
+    }
+    if (index >= 2 && !this.isStep1Valid()) {
+      this.touched.set(true);
+      this.focusFirstInvalid();
+      return;
+    }
+    this.currentStep.set(index);
+  }
+
+  nextStep(): void {
+    if (this.currentStep() === 0) {
+      if (!this.isStep0Valid()) {
+        this.touched.set(true);
+        return;
+      }
+      this.currentStep.set(1);
+    } else if (this.currentStep() === 1) {
+      if (!this.isStep1Valid()) {
+        this.touched.set(true);
+        this.focusFirstInvalid();
+        return;
+      }
+      this.currentStep.set(2);
+    }
+  }
+
+  previousStep(): void {
+    if (this.currentStep() > 0) {
+      this.currentStep.set(this.currentStep() - 1);
+    }
   }
 
   onCancel(): void {
@@ -569,8 +780,34 @@ export class ParameterCreateDrawerComponent {
 
   onSubmit(): void {
     this.touched.set(true);
-    if (!this.isValid() || this.submitting()) {
+    if (!this.isStep0Valid()) {
+      this.currentStep.set(0);
+      return;
+    }
+    if (!this.isStep1Valid()) {
+      this.currentStep.set(1);
       this.focusFirstInvalid();
+      return;
+    }
+    if (!this.isValid() || this.submitting()) {
+      this.currentStep.set(2);
+      this.focusFirstInvalid();
+      return;
+    }
+
+    if (this.isCatalogMode()) {
+      const capability = this.selectedCapability();
+      if (!capability) return;
+      this.created.emit({
+        param_key: capability.param_key,
+        name: capability.name,
+        description: capability.description,
+        owner_microservice: this.ownerMicroservice(),
+        parameter_type: capability.parameter_type,
+        value_type: capability.value_type,
+        default_value: this.catalogParsedDefault().value,
+        validation_rules: capability.validation_rules ?? null,
+      });
       return;
     }
 
@@ -649,14 +886,20 @@ export class ParameterCreateDrawerComponent {
   }
 
   private resetForm(): void {
+    this.currentStep.set(0);
     this.selectedCapabilityKey.set(MANUAL_CAPABILITY);
+    this.ownerMicroservice.set('T12_BACKOFFICE');
+    this.resetManualFields();
+  }
+
+  private resetManualFields(): void {
     this.paramKey.set('');
     this.name.set('');
     this.description.set('');
-    this.ownerMicroservice.set('T12_BACKOFFICE');
     this.parameterType.set(this.defaultClassification());
     this.valueType.set('INTEGER');
     this.defaultValue.set('');
+    this.catalogBooleanValue.set(false);
     this.minVal.set('');
     this.maxVal.set('');
     this.jsonRules.set('');
@@ -667,6 +910,55 @@ export class ParameterCreateDrawerComponent {
     this.minItems.set('');
     this.maxItems.set('');
     this.touched.set(false);
+  }
+
+  private formatCapabilityRules(rules: Record<string, unknown> | null | undefined): string {
+    if (!rules || Object.keys(rules).length === 0) {
+      return this.i18n.t('admin.backoffice.parameters.create.catalogNoRules');
+    }
+    const labels: Record<string, string> = {
+      min: 'minLabel',
+      max: 'maxLabel',
+      min_length: 'minLengthLabel',
+      max_length: 'maxLengthLabel',
+      pattern: 'patternLabel',
+      allow_blank: 'allowBlankLabel',
+      min_items: 'minItemsLabel',
+      max_items: 'maxItemsLabel',
+      required_keys: 'catalogRequiredKeys',
+      min_properties: 'catalogMinProperties',
+      max_properties: 'catalogMaxProperties',
+      value_min: 'catalogValueMin',
+      value_max: 'catalogValueMax',
+    };
+    const parts: string[] = [];
+    let additional = 0;
+    for (const [key, value] of Object.entries(rules)) {
+      const label = labels[key];
+      if (!label) {
+        additional += 1;
+        continue;
+      }
+      const displayValue =
+        typeof value === 'boolean'
+          ? this.i18n.t(
+              value
+                ? 'admin.backoffice.parameters.create.catalogYes'
+                : 'admin.backoffice.parameters.create.catalogNo',
+            )
+          : Array.isArray(value)
+            ? value.join(', ')
+            : String(value);
+      parts.push(`${this.i18n.t(`admin.backoffice.parameters.create.${label}`)}: ${displayValue}`);
+    }
+    if (additional > 0) {
+      parts.push(
+        this.i18n.t('admin.backoffice.parameters.create.catalogAdditionalRules', {
+          count: additional,
+        }),
+      );
+    }
+    return parts.join(' · ');
   }
 
   /** Rules of a STRING: only what the person filled in; blank text is refused by default. */

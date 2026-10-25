@@ -8,6 +8,6 @@
   } @else if (segment.kind === 'text') {
     <p class="markdown-plain">{{ segment.text }}</p>
   } @else {
-    <div class="markdown-html" [innerHTML]="segment.html"></div>
+    <div class="markdown-html" [class.is-document]="asDocument()" [innerHTML]="segment.html"></div>
   }
 }

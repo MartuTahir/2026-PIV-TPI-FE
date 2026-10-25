@@ -175,15 +175,6 @@
             [(value)]="description"
           />
 
-          @if (kind() === 'node' && isNew() && isChallengeType() && canCreateChallenge()) {
-            <div class="create-challenge">
-              <generic-button variant="secondary" size="sm" (click)="requestNewChallenge()">
-                {{ 'entityEditor.createChallenge' | t }}
-              </generic-button>
-              <p class="field-hint">{{ 'entityEditor.createChallengeHint' | t }}</p>
-            </div>
-          }
-
           <!-- From «Actividad o recurso» the menu already chose the type. -->
           @if (kind() === 'node' && !hideNodeType() && !contentFromMenu()) {
             <generic-select
@@ -448,126 +439,158 @@
                 {{ 'entityEditor.challengeArchivedBody' | t }}
               </generic-callout>
             }
-            @switch (challengeCatalog().status) {
-              @case ('loading') {
-                <div aria-live="polite" role="status">
-                  <generic-spinner size="sm" [label]="'challengePool.loading' | t" />
-                </div>
-              }
-              @case ('error') {
-                <generic-callout
-                  tone="danger"
-                  [live]="false"
-                  [title]="'challengePool.errorTitle' | t"
-                >
-                  {{ 'challengePool.errorKeep' | t }}
+            <generic-segmented
+              [label]="'entityEditor.challengeSource' | t"
+              [options]="challengeTabOptions()"
+              [value]="challengeTab()"
+              (valueChange)="setChallengeTab($event)"
+            />
+            @if (challengeTab() === 'new') {
+              <generic-callout
+                tone="info"
+                [live]="false"
+                [title]="'entityEditor.newChallengeTitle' | t"
+              >
+                {{ 'entityEditor.newChallengeBody' | t }}
+                @if (canAuthorChallenge()) {
                   <generic-button
                     action
-                    variant="ghost"
-                    size="sm"
-                    (click)="retryChallengePool.emit()"
+                    variant="secondary"
+                    [disabled]="challengeAuthoring()"
+                    (click)="requestNewChallenge()"
                   >
-                    {{ 'challengePool.retry' | t }}
-                  </generic-button>
-                </generic-callout>
-              }
-              @case ('empty') {
-                <generic-callout
-                  tone="warning"
-                  [live]="false"
-                  [title]="'challengePool.emptyTitle' | t"
-                >
-                  {{ 'entityEditor.challengeList.emptyBody' | t }}
-                  <generic-button
-                    action
-                    variant="ghost"
-                    size="sm"
-                    (click)="retryChallengePool.emit()"
-                  >
-                    {{ 'challengePool.reload' | t }}
-                  </generic-button>
-                </generic-callout>
-              }
-              @default {
-                <div class="challenge-filters">
-                  <generic-search-field
-                    class="challenge-search"
-                    [label]="'entityEditor.challengeList.search' | t"
-                    [placeholder]="'entityEditor.challengeList.searchPlaceholder' | t"
-                    [clearLabel]="'challengePool.clear' | t"
-                    [value]="challengeSearch()"
-                    (valueChange)="challengeSearch.set($event)"
-                  />
-                  <generic-select
-                    [label]="'entityEditor.challengeList.type' | t"
-                    [options]="challengeTypeOptions()"
-                    [value]="challengeTypeFilter()"
-                    (valueChange)="setChallengeTypeFilter($event)"
-                  />
-                  <generic-select
-                    [label]="'entityEditor.challengeList.difficulty' | t"
-                    [options]="challengeDifficultyOptions()"
-                    [value]="challengeDifficultyFilter()"
-                    (valueChange)="setChallengeDifficultyFilter($event)"
-                  />
-                </div>
-
-                <p class="field-hint" aria-live="polite">
-                  @if (challengeId()) {
                     {{
-                      'entityEditor.challengeList.selected' | t: { title: selectedChallengeLabel() }
+                      (challengeAuthoring()
+                        ? 'entityEditor.challengeOpening'
+                        : 'entityEditor.createChallenge'
+                      ) | t
                     }}
-                  } @else {
-                    {{ 'challengePool.blocked' | t }}
-                  }
-                </p>
-
-                @if (filteredChallenges().length === 0) {
-                  <p class="list-empty">{{ 'challengePool.emptyFilter' | t }}</p>
+                  </generic-button>
                 } @else {
-                  <!-- ui-kit#162: selectable list of the catalog, until the kit has a filterable listbox. -->
-                  <div class="challenge-table">
-                    <!-- Column titles; hidden from readers, each option already says what it holds. -->
-                    <div class="challenge-columns" aria-hidden="true">
-                      <span>{{ 'entityEditor.challengeList.columns.title' | t }}</span>
-                      <span>{{ 'entityEditor.challengeList.columns.type' | t }}</span>
-                      <span>{{ 'entityEditor.challengeList.columns.difficulty' | t }}</span>
-                    </div>
-                    <div
-                      class="challenge-list"
-                      role="listbox"
-                      [attr.aria-label]="'challengePool.label' | t"
-                    >
-                      @for (challenge of filteredChallenges(); track challenge.challengeId) {
-                        <button
-                          type="button"
-                          genericButton
-                          variant="quiet"
-                          class="challenge-option"
-                          [class.selected]="challenge.challengeId === challengeId()"
-                          role="option"
-                          [attr.aria-selected]="challenge.challengeId === challengeId()"
-                          (click)="selectChallenge(challenge)"
-                        >
-                          <strong class="item-name">
-                            {{ challenge.title || ('entityEditor.challengeList.untitled' | t) }}
-                          </strong>
-                          <span class="item-badge">
-                            <generic-badge tone="neutral" appearance="soft" size="sm">
-                              {{ 'entityEditor.challengeList.types.' + challenge.type | t }}
-                            </generic-badge>
-                          </span>
-                          <span class="item-badge">
-                            @if (challenge.difficulty) {
-                              <generic-badge tone="primary" appearance="soft" size="sm">
-                                {{ 'entityEditor.difficulties.' + challenge.difficulty | t }}
-                              </generic-badge>
-                            }
-                          </span>
-                        </button>
-                      }
-                    </div>
+                  <p>{{ 'entityEditor.challengeAuthoringUnavailable' | t }}</p>
+                }
+              </generic-callout>
+            } @else {
+              @if (challengeId()) {
+                <p class="field-hint" aria-live="polite">
+                  {{
+                    'entityEditor.challengeList.selected' | t: { title: selectedChallengeLabel() }
+                  }}
+                </p>
+              } @else if (challengeCatalog().status === 'ready') {
+                <p class="field-hint" aria-live="polite">{{ 'challengePool.blocked' | t }}</p>
+              }
+              @switch (challengeCatalog().status) {
+                @case ('loading') {
+                  <div aria-live="polite" role="status">
+                    <generic-spinner size="sm" [label]="'challengePool.loading' | t" />
                   </div>
+                }
+                @case ('error') {
+                  <generic-callout
+                    tone="danger"
+                    [live]="false"
+                    [title]="'challengePool.errorTitle' | t"
+                  >
+                    {{ 'challengePool.errorKeep' | t }}
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="retryChallengePool.emit()"
+                    >
+                      {{ 'challengePool.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+                @case ('empty') {
+                  <generic-callout
+                    tone="warning"
+                    [live]="false"
+                    [title]="'challengePool.emptyTitle' | t"
+                  >
+                    {{ 'entityEditor.challengeList.emptyBody' | t }}
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="retryChallengePool.emit()"
+                    >
+                      {{ 'challengePool.reload' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+                @default {
+                  <div class="challenge-filters">
+                    <generic-search-field
+                      class="challenge-search"
+                      [label]="'entityEditor.challengeList.search' | t"
+                      [placeholder]="'entityEditor.challengeList.searchPlaceholder' | t"
+                      [clearLabel]="'challengePool.clear' | t"
+                      [value]="challengeSearch()"
+                      (valueChange)="challengeSearch.set($event)"
+                    />
+                    <generic-select
+                      [label]="'entityEditor.challengeList.type' | t"
+                      [options]="challengeTypeOptions()"
+                      [value]="challengeTypeFilter()"
+                      (valueChange)="setChallengeTypeFilter($event)"
+                    />
+                    <generic-select
+                      [label]="'entityEditor.challengeList.difficulty' | t"
+                      [options]="challengeDifficultyOptions()"
+                      [value]="challengeDifficultyFilter()"
+                      (valueChange)="setChallengeDifficultyFilter($event)"
+                    />
+                  </div>
+
+                  @if (filteredChallenges().length === 0) {
+                    <p class="list-empty">{{ 'challengePool.emptyFilter' | t }}</p>
+                  } @else {
+                    <!-- ui-kit#162: selectable list of the catalog, until the kit has a filterable listbox. -->
+                    <div class="challenge-table">
+                      <!-- Column titles; hidden from readers, each option already says what it holds. -->
+                      <div class="challenge-columns" aria-hidden="true">
+                        <span>{{ 'entityEditor.challengeList.columns.title' | t }}</span>
+                        <span>{{ 'entityEditor.challengeList.columns.type' | t }}</span>
+                        <span>{{ 'entityEditor.challengeList.columns.difficulty' | t }}</span>
+                      </div>
+                      <div
+                        class="challenge-list"
+                        role="listbox"
+                        [attr.aria-label]="'challengePool.label' | t"
+                      >
+                        @for (challenge of filteredChallenges(); track challenge.challengeId) {
+                          <button
+                            type="button"
+                            genericButton
+                            variant="quiet"
+                            class="challenge-option"
+                            [class.selected]="challenge.challengeId === challengeId()"
+                            role="option"
+                            [attr.aria-selected]="challenge.challengeId === challengeId()"
+                            (click)="selectChallenge(challenge)"
+                          >
+                            <strong class="item-name">
+                              {{ challenge.title || ('entityEditor.challengeList.untitled' | t) }}
+                            </strong>
+                            <span class="item-badge">
+                              <generic-badge tone="neutral" appearance="soft" size="sm">
+                                {{ 'entityEditor.challengeList.types.' + challenge.type | t }}
+                              </generic-badge>
+                            </span>
+                            <span class="item-badge">
+                              @if (challenge.difficulty) {
+                                <generic-badge tone="primary" appearance="soft" size="sm">
+                                  {{ 'entityEditor.difficulties.' + challenge.difficulty | t }}
+                                </generic-badge>
+                              }
+                            </span>
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  }
                 }
               }
             }
