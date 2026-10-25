@@ -77,7 +77,7 @@ describe('StudentOrdersPageComponent', () => {
         { provide: StudentOrdersService, useValue: { history: historyMock } },
         {
           provide: MarketplaceService,
-          useValue: { catalog: vi.fn(() => ({ value: signal(undefined) })) },
+          useValue: { allOffers: vi.fn(() => ({ value: signal(undefined) })) },
         },
         { provide: OrdersService, useValue: { cancelOrder: cancelOrderMock } },
       ],
