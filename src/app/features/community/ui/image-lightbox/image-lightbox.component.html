@@ -38,7 +38,7 @@
           />
         } @else {
           <div class="loading" role="status">
-            <generic-spinner size="md" />
+            <generic-spinner [label]="'kit.loading' | t" size="md" />
             <span>{{ 'community.thread.attachments.preview.loading' | t }}</span>
           </div>
         }

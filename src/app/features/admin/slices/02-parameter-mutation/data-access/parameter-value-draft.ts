@@ -261,7 +261,7 @@ export function createParameterValueDraft(
       return i18n.t('admin.parameterValues.errors.fieldsNeedNumber');
     }
     // An unfinished added option is reported by `extrasError`; validating it here would repeat it.
-    return extrasError() ? '' : validateParameterValue(source().key, finalValue());
+    return extrasError() ? '' : validateParameterValue(source().key, finalValue(), i18n);
   });
 
   function deleteBlockReason(key: string): DeleteBlockReason | null {

@@ -16,7 +16,7 @@ import { NotificationTrigger } from '../../data-access/notification-trigger.mode
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
 import { TriggerFormModalComponent } from '../../ui/trigger-form-modal/trigger-form-modal.component';
 import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/trigger-status-dialog.component';
-import { userErrorMessage } from '../../utils/user-error-message.util';
+import { codedErrorMessage } from '../../utils/user-error-message.util';
 
 /**
  * ADMIN page component for managing the Notification Trigger Catalog.
@@ -449,13 +449,9 @@ export class TriggerCatalogPageComponent {
         },
         error: (err: unknown) => {
           this.statusDialogTrigger.set(null);
-          const errorPayload = err as { error?: { code?: string } } | undefined;
-          const serverCode = errorPayload?.error?.code;
-          const msg =
-            serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED'
-              ? 'El disparador es obligatorio para el sistema y no puede ser desactivado.'
-              : userErrorMessage(err, 'Ocurrió un error al cambiar el estado del disparador.');
-          this.operationError.set(msg);
+          this.operationError.set(
+            codedErrorMessage(err, 'Ocurrió un error al cambiar el estado del disparador.'),
+          );
           this.triggerService.reload();
           this.restoreActiveElement();
         },

@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, Injector, signal } from '@angular/core';
-import { catchError, finalize, of, tap } from 'rxjs';
+import { Subscription, catchError, finalize, of, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { I18nPort } from '../../../core/i18n';
@@ -26,6 +26,9 @@ export class CohortContextFacade {
 
   /** Tracks in-flight load requests to avoid duplicate concurrent HTTP calls. */
   private inFlightCohortId: string | null = null;
+
+  /** The cohort load in flight; a newer load cancels it so a stale response never wins. */
+  private loadSubscription: Subscription | null = null;
 
   /** Resolved membership permissions for the authenticated professor. */
   readonly membership = signal<CohortMembershipResponse | null>(null);
@@ -115,11 +118,15 @@ export class CohortContextFacade {
       return;
     }
 
+    // Newer wins: cancel the previous load before starting this one, so a slower
+    // response for another cohort cannot overwrite the active context. Its
+    // finalize runs now, before the new request state is set.
+    this.cancelLoad();
     this.inFlightCohortId = cohortId;
     this.isLoading.set(true);
     this.error.set(null);
 
-    this.coursesService
+    this.loadSubscription = this.coursesService
       .getCohortById(cohortId)
       .pipe(
         tap(detail => {
@@ -180,6 +187,7 @@ export class CohortContextFacade {
 
   /** Clears the active cohort context. */
   clear(): void {
+    this.cancelLoad();
     this.cohort.set(null);
     this.membership.set(null);
     this.error.set(null);
@@ -256,6 +264,11 @@ export class CohortContextFacade {
   /** Clears the error left by a previous custom code attempt. */
   clearSaveCodeError(): void {
     this.saveCodeError.set('');
+  }
+
+  private cancelLoad(): void {
+    this.loadSubscription?.unsubscribe();
+    this.loadSubscription = null;
   }
 
   private applyInvitationCode(cohortId: string, updated: CourseCohortResponse): void {

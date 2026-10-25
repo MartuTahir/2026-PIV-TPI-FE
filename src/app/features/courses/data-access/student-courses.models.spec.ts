@@ -131,6 +131,25 @@ describe('filterStudentCourses', () => {
 
   const ids = (list: readonly StudentCourse[]): string[] => list.map(item => item.id);
 
+  it('orders the names by name the way the given language does', () => {
+    const named = [
+      course({ id: 'nu', name: 'Ñu' }),
+      course({ id: 'nube', name: 'Nube' }),
+      course({ id: 'oso', name: 'Oso' }),
+    ];
+
+    expect(ids(filterStudentCourses(named, 'all', 'name', '', undefined, 'es-AR'))).toEqual([
+      'nube',
+      'nu',
+      'oso',
+    ]);
+    expect(ids(filterStudentCourses(named, 'all', 'name', '', undefined, 'en'))).toEqual([
+      'nu',
+      'nube',
+      'oso',
+    ]);
+  });
+
   it('keeps active courses on the En curso tab', () => {
     expect(ids(filterStudentCourses(courses, 'active', 'recent', ''))).toEqual(['b', 'a']);
   });
