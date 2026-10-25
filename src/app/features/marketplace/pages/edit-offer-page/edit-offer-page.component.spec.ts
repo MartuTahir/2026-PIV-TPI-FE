@@ -21,6 +21,7 @@ import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
+import { catalogPage } from '../../data-access/catalog-page.testing';
 import { EditOfferPageComponent } from './edit-offer-page.component';
 
 /** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
@@ -480,7 +481,9 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
 
     fixture.componentRef.setInput('courseId', 'c-2');
     fixture.detectChanges();
-    http.expectOne('/api/market/courses/c-2/catalog/manage').flush([RAW_OFFER]);
+    http
+      .expectOne('/api/market/courses/c-2/catalog/manage?page=0&size=100')
+      .flush(catalogPage([RAW_OFFER]));
     await fixture.whenStable();
     fixture.detectChanges();
 
