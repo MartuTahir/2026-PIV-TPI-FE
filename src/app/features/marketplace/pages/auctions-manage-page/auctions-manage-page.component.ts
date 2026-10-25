@@ -40,7 +40,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { localDateTimeValue, withSeconds } from '../../data-access/auction-form';
+import { localDateTimeValue, toAuctionStart } from '../../data-access/auction-form';
 import {
   AuctionDraftSort,
   AuctionListItem,
@@ -676,7 +676,7 @@ export class AuctionsManagePageComponent {
     this.scheduleTried.set(true);
     const at = this.scheduleAt();
     if (!at) return;
-    const start = withSeconds(at);
+    const start = toAuctionStart(at);
     this.run(
       (course, auction) =>
         this.versioned(course, auction, version =>

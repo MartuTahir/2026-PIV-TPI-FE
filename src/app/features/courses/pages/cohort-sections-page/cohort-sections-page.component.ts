@@ -205,6 +205,13 @@ function sectionErrorMessage(
               [pageSizeOptions]="[]"
               [total]="totalElements()"
               [noun]="'courses.sectionsPage.paginationNoun' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
             />
           }
         }

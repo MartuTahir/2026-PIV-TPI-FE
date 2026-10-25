@@ -1,11 +1,15 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { errorBody } from '../../../core/http/user-error-message';
 
-import { I18nParams, I18nPort } from '../../../core/i18n';
-import {
-  ApiError,
-  errorCodeMessageKey,
-  hasAgreedMessage,
-} from '../../../core/models/problem-details.model';
+/**
+ * The generic helpers live in core (`core/http/user-error-message.ts`) so every feature uses the
+ * same rule; they are re-exported here for the course screens that already import them.
+ */
+export {
+  errorCode,
+  errorCodeMessage as courseCodeMessage,
+  errorStatus,
+  userErrorMessage,
+} from '../../../core/http/user-error-message';
 
 /** Reasons the backend answers in `code` (and as the `type` slug) when a name is taken (409). */
 export type NameConflict =
@@ -18,74 +22,13 @@ const NAME_CONFLICTS: readonly NameConflict[] = [
 ];
 
 /**
- * Body of a failed request. The auth interceptor turns every `problem+json` answer into an
- * `ApiError`; anything else still arrives as the raw `HttpErrorResponse`.
- */
-function bodyOf(error: unknown): Record<string, unknown> | null {
-  const body: unknown =
-    error instanceof ApiError
-      ? error.problem
-      : error instanceof HttpErrorResponse
-        ? error.error
-        : null;
-  return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : null;
-}
-
-/** HTTP status of a failed request, or 0 when unknown (network error). */
-export function errorStatus(error: unknown): number {
-  if (error instanceof HttpErrorResponse) return error.status;
-  const status = bodyOf(error)?.['status'];
-  return typeof status === 'number' ? status : 0;
-}
-
-/** Stable `code` of the error contract, or `null` when the body has none. */
-export function errorCode(error: unknown): string | null {
-  const code = bodyOf(error)?.['code'];
-  return typeof code === 'string' ? code : null;
-}
-
-/**
  * Detail sent by the backend, or the fallback. Only for matching services that do not send a
  * specific `code` yet: never show it, it can carry technical ids.
  */
 export function errorDetail(error: unknown, fallback: string): string {
-  const body = bodyOf(error);
+  const body = errorBody(error);
   const detail = body?.['detail'] ?? body?.['message'];
   return typeof detail === 'string' && detail.trim() ? detail : fallback;
-}
-
-/** Scalar `params` the backend sent with its `code`, ready to interpolate. */
-function paramsOf(body: Record<string, unknown> | null): I18nParams {
-  const params = body?.['params'];
-  if (typeof params !== 'object' || params === null) return {};
-  return Object.fromEntries(
-    Object.entries(params).filter(
-      (entry): entry is [string, string | number] =>
-        typeof entry[1] === 'string' || typeof entry[1] === 'number',
-    ),
-  );
-}
-
-/**
- * Text of the backend `code` in the shared dictionary (`errors.byCode.<CODE>`, with its params),
- * or `null` when it has none. Lets a screen prefer the specific reason over its status texts.
- */
-export function courseCodeMessage(error: unknown, i18n: I18nPort): string | null {
-  const code = errorCode(error);
-  const key = code ? errorCodeMessageKey(code) : '';
-  return key && i18n.has(key) ? i18n.t(key, paramsOf(bodyOf(error))) : null;
-}
-
-/**
- * Message safe to show the user: the translation of the course service `code`, the agreed text
- * of the error type, or the fallback. Never the backend `detail`/`message` nor `Error.message`,
- * which can carry URLs and technical ids.
- */
-export function userErrorMessage(error: unknown, i18n: I18nPort, fallback: string): string {
-  return (
-    courseCodeMessage(error, i18n) ??
-    (error instanceof ApiError && hasAgreedMessage(error.slug) ? error.message : fallback)
-  );
 }
 
 /**
@@ -93,7 +36,7 @@ export function userErrorMessage(error: unknown, i18n: I18nPort, fallback: strin
  * never the detail text, so a change of wording on the backend does not break it.
  */
 export function nameConflictOf(error: unknown): NameConflict | null {
-  const body = bodyOf(error);
+  const body = errorBody(error);
   const type = body?.['type'];
   const fromType =
     typeof type === 'string' ? type.split('/').pop()?.toUpperCase().replace(/-/g, '_') : undefined;

@@ -15,7 +15,6 @@ import {
   type ModeratorRow,
 } from '../../data-access/cohort-moderators.store';
 import type { CohortMe, CohortPermissions } from '../../data-access/community.models';
-import { CommunityContextLoader } from '../../data-access/community-context.loader';
 import { CommunityStore } from '../../data-access/community.store';
 import { ModeratorAssignDrawerComponent } from '../../ui/moderator-assign-drawer/moderator-assign-drawer.component';
 import { ModeratorRevokeConfirmComponent } from '../../ui/moderator-revoke-confirm/moderator-revoke-confirm.component';
@@ -58,10 +57,7 @@ describe('ModeratorsPageComponent', () => {
   };
   let toast: { success: ReturnType<typeof vi.fn>; dismiss: ReturnType<typeof vi.fn> };
 
-  let retryContext: ReturnType<typeof vi.fn>;
-
   beforeEach(async () => {
-    retryContext = vi.fn();
     canAssign = signal(true);
     loading = signal(false);
     loadError = signal<string | null>(null);
@@ -90,9 +86,9 @@ describe('ModeratorsPageComponent', () => {
         provideFakeI18n({
           'core.helpHint.trigger': 'Ayuda: {{ topic }}',
           'community.help.moderators.title': 'Moderadores',
+          'community.moderators.page.back': 'Volver a moderación',
         }),
         provideRouter([]),
-        { provide: CommunityContextLoader, useValue: { retry: retryContext } },
         { provide: ToastService, useValue: toast },
         { provide: MiniProfileService, useValue: { get: (): typeof NEVER => NEVER } },
         { provide: RegionalFormatService, useValue: { dateTime: (v: string): string => v } },
@@ -136,6 +132,28 @@ describe('ModeratorsPageComponent', () => {
     if (!button) throw new Error('Assign button not rendered');
     return button;
   }
+
+  it('goes back to the moderation tray from above the heading', () => {
+    render();
+
+    const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
+    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community/moderation');
+    expect(link?.textContent?.trim()).toBe('Volver a moderación');
+    expect(
+      link!.compareDocumentPosition(host.querySelector('.moderators-head')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('keeps the way back when the caller may not assign moderators', () => {
+    communityStore.setMe(me(false));
+    canAssign.set(false);
+    render();
+
+    expect(host.querySelector('app-back-link a')?.getAttribute('href')).toBe(
+      '/courses/cohort-1/community/moderation',
+    );
+  });
 
   it('explains moderators from a help button beside the title, not inside the heading', () => {
     render();
@@ -188,17 +206,6 @@ describe('ModeratorsPageComponent', () => {
     expect(text).toContain('community.moderators.page.permissionsError.title');
     expect(text).not.toContain('community.moderators.page.denied.title');
     expect(store.load).not.toHaveBeenCalled();
-  });
-
-  it('retries the permissions in place instead of reloading the document', () => {
-    canAssign.set(false);
-    communityStore.setMe(null as unknown as CohortMe);
-    communityStore.setError('community.errorState');
-    render();
-
-    host.querySelector<HTMLButtonElement>('generic-callout button')?.click();
-
-    expect(retryContext).toHaveBeenCalledTimes(1);
   });
 
   it('loads once on init with the permission and renders one h1 with its subtitle', () => {

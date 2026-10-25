@@ -43,7 +43,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
         <generic-item-icon
           [kind]="offer().kind"
           [tier]="offer().tier"
-          [size]="view() === 'list' ? 56 : isCompact() ? 76 : 44"
+          [size]="view() === 'list' ? 40 : isCompact() ? 48 : 44"
         />
         @if (discount() && view() !== 'list') {
           <generic-badge class="art-deal" size="md" tone="danger">-{{ percent() }}%</generic-badge>
@@ -51,7 +51,9 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
       </div>
       <div class="tpi-offer-body">
         @if (isCompact()) {
-          <span class="tpi-sr-only">{{ offer().typeLabel }}</span>
+          <generic-badge class="type" size="sm" appearance="soft" [tone]="offer().tone">
+            {{ offer().typeLabel }}
+          </generic-badge>
         } @else {
           <div class="tpi-offer-meta">
             <generic-badge
@@ -68,9 +70,22 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
             }
           </div>
         }
-        <!-- The name is the way to the offer's detail page: it adds no line to the dense card. -->
+        <!-- An offer that can be bought opens the purchase straight away from its name, and the whole
+             card answers the click (the button stretches over it). Otherwise the name leads to the
+             offer's detail page, which says why it cannot be bought. -->
         <h3 class="tpi-offer-name" [title]="offer().name">
-          @if (detailLink(); as link) {
+          @if (canBuy()) {
+            <button
+              type="button"
+              class="open-buy"
+              genericButton
+              variant="link"
+              [attr.aria-label]="buyLabel()"
+              (click)="onBuy()"
+            >
+              {{ offer().name }}
+            </button>
+          } @else if (detailLink(); as link) {
             <a genericButton variant="link" [routerLink]="link">
               {{ offer().name }}
             </a>
@@ -322,8 +337,11 @@ export class ShopOfferCardComponent {
       : this.i18n.t('marketplace.shop.buyAria', { name });
   });
 
+  /** Whether the purchase can open now: on sale, and the coins reach. */
+  protected readonly canBuy = computed(() => !this.blocked() && this.missing() === 0);
+
   protected onBuy(): void {
-    if (this.blocked() || this.missing() > 0) return;
+    if (!this.canBuy()) return;
     this.buy.emit();
   }
 }

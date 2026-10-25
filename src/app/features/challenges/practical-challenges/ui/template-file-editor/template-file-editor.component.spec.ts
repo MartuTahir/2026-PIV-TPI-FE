@@ -176,4 +176,27 @@ describe('TemplateFileEditorComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.activeLanguage()).toBe('javascript');
   });
+
+  it('keeps a frontend TypeScript file editable', () => {
+    fixture.componentRef.setInput('files', [
+      { path: 'frontend/src/main.ts', content: 'bootstrapApplication(AppComponent);' },
+    ]);
+    fixture.detectChanges();
+    const editor = fixture.debugElement.query(By.directive(MonacoEditorComponent));
+    const editorInstance = editor.componentInstance as MonacoEditorComponent;
+    const emitted: { path: string; content: string }[] = [];
+    fixture.componentInstance.contentChange.subscribe(edit => emitted.push(edit));
+
+    fixture.componentInstance.onEditorChange('bootstrapApplication(AppComponent, appConfig);');
+
+    expect(editorInstance.readOnly()).toBe(false);
+    expect(fixture.componentInstance.activePath()).toBe('frontend/src/main.ts');
+    expect(fixture.componentInstance.activeLanguage()).toBe('typescript');
+    expect(emitted).toEqual([
+      {
+        path: 'frontend/src/main.ts',
+        content: 'bootstrapApplication(AppComponent, appConfig);',
+      },
+    ]);
+  });
 });

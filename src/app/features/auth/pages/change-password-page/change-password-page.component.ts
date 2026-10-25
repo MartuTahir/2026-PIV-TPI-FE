@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 
 import { GenericCallout, GenericCard, GenericSubtitle, GenericTitle } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ChangePasswordFormComponent } from '../../ui/change-password-form/change-password-form.component';
 
@@ -15,6 +16,7 @@ import { ChangePasswordFormComponent } from '../../ui/change-password-form/chang
     GenericCard,
     GenericSubtitle,
     GenericTitle,
+    TPipe,
   ],
   templateUrl: './change-password-page.component.html',
   styleUrl: './change-password-page.component.css',

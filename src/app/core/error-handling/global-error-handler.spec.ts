@@ -31,7 +31,7 @@ describe('GlobalErrorHandler', () => {
         GlobalErrorHandler,
         { provide: LoggerService, useValue: loggerSpy },
         { provide: ToastService, useValue: toastSpy },
-        provideFakeI18n({ 'errors.unexpected': 'Unexpected error' }),
+        provideFakeI18n({ 'errors.unhandled': 'The app failed. Reload the page.' }),
       ],
     });
 
@@ -47,7 +47,7 @@ describe('GlobalErrorHandler', () => {
     handler.handleError(new Error('boom'));
 
     expect(loggerSpy.error).toHaveBeenCalledWith('Unhandled application error', expect.any(Error));
-    expect(toastSpy.error).toHaveBeenCalledWith('Unexpected error');
+    expect(toastSpy.error).toHaveBeenCalledWith('The app failed. Reload the page.');
   });
 
   it('logs but does not toast an error already surfaced as ApiError', () => {
@@ -67,7 +67,7 @@ describe('GlobalErrorHandler', () => {
   it('toasts a DOMException that is not a cancellation', () => {
     handler.handleError(new DOMException('Quota exceeded', 'QuotaExceededError'));
 
-    expect(toastSpy.error).toHaveBeenCalledWith('Unexpected error');
+    expect(toastSpy.error).toHaveBeenCalledWith('The app failed. Reload the page.');
   });
 
   it('shows a single toast for errors within the cooldown window', () => {

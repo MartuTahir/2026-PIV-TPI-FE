@@ -52,6 +52,7 @@ interface SummaryMetric {
   ],
   template: `
     <generic-modal
+      [closeLabel]="'common.actions.close' | t"
       [(open)]="open"
       [title]="'courses.csvSummary.title' | t"
       [subtitle]="'courses.csvSummary.subtitle' | t"

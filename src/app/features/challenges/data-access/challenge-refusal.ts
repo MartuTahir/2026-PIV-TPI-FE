@@ -72,7 +72,7 @@ export type RefusedValues = Partial<Record<ChallengeFormField, string>>;
 /** Keeps the value each refused field had when the form was sent. */
 export function refusedValues(
   refusal: ChallengeRefusal | null,
-  sent: Record<ChallengeFormField, string>,
+  sent: Partial<Record<ChallengeFormField, string>>,
 ): RefusedValues {
   return Object.fromEntries((refusal?.fields ?? []).map(field => [field, sent[field]]));
 }

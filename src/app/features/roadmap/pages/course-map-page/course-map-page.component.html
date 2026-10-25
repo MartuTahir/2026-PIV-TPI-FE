@@ -335,11 +335,11 @@
                   </text>
 
                   <!-- Title under the circle, at most two lines -->
-                  <text [attr.y]="n.r + 20" text-anchor="middle" class="node-title">
+                  <text [attr.y]="n.r + 16" text-anchor="middle" class="node-title">
                     {{ lines(n.label)[0] }}
                   </text>
                   @if (lines(n.label)[1]; as secondLine) {
-                    <text [attr.y]="n.r + 36" text-anchor="middle" class="node-title">
+                    <text [attr.y]="n.r + 28" text-anchor="middle" class="node-title">
                       {{ secondLine }}
                     </text>
                   }
@@ -348,7 +348,7 @@
                   @if (!n.boundary) {
                     <g
                       class="node-badge node-badge-requirement"
-                      [attr.transform]="'translate(-36 ' + (0 - n.r - 14) + ')'"
+                      [attr.transform]="'translate(-26 ' + (0 - n.r - 12) + ')'"
                     >
                       <circle r="10" class="node-badge-bg" />
                       <text y="4" text-anchor="middle" class="node-badge-glyph" aria-hidden="true">
@@ -367,7 +367,7 @@
                   @if (n.passed) {
                     <g
                       class="node-badge node-badge-done"
-                      [attr.transform]="'translate(36 ' + (0 - n.r - 14) + ')'"
+                      [attr.transform]="'translate(26 ' + (0 - n.r - 12) + ')'"
                     >
                       <circle r="10" class="node-badge-bg" />
                       <text y="4" text-anchor="middle" class="node-badge-glyph" aria-hidden="true">
@@ -378,7 +378,7 @@
                   } @else if (n.available === false) {
                     <g
                       class="node-badge node-badge-locked"
-                      [attr.transform]="'translate(36 ' + (0 - n.r - 14) + ')'"
+                      [attr.transform]="'translate(26 ' + (0 - n.r - 12) + ')'"
                     >
                       <circle r="10" class="node-badge-bg" />
                       <text y="4" text-anchor="middle" class="node-badge-glyph" aria-hidden="true">
@@ -610,45 +610,10 @@
         }
 
         @if (s.kind === 'section') {
-          <generic-data-list class="side-facts" [items]="unitFacts(s.id)" [columns]="2" />
-        }
-
-        @if (s.kind === 'section') {
-          <!-- The unit's nodes, in the order the map draws them: a row selects that node (M-06). -->
-          <section
-            class="side-nodes"
-            [attr.aria-label]="'courseMap.unitNodesAria' | t: { name: s.label }"
-          >
-            <h3 class="side-nodes-title">
-              {{ 'courseMap.unitNodesTitle' | t: { n: unitNodes(s.id).length } }}
-            </h3>
-            @if (unitNodes(s.id).length === 0) {
-              <p class="side-text">{{ 'courseMap.unitNodesEmpty' | t }}</p>
-            } @else {
-              <ul class="side-node-list">
-                @for (node of unitNodes(s.id); track node.id) {
-                  <li>
-                    <generic-list-item
-                      [title]="node.label || ('courseMap.untitled' | t)"
-                      [meta]="node.detail"
-                      [icon]="nodeIconOf(node)"
-                      [clickable]="true"
-                      (itemClick)="select(node.id)"
-                    >
-                      <generic-badge
-                        trailing
-                        size="sm"
-                        [tone]="nodeStateOf(node).tone"
-                        [attr.aria-current]="selected()?.id === node.id ? 'true' : null"
-                      >
-                        {{ nodeStateOf(node).label }}
-                      </generic-badge>
-                    </generic-list-item>
-                  </li>
-                }
-              </ul>
-            }
-          </section>
+          <div class="side-box">
+            <p>{{ 'courseMap.nodesCount' | t: { n: countsFor(s.id).nodes } }}</p>
+            <p>{{ 'courseMap.visitedCount' | t: { n: countsFor(s.id).done } }}</p>
+          </div>
         }
 
         @if (s.kind === 'node' && s.url) {
@@ -671,13 +636,7 @@
               </generic-button>
             }
             @if (hasMaterial()) {
-              <generic-button
-                variant="secondary"
-                size="sm"
-                class="wide"
-                [attr.title]="'courseMap.materialHint' | t"
-                (click)="openMaterial()"
-              >
+              <generic-button variant="secondary" size="sm" class="wide" (click)="openMaterial()">
                 {{ 'courseMap.viewMaterial' | t }}
               </generic-button>
             }
@@ -711,7 +670,7 @@
               class="wide"
               [routerLink]="requirementsLink('node', s.id)"
             >
-              {{ 'requirementsPicker.addRule' | t }}
+              {{ 'requirementsPicker.open' | t }}
             </a>
             <generic-select
               class="wide"
@@ -733,7 +692,7 @@
               class="wide"
               [routerLink]="requirementsLink('section', s.id)"
             >
-              {{ 'requirementsPicker.addRule' | t }}
+              {{ 'requirementsPicker.open' | t }}
             </a>
             <generic-button variant="gold" size="sm" class="wide" (click)="openNewNode(s.id)">
               {{ 'courseMap.newNodeHere' | t }}
@@ -856,15 +815,6 @@
           >
             {{ 'courseMap.zoneRules' | t }}
           </generic-button>
-          <a
-            genericButton
-            variant="ghost"
-            size="sm"
-            [attr.aria-label]="'requirementsPicker.addRuleFor' | t: { name: sub.name }"
-            [routerLink]="requirementsLink('section', sub.id)"
-          >
-            {{ 'requirementsPicker.addRule' | t }}
-          </a>
           @if (depth < zoneMaxDepth) {
             <generic-button
               variant="ghost"
@@ -964,11 +914,6 @@
       [itemOffers]="itemOffers()"
       [materials]="store.materialChoicesOf(d.sectionId)"
       [challengePool]="challengePoolStore.catalog()"
-      [ruleCandidates]="d.nodeId ? nodeCandidates(d.nodeId) : []"
-      [initialRuleIds]="d.nodeId ? savedPrerequisitesOf(d.nodeId) : []"
-      [initialRuleMode]="d.nodeId ? savedModeOf(d.nodeId) : 'AND'"
-      [rulesCombined]="!!d.nodeId && !!savedRuleOf(d.nodeId)"
-      [ruleLink]="d.nodeId ? requirementsLink('node', d.nodeId) : undefined"
       (retryMaterials)="store.loadMaterials()"
       (retryChallengePool)="challengePoolStore.reload()"
       (cancelled)="dlg.set(null)"
@@ -978,7 +923,6 @@
   @if (assistantOpen()) {
     <app-node-creation-wizard
       [sections]="store.sections()"
-      [connections]="store.connections()"
       [challengePool]="challengePoolStore.catalog()"
       [materialsOf]="materialsOf"
       [aiEnabled]="aiEnabled()"

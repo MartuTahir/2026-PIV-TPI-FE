@@ -12,6 +12,7 @@ import {
   ConfirmAttachmentUploadRequest,
   CohortCommunity,
   CohortMe,
+  CohortStats,
   CreateAnswerRequest,
   CreateCommentRequest,
   CreateForumRequest,
@@ -40,6 +41,8 @@ import {
   TagResponse,
   VoteValue,
 } from './community.models';
+// Two `FeedPage` models exist; the feed one carries `forumId`, which the side column needs.
+import { FeedPage as FeedPostsPage, FeedTab, FeedTag } from './feed.models';
 
 const COMMUNITY_BASE = '/community';
 
@@ -149,6 +152,67 @@ export class CommunityService {
         url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/reports`,
         params,
         // The tray renders its own message for every failure; no global toast on top.
+        context: INLINE_FAILURE.context,
+      };
+    });
+  }
+
+  /**
+   * Activity numbers of a cohort. The side block shows its own failure, so there is no global toast.
+   *
+   * @param cohortId Signal with the cohort, or `undefined` to keep it idle.
+   * @returns Resource with the stats.
+   */
+  stats(cohortId: () => string | undefined): HttpResourceRef<CohortStats | undefined> {
+    return this.http.resource<CohortStats>(() => {
+      const current = cohortId();
+      if (!current) return undefined;
+      return {
+        url: `${COMMUNITY_BASE}/cohorts/${current}/stats`,
+        params: new HttpParams(),
+        context: INLINE_FAILURE.context,
+      };
+    });
+  }
+
+  /**
+   * The most used tags of a cohort (the backend sends at most 20, by usage). The side column hides
+   * the block when it fails, so there is no global toast.
+   *
+   * @param cohortId Signal with the cohort, or `undefined` to keep it idle.
+   * @returns Resource with the tags.
+   */
+  popularTags(cohortId: () => string | undefined): HttpResourceRef<FeedTag[] | undefined> {
+    return this.http.resource<FeedTag[]>(() => {
+      const current = cohortId();
+      if (!current) return undefined;
+      return {
+        url: `${COMMUNITY_BASE}/cohorts/${current}/tags`,
+        params: new HttpParams(),
+        context: INLINE_FAILURE.context,
+      };
+    });
+  }
+
+  /**
+   * A few posts of the whole community (no forum) for one tab, for the side column. It hides the
+   * block when it fails, so there is no global toast.
+   *
+   * @param query Signal with the cohort, tab and size, or `undefined` to keep it idle.
+   * @returns Resource with the first page of that tab.
+   */
+  postsPreview(
+    query: () => { cohortId: string; tab: FeedTab; size: number; forumId?: string } | undefined,
+  ): HttpResourceRef<FeedPostsPage | undefined> {
+    return this.http.resource<FeedPostsPage>(() => {
+      const current = query();
+      if (!current) return undefined;
+      // Without a forum the preview covers the whole community (side column).
+      let params = new HttpParams().set('tab', current.tab).set('size', current.size);
+      if (current.forumId) params = params.set('forum_id', current.forumId);
+      return {
+        url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/posts`,
+        params,
         context: INLINE_FAILURE.context,
       };
     });
@@ -267,6 +331,29 @@ export class CommunityService {
     return this.http.get<FeedPage>(`${COMMUNITY_BASE}/cohorts/${cohortId}/posts`, {
       params: { q: query, size },
       ...INLINE_FAILURE,
+    });
+  }
+
+  /**
+   * Reactive resource tracking the thread of a post, automatically reloading when the
+   * query signal changes and preventing response races.
+   *
+   * @param query Signal returning the postId and optional page/size, or undefined when idle.
+   * @returns Resource exposing value, status, isLoading and error signals.
+   */
+  postThreadResource(
+    query: () => { postId: string; page?: number; size?: number } | undefined,
+  ): HttpResourceRef<PostDetail | undefined> {
+    return this.http.resource<PostDetail>(() => {
+      const current = query();
+      if (!current?.postId) return undefined;
+      let params = new HttpParams();
+      if (current.page !== undefined) params = params.set('page', current.page);
+      if (current.size !== undefined) params = params.set('size', current.size);
+      return {
+        url: `${COMMUNITY_BASE}/posts/${current.postId}`,
+        params,
+      };
     });
   }
 

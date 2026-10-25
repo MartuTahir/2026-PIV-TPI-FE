@@ -229,15 +229,18 @@ export const buildAttemptReview = (
       lines,
       outcome: reviewOutcomeOf(item),
       pointsObtained:
-        item?.pointsObtained == null ? null : formatInScale(item.pointsObtained, scale),
-      pointsPossible: formatInScale(item?.pointsPossible ?? question.points, scale),
+        item?.pointsObtained == null
+          ? null
+          : formatInScale(item.pointsObtained, scale, i18n.locale()),
+      pointsPossible: formatInScale(item?.pointsPossible ?? question.points, scale, i18n.locale()),
     };
   });
   return {
     attemptId: result.attemptId,
     status: result.status,
     submitted: result.submitted,
-    grade: result.status === 'GRADED' ? formatInScale(result.grade ?? 0, scale) : null,
+    grade:
+      result.status === 'GRADED' ? formatInScale(result.grade ?? 0, scale, i18n.locale()) : null,
     scale,
     correctCount: questions.filter(question => question.outcome === 'correct').length,
     questions,

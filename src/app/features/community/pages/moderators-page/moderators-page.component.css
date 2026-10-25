@@ -6,8 +6,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
-  max-width: 75rem;
-  margin-inline: auto;
 }
 
 .moderators-head {
