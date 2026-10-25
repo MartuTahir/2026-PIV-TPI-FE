@@ -703,7 +703,9 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     await settle();
 
     expect(page().querySelectorAll('.cards > li').length).toBe(2);
-    expect(control('Archivar Práctico')).toBeDefined();
+    expect(control('Editar Práctico')).toBeDefined();
+    expect(control('Hacer principal Práctico')).toBeDefined();
+    expect(control('Abrir mapa de Práctico')).toBeDefined();
     expect(localStorage.getItem('tpi.view.roadmap.course-roadmaps')).toBe('cards');
   });
 

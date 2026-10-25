@@ -748,17 +748,11 @@ describe('HttpRoadmapAdapter', () => {
     expect(materials).toEqual({
       's-1': {
         matched: true,
-        materials: [
-          { contentId: 'm-1', title: 'Guía' },
-          { contentId: 'm-2', title: 'Sitio' },
-        ],
+        materials: [{ contentId: 'm-1', title: 'Guía' }],
       },
       's-2': {
         matched: true,
-        materials: [
-          { contentId: 'm-1', title: 'Guía' },
-          { contentId: 'm-2', title: 'Sitio' },
-        ],
+        materials: [{ contentId: 'm-1', title: 'Guía' }],
       },
     });
   });

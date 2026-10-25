@@ -308,7 +308,7 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Contenido del curso');
     expect(compiled.textContent).toContain('Nueva sección');
     expect(compiled.querySelector('app-course-tab-header')).toBeTruthy();
-    expect(compiled.querySelector('.tab-header-actions generic-button')).toBeTruthy();
+    expect(compiled.querySelector('.content-toolbar-actions generic-button')).toBeTruthy();
   });
 
   describe('archived cohort write guards (US-06, CA6)', () => {
@@ -1047,9 +1047,9 @@ describe('CohortGeneralPageComponent', () => {
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
-      const actions = compiled.querySelector('.tab-header-actions');
-      expect(actions).toBeTruthy();
-      const select = actions?.querySelector('.roadmap-select');
+      const filters = compiled.querySelector('.content-toolbar-filters');
+      expect(filters).toBeTruthy();
+      const select = filters?.querySelector('.roadmap-select');
       expect(select).toBeTruthy();
       expect(select?.textContent).toContain('Roadmap principal (principal)');
       expect(select?.textContent).toContain('Práctico');
@@ -1502,7 +1502,7 @@ describe('CohortGeneralPageComponent', () => {
       fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement;
 
-      expect(root.querySelector('generic-callout[tone="warning"]')).toBeTruthy();
+      expect(root.querySelector('generic-empty-state')).toBeTruthy();
       expect(root.querySelector('.section-list')).toBeNull();
     });
 
