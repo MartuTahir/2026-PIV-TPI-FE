@@ -14325,7 +14325,7 @@
       },
       "personal": {
         "title": "Tu key en este curso",
-        "fallbackTitle": "Si tu key falla, el curso sigue con:",
+        "fallbackTitle": "Si tu key falla sin llegar a responder, el curso sigue con:",
         "noKeys": "Todavía no cargaste una key personal. Cargala en la pestaña Proveedores. Queda en tu cuenta y vale para todos tus cursos, pero se usa solo donde la actives.",
         "noModels": "Tus keys todavía no ofrecen modelos de chat.",
         "model": "Modelo de tu key",
@@ -14342,27 +14342,27 @@
         "uses": {
           "moderator": {
             "title": "Clasificador del tutor",
-            "body": "Decide qué tipo de consulta hace el alumno antes de que responda el tutor. Lo usan todos los alumnos del curso y hay uno solo por curso. Si tu key falla, sigue con el clasificador de la plataforma."
+            "body": "Decide qué tipo de consulta hace el alumno antes de que responda el tutor. Lo usan todos los alumnos del curso y hay uno solo por curso. Si tu key falla sin llegar a responder, sigue con el clasificador de la plataforma."
           },
           "authoring": {
             "title": "Generador prácticos",
-            "body": "Los prácticos que pedís generar en este curso. Hay uno solo por curso. Si tu key falla, se usa el modelo de la plataforma."
+            "body": "Los prácticos que pedís generar en este curso. Hay uno solo por curso. Si tu key falla sin llegar a generar, se usa el modelo de la plataforma."
           },
           "practical_grader": {
             "title": "Evaluador Práctico",
-            "body": "Corrige los prácticos de los alumnos del curso. Hay uno solo por curso. Si tu key falla, corrige la plataforma."
+            "body": "Corrige los prácticos de los alumnos del curso. Hay uno solo por curso. Si tu key falla sin llegar a corregir, corrige la plataforma."
           },
           "open_answer_grader": {
             "title": "Evaluador Teórico",
-            "body": "Corrige las respuestas abiertas de los alumnos del curso. Hay uno solo por curso. Si tu key falla, corrige la plataforma."
+            "body": "Corrige las respuestas abiertas de los alumnos del curso. Hay uno solo por curso. Si tu key falla sin llegar a corregir, corrige la plataforma; si tarda demasiado, esa corrección queda sin IA."
           },
           "agent": {
             "title": "Agente",
-            "body": "Responde cuando alguien escribe @agente en el curso. Es independiente de la key del tutor y hay uno solo por curso. Si tu key falla, responde la plataforma."
+            "body": "Responde cuando alguien escribe @agente en el curso. Es independiente de la key del tutor y hay uno solo por curso. Si tu key falla sin llegar a responder, responde la plataforma."
           },
           "evaluator": {
             "title": "Evaluador Tutor",
-            "body": "Corrige los intentos con tu key, pero solo con el mismo modelo que ya calibró la administración. Si tu key falla, sigue con ese mismo modelo con la key de la plataforma."
+            "body": "Corrige los intentos con tu key, pero solo con el mismo modelo que ya calibró la administración. Si tu key falla sin llegar a corregir, sigue con ese mismo modelo con la key de la plataforma."
           },
           "generator": {
             "title": "Generador teóricos",
@@ -14370,12 +14370,12 @@
           },
           "tutor": {
             "title": "Tutor",
-            "body": "Lo usan todos los alumnos del curso. Hay uno solo por curso: si otro docente activa su key, reemplaza la tuya. Si tu key falla, tus alumnos siguen con el tutor de la plataforma."
+            "body": "Lo usan todos los alumnos del curso. Hay uno solo por curso: si otro docente activa su key, reemplaza la tuya. Si tu key falla sin llegar a responder, tus alumnos siguen con el tutor de la plataforma."
           }
         },
         "failedGenerator": "Tu key falló el {{ date }}: revisala o dejá de usarla en este curso.",
-        "failedTutor": "Tu key falló el {{ date }}: tus alumnos siguieron con el tutor de la plataforma.",
-        "failedPlatform": "Tu key falló el {{ date }}: el curso siguió con la plataforma.",
+        "failedTutor": "Tu key falló el {{ date }}. Si no llegó a responder, tus alumnos siguieron con el tutor de la plataforma.",
+        "failedPlatform": "Tu key falló el {{ date }}. Si no llegó a responder, el curso siguió con la plataforma.",
         "noRecommendedModels": "Para esta función solo sirven los modelos recomendados, y tus keys todavía no ofrecen ninguno.",
         "noSameModel": "Este evaluador solo acepta el mismo modelo que calibró la administración, y tus keys todavía no lo ofrecen.",
         "otherSuspended": "La key personal de otro docente del curso está suspendida: se usa la IA de la plataforma.",

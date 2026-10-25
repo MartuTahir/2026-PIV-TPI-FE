@@ -101,7 +101,9 @@ describe('PersonalKeyUseComponent', () => {
   it('listsTheModelsTheCourseRunsWhenTheKeyFails_inOrder', () => {
     const host = render({ fallback: ['Groq A · gpt-oss-120b', 'Claude · haiku'] });
 
-    expect(host.textContent).toContain('Si tu key falla, el curso sigue con:');
+    expect(host.textContent).toContain(
+      'Si tu key falla sin llegar a responder, el curso sigue con:',
+    );
     expect(Array.from(host.querySelectorAll('.chain li')).map(item => item.textContent)).toEqual([
       'Groq A · gpt-oss-120b',
       'Claude · haiku',

@@ -14325,7 +14325,7 @@
       },
       "personal": {
         "title": "Your key in this course",
-        "fallbackTitle": "If your key fails, the course continues with:",
+        "fallbackTitle": "If your key fails before answering, the course continues with:",
         "noKeys": "You have not added a personal key yet. Add it in the Providers tab. It stays in your account and works for all your courses, but it is used only where you turn it on.",
         "noModels": "Your keys do not offer chat models yet.",
         "model": "Model of your key",
@@ -14342,27 +14342,27 @@
         "uses": {
           "moderator": {
             "title": "Tutor classifier",
-            "body": "Decides what kind of question the student asks before the tutor answers. Every student of the course uses it and there is only one per course. If your key fails, the platform classifier takes over."
+            "body": "Decides what kind of question the student asks before the tutor answers. Every student of the course uses it and there is only one per course. If your key fails before answering, the platform classifier takes over."
           },
           "authoring": {
             "title": "Practical generator",
-            "body": "The practicals you ask to generate in this course. There is only one per course. If your key fails, the platform model is used."
+            "body": "The practicals you ask to generate in this course. There is only one per course. If your key fails before generating, the platform model is used."
           },
           "practical_grader": {
             "title": "Practical evaluator",
-            "body": "Grades the practicals of the students of the course. There is only one per course. If your key fails, the platform grades."
+            "body": "Grades the practicals of the students of the course. There is only one per course. If your key fails before grading, the platform grades."
           },
           "open_answer_grader": {
             "title": "Theory evaluator",
-            "body": "Grades the open answers of the students of the course. There is only one per course. If your key fails, the platform grades."
+            "body": "Grades the open answers of the students of the course. There is only one per course. If your key fails before grading, the platform grades; if it takes too long, that grading is left without AI."
           },
           "agent": {
             "title": "Agent",
-            "body": "Answers when someone writes @agente in the course. It is independent of the tutor key and there is only one per course. If your key fails, the platform answers."
+            "body": "Answers when someone writes @agente in the course. It is independent of the tutor key and there is only one per course. If your key fails before answering, the platform answers."
           },
           "evaluator": {
             "title": "Tutor evaluator",
-            "body": "Grades attempts with your key, but only with the same model the administration already calibrated. If your key fails, it continues with that same model on the platform key."
+            "body": "Grades attempts with your key, but only with the same model the administration already calibrated. If your key fails before grading, it continues with that same model on the platform key."
           },
           "generator": {
             "title": "Theory generator",
@@ -14370,12 +14370,12 @@
           },
           "tutor": {
             "title": "Tutor",
-            "body": "Every student of the course uses it. There is one per course: if another teacher turns on their key, it replaces yours. If your key fails, your students go on with the platform tutor."
+            "body": "Every student of the course uses it. There is one per course: if another teacher turns on their key, it replaces yours. If your key fails before answering, your students go on with the platform tutor."
           }
         },
         "failedGenerator": "Your key failed on {{ date }}: check it or stop using it in this course.",
-        "failedTutor": "Your key failed on {{ date }}: your students went on with the platform tutor.",
-        "failedPlatform": "Your key failed on {{ date }}: the course continued with the platform.",
+        "failedTutor": "Your key failed on {{ date }}. If it did not answer, your students went on with the platform tutor.",
+        "failedPlatform": "Your key failed on {{ date }}. If it did not answer, the course continued with the platform.",
         "noRecommendedModels": "Only the recommended models work for this function, and your keys do not offer any yet.",
         "noSameModel": "This evaluator only accepts the same model the administration calibrated, and your keys do not offer it yet.",
         "otherSuspended": "The personal key of another teacher of the course is suspended: the platform AI is used.",
