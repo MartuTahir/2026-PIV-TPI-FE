@@ -10569,7 +10569,7 @@
         "noConnection": "Não há conexão com o servidor. Verifique sua rede e tente novamente.",
         "loadFailed": "Não foi possível carregar as informações de calibração. Tente novamente.",
         "saveFailed": "O perfil não pôde ser salvo. Tente novamente.",
-        "noRunId": "A tourada não vem com identificador; você não pode ver os detalhes."
+        "noRunId": "A execução não vem com identificador; você não pode ver os detalhes."
       },
       "help": {
         "institutionalProfile": {
@@ -10625,16 +10625,16 @@
         "startFailed": "Não foi possível iniciar a execução de calibração. Verifique se o modelo do avaliador está ativo e tente novamente.",
         "start": "Iniciar calibração",
         "starting": "Começando…",
-        "listTitle": "Gozadas",
-        "loading": "Carregando gozadas…",
+        "listTitle": "Execuções",
+        "loading": "Carregando execuções…",
         "loadErrorTitle": "Não foi possível carregar as execuções",
         "retry": "Tentar novamente",
-        "emptyTitle": "Sem corridas",
+        "emptyTitle": "Sem execuções",
         "emptyDescription": "Nenhuma execução de calibração foi registrada ainda.",
-        "emptyTable": "Sem corridas.",
+        "emptyTable": "Sem execuções.",
         "showDetail": "Ver detalhes",
         "showDetailOf": "Veja detalhes da execução de {{ date }}",
-        "detailTitle": "Detalhe da corrida",
+        "detailTitle": "Detalhe da execução",
         "dimensionsTitle": "Erros por dimensão",
         "noDimensions": "A execução não apresenta erros de dimensão.",
         "noState": "Apátrida",
@@ -10652,16 +10652,16 @@
         "help": {
           "PASSED": "O modelo pontua dentro da faixa aceita e pode ser usado como avaliador.",
           "FAILED": "O modelo está muito longe das notas de referência. Experimente outro modelo.",
-          "ERROR": "A tourada não terminou (o motivo está no detalhe). Não diz nada sobre o modelo.",
+          "ERROR": "A execução não terminou (o motivo está no detalhe). Não diz nada sobre o modelo.",
           "RUNNING": "A calibração ainda está em execução.",
           "QUEUED": "Ele espera sua vez de executar.",
-          "CANCELLED": "A tourada foi interrompida antes de terminar e não há veredicto.",
+          "CANCELLED": "A execução foi interrompida antes de terminar e não há veredicto.",
           "EXPIRED": "Você foi aprovado, mas suas evidências ficaram antigas: há uma nova rubrica ou conjunto dourado, ou seu prazo expirou. Não quer dizer que o modelo piorou.",
           "calibrationRuns": {
             "title": "Execuções de calibração",
-            "step1": "Cada corrida tem o modelo marcado como candidato a avaliador avaliando os casos do golden set institucional e comparando suas notas com as de referência.",
+            "step1": "Cada execução tem o modelo marcado como candidato a avaliador avaliando os casos do golden set institucional e comparando suas notas com as de referência.",
             "step2": "MAE: diferença média entre a pontuação final do modelo e a de referência, de 0 a 100. Maior erro individual: maior diferença em uma dimensão de um caso.",
-            "step3": "Aprovação: MAE igual ou inferior a 5 e nenhum erro individual superior a 10; se não, reprovado. Com erro: a corrida não terminou e não julga o modelo."
+            "step3": "Aprovação: MAE igual ou inferior a 5 e nenhum erro individual superior a 10; se não, reprovado. Com erro: a execução não terminou e não julga o modelo."
           }
         },
         "close": "Fechar",
@@ -10687,7 +10687,7 @@
         "notPassedTitle": "Por que você não passou?",
         "candidates": {
           "title": "Modelo para calibrar",
-          "intro": "A corrida qualifica os casos golden set com o candidato escolhido. Se aprovar, esse modelo passa a ser o avaliador da plataforma.",
+          "intro": "A execução qualifica os casos golden set com o candidato escolhido. Se aprovar, esse modelo passa a ser o avaliador da plataforma.",
           "active": "Avaliador em uso",
           "target": "Candidato escolhido para calibrar",
           "none": "Nenhum",
@@ -10705,7 +10705,7 @@
           "chatPending": "Não testado",
           "isTarget": "Escolhido",
           "select": "Escolha calibrar",
-          "selected": "Candidato escolhido: a próxima corrida o calibra.",
+          "selected": "Candidato escolhido: a próxima execução o calibra.",
           "selecting": "Escolhendo {{ model }} …",
           "selectError": "O candidato não pôde ser escolhido. Deve ter um cartão, não estar arquivado ou desabilitado.",
           "selectDisabled": "Esse candidato está desabilitado: não pode ser escolhido para calibração.",
@@ -13535,8 +13535,8 @@
         "description": "Todas as execuções de calibração do curso"
       },
       "calibrationRun": {
-        "title": "Detalhe da corrida",
-        "description": "Status, resultados por caso e correção de pontuações para uma corrida"
+        "title": "Detalhe da execução",
+        "description": "Status, resultados por caso e correção de pontuações para uma execução"
       },
       "calibrationAssignments": {
         "title": "Atribuições de calibração",
@@ -13559,7 +13559,7 @@
         "description": "Dimensões, Golden Set e publicação do pack"
       },
       "calibrationShadow": {
-        "title": "Gozadas de sombra",
+        "title": "Execuções shadow",
         "description": "Compare uma rubrica candidata com a ativa"
       },
       "aiConsumption": {
@@ -15848,7 +15848,7 @@
       "wizard": {
         "back": "Voltar para calibração",
         "title": "Calibrar com borracha",
-        "intro": "Escolhi a rubrica e o Golden Set, adicione habilidades se quiser e inicie a corrida. O rascunho salva o que você escolhe conforme avança.",
+        "intro": "Escolha a rubrica e o Golden Set, adicione habilidades se quiser e inicie a execução. O rascunho salva o que você escolhe conforme avança.",
         "readOnlyTitle": "Somente leitura",
         "readOnly": "Sua função no curso não permite iniciar calibrações.",
         "steps": {
@@ -15898,11 +15898,11 @@
         }
       },
       "goldenSetRuns": {
-        "title": "Gozadas que usaram",
+        "title": "Execuções que usaram",
         "calibrate": "Calibre com este Conjunto Dourado",
         "loadError": "Não foi possível carregar as execuções do curso.",
         "none": "Nenhuma das últimas {{ count }} execuções do curso utilizou esta versão.",
-        "open": "Veja gozada",
+        "open": "Ver execução",
         "scope": "As últimas {{ count }} execuções do curso são analisadas."
       },
       "challenge": {
@@ -16229,7 +16229,7 @@
         "busy": "Uma calibração está em andamento: espere que ela termine.",
         "notReady": "Primeiro publique uma rubrica e um Golden Set para o curso.",
         "started": "Calibração iniciada",
-        "startedBody": "As 3 corridas demoram alguns minutos. Esta tela se atualiza."
+        "startedBody": "As 3 execuções demoram alguns minutos. Esta tela se atualiza."
       },
       "groups": {
         "heading": "Calibrações",
@@ -16246,7 +16246,7 @@
         }
       },
       "run": {
-        "label": "Execute {{ n }} de {{ total }}",
+        "label": "Execução {{ n }} de {{ total }}",
         "running": "Executando {{ progress }} %",
         "state": {
           "QUEUED": "Colado",
@@ -16264,7 +16264,7 @@
         "expired": "Esta calibração não é mais válida: a rubrica, o Golden Set mudou ou o limite de tempo expirou. Você tem que calibrar novamente.",
         "metricsTitle": "Resultados por caso",
         "metricsSummary": "Nota do professor versus nota do modelo, caso a caso",
-        "metricsCaption": "Resultados por caso de tourada",
+        "metricsCaption": "Resultados por caso de execução",
         "metricsEmpty": "Não há resultados por caso.",
         "metricsError": "Não foi possível carregar os resultados por caso.",
         "aboveThreshold": "Excede o limite",
@@ -16283,10 +16283,10 @@
           "PROVIDER_RATE_LIMIT": "O fornecedor limitou os pedidos. Tente novamente em alguns minutos.",
           "PROVIDER_UNAVAILABLE": "O fornecedor não estava disponível.",
           "PROVIDER_CONNECTION_FAILED": "Não foi possível conectar-se ao provedor.",
-          "CALIBRATION_EXECUTION_FAILED": "A corrida não pôde ser concluída.",
+          "CALIBRATION_EXECUTION_FAILED": "A execução não pôde ser concluída.",
           "QUOTA_EXCEEDED": "A cota do avaliador para hoje se esgotou.",
           "EVALUATOR_UNAVAILABLE": "O avaliador não estava disponível.",
-          "generic": "A corrida não pôde ser concluída."
+          "generic": "A execução não pôde ser concluída."
         }
       },
       "activation": {
@@ -16390,10 +16390,10 @@
         "link": "Ver histórico",
         "back": "Voltar para calibração",
         "title": "Histórico de calibração",
-        "intro": "Todas as corridas do curso, das mais novas às mais antigas.",
+        "intro": "Todas as execuções do curso, das mais novas às mais antigas.",
         "refresh": "Atualizar",
         "loadError": "Falha ao carregar o histórico de execução.",
-        "emptyTitle": "Ainda não há corridas",
+        "emptyTitle": "Ainda não há execuções",
         "emptyBody": "Quando você inicia uma calibração, suas execuções aparecem aqui.",
         "filterLabel": "Filtrar execuções por status",
         "filterHint": "O filtro é aplicado à página que você está visualizando ({{ page }} de {{ pages }}, {{ total }} é executado no total).",
@@ -16402,7 +16402,7 @@
         "noMatchOtherPages": "Nenhuma execução nesta página tem esse status. O histórico possui {{ pages }} páginas: pode haver execuções como esta nas demais.",
         "caption": "Execuções de calibração do curso",
         "open": "Ver detalhes",
-        "noun": "gozadas",
+        "noun": "execuções",
         "showing": "Mostrando",
         "of": "de",
         "nav": "Páginas de história",
@@ -16431,8 +16431,8 @@
       "runDetail": {
         "open": "Ver detalhes",
         "back": "De volta à história",
-        "title": "Detalhe da corrida",
-        "intro": "O status da execução e seus resultados caso a caso. Uma corrida não pode ser cancelada.",
+        "title": "Detalhe da execução",
+        "intro": "O status da execução e seus resultados caso a caso. Uma execução não pode ser cancelada.",
         "loadError": "Não foi possível carregar a execução",
         "loadErrorBody": "Pode não existir ou você pode não ter acesso a este curso.",
         "progress": "Avançar",
@@ -16455,7 +16455,7 @@
         "publishUnconfirmed": "Não foi possível confirmar se a versão {{ version }} foi lançada. Verifique a guia Golden Set antes de tentar novamente.",
         "discardPending": "Descartar correções {{ count }}",
         "newerVersion": "Este Golden Set já possui a versão {{ version }}, mais recente que a utilizada nesta execução. As correções são feitas para a versão mais recente: calibre-a ou edite-a na guia Golden Set.",
-        "newerDraft": "Este Golden Set já possui draft (versão {{ version }}). Publique ou exclua-o da guia Golden Set antes de corrigir as pontuações de uma corrida.",
+        "newerDraft": "Este Golden Set já possui draft (versão {{ version }}). Publique ou exclua-o da guia Golden Set antes de corrigir as pontuações de uma execução.",
         "leave": {
           "title": "Sair sem postar correções?",
           "body": "Você tem {{ count }} correções não publicadas. Se você sair, eles estarão perdidos.",
@@ -16507,12 +16507,12 @@
         },
         "columns": {
           "challenge": "Desafio",
-          "run": "Gozada",
+          "run": "Execução",
           "locked": "Estado"
         },
         "challengeNumber": "{{ n }} Desafio",
-        "openRun": "Veja gozada",
-        "openRunFor": "Veja a corrida: {{ challenge }}"
+        "openRun": "Ver execução",
+        "openRunFor": "Ver a execução: {{ challenge }}"
       },
       "pending": {
         "heading": "Avaliações pendentes",
@@ -16726,10 +16726,10 @@
         }
       },
       "shadow": {
-        "link": "Gozadas de sombra",
-        "title": "Gozadas de sombra",
+        "link": "Execuções shadow",
+        "title": "Execuções shadow",
         "intro": "Uma rubrica candidata corrige os mesmos casos da calibração ativa, sem alterar nada. O resultado informa a que distância eles estão separados e se é conveniente calibrar com ele.",
-        "startTitle": "Nova gozada de sombra",
+        "startTitle": "Nova execução shadow",
         "needsActive": "O curso precisa de calibração ativa para comparação.",
         "noCandidate": "O curso ainda não possui outra rubrica para testar.",
         "candidate": "Rubrica do candidato",
@@ -16744,14 +16744,14 @@
         "sampleHint": "Vazio usa {{ value }}, o máximo.",
         "threshold": "Limite de diferença",
         "thresholdHint": "Pontos de diferença para contar um caso como divergente. Vazio usa {{ value }}.",
-        "start": "Começar a correr",
+        "start": "Iniciar execução",
         "starting": "Começando…",
-        "started": "Gozada sombra no rabo",
-        "listTitle": "Cursos",
-        "empty": "Ainda sem gozadas de sombra",
+        "started": "Execução shadow na fila",
+        "listTitle": "Execuções do curso",
+        "empty": "Ainda não há execuções shadow",
         "emptyBody": "Comece um para comparar uma nova rubrica antes de calibrar.",
         "meta": "{{ date }} · {{ source }} · {{ size }} casos · limite {{ threshold }}",
-        "progress": "Execute o progresso",
+        "progress": "Andamento da execução",
         "failed": "A execução falhou ({{ code }}).",
         "state": {
           "QUEUED": "Na fila",
@@ -16785,7 +16785,7 @@
           "sampleSize": "O número de casos deve ser um número inteiro de 1 a 100.",
           "threshold": "O limite deve ser maior que 0.",
           "noActive": "O curso não tem calibração ativa para comparar.",
-          "invalid": "O servidor rejeitou a corrida: verifique se o candidato não é da rubrica ativa e se o número de casos não ultrapassa o máximo.",
+          "invalid": "O servidor rejeitou a execução: verifique se o candidato não é da rubrica ativa e se o número de casos não ultrapassa o máximo.",
           "notFound": "A rubrica ou Golden Set escolhida não existe mais no curso."
         },
         "unknownRubric": "Rubrica não disponível"
