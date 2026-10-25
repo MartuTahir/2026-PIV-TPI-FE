@@ -10,6 +10,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
@@ -55,6 +56,7 @@ const METRIC_LABEL_KEYS: Readonly<Record<RefactoringMetricKey, string>> = {
 })
 export class RefactoringEvidenceComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   readonly evidence = input<RefactoringEvidenceView | null>(null);
   readonly loading = input(false);
@@ -184,9 +186,6 @@ export class RefactoringEvidenceComponent {
   }
 
   private formatDecimal(value: number, digits: number): string {
-    return new Intl.NumberFormat(this.i18n.locale(), {
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    }).format(value);
+    return this.regional.number(value, `1.${digits}-${digits}`);
   }
 }
