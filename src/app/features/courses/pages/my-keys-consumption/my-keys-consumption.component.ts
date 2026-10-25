@@ -37,6 +37,12 @@ export class MyKeysConsumptionComponent {
 
   readonly funds = inject(AiConsumptionService).myCredentialsResource();
 
+  /** The teacher has no keys (or the service has no data for them): nothing to show, not an error. */
+  readonly empty = computed(() => {
+    const error = this.funds.error() as { status?: number } | undefined;
+    return error?.status === 403 || error?.status === 404;
+  });
+
   readonly rows = computed<MyKeyConsumptionRow[]>(() => {
     const locale = this.i18n.locale();
     return (this.funds.value()?.items ?? []).map(item => ({
@@ -45,7 +51,8 @@ export class MyKeysConsumptionComponent {
       provider: item.providerKey,
       spent: formatUsd(item.periodSpentUsd ?? '0', locale),
       remaining: formatUsd(item.remainingUsd, locale),
-      depleted: compareUsd(item.remainingUsd, '0') <= 0,
+      // A key never funded in the ledger has no balance to run out: it only has no figure yet.
+      depleted: compareUsd(item.fundedUsd, '0') > 0 && compareUsd(item.remainingUsd, '0') <= 0,
     }));
   });
 }

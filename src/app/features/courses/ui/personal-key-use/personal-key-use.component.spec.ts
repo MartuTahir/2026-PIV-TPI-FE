@@ -149,6 +149,13 @@ describe('PersonalKeyUseComponent', () => {
     expect(probed).toBe(1);
   });
 
+  it('showsASkeletonInsteadOfSayingThereAreNoModelsWhileTheyAreStillPending', () => {
+    const host = render({ hasKeys: true, options: [], modelsPending: true });
+
+    expect(host.querySelector('generic-skeleton')).not.toBeNull();
+    expect(host.querySelector('.hint')).toBeNull();
+  });
+
   it('doesNotOfferToTryAKeyThatIsNotSuspended', () => {
     const host = render({ row: row({ state: 'mine' }) });
 

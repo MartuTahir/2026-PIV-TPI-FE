@@ -38,6 +38,8 @@
     <p class="hint">
       {{ 'courses.aiSettings.personal.noKeys' | t }}
     </p>
+  } @else if (modelsPending() && !hasModels()) {
+    <div aria-busy="true"><generic-skeleton variant="text" /></div>
   } @else if (hasModels()) {
     <generic-select
       variant="listbox"

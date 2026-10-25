@@ -324,6 +324,46 @@ describe('CourseAiPanelComponent', () => {
     ).toBe(false);
   });
 
+  it('aSuspendedKeyWithoutDatesStillReadsWell', () => {
+    const host = render([MY_KEY], [suspended({ suspendedAt: 'not-a-date' })]);
+
+    openKeyDrawers();
+    expect(host.textContent).toContain('Tu key está suspendida: se agotó el saldo');
+  });
+
+  it('theTutorFallbackOnlyShowsWhileMyKeyIsTheOneAnswering', () => {
+    render(
+      [MY_KEY],
+      [
+        {
+          function: 'tutor',
+          ownerUserId: 'me',
+          mine: true,
+          status: 'ACTIVE',
+          updatedAt: '2026-10-24T10:00:00Z',
+        },
+      ],
+    );
+    assignments.value.set([
+      {
+        function: 'TUTOR',
+        source: 'GLOBAL',
+        principalModelDeploymentId: 'p1',
+        backups: [],
+        activationState: 'ACTIVE',
+      },
+    ]);
+    deployments.value.set([
+      { id: 'p1', provider: 'openai-compatible', modelId: 'm1', state: 'ENABLED' },
+    ]);
+
+    expect(panel.fallbackOf('tutor')).toEqual(['openai-compatible · m1']);
+    expect(panel.fallbackOf('generator')).toEqual([]);
+
+    activations.value.set([suspended()]);
+    expect(panel.fallbackOf('tutor')).toEqual([]);
+  });
+
   it('probingASuspendedKeyReopensItAndRefreshesTheActivations', () => {
     render([MY_KEY], [suspended()]);
 

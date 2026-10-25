@@ -59,6 +59,13 @@ const USES = Object.keys(FUNCTION_OF_USE) as readonly PersonalKeyUse[];
  */
 const RECOMMENDED_ONLY: readonly LlmFunction[] = ['TUTOR', 'GENERATOR', 'MODERATOR'];
 
+/** Message when my key failed in a use; the uses not listed say the platform answered. */
+const FAILURE_KEY: Partial<Record<PersonalKeyUse, string>> = {
+  tutor: 'courses.aiSettings.personal.failedTutor',
+  generator: 'courses.aiSettings.personal.failedGenerator',
+};
+const FAILURE_KEY_DEFAULT = 'courses.aiSettings.personal.failedPlatform';
+
 /** Provider key of the embeddings that run inside llm-service. */
 const LOCAL_EMBEDDINGS = 'onnx-local';
 
@@ -179,6 +186,13 @@ export class CourseAiPanelComponent {
     });
   });
 
+  /** The chain only matters while my key is the one answering: it is where the key falls back to. */
+  fallbackOf(use: PersonalKeyUse): string[] {
+    const row = this.rowFor(use);
+    const live = row.state === 'mine' && row.activation?.status === 'ACTIVE';
+    return use === 'tutor' && live ? this.tutorFallback() : [];
+  }
+
   readonly rows = computed<PersonalKeyRow[]>(() =>
     USES.map(use => this.rowOf(use, this.activations.value())),
   );
@@ -186,9 +200,13 @@ export class CourseAiPanelComponent {
   /** One drawer content per use, in the order of `USES` (the order they are declared in). */
   private readonly slots = viewChildren('slot', { read: TemplateRef });
   /** Where each use of a key lives: in the drawer of the card of its function. */
-  readonly extras = computed<Partial<Record<LlmFunction, TemplateRef<unknown>>>>(() =>
-    Object.fromEntries(this.slots().map((slot, index) => [FUNCTION_OF_USE[USES[index]], slot])),
-  );
+  readonly extras = computed<Partial<Record<LlmFunction, TemplateRef<unknown>>>>(() => {
+    const slots = this.slots();
+    // Until every slot is rendered the index would pair a template with the wrong use.
+    return slots.length === USES.length
+      ? Object.fromEntries(slots.map((slot, index) => [FUNCTION_OF_USE[USES[index]], slot]))
+      : {};
+  });
 
   constructor() {
     effect(() => {
@@ -198,6 +216,11 @@ export class CourseAiPanelComponent {
       }
     });
   }
+
+  /** The evaluator only knows its model once the assignments and the deployments are here. */
+  readonly modelsPending = computed(
+    () => this.assignments.isLoading() || this.deployments.isLoading(),
+  );
 
   /**
    * @param use a use of the personal key
@@ -370,14 +393,9 @@ export class CourseAiPanelComponent {
     }
     const summary = this.summaryOfMine(activation);
     const failure = activation.lastFailureAt
-      ? this.i18n.t(
-          use === 'tutor'
-            ? 'courses.aiSettings.personal.failedTutor'
-            : use === 'generator'
-              ? 'courses.aiSettings.personal.failedGenerator'
-              : 'courses.aiSettings.personal.failedPlatform',
-          { date: formatDate(activation.lastFailureAt, 'dd/MM/yyyy HH:mm', this.i18n.locale()) },
-        )
+      ? this.i18n.t(FAILURE_KEY[use] ?? FAILURE_KEY_DEFAULT, {
+          date: this.formatAt(activation.lastFailureAt),
+        })
       : '';
     return { use, state: 'mine', activation, summary, failure };
   }
@@ -397,17 +415,28 @@ export class CourseAiPanelComponent {
 
   /** Why the platform cut the key and when it can come back, in words. */
   private suspendedSummary(activation: PersonalKeyActivation): string {
-    const at = (iso: string): string => formatDate(iso, 'dd/MM/yyyy HH:mm', this.i18n.locale());
-    const since = activation.suspendedAt ? at(activation.suspendedAt) : '';
+    const sinceDate = this.formatAt(activation.suspendedAt);
+    const since = sinceDate
+      ? this.i18n.t('courses.aiSettings.personal.sinceDate', { date: sinceDate })
+      : '';
+    const until = this.formatAt(activation.suspendedUntil);
     if (activation.suspendedReason === 'REPEATED_FAILURES') {
       return this.i18n.t(
-        activation.suspendedUntil
+        until
           ? 'courses.aiSettings.personal.suspendedFailuresUntil'
           : 'courses.aiSettings.personal.suspendedFailures',
-        { since, until: activation.suspendedUntil ? at(activation.suspendedUntil) : '' },
+        { since, until },
       );
     }
     return this.i18n.t('courses.aiSettings.personal.suspendedQuota', { since });
+  }
+
+  /** A date for the screen, or empty when the backend sent none or an unreadable one. */
+  private formatAt(iso: string | null | undefined): string {
+    if (!iso || Number.isNaN(Date.parse(iso))) {
+      return '';
+    }
+    return formatDate(iso, 'dd/MM/yyyy HH:mm', this.i18n.locale());
   }
 
   /** Deployment id of the picked model, registering it when it is only discovered. */

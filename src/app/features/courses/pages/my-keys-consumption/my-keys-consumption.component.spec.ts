@@ -56,6 +56,22 @@ describe('MyKeysConsumptionComponent', () => {
     expect(host.querySelector('.depleted')?.textContent).toContain('Sin saldo');
   });
 
+  it('doesNotFlagAKeyThatWasNeverFunded', () => {
+    const host = render({
+      items: [key({ fundedUsd: '0.0000', consumedUsd: '0.0000', remainingUsd: '0.0000' })],
+    });
+
+    expect(host.querySelector('.depleted')).toBeNull();
+  });
+
+  it('staysSilentWhenTheServiceHasNothingForThisTeacher', () => {
+    const host = render(undefined);
+    funds.error.set({ status: 404 });
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-callout')).toBeNull();
+  });
+
   it('staysOutOfTheWayWhenTheTeacherHasNoKeys', () => {
     const host = render({ items: [] });
 

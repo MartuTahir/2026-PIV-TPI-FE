@@ -4,6 +4,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericSelect,
+  GenericSkeleton,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
@@ -17,7 +18,7 @@ import { PersonalKeyRow } from '../../data-access/personal-key-row.models';
  */
 @Component({
   selector: 'app-personal-key-use',
-  imports: [GenericButton, GenericCallout, GenericSelect, TPipe],
+  imports: [GenericButton, GenericCallout, GenericSelect, GenericSkeleton, TPipe],
   templateUrl: './personal-key-use.component.html',
   styleUrl: './personal-key-use.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +38,9 @@ export class PersonalKeyUseComponent {
   readonly noModelsKey = input('courses.aiSettings.personal.noModels');
   /** Models the course runs when this key fails, in order (principal first); empty hides it. */
   readonly fallback = input<readonly string[]>([]);
+
+  /** The models of this use are still being worked out: do not say there are none yet. */
+  readonly modelsPending = input(false);
 
   readonly pick = output<string>();
   readonly activate = output<void>();
