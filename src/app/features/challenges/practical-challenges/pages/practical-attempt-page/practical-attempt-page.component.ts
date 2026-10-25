@@ -237,7 +237,7 @@ interface CodeSegment {
               class="code-fill-blank"
               inline
               labelHidden
-              [chars]="blankWidth(blank.blankId)"
+              [style.width.ch]="blankWidth(blank.blankId)"
               [label]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
               [placeholder]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
               [maxlength]="maxWrittenAnswer"

@@ -47,6 +47,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import {
   challengeErrorMessage,
   challengeErrorStatus,
@@ -204,6 +205,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericSegmented,
     GenericPageLoading,
     GenericTooltip,
+    OverlayFocusDirective,
     PresentationModePickerComponent,
     SentCheckComponent,
     TPipe,
