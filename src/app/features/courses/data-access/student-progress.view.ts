@@ -10,7 +10,13 @@ import {
 import { RankingView, Zone } from '../../ranking/data-access/ranking.models';
 import { Progress, StudentLevel } from '../../roadmap/data-access/roadmap/roadmap.models';
 
-import { AttendanceHistory, AttendanceMyHistory } from './attendance/attendance.models';
+import { markOfHistoryCell, splitAttendanceStatuses } from './attendance/attendance-marks';
+import {
+  AttendanceHistory,
+  AttendanceMethod,
+  AttendanceMyHistory,
+  AttendanceStatus,
+} from './attendance/attendance.models';
 import {
   ChallengeProgressStatus,
   CourseGradeBreakdown,
@@ -317,10 +323,29 @@ export interface RiskProgress {
   readonly livesExhausted: number;
 }
 
+/** One class as one student lived it: present or absent, the tags that go with it and the note. */
+export interface AttendanceClassMark {
+  readonly classId: string;
+  /** ISO date, `YYYY-MM-DD`. */
+  readonly classDate: string;
+  /** Label the professor gave the class; empty when there is none. */
+  readonly label: string;
+  readonly method: AttendanceMethod;
+  readonly present: boolean;
+  /** The system status the mark stands for: present, or absent when nobody saved a mark. */
+  readonly base: AttendanceStatus;
+  /** Complementary statuses (late, left early...) that go with the mark. */
+  readonly tags: readonly AttendanceStatus[];
+  readonly observation: string;
+}
+
 /** What the staff screen shows: the student's progress plus what only staff can see. */
 export interface StaffStudentProgressView extends StudentProgressView {
   readonly risk: RiskProgress | null;
   readonly riskState: ProgressBlockState;
+  /** Every class of the course with what the student got in it, newest first. */
+  readonly attendanceClasses: readonly AttendanceClassMark[] | null;
+  readonly attendanceClassesState: ProgressBlockState;
 }
 
 /** Raw models the staff screen received for one student. */
@@ -332,6 +357,8 @@ export interface StaffStudentProgressSources extends Omit<
   readonly studentId: string;
   readonly accountState?: BackendAccountState | null;
   readonly attendanceHistory?: AttendanceHistory | null;
+  /** Statuses of the cohort, which the history leaves out and the per-class marks need. */
+  readonly attendanceStatuses?: readonly AttendanceStatus[] | null;
   readonly rankingView?: RankingView | null;
   /** Row of the student in the teacher panel, when the panel brought it. */
   readonly student?: StudentActivitySummary | null;
@@ -424,11 +451,60 @@ export function riskProgress(
   };
 }
 
+/**
+ * What one student got in every class of the course, from the history of the whole cohort. A class
+ * nobody marked counts as absent, like everywhere else in attendance. The answer needs the present
+ * and the absent status of the cohort to tell which is which: without them it is `null`, never a
+ * list that calls everyone absent.
+ *
+ * @param history attendance of the cohort.
+ * @param statuses statuses of the cohort.
+ * @param studentId user id of the student.
+ * @returns the classes, newest first; `null` when the student or the statuses are missing.
+ */
+export function staffAttendanceClasses(
+  history: AttendanceHistory | null | undefined,
+  statuses: readonly AttendanceStatus[] | null | undefined,
+  studentId: string,
+): readonly AttendanceClassMark[] | null {
+  const student = history?.students.find(candidate => candidate.studentId === studentId);
+  const { present, absent } = splitAttendanceStatuses(statuses ?? []);
+  if (!history || !statuses || !student || !present || !absent) {
+    return null;
+  }
+  const statusById = new Map(statuses.map(status => [status.id, status]));
+  return [...history.classes]
+    .sort((a, b) => b.classDate.localeCompare(a.classDate))
+    .map((item): AttendanceClassMark => {
+      const mark = markOfHistoryCell(
+        {
+          statusId: student.statusByClass[item.id],
+          tagIds: student.tagsByClass?.[item.id],
+          observation: student.observationByClass?.[item.id],
+        },
+        present.id,
+      );
+      return {
+        classId: item.id,
+        classDate: item.classDate,
+        label: item.label ?? '',
+        method: item.method,
+        present: mark.present,
+        base: mark.present ? present : absent,
+        tags: mark.tagIds
+          .map(id => statusById.get(id))
+          .filter((tag): tag is AttendanceStatus => tag !== undefined),
+        observation: mark.observation,
+      };
+    });
+}
+
 /** Joins the mapped sections of a student read by staff into the screen model. */
 export function staffStudentProgressView(
   sources: StaffStudentProgressSources,
   states: Readonly<Record<StudentProgressBlock, ProgressBlockState>>,
   riskState: ProgressBlockState,
+  attendanceClassesState: ProgressBlockState = 'ready',
 ): StaffStudentProgressView {
   const base = studentProgressView(
     { progress: sources.progress, level: sources.level, grade: sources.grade },
@@ -441,5 +517,11 @@ export function staffStudentProgressView(
     ranking: staffRankingProgress(sources.rankingView, sources.studentId),
     risk: riskProgress(sources.student),
     riskState,
+    attendanceClasses: staffAttendanceClasses(
+      sources.attendanceHistory,
+      sources.attendanceStatuses,
+      sources.studentId,
+    ),
+    attendanceClassesState,
   };
 }

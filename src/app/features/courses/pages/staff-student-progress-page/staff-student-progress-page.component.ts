@@ -26,11 +26,13 @@ import {
   ProgressBlockState,
   StudentProgressBlock,
   progressBlockStateOf,
+  staffAttendanceClasses,
   staffAttendanceProgress,
   staffRankingProgress,
   staffStudentProgressView,
 } from '../../data-access/student-progress.view';
 import { StudentProgressViewComponent } from '../../ui/student-progress-view/student-progress-view.component';
+import { StudentStaffAttendanceComponent } from '../../ui/student-staff-attendance/student-staff-attendance.component';
 import { StudentStaffRiskComponent } from '../../ui/student-staff-risk/student-staff-risk.component';
 
 /** Query parameter that carries the group a professor picked for a student with several. */
@@ -55,6 +57,7 @@ function nonBlank(value: string | null): string | undefined {
     GenericCallout,
     GenericSelect,
     StudentProgressViewComponent,
+    StudentStaffAttendanceComponent,
     StudentStaffRiskComponent,
     TPipe,
   ],
@@ -177,6 +180,9 @@ export class StaffStudentProgressPageComponent {
   /** Attendance of the whole cohort; the student's row is picked from it. */
   readonly attendance = this.attendanceService.history(() => this.cohortId());
 
+  /** Statuses of the cohort: the history leaves them out and the per-class marks need them. */
+  readonly attendanceSettings = this.attendanceService.settings(() => this.cohortId());
+
   /** Course ranking; the port returns the staff view for a professor session. */
   readonly ranking = rxResource({
     params: () => this.cohortId(),
@@ -215,6 +221,30 @@ export class StaffStudentProgressPageComponent {
     progressBlockStateOf(this.panel, this.panelStudent() !== null),
   );
 
+  /**
+   * State of the attendance by class. It needs two reads, the history and the statuses, so it
+   * fails or loads if either does, and it is empty when the student or the statuses are missing.
+   */
+  private readonly attendanceClassesState = computed<ProgressBlockState>(() => {
+    const history = progressBlockStateOf(this.attendance, this.attendance.hasValue());
+    const settings = progressBlockStateOf(
+      this.attendanceSettings,
+      this.attendanceSettings.hasValue(),
+    );
+    if (history === 'error' || settings === 'error') {
+      return 'error';
+    }
+    if (history === 'loading' || settings === 'loading') {
+      return 'loading';
+    }
+    const classes = staffAttendanceClasses(
+      this.attendance.value() ?? null,
+      this.attendanceSettings.value()?.statuses,
+      this.studentId() ?? '',
+    );
+    return classes === null ? 'empty' : 'ready';
+  });
+
   /** Screen model, with the wire models mapped once. */
   readonly view = computed(() =>
     staffStudentProgressView(
@@ -225,11 +255,13 @@ export class StaffStudentProgressPageComponent {
         grade: this.grade.value() ?? null,
         accountState: this.account.value() ?? null,
         attendanceHistory: this.attendance.value() ?? null,
+        attendanceStatuses: this.attendanceSettings.value()?.statuses ?? null,
         rankingView: this.ranking.value() ?? null,
         student: this.panelStudent(),
       },
       this.states(),
       this.riskState(),
+      this.attendanceClassesState(),
     ),
   );
 
@@ -251,6 +283,7 @@ export class StaffStudentProgressPageComponent {
     this.account.reload();
     this.grade.reload();
     this.attendance.reload();
+    this.attendanceSettings.reload();
     this.ranking.reload();
     this.panel.reload();
   }

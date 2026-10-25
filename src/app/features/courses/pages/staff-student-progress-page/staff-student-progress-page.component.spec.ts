@@ -79,6 +79,50 @@ const attendanceHistory = {
   ],
 };
 
+const attendanceStatuses = [
+  {
+    id: 's-present',
+    code: 'PRESENT',
+    name: 'Presente',
+    letter: 'P',
+    color: 'GREEN',
+    value: 1,
+    systemDefined: true,
+    active: true,
+    sortOrder: 1,
+  },
+  {
+    id: 's-absent',
+    code: 'ABSENT',
+    name: 'Ausente',
+    letter: 'A',
+    color: 'RED',
+    value: 0,
+    systemDefined: true,
+    active: true,
+    sortOrder: 2,
+  },
+];
+
+const attendanceClasses = [
+  {
+    id: 'c1',
+    courseCohortId: 'cohort-1',
+    classDate: '2026-10-01',
+    label: 'Teoría',
+    method: 'MANUAL',
+    status: 'CLOSED',
+  },
+  {
+    id: 'c2',
+    courseCohortId: 'cohort-1',
+    classDate: '2026-10-08',
+    label: null,
+    method: 'QR',
+    status: 'CLOSED',
+  },
+];
+
 const panel = {
   courseId: 'cohort-1',
   students: [
@@ -109,6 +153,7 @@ describe('StaffStudentProgressPageComponent', () => {
   let account: FakeResource<unknown>;
   let grade: FakeResource<unknown>;
   let attendance: FakeResource<unknown>;
+  let attendanceSettings: FakeResource<unknown>;
   let studentInRoster: FakeResource<unknown>;
   let panelResource: FakeResource<unknown>;
 
@@ -138,6 +183,7 @@ describe('StaffStudentProgressPageComponent', () => {
     account = fakeResource<unknown>();
     grade = fakeResource<unknown>();
     attendance = fakeResource<unknown>(attendanceHistory);
+    attendanceSettings = fakeResource<unknown>({ statuses: attendanceStatuses });
     studentInRoster = fakeResource<unknown>();
     panelResource = fakeResource<unknown>(panel);
 
@@ -185,7 +231,13 @@ describe('StaffStudentProgressPageComponent', () => {
             }),
           },
         },
-        { provide: AttendanceService, useValue: { history: vi.fn(() => attendance) } },
+        {
+          provide: AttendanceService,
+          useValue: {
+            history: vi.fn(() => attendance),
+            settings: vi.fn(() => attendanceSettings),
+          },
+        },
         { provide: RankingDataPort, useValue: { getRanking: vi.fn(() => of(staffRanking)) } },
         {
           provide: CohortRosterService,
@@ -350,6 +402,73 @@ describe('StaffStudentProgressPageComponent', () => {
     });
   });
 
+  describe('attendance by class', () => {
+    const withClasses = (): void => {
+      attendance.value.set({
+        ...attendanceHistory,
+        classes: attendanceClasses,
+        students: [
+          {
+            studentId: 'u1',
+            statusByClass: { c1: 's-present' },
+            absences: 1,
+            attendancePercent: 50,
+            flagged: false,
+          },
+        ],
+      });
+    };
+
+    it('joins the history and the statuses of the cohort into the mark of every class', async () => {
+      withClasses();
+      const page = await open();
+
+      expect(page.view().attendanceClassesState).toBe('ready');
+      expect(page.view().attendanceClasses?.map(item => [item.classId, item.base.name])).toEqual([
+        ['c2', 'Ausente'],
+        ['c1', 'Presente'],
+      ]);
+    });
+
+    it('shows the section in the page', async () => {
+      withClasses();
+      await open();
+
+      expect(text()).toContain('dashboard.studentProgress.staff.attendanceClasses.title');
+    });
+
+    it('is loading while either read is loading', async () => {
+      withClasses();
+      attendanceSettings.isLoading.set(true);
+      attendanceSettings.value.set(undefined);
+      const page = await open();
+
+      expect(page.view().attendanceClassesState).toBe('loading');
+    });
+
+    it('fails when the statuses cannot be read, while the rest of the attendance stays', async () => {
+      withClasses();
+      attendanceSettings.value.set(undefined);
+      attendanceSettings.error.set(new Error('403'));
+      const page = await open();
+
+      expect(page.view().attendanceClassesState).toBe('error');
+      expect(page.view().attendanceClasses).toBeNull();
+      // The summary card only needs the history, so it keeps its data.
+      expect(page.view().states.attendance).toBe('ready');
+      expect(page.view().attendance).toMatchObject({ absences: 1, percent: 50 });
+    });
+
+    it('is empty, not a list of absences, when the student is not in the history', async () => {
+      withClasses();
+      attendance.value.set({ ...attendanceHistory, classes: attendanceClasses, students: [] });
+      const page = await open();
+
+      expect(page.view().attendanceClassesState).toBe('empty');
+      expect(page.view().attendanceClasses).toBeNull();
+    });
+  });
+
   it('reloads every section when one asks for a retry', async () => {
     const page = await open();
 
@@ -362,6 +481,7 @@ describe('StaffStudentProgressPageComponent', () => {
       account,
       grade,
       attendance,
+      attendanceSettings,
       panelResource,
     ]) {
       expect(resource.reload).toHaveBeenCalledTimes(1);

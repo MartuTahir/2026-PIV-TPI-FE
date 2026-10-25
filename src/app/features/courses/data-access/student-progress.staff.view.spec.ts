@@ -4,12 +4,13 @@ import { BackendAccountState } from '../../accounting/data-access/accounting-htt
 import { StudentActivitySummary } from '../../admin/data-access/reports.models';
 import { RankingRow, RankingView } from '../../ranking/data-access/ranking.models';
 
-import { AttendanceHistory } from './attendance/attendance.models';
+import { AttendanceHistory, AttendanceStatus } from './attendance/attendance.models';
 import {
   ProgressBlockState,
   StudentProgressBlock,
   riskProgress,
   staffAccountProgress,
+  staffAttendanceClasses,
   staffAttendanceProgress,
   staffRankingProgress,
   staffStudentProgressView,
@@ -200,6 +201,142 @@ describe('riskProgress', () => {
   });
 });
 
+const status = (overrides: Partial<AttendanceStatus> = {}): AttendanceStatus => ({
+  id: 's-present',
+  code: 'PRESENT',
+  name: 'Presente',
+  letter: 'P',
+  color: 'GREEN',
+  value: 1,
+  systemDefined: true,
+  active: true,
+  sortOrder: 1,
+  ...overrides,
+});
+
+const cohortStatuses: AttendanceStatus[] = [
+  status(),
+  status({ id: 's-absent', code: 'ABSENT', name: 'Ausente', letter: 'A', color: 'RED', value: 0 }),
+  status({
+    id: 's-late',
+    code: 'LATE',
+    name: 'Tarde',
+    letter: 'T',
+    color: 'AMBER',
+    systemDefined: false,
+  }),
+];
+
+const classesHistory: AttendanceHistory = {
+  classes: [
+    {
+      id: 'c1',
+      courseCohortId: 'cohort-1',
+      classDate: '2026-10-01',
+      label: 'Teoría',
+      method: 'MANUAL',
+      status: 'CLOSED',
+    },
+    {
+      id: 'c3',
+      courseCohortId: 'cohort-1',
+      classDate: '2026-10-15',
+      label: 'QR',
+      method: 'QR',
+      status: 'CLOSED',
+    },
+    {
+      id: 'c2',
+      courseCohortId: 'cohort-1',
+      classDate: '2026-10-08',
+      label: null,
+      method: 'QR',
+      status: 'CLOSED',
+    },
+  ],
+  summary: { classesGiven: 3, averageAttendancePercent: 66, flaggedCount: 0 },
+  students: [
+    {
+      studentId: 'u1',
+      statusByClass: { c1: 's-present', c2: 's-present' },
+      tagsByClass: { c2: ['s-late', 's-deleted'] },
+      observationByClass: { c2: 'Llegó 20 minutos tarde' },
+      absences: 1,
+      attendancePercent: 66.7,
+      flagged: false,
+    },
+  ],
+};
+
+describe('staffAttendanceClasses', () => {
+  it('lists every class of the course, the newest first', () => {
+    const classes = staffAttendanceClasses(classesHistory, cohortStatuses, 'u1');
+
+    expect(classes?.map(item => item.classId)).toEqual(['c3', 'c2', 'c1']);
+  });
+
+  it('keeps the mark of a class with its tags and its note', () => {
+    const second = staffAttendanceClasses(classesHistory, cohortStatuses, 'u1')?.find(
+      item => item.classId === 'c2',
+    );
+
+    expect(second).toMatchObject({
+      present: true,
+      classDate: '2026-10-08',
+      method: 'QR',
+      observation: 'Llegó 20 minutos tarde',
+    });
+    expect(second?.base.name).toBe('Presente');
+    // A tag the cohort no longer has is left out instead of drawn without a name.
+    expect(second?.tags.map(tag => tag.name)).toEqual(['Tarde']);
+  });
+
+  it('counts a class nobody marked as absent', () => {
+    const third = staffAttendanceClasses(classesHistory, cohortStatuses, 'u1')?.find(
+      item => item.classId === 'c3',
+    );
+
+    expect(third).toMatchObject({ present: false, tags: [], observation: '' });
+    expect(third?.base.name).toBe('Ausente');
+  });
+
+  it('turns a missing label into an empty text', () => {
+    const classes = staffAttendanceClasses(classesHistory, cohortStatuses, 'u1');
+
+    expect(classes?.find(item => item.classId === 'c2')?.label).toBe('');
+    expect(classes?.find(item => item.classId === 'c1')?.label).toBe('Teoría');
+  });
+
+  it('does not reorder the history it was given', () => {
+    staffAttendanceClasses(classesHistory, cohortStatuses, 'u1');
+
+    expect(classesHistory.classes.map(item => item.id)).toEqual(['c1', 'c3', 'c2']);
+  });
+
+  it('answers null without the statuses, instead of calling every class absent', () => {
+    expect(staffAttendanceClasses(classesHistory, undefined, 'u1')).toBeNull();
+    expect(staffAttendanceClasses(classesHistory, null, 'u1')).toBeNull();
+    expect(staffAttendanceClasses(classesHistory, [], 'u1')).toBeNull();
+  });
+
+  it('answers null when the cohort has no present or no absent status', () => {
+    expect(staffAttendanceClasses(classesHistory, [status()], 'u1')).toBeNull();
+    expect(staffAttendanceClasses(classesHistory, [cohortStatuses[1]], 'u1')).toBeNull();
+  });
+
+  it('answers null for a student that is not in the history, or without a history', () => {
+    expect(staffAttendanceClasses(classesHistory, cohortStatuses, 'nobody')).toBeNull();
+    expect(staffAttendanceClasses(null, cohortStatuses, 'u1')).toBeNull();
+    expect(staffAttendanceClasses(undefined, cohortStatuses, 'u1')).toBeNull();
+  });
+
+  it('answers an empty list for a course that has no classes yet', () => {
+    const none: AttendanceHistory = { ...classesHistory, classes: [] };
+
+    expect(staffAttendanceClasses(none, cohortStatuses, 'u1')).toEqual([]);
+  });
+});
+
 describe('staffStudentProgressView', () => {
   it('joins the explicit-student reads and the risk, and carries the states', () => {
     const view = staffStudentProgressView(
@@ -223,6 +360,29 @@ describe('staffStudentProgressView', () => {
     expect(view.roadmap).toBeNull();
     expect(view.level).toBeNull();
     expect(view.grade).toBeNull();
+  });
+
+  it('carries the attendance by class and the state the page gave it', () => {
+    const view = staffStudentProgressView(
+      { studentId: 'u1', attendanceHistory: classesHistory, attendanceStatuses: cohortStatuses },
+      states,
+      'ready',
+      'loading',
+    );
+
+    expect(view.attendanceClasses?.length).toBe(3);
+    expect(view.attendanceClassesState).toBe('loading');
+  });
+
+  it('has no attendance by class until it is given the statuses, and reads as ready by default', () => {
+    const view = staffStudentProgressView(
+      { studentId: 'u1', attendanceHistory: classesHistory },
+      states,
+      'ready',
+    );
+
+    expect(view.attendanceClasses).toBeNull();
+    expect(view.attendanceClassesState).toBe('ready');
   });
 
   it('leaves every staff-only section empty when nothing was read', () => {

@@ -26,6 +26,12 @@
     (retry)="retry()"
   />
 
+  <app-student-staff-attendance
+    [classes]="view().attendanceClasses"
+    [state]="view().attendanceClassesState"
+    (retry)="retry()"
+  />
+
   <app-student-staff-risk
     [risk]="view().risk"
     [state]="view().riskState"

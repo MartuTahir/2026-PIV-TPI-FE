@@ -12485,6 +12485,11 @@
       },
       "staff": {
         "routeTitle": "Student progress",
+        "attendanceClasses": {
+          "title": "Attendance by class",
+          "empty": "There is no attendance to show for this student.",
+          "cellAria": "Status of the student in the class of {{ date }}: {{ status }}"
+        },
         "title": "Student progress",
         "titleNamed": "{{ name }}'s progress",
         "subtitle": "The student's progress, economy and results in this course.",
