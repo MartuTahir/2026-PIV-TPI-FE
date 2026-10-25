@@ -13216,6 +13216,10 @@
         "title": "Corrección pendiente",
         "description": "Respuestas abiertas de los desafíos teóricos que esperan nota."
       },
+      "gradesAppeals": {
+        "title": "Apelaciones",
+        "description": "Notas de preguntas abiertas que los alumnos pidieron revisar."
+      },
       "groups": {
         "title": "Grupos",
         "description": "Creación de grupos y administración de sus estudiantes."
@@ -15327,6 +15331,7 @@
         "submissions": "Ver entregas",
         "section": "Sección",
         "allSections": "Todas las secciones",
+        "appeals": "Apelaciones",
         "type": "Tipo de desafío",
         "allTypes": "Todos los tipos",
         "typePractical": "Prácticos",
@@ -20273,7 +20278,45 @@
     "quizzes": "Mis desafíos teóricos",
     "bank": "Banco de preguntas",
     "corrections": "Corrección pendiente",
+    "appeals": "Apelaciones",
     "integrity": "Revisión de integridad"
+  },
+  "teacherAppeals": {
+    "title": "Apelaciones pendientes",
+    "subtitle": "Los alumnos pidieron revisar su nota. No se muestra quién apeló.",
+    "countOne": "1 apelación pendiente",
+    "countMany": "{{ count }} apelaciones pendientes",
+    "searching": "Buscando apelaciones...",
+    "loadErrorTitle": "No pudimos traer las apelaciones",
+    "loadErrorDescription": "Probá de nuevo en unos segundos.",
+    "retry": "Reintentar",
+    "emptyTitle": "No tenés apelaciones pendientes",
+    "emptyDescription": "Cuando un alumno apele una nota, aparece acá.",
+    "instructions": "Consigna:",
+    "answer": "Respuesta del alumno",
+    "noAnswer": "Sin respuesta.",
+    "gradeAppealed": "Nota apelada: {{ points }} de {{ max }}",
+    "reason": "Motivo del alumno",
+    "decisionLabel": "Decisión",
+    "upheld": "Mantener la nota",
+    "modified": "Modificar la nota",
+    "pointsLabel": "Nota nueva (0 a {{ max }})",
+    "responseLabel": "Respuesta para el alumno",
+    "responseHint": "Entre {{ min }} y {{ max }} caracteres. El alumno la lee.",
+    "resolve": "Resolver apelación",
+    "resolving": "Guardando...",
+    "resolvedTitle": "Apelación resuelta",
+    "resolvedUpheld": "Se mantuvo la nota.",
+    "resolvedModified": "La nota quedó modificada.",
+    "staleTitle": "Esa apelación ya no está pendiente",
+    "staleBody": "Otro docente ya la resolvió. Actualizamos la bandeja.",
+    "resolveFailed": "No se pudo resolver la apelación.",
+    "validation": {
+      "decisionRequired": "Elegí si mantenés o modificás la nota.",
+      "responseRequired": "Escribí la respuesta para el alumno.",
+      "responseTooShort": "La respuesta tiene que tener al menos {{ min }} caracteres.",
+      "responseTooLong": "La respuesta puede tener hasta {{ max }} caracteres."
+    }
   },
   "desktopOnly": {
     "title": "Requiere una computadora",

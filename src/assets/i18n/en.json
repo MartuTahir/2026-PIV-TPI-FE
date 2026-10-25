@@ -13216,6 +13216,10 @@
         "title": "Pending corrections",
         "description": "Open answers of theoretical challenges waiting for a grade."
       },
+      "gradesAppeals": {
+        "title": "Appeals",
+        "description": "Open question grades that students asked to review."
+      },
       "groups": {
         "title": "Groups",
         "description": "Create groups and manage their students."
@@ -15327,6 +15331,7 @@
         "submissions": "View submissions",
         "section": "Section",
         "allSections": "All sections",
+        "appeals": "Appeals",
         "type": "Challenge type",
         "allTypes": "All types",
         "typePractical": "Practical",
@@ -20273,7 +20278,45 @@
     "quizzes": "My theoretical challenges",
     "bank": "Question bank",
     "corrections": "Pending grading",
+    "appeals": "Appeals",
     "integrity": "Integrity review"
+  },
+  "teacherAppeals": {
+    "title": "Pending appeals",
+    "subtitle": "Students asked for a review of their grade. Who appealed is not shown.",
+    "countOne": "1 pending appeal",
+    "countMany": "{{ count }} pending appeals",
+    "searching": "Looking for appeals...",
+    "loadErrorTitle": "We could not load the appeals",
+    "loadErrorDescription": "Try again in a few seconds.",
+    "retry": "Retry",
+    "emptyTitle": "You have no pending appeals",
+    "emptyDescription": "When a student appeals a grade, it shows up here.",
+    "instructions": "Instructions:",
+    "answer": "Student's answer",
+    "noAnswer": "No answer.",
+    "gradeAppealed": "Appealed grade: {{ points }} of {{ max }}",
+    "reason": "Student's reason",
+    "decisionLabel": "Decision",
+    "upheld": "Keep the grade",
+    "modified": "Change the grade",
+    "pointsLabel": "New grade (0 to {{ max }})",
+    "responseLabel": "Answer for the student",
+    "responseHint": "Between {{ min }} and {{ max }} characters. The student reads it.",
+    "resolve": "Resolve appeal",
+    "resolving": "Saving...",
+    "resolvedTitle": "Appeal resolved",
+    "resolvedUpheld": "The grade was kept.",
+    "resolvedModified": "The grade was changed.",
+    "staleTitle": "That appeal is no longer pending",
+    "staleBody": "Another teacher already resolved it. We refreshed the list.",
+    "resolveFailed": "The appeal could not be resolved.",
+    "validation": {
+      "decisionRequired": "Choose whether you keep or change the grade.",
+      "responseRequired": "Write the answer for the student.",
+      "responseTooShort": "The answer must have at least {{ min }} characters.",
+      "responseTooLong": "The answer can have up to {{ max }} characters."
+    }
   },
   "desktopOnly": {
     "title": "A computer is required",
