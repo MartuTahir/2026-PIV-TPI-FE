@@ -1,3 +1,4 @@
+import { Component, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { GenericSelectOption } from '@2026-p4-fe/ui';
@@ -21,6 +22,13 @@ const CHOICES = choicesOf(
   { p1: [{ modelId: 'llama-3.1-8b-instant', kind: 'chat' }] },
   'platform',
 );
+@Component({
+  template: '<ng-template #extra><p class="extra">Controles de tu key</p></ng-template>',
+})
+class ExtraHostComponent {
+  readonly extra = viewChild.required<TemplateRef<unknown>>('extra');
+}
+
 const spec = (key: FunctionSpec['key']): FunctionSpec => FUNCTIONS.find(fn => fn.key === key)!;
 
 describe('LlmFunctionCardComponent', () => {
@@ -29,7 +37,7 @@ describe('LlmFunctionCardComponent', () => {
 
   function render(key: FunctionSpec['key'], extra: Record<string, unknown> = {}): HTMLElement {
     TestBed.configureTestingModule({
-      imports: [LlmFunctionCardComponent],
+      imports: [LlmFunctionCardComponent, ExtraHostComponent],
       providers: [provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(LlmFunctionCardComponent);
@@ -260,6 +268,68 @@ describe('LlmFunctionCardComponent', () => {
     expect(resets).toBe(1);
   });
 
+  it('platformAgentWithoutAModelOfItsOwn_saysItUsesTheTutorsAndOffersNoWayBack', () => {
+    const host = render('AGENT', { inheritsFrom: 'TUTOR' });
+
+    expect(text(host)).toContain('Agente');
+    expect(text(host)).toContain('Usa el modelo del Tutor');
+    expect(text(host)).not.toContain('Sin modelo asignado');
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    expect(text(host)).not.toContain('Volver a usar el del Tutor');
+  });
+
+  it('platformAgentWithoutAModelOfItsOwn_showsTheTutorsModelInTheDrawer', () => {
+    const host = render('AGENT', {
+      inheritsFrom: 'TUTOR',
+      inheritedLabel: 'Groq · llama-3.3-70b-versatile',
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(text(host)).toContain('Groq · llama-3.3-70b-versatile');
+    expect(text(host)).not.toContain('Sin modelo asignado');
+  });
+
+  it('platformAgentInheritingAModelNotInTheList_saysItIsUnknownNotThatThereIsNone', () => {
+    const host = render('AGENT', { inheritsFrom: 'TUTOR', inheritedLabel: '' });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(text(host)).toContain('Usa el modelo del Tutor');
+    expect(text(host)).toContain('El modelo del Tutor no figura en la lista');
+    expect(text(host)).not.toContain('Sin modelo asignado');
+  });
+
+  it('platformAgentWithAModelOfItsOwn_canGoBackToTheTutorsOne', () => {
+    const host = render('AGENT', {
+      saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
+      canInherit: true,
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    let resets = 0;
+    card.resetRequested.subscribe(() => resets++);
+
+    const back = Array.from(host.querySelectorAll('generic-button')).find(button =>
+      button.textContent?.includes('Volver a usar el del Tutor'),
+    );
+    (back as HTMLElement)?.click();
+
+    expect(resets).toBe(1);
+    expect(text(host)).not.toContain('Volver a la configuración global');
+  });
+
+  it('theOpenAnswerGraderIsAChatFunctionWithItsOwnNameAndHelp', () => {
+    const host = render('OPEN_ANSWER_GRADER', {
+      saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
+    });
+
+    expect(text(host)).toContain('Evaluador Teórico');
+    expect(text(host)).toContain('claude-haiku-5-5');
+    expect(card.helpTopic().id).toBe('openAnswerGrader');
+  });
+
   it('showsTheTestOfEachSlot', () => {
     const host = render('MODERATOR', {
       saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] },
@@ -268,6 +338,25 @@ describe('LlmFunctionCardComponent', () => {
     card.drawerOpen.set(true);
     fixture.detectChanges();
     expect(text(host)).toContain('OK · 210 ms');
+  });
+
+  it('aSavedModelHasASingleProbar_andThePickedOneGetsItsOwnOnlyWhenItChanges', () => {
+    const probar = (host: HTMLElement): number =>
+      Array.from(host.querySelectorAll('generic-button.tier-test-btn')).filter(button =>
+        button.textContent?.includes('Probar'),
+      ).length;
+    const host = render('MODERATOR', {
+      saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(probar(host)).toBe(1);
+
+    card.pick(0, 'p2|claude-haiku-5-5');
+    fixture.detectChanges();
+
+    expect(probar(host)).toBe(2);
   });
 
   describe('recommended models', () => {
@@ -333,6 +422,92 @@ describe('LlmFunctionCardComponent', () => {
       expect(blocked?.disabled).toBe(true);
       expect(blocked?.label).toContain('(límite de 3 del proveedor)');
       expect(blocked?.badge?.ariaLabel).toBe('Recomendado');
+    });
+  });
+
+  describe('readOnly: a teacher looking at the course AI', () => {
+    const COURSE = {
+      source: 'GLOBAL',
+      pending: false,
+      currentModel: 'gpt-oss-120b',
+      currentProvider: 'Groq A',
+      currentLabel: 'Groq A · gpt-oss-120b',
+      currentRef: 'p1|gpt-oss-120b',
+      assignedLabel: '',
+    };
+
+    function renderReadOnly(key: FunctionSpec['key'], course = COURSE): HTMLElement {
+      const host = render(key, { scopeKind: 'course', course, readOnly: true });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+      return host;
+    }
+
+    it('showsTheModelInUseAndOnlyTheNote_withoutSelectorsTestOrSave', () => {
+      const host = renderReadOnly('EVALUATOR');
+
+      expect(text(host)).toContain('Groq A · gpt-oss-120b');
+      expect(text(host)).toContain('Este modelo lo define la administración');
+      expect(card.showSelectors()).toBe(false);
+      expect(host.querySelector('generic-select')).toBeNull();
+      expect(text(host)).not.toContain('Probar');
+      expect(text(host)).not.toContain('Personalizar para este curso');
+      expect(text(host)).not.toContain('Guardar');
+    });
+
+    it('theCardSaysOnlyWhoSetsTheModel_withoutTheGlobalSentenceAndItsDanglingDot', () => {
+      const host = render('TUTOR', {
+        scopeKind: 'course',
+        readOnly: true,
+        course: { ...COURSE, assignedLabel: 'Definido por la administración' },
+      });
+
+      expect(text(host)).toContain('Definido por la administración');
+      expect(text(host)).not.toContain('Usa la configuración global');
+    });
+
+    it('aCardWithTheKeyControlsOffersThemInItsDrawer_andSaysTheKeyCanBeUsed', () => {
+      const host = render('TUTOR', { scopeKind: 'course', readOnly: true, course: COURSE });
+      const hostFixture = TestBed.createComponent(ExtraHostComponent);
+      hostFixture.detectChanges();
+      fixture.componentRef.setInput('drawerExtra', hostFixture.componentInstance.extra());
+      fixture.detectChanges();
+
+      expect(text(host)).toContain('Usar mi key');
+      expect(text(host)).not.toContain('Controles de tu key');
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text(host)).toContain('Controles de tu key');
+      expect(text(host)).toContain('podés usar tu propia key en este curso');
+      expect(text(host)).not.toContain('Por ahora no se puede cambiar desde el curso');
+    });
+
+    it('aCardWithoutTheKeyControlsHasNoKeyLink', () => {
+      const host = render('EVALUATOR', { scopeKind: 'course', readOnly: true, course: COURSE });
+
+      expect(text(host)).not.toContain('Usar mi key');
+    });
+
+    it('theTutorShowsItsModelToo_notThePipelineOfSelectors', () => {
+      const host = renderReadOnly('TUTOR');
+
+      expect(text(host)).toContain('Groq A · gpt-oss-120b');
+      expect(host.querySelector('generic-select')).toBeNull();
+      expect(text(host)).not.toContain('Añadir respaldo');
+    });
+
+    it('aCoursePickedFunctionHasNoWayBackToTheGlobalOne', () => {
+      const host = renderReadOnly('MODERATOR', { ...COURSE, source: 'COURSE' });
+
+      expect(text(host)).not.toContain('Volver a la configuración global');
+    });
+
+    it('aPendingCalibrationIsExplainedWithoutOfferingTheCalibrationPage', () => {
+      const host = renderReadOnly('EVALUATOR', { ...COURSE, pending: true });
+
+      expect(text(host)).toContain('Pendiente de calibración del curso');
+      expect(text(host)).not.toContain('Ir a Calibración');
     });
   });
 });

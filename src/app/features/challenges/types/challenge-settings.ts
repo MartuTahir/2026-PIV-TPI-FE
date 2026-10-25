@@ -25,6 +25,14 @@ export type ChallengeItemEffect = (typeof CHALLENGE_ITEM_EFFECTS)[number]['alias
 /** Most items a professor may allow per attempt; null in the settings means no limit. */
 export const MAX_ITEMS_PER_ATTEMPT = 3;
 
+/**
+ * More decimals than the two the engine stores for the XP multiplier. Compares with a
+ * tolerance: `1.1 * 100` is `110.00000000000001` in floating point, and it is still valid.
+ */
+export function exceedsXpDecimals(value: number): boolean {
+  return Math.abs(value * 100 - Math.round(value * 100)) > 1e-9;
+}
+
 export interface ChallengeSettings {
   latePolicy: ChallengeLatePolicy;
   /** 1 to 100; only with ACCEPT_WITH_PENALTY. */
@@ -74,8 +82,8 @@ export const CHALLENGE_SETTINGS_DEFAULTS: ChallengeSettings = {
   xp: null,
   qualityVariationEnabled: true,
   aiAdjustmentEnabled: true,
-  itemsAllowed: false,
-  allowedItemEffects: [],
+  itemsAllowed: true,
+  allowedItemEffects: CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias),
   maxItemsPerAttempt: null,
   llmAllowed: true,
   resultsVisibility: 'ON_CORRECTION',

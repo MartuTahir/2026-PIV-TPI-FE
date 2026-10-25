@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { SettingsRowComponent } from './settings-row.component';
 import { SettingsSectionComponent } from './settings-section.component';
 
@@ -43,6 +44,7 @@ describe('SettingsSectionComponent', () => {
     root: HTMLElement;
     click: (text: string) => void;
   } => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;

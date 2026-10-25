@@ -52,17 +52,18 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
       <div class="goal-card">
         <div class="card-header">
           <div class="badges">
-            <generic-badge [tone]="statusTone()">
+            <generic-badge size="sm" [tone]="statusTone()">
               {{ 'marketplace.goals.manage.status.' + goal().status | t }}
             </generic-badge>
             @switch (deadlineState()) {
               @case ('CLOSING_SOON') {
-                <generic-badge tone="gold">
+                <generic-badge size="sm" tone="gold">
                   {{ 'marketplace.goals.manage.deadline.closingSoon' | t }}
                 </generic-badge>
               }
               @case ('CLOSING') {
                 <generic-badge
+                  size="sm"
                   tone="gold"
                   [explanation]="'marketplace.goals.manage.deadline.closingHint' | t"
                 >
@@ -72,26 +73,26 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             }
             @if (overTargetPercent() !== null) {
               <generic-badge
+                size="sm"
                 tone="success"
                 [explanation]="'marketplace.goals.manage.overTarget.hint' | t"
               >
                 {{ 'marketplace.goals.manage.overTarget.label' | t }}
               </generic-badge>
             }
-            <generic-badge appearance="outline" tone="neutral">
-              {{ 'marketplace.goals.manage.benefitType.' + goal().benefitType | t }}
-            </generic-badge>
-            <generic-badge appearance="outline" tone="neutral">
-              {{
-                'marketplace.goals.manage.goalDetails.mode' +
-                  (goal().contributionMode === 'FREE' ? 'Free' : 'Fixed') | t
-              }}
-            </generic-badge>
           </div>
 
           <a class="goal-title-link" [routerLink]="link(courseId(), 'goals', goal().goalId)">
             <h2 class="goal-title">{{ goal().title }}</h2>
           </a>
+          <!-- Benefit and mode are secondary in the preview: one muted line instead of two more chips. -->
+          <p class="goal-kind">
+            {{ 'marketplace.goals.manage.benefitType.' + goal().benefitType | t }} ·
+            {{
+              'marketplace.goals.manage.goalDetails.mode' +
+                (goal().contributionMode === 'FREE' ? 'Free' : 'Fixed') | t
+            }}
+          </p>
         </div>
 
         <div class="progress-block">

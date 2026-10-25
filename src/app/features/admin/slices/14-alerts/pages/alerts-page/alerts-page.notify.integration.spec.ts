@@ -12,11 +12,7 @@ import { caseConverterInterceptor } from '../../../../../../core/interceptors/ca
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
-import {
-  ALERT_THRESHOLDS_ENDPOINT,
-  ALERTS_ENDPOINT,
-  MANUAL_ALERTS_ENDPOINT,
-} from '../../data-access/alerts.models';
+import { ALERT_THRESHOLDS_ENDPOINT, ALERTS_ENDPOINT } from '../../data-access/alerts.models';
 import { ALERTS_VIEW_KEY } from '../../ui/active-alerts-list/active-alerts-list.component';
 import { AlertNotifyModalComponent } from '../../ui/alert-notify-modal/alert-notify-modal.component';
 import { AlertsPageComponent } from './alerts-page.component';
@@ -137,14 +133,37 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
     fixture.detectChanges();
   }
 
-  /** Answers the three reads the page starts with and opens the alerts tab. */
-  async function openAlertsTab(alerts: object[] = WIRE_ALERTS): Promise<void> {
+  interface WireAlert {
+    readonly status?: string;
+  }
+
+  function queryParam(req: { url: string }, key: string): string | null {
+    return new URL(req.url, 'http://localhost').searchParams.get(key);
+  }
+
+  function pagePayload(content: readonly object[]): object {
+    return {
+      content,
+      page: 0,
+      size: 6,
+      total_elements: content.length,
+    };
+  }
+
+  /** Answers the initial reads the page starts with and opens the alerts tab. */
+  async function openAlertsTab(alerts: readonly WireAlert[] = WIRE_ALERTS): Promise<void> {
     TestBed.tick();
     httpTesting.expectOne(`${API}${ALERT_THRESHOLDS_ENDPOINT}`).flush([]);
-    httpTesting.expectOne(ALERTS_URL).flush(alerts);
-    httpTesting.expectOne(`${API}${MANUAL_ALERTS_ENDPOINT}`).flush([]);
+    httpTesting.expectOne(`${ALERTS_URL}/summary`).flush({
+      active_alerts: alerts.filter(a => a.status === 'ACTIVE').length,
+      manual_alerts: 0,
+    });
     await settle();
     root().querySelector<HTMLButtonElement>('#alerts-tabs-tab-alerts')?.click();
+    fixture.detectChanges();
+    httpTesting
+      .expectOne(req => req.url.startsWith(ALERTS_URL) && queryParam(req, 'page') === '0')
+      .flush(pagePayload(alerts));
     await settle();
   }
 
@@ -240,7 +259,12 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
   });
 
   afterEach(() => {
-    httpTesting.verify();
+    try {
+      fixture?.destroy();
+      httpTesting.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
   });
 
   describe('S3-29: the alert cards', () => {
@@ -293,8 +317,19 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
 
       // WHEN
       typeSearch('REPROBACION');
+      httpTesting
+        .expectOne(req => req.url.startsWith(ALERTS_URL) && queryParam(req, 'q') === 'reprobacion')
+        .flush(pagePayload([WIRE_ALERTS[0], WIRE_ALERTS[3]]));
+      await settle();
       const byIndicator = cards().length;
+
       typeSearch('bases de datos');
+      httpTesting
+        .expectOne(
+          req => req.url.startsWith(ALERTS_URL) && queryParam(req, 'q') === 'bases de datos',
+        )
+        .flush(pagePayload([WIRE_ALERTS[2], WIRE_ALERTS[3]]));
+      await settle();
       const byCourse = cards().length;
 
       // THEN
@@ -308,11 +343,30 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
 
       // WHEN
       clickStatus('Inactivas');
+      httpTesting
+        .expectOne(
+          req => req.url.startsWith(ALERTS_URL) && queryParam(req, 'status') === 'RESOLVED',
+        )
+        .flush(pagePayload([WIRE_ALERTS[2]]));
+      await settle();
       const inactive = cards().map(card => card.querySelector('h3')?.textContent?.trim());
+
       typeSearch('no existe');
+      httpTesting
+        .expectOne(req => req.url.startsWith(ALERTS_URL) && queryParam(req, 'q') === 'no existe')
+        .flush(pagePayload([]));
+      await settle();
       const emptyState = root().querySelector('generic-empty-state')?.textContent ?? '';
+
       root().querySelector<HTMLButtonElement>('generic-empty-state generic-button button')?.click();
       fixture.detectChanges();
+      httpTesting
+        .expectOne(
+          req =>
+            req.url.startsWith(ALERTS_URL) && !queryParam(req, 'q') && !queryParam(req, 'status'),
+        )
+        .flush(pagePayload(WIRE_ALERTS));
+      await settle();
 
       // THEN
       expect(inactive).toEqual(['Días de inactividad']);
@@ -384,11 +438,13 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
       // The page reads the alerts again at once: answer it before waiting for the page to settle.
       TestBed.tick();
       httpTesting
-        .expectOne(ALERTS_URL)
-        .flush([
-          wireAlert({ notified_at: '2026-10-23T12:00:00Z', notified_by: 'admin-1' }),
-          ...WIRE_ALERTS.slice(1),
-        ]);
+        .expectOne(req => req.url.startsWith(ALERTS_URL) && queryParam(req, 'page') === '0')
+        .flush(
+          pagePayload([
+            wireAlert({ notified_at: '2026-10-23T12:00:00Z', notified_by: 'admin-1' }),
+            ...WIRE_ALERTS.slice(1),
+          ]),
+        );
       await settle();
 
       // THEN
@@ -452,7 +508,9 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
       const body: unknown = notice.request.body;
       notice.flush(wireAlert({ notified_at: '2026-10-23T12:00:00Z' }));
       TestBed.tick();
-      httpTesting.expectOne(ALERTS_URL).flush(WIRE_ALERTS);
+      httpTesting
+        .expectOne(req => req.url.startsWith(ALERTS_URL) && queryParam(req, 'page') === '0')
+        .flush(pagePayload(WIRE_ALERTS));
       await settle();
 
       // THEN

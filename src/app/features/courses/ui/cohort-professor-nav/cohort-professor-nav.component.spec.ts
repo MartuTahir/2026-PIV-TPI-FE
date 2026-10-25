@@ -20,6 +20,7 @@ describe('CohortProfessorNavComponent', () => {
         provideRouter([
           { path: 'courses/:cohortId/general', component: DummyRouteComponent },
           { path: 'courses/:cohortId/participants', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/community', component: DummyRouteComponent },
           { path: 'courses/:cohortId/settings', component: DummyRouteComponent },
           { path: 'courses/:cohortId/parameters', component: DummyRouteComponent },
         ]),
@@ -41,14 +42,18 @@ describe('CohortProfessorNavComponent', () => {
     expect(links.length).toBe(7);
     expect(hrefs).toContain('/courses/test-cohort-123/general');
     expect(hrefs).toContain('/courses/test-cohort-123/participants');
+    expect(hrefs).toContain('/courses/test-cohort-123/community');
     expect(hrefs).toContain('/courses/test-cohort-123/ai-consumption');
     expect(hrefs).not.toContain('/courses/test-cohort-123/settings');
     expect(hrefs).not.toContain('/courses/test-cohort-123/groups');
     expect(hrefs).not.toContain('/courses/test-cohort-123/parameters');
+    // The bank moved to the "Administrar curso" menu of the header.
+    expect(hrefs).not.toContain('/courses/test-cohort-123/question-bank');
 
     expect(compiled.textContent).toContain('Asistencias');
     expect(compiled.textContent).toContain('Calificaciones');
-    expect(compiled.textContent).toContain('Banco de preguntas');
+    expect(compiled.textContent).toContain('Comunidad');
+    expect(compiled.textContent).not.toContain('Banco de preguntas');
     expect(compiled.textContent).toContain('IA');
     expect(compiled.textContent).not.toContain('Chat');
     expect(compiled.textContent).not.toContain('Invitaciones');
@@ -118,7 +123,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs).toContain('/courses/test-cohort-123/grades');
   });
 
-  it('keeps student navigation unchanged', () => {
+  it('shows student navigation including community', () => {
     fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
 
@@ -131,6 +136,7 @@ describe('CohortProfessorNavComponent', () => {
       '/courses/test-cohort-123/progress',
       '/courses/test-cohort-123/my-attempts',
       '/courses/test-cohort-123/my-attendance',
+      '/courses/test-cohort-123/community',
     ]);
   });
 
@@ -153,5 +159,15 @@ describe('CohortProfessorNavComponent', () => {
     const activeLinks = compiled.querySelectorAll('a.nav-link.active');
     expect(activeLinks.length).toBe(1);
     expect(activeLinks[0].textContent).toContain('General');
+  });
+
+  it('marks Community as the only active tab on the community page', async () => {
+    await router.navigateByUrl('/courses/test-cohort-123/community');
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const activeLinks = compiled.querySelectorAll('a.nav-link.active');
+    expect(activeLinks.length).toBe(1);
+    expect(activeLinks[0].textContent).toContain('Comunidad');
   });
 });

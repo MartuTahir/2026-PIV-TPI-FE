@@ -39,7 +39,7 @@ import { AdminAuditService } from '../11-admin-audit/data-access/admin-audit.ser
 import { AuditEntry } from '../11-admin-audit/data-access/admin-audit.models';
 import { MISSING_VALUE, isUuid, resourceOf } from '../11-admin-audit/data-access/audit-entry.view';
 import { eventLabelKey } from '../11-admin-audit/data-access/audit-event-types';
-import { CsatKpi } from '../15-kpi-dashboard/data-access/csat-kpi.models';
+import { CsatKpi, csatKpiStatus } from '../15-kpi-dashboard/data-access/csat-kpi.models';
 import { KpiDashboardService } from '../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import {
   TeacherPanel,
@@ -356,7 +356,7 @@ export class AdminDashboardHomeComponent {
 
   readonly satisfactionValue = computed(() => {
     const kpi = this.consolidated();
-    return !kpi || kpi.insufficientSample || kpi.satisfiedPct === null
+    return !kpi || csatKpiStatus(kpi) !== 'AVAILABLE' || kpi.satisfiedPct === null
       ? '—'
       : `${Math.round(kpi.satisfiedPct)}%`;
   });
@@ -367,7 +367,7 @@ export class AdminDashboardHomeComponent {
     if (!kpi) {
       return '';
     }
-    return kpi.insufficientSample
+    return csatKpiStatus(kpi) === 'INSUFFICIENT_SAMPLE'
       ? this.i18n.t('admin.backoffice.home.stats.csat.insufficient')
       : this.i18n.t('admin.backoffice.home.stats.csat.hint', { count: kpi.responses });
   });
@@ -575,7 +575,7 @@ export class AdminDashboardHomeComponent {
           kpi.courseId !== null &&
           kpi.courseId !== PLATFORM_COURSE &&
           this.isCourseAvailable(kpi.courseId) &&
-          !kpi.insufficientSample &&
+          csatKpiStatus(kpi) === 'AVAILABLE' &&
           kpi.satisfiedPct !== null,
       )
       .map(kpi => ({

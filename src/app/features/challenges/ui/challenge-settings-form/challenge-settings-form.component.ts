@@ -300,7 +300,9 @@ export class ChallengeSettingsFormComponent {
             ? {
                 ...current,
                 itemsAllowed: value,
-                allowedItemEffects: [...ALL_ITEM_EFFECTS],
+                allowedItemEffects: current.allowedItemEffects.length
+                  ? current.allowedItemEffects
+                  : CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias),
               }
             : { ...current, itemsAllowed: value, allowedItemEffects: [], maxItemsPerAttempt: null };
       }

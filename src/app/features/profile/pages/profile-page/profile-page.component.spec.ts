@@ -84,7 +84,7 @@ describe('ProfilePageComponent logout confirmation', () => {
   let host: HTMLElement;
   let logoutCalls: number;
   let shellAvatars: (string | null)[];
-  let profileMe: Mock<() => Observable<MeResponse>>;
+  let profileMe: Mock<(options?: { quiet?: boolean }) => Observable<MeResponse>>;
   let uploadBanner: Mock<(file: File) => Observable<MeResponse>>;
   let deleteBanner: Mock<() => Observable<void>>;
   let notificationPreferences: {
@@ -113,7 +113,7 @@ describe('ProfilePageComponent logout confirmation', () => {
         {
           provide: ProfileService,
           useValue: {
-            me: (): Observable<MeResponse> => profileMe(),
+            me: (options?: { quiet?: boolean }): Observable<MeResponse> => profileMe(options),
             uploadAvatar: (): Observable<MeResponse> =>
               of({ ...me, avatarUrl: 'https://files.example/ana.png' }),
             deleteAvatar: (): Observable<void> => of(undefined),
@@ -174,6 +174,29 @@ describe('ProfilePageComponent logout confirmation', () => {
       button => button.textContent?.trim() === text,
     );
   }
+
+  it('reads the profile without the global toast, since the page explains a failure itself', () => {
+    expect(profileMe).toHaveBeenCalledWith({ quiet: true });
+  });
+
+  it('says the profile could not be loaded and reads it again from the retry button', () => {
+    const page = fixture.componentInstance as unknown as { retryMe(): void };
+    profileMe.mockReturnValueOnce(throwError(() => new Error('server error')));
+    page.retryMe();
+    fixture.detectChanges();
+
+    const empty = host.querySelector('generic-empty-state');
+    expect(empty?.textContent).toContain('No pudimos cargar tu información de perfil');
+    // Any failure of /me lands here (500, 403, offline), so the text does not blame the connection.
+    expect(empty?.textContent).not.toContain('conexión');
+
+    profileMe.mockClear();
+    findButton('Reintentar', empty ?? host)?.click();
+    fixture.detectChanges();
+
+    expect(profileMe).toHaveBeenCalledExactlyOnceWith({ quiet: true });
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+  });
 
   /** The logout lives in the security tab, so the tests open it first. */
   function openSecurityTab(): void {

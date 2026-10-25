@@ -51,6 +51,26 @@
   outline-offset: 4px;
 }
 
+.grade-table-view,
+.grade-card-view {
+  display: none;
+}
+
+.grade-table-view.is-selected,
+.grade-card-view.is-selected {
+  display: block;
+}
+
+@media (width <= 40rem) {
+  .results .grade-table-view {
+    display: none;
+  }
+
+  .results .grade-card-view {
+    display: block;
+  }
+}
+
 /* The kit pager is an inline-size container, so its intrinsic width is zero: give it the full
    row (like my-attempts-page) and it centres its own buttons. A flex wrapper stacks them. */
 .pagination {

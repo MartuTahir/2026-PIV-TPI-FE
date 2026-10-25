@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import {
-  GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
+  GenericProgress,
   GenericSegmented,
   GenericSelect,
   GenericSelectOption,
@@ -11,6 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 import { CLOZE_BLANK, CLOZE_BLANK_TYPES } from '../../data-access/theory-bank.models';
 import type { ClozeBlankDraft } from './theory-item-form.component';
+import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
 
 import { TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
@@ -18,18 +22,22 @@ import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.co
 @Component({
   selector: 'app-theory-cloze-editor',
   imports: [
-    GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
+    GenericIcon,
+    GenericIconButton,
     GenericInput,
+    GenericProgress,
     GenericSegmented,
     GenericSelect,
     GenericTextarea,
     HelpHintComponent,
+    QuestionTypeIconComponent,
     TPipe,
   ],
   templateUrl: './theory-cloze-editor.component.html',
-  styleUrl: './theory-cloze-editor.component.css',
+  styleUrls: ['./editor-shared.css', './theory-cloze-editor.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryClozeEditorComponent {
@@ -56,6 +64,12 @@ export class TheoryClozeEditorComponent {
     const current = this.text();
     const spaced = current === '' || current.endsWith(' ');
     this.textChanged.emit(`${current}${spaced ? '' : ' '}${CLOZE_BLANK} `);
+  }
+
+  /** Green once the gaps add up to the total, red past it, gold while some are missing. */
+  pointsTone(): 'success' | 'gold' | 'danger' {
+    if (this.pointsSum() === this.totalPoints()) return 'success';
+    return this.pointsSum() > this.totalPoints() ? 'danger' : 'gold';
   }
 
   error(field: string): string {

@@ -67,6 +67,7 @@ type ChannelState = 'idle' | 'success' | 'error';
   ],
   template: `
     <generic-modal
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="'courses.rosterUpload.title' | t"
       [subtitle]="'courses.rosterUpload.subtitle' | t"

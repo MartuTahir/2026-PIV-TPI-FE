@@ -39,6 +39,7 @@ import {
   readRankingPickerView,
   storeRankingPickerView,
 } from '../../data-access/ranking-view-preference';
+import { compareText } from '../../../../core/format';
 
 /** How the courses of each year are ordered; the years always go from the newest. */
 export type PickerSort = 'recent' | 'nameAsc' | 'nameDesc';
@@ -226,8 +227,9 @@ export class RankingCoursePickerComponent {
     const query = this.query().toLowerCase();
     const year = this.year();
     const sort = this.sort();
+    const locale = this.i18n.locale();
     const byName = (a: PickerCourse, b: PickerCourse): number =>
-      a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+      compareText(a.name, b.name, locale, { sensitivity: 'base' });
     return this.visible()
       .filter(c => !year || c.year === year)
       .filter(

@@ -3,7 +3,14 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
+import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  ApiError,
+  ProblemDetails,
+  problemSlug,
+  resolveErrorMessage,
+} from '../../../../core/models/problem-details.model';
 
 import {
   NotificationTrigger,
@@ -11,6 +18,24 @@ import {
 } from '../../data-access/notification-trigger.models';
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
 import { TriggerCatalogPageComponent } from './trigger-catalog-page.component';
+
+/** A coded failure as the interceptor delivers it: an ApiError with the text of `errors.byCode`. */
+function codedError(code: string): ApiError {
+  const problem: ProblemDetails = {
+    type: 'about:blank',
+    title: 'Bad request',
+    status: 400,
+    detail: 'internal detail',
+    instance: '/',
+    requestId: 'r',
+    code,
+  };
+  return new ApiError(
+    problem,
+    null,
+    resolveErrorMessage(TestBed.inject(I18nPort), problem, problemSlug(problem)),
+  );
+}
 
 class NotificationTriggerServiceStub {
   readonly triggersSignal = signal<NotificationTrigger[] | undefined>([
@@ -59,6 +84,8 @@ class NotificationTriggerServiceStub {
   updatePayload: UpdateNotificationTriggerRequest | undefined;
   shouldFail = false;
   failureCode?: string;
+  /** When set, thrown as is (instead of the legacy-shaped failure). */
+  failureError: unknown = null;
   failureMessage?: string;
 
   createTrigger(_payload: unknown): Observable<NotificationTrigger> {
@@ -72,6 +99,7 @@ class NotificationTriggerServiceStub {
     this.updateCalledWithId = triggerId;
     this.updatePayload = payload;
     if (this.shouldFail) {
+      if (this.failureError) return throwError(() => this.failureError);
       return throwError(() => ({
         error: { code: this.failureCode, message: this.failureMessage },
         status: 400,
@@ -283,16 +311,16 @@ describe('TriggerCatalogPageComponent', () => {
       expect(component.operationError()).not.toContain('3fa85f64');
     });
 
-    it('sets operationError banner when status update fails with SYSTEM_TRIGGER_CANNOT_BE_DISABLED', () => {
+    it('sets operationError banner with the dictionary text when the status update fails with NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED', () => {
       const trigger = serviceStub.triggersSignal()![0];
       serviceStub.shouldFail = true;
-      serviceStub.failureCode = 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED';
+      serviceStub.failureError = codedError('NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED');
 
       component.onOpenStatusDialog(trigger);
       component.onConfirmStatusChange('Intento desactivar');
 
       expect(component.operationError()).toBe(
-        'El disparador es obligatorio para el sistema y no puede ser desactivado.',
+        'Este disparador es obligatorio para el funcionamiento de la plataforma y no se puede desactivar.',
       );
       expect(component.statusDialogTrigger()).toBeNull();
       expect(serviceStub.reloadCalled).toBe(true);

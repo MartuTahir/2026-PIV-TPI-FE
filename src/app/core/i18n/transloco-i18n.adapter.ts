@@ -37,15 +37,15 @@ export class TranslocoI18nAdapter extends I18nPort {
   }
 
   t(key: string, params?: I18nParams): string {
+    // Read the signals so a `computed` or `effect` that translates runs again when the language
+    // changes or a dictionary finishes loading. Outside a reactive context they are ignored.
+    this.lang();
+    this.dictionaryVersion();
     return this.transloco.translate(key, params);
   }
 
   translate(key: string, params?: I18nParams): Signal<string> {
-    return computed(() => {
-      this.lang();
-      this.dictionaryVersion();
-      return this.t(key, params);
-    });
+    return computed(() => this.t(key, params));
   }
 
   /**

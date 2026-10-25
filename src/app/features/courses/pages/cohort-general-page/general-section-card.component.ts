@@ -1,3 +1,4 @@
+import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,6 +17,8 @@ import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@20
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 import {
   SectionBlockedBy,
@@ -28,7 +31,7 @@ import { contentActionItems as buildContentActionItems } from '../../ui/section-
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
 import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
-import { type CourseSectionAncestor, RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
+import { RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -48,9 +51,11 @@ export interface SectionCardAction {
   selector: 'app-general-section-card',
   standalone: true,
   imports: [
+    CdkDragHandle,
     GenericBadge,
     GenericDropdown,
     GenericIcon,
+    HelpHintComponent,
     RichContentComponent,
     SectionMarkdownComponent,
     GeneralSubsectionCardComponent,
@@ -64,6 +69,7 @@ export interface SectionCardAction {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GeneralSectionCardComponent {
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly section = input.required<SectionResponse>();
   /** Zero-based position among the root sections, shown as "01", "02"... */
   readonly position = input.required<number>();
@@ -86,6 +92,8 @@ export class GeneralSectionCardComponent {
   readonly mutatingId = input<string | null>(null);
   /** Indicates a drag & drop reorder interaction is actively taking place. */
   readonly isDragging = input(false);
+  /** Opens or closes all root sections when the overview page requests a bulk action. */
+  readonly bulkExpanded = input<boolean | null>(null);
 
   private pointerDownX = 0;
   private pointerDownY = 0;
@@ -154,14 +162,16 @@ export class GeneralSectionCardComponent {
     },
   });
 
+  private readonly applyBulkExpansion = effect(() => {
+    const expanded = this.bulkExpanded();
+    if (expanded === null) return;
+    this.userOverrides.update(map => ({ ...map, [this.section().id]: expanded }));
+    this.sectionExpanded.set(expanded);
+  });
+
   isLocked(section: SectionResponse): boolean {
     return section.accessState === 'LOCKED';
   }
-
-  /** This root section as the first ancestor of its subsections, whose zones hang from its unit. */
-  readonly subsectionAncestors = computed<readonly CourseSectionAncestor[]>(() => [
-    { courseSectionId: this.section().id, title: this.section().title },
-  ]);
 
   private readonly store = inject(RoadmapStore, { optional: true });
 
@@ -187,7 +197,7 @@ export class GeneralSectionCardComponent {
       );
     }
 
-    const unit = this.store?.unitOfCourseSection(this.section().title, this.section().id);
+    const unit = this.store?.unitOfCourseSection(this.section().title);
     if (unit) {
       const theoryNodes = unit.activities.filter(a => a.type === 'theory');
       const linkedContentIds = new Set(theoryNodes.map(n => n.contentId).filter(Boolean));
@@ -284,6 +294,12 @@ export class GeneralSectionCardComponent {
     }
   }
 
+  onSummaryPointerUp(): void {
+    // CDK emits pointerup before the browser's synthesized click. Keep the movement
+    // flag until that click is handled, then clear the gesture state there.
+    this.pointerDownTime = 0;
+  }
+
   onSummaryClick(event: MouseEvent): void {
     const moved = this.wasDragged;
     const dragging = this.isDragging();
@@ -327,8 +343,7 @@ export class GeneralSectionCardComponent {
 
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
     this.i18n.lang();
-    // The guided assistant is offered here: its floating button was removed (E-12).
-    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true, true);
+    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
   }
 
   /**

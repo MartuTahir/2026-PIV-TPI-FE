@@ -2,21 +2,15 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
-import {
-  GenericButton,
-  GenericButtonStyle,
-  GenericCallout,
-  GenericCard,
-  GenericInput,
-  GenericSubtitle,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericButtonStyle, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
+import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 
 @Component({
   selector: 'app-forgot-password-page',
@@ -27,11 +21,9 @@ import { ToastService } from '../../../../core/services/toast.service';
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericCard,
     GenericInput,
-    GenericSubtitle,
-    GenericTitle,
     TPipe,
+    AuthCardHead,
   ],
   templateUrl: './forgot-password-page.component.html',
   styleUrl: './forgot-password-page.component.css',
@@ -44,6 +36,7 @@ export class ForgotPasswordPageComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   protected readonly loginUrl = authScopedPath(this.router, 'login');
+  private readonly stage = inject(AuthStageController, { optional: true });
 
   readonly form = this.formBuilder.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -80,6 +73,10 @@ export class ForgotPasswordPageComponent {
         }
       },
     });
+  }
+
+  protected backToLogin(event: MouseEvent): void {
+    this.stage?.turnLink(event, () => void this.router.navigateByUrl(this.loginUrl));
   }
 
   protected sendSecondary(): void {

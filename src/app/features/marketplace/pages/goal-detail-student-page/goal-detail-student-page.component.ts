@@ -393,6 +393,7 @@ export class GoalDetailStudentPageComponent {
 
   private readonly contributionTarget: ContributionTarget = {
     reload: () => this.goalResource.reload(),
+    isLoading: () => this.goalResource.isLoading(),
   };
 
   constructor() {

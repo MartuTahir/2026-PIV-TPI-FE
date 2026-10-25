@@ -75,6 +75,15 @@ class CoursesServiceStub {
   cloneCourseCohort = vi.fn<(id: string, payload: unknown) => Observable<{ id: string }>>(() =>
     of({ id: 'cohort-2' }),
   );
+  getInstitutionByName = vi.fn<(name: string) => Observable<{ id: string; name: string }>>(() =>
+    of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' }),
+  );
+  getCourseBasesByInstitution = vi.fn<
+    (institutionId: string) => Observable<{ id: string; name: string }[]>
+  >(() => of([{ id: 'base-1', name: 'Programación IV' }]));
+  getAssignableProfessors = vi.fn<() => Observable<{ id: string; name: string }[]>>(() =>
+    of([{ id: 'prof-1', name: 'Prof. Paz' }]),
+  );
   readonly gitValue = signal<CohortGitConfigResponse | undefined>(undefined);
   readonly gitLoading = signal(false);
   readonly gitError = signal<unknown>(null);
@@ -1237,6 +1246,62 @@ describe('CohortSettingsPageComponent', () => {
       component.onHeaderAction({ id: 'clone', label: 'Clonar curso' });
 
       expect(open).toHaveBeenCalled();
+    });
+  });
+
+  describe('clone form options', () => {
+    const NOTICE =
+      'La lista de materias o de docentes no se pudo cargar. Para clonar el curso no hace falta.';
+
+    it('opens the clone form with the subjects and professors', () => {
+      component.openCloneModal();
+      fixture.detectChanges();
+
+      expect(component.isCloneModalOpen()).toBe(true);
+      expect(component.availableCourseBases()).toEqual([{ id: 'base-1', name: 'Programación IV' }]);
+      expect(component.availableProfessors()).toEqual([{ id: 'prof-1', name: 'Prof. Paz' }]);
+      expect(text()).not.toContain(NOTICE);
+    });
+
+    it('still opens the clone form when an option list fails, and says so', () => {
+      service.getAssignableProfessors.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+
+      component.openCloneModal();
+      fixture.detectChanges();
+
+      expect(component.isCloneModalOpen()).toBe(true);
+      expect(component.availableProfessors()).toEqual([]);
+      expect(text()).toContain(NOTICE);
+    });
+
+    it('says so too when the subjects fail', () => {
+      service.getCourseBasesByInstitution.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 503 })),
+      );
+
+      component.openCloneModal();
+
+      expect(component.isCloneModalOpen()).toBe(true);
+      expect(component.availableCourseBases()).toEqual([]);
+      expect(component.cloneOptionsError()).not.toBe('');
+    });
+
+    it('loads the options again from the form, which stays open', () => {
+      service.getAssignableProfessors.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      component.openCloneModal();
+      fixture.detectChanges();
+
+      component.reloadCloneOptions();
+      fixture.detectChanges();
+
+      expect(component.availableProfessors()).toEqual([{ id: 'prof-1', name: 'Prof. Paz' }]);
+      expect(component.cloneOptionsError()).toBe('');
+      expect(text()).not.toContain(NOTICE);
+      expect(component.isCloneModalOpen()).toBe(true);
     });
   });
 

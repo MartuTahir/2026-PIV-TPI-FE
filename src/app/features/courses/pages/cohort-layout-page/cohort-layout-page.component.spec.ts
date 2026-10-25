@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -11,6 +12,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
+import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortLayoutPageComponent } from './cohort-layout-page.component';
 
@@ -201,6 +203,24 @@ describe('CohortLayoutPageComponent', () => {
     component.goBack();
 
     expect(lastNavigated).toEqual(['/courses']);
+  });
+
+  it('opens the question bank of the course from the "Administrar curso" menu of the header', () => {
+    let lastNavigated: unknown[] = [];
+    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+      lastNavigated = [...commands];
+      return Promise.resolve(true);
+    };
+    facade.isLoading.set(false);
+    facade.error.set(null);
+    facade.setCohort(mockCohort);
+    fixture.detectChanges();
+
+    const header = fixture.debugElement.query(By.directive(CohortProfessorHeaderComponent))
+      .componentInstance as CohortProfessorHeaderComponent;
+    header.openQuestionBank.emit();
+
+    expect(lastNavigated).toEqual(['/courses', 'cohort-300', 'question-bank']);
   });
 
   it('opens Adventure Mode (the 3D roadmap) of the cohort without going back to the list', () => {

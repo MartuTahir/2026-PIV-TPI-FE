@@ -39,6 +39,7 @@ import {
 } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
+import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { AdminUser } from '../../data-access/admin-users.model';
 import { UserCreatePageComponent } from '../user-create-page/user-create-page.component';
 import {
@@ -130,14 +131,15 @@ function statusValues(raw: string | undefined): string[] {
     AnnouncePaginationDirective,
     DatePipe,
     NgTemplateOutlet,
-    RouterLink,
     RoleLabelPipe,
+    RouterLink,
     GenericAvatar,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDropdown,
     UserDeleteDialogComponent,
+    UserMiniProfileComponent,
     UserRolePageComponent,
     UserCreatePageComponent,
     GenericEmptyState,

@@ -9,6 +9,9 @@ import {
   ALERT_THRESHOLDS_ENDPOINT,
   ALERTS_ENDPOINT,
   Alert,
+  AlertPage,
+  AlertPageQuery,
+  AlertSummary,
   AlertNotificationRequest,
   AlertStatus,
   AlertThreshold,
@@ -69,6 +72,47 @@ export class AlertsService {
 
       const query = params.toString();
       return query ? `${ALERTS_ENDPOINT}?${query}` : ALERTS_ENDPOINT;
+    });
+  }
+
+  /** Reads only the visible history window; hidden tabs do not issue requests. */
+  alertsPage(
+    query: Signal<AlertPageQuery>,
+    enabled: Signal<boolean>,
+  ): HttpResourceRef<AlertPage<Alert> | undefined> {
+    return this.historyPage<Alert>(ALERTS_ENDPOINT, query, enabled);
+  }
+
+  /** Reads a bounded manual history window. */
+  manualAlertsPage(
+    query: Signal<AlertPageQuery>,
+    enabled: Signal<boolean>,
+  ): HttpResourceRef<AlertPage<ManualAlert> | undefined> {
+    return this.historyPage<ManualAlert>(MANUAL_ALERTS_ENDPOINT, query, enabled);
+  }
+
+  /** Database counts, independent of the current page or filters. */
+  summaryResource(): HttpResourceRef<AlertSummary | undefined> {
+    return this.http.resource<AlertSummary>(() => `${ALERTS_ENDPOINT}/summary`);
+  }
+
+  private historyPage<T>(
+    endpoint: string,
+    query: Signal<AlertPageQuery>,
+    enabled: Signal<boolean>,
+  ): HttpResourceRef<AlertPage<T> | undefined> {
+    return this.http.resource<AlertPage<T>>(() => {
+      if (!enabled()) return undefined;
+      const value = query();
+      const params = new URLSearchParams({ page: String(value.page), size: String(value.size) });
+      if (value.status) params.set('status', value.status);
+      if (value.courseId) params.set('courseId', value.courseId);
+      if (value.platform) params.set('platform', 'true');
+      if (value.q) params.set('q', value.q);
+      value.indicators?.forEach(indicator => params.append('indicators', indicator));
+      value.courses?.forEach(course => params.append('courses', course));
+      if (value.globalMatch) params.set('globalMatch', 'true');
+      return `${endpoint}/page?${params}`;
     });
   }
 

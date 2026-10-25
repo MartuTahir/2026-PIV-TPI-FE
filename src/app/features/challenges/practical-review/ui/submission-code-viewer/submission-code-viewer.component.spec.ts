@@ -1,3 +1,4 @@
+import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -72,7 +73,8 @@ describe('SubmissionCodeViewerComponent', () => {
     TestBed.configureTestingModule({
       imports: [SubmissionCodeViewerComponent],
       providers: [
-        provideFakeI18n(),
+        provideSystemSettingsTesting(),
+        provideFakeI18n({ 'practicalReview.code.review.publishedOn': 'Published {{ date }}' }),
         {
           provide: CODE_TOKENIZER,
           useValue: (): Promise<() => never[][]> => Promise.resolve(() => []),
@@ -84,6 +86,12 @@ describe('SubmissionCodeViewerComponent', () => {
     fixture.componentRef.setInput('changesState', 'ready');
     fixture.componentRef.setInput('filesState', 'ready');
     fixture.componentRef.setInput('languageCode', 'JAVA');
+  });
+
+  it('uses the regional day for publication labels and tolerates missing or invalid timestamps', () => {
+    expect(component().publishedLabel('2026-10-20T01:30:00Z')).toBe('Published 19/10/2026');
+    expect(component().publishedLabel(null)).toBe('');
+    expect(component().publishedLabel('invalid-date')).toBe('');
   });
 
   it('renders each hunk and each row with its old and new line numbers', () => {

@@ -1,6 +1,14 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import * as THREE from 'three';
 import { AssetCacheService } from './asset-cache.service';
+import { WorldTextures } from './world-3d.textures';
+import {
+  applyVolcanoMaterial,
+  buildProcedural,
+  buildProceduralBird,
+  buildProceduralFish,
+  trailRoad,
+} from './world-3d.procedural';
 import { CameraController } from './camera-controller';
 import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
@@ -19,11 +27,9 @@ import {
 import {
   buildDeadTree,
   buildFallenTrunk,
-  buildFire,
   buildWreckedCar,
   disposeSmokeTexture,
   seededRand,
-  type Rand,
 } from './zombie-props';
 import { LoggerService } from '../../../core/logger/logger.service';
 import type { EnvironmentTheme } from '../data-access/theme/theme.service';
@@ -53,9 +59,6 @@ import {
 } from '../domain/npc/mentor-look';
 import {
   ZOMBIE_CAMPFIRE,
-  ZOMBIE_DEAD_TREE,
-  ZOMBIE_TRUNK,
-  ZOMBIE_WRECK,
   ZOMBIE_WRECK_FIRE,
   ZOMBIE_CITY_LOW,
   ZOMBIE_CITY_TALL,
@@ -80,12 +83,9 @@ import {
   UNLOCK_PULSE_SECONDS,
   UNLOCK_TRAVEL_SECONDS,
   advanceUnlockRing,
-  createSelectionRing,
   createUnlockRing,
-  disposeSelectionRing,
   disposeUnlockRing,
   projectToCanvas,
-  type SelectionRing,
   type UnlockRing,
 } from './unlock-ring';
 
@@ -544,6 +544,7 @@ export interface WorldCallbacks {
 
 @Injectable()
 export class World3dService {
+  private readonly textures = new WorldTextures();
   private ngZone = inject(NgZone);
   private assets = inject(AssetCacheService);
   private avatarModular = inject(AvatarModularService);
@@ -604,7 +605,6 @@ export class World3dService {
   /** Space: moon dust puffs at the student's feet while walking (pooled sprites). */
   private dust: { s: THREE.Sprite; age: number; vx: number; vz: number }[] = [];
   private dustTimer = 0;
-  private dustTex: THREE.Texture | null = null;
   private lastCharXZ: { x: number; z: number } | null = null;
   private neonGlow: THREE.MeshBasicMaterial[] = [];
   private neonObjs: THREE.Object3D[] = [];
@@ -730,10 +730,6 @@ export class World3dService {
   private layout: WorldLayout | null = null;
   private callbacks: WorldCallbacks | null = null;
 
-  /** Node the student picked: its blue ring stays on the ground while it is the selection. */
-  private selectedNodeId: string | null = null;
-  private selectionRing: SelectionRing | null = null;
-
   // Track last dispatched proximity states to avoid redundant NgZone.run invocations
   private lastNearAttachmentId: string | null = null;
   private lastNearTowerId: string | null = null;
@@ -785,53 +781,6 @@ export class World3dService {
       } else {
         mat.color.multiply(tint);
       }
-      mat.needsUpdate = true;
-      mesh.material = mat;
-    });
-  }
-
-  /** Narrow path over a flat base: remaps by luminance (dark→path, light→base). */
-  private trailRoad(
-    g: THREE.Group,
-    baseHex: number,
-    darkHex: number,
-    linear = false,
-    byHue = false,
-  ): void {
-    // The shader writes linear values: `linear` converts the sRGB hexes so a dark biome stays dark.
-    // `byHue` tells the trail (tan: red above green) from the hex body (green) instead of by
-    // luminance, which does not separate them once the colors are remapped to a dark palette.
-    const kExpr = byHue
-      ? 'float k = 1.0 - smoothstep(0.0, 0.08, diffuseColor.r - diffuseColor.g);'
-      : 'float k = smoothstep(0.32, 0.42, lum);';
-    const toVec = (h: number): string => {
-      if (linear) {
-        const c = new THREE.Color(h);
-        return `vec3(${c.r}, ${c.g}, ${c.b})`;
-      }
-      return `vec3(${((h >> 16) & 255) / 255}, ${((h >> 8) & 255) / 255}, ${(h & 255) / 255})`;
-    };
-    g.traverse(o => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      const mat = (
-        mesh.material as THREE.MeshStandardMaterial
-      ).clone() as THREE.MeshStandardMaterial & {
-        onBeforeCompile: (s: { fragmentShader: string }) => void;
-      };
-      mat.onBeforeCompile = (s): void => {
-        s.fragmentShader = s.fragmentShader.replace(
-          '#include <map_fragment>',
-          `#include <map_fragment>
-          {
-            vec3 baseC = ${toVec(baseHex)};
-            vec3 darkC = ${toVec(darkHex)};
-            float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-            ${kExpr}
-            diffuseColor.rgb = mix(darkC, baseC, k);
-          }`,
-        );
-      };
       mat.needsUpdate = true;
       mesh.material = mat;
     });
@@ -1012,91 +961,6 @@ export class World3dService {
     });
   }
 
-  /** Dynamic material for volcanoes: animated lava flow in the cracks + ash on rock. */
-  private applyVolcanoMaterial(
-    g: THREE.Group,
-    uniforms: { uTime: { value: number }; uEruptionIntensity: { value: number } },
-  ): void {
-    g.traverse(o => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      const mat = (
-        mesh.material as THREE.MeshStandardMaterial
-      ).clone() as THREE.MeshStandardMaterial & {
-        onBeforeCompile: (s: {
-          fragmentShader: string;
-          vertexShader: string;
-          uniforms: Record<string, { value: unknown }>;
-        }) => void;
-      };
-      mat.onBeforeCompile = (s): void => {
-        s.uniforms['uTime'] = uniforms.uTime;
-        s.uniforms['uEruptionIntensity'] = uniforms.uEruptionIntensity;
-
-        s.vertexShader = s.vertexShader.replace(
-          '#include <common>',
-          `#include <common>
-          varying vec3 vVolcanoNormal;
-          varying vec3 vVolcanoLocalPos;`,
-        );
-        s.vertexShader = s.vertexShader.replace(
-          '#include <defaultnormal_vertex>',
-          `#include <defaultnormal_vertex>
-          vVolcanoNormal = normalize(transformedNormal);
-          vVolcanoLocalPos = position;`,
-        );
-        s.fragmentShader = s.fragmentShader.replace(
-          '#include <common>',
-          `#include <common>
-          uniform float uTime;
-          uniform float uEruptionIntensity;
-          varying vec3 vVolcanoNormal;
-          varying vec3 vVolcanoLocalPos;`,
-        );
-        s.fragmentShader = s.fragmentShader.replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
-          {
-            // Detection of the lava stream by warm saturation against the rock's gray
-            bool isLava = (diffuseColor.r - diffuseColor.b > 0.28) && (diffuseColor.r > 0.42);
-            if (isLava) {
-              // Continuous downward stream toward the base
-              float flowPhase = vVolcanoLocalPos.y * 6.2 + uTime * 3.4 + sin(vVolcanoLocalPos.x * 8.0) * 1.2;
-              float wave = sin(flowPhase) * 0.5 + 0.5;
-              float waveSharp = pow(wave, 2.5);
-
-              vec3 deepMagma = vec3(0.75, 0.10, 0.02);
-              vec3 brightOrange = vec3(1.0, 0.42, 0.04);
-              vec3 hotYellow = vec3(1.0, 0.92, 0.35);
-
-              vec3 lavaC = mix(deepMagma, brightOrange, wave);
-              lavaC = mix(lavaC, hotYellow, waveSharp * 0.9);
-
-              float intensity = uEruptionIntensity;
-              diffuseColor.rgb = lavaC * (1.1 + wave * 0.5) * intensity;
-            } else {
-              // Dark ash on the upper rock faces
-              float ash = smoothstep(0.45, 0.70, normalize(vVolcanoNormal).y);
-              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.26, 0.24, 0.23), ash * 0.75);
-            }
-          }`,
-        );
-        s.fragmentShader = s.fragmentShader.replace(
-          '#include <emissivemap_fragment>',
-          `#include <emissivemap_fragment>
-          {
-            bool isLava = (diffuseColor.r - diffuseColor.b > 0.28) && (diffuseColor.r > 0.42);
-            if (isLava) {
-              totalEmissiveRadiance += diffuseColor.rgb * (0.8 + 0.5 * uEruptionIntensity);
-            }
-          }`,
-        );
-      };
-      mat.needsUpdate = true;
-      mesh.material = mat;
-    });
-  }
-
   /**
    * Loads a model for the world. Models of the zombie pack come from another kit, so they are
    * normalized to the hex scale (wrapped in a group: callers set position/rotation/scale on it).
@@ -1150,125 +1014,6 @@ export class World3dService {
   }
 
   /** Procedural vegetation (`proc:` models — no assets). */
-  private buildProcedural(model: string, rand: Rand = Math.random): THREE.Group {
-    const g = new THREE.Group();
-    if (model === 'proc:palmera') {
-      // palm: segmented trunk with a curve + crown of flat leaves
-      const trunkMat = new THREE.MeshStandardMaterial({
-        color: 0x7a5a34,
-        flatShading: true,
-        roughness: 1,
-      });
-      const leafMat = new THREE.MeshStandardMaterial({
-        color: 0x3e7d3a,
-        roughness: 0.9,
-        side: THREE.DoubleSide,
-      });
-      let px = 0;
-      let py = 0;
-      for (let i = 0; i < 3; i++) {
-        const seg = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.07 - i * 0.012, 0.09 - i * 0.012, 0.4, 6),
-          trunkMat,
-        );
-        px += 0.05;
-        py += 0.36;
-        seg.position.set(px, py, 0);
-        seg.rotation.z = -0.14;
-        g.add(seg);
-      }
-      const topY = py + 0.2;
-      for (let i = 0; i < 7; i++) {
-        const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.24), leafMat);
-        const a = (i / 7) * Math.PI * 2;
-        leaf.position.set(px + Math.cos(a) * 0.36, topY - 0.08, Math.sin(a) * 0.36);
-        leaf.rotation.order = 'YXZ';
-        leaf.rotation.y = -a + Math.PI / 2;
-        leaf.rotation.x = -0.45;
-        g.add(leaf);
-      }
-    } else if (model === ZOMBIE_WRECK || model === ZOMBIE_WRECK_FIRE) {
-      const car = buildWreckedCar(rand, model === ZOMBIE_WRECK_FIRE);
-      car.scale.setScalar(1.5);
-      g.add(car);
-    } else if (model === ZOMBIE_DEAD_TREE) {
-      const tree = buildDeadTree(rand);
-      tree.scale.setScalar(1.3 + rand() * 0.6);
-      g.add(tree);
-    } else if (model === ZOMBIE_TRUNK) {
-      g.add(buildFallenTrunk(rand));
-    } else if (model === ZOMBIE_CAMPFIRE) {
-      const stoneMat = new THREE.MeshStandardMaterial({
-        color: 0x55595a,
-        flatShading: true,
-        roughness: 1,
-      });
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13, 0), stoneMat);
-        stone.position.set(Math.cos(a) * 0.42, 0.07, Math.sin(a) * 0.42);
-        stone.scale.set(1, 0.7, 1);
-        g.add(stone);
-      }
-      const logMat = new THREE.MeshStandardMaterial({ color: 0x4a3322, roughness: 1 });
-      for (let i = 0; i < 3; i++) {
-        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.7, 6), logMat);
-        log.rotation.z = Math.PI / 2;
-        log.rotation.y = (i / 3) * Math.PI;
-        log.position.y = 0.1;
-        g.add(log);
-      }
-      // The fire itself is the shared one (flames, warm light and sparks) set on the logs
-      const fire = buildFire(1, true, false);
-      fire.position.y = 0.12;
-      g.add(fire);
-    } else if (model === 'proc:huesos') {
-      // skeleton: ivory skull + ribs, low profile over the sand
-      const boneMat = new THREE.MeshStandardMaterial({
-        color: 0xe8e0cc,
-        flatShading: true,
-        roughness: 0.95,
-      });
-      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 7), boneMat);
-      skull.scale.set(1, 0.85, 1.15);
-      skull.position.y = 0.14;
-      g.add(skull);
-      const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.14), boneMat);
-      jaw.position.set(0, 0.045, 0.14);
-      g.add(jaw);
-      for (let i = 0; i < 3; i++) {
-        const rib = new THREE.Mesh(
-          new THREE.TorusGeometry(0.16 + i * 0.05, 0.028, 6, 12, Math.PI),
-          boneMat,
-        );
-        rib.position.set(-0.3 - i * 0.14, 0.03, 0);
-        rib.rotation.y = Math.PI / 2;
-        g.add(rib);
-      }
-    } else if (model === 'proc:crater') {
-      // moon crater: darker sunken floor, lighter raised rim; flat enough to walk over
-      const flat = (r: number, color: number, y: number): THREE.Mesh => {
-        const disc = new THREE.Mesh(
-          new THREE.CircleGeometry(r, 20),
-          new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true }),
-        );
-        disc.rotation.x = -Math.PI / 2;
-        disc.position.y = y;
-        disc.receiveShadow = true;
-        return disc;
-      };
-      g.add(flat(0.5, 0x8d8f99, 0.012), flat(0.34, 0x6c6e79, 0.016));
-      const rim = new THREE.Mesh(
-        new THREE.TorusGeometry(0.5, 0.07, 6, 24),
-        new THREE.MeshStandardMaterial({ color: 0xc4c5cd, roughness: 1, flatShading: true }),
-      );
-      rim.rotation.x = -Math.PI / 2;
-      rim.scale.z = 0.55; // low, wide lip
-      rim.position.y = 0.02;
-      g.add(rim);
-    }
-    return g;
-  }
 
   /**
    * Gives a zombie its idle loop and the arms-out reach used when the player is near. With a
@@ -1761,27 +1506,6 @@ export class World3dService {
     return sky;
   }
 
-  /** Small canvas-drawn texture (the zombie backdrop is procedural: no extra image assets). */
-  private canvasTexture(
-    w: number,
-    h: number,
-    draw: (ctx: CanvasRenderingContext2D) => void,
-    repeat?: [number, number],
-  ): THREE.CanvasTexture {
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    if (ctx) draw(ctx);
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    if (repeat) {
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(repeat[0], repeat[1]);
-    }
-    return tex;
-  }
-
   private async buildZombieSkyline(
     root: THREE.Group,
     radius: number,
@@ -1805,7 +1529,7 @@ export class World3dService {
       h: number,
       draw: (ctx: CanvasRenderingContext2D) => void,
       repeat?: [number, number],
-    ): THREE.CanvasTexture => own(this.canvasTexture(w, h, draw, repeat));
+    ): THREE.CanvasTexture => own(this.textures.canvasTexture(w, h, draw, repeat));
 
     // Cracked asphalt instead of a flat plane
     const asphalt = canvasTex(
@@ -2422,7 +2146,7 @@ export class World3dService {
             uTime: { value: Math.random() * 10 },
             uEruptionIntensity: { value: 1.0 },
           };
-          this.applyVolcanoMaterial(m, uniforms);
+          applyVolcanoMaterial(m, uniforms);
           const topY = new THREE.Box3().setFromObject(m).max.y;
           volcanoTops.push({
             x,
@@ -2445,8 +2169,8 @@ export class World3dService {
       m.position.set(x, tinted ? 0.02 : 0, z);
       m.rotation.y = t.rotY;
       // Zombie: light trail over the dark ground (the trail is the darker part of the road tile).
-      if (zombie) this.trailRoad(m, style.sand, style.road, true, true);
-      else if (tinted) this.trailRoad(m, style.sand, style.road);
+      if (zombie) trailRoad(m, style.sand, style.road, true, true);
+      else if (tinted) trailRoad(m, style.sand, style.road);
       shadowed(m);
       this.scene.add(m);
       this.groupAdd(this.groupKey(t.group ?? '__start'), m);
@@ -2466,7 +2190,7 @@ export class World3dService {
         scene: this.scene,
         layout,
         ax: (q, r) => this.ax(q, r),
-        cloudTexture: this.fogTexture(),
+        cloudTexture: this.textures.fogTexture(),
       });
       this.skylineClouds = sky.clouds;
       this.neonObjs.push(...sky.objs);
@@ -2607,7 +2331,7 @@ export class World3dService {
 
       const spr = new THREE.Sprite(
         new THREE.SpriteMaterial({
-          map: this.emojiTexture(ATTACHMENT_EMOJI[x.type]),
+          map: this.textures.emojiTexture(ATTACHMENT_EMOJI[x.type]),
           depthTest: false,
         }),
       );
@@ -2625,7 +2349,7 @@ export class World3dService {
     for (const d of layout.decor) {
       const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
       const g = d.model.startsWith('proc:')
-        ? this.buildProcedural(d.model, seededRand(this.decorSeed(d)))
+        ? buildProcedural(d.model, seededRand(this.decorSeed(d)))
         : await this.loadModel(d.model);
       g.position.set(x, 0, z);
       g.rotation.y = d.rotY;
@@ -2745,7 +2469,7 @@ export class World3dService {
 
     // Volcanoes (lava only): glowing crater + smoke column + embers + eruptions
     if (lava) {
-      const smokeTex = this.fogTexture();
+      const smokeTex = this.textures.fogTexture();
       this.initVolcanoSystem(volcanoTops, smokeTex);
       this.startEmbers((layout.boundR ?? 14) * this.sx);
     }
@@ -2808,8 +2532,6 @@ export class World3dService {
     }
     this.charController.char?.position.set(sx0, 0, sz0);
     this.initGuideIndicator();
-    // The selection survives a rebuild: its blue ring is drawn again on the new layout.
-    this.refreshSelectionRing();
     // Eyes for first person: 90% of the character's normalized height.
     if (this.camController) this.camController.eyeHeight = this.sx * 0.5625 * 0.9;
 
@@ -3008,30 +2730,6 @@ export class World3dService {
     this.walkTo(spot.x, spot.z);
     if (spot.npcModuleId) this.highlightNpc(spot.npcModuleId);
     return 'walking';
-  }
-
-  /**
-   * Blue ring on the node the student picked in the unit list: it stays on the ground while that
-   * node is the selection, unlike the green ring, which only pulses once when something unlocks.
-   * Null clears it. A node with no place in this world simply has none.
-   */
-  setSelectedNode(nodeId: string | null): void {
-    this.selectedNodeId = nodeId;
-    this.refreshSelectionRing();
-  }
-
-  /** Draws the selection ring of the current selection, if any, on top of the current layout. */
-  private refreshSelectionRing(): void {
-    if (this.selectionRing) {
-      disposeSelectionRing(this.selectionRing);
-      this.selectionRing = null;
-    }
-    const nodeId = this.selectedNodeId;
-    if (!nodeId || !this.scene) return;
-    const point = this.nodeRingPoint(nodeId);
-    if (!point) return;
-    this.selectionRing = createSelectionRing(point, UNLOCK_NODE_RING_RADIUS);
-    this.scene.add(this.selectionRing.mesh);
   }
 
   /**
@@ -3688,7 +3386,7 @@ export class World3dService {
   /** Grows the reusable fog pool up to `size` sprites (all sharing one puff texture). */
   private ensureFogPool(size: number): void {
     if (this.fogWall.length >= size) return;
-    const tex = this.fogTexture();
+    const tex = this.textures.fogTexture();
     while (this.fogWall.length < size) {
       const sprite = new THREE.Sprite(
         new THREE.SpriteMaterial({
@@ -3709,7 +3407,7 @@ export class World3dService {
     this.partying = true;
     this.partyT = 0;
     const texs = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#ec4899'].map(c =>
-      this.confettiTexture(c),
+      this.textures.confettiTexture(c),
     );
     for (let i = 0; i < 80; i++) {
       const s = new THREE.Sprite(
@@ -4138,77 +3836,6 @@ export class World3dService {
     loop();
   }
 
-  private confettiTexture(color: string): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 32;
-    c.height = 32;
-    const ctx = c.getContext('2d')!;
-    ctx.fillStyle = color;
-    ctx.fillRect(9, 3, 14, 26);
-    return new THREE.CanvasTexture(c);
-  }
-
-  private fogTexture(): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
-    const ctx = c.getContext('2d')!;
-
-    // Multiple lobes that create a fluffy, organic shape (real mist/cloud look)
-    const lobes = [
-      { x: 128, y: 128, r: 85, a: 0.45 },
-      { x: 95, y: 110, r: 65, a: 0.35 },
-      { x: 160, y: 115, r: 68, a: 0.38 },
-      { x: 115, y: 150, r: 64, a: 0.34 },
-      { x: 148, y: 144, r: 62, a: 0.32 },
-      { x: 88, y: 140, r: 52, a: 0.28 },
-      { x: 168, y: 135, r: 54, a: 0.28 },
-      { x: 130, y: 92, r: 58, a: 0.3 },
-    ];
-
-    for (const l of lobes) {
-      const g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
-      g.addColorStop(0, `rgba(240, 244, 250, ${l.a})`);
-      g.addColorStop(0.4, `rgba(230, 238, 246, ${l.a * 0.7})`);
-      g.addColorStop(0.75, `rgba(215, 226, 238, ${l.a * 0.22})`);
-      g.addColorStop(1, 'rgba(215, 226, 238, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    return new THREE.CanvasTexture(c);
-  }
-
-  private emojiTexture(e: string): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
-    const ctx = c.getContext('2d')!;
-    ctx.font = '96px serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(e, 64, 70);
-    return new THREE.CanvasTexture(c);
-  }
-
-  private snowTexture(): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
-    const ctx = c.getContext('2d')!;
-    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 30);
-    g.addColorStop(0, 'rgba(255, 255, 255, 1)');
-    g.addColorStop(0.5, 'rgba(255, 255, 255, 0.85)');
-    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(32, 32, 30, 0, Math.PI * 2);
-    ctx.fill();
-    return new THREE.CanvasTexture(c);
-  }
-
   /** Snowfall: cloud of flakes in a box centered at the origin (the loop follows the character with it). */
   private startSnowfall(half: number): void {
     this.stopSnowfall();
@@ -4223,7 +3850,7 @@ export class World3dService {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      map: this.snowTexture(),
+      map: this.textures.snowTexture(),
       size: 0.28,
       transparent: true,
       opacity: 0.9,
@@ -4250,7 +3877,7 @@ export class World3dService {
   private buildJapanClouds(islandRadius: number): void {
     this.stopJapanClouds();
     const group = new THREE.Group();
-    const texture = this.fogTexture();
+    const texture = this.textures.fogTexture();
     for (let i = 0; i < 9; i++) {
       const sprite = new THREE.Sprite(
         new THREE.SpriteMaterial({
@@ -4287,22 +3914,6 @@ export class World3dService {
   }
 
   /** Pink cherry-blossom petal sprite (a soft teardrop). */
-  private petalTexture(): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
-    const ctx = c.getContext('2d')!;
-    ctx.translate(32, 32);
-    ctx.rotate(-0.5);
-    const g = ctx.createLinearGradient(0, -26, 0, 26);
-    g.addColorStop(0, 'rgba(255, 226, 238, 1)');
-    g.addColorStop(1, 'rgba(244, 143, 177, 1)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 12, 22, 0, 0, Math.PI * 2);
-    ctx.fill();
-    return new THREE.CanvasTexture(c);
-  }
 
   /** Japan: pink petals fluttering down around each plum tree (one draw call). */
   private startPetals(trees: { x: number; z: number }[]): void {
@@ -4322,7 +3933,7 @@ export class World3dService {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      map: this.petalTexture(),
+      map: this.textures.petalTexture(),
       size: 0.26,
       transparent: true,
       opacity: 0.95,
@@ -4360,7 +3971,7 @@ export class World3dService {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      map: this.snowTexture(),
+      map: this.textures.snowTexture(),
       color: 0xffa040,
       size: 0.22,
       transparent: true,
@@ -4399,7 +4010,7 @@ export class World3dService {
       if (!puff && this.dust.length < MOON_DUST_MAX) {
         const s = new THREE.Sprite(
           new THREE.SpriteMaterial({
-            map: this.dustTexture(),
+            map: this.textures.dustTexture(),
             color: 0xf4f4f8,
             transparent: true,
             depthWrite: false,
@@ -4435,27 +4046,12 @@ export class World3dService {
   }
 
   /** Soft round puff for the moon dust (canvas radial gradient, made once). */
-  private dustTexture(): THREE.Texture {
-    if (this.dustTex) return this.dustTex;
-    const c = document.createElement('canvas');
-    c.width = c.height = 32;
-    const ctx = c.getContext('2d');
-    if (ctx) {
-      const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-      grad.addColorStop(0, 'rgba(255,255,255,1)');
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 32, 32);
-    }
-    this.dustTex = new THREE.CanvasTexture(c);
-    return this.dustTex;
-  }
 
   /** Mist (cemetery only): soft banks low over random tiles; the loop drifts them around. */
   private startMist(spots: [number, number][]): void {
     this.stopMist();
     if (!spots.length) return;
-    const map = this.fogTexture();
+    const map = this.textures.fogTexture();
     for (let i = 0; i < MIST_COUNT; i++) {
       const [bx, bz] = spots[Math.floor(Math.random() * spots.length)];
       const s = new THREE.Sprite(
@@ -4500,7 +4096,7 @@ export class World3dService {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.wispBase.slice(), 3));
     const mat = new THREE.PointsMaterial({
-      map: this.snowTexture(),
+      map: this.textures.snowTexture(),
       color: 0x8dffc0,
       size: 0.26,
       transparent: true,
@@ -4538,7 +4134,7 @@ export class World3dService {
       light.position.copy(at);
       const glow = new THREE.Sprite(
         new THREE.SpriteMaterial({
-          map: this.dustTexture(),
+          map: this.textures.dustTexture(),
           color: 0xffc070,
           transparent: true,
           opacity: 0.8,
@@ -4857,7 +4453,7 @@ export class World3dService {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const mat = new THREE.PointsMaterial({
-      map: this.snowTexture(),
+      map: this.textures.snowTexture(),
       size: 0.22,
       vertexColors: true,
       transparent: true,
@@ -5024,23 +4620,6 @@ export class World3dService {
     }
   }
 
-  private sparkTexture(): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
-    const ctx = c.getContext('2d')!;
-    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 30);
-    g.addColorStop(0, 'rgba(255, 255, 220, 1)');
-    g.addColorStop(0.35, 'rgba(255, 170, 30, 0.9)');
-    g.addColorStop(0.7, 'rgba(255, 60, 10, 0.4)');
-    g.addColorStop(1, 'rgba(255, 40, 0, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(32, 32, 30, 0, Math.PI * 2);
-    ctx.fill();
-    return new THREE.CanvasTexture(c);
-  }
-
   /** Initializes the volcano system: lights, smoke, pyroclastic projectiles and sparks. */
   private initVolcanoSystem(
     volcanoTops: {
@@ -5135,7 +4714,7 @@ export class World3dService {
     const sparkGeo = new THREE.BufferGeometry();
     sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
     const sparkMat = new THREE.PointsMaterial({
-      map: this.sparkTexture(),
+      map: this.textures.sparkTexture(),
       size: 0.42,
       transparent: true,
       opacity: 0.95,
@@ -5343,193 +4922,10 @@ export class World3dService {
   }
 
   /** Builds a stylized little fish with a tapered body, side eyes, light belly and a V-forked tail. */
-  private buildProceduralFish(bodyHex: number, accentHex: number): THREE.Group {
-    const g = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: bodyHex,
-      roughness: 0.2,
-      metalness: 0.22,
-      flatShading: true,
-    });
-    const bellyMat = new THREE.MeshStandardMaterial({
-      color: 0xfffbeb,
-      roughness: 0.35,
-      metalness: 0.05,
-      flatShading: true,
-    });
-    const endMat = new THREE.MeshStandardMaterial({
-      color: accentHex,
-      roughness: 0.35,
-      transparent: true,
-      opacity: 0.9,
-      side: THREE.DoubleSide,
-      flatShading: true,
-    });
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
-
-    // 1. Elongated and aerodynamic main body
-    const bodyGeo = new THREE.SphereGeometry(0.12, 10, 8);
-    const body = new THREE.Mesh(bodyGeo, bodyMat);
-    body.scale.set(0.42, 0.72, 1.45);
-    g.add(body);
-
-    // 2. Light lower belly (two classic fish color tones)
-    const bellyGeo = new THREE.SphereGeometry(0.1, 8, 6);
-    const belly = new THREE.Mesh(bellyGeo, bellyMat);
-    belly.position.set(0, -0.025, 0.02);
-    belly.scale.set(0.38, 0.45, 1.25);
-    g.add(belly);
-
-    // 3. Expressive side eyes (white sclera + black pupil)
-    const eyeGeo = new THREE.SphereGeometry(0.022, 6, 5);
-    const pupilGeo = new THREE.SphereGeometry(0.012, 5, 4);
-
-    const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeL.position.set(-0.046, 0.025, 0.1);
-    g.add(eyeL);
-    const pupilL = new THREE.Mesh(pupilGeo, pupilMat);
-    pupilL.position.set(-0.052, 0.025, 0.108);
-    g.add(pupilL);
-
-    const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeR.position.set(0.046, 0.025, 0.1);
-    g.add(eyeR);
-    const pupilR = new THREE.Mesh(pupilGeo, pupilMat);
-    pupilR.position.set(0.052, 0.025, 0.108);
-    g.add(pupilR);
-
-    // 4. V-forked tail (classic bipartite caudal fin)
-    const tailUpper = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.14, 4), endMat);
-    tailUpper.position.set(0, 0.045, -0.22);
-    tailUpper.rotation.x = -Math.PI / 4;
-    tailUpper.scale.set(0.25, 1.0, 1.0);
-    g.add(tailUpper);
-
-    const tailLower = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.14, 4), endMat);
-    tailLower.position.set(0, -0.045, -0.22);
-    tailLower.rotation.x = Math.PI / 4 + Math.PI;
-    tailLower.scale.set(0.25, 1.0, 1.0);
-    g.add(tailLower);
-
-    // 5. Arched dorsal fin
-    const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.11, 4), endMat);
-    dorsal.position.set(0, 0.085, -0.02);
-    dorsal.rotation.x = -0.4;
-    dorsal.scale.set(0.2, 1.0, 1.0);
-    g.add(dorsal);
-
-    // 6. Lateral pectoral fins
-    const pecGeo = new THREE.PlaneGeometry(0.05, 0.08);
-    const pecL = new THREE.Mesh(pecGeo, endMat);
-    pecL.position.set(-0.055, -0.02, 0.03);
-    pecL.rotation.y = -0.5;
-    pecL.rotation.z = 0.4;
-    g.add(pecL);
-
-    const pecR = new THREE.Mesh(pecGeo, endMat);
-    pecR.position.set(0.055, -0.02, 0.03);
-    pecR.rotation.y = 0.5;
-    pecR.rotation.z = -0.4;
-    g.add(pecR);
-
-    // Balanced and stylized scale: visible and proportioned
-    g.scale.setScalar(0.72);
-    return g;
-  }
 
   /** Builds a compact low-poly wild bird with articulated wings for flapping and gliding. */
-  private buildProceduralBird(
-    bodyHex: number,
-    wingHex: number,
-  ): {
-    group: THREE.Group;
-    wingL: THREE.Object3D;
-    wingR: THREE.Object3D;
-  } {
-    const g = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: bodyHex,
-      roughness: 0.5,
-      flatShading: true,
-    });
-    const wingMat = new THREE.MeshStandardMaterial({
-      color: wingHex,
-      roughness: 0.5,
-      side: THREE.DoubleSide,
-      flatShading: true,
-    });
-    const beakMat = new THREE.MeshStandardMaterial({
-      color: 0xf59e0b,
-      roughness: 0.4,
-      flatShading: true,
-    });
-
-    // Body
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.28, 5), bodyMat);
-    body.rotation.x = Math.PI / 2;
-    body.scale.set(0.8, 1.0, 0.75);
-    g.add(body);
-
-    // Head
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), bodyMat);
-    head.position.set(0, 0.035, 0.16);
-    g.add(head);
-
-    // Beak
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.065, 4), beakMat);
-    beak.rotation.x = Math.PI / 2;
-    beak.position.set(0, 0.025, 0.235);
-    g.add(beak);
-
-    // Articulated left wing
-    const wingL = new THREE.Group();
-    wingL.position.set(-0.05, 0.02, 0.03);
-    const wingLMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.13), wingMat);
-    wingLMesh.position.set(-0.16, 0, 0);
-    wingLMesh.rotation.x = Math.PI / 2;
-    wingL.add(wingLMesh);
-    g.add(wingL);
-
-    // Articulated right wing
-    const wingR = new THREE.Group();
-    wingR.position.set(0.05, 0.02, 0.03);
-    const wingRMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.13), wingMat);
-    wingRMesh.position.set(0.16, 0, 0);
-    wingRMesh.rotation.x = Math.PI / 2;
-    wingR.add(wingRMesh);
-    g.add(wingR);
-
-    // Stylized tail
-    const tail = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.15), wingMat);
-    tail.position.set(0, 0.02, -0.2);
-    tail.rotation.x = Math.PI / 2;
-    g.add(tail);
-
-    // Small scale (~33% of the previous size)
-    g.scale.setScalar(0.45);
-    return { group: g, wingL, wingR };
-  }
 
   /** Translucent circular texture for the concentric splash rings on the water. */
-  private rippleTexture(): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
-    const ctx = c.getContext('2d')!;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(64, 64, 48, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(200, 235, 255, 0.5)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(64, 64, 28, 0, Math.PI * 2);
-    ctx.stroke();
-    return new THREE.CanvasTexture(c);
-  }
 
   /**
    * Open-water spots with room around them, from the layout's own water tiles
@@ -5686,7 +5082,7 @@ export class World3dService {
     // Foam rings pool (expanding, fading white rings on the water).
     const geo = new THREE.PlaneGeometry(1, 1);
     const mat = new THREE.MeshBasicMaterial({
-      map: this.pirateFoamTexture(),
+      map: this.textures.pirateFoamTexture(),
       transparent: true,
       opacity: 0.8,
       depthWrite: false,
@@ -5706,7 +5102,7 @@ export class World3dService {
     // decals win the depth test against the sand at any camera distance).
     const pgeo = new THREE.PlaneGeometry(0.4, 0.28);
     const pmat = new THREE.MeshBasicMaterial({
-      map: this.pirateFootprintTexture(),
+      map: this.textures.pirateFootprintTexture(),
       transparent: true,
       opacity: 0.55,
       depthWrite: false,
@@ -5875,23 +5271,6 @@ export class World3dService {
   }
 
   /** Translucent white texture for the foam rings on the pirate water. */
-  private pirateFoamTexture(): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
-    const ctx = c.getContext('2d')!;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.arc(64, 64, 50, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(64, 64, 32, 0, Math.PI * 2);
-    ctx.stroke();
-    return new THREE.CanvasTexture(c);
-  }
 
   /** Foam ring on the pirate water (pool of 8, expanding and fading). */
   private spawnPirateFoam(x: number, z: number): void {
@@ -5904,21 +5283,6 @@ export class World3dService {
   }
 
   /** Dark soft ellipse for footprints on the pirate sand. */
-  private pirateFootprintTexture(): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
-    const ctx = c.getContext('2d')!;
-    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
-    g.addColorStop(0, 'rgba(101, 67, 33, 0.9)');
-    g.addColorStop(0.7, 'rgba(101, 67, 33, 0.55)');
-    g.addColorStop(1, 'rgba(101, 67, 33, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(32, 32, 28, 18, 0, 0, Math.PI * 2);
-    ctx.fill();
-    return new THREE.CanvasTexture(c);
-  }
 
   /** Footprint decal on the pirate sand (pool of 24, fading). */
   private spawnPiratePrint(x: number, z: number, heading: number): void {
@@ -5948,7 +5312,7 @@ export class World3dService {
     ];
 
     for (const col of FISH_COLORS) {
-      const mesh = this.buildProceduralFish(col.body, col.fin);
+      const mesh = buildProceduralFish(col.body, col.fin);
       mesh.visible = false;
       this.scene.add(mesh);
       this.meadowFish.push({
@@ -5968,7 +5332,7 @@ export class World3dService {
     // 2. Enlarged pool of concentric wave rings on the water
     this.rippleGeo = new THREE.PlaneGeometry(1, 1);
     this.rippleMat = new THREE.MeshBasicMaterial({
-      map: this.rippleTexture(),
+      map: this.textures.rippleTexture(),
       transparent: true,
       opacity: 0.8,
       depthWrite: false,
@@ -6029,7 +5393,7 @@ export class World3dService {
     for (let i = 0; i < BIRD_PALETTES.length; i++) {
       const pal = BIRD_PALETTES[i];
       const slot = FLOCK_SLOTS[i];
-      const bird = this.buildProceduralBird(pal.body, pal.wing);
+      const bird = buildProceduralBird(pal.body, pal.wing);
       bird.group.position.set(slot.x, slot.y, slot.z);
       this.birdFlockRoot.add(bird.group);
 
@@ -6197,7 +5561,6 @@ export class World3dService {
 
     // The ring is released with the rest of the scene; its callbacks never run after a teardown.
     this.unlockCelebration = null;
-    this.selectionRing = null;
 
     this.charController?.dispose();
     this.charController = null;
@@ -6316,8 +5679,7 @@ export class World3dService {
     this.magmaMats = [];
     for (const d of this.dust) d.s.material.dispose();
     this.dust = [];
-    this.dustTex?.dispose();
-    this.dustTex = null;
+    this.textures?.dispose();
     this.lastCharXZ = null;
     for (const o of this.neonObjs) {
       o.traverse(n => {

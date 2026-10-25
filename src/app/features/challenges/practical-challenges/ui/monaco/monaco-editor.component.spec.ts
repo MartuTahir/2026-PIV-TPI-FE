@@ -232,8 +232,12 @@ describe('MonacoEditorComponent line marks', () => {
   let tracked: { startLineNumber: number; endLineNumber: number }[];
   const ranges = { set: vi.fn(), getRanges: vi.fn(() => tracked) };
   const tags = { set: vi.fn(), getRanges: vi.fn(() => []) };
+  const hover = { set: vi.fn(), clear: vi.fn() };
+  let onMouseMove: ((event: unknown) => void) | undefined;
+  let onMouseLeave: (() => void) | undefined;
   let onConfiguration: (() => void) | undefined;
   let onScroll: (() => void) | undefined;
+  let scrollTop = 0;
   let font = { fontFamily: 'mono', fontSize: 14, lineHeight: 20 };
   const editor = {
     updateOptions: vi.fn(),
@@ -244,7 +248,7 @@ describe('MonacoEditorComponent line marks', () => {
     getOption: vi.fn(() => font),
     getLayoutInfo: vi.fn(() => ({ width: 500, height: 300, verticalScrollbarWidth: 14 })),
     getTopForLineNumber: vi.fn((line: number) => (line - 1) * font.lineHeight),
-    getScrollTop: vi.fn(() => 0),
+    getScrollTop: vi.fn(() => scrollTop),
     onDidScrollChange: vi.fn((listener: () => void) => {
       onScroll = listener;
       return { dispose: vi.fn() };
@@ -259,16 +263,32 @@ describe('MonacoEditorComponent line marks', () => {
       onMouseDown = listener;
       return { dispose: vi.fn() };
     }),
+    onMouseMove: vi.fn((listener: (event: unknown) => void) => {
+      onMouseMove = listener;
+      return { dispose: vi.fn() };
+    }),
+    onMouseLeave: vi.fn((listener: () => void) => {
+      onMouseLeave = listener;
+      return { dispose: vi.fn() };
+    }),
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
     onMouseDown = undefined;
+    onMouseMove = undefined;
+    onMouseLeave = undefined;
     onConfiguration = undefined;
     onScroll = undefined;
+    scrollTop = 0;
     font = { fontFamily: 'mono', fontSize: 14, lineHeight: 20 };
     tracked = [{ startLineNumber: 2, endLineNumber: 3 }];
-    editor.createDecorationsCollection.mockReturnValueOnce(ranges).mockReturnValueOnce(tags);
+    // A test that creates fewer collections must not leave its queued ones to the next test.
+    editor.createDecorationsCollection
+      .mockReset()
+      .mockReturnValueOnce(ranges)
+      .mockReturnValueOnce(tags)
+      .mockReturnValueOnce(hover);
     const model = {
       getValue: (): string => 'a\nb\nc\nd',
       setValue: vi.fn(),
@@ -331,11 +351,10 @@ describe('MonacoEditorComponent line marks', () => {
     ).getDomNode();
     expect(tag.style.top).toBe('20px');
 
-    editor.getScrollTop.mockReturnValue(15);
+    scrollTop = 15;
     onScroll?.();
 
     expect(tag.style.top).toBe('5px');
-    editor.getScrollTop.mockReturnValue(0);
   });
 
   it('colors a mark and its tag by its tone, warning when it has none', () => {
@@ -401,6 +420,59 @@ describe('MonacoEditorComponent line marks', () => {
     expect(tag.style.fontSize).toBe('20px');
     expect(tag.style.top).toBe('28px');
     expect((fixture.nativeElement as HTMLElement).classList).toContain('pick-lines');
+  });
+
+  it('keeps the tag while its line is partly visible and brings it back in place', () => {
+    create();
+    const tag = (
+      editor.addOverlayWidget.mock.lastCall?.[0] as monaco.editor.IOverlayWidget
+    ).getDomNode();
+
+    // The marked line starts at 20px: scrolled 25px, half of it is still visible.
+    scrollTop = 25;
+    onScroll?.();
+    expect(tag.style.display).toBe('');
+    expect(tag.style.top).toBe('-5px');
+
+    scrollTop = 40;
+    onScroll?.();
+    expect(tag.style.display).toBe('none');
+
+    scrollTop = 0;
+    onScroll?.();
+    expect(tag.style.display).toBe('');
+    expect(tag.style.top).toBe('20px');
+    expect(tag.style.left).toBe('478px');
+  });
+
+  it('highlights the line whose number the pointer is over, and nothing over the text', () => {
+    create();
+    const hovered = (): unknown[] => hover.set.mock.lastCall?.[0] as unknown[];
+
+    onMouseMove?.({
+      target: {
+        type: monaco.editor.MouseTargetType.GUTTER_LINE_NUMBERS,
+        position: { lineNumber: 3 },
+      },
+    });
+    expect(hovered()).toEqual([
+      {
+        range: new monaco.Range(3, 1, 3, 1),
+        options: {
+          isWholeLine: true,
+          className: 'monaco-line-hover',
+          linesDecorationsClassName: 'monaco-line-hover-gutter',
+        },
+      },
+    ]);
+
+    onMouseMove?.({
+      target: { type: monaco.editor.MouseTargetType.CONTENT_TEXT, position: { lineNumber: 3 } },
+    });
+    expect(hovered()).toEqual([]);
+
+    onMouseLeave?.();
+    expect(hover.clear).toHaveBeenCalled();
   });
 
   it('emits a line number clicked in the gutter and nothing for a click in the text', () => {

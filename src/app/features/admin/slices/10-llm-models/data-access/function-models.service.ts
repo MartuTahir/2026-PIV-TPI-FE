@@ -26,7 +26,14 @@ export const MODEL_ASSIGNMENTS_BASE = '/llm/model-assignments';
 export const EVALUATOR_MODELS_BASE = '/llm/admin/evaluator-models';
 
 /** Functions with a single platform model, without backups or calibration. */
-type SingleFunction = 'MODERATOR' | 'PRACTICAL_GRADER' | 'GENERATOR' | 'AUTHORING' | 'EMBEDDING';
+type SingleFunction =
+  | 'MODERATOR'
+  | 'PRACTICAL_GRADER'
+  | 'GENERATOR'
+  | 'AUTHORING'
+  | 'OPEN_ANSWER_GRADER'
+  | 'AGENT'
+  | 'EMBEDDING';
 
 /** The screen presents safe errors for these requests, so they raise no global toast. */
 const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
@@ -206,6 +213,15 @@ export class FunctionModelsService {
       { modelDeploymentId: deploymentId },
       idempotent(idempotencyKey),
     );
+  }
+
+  /**
+   * "Volver a heredar": the platform Agent goes back to the Tutor's model.
+   *
+   * @returns completes when the Agent has no model of its own
+   */
+  inheritAgentFromTutor(): Observable<void> {
+    return this.http.delete<void>(`${MODEL_ASSIGNMENTS_BASE}/agent`, { context: quiet() });
   }
 
   /**

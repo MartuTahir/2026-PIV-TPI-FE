@@ -283,11 +283,17 @@ export class NotificationCardComponent {
   readonly senderName = input<string | null>(null);
 
   /** The title as a sentence; a title that was only an id still gets a readable label. */
-  readonly visibleTitle = computed(
-    () =>
-      chatNotificationTitle(this.item().title, this.senderName(), this.item().notificationType) ||
-      this.i18n.t('notifications.untitled'),
-  );
+  readonly visibleTitle = computed(() => {
+    this.i18n.lang();
+    return (
+      chatNotificationTitle(
+        this.item().title,
+        this.senderName(),
+        this.item().notificationType,
+        this.i18n,
+      ) || this.i18n.t('notifications.untitled')
+    );
+  });
 
   readonly visibleBody = computed(() => visibleNoticeBody(this.item().body));
 

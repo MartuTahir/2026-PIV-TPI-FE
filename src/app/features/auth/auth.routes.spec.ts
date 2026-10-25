@@ -9,8 +9,8 @@ import { provideFakeI18n } from '../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../core/services/token-store.service';
 
 import { AUTH_ROUTES, PLATFORM_AUTH_ROUTES } from './auth.routes';
-import { ForgotPasswordPageComponent } from './pages/forgot-password-page/forgot-password-page.component';
 import { InvitationPageComponent } from './pages/invitation-page/invitation-page.component';
+import { AuthStage } from './ui/auth-stage/auth-stage';
 import { rootAuthNamespaceGuard } from '../../core/auth/auth.guard';
 
 afterEach(() => TestBed.resetTestingModule());
@@ -138,7 +138,8 @@ describe('AUTH_ROUTES', () => {
       });
       const harness = await RouterTestingHarness.create();
 
-      await harness.navigateByUrl('/forgot-password', ForgotPasswordPageComponent);
+      // The page renders inside the shared stage, which is the routed component.
+      await harness.navigateByUrl('/forgot-password', AuthStage);
 
       // The root path lands in the platform namespace (rootAuthNamespaceGuard), not on the dashboard.
       expect(TestBed.inject(Router).url).toBe('/platform/forgot-password');

@@ -186,18 +186,22 @@ describe('MarketDashboardPageComponent', () => {
     }
   });
 
-  it('links the goals card to the course goals and keeps the others as coming soon', () => {
+  it('links the goals and auctions cards and keeps chest as coming soon', () => {
     const [auction, goals, chest] = Array.from(
       element().querySelectorAll('app-market-section-card'),
     );
-    const link = goals.querySelector('a');
-    expect(link?.getAttribute('href')).toBe('/marketplace/course/c-1/goals');
-    expect(link?.textContent?.trim()).toBe('Ver metas');
+    const goalsLink = goals.querySelector('a');
+    expect(goalsLink?.getAttribute('href')).toBe('/marketplace/course/c-1/goals');
+    expect(goalsLink?.textContent?.trim()).toBe('Ver metas');
     expect(goals.querySelector('generic-badge')).toBeNull();
-    for (const card of [auction, chest]) {
-      expect(card.querySelector('.soon generic-badge')?.textContent?.trim()).toBe('Próximamente');
-      expect(card.querySelector('a')).toBeNull();
-    }
+
+    const auctionLink = auction.querySelector('a');
+    expect(auctionLink?.getAttribute('href')).toBe('/marketplace/course/c-1/auctions');
+    expect(auctionLink?.textContent?.trim()).toBe('Ver subastas');
+    expect(auction.querySelector('generic-badge')).toBeNull();
+
+    expect(chest.querySelector('.soon generic-badge')?.textContent?.trim()).toBe('Próximamente');
+    expect(chest.querySelector('a')).toBeNull();
   });
 
   it('shows the resources bar with the lives, shields and items values', () => {

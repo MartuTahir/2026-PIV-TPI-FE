@@ -1,4 +1,9 @@
-<generic-topbar class="topbar">
+<generic-topbar
+  [notificationsLabel]="'kit.topbar.notifications' | t"
+  [messagesLabel]="'kit.topbar.messages' | t"
+  [unreadLabel]="'kit.topbar.unread' | t"
+  class="topbar"
+>
   @if (routePrefix()) {
     <app-organization-brand
       class="tpi-brand brand"

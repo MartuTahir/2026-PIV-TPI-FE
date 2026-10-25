@@ -5,6 +5,8 @@ import {
   DestroyRef,
   computed,
   inject,
+  input,
+  output,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -75,6 +77,13 @@ export class PostEditorPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly editorService = inject(QuestionEditorService);
+
+  /** Hosted in the feed drawer: the drawer owns the heading, the back way and the close. */
+  readonly embedded = input(false);
+  /** Embedded only: the person asked to close (cancel). The host decides, asking with canLeave(). */
+  readonly closeRequested = output<void>();
+  /** The post was published; the page still opens it as usual. */
+  readonly published = output<void>();
   readonly fieldErrors = signal<QuestionErrors>({});
   readonly formDirty = signal(false);
   readonly dirty = computed(() => this.formDirty() || this.attachmentUploads().length > 0);
@@ -388,6 +397,7 @@ export class PostEditorPageComponent {
     this.publicationCompleted = true;
     this.formDirty.set(false);
     this.toast.success(title, detail);
+    this.published.emit();
 
     const cohort = this.cohortId();
     if (cohort) {
@@ -439,6 +449,10 @@ export class PostEditorPageComponent {
   }
 
   onCancel(): void {
+    if (this.embedded()) {
+      this.closeRequested.emit();
+      return;
+    }
     const cohort = this.cohortId();
     if (cohort) {
       void this.router.navigate(['/courses', cohort, 'community'], {

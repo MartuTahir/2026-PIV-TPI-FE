@@ -81,8 +81,6 @@ export type QuizSelection = BankSelection | DraftSelection;
 export interface QuizBankRow {
   summary: TheoryItemSummary;
   typeLabel: string;
-  /** HU110: the categories of the question as text, or "Sin categoría". */
-  categoriesLabel: string;
   added: boolean;
   checked: boolean;
   previewOpen: boolean;

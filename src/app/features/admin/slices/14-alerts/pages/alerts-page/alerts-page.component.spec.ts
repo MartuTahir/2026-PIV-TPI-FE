@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal, WritableSignal } from '@angular/core';
+import { computed, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -43,10 +43,10 @@ class AlertsServiceStub {
     ({
       value: this.thresholdsSignal,
       isLoading: this.thresholdsLoading,
-      hasValue: () => true,
+      hasValue: (): boolean => true,
       error: signal(null),
       status: signal('resolved'),
-      reload: () => {
+      reload: (): boolean => {
         this.thresholdReloads++;
         return true;
       },
@@ -127,6 +127,42 @@ class AlertsServiceStub {
         return true;
       },
     }) as unknown as HttpResourceRef<ManualAlert[] | undefined>;
+
+  readonly alertsPage = (): object => {
+    const resource = this.alertsResource();
+    return {
+      ...resource,
+      value: computed(() => ({
+        content: resource.value(),
+        page: 0,
+        size: 6,
+        totalElements: resource.value()?.length ?? 0,
+      })),
+    };
+  };
+  readonly manualAlertsPage = (): object => {
+    const resource = this.manualAlertsResource();
+    return {
+      ...resource,
+      value: computed(() => ({
+        content: resource.value(),
+        page: 0,
+        size: 10,
+        totalElements: resource.value()?.length ?? 0,
+      })),
+    };
+  };
+  summaryReloads = 0;
+  readonly summaryResource = (): object => ({
+    value: computed(() => ({ activeAlerts: 1, manualAlerts: this.manualValue()?.length ?? 0 })),
+    hasValue: (): boolean => true,
+    isLoading: signal(false),
+    error: signal(null),
+    reload: (): boolean => {
+      this.summaryReloads++;
+      return true;
+    },
+  });
 
   createManualAlert = vi.fn((_request: ManualAlertRequest, _key: string): Observable<ManualAlert> =>
     of({ noticesCount: 2 } as ManualAlert),
@@ -371,7 +407,7 @@ describe('AlertsPageComponent', () => {
       expect('triggerEvaluation' in component).toBe(false);
     });
 
-    it('reads the thresholds and the alerts again every 5 seconds, silently', () => {
+    it('polls counters only on the thresholds tab without downloading histories', () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       const polled = TestBed.createComponent(AlertsPageComponent);
       polled.detectChanges();
@@ -381,8 +417,9 @@ describe('AlertsPageComponent', () => {
       vi.advanceTimersByTime(5000);
       polled.detectChanges();
 
-      expect(service.alertReloads).toBe(before.alerts + 1);
-      expect(service.thresholdReloads).toBe(before.thresholds + 1);
+      expect(service.alertReloads).toBe(before.alerts);
+      expect(service.summaryReloads).toBeGreaterThan(0);
+      expect(service.thresholdReloads).toBe(before.thresholds);
       const root = polled.nativeElement as HTMLElement;
       expect(root.querySelector('generic-skeleton')).toBeNull();
       expect(root.textContent).not.toMatch(/Actualizad|segundos|Evaluando/);

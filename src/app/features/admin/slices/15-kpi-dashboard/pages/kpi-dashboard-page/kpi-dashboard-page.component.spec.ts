@@ -489,6 +489,34 @@ describe('KpiDashboardPageComponent', () => {
       expect(host().querySelectorAll('app-kpi-stat-card').length).toBe(4);
       expect(host().textContent).toContain('Muestra insuficiente');
     });
+
+    it('renders NPS and participation stat cards when present in the KPI', () => {
+      kpi.set({
+        ...PLATFORM_KPI,
+        nps: {
+          score: 32.3,
+          promotersPct: 48.4,
+          passivesPct: 32.3,
+          detractorsPct: 19.4,
+          responses: 31,
+          distribution: { '1': 0, '10': 7 },
+        },
+        participation: {
+          eligible: 40,
+          submissions: 31,
+          ratePct: 77.5,
+        },
+      });
+      fixture.detectChanges();
+
+      const cards = Array.from(host().querySelectorAll('app-kpi-stat-card'));
+      expect(cards.length).toBe(6);
+      const textContent = host().textContent ?? '';
+      expect(textContent).toContain('Net Promoter Score (NPS)');
+      expect(textContent).toContain('32.3');
+      expect(textContent).toContain('Participación');
+      expect(textContent).toContain('77.5 %');
+    });
   });
 
   it('offers the download menu in General when a course is available in the report', () => {
@@ -842,12 +870,13 @@ describe('KpiDashboardPageComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        // WHEN it goes forward to the third step
+        // WHEN it goes forward to the third step with the right arrow
         for (let step = 0; step < 2; step++) {
-          const buttons = document.querySelectorAll<HTMLButtonElement>(
-            '[role="dialog"] .nav button',
+          const next = document.querySelector<HTMLButtonElement>(
+            '[role="dialog"] button[aria-label="Next"]',
           );
-          buttons[buttons.length - 1].click();
+          expect(next?.disabled).toBe(false);
+          next?.click();
           fixture.detectChanges();
           await fixture.whenStable();
           fixture.detectChanges();

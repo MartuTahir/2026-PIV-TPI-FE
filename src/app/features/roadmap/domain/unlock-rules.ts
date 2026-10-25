@@ -5,7 +5,6 @@ import type {
   PrerequisiteMode,
   Progress,
   Roadmap,
-  RuleElementType,
   Section,
 } from '../data-access/roadmap/roadmap.models';
 import {
@@ -15,13 +14,13 @@ import {
   unitWithZoneNodes,
   withSubsections,
 } from '../data-access/roadmap/roadmap.models';
-import { flatRule } from './rule-tree';
+import { combinedRuleOf, flatRule, ruleLeaves } from './rule-tree';
 import { missingRuleOf } from './missing-rule';
 
 /**
- * Nodes above `nodeId` in its own unit, in course order. It is not a rule anymore (any node can be
- * a prerequisite), but the insert flow uses it to suggest the node right above the new one. Empty
- * for the first node of a unit and for an unknown node.
+ * Nodes above `nodeId` in its own unit. Only they can be its prerequisites: node rules live inside
+ * a unit (the order between units is a rule of the units, not of their nodes), never point forward
+ * and can never close a cycle. Empty for the first node of a unit and for an unknown node.
  */
 export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
   for (const section of withSubsections(sections)) {
@@ -33,7 +32,7 @@ export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
 }
 
 /** Unit that owns the node, or undefined when no unit has it. */
-export function unitOfNode(sections: Section[], nodeId: string): Section | undefined {
+function unitOfNode(sections: Section[], nodeId: string): Section | undefined {
   return withSubsections(sections).find(section =>
     section.activities.some(activity => activity.id === nodeId),
   );
@@ -44,69 +43,52 @@ export interface RuleCandidate {
   readonly id: string;
   readonly name: string;
   readonly detail?: string;
-  /** Requiring it would close a cycle or it cannot block: an optional node. */
+  /** Requiring it would close a cycle. */
   readonly blocked: boolean;
-  /** Kept for compatibility with saved rules: nothing is misplaced now that order is not a rule. */
-  readonly misplaced?: boolean;
   /**
-   * What the id points to when it is not the owner's own type: a node rule can also require a unit
-   * or a subsection (`element_type: SECTION` on the wire). Absent means a node.
+   * A saved prerequisite that no longer comes before the node (one of them was moved). It cannot
+   * be required anymore, but it stays enabled so the teacher can take it out of the rule.
    */
-  readonly elementType?: RuleElementType;
+  readonly misplaced?: boolean;
 }
 
 /**
- * Id the rule candidates of a node that does not exist yet are computed with. It never matches a
- * saved node, so nothing is excluded as "the node itself" and no edge can close a cycle through it.
- */
-export const NEW_NODE_RULE_ID = '__new-node';
-
-/**
- * What the rule of a node being created can require: every other editable node of the roadmap
- * (before or after it, optional ones blocked) plus every unit or subsection the new node may wait
- * for. The unit that will hold it, its ancestors and the zones inside are left out: a node cannot
- * require its own container, in either direction.
- */
-export function newNodeRuleCandidates(
-  sections: Section[],
-  connections: readonly Connection[],
-  ownSectionId: string,
-): RuleCandidate[] {
-  const nodes = nodeRuleCandidates(sections, [...connections], NEW_NODE_RULE_ID);
-  const containers = unitRuleCandidates(sections, ownSectionId).map(candidate => ({
-    ...candidate,
-    elementType: 'SECTION' as const,
-  }));
-  return [...nodes, ...containers];
-}
-
-/**
- * What the rule of a node can require: every other editable node of the roadmap, before or after
- * it, plus any saved prerequisite (so it can be taken out). An optional node cannot block another
- * element, so it comes blocked unless it was already saved; then it stays enabled so the teacher can
- * remove it. Cycles are rejected by the backend and previewed by the picker screen.
+ * What the rule of a node can require: the nodes above it in its unit, plus any prerequisite saved
+ * before (so it can be removed). A node that would close a cycle comes blocked unless saved. A saved
+ * one that no longer comes before the node comes `misplaced`: a rule can only look backwards, so it
+ * is flagged, but never blocked, since a blocked one could not be taken out of the rule.
  */
 export function nodeRuleCandidates(
   sections: Section[],
   connections: Connection[],
   nodeId: string,
 ): RuleCandidate[] {
+  const beforeList = nodesBefore(sections, nodeId);
+  const before = new Set(beforeList.map(node => node.id));
   const editableConnections = connectionsWithoutBoundary(sections, connections);
   const saved = new Set(prerequisitesOf(editableConnections, nodeId));
-  const cyclic = nodesThatWouldCloseCycle(editableConnections, nodeId);
-  // `unitsAndZones` also removes the zones a caller may have already flattened in (HU-58).
-  return unitsAndZones(sections).flatMap(section =>
-    section.activities
-      .filter(isEditableActivity)
-      .filter(node => node.id !== nodeId)
-      .map(node => ({
-        id: node.id,
-        name: node.name,
-        detail: section.name,
-        blocked: (!node.isMandatory || cyclic.has(node.id)) && !saved.has(node.id),
-        misplaced: false,
-      })),
-  );
+  const blocked = nodesThatWouldCloseCycle(editableConnections, nodeId);
+  const editedUnitId = unitOfNode(sections, nodeId)?.id;
+  // `nodesBefore` is exactly what sits above the node, so its length is the node's own position.
+  const editedIndex = beforeList.length;
+  return withSubsections(sections).flatMap(section => {
+    // Only the node's own unit has an order to compare: a prerequisite saved in another unit keeps
+    // its own position there, so this one never judges it.
+    const sameUnit = section.id === editedUnitId;
+    const editable = section.activities.filter(isEditableActivity);
+    return editable
+      .filter(node => before.has(node.id) || saved.has(node.id))
+      .map(node => {
+        const index = editable.findIndex(activity => activity.id === node.id);
+        return {
+          id: node.id,
+          name: node.name,
+          detail: section.name,
+          blocked: blocked.has(node.id) && !saved.has(node.id),
+          misplaced: sameUnit && index >= editedIndex,
+        };
+      });
+  });
 }
 
 /**
@@ -134,28 +116,36 @@ function nodeConnectionsOf(roadmap: Pick<Roadmap, 'sections' | 'connections'>): 
 }
 
 /**
- * What the rule of a unit or of a zone can require: every other unit or zone of the course, before
- * or after it, except the section that holds it and the zones inside it: one waiting for the other
- * would lock both. A zone reads with its path, "Unit › Zone › Inner zone", so two zones with the
- * same name in different places are told apart.
+ * What the rule of a unit or of a zone can require: the units and zones before it in the course
+ * (each section followed by its zones, at any depth, T-58.3), plus any one saved before (so it can
+ * be removed, marked `misplaced`). Requiring a later one never makes sense, so it is not offered. A
+ * zone never offers a section that holds it, nor a section the zones inside it: one waiting for the
+ * other would lock both. A zone reads with its path, "Unit › Zone › Inner zone", so two zones with
+ * the same name in different places are told apart.
  */
 export function unitRuleCandidates(sections: Section[], sectionId: string): RuleCandidate[] {
   const all = withSubsections(sections);
-  const own = all.find(section => section.id === sectionId);
-  if (!own) return [];
+  const index = all.findIndex(section => section.id === sectionId);
+  if (index < 0) return [];
+  const own = all[index];
   const ancestors = new Set(sectionPath(sections, sectionId).map(section => section.id));
   const inside = new Set(withSubsections(own.subsections ?? []).map(section => section.id));
+  const saved = new Set(own.prerequisiteSectionIds ?? []);
   return all
+    .map((section, i) => ({ section, i }))
     .filter(
-      section => section.id !== sectionId && !ancestors.has(section.id) && !inside.has(section.id),
+      ({ section, i }) =>
+        (i < index || saved.has(section.id)) &&
+        !ancestors.has(section.id) &&
+        !inside.has(section.id),
     )
-    .map(section => ({
+    .map(({ section, i }) => ({
       id: section.id,
       name: sectionPath(sections, section.id)
         .map(step => step.name)
         .join(' › '),
       blocked: false,
-      misplaced: false,
+      misplaced: i > index,
     }));
 }
 
@@ -168,6 +158,41 @@ export function previousInUnit(section: Section, nodeId: string): Activity | und
 /** Current prerequisites of a node: the origins of the edges that point to it. */
 export function prerequisitesOf(connections: readonly Connection[], nodeId: string): string[] {
   return connections.filter(c => c.nodeDestinationId === nodeId).map(c => c.nodeOriginId);
+}
+
+/**
+ * Prerequisites a move leaves pointing forward: moving `movedId` before/after `targetId` (as
+ * `reorderActivity` does) breaks every edge of the moved node whose origin no longer sits above its
+ * destination. Edges between other nodes keep their direction, and edges to another unit are not
+ * judged. An edge of the moved node that already pointed forward before the move goes too, on
+ * purpose: it can never unlock, and the teacher just touched that node. Maps each destination node
+ * to the origins to unlink; empty when nothing breaks. A grouped rule (HU-59) keeps its
+ * prerequisites in `node.rule`, so they are read from there.
+ */
+export function prerequisitesBrokenByMove(
+  activities: readonly Activity[],
+  connections: readonly Connection[],
+  movedId: string,
+  targetId: string,
+  before: boolean,
+): Map<string, string[]> {
+  const order = activities.filter(activity => activity.id !== movedId).map(activity => activity.id);
+  const at = order.indexOf(targetId);
+  if (at < 0 || !activities.some(activity => activity.id === movedId)) return new Map();
+  order.splice(before ? at : at + 1, 0, movedId);
+  const broken = new Map<string, string[]>();
+  for (const node of activities) {
+    const grouped = combinedRuleOf(node);
+    const origins = grouped ? ruleLeaves(grouped) : prerequisitesOf(connections, node.id);
+    const gone = origins.filter(
+      origin =>
+        (origin === movedId || node.id === movedId) &&
+        order.includes(origin) &&
+        order.indexOf(origin) >= order.indexOf(node.id),
+    );
+    if (gone.length > 0) broken.set(node.id, gone);
+  }
+  return broken;
 }
 
 /**

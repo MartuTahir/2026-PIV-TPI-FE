@@ -34,6 +34,7 @@ export class ResendActivationPageComponent {
   });
   protected readonly loading = signal(false);
   protected readonly sent = signal(false);
+  /** i18n key of the error shown, so it follows the language if it changes. */
   protected readonly errorMessage = signal<string | null>(null);
 
   submit(): void {
@@ -53,7 +54,7 @@ export class ResendActivationPageComponent {
       },
       error: () => {
         this.loading.set(false);
-        this.errorMessage.set('No pudimos procesar el pedido. Probá de nuevo en un momento.');
+        this.errorMessage.set('auth.resendActivation.errors.generic');
       },
     });
   }

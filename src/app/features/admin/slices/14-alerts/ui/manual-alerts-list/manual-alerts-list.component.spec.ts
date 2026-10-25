@@ -5,7 +5,7 @@ import { expect, vi } from 'vitest';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ManualAlert } from '../../data-access/alerts.models';
-import { MANUAL_ALERTS_PAGE_SIZE, ManualAlertsListComponent } from './manual-alerts-list.component';
+import { ManualAlertsListComponent } from './manual-alerts-list.component';
 
 describe('ManualAlertsListComponent', () => {
   let fixture: ComponentFixture<ManualAlertsListComponent>;
@@ -100,39 +100,13 @@ describe('ManualAlertsListComponent', () => {
     expect(root().textContent).toContain('Alertas manuales enviadas');
   });
 
-  it('moreThanAPage_paginatesTenRowsAndKeepsThePageWhileItExists', () => {
-    // GIVEN
-    const many = Array.from({ length: MANUAL_ALERTS_PAGE_SIZE + 3 }, (_, index) => alert(index));
-    fixture.componentRef.setInput('alerts', many);
+  it('renders the server window without slicing it again', () => {
+    fixture.componentRef.setInput('alerts', [alert(10), alert(11)]);
+    fixture.componentRef.setInput('total', 12);
+    fixture.componentRef.setInput('page', 1);
     fixture.detectChanges();
+    expect(component.visible().map(row => row.id)).toEqual(['ma-10', 'ma-11']);
     expect(root().querySelector('generic-pagination')).not.toBeNull();
-    expect(component.visible().length).toBe(MANUAL_ALERTS_PAGE_SIZE);
-
-    // WHEN
-    component.page.set(1);
-    fixture.componentRef.setInput('alerts', [...many, alert(99)]);
-    fixture.detectChanges();
-
-    // THEN
     expect(component.page()).toBe(1);
-    expect(component.visible().map(row => row.id)).toEqual(['ma-10', 'ma-11', 'ma-12', 'ma-99']);
-  });
-
-  it('listShrinksBelowThePage_fallsBackToTheLastPage', () => {
-    // GIVEN
-    fixture.componentRef.setInput(
-      'alerts',
-      Array.from({ length: MANUAL_ALERTS_PAGE_SIZE + 1 }, (_, index) => alert(index)),
-    );
-    fixture.detectChanges();
-    component.page.set(1);
-
-    // WHEN
-    fixture.componentRef.setInput('alerts', [alert(1)]);
-    fixture.detectChanges();
-
-    // THEN
-    expect(component.page()).toBe(0);
-    expect(root().querySelector('generic-pagination')).toBeNull();
   });
 });

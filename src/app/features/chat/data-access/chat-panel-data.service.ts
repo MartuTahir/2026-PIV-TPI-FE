@@ -4,6 +4,7 @@ import { Observable, catchError, forkJoin, of, tap, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { I18nPort } from '../../../core/i18n';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 import type {
   CohortParticipant,
@@ -83,6 +84,7 @@ export class ChatPanelDataService {
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18nPort);
 
   private readonly statusState = signal<ChatPanelDataStatus>('idle');
   private readonly coursesBase = signal<readonly CourseIdentity[]>([]);
@@ -262,6 +264,7 @@ export class ChatPanelDataService {
       muted: this.mute.muted(),
       nameOf: userId => this.directory.nameOf(userId),
       roleOf: userId => this.directory.roleOf(userId),
+      locale: this.i18n.locale(),
     };
     return individualRows(args);
   }
@@ -326,6 +329,7 @@ export class ChatPanelDataService {
       offers: actor.role === 'ADMIN' ? [] : (this.offersState().get(scope) ?? []),
       conversations: this.conversations(),
       query,
+      locale: this.i18n.locale(),
     });
   }
 
@@ -347,6 +351,7 @@ export class ChatPanelDataService {
       query: '',
       unread: this.unreadState(),
       muted: this.mute.muted(),
+      locale: this.i18n.locale(),
     });
   }
 

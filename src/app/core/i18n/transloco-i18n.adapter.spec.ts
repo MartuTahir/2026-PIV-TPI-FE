@@ -1,3 +1,4 @@
+import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TRANSLOCO_LOADER, Translation } from '@jsverse/transloco';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -50,6 +51,15 @@ describe('TranslocoI18nAdapter (through I18nPort)', () => {
     await i18n.setLang('en');
 
     expect(i18n.lang()).toBe('en');
+    expect(home()).toBe('Home');
+  });
+
+  it('makes a computed that calls t() follow the language', async () => {
+    const home = computed(() => i18n.t('navbar.home'));
+    expect(home()).toBe('Inicio');
+
+    await i18n.setLang('en');
+
     expect(home()).toBe('Home');
   });
 

@@ -128,6 +128,36 @@ describe('AlertsService', () => {
     });
   });
 
+  describe('bounded history resources', () => {
+    it('does not request a hidden tab and tracks its visible page and filters', () => {
+      const query = signal({
+        page: 2,
+        size: 6,
+        courseId: 'course / one',
+        status: 'ACTIVE' as const,
+      });
+      const enabled = signal(false);
+      service.alertsPage(query, enabled);
+      const url = httpStub.capturedResourceFns.at(-1)!;
+      expect(url()).toBeUndefined();
+      enabled.set(true);
+      expect(url()).toBe(
+        ALERTS_ENDPOINT + '/page?page=2&size=6&status=ACTIVE&courseId=course+%2F+one',
+      );
+      query.set({ ...query(), page: 3 });
+      expect(url()).toContain('page=3');
+    });
+
+    it('requests a manual window and aggregate counters, never entire histories', () => {
+      service.manualAlertsPage(signal({ page: 4, size: 10 }), signal(true));
+      expect(httpStub.capturedResourceFns.at(-1)?.()).toBe(
+        MANUAL_ALERTS_ENDPOINT + '/page?page=4&size=10',
+      );
+      service.summaryResource();
+      expect(httpStub.capturedResourceFns.at(-1)?.()).toBe(ALERTS_ENDPOINT + '/summary');
+    });
+  });
+
   describe('mutations', () => {
     it('creates threshold via post()', () => {
       const payload: AlertThresholdRequest = {

@@ -61,7 +61,9 @@
   }
 
   <div class="links">
-    <a class="link" [routerLink]="forgotPasswordUrl">{{ 'auth.login.forgot' | t }}</a>
+    <a class="link" [routerLink]="forgotPasswordUrl" (click)="goToForgot($event)">
+      {{ 'auth.login.forgot' | t }}
+    </a>
   </div>
 
   <generic-button type="submit" variant="primary" [block]="true" [disabled]="loading()">

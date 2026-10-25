@@ -1,11 +1,22 @@
-import { Route } from '@angular/router';
+import { inject } from '@angular/core';
+import { ResolveFn, Route } from '@angular/router';
 
 import { authGuard } from '../auth/auth.guard';
 import { gatesGuard } from '../guards/gates.guard';
 import { permissionGuard } from '../guards/permission.guard';
+import { I18nPort } from '../i18n';
 import { MainLayoutComponent } from '../layout/main-layout/main-layout.component';
 import { organizationSessionGuard } from '../organization/organization-context.guard';
 import { onboardingGuard } from '../../features/onboarding/onboarding.guard';
+
+/**
+ * Tab title of a section whose pages have none of their own, named like its sidebar entry. It is
+ * read again when the language changes (see `LocalizedTitleStrategy`).
+ */
+const sectionTitle =
+  (item: 'dashboard' | 'courses' | 'ranking' | 'marketplace'): ResolveFn<string> =>
+  () =>
+    inject(I18nPort).t(`navbar.items.${item}`);
 
 /** Shared authenticated feature tree for the legacy and organization URL namespaces. */
 export const AUTHENTICATED_SHELL_ROUTE: Route = {
@@ -43,6 +54,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'courses',
+          title: sectionTitle('courses'),
           loadChildren: () =>
             import('../../features/courses/courses.routes').then(m => m.COURSES_ROUTES),
         },
@@ -63,6 +75,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'marketplace',
+          title: sectionTitle('marketplace'),
           loadChildren: () =>
             import('../../features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
         },
@@ -73,6 +86,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'ranking',
+          title: sectionTitle('ranking'),
           loadChildren: () =>
             import('../../features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
         },
@@ -107,6 +121,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'dashboard',
+          title: sectionTitle('dashboard'),
           loadChildren: () =>
             import('../../features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
         },

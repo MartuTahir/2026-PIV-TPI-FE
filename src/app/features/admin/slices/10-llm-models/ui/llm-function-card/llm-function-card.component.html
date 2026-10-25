@@ -52,7 +52,7 @@
             <generic-badge tone="primary" size="sm">
               {{ 'admin.llm.functions.customized' | t }}
             </generic-badge>
-          } @else {
+          } @else if (!readOnly()) {
             <span class="muted">{{ 'admin.llm.functions.usesGlobal' | t }}</span>
           }
           @if (state.assignedLabel) {
@@ -86,6 +86,8 @@
               {{ info.provider }}
             </generic-badge>
             <span class="mono model-name" [title]="info.model">{{ info.model }}</span>
+          } @else if (inheritsFrom()) {
+            <span class="muted">{{ 'admin.llm.functions.inheritsTutor' | t }}</span>
           } @else {
             <span class="muted-empty">{{ 'admin.llm.functions.noModelAssigned' | t }}</span>
           }
@@ -109,6 +111,12 @@
     @if (dirty()) {
       <div class="foot">
         <span class="hint">{{ 'admin.llm.functions.unsaved' | t }}</span>
+      </div>
+    } @else if (readOnly() && drawerExtra()) {
+      <div class="foot foot-key">
+        <generic-button variant="link" size="sm" (click)="openDrawer()">
+          {{ 'admin.llm.functions.keyAction' | t }}
+        </generic-button>
       </div>
     }
   </section>
@@ -147,7 +155,7 @@
     @if (!isCourse() && overrides() > 0) {
       <p class="overrides">{{ 'admin.llm.functions.overrides' | t: { count: overrides() } }}</p>
     }
-    @if (!isTutor()) {
+    @if (!isTutor() || readOnly()) {
       <div class="active-card">
         <div class="active-card-content">
           <div class="active-card-meta">
@@ -157,7 +165,9 @@
                   ? course()?.source === 'COURSE'
                     ? ('admin.llm.functions.customized' | t)
                     : ('admin.llm.functions.usesGlobal' | t)
-                  : ('admin.llm.functions.inUse' | t)
+                  : inheritsFrom()
+                    ? ('admin.llm.functions.inheritsTutor' | t)
+                    : ('admin.llm.functions.inUse' | t)
               }}
             </span>
           </div>
@@ -168,7 +178,7 @@
             <p class="active-card-sub">{{ assigned }}</p>
           }
         </div>
-        @if (activeModelRef(); as activeRef) {
+        @if (!readOnly() && activeModelRef(); as activeRef) {
           <div class="active-card-action" aria-live="polite">
             <generic-button
               class="tier-test-btn"
@@ -228,10 +238,26 @@
       @if (course()?.pending) {
         <generic-callout tone="warning" [title]="'admin.llm.functions.pendingCalibration' | t">
           {{ 'admin.llm.functions.pendingCalibrationBody' | t }}
-          <generic-button variant="link" size="sm" (click)="goToCalibration.emit()">
-            {{ 'courses.calibration.goFromEvaluator' | t }}
-          </generic-button>
+          @if (!readOnly()) {
+            <generic-button variant="link" size="sm" (click)="goToCalibration.emit()">
+              {{ 'courses.calibration.goFromEvaluator' | t }}
+            </generic-button>
+          }
         </generic-callout>
+      }
+    }
+
+    @if (readOnly()) {
+      <generic-callout tone="info" density="compact">
+        {{
+          (drawerExtra()
+            ? 'admin.llm.functions.readOnlyNoteWithKey'
+            : 'admin.llm.functions.readOnlyNote'
+          ) | t
+        }}
+      </generic-callout>
+      @if (drawerExtra(); as extra) {
+        <ng-container [ngTemplateOutlet]="extra" />
       }
     }
 
@@ -387,36 +413,39 @@
             />
           </div>
 
+          <!-- the model in use already has its Probar above: this one is for what is being picked -->
           @if (pickedRef(); as ref) {
-            <div class="single-model-foot" aria-live="polite">
-              <generic-button
-                class="tier-test-btn"
-                [variant]="testButtonVariant(ref)"
-                size="sm"
-                [disabled]="testOf(ref)?.status === 'running'"
-                [ariaLabel]="'admin.llm.functions.testSlot' | t: { slot: slots()[0].label }"
-                (click)="testRequested.emit(ref)"
-              >
-                @if (testOf(ref); as result) {
-                  @if (result.status === 'running') {
-                    <span class="btn-spinner-row">
-                      <generic-spinner
-                        size="sm"
-                        aria-hidden="true"
-                        [label]="'admin.llm.common.testing' | t"
-                      />
-                      <span>{{ 'admin.llm.common.testing' | t }}</span>
-                    </span>
-                  } @else if (result.status === 'ok') {
-                    <span>{{ testText(result) }}</span>
-                  } @else if (result.status === 'error') {
-                    <span>{{ testText(result) }}</span>
+            @if (dirty() || !activeModelRef()) {
+              <div class="single-model-foot" aria-live="polite">
+                <generic-button
+                  class="tier-test-btn"
+                  [variant]="testButtonVariant(ref)"
+                  size="sm"
+                  [disabled]="testOf(ref)?.status === 'running'"
+                  [ariaLabel]="'admin.llm.functions.testSlot' | t: { slot: slots()[0].label }"
+                  (click)="testRequested.emit(ref)"
+                >
+                  @if (testOf(ref); as result) {
+                    @if (result.status === 'running') {
+                      <span class="btn-spinner-row">
+                        <generic-spinner
+                          size="sm"
+                          aria-hidden="true"
+                          [label]="'admin.llm.common.testing' | t"
+                        />
+                        <span>{{ 'admin.llm.common.testing' | t }}</span>
+                      </span>
+                    } @else if (result.status === 'ok') {
+                      <span>{{ testText(result) }}</span>
+                    } @else if (result.status === 'error') {
+                      <span>{{ testText(result) }}</span>
+                    }
+                  } @else {
+                    <span>{{ 'admin.llm.functions.test' | t }}</span>
                   }
-                } @else {
-                  <span>{{ 'admin.llm.functions.test' | t }}</span>
-                }
-              </generic-button>
-            </div>
+                </generic-button>
+              </div>
+            }
           }
 
           @if (isEmbedding() && dirty()) {
@@ -426,7 +455,7 @@
           }
         </div>
       }
-    } @else if (isCourse() && !hasCandidate()) {
+    } @else if (isCourse() && !hasCandidate() && !readOnly()) {
       <generic-button variant="secondary" size="sm" (click)="personalize()">
         {{ 'admin.llm.functions.personalize' | t }}
       </generic-button>
@@ -435,14 +464,16 @@
 
   <div footer class="drawer-actions">
     @if (dirty()) {
-      @if (course()?.source === 'COURSE') {
+      @if ((course()?.source === 'COURSE' || canInherit()) && !readOnly()) {
         <generic-button
           variant="ghost"
           size="sm"
           [disabled]="busy() || saving()"
           (click)="resetRequested.emit()"
         >
-          {{ 'admin.llm.functions.reset' | t }}
+          {{
+            (canInherit() ? 'admin.llm.functions.inheritTutor' : 'admin.llm.functions.reset') | t
+          }}
         </generic-button>
       }
       <generic-button
@@ -464,14 +495,16 @@
         </generic-button>
       }
     } @else {
-      @if (course()?.source === 'COURSE') {
+      @if ((course()?.source === 'COURSE' || canInherit()) && !readOnly()) {
         <generic-button
           variant="ghost"
           size="sm"
           [disabled]="busy() || saving()"
           (click)="resetRequested.emit()"
         >
-          {{ 'admin.llm.functions.reset' | t }}
+          {{
+            (canInherit() ? 'admin.llm.functions.inheritTutor' : 'admin.llm.functions.reset') | t
+          }}
         </generic-button>
       }
       <generic-button

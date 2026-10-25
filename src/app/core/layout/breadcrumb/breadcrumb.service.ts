@@ -38,6 +38,12 @@ interface CrumbSource {
   replacesSection: boolean;
 }
 
+/**
+ * Where the crumb of a grouping route goes: a fixed URL, or one built from the route when it
+ * depends on its params (the course of the screen it stands for).
+ */
+export type BreadcrumbPath = string | ((route: ActivatedRouteSnapshot) => string);
+
 /** A crumb a page adds for data only it knows (a course or section name). */
 export interface PageCrumb {
   readonly label: string;
@@ -145,7 +151,8 @@ export class BreadcrumbService {
   private routeCrumbs(node: ActivatedRouteSnapshot, parent = ''): PageCrumb[] {
     const path = [parent, ...node.url.map(segment => segment.path)].filter(Boolean).join('/');
     // A grouping route (`path: ''`) has no URL of its own: `data.breadcrumbPath` says where its crumb goes.
-    const target = node.routeConfig?.data?.['breadcrumbPath'] as string | undefined;
+    const breadcrumbPath = node.routeConfig?.data?.['breadcrumbPath'] as BreadcrumbPath | undefined;
+    const target = typeof breadcrumbPath === 'function' ? breadcrumbPath(node) : breadcrumbPath;
     const title = this.titleOf(node);
     const own = title ? [{ label: title, path: target ?? `/${path}` }] : [];
     return node.firstChild ? [...own, ...this.routeCrumbs(node.firstChild, path)] : own;

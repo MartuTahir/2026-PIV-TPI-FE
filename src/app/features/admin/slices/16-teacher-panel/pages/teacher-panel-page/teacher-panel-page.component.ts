@@ -9,6 +9,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -39,7 +40,9 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import { BackofficeStatusService } from '../../../07-admin-dashboard-shell/data-access/backoffice-status.service';
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
+import { KpiDashboardService } from '../../../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import {
   RiskFilter,
   TeacherPanel,
@@ -153,9 +156,34 @@ export class TeacherPanelPageComponent {
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly catalog = inject(AdminCourseCatalogService);
+  private readonly backofficeStatus = inject(BackofficeStatusService);
+  private readonly kpiDashboard = inject(KpiDashboardService);
 
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
+
+  /**
+   * Courses the overview already knows (by its alerts and KPIs), offered only when the T02 catalog
+   * failed. With the catalog in, the list stays the catalog's: an alert or KPI of a course it does
+   * not list would only add an unnamed option.
+   */
+  readonly knownCourseIds = computed<readonly string[]>(() => {
+    if (this.catalog.state() !== 'error') {
+      return [];
+    }
+    const ids = new Set<string>();
+    for (const alert of this.backofficeStatus.alerts()) {
+      if (alert.courseId && alert.courseId !== 'ALL') {
+        ids.add(alert.courseId);
+      }
+    }
+    for (const kpi of this.kpiDashboard.courseKpis()) {
+      if (kpi.courseId && kpi.courseId !== 'ALL') {
+        ids.add(kpi.courseId);
+      }
+    }
+    return [...ids].sort();
+  });
 
   /** Risk level the panel opens filtered by (`?risk=RED`), as the overview links to it. */
   readonly risk = input<string | undefined>(undefined);
@@ -451,7 +479,8 @@ export class TeacherPanelPageComponent {
     this.trendFilter();
     this.search();
     this.course();
-    this.table()?.go(1);
+    // `go` reads the table's page; tracked, the effect would send the user back on every page change.
+    untracked(() => this.table()?.go(1));
   });
 
   /**
