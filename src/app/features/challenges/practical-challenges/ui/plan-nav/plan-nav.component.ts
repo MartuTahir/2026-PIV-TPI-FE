@@ -1,9 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 import { PlanItem } from '../../data-access/plan-items';
+import { MATCH_MEDIA } from '../../data-access/viewport.service';
+
+/** Width at and below which the plan is a plain block and has no collapse toggle (see the CSS). */
+const NARROW_QUERY = '(width <= 1000px)';
 
 /**
  * Sidebar "Tu plan": the list of evaluations of the rubric with the share each one takes. The host
@@ -16,11 +29,11 @@ import { PlanItem } from '../../data-access/plan-items';
   template: `
     <nav
       class="nav"
-      [class.nav-collapsed]="collapsed()"
+      [class.nav-collapsed]="shut()"
       [attr.aria-label]="'rubricAuthoring.plan.title' | t"
     >
       <div class="head">
-        @if (!collapsed()) {
+        @if (!shut()) {
           <span class="title">{{ 'rubricAuthoring.plan.title' | t }}</span>
         }
         <button
@@ -30,15 +43,15 @@ import { PlanItem } from '../../data-access/plan-items';
           type="button"
           class="toggle"
           [attr.aria-label]="
-            (collapsed() ? 'rubricAuthoring.plan.expand' : 'rubricAuthoring.plan.collapse') | t
+            (shut() ? 'rubricAuthoring.plan.expand' : 'rubricAuthoring.plan.collapse') | t
           "
-          [attr.aria-expanded]="!collapsed()"
+          [attr.aria-expanded]="!shut()"
           (click)="collapsed.set(!collapsed())"
         >
-          <generic-icon [name]="collapsed() ? 'arrow-right' : 'arrow-left'" [size]="16" />
+          <generic-icon [name]="shut() ? 'arrow-right' : 'arrow-left'" [size]="16" />
         </button>
       </div>
-      @if (collapsed()) {
+      @if (shut()) {
         <span class="dots" aria-hidden="true">
           @for (item of items(); track item.key) {
             <span
@@ -49,7 +62,7 @@ import { PlanItem } from '../../data-access/plan-items';
           }
         </span>
       }
-      <div class="body" [hidden]="collapsed()">
+      <div class="body" [hidden]="shut()">
         <ng-content select="[planNavTop]" />
         <h3 class="group">{{ groupLabel() }} · {{ weighted() }} · {{ sum() }} %</h3>
         <ul class="list">
@@ -118,6 +131,18 @@ export class PlanNavComponent {
   readonly selectItem = output<string>();
 
   readonly collapsed = signal(false);
+  /** Narrow screens have no toggle, so the list is always open there whatever `collapsed` says. */
+  private readonly narrow = signal(false);
+  readonly shut = computed(() => this.collapsed() && !this.narrow());
+
+  constructor() {
+    const query = inject(MATCH_MEDIA)(NARROW_QUERY);
+    if (!query) return;
+    this.narrow.set(query.matches);
+    const update = (): void => this.narrow.set(query.matches);
+    query.addEventListener('change', update);
+    inject(DestroyRef).onDestroy(() => query.removeEventListener('change', update));
+  }
   /** Rows that carry a weight; the instructions row does not count as an evaluation. */
   readonly weighted = computed(() => this.items().filter(item => item.share !== null).length);
   /** Sum of the shares of the group, rounded to the two decimals the weights carry. */

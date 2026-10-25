@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { PlanItem } from '../../data-access/plan-items';
+import { MATCH_MEDIA } from '../../data-access/viewport.service';
 
 import { PlanNavComponent } from './plan-nav.component';
 
@@ -110,6 +111,37 @@ describe('PlanNavComponent', () => {
     expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
     expect(root.querySelector('.body')?.hasAttribute('hidden')).toBe(true);
     expect(root.querySelectorAll('.dot').length).toBe(1);
+  });
+
+  it('never hides the list while the toggle is not available (narrow screens)', () => {
+    let narrow = false;
+    const listeners: (() => void)[] = [];
+    const query = {
+      get matches() {
+        return narrow;
+      },
+      addEventListener: (_: string, listener: () => void) => listeners.push(listener),
+      removeEventListener: () => undefined,
+    } as unknown as MediaQueryList;
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n(), { provide: MATCH_MEDIA, useValue: () => query }],
+    });
+    const fixture = TestBed.createComponent(PlanNavComponent);
+    fixture.componentRef.setInput('items', [item('a', 60)]);
+    fixture.componentRef.setInput('selected', 'a');
+    fixture.componentRef.setInput('groupLabel', 'Grupo');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLElement>('.toggle')?.click();
+    fixture.detectChanges();
+    expect(root.querySelector('.body')?.hasAttribute('hidden')).toBe(true);
+
+    narrow = true;
+    listeners.forEach(listener => listener());
+    fixture.detectChanges();
+
+    expect(root.querySelector('.body')?.hasAttribute('hidden')).toBe(false);
+    expect(root.querySelectorAll('.dot').length).toBe(0);
   });
 
   it('projects the top and bottom slots', () => {
