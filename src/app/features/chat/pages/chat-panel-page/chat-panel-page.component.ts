@@ -888,7 +888,9 @@ export class ChatPanelPageComponent {
       this.difusionDraft().trim().length > 0 &&
       this.difusionRecipientCount() > 0 &&
       !this.difusionSending() &&
-      !this.difusionThreadLoading(),
+      !this.difusionThreadLoading() &&
+      // A campaign that failed to open may leave the previous audience checked.
+      !this.difusionThreadFailed(),
   );
 
   initials(name: string): string {
@@ -946,6 +948,11 @@ export class ChatPanelPageComponent {
   /** Reads the history again after it failed. */
   reloadDifusionHistory(): void {
     this.difusionHistoryStore.load();
+  }
+
+  /** Reads again the campaign that could not be opened. */
+  retryDifusionThread(): void {
+    this.difusionHistoryStore.retryThread();
   }
 
   /** Opens a campaign: its name, its audience and its messages, so the next text continues it. */

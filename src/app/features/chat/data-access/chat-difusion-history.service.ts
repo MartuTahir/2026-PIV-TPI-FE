@@ -48,6 +48,8 @@ export class ChatDifusionHistoryService {
   private readonly threadFailedState = signal(false);
   private readonly lastResultState = signal<BroadcastMessageResult | null>(null);
   private threadRequest: Subscription | null = null;
+  /** The campaign last asked for, so a failed read can be retried. */
+  private requestedId: string | null = null;
   private listRequest: Subscription | null = null;
 
   /** Campaigns, newest first. */
@@ -56,7 +58,10 @@ export class ChatDifusionHistoryService {
   /** The campaign open on screen, or null for a new one. */
   readonly thread = this.threadState.asReadonly();
   readonly threadLoading = this.threadLoadingState.asReadonly();
-  /** The open campaign or its messages could not be read. */
+  /**
+   * The open campaign or its messages could not be read. Nothing may be sent until it is read
+   * again or a new campaign is started: the audience on screen may still be the previous one.
+   */
   readonly threadFailed = this.threadFailedState.asReadonly();
   /** Result of the last message sent from this screen, with the recipients that failed. */
   readonly lastResult = this.lastResultState.asReadonly();
@@ -91,6 +96,7 @@ export class ChatDifusionHistoryService {
   /** Opens a campaign: its audience and its newest messages. */
   open(broadcastId: string): void {
     this.threadRequest?.unsubscribe();
+    this.requestedId = broadcastId;
     this.lastResultState.set(null);
     this.threadFailedState.set(false);
     this.threadLoadingState.set(true);
@@ -108,6 +114,12 @@ export class ChatDifusionHistoryService {
         this.threadLoadingState.set(false);
       },
     });
+  }
+
+  /** Reads again the campaign that could not be opened. */
+  retryThread(): void {
+    const broadcastId = this.threadState()?.broadcastId ?? this.requestedId;
+    if (broadcastId) this.open(broadcastId);
   }
 
   /** Shows another page of the messages of the open campaign. */
@@ -133,6 +145,7 @@ export class ChatDifusionHistoryService {
   /** Leaves the open campaign, so the next send creates a new one. */
   clearThread(): void {
     this.threadRequest?.unsubscribe();
+    this.requestedId = null;
     this.threadState.set(null);
     this.threadLoadingState.set(false);
     this.threadFailedState.set(false);
@@ -161,6 +174,7 @@ export class ChatDifusionHistoryService {
           ...items.filter(item => item.broadcastId !== created.broadcastId),
         ]);
         this.threadRequest?.unsubscribe();
+        this.requestedId = created.broadcastId;
         this.threadFailedState.set(false);
         this.threadState.set({
           broadcastId: created.broadcastId,

@@ -463,6 +463,15 @@
             @if (difusionThreadFailed()) {
               <generic-callout tone="danger" [title]="'chat.difusion.errors.threadTitle' | t">
                 <p>{{ 'chat.difusion.errors.thread' | t }}</p>
+                <button
+                  genericButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  (click)="retryDifusionThread()"
+                >
+                  {{ 'chat.difusion.retry' | t }}
+                </button>
               </generic-callout>
             } @else if (difusionThreadLoading() && difusionVisibleMessages().length === 0) {
               <p class="difusion-empty" role="status">{{ 'chat.difusion.loading' | t }}</p>

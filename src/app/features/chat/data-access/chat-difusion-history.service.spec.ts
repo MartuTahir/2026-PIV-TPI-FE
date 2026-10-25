@@ -125,6 +125,18 @@ describe('ChatDifusionHistoryService', () => {
     expect(chat['broadcastMessages']).toHaveBeenLastCalledWith('b2', 1);
   });
 
+  it('reads again the campaign that failed to open', () => {
+    service.open('b1');
+    chat['broadcastDetail'].mockReturnValueOnce(throwError(() => new Error('down')));
+    service.open('b2');
+    expect(service.thread()).toBeNull();
+    expect(service.threadFailed()).toBe(true);
+    service.retryThread();
+    expect(chat['broadcastDetail']).toHaveBeenLastCalledWith('b2');
+    expect(service.threadFailed()).toBe(false);
+    expect(service.thread()?.broadcastId).toBe('b2');
+  });
+
   it('lists a new campaign only after the server created it', () => {
     service.load();
     const created: BroadcastCreated = {

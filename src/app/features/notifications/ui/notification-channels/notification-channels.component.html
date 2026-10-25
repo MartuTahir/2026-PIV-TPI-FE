@@ -156,7 +156,7 @@
         </div>
         <div class="integration-action">
           <generic-switch
-            [attr.aria-label]="'notifications.preferences.sound.switchLabel' | t"
+            [label]="'notifications.preferences.sound.switchLabel' | t"
             [checked]="isSoundEnabled()"
             (checkedChange)="setSoundEnabled($event)"
           />
@@ -185,7 +185,7 @@
         </div>
         <div class="integration-action">
           <generic-switch
-            [attr.aria-label]="'notifications.preferences.chatSound.switchLabel' | t"
+            [label]="'notifications.preferences.chatSound.switchLabel' | t"
             [checked]="isChatSoundEnabled()"
             (checkedChange)="setChatSoundEnabled($event)"
           />

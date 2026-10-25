@@ -183,9 +183,15 @@ export class ChatAudioRecorderComponent {
   private take: ChatRecordedAudio | null = null;
   /** The take was cancelled: what the recorder hands over when it stops is thrown away. */
   private cancelling = false;
+  /**
+   * Counts the microphone requests. Closing or cancelling bumps it, so a permission granted after
+   * that finds a newer number and lets the microphone go instead of recording without a screen.
+   */
+  private attempt = 0;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
+      this.attempt++;
       this.cancelling = true;
       this.release();
       this.clearTake();
@@ -201,13 +207,21 @@ export class ChatAudioRecorderComponent {
     this.problem.set(null);
     this.clearTake();
     this.phase.set('starting');
+    const attempt = ++this.attempt;
+    let stream: MediaStream;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (failure) {
+      if (attempt !== this.attempt) return;
       this.phase.set('idle');
       this.problem.set(isPermissionDenied(failure) ? 'denied' : 'device');
       return;
     }
+    if (attempt !== this.attempt) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    this.stream = stream;
     const mimeType = MIME_CANDIDATES.find(type => MediaRecorder.isTypeSupported(type));
     if (!mimeType) {
       this.release();
@@ -237,6 +251,7 @@ export class ChatAudioRecorderComponent {
 
   /** Throws the take away while it is being recorded. */
   cancel(): void {
+    this.attempt++;
     this.cancelling = true;
     this.stop();
     this.release();

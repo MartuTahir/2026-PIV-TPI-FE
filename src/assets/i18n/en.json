@@ -6741,7 +6741,7 @@
         "historyTitle": "We could not load your broadcasts",
         "history": "Check your connection and try again.",
         "threadTitle": "We could not open the broadcast",
-        "thread": "Pick it again in the list or try in a moment."
+        "thread": "You cannot send until you open it again or start a new broadcast."
       }
     },
     "newGroup": {
