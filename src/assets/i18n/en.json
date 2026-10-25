@@ -19903,6 +19903,19 @@
         },
         "cell": {
           "error": "The cell has an Excel error (#N/A, #DIV/0!, #REF!…): fix it or type the value"
+        },
+        "moodle": {
+          "multiple_correct": "It has more than one correct answer: a multiple choice question of the bank has only one",
+          "multiple_answer_mode": "It is set to allow several answers: in the bank the student picks only one. In Moodle, change it to \"One answer only\"",
+          "partial_credit": "An answer is worth part of the score or takes points away: the bank only grades answers that are worth all or nothing",
+          "multiple_numeric": "It has more than one numeric answer that gives points: the bank takes only one, with its tolerance",
+          "embedded_file": "It has an image, a video or a Moodle file: the bank does not import them yet",
+          "case_sensitive": "It tells upper case from lower case: the bank grades without telling them apart, so the question would grade differently",
+          "wildcard": "It uses the * wildcard: the bank grades without wildcards, so the question would grade differently",
+          "malformed": "The question could not be read from the Moodle XML file"
+        },
+        "gift": {
+          "malformed": "The question is not in GIFT format: check the braces { } and the = and ~ signs of its answers"
         }
       }
     },
@@ -20217,7 +20230,7 @@
     "import": {
       "open": "Import from file",
       "title": "Import questions from a file",
-      "intro": "Load several questions at once into the bank of this course from an Excel spreadsheet or a CSV. Rows with errors are reported and the rest are imported; a question you already imported is not repeated.",
+      "intro": "Load several questions at once into the bank of this course from an Excel spreadsheet, a CSV or a Moodle export (Moodle XML or GIFT). Questions with errors are reported and the rest are imported; a question you already imported is not repeated.",
       "template": {
         "title": "Download the template",
         "body": "It has one column per field and an example of each type: multiple choice, true/false, short answer, numeric and open answer.",
@@ -20228,12 +20241,13 @@
         "excel": "Fill it in Excel and upload it as it is. If you prefer the CSV, save it as \"CSV UTF-8 (Comma delimited)\": the plain CSV breaks accented characters and the file is rejected.",
         "downloading": "Downloading…",
         "failedTitle": "The template was not downloaded",
-        "failed": "We could not download the template. Try again in a few minutes."
+        "failed": "We could not download the template. Try again in a few minutes.",
+        "moodle": "Are your questions in Moodle? You do not need the template: export them from the Moodle question bank as \"Moodle XML\" or \"GIFT\" and upload that file."
       },
       "file": {
         "title": "Choose the completed file",
         "choose": "Choose file",
-        "hint": "An .xlsx or .csv file of up to {{ maxSize }} and {{ maxQuestions }} questions.",
+        "hint": "An .xlsx or .csv spreadsheet, or a Moodle .xml or .gift (.txt) export, of up to {{ maxSize }} and {{ maxQuestions }} questions.",
         "selected": "Chosen file:",
         "remove": "Remove",
         "send": "Import",
@@ -20241,7 +20255,7 @@
       },
       "invalidFile": {
         "title": "That file cannot be imported",
-        "extension": "It must be an .xlsx or .csv file.",
+        "extension": "It must be an .xlsx or .csv spreadsheet, or a Moodle .xml, .gift or .txt export.",
         "empty": "The file is empty.",
         "size": "The file is larger than {{ maxSize }}."
       },
@@ -20250,8 +20264,8 @@
         "empty": "The file is empty.",
         "format": "That format cannot be imported. Supported formats: {{ allowed }}.",
         "tooLarge": "The file is larger than {{ max }}.",
-        "encoding": "The file is not UTF-8. In Excel, save it as \"CSV UTF-8 (Comma delimited)\" and upload it again.",
-        "malformed": "The file cannot be read. If it is a CSV, check that there are no unclosed quotes or repeated columns; if it is from Excel, that it is saved as .xlsx (the .xls of Excel 97-2003 is not supported).",
+        "encoding": "The file is not in UTF-8. If it is a CSV, save it in Excel as \"CSV UTF-8 (Comma delimited)\"; if it is a GIFT, save it with the UTF-8 encoding. Then upload it again.",
+        "malformed": "The file cannot be read. If it is a CSV, check that no quotes are left open and no column is repeated; if it is from Excel, that it is saved as .xlsx (the .xls of Excel 97-2003 is not supported); if it is from Moodle, that it is the Moodle XML or GIFT export, unchanged.",
         "headerMissing": "Required columns are missing: {{ columns }}.",
         "headerUnknown": "The file has columns we do not recognize: {{ columns }}. Use the names of the template.",
         "tooManyRows": "The file has more than {{ max }} questions. Split it into several files.",
@@ -20285,7 +20299,17 @@
         "wholeRow": "Whole row",
         "unknownReason": "The row could not be imported.",
         "another": "Import another file",
-        "backToBank": "Back to the bank"
+        "backToBank": "Back to the bank",
+        "moodle": {
+          "row": "No. in the file",
+          "name": "Name in Moodle",
+          "partialTitle": "Import finished, with questions to review",
+          "duplicatesBody": "These questions of the file did not create a new one: they were already in your bank.",
+          "duplicatesCaption": "Questions of the file that were already in the bank, with their number in the file and a button to view them",
+          "errorsBody": "Fix these questions in Moodle, export them again and upload the file: the ones already imported are not repeated.",
+          "errorsCaption": "Questions that were not imported, with their number and name in the file and the reason of each error",
+          "unknownReason": "The question could not be imported."
+        }
       }
     }
   },
