@@ -1,5 +1,4 @@
-/** Zone Roadmap uses to cut its days and its ISO weeks (`StudentZone.ID`). */
-export const STUDENT_TIME_ZONE = 'America/Argentina/Buenos_Aires';
+import { PLATFORM_TIME_ZONE } from '../../../core/format';
 
 /** Calendar weeks the summary tab asks for, the current one included. */
 export const XP_WEEKS = 12;
@@ -21,7 +20,7 @@ const ISO_WEEK = /^(\d{4})-W(\d{2})$/;
 export function dayInStudentZone(now: Date = new Date()): string {
   // The `en-CA` locale writes dates as YYYY-MM-DD.
   return new Intl.DateTimeFormat('en-CA', {
-    timeZone: STUDENT_TIME_ZONE,
+    timeZone: PLATFORM_TIME_ZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
