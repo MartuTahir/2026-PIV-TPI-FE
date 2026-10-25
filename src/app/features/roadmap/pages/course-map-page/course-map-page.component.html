@@ -211,6 +211,7 @@
             <g
               class="map-group-box"
               [class.group-collapsed]="g.collapsed"
+              [class.group-nested]="!!g.parentId"
               [class.group-hidden]="g.hidden"
               [class.group-dragging]="draggingUnitId() === g.id"
               [class.group-drop-target]="isDropUnit(g.id)"
@@ -245,7 +246,7 @@
                 text-anchor="middle"
                 class="group-title"
               >
-                🌍 {{ unitTitle(g.name) }}
+                {{ g.parentId ? '🗺' : '🌍' }} {{ unitTitle(g.name) }}
                 @if (g.hidden) {
                   <tspan class="group-title-hidden">· {{ 'courseMap.hiddenEdge' | t }}</tspan>
                 }

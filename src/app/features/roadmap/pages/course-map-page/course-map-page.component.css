@@ -233,6 +233,13 @@
     stroke-opacity 0.2s ease;
 }
 
+/* A zone is drawn inside its unit (HU-58): it reads as a region of the circle that holds it, not as
+   a unit of its own. The nesting is also said in words by the title of the circle. */
+.map-group-box.group-nested .group-circle {
+  fill-opacity: 0.08;
+  stroke-width: 1.25;
+}
+
 .map-group-box.group-dragging .group-circle {
   fill-opacity: 0.28;
   stroke-opacity: 1;

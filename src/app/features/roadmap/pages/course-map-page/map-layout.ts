@@ -29,6 +29,8 @@ export const UNIT_GAP = 52;
 export const COLLAPSED_UNIT_RADIUS = 58;
 /** Separation between two parallel edges of the same pair of nodes. */
 export const PARALLEL_EDGE_GAP = 14;
+/** Empty space a parent keeps around the zones drawn inside it. */
+export const NESTED_UNIT_MARGIN = 28;
 
 /** Two nodes of one unit where the first has to be done before the second. */
 export interface NodePair {
@@ -306,6 +308,57 @@ export function layoutCollapsedRing(
     centers.set(id, { x: Math.cos(angle) * ring, y: Math.sin(angle) * ring });
   });
   return centers;
+}
+
+/**
+ * Places the zones of a unit around it, so a subzone reads as part of its parent instead of as
+ * another unit of the roadmap. The ring starts outside the nodes of the unit, so a zone never covers
+ * them, and the parent is then grown until it holds the whole ring.
+ *
+ * @param children zones of the unit, with the radius each one needs.
+ * @param parentRadius radius that already wraps the nodes of the unit, without its zones.
+ * @param gap empty space kept between two circles.
+ * @returns the centre of every zone, relative to the centre of its unit.
+ */
+export function layoutChildCircles(
+  children: readonly UnitSeed[],
+  parentRadius: number,
+  gap = UNIT_GAP,
+): Map<string, Point> {
+  const centers = new Map<string, Point>();
+  if (children.length === 0) return centers;
+  const widest = Math.max(...children.map(child => child.radius));
+  // Outside the nodes of the parent, and far enough from each other that the circles do not touch.
+  const perimeter = children.reduce((total, child) => total + 2 * child.radius + gap, 0);
+  const ring = Math.max(parentRadius + gap + widest, perimeter / (2 * Math.PI));
+  children.forEach((child, index) => {
+    // A single zone sits to the right of the nodes, the way its parent reads.
+    const angle =
+      children.length === 1 ? 0 : -Math.PI / 2 + (index / children.length) * Math.PI * 2;
+    centers.set(child.id, { x: Math.cos(angle) * ring, y: Math.sin(angle) * ring });
+  });
+  return centers;
+}
+
+/**
+ * Radius that wraps the circle of a unit and every zone drawn inside it, plus the margin that keeps
+ * a zone from touching the border of its parent.
+ *
+ * @param ownRadius radius that wraps the nodes of the unit, before its zones.
+ * @param children centre and radius of each zone, relative to the centre of the unit.
+ */
+export function nestedUnitRadius(
+  ownRadius: number,
+  children: readonly { offset: Point; radius: number }[],
+): number {
+  return children.reduce(
+    (radius, child) =>
+      Math.max(
+        radius,
+        Math.hypot(child.offset.x, child.offset.y) + child.radius + NESTED_UNIT_MARGIN,
+      ),
+    ownRadius,
+  );
 }
 
 /**
