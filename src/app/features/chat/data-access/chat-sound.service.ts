@@ -1,14 +1,13 @@
-import { Injectable, InjectionToken, inject, signal } from '@angular/core';
+import { Injectable, InjectionToken, effect, inject, signal } from '@angular/core';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { onSessionReset } from '../../../core/auth/session-reset';
 import {
   NotificationSoundEngineService,
   type NotificationSoundKind,
 } from '../../../core/services/notification-sound-engine.service';
+import { NotificationPreferencesService } from '../../notifications/data-access/services/notification-preferences.service';
 import { ChatMuteService } from './chat-mute.service';
-
-/** Storage key to remember user's sound preference across sessions. */
-export const CHAT_SOUND_STORAGE_KEY = 'chat_sound_enabled';
 
 /** Contract for the audio chime player; allows overriding in unit tests. */
 export type ChatAudioPlayer = () => void;
@@ -76,12 +75,18 @@ export class ChatSoundService {
   private readonly muteService = inject(ChatMuteService);
   private readonly audioPlayer = inject(CHAT_AUDIO_PLAYER);
   private readonly soundEngine = inject(NotificationSoundEngineService, { optional: true });
+  private readonly preferences = inject(NotificationPreferencesService);
 
-  /** User preference signal for chat sound alerts. */
-  readonly soundEnabled = signal<boolean>(this.loadStoredPreference());
+  /** User preference signal for chat sound alerts. Follows the notification preferences. */
+  readonly soundEnabled = signal<boolean>(true);
 
   /** Cache of recent message IDs to prevent duplicate chimes across redundant STOMP topics. */
   private readonly seenMessageIds = new Set<string>();
+
+  constructor() {
+    effect(() => this.soundEnabled.set(this.preferences.soundEnabled()));
+    onSessionReset(() => this.reset());
+  }
 
   /**
    * Evaluates business rules and plays sound if eligible.
@@ -144,11 +149,13 @@ export class ChatSoundService {
    */
   setSoundEnabled(enabled: boolean): void {
     this.soundEnabled.set(enabled);
-    try {
-      localStorage.setItem(CHAT_SOUND_STORAGE_KEY, String(enabled));
-    } catch {
-      // Ignore localStorage exceptions in private browsing or constrained environments.
-    }
+    this.preferences.setSoundEnabled(enabled);
+    this.preferences.updatePreferences({ sound_enabled: enabled }).subscribe({
+      error: () => {
+        this.soundEnabled.set(!enabled);
+        this.preferences.setSoundEnabled(!enabled);
+      },
+    });
   }
 
   /**
@@ -158,13 +165,10 @@ export class ChatSoundService {
     this.seenMessageIds.clear();
   }
 
-  private loadStoredPreference(): boolean {
-    try {
-      const stored = localStorage.getItem(CHAT_SOUND_STORAGE_KEY);
-      return stored !== null ? stored === 'true' : true;
-    } catch {
-      return true;
-    }
+  /** Drops the chime cache and returns the preference to the default. */
+  reset(): void {
+    this.clearSeenCache();
+    this.soundEnabled.set(true);
   }
 
   private rememberMessage(messageId: string): void {
