@@ -8051,6 +8051,21 @@
         }
       },
       "createThreshold": "Novo limite",
+      "new": "Novo",
+      "newItem": {
+        "title": "Novo",
+        "subtitle": "Escolha o que deseja criar.",
+        "question": "O que você deseja criar?",
+        "close": "Fechar",
+        "alert": {
+          "title": "Novo alerta",
+          "description": "Um aviso para alunos de um curso, sem limite envolvido."
+        },
+        "threshold": {
+          "title": "Novo limite",
+          "description": "O intervalo aceitável de um indicador; fora dele, um alerta é disparado."
+        }
+      },
       "thresholdsCaption": "Limites de alerta configurados",
       "manual": {
         "create": "Novo alerta",

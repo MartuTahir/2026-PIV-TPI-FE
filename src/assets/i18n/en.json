@@ -549,6 +549,7 @@
     "clearSearch": "Clear search",
     "allStatuses": "All statuses",
     "allTypes": "All types",
+    "continue": "Continue",
     "review": "Review answers",
     "reviewPractical": "Review correction",
     "actionNamed": "{{ action }}: {{ title }}, attempt {{ number }}",
@@ -3530,6 +3531,7 @@
       "confirmPassword": "Repeat password",
       "acceptTerms": "I accept the current terms and conditions.",
       "termsTitle": "Terms and conditions (version {{ version }})",
+      "continue": "Continue",
       "existingAccount": "Already have an account?",
       "signIn": "Sign in normally",
       "errors": {
@@ -3590,6 +3592,7 @@
     },
     "google": {
       "or": "or",
+      "continue": "Continue with Google",
       "errors": {
         "notLinked": "Sign in with your institutional email and link Google from your profile",
         "invalidCredential": "We could not validate Google",
@@ -10354,6 +10357,7 @@
           "whichProtocol": "Which protocol does it use?",
           "notListedTitle": "Is your provider missing?",
           "notListedBody": "If it speaks the OpenAI protocol, pick “OpenAI compatible”. Any other protocol needs its adapter programmed in llm-service.",
+          "continue": "Continue",
           "whichPreset": "Which one do you connect to?",
           "presetHint": "It fills the name and the URL. You can change them.",
           "customPreset": "Other",
@@ -11461,6 +11465,7 @@
     "stepCount": "Step {{ current }} of {{ total }}",
     "highlightsTitle": "Keep in mind",
     "next": "Next",
+    "continue": "Continue",
     "providersUnavailable": "Providers are unavailable right now. You can still enter.",
     "finishAndEnter": "Finish and enter",
     "stepper": {
@@ -11925,6 +11930,7 @@
       "goToLogin": "Go to sign in",
       "intro": "You received an invitation to enroll in a cohort. Select the button to view it; viewing it does not use it.",
       "loading": "Checking…",
+      "continue": "Continue with my invitation",
       "invalidLink": "The invitation link is incomplete. Open the full link from the email or ask whoever sent it to you for a new invitation.",
       "peekFailed": "We couldn't read the invitation. Please try again in a few minutes.",
       "kind": {
@@ -12545,7 +12551,8 @@
     "recentCourses": {
       "title": "My active courses",
       "emptyTitle": "No active courses",
-      "emptyDescription": "You are not enrolled in any active course yet."
+      "emptyDescription": "You are not enrolled in any active course yet.",
+      "continue": "Continue course"
     },
     "timeline": {
       "title": "Timeline",
@@ -14910,6 +14917,7 @@
           "body": "This course already has a class dated today. Do you want to continue with it or create another one?",
           "labelField": "Label of the new class (optional)",
           "labelHint": "For example, “Before the break” or “After the break”.",
+          "continue": "Use the existing one",
           "createAnother": "Create class"
         }
       },
@@ -24513,6 +24521,7 @@
       "noAttempts": "You have no attempts to show yet.",
       "untitled": "Untitled challenge",
       "completed": "Graded attempt",
+      "continue": "Continue attempt",
       "scoreNote": "These are attempt scores, not your final course grade."
     },
     "professor": {
@@ -25619,7 +25628,8 @@
         },
         "stepConfiguration": "Configuration",
         "stepStatement": "Statement and files",
-        "stepTemplate": "Code template"
+        "stepTemplate": "Code template",
+        "continue": "Continue to statement →"
       },
       "validation": {
         "titleRequired": "Enter a title.",

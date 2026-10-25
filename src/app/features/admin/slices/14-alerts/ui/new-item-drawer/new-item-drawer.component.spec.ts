@@ -1,7 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { expect } from 'vitest';
-
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { NewAlertItemDrawerComponent, NewAlertItemKind } from './new-item-drawer.component';
 
@@ -29,57 +27,73 @@ describe('NewAlertItemDrawerComponent', () => {
     fixture.detectChanges();
   });
 
-  it('closed_rendersNothing', () => {
-    // GIVEN / WHEN
+  it('render_whenDrawerIsClosed_rendersNothing', () => {
+    // GIVEN
     fixture.componentRef.setInput('open', false);
+
+    // WHEN
     fixture.detectChanges();
 
     // THEN
     expect(root().querySelector('generic-drawer')).toBeNull();
   });
 
-  it('open_offersAnAlertAndAThresholdCard', () => {
-    // GIVEN / WHEN: opened in beforeEach
-
-    // THEN
+  it('render_whenDrawerIsOpen_offersAlertAndThresholdCards', () => {
+    // GIVEN
     const text = root().textContent ?? '';
+
+    // WHEN / THEN
     expect(text).toContain('Nueva alerta');
     expect(text).toContain('Nuevo umbral');
   });
 
-  it('pickCard_alert_emitsAlertAtOnce', () => {
-    // GIVEN / WHEN
-    component.choose('alert');
+  it('choose_whenAlertSelected_emitsAlert', () => {
+    // GIVEN
+    const selectedKind = 'alert';
+
+    // WHEN
+    component.choose(selectedKind);
 
     // THEN
     expect(chosen).toEqual(['alert']);
   });
 
-  it('pickCard_threshold_emitsThresholdAtOnce', () => {
-    // GIVEN / WHEN
-    component.choose('threshold');
+  it('choose_whenThresholdSelected_emitsThreshold', () => {
+    // GIVEN
+    const selectedKind = 'threshold';
+
+    // WHEN
+    component.choose(selectedKind);
 
     // THEN
     expect(chosen).toEqual(['threshold']);
   });
 
-  it('pickCard_unknownValue_emitsNothing', () => {
-    // GIVEN / WHEN
+  it('choose_whenValueIsUnknownOrUndefined_emitsNothing', () => {
+    // GIVEN
+    const unknownKind = 'other';
+
+    // WHEN
     component.choose(undefined);
-    component.choose('other');
+    component.choose(unknownKind);
 
     // THEN
     expect(chosen).toEqual([]);
   });
 
-  it('noContinueButton_theCardIsTheWholeDecision', () => {
-    // GIVEN / WHEN / THEN
-    expect((root().textContent ?? '').includes('Continuar')).toBe(false);
+  it('render_whenDrawerIsOpen_doesNotRenderContinueButton', () => {
+    // GIVEN
+    const renderedText = root().textContent ?? '';
+
+    // WHEN / THEN
+    expect(renderedText.includes('Continuar')).toBe(false);
   });
 
-  it('close_emitsClosed', () => {
-    // GIVEN / WHEN
+  it('close_whenInvoked_emitsClosed', () => {
+    // GIVEN
     root().querySelector<HTMLButtonElement>('generic-drawer button[aria-label="Cerrar"]')?.click();
+
+    // WHEN
     component.close();
 
     // THEN

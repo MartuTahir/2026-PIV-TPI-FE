@@ -549,6 +549,7 @@
     "clearSearch": "Limpiar búsqueda",
     "allStatuses": "Todos los estados",
     "allTypes": "Todos los tipos",
+    "continue": "Continuar",
     "review": "Revisar respuestas",
     "reviewPractical": "Revisar corrección",
     "actionNamed": "{{ action }}: {{ title }}, intento {{ number }}",
@@ -3530,6 +3531,7 @@
       "confirmPassword": "Repetir contraseña",
       "acceptTerms": "Acepto los términos y condiciones vigentes.",
       "termsTitle": "Términos y condiciones (versión {{ version }})",
+      "continue": "Continuar",
       "existingAccount": "¿Ya tenés una cuenta?",
       "signIn": "Iniciá sesión normalmente",
       "errors": {
@@ -3590,6 +3592,7 @@
     },
     "google": {
       "or": "o",
+      "continue": "Continuar con Google",
       "errors": {
         "notLinked": "Entrá con tu correo institucional y vinculá Google desde el perfil",
         "invalidCredential": "No pudimos validar Google",
@@ -10354,6 +10357,7 @@
           "whichProtocol": "¿Qué protocolo usa?",
           "notListedTitle": "¿No está tu proveedor?",
           "notListedBody": "Si habla el protocolo de OpenAI, elegí «OpenAI compatible». Si usa otro protocolo, hace falta programar su adapter en llm-service.",
+          "continue": "Continuar",
           "whichPreset": "¿A cuál te conectás?",
           "presetHint": "Completa el nombre y la URL. Los podés cambiar.",
           "customPreset": "Otro",
@@ -11461,6 +11465,7 @@
     "stepCount": "Paso {{ current }} de {{ total }}",
     "highlightsTitle": "A tener en cuenta",
     "next": "Siguiente",
+    "continue": "Continuar",
     "providersUnavailable": "Los proveedores no están disponibles ahora. Podés entrar igual.",
     "finishAndEnter": "Terminar e ingresar",
     "stepper": {
@@ -11925,6 +11930,7 @@
       "goToLogin": "Ir al inicio de sesión",
       "intro": "Recibiste una invitación para matricularte en un curso. Presioná el botón para verla; no se consume nada al consultarla.",
       "loading": "Revisando…",
+      "continue": "Continuar con mi invitación",
       "invalidLink": "El enlace de invitación está incompleto. Abrí el enlace completo del correo o pedile una nueva invitación a quien te la envió.",
       "peekFailed": "No pudimos leer la invitación. Probá de nuevo en unos minutos.",
       "kind": {
@@ -12545,7 +12551,8 @@
     "recentCourses": {
       "title": "Mis cursos activos",
       "emptyTitle": "Sin cursos activos",
-      "emptyDescription": "Todavía no estás inscripto en ningún curso activo."
+      "emptyDescription": "Todavía no estás inscripto en ningún curso activo.",
+      "continue": "Continuar cursada"
     },
     "timeline": {
       "title": "Línea de tiempo",
@@ -14910,6 +14917,7 @@
           "body": "Esta comisión ya tiene una clase con la fecha de hoy. ¿Querés continuar con esa o crear otra?",
           "labelField": "Etiqueta de la nueva clase (opcional)",
           "labelHint": "Por ejemplo, «Antes del descanso» o «Después del descanso».",
+          "continue": "Usar la existente",
           "createAnother": "Crear clase"
         }
       },
@@ -24513,6 +24521,7 @@
       "noAttempts": "Todavía no tenés intentos para mostrar.",
       "untitled": "Desafío sin título",
       "completed": "Intento corregido",
+      "continue": "Continuar intento",
       "scoreNote": "Estas son notas de intentos; no representan la calificación final del curso."
     },
     "professor": {
@@ -25619,7 +25628,8 @@
         },
         "stepConfiguration": "Configuración",
         "stepStatement": "Enunciado y archivos",
-        "stepTemplate": "Plantilla de código"
+        "stepTemplate": "Plantilla de código",
+        "continue": "Continuar al enunciado →"
       },
       "validation": {
         "titleRequired": "Escribí un título.",

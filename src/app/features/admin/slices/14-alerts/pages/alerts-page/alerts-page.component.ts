@@ -314,7 +314,7 @@ export class AlertsPageComponent {
     this.closeNewItem();
     if (kind === 'alert') {
       this.openManualAlert();
-    } else {
+    } else if (kind === 'threshold') {
       this.openCreateModal();
     }
   }
