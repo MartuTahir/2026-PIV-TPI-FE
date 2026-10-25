@@ -37,7 +37,7 @@ import {
   type ModerationRowEvent,
 } from '../../ui/moderation-table/moderation-table.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 
 /**
  * Moderation tray of a cohort community: the pending, resolved and dismissed reports of
@@ -59,7 +59,6 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AnnouncePaginationDirective,
-    BackLinkComponent,
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
@@ -77,9 +76,6 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
   providers: [ModerationQueueStore],
   template: `
     <section class="moderation" [attr.aria-label]="'community.moderation.title' | t">
-      <!-- Always there, also while loading or without permission, so the way out never depends on them. -->
-      <app-back-link [to]="communityLink()" [label]="'community.management.back' | t" />
-
       <header class="moderation-head">
         <generic-title [level]="1">{{ 'community.moderation.title' | t }}</generic-title>
         @if (subtitle()) {
@@ -298,8 +294,6 @@ export class ModerationPageComponent {
     () => this.store.me()?.permissions.canAssignModerators === true,
   );
 
-  protected readonly communityLink = computed(() => ['/courses', this.cohortId(), 'community']);
-
   protected readonly moderatorsLink = computed(() => [
     '/courses',
     this.cohortId(),
@@ -378,6 +372,14 @@ export class ModerationPageComponent {
   );
 
   constructor() {
+    // Like the thread: the page owns its whole tail, Comunidad then Moderación.
+    inject(BreadcrumbService).bindPageCrumbs(() => [
+      {
+        label: this.i18n.t('community.title'),
+        path: `/courses/${this.cohortId()}/community`,
+      },
+      { label: this.i18n.t('community.moderation.title') },
+    ]);
     inject(DestroyRef).onDestroy(() => {
       this.cancelScheduledSearch();
       if (this.toastId) this.toast.dismiss(this.toastId);

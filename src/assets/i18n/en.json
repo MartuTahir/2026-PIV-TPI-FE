@@ -23388,8 +23388,7 @@
           "assigned": "Moderator assigned.",
           "revoked": "Assignment revoked."
         },
-        "entryLink": "Manage moderators",
-        "back": "Back to moderation"
+        "entryLink": "Manage moderators"
       }
     },
     "markdown": {
@@ -24444,8 +24443,7 @@
     "management": {
       "title": "Management",
       "moderation": "Moderation",
-      "moderators": "Moderators",
-      "back": "Back to the community"
+      "moderators": "Moderators"
     },
     "tagExplorer": {
       "viewAll": "View all ({{ count }})",
