@@ -6696,7 +6696,11 @@
     },
     "difusion": {
       "sent": "You sent the broadcast to {{ count }} people",
-      "sendFailed": "The broadcast stayed in this browser's history. The server has not stored it yet."
+      "sendFailed": "The broadcast stayed in this browser's history. The server has not stored it yet.",
+      "history": "History",
+      "historyEmpty": "You have not sent a broadcast yet.",
+      "recipients": "{{ count }} recipients",
+      "delete": "Delete broadcast"
     },
     "newGroup": {
       "action": "New group",

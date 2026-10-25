@@ -17,10 +17,7 @@ import { Subscription, finalize } from 'rxjs';
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
 
-import { DatePipe } from '@angular/common';
-
 import {
-  GenericButton,
   GenericButtonStyle,
   GenericCheckbox,
   GenericEmptyState,
@@ -33,12 +30,17 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { resolvePendingTarget } from '../../data-access/chat-notification-target';
+import {
+  ChatDifusionHistoryService,
+  DifusionHistoryItem,
+} from '../../data-access/chat-difusion-history.service';
 import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { ChatService } from '../../data-access/chat.service';
 import { PanelRow, tabUnread } from '../../data-access/chat-panel.logic';
@@ -81,35 +83,6 @@ export interface DifusionRecipient {
   readonly courseTag: string;
 }
 
-const DIFUSION_HISTORY_KEY = 'tpi.chat.difusion-history';
-
-function readDifusionHistory(): DifusionHistoryItem[] {
-  if (typeof localStorage === 'undefined') return [];
-  try {
-    const parsed = JSON.parse(localStorage.getItem(DIFUSION_HISTORY_KEY) ?? '[]') as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is DifusionHistoryItem =>
-        !!item &&
-        typeof item === 'object' &&
-        typeof (item as DifusionHistoryItem).id === 'string' &&
-        typeof (item as DifusionHistoryItem).name === 'string' &&
-        typeof (item as DifusionHistoryItem).message === 'string',
-    );
-  } catch {
-    return [];
-  }
-}
-
-export interface DifusionHistoryItem {
-  readonly id: string;
-  readonly name: string;
-  readonly message: string;
-  readonly sentAt: string;
-  readonly recipientCount: number;
-  readonly courseNames: readonly string[];
-}
-
 /** Status the list consumes: the data layer `'idle'` folds into `'loading'`. */
 type ChatPanelListStatus = 'loading' | 'ready' | 'error';
 
@@ -125,7 +98,6 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
   selector: 'app-chat-panel-page',
   standalone: true,
   imports: [
-    DatePipe,
     ChatPanelComponent,
     ChatPanelRequestsComponent,
     ChatComposeListComponent,
@@ -133,7 +105,6 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     ChatPanelSearchResultsComponent,
     CourseChannelPageComponent,
     DirectConversationPageComponent,
-    GenericButton,
     GenericButtonStyle,
     GenericCheckbox,
     GenericEmptyState,
@@ -162,6 +133,8 @@ export class ChatPanelPageComponent {
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly chat = inject(ChatService);
+  private readonly difusionHistoryStore = inject(ChatDifusionHistoryService);
+  private readonly regional = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -353,12 +326,6 @@ export class ChatPanelPageComponent {
   private reloadedForPending = false;
 
   constructor() {
-    effect(() => {
-      const history = this.difusionHistory();
-      if (typeof localStorage === 'undefined') return;
-      localStorage.setItem(DIFUSION_HISTORY_KEY, JSON.stringify(history));
-    });
-
     // A notification asked for a conversation: once the data is loaded, select its course and
     // tab and open it. A direct chat the list does not know yet triggers one reload before giving up.
     effect(() => {
@@ -684,7 +651,7 @@ export class ChatPanelPageComponent {
     this.difusionCourses().map(course => ({ value: course.id, label: course.name })),
   );
   readonly difusionSelectedRecipients = signal<ReadonlySet<string>>(new Set());
-  readonly difusionHistory = signal<readonly DifusionHistoryItem[]>(readDifusionHistory());
+  readonly difusionHistory = this.difusionHistoryStore.items;
   readonly difusionSelectedHistory = signal<DifusionHistoryItem | null>(null);
 
   /** People of the selected active courses. An empty selection keeps every active course. */
@@ -745,10 +712,24 @@ export class ChatPanelPageComponent {
     this.difusionSelectedRecipients.set(new Set());
   }
 
+  historyWhen(sentAt: string): string {
+    return this.regional.dateTime(sentAt);
+  }
+
+  /** Loads the same audience so the next text is a new message of that broadcast. */
   reuseHistoryItem(item: DifusionHistoryItem): void {
     this.difusionName.set(item.name);
-    this.difusionDraft.set(item.message);
+    this.difusionDraft.set('');
+    this.difusionCourseIds.set([...item.courseIds]);
+    this.difusionSelectedRecipients.set(new Set(item.recipientIds));
     this.difusionSelectedHistory.set(item);
+  }
+
+  deleteDifusion(item: DifusionHistoryItem): void {
+    this.difusionHistoryStore.remove(item.id);
+    if (this.difusionSelectedHistory()?.id === item.id) {
+      this.difusionSelectedHistory.set(null);
+    }
   }
 
   sendDifusion(): void {
@@ -766,8 +747,10 @@ export class ChatPanelPageComponent {
       sentAt: new Date().toISOString(),
       recipientCount: this.difusionSelectedRecipients().size,
       courseNames,
+      recipientIds: recipients.map(person => person.userId),
+      courseIds: [...new Set(recipients.map(person => person.courseId))],
     };
-    this.difusionHistory.update(history => [newItem, ...history]);
+    this.difusionHistoryStore.record(newItem);
     this.difusionDraft.set('');
     this.difusionName.set('');
     this.difusionSelectedRecipients.set(new Set());

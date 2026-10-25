@@ -1,5 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { GenericAvatar, GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
+import {
+  GenericAvatar,
+  GenericButton,
+  GenericEmptyState,
+  GenericIcon,
+  GenericIconButton,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -16,7 +22,7 @@ import {
 @Component({
   selector: 'app-chat-panel-requests',
   standalone: true,
-  imports: [GenericAvatar, GenericButton, GenericEmptyState, TPipe],
+  imports: [GenericAvatar, GenericButton, GenericEmptyState, GenericIcon, GenericIconButton, TPipe],
   template: `
     <div class="requests">
       <div class="requests-folders" role="group" [attr.aria-label]="'chat.requests.folders' | t">
@@ -109,27 +115,28 @@ import {
                 <span class="request-text">
                   {{ request.preview || ('chat.requests.wantsToWrite' | t) }}
                 </span>
-                <div class="request-actions">
-                  <generic-button
-                    size="sm"
-                    type="button"
-                    class="request-accept"
-                    [disabled]="pendingIds().has(request.requestId)"
-                    (click)="acceptRequest.emit(request)"
-                  >
-                    {{ 'chat.requests.accept' | t }}
-                  </generic-button>
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    type="button"
-                    class="request-decline"
-                    [disabled]="pendingIds().has(request.requestId)"
-                    (click)="declineRequest.emit(request)"
-                  >
-                    {{ 'chat.requests.decline' | t }}
-                  </generic-button>
-                </div>
+              </div>
+              <div class="request-actions">
+                <button
+                  genericIconButton
+                  type="button"
+                  class="request-accept"
+                  [disabled]="pendingIds().has(request.requestId)"
+                  [attr.aria-label]="'chat.requests.accept' | t"
+                  (click)="acceptRequest.emit(request)"
+                >
+                  <generic-icon name="check" [size]="14" />
+                </button>
+                <button
+                  genericIconButton
+                  type="button"
+                  class="request-decline"
+                  [disabled]="pendingIds().has(request.requestId)"
+                  [attr.aria-label]="'chat.requests.decline' | t"
+                  (click)="declineRequest.emit(request)"
+                >
+                  <generic-icon name="close" [size]="14" />
+                </button>
               </div>
             </li>
           }
@@ -241,8 +248,8 @@ import {
 
     .request {
       display: flex;
-      align-items: flex-start;
-      gap: var(--space-3);
+      align-items: center;
+      gap: var(--space-2);
       min-width: 0;
       padding: var(--space-2) var(--space-3);
       border-radius: var(--radius-control);
@@ -275,9 +282,8 @@ import {
 
     .request-actions {
       display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-      margin-top: var(--space-1);
+      flex: 0 0 auto;
+      gap: var(--space-1);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -25,6 +25,7 @@ import {
   GenericSkeleton,
   GenericTabs,
   GenericTitle,
+  GenericTooltip,
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
@@ -94,6 +95,7 @@ const TABS_ID_PREFIX = 'notifications';
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
+    GenericTooltip,
     NotificationCardComponent,
     NotificationChannelsComponent,
     NotificationFiltersComponent,

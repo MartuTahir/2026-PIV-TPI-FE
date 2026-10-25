@@ -31,7 +31,7 @@ const DEFAULT_CATEGORIES: Record<NotificationPreferenceCategoryCode, boolean> = 
 @Injectable({ providedIn: 'root' })
 export class NotificationPreferencesService {
   private readonly http = inject(HttpGenericService);
-  private readonly soundEngine = inject(NotificationSoundEngineService, { optional: true });
+  private readonly soundEngine = inject(NotificationSoundEngineService);
 
   private readonly categoriesState = signal<Record<string, boolean>>({ ...DEFAULT_CATEGORIES });
   private readonly soundEnabledState = signal<boolean>(true);
@@ -130,7 +130,7 @@ export class NotificationPreferencesService {
    */
   setSoundEnabled(enabled: boolean): void {
     this.soundEnabledState.set(enabled);
-    this.soundEngine?.setUserSoundEnabled(enabled);
+    this.soundEngine.setUserSoundEnabled(enabled);
   }
 
   private applyResponse(response: NotificationPreferencesResponse): void {
@@ -143,7 +143,7 @@ export class NotificationPreferencesService {
       }
       const sound = response.sound_enabled ?? true;
       this.soundEnabledState.set(sound);
-      this.soundEngine?.setUserSoundEnabled(sound);
+      this.soundEngine.setUserSoundEnabled(sound);
     }
   }
 }

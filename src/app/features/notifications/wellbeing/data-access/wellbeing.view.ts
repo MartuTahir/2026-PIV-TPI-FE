@@ -1,3 +1,6 @@
+import { DEFAULT_SYSTEM_SETTINGS } from '../../../../core/config/system-settings';
+import { formatAmount, formatInstant } from '../../../../core/format/regional-format';
+import { formatRelativeTime } from '../../../../core/format/relative-time';
 import type {
   WellbeingComponent,
   WellbeingEvolution,
@@ -183,7 +186,7 @@ export function scorePercent(score: number): number {
 }
 
 export function formatNumber(value: number, locale: string, maximumFractionDigits = 0): string {
-  return new Intl.NumberFormat(locale, { maximumFractionDigits }).format(value);
+  return formatAmount(value, locale, `1.0-${maximumFractionDigits}`);
 }
 
 export function formatScore(value: number | null, locale: string): string {
@@ -191,10 +194,10 @@ export function formatScore(value: number | null, locale: string): string {
 }
 
 export function formatSignedNumber(value: number, locale: string): string {
-  return new Intl.NumberFormat(locale, {
-    maximumFractionDigits: 0,
-    signDisplay: 'exceptZero',
-  }).format(value);
+  const text = formatAmount(Math.abs(value), locale, '1.0-0');
+  if (value > 0) return `+${text}`;
+  if (value < 0) return `-${text}`;
+  return text;
 }
 
 export function qualityKey(quality: string | null): string | null {
@@ -362,13 +365,11 @@ export function chartPoints(
   if (!evolution) {
     return [];
   }
-  const formatter = new Intl.DateTimeFormat(locale, {
-    weekday: 'short',
-    day: 'numeric',
-  });
   return evolution.days.map(point => {
     const date = localeDate(point.date);
-    const label = date ? formatter.format(date) : point.date;
+    const label = date
+      ? formatInstant(date, 'EEE d', locale, DEFAULT_SYSTEM_SETTINGS.timeZone, 'd')
+      : point.date;
     return {
       label: label.charAt(0).toUpperCase() + label.slice(1),
       value: point.score,
@@ -417,17 +418,8 @@ export function relativeTime(
   if (Number.isNaN(date.getTime())) {
     return null;
   }
-  const diffMs = date.getTime() - now.getTime();
-  const diffMinutes = Math.round(diffMs / 60_000);
-  const formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  if (Math.abs(diffMinutes) < 60) {
-    return formatter.format(diffMinutes, 'minute');
-  }
-  const diffHours = Math.round(diffMinutes / 60);
-  if (Math.abs(diffHours) < 24) {
-    return formatter.format(diffHours, 'hour');
-  }
-  return formatter.format(Math.round(diffHours / 24), 'day');
+  const text = formatRelativeTime(value, { locale, now });
+  return text || null;
 }
 
 export function variationPercentage(value: number | null, locale: string): string | null {

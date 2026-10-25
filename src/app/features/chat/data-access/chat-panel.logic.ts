@@ -49,8 +49,8 @@ export interface PanelRow {
 
 /** Everything the individual tab needs to build its rows. */
 export interface IndividualRowsArgs {
-  /** Course whose direct rooms are listed. */
-  readonly courseId: string;
+  /** Course whose direct rooms are listed. `null` lists the rooms that belong to no course. */
+  readonly courseId: string | null;
   /** Signed-in person, excluded from the counterpart lookup; null when the caller is unknown. */
   readonly selfId: string | null;
   /** Every conversation the caller belongs to. */
@@ -133,7 +133,12 @@ export function otherCoursesUnread(
 export function individualRows(args: IndividualRowsArgs): readonly PanelRow[] {
   const rows: PanelRow[] = [];
   for (const conversation of args.conversations) {
-    if (conversation.courseId !== args.courseId || conversation.kind === 'GROUP') {
+    if (
+      conversation.courseId !== args.courseId ||
+      conversation.kind === 'GROUP' ||
+      conversation.kind === 'FRIEND_GROUP' ||
+      conversation.access !== 'OPEN'
+    ) {
       continue;
     }
     const counterpartId = counterpartOf(conversation, args.selfId);

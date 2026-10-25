@@ -13,7 +13,9 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
+  GenericIconButton,
   GenericSkeleton,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -38,12 +40,25 @@ import { ExternalGroupsPanelComponent } from '../external-groups-panel/external-
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
+    GenericIconButton,
     GenericSkeleton,
+    GenericTooltip,
     ExternalGroupsPanelComponent,
     TPipe,
   ],
   template: `
-    <p class="manager-lead">{{ 'notifications.invitations.manager.lead' | t }}</p>
+    <div class="manager-help">
+      <generic-tooltip [text]="'notifications.invitations.manager.lead' | t">
+        <button
+          genericIconButton
+          type="button"
+          class="help-mark"
+          [attr.aria-label]="'notifications.invitations.manager.lead' | t"
+        >
+          ?
+        </button>
+      </generic-tooltip>
+    </div>
 
     @if (courses.isLoading() && rows().length === 0) {
       <div class="manager-loading" aria-busy="true">
@@ -125,9 +140,25 @@ import { ExternalGroupsPanelComponent } from '../external-groups-panel/external-
       gap: var(--space-4);
     }
 
-    .manager-lead {
-      margin: 0;
+    .manager-help {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .help-mark {
+      display: inline-grid;
+      place-items: center;
+      width: 1.25rem;
+      height: 1.25rem;
+      padding: 0;
+      border: 1px solid var(--tpi-border);
+      border-radius: 50%;
+      background: transparent;
       color: var(--tpi-text-secondary);
+      font-size: var(--fs-micro);
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
     }
 
     .manager-loading {

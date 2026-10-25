@@ -399,6 +399,30 @@ export class ChatPanelDataService {
   }
 
   /**
+   * Direct rooms the caller can already write in. A request that is still waiting, or one that
+   * was declined, stays out: the room is not `OPEN` until somebody accepts it.
+   */
+  allIndividualRows(): readonly PanelRow[] {
+    const shared = {
+      selfId: this.selfId(),
+      conversations: this.conversations(),
+      unread: this.unreadState(),
+      muted: this.mute.muted(),
+      nameOf: (userId: string) => this.directory.nameOf(userId),
+      roleOf: (userId: string) => this.directory.roleOf(userId),
+      locale: this.i18n.locale(),
+    };
+    const courseRows = this.courses().flatMap(course =>
+      individualRows({ ...shared, courseId: course.id }).map(row => ({
+        ...row,
+        courseTag: courseTag(course.name),
+      })),
+    );
+    const unbound = individualRows({ ...shared, courseId: null });
+    return [...courseRows, ...unbound];
+  }
+
+  /**
    * Group rows of every course, named and tagged by their course, followed by the friend groups
    * (HU-06), which belong to no course.
    */

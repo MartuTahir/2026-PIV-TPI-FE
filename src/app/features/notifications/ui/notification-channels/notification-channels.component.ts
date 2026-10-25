@@ -23,6 +23,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { extractStateFromAuthorizeUrl, parseDiscordReturn } from '../../data-access/discord-return';
@@ -92,6 +93,7 @@ export class NotificationChannelsComponent {
   protected readonly webPreferencesService = inject(NotificationPreferencesService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   /** Personal channels and their categories, as the backend has them. */
   readonly preferencesResource = this.preferencesService.createPreferencesResource();
@@ -385,9 +387,8 @@ export class NotificationChannelsComponent {
   }
 
   formatExpiresAt(iso: string): string {
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return iso;
-    return new Intl.DateTimeFormat(this.i18n.locale(), { timeStyle: 'short' }).format(date);
+    const formatted = this.regional.time(iso);
+    return formatted || iso;
   }
 
   private selection(channel: Channel): WritableSignal<ReadonlySet<NotificationCategory>> {

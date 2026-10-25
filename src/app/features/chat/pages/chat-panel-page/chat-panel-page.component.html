@@ -104,11 +104,11 @@
     } @else {
       <app-chat-panel-list
         [tab]="state.tab()"
-        [individualRows]="[]"
+        [individualRows]="data.allIndividualRows()"
         [groupRows]="groupRows()"
         [status]="listStatus()"
         [presence]="presenceByUser()"
-        [directory]="state.tab() === 'individual' ? directoryPeople() : null"
+        [directory]="null"
         (rowSelect)="state.openTarget($event.target)"
         (personSelect)="openResult($event)"
         (retry)="reload()"
@@ -313,14 +313,14 @@
                 </li>
               }
             </ul>
-            <section class="difusion-history" aria-label="Historial de difusiones">
-              <h3 class="difusion-card-title">Historial</h3>
+            <section class="difusion-history" [attr.aria-label]="'chat.difusion.history' | t">
+              <h3 class="difusion-card-title">{{ 'chat.difusion.history' | t }}</h3>
               @if (difusionHistory().length === 0) {
-                <p class="difusion-empty">Todavía no enviaste una difusión.</p>
+                <p class="difusion-empty">{{ 'chat.difusion.historyEmpty' | t }}</p>
               } @else {
                 <ul class="difusion-history-list">
                   @for (item of difusionHistory(); track item.id) {
-                    <li>
+                    <li class="difusion-history-row">
                       <button
                         genericButton
                         variant="quiet"
@@ -332,12 +332,20 @@
                         (click)="reuseHistoryItem(item)"
                       >
                         <span class="difusion-person-name">{{ item.name }}</span>
+                        <span class="difusion-person-role">{{ item.message }}</span>
                         <span class="difusion-person-role">
-                          {{ item.sentAt | date: 'dd/MM HH:mm' }} ·
-                          {{ item.recipientCount }} destinatario{{
-                            item.recipientCount === 1 ? '' : 's'
-                          }}
+                          {{ historyWhen(item.sentAt) }} ·
+                          {{ 'chat.difusion.recipients' | t: { count: item.recipientCount } }}
                         </span>
+                      </button>
+                      <button
+                        genericIconButton
+                        type="button"
+                        class="difusion-history-delete"
+                        [attr.aria-label]="'chat.difusion.delete' | t"
+                        (click)="deleteDifusion(item)"
+                      >
+                        <generic-icon name="close" [size]="14" />
                       </button>
                     </li>
                   }
@@ -370,11 +378,11 @@
         } @else {
           <app-chat-panel-list
             [tab]="expandedTab() === 'group' ? 'group' : 'individual'"
-            [individualRows]="[]"
+            [individualRows]="data.allIndividualRows()"
             [groupRows]="groupRows()"
             [status]="listStatus()"
             [presence]="presenceByUser()"
-            [directory]="expandedTab() === 'individual' ? directoryPeople() : null"
+            [directory]="null"
             (rowSelect)="state.openTarget($event.target)"
             (personSelect)="openResult($event)"
             (retry)="reload()"

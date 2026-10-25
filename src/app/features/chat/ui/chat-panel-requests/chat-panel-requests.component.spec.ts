@@ -37,8 +37,11 @@ describe('ChatPanelRequestsComponent', () => {
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const rows = (): HTMLElement[] => Array.from(element().querySelectorAll<HTMLElement>('.request'));
-  const button = (row: HTMLElement, selector: string): HTMLButtonElement | null =>
-    row.querySelector<HTMLButtonElement>(`${selector} button`);
+  const button = (row: HTMLElement, selector: string): HTMLButtonElement | null => {
+    const host = row.querySelector<HTMLElement>(selector);
+    if (host instanceof HTMLButtonElement) return host;
+    return host?.querySelector<HTMLButtonElement>('button') ?? null;
+  };
 
   beforeEach(async () => {
     TestBed.resetTestingModule();

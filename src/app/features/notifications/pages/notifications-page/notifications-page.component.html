@@ -142,7 +142,18 @@
       @if (isProfessor()) {
         <app-invitation-manager />
       } @else {
-        <p class="history-tab-lead">{{ 'notifications.invitations.lead' | t }}</p>
+        <div class="invitations-help">
+          <generic-tooltip [text]="'notifications.invitations.lead' | t">
+            <button
+              genericIconButton
+              type="button"
+              class="help-mark"
+              [attr.aria-label]="'notifications.invitations.lead' | t"
+            >
+              ?
+            </button>
+          </generic-tooltip>
+        </div>
         <app-invitation-list
           [invitations]="pendingInvitations()"
           [loading]="invitations.isLoading()"

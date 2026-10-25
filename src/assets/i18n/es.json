@@ -6696,7 +6696,11 @@
     },
     "difusion": {
       "sent": "Enviaste la difusión a {{ count }} personas",
-      "sendFailed": "La difusión quedó en el historial de este navegador. El servidor todavía no la guardó."
+      "sendFailed": "La difusión quedó en el historial de este navegador. El servidor todavía no la guardó.",
+      "history": "Historial",
+      "historyEmpty": "Todavía no enviaste una difusión.",
+      "recipients": "{{ count }} destinatarios",
+      "delete": "Eliminar difusión"
     },
     "newGroup": {
       "action": "Nuevo grupo",
