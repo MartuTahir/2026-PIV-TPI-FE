@@ -83,9 +83,6 @@
 .note-preview.note-placeholder {
   background: var(--note-bubble-empty);
   color: var(--tpi-text-secondary);
-  border-width: var(--border-width);
-  border-style: dashed;
-  border-color: var(--accent-secondary);
 }
 
 .note-avatar {

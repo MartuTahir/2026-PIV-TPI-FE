@@ -259,7 +259,7 @@ describe('NotesStripComponent', () => {
     expect(selected).toHaveBeenCalledExactlyOnceWith('own');
   });
 
-  it.each([false, true])('uses a translated dashed own placeholder (English: %s)', english => {
+  it.each([false, true])('uses a translated lighter own placeholder (English: %s)', english => {
     const { fixture, element } = setup(english);
     fixture.componentRef.setInput('ownEmpty', true);
     fixture.detectChanges();
@@ -269,7 +269,7 @@ describe('NotesStripComponent', () => {
     expect(preview.classList.contains('note-placeholder')).toBe(true);
     expect(styleValue(preview, 'color')).toBe('var(--tpi-text-secondary)');
     expect(styleValue(preview, 'background')).toBe('var(--note-bubble-empty)');
-    expect(styleValue(preview, 'border-style')).toBe('dashed');
+    expect(styleValue(preview, 'border-style')).toBe('');
     expect(styleValue(preview, 'font-size')).toBe('var(--fs-micro)');
     expect(own.disabled).toBe(false);
     expect(own.tabIndex).toBe(0);
