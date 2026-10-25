@@ -39,7 +39,7 @@ import {
   withSubsections,
   zonesOf,
 } from './roadmap.models';
-import { combinedRuleOf, replaceElement, ruleLeaves } from '../../domain/rule-tree';
+import { combinedRuleOf, needsRuleTree, replaceElement, ruleLeaves } from '../../domain/rule-tree';
 import { prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
@@ -852,6 +852,11 @@ export class RoadmapStore {
    * teacher sets other rules. The node is appended first and then moved to its index. If a rule
    * cannot be saved the node stays (it is shown and the form closes) and the teacher is told, so
    * saving again does not duplicate it.
+   *
+   * `rule` is the unlock rule the creation wizard built for the new node («Prerrequisitos»). The
+   * node has no id until the backend answers, so the rule is saved right after the create, in the
+   * same chain, instead of the default «requires the node before it». The node that follows is
+   * re-chained either way.
    */
   addActivityAt(
     sectionId: string,
@@ -859,6 +864,7 @@ export class RoadmapStore {
     position: string,
     onOk: () => void = noop,
     onError: () => void = noop,
+    rule?: RuleGroup,
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
@@ -903,7 +909,18 @@ export class RoadmapStore {
       .pipe(
         switchMap(created => {
           const rules: Observable<unknown>[] = [];
-          if (previousId) {
+          if (rule) {
+            // The teacher's own rule replaces the unit-order default. A tree (groups or a minimum
+            // XP) goes through the tree endpoint, so it is never flattened; an empty one sends
+            // nothing, since a new node starts without rules.
+            if (needsRuleTree(rule)) {
+              rules.push(this.port.updateRuleTree(courseCohortId, created.id, rule));
+            } else if (rule.operands.length > 0) {
+              rules.push(
+                this.port.updateRules(courseCohortId, created.id, rule.op, ruleLeaves(rule)),
+              );
+            }
+          } else if (previousId) {
             rules.push(this.port.updateRules(courseCohortId, created.id, 'AND', [previousId]));
           }
           const nextCombined = nextActivity && combinedRuleOf(nextActivity);

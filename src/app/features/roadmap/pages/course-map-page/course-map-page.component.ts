@@ -1761,6 +1761,7 @@ export class CourseMapPageComponent {
       result.position,
       () => this.closeAssistant(),
       () => this.assistantSaving.set(false),
+      result.rule,
     );
   }
 

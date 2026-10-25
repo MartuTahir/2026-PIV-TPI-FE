@@ -17385,13 +17385,14 @@
   },
   "nodeWizard": {
     "title": "Node assistant",
-    "subtitle": "Unit, type, detail and review before saving",
+    "subtitle": "Unit, type, detail, prerequisites and review before saving",
     "step": {
       "kind": "1. What to create",
       "section": "2. Unit",
       "type": "3. Type",
       "detail": "4. Detail",
-      "review": "5. Review",
+      "prerequisites": "5. Prerequisites",
+      "review": "6. Review",
       "sectionForm": "2. Unit"
     },
     "kindQuestion": "What do you want to create?",
@@ -17493,7 +17494,18 @@
     "positionOnly": "It will be the first node of “{{ unit }}”.",
     "positionStart": "First in the unit",
     "positionAfter": "After “{{ name }}”",
-    "positionEnd": "Last in the unit (after “{{ name }}”)"
+    "positionEnd": "Last in the unit (after “{{ name }}”)",
+    "nextPrerequisites": "Next: prerequisites →",
+    "backPrerequisites": "← Prerequisites",
+    "prerequisites": {
+      "title": "What has to be completed before «{{ name }}»?",
+      "hint": "Mark one or more nodes from any unit and add them to the rule together: the order on the map does not limit the choice. Those that cannot be required say why. It starts with the previous node of the unit; you can change or remove it.",
+      "newNode": "New node",
+      "noneBody": "No node of the course can be a prerequisite of this one yet. You can create it without prerequisites and add them later.",
+      "candidatesTitle": "Nodes it can require",
+      "invalidTitle": "Some prerequisites cannot be required",
+      "blockedTitle": "The rule needs a fix"
+    }
   },
   "courseMap": {
     "openGraphEditor": "Edit in the learning map",
