@@ -19077,6 +19077,28 @@
           "not_member": "No sos docente con permiso de edición en el curso de este desafío",
           "mismatch": "Este desafío ya está publicado en otro curso"
         }
+      },
+      "item_import": {
+        "type": {
+          "unknown": "El tipo no existe: tiene que ser exactamente uno de los cinco de la plantilla",
+          "not_supported": "Ese tipo de pregunta no se puede importar desde un archivo"
+        },
+        "correct_option": {
+          "invalid": "La opción correcta tiene que ser un número"
+        },
+        "correct_value": {
+          "invalid": "Tiene que ser true o false"
+        },
+        "number": {
+          "invalid": "No es un número escrito como en tu planilla: con «;» el decimal es la coma (1.234,5) y con «,» es el punto (1,234.5)",
+          "ambiguous": "El número está escrito como texto y se puede leer de dos formas (1.000 puede ser mil o uno): escribilo como número en la celda, o sin separador de miles"
+        },
+        "row": {
+          "rejected": "La fila no se pudo importar"
+        },
+        "cell": {
+          "error": "La celda tiene un error de Excel (#N/A, #DIV/0!, #REF!…): corregila o escribí el valor"
+        }
       }
     },
     "type": {
@@ -19386,7 +19408,81 @@
       "label": "Preguntas del banco",
       "edited": "Editada el {{ date }}"
     },
-    "subtitle": "Creá y administrá las preguntas disponibles."
+    "subtitle": "Creá y administrá las preguntas disponibles.",
+    "import": {
+      "open": "Importar desde archivo",
+      "title": "Importar preguntas desde un archivo",
+      "intro": "Cargá varias preguntas de una vez en el banco de este curso desde una planilla de Excel o un CSV. Las filas con errores se informan y las demás se importan; una pregunta que ya importaste antes no se repite.",
+      "template": {
+        "title": "Descargá la plantilla",
+        "body": "Tiene una columna por dato y un ejemplo de cada tipo: opción múltiple, verdadero/falso, respuesta corta, numérica y abierta.",
+        "download": {
+          "xlsx": "Descargar plantilla de Excel",
+          "csv": "Descargar en CSV"
+        },
+        "excel": "Completala en Excel y subila tal cual. Si preferís el CSV, guardalo como «CSV UTF-8 (delimitado por comas)»: el CSV común rompe las tildes y el archivo se rechaza.",
+        "downloading": "Descargando…",
+        "failedTitle": "No se descargó la plantilla",
+        "failed": "No pudimos descargar la plantilla. Volvé a intentar en unos minutos."
+      },
+      "file": {
+        "title": "Elegí el archivo completado",
+        "choose": "Elegir archivo",
+        "hint": "Un archivo .xlsx o .csv de hasta {{ maxSize }} y {{ maxQuestions }} preguntas.",
+        "selected": "Archivo elegido:",
+        "remove": "Quitar",
+        "send": "Importar",
+        "sending": "Importando…"
+      },
+      "invalidFile": {
+        "title": "No se puede importar ese archivo",
+        "extension": "Tiene que ser un archivo .xlsx o .csv.",
+        "empty": "El archivo está vacío.",
+        "size": "El archivo pasa el máximo de {{ maxSize }}."
+      },
+      "failure": {
+        "title": "No se importó ninguna pregunta",
+        "empty": "El archivo está vacío.",
+        "format": "Ese formato no se puede importar. Formatos admitidos: {{ allowed }}.",
+        "tooLarge": "El archivo pasa el máximo de {{ max }}.",
+        "encoding": "El archivo no está en UTF-8. En Excel, guardalo como «CSV UTF-8 (delimitado por comas)» y volvé a subirlo.",
+        "malformed": "No se puede leer el archivo. Si es un CSV, revisá que no haya comillas sin cerrar ni columnas repetidas; si es de Excel, que esté guardado como .xlsx (el .xls de Excel 97-2003 no se admite).",
+        "headerMissing": "Faltan columnas obligatorias: {{ columns }}.",
+        "headerUnknown": "El archivo tiene columnas que no reconocemos: {{ columns }}. Usá los nombres de la plantilla.",
+        "tooManyRows": "El archivo tiene más de {{ max }} preguntas. Dividilo en varios archivos.",
+        "notTeacher": "Solo un docente con permiso de edición de este curso puede importar preguntas a su banco.",
+        "coursesUnavailable": "No pudimos verificar el curso. Probá de nuevo en unos minutos.",
+        "network": "No hay conexión con el servidor. Revisá tu conexión y volvé a intentar.",
+        "unexpected": "Ocurrió un error inesperado al importar. Volvé a intentar."
+      },
+      "result": {
+        "title": "Resultado",
+        "doneTitle": "Importación terminada",
+        "partialTitle": "Importación terminada, con filas para revisar",
+        "summary": "Se importaron {{ added }} de {{ processed }} preguntas. {{ duplicates }} ya estaban en tu banco y {{ rejected }} no se importaron.",
+        "processed": "Leídas",
+        "added": "Creadas",
+        "duplicates": "Ya estaban",
+        "rejected": "Con errores",
+        "duplicatesTitle": "Ya estaban en tu banco",
+        "duplicatesBody": "Estas filas no crearon una pregunta nueva: la pregunta ya estaba en tu banco.",
+        "duplicatesCaption": "Filas cuya pregunta ya estaba en el banco, con la pregunta y un botón para verla",
+        "errorsTitle": "No se importaron",
+        "errorsBody": "Corregí estas filas en tu planilla y volvé a subir el archivo: las preguntas que ya se importaron no se repiten.",
+        "errorsCaption": "Filas que no se importaron, con la columna y el motivo de cada error",
+        "row": "Fila",
+        "column": "Columna",
+        "reason": "Motivo",
+        "question": "Pregunta",
+        "questionNumber": "Pregunta #{{ id }}",
+        "open": "Ver pregunta",
+        "actions": "Acciones",
+        "wholeRow": "Toda la fila",
+        "unknownReason": "La fila no se pudo importar.",
+        "another": "Importar otro archivo",
+        "backToBank": "Volver al banco"
+      }
+    }
   },
   "theoryQuestion": {
     "true": "Verdadero",

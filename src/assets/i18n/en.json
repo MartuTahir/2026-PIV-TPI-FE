@@ -19077,6 +19077,28 @@
           "not_member": "You are not a teacher with edit permission in the course of this challenge",
           "mismatch": "This challenge is already published in another course"
         }
+      },
+      "item_import": {
+        "type": {
+          "unknown": "The type does not exist: it must be exactly one of the five in the template",
+          "not_supported": "That question type cannot be imported from a file"
+        },
+        "correct_option": {
+          "invalid": "The correct option must be a number"
+        },
+        "correct_value": {
+          "invalid": "It must be true or false"
+        },
+        "number": {
+          "invalid": "It is not a number written as in your spreadsheet: with \";\" the decimal separator is the comma (1.234,5) and with \",\" it is the dot (1,234.5)",
+          "ambiguous": "The number is written as text and can be read in two ways (1.000 may be one thousand or one): type it as a number in the cell, or without a thousands separator"
+        },
+        "row": {
+          "rejected": "The row could not be imported"
+        },
+        "cell": {
+          "error": "The cell has an Excel error (#N/A, #DIV/0!, #REF!…): fix it or type the value"
+        }
       }
     },
     "type": {
@@ -19386,7 +19408,81 @@
       "label": "Questions of the bank",
       "edited": "Edited on {{ date }}"
     },
-    "subtitle": "Create and manage the available questions."
+    "subtitle": "Create and manage the available questions.",
+    "import": {
+      "open": "Import from file",
+      "title": "Import questions from a file",
+      "intro": "Load several questions at once into the bank of this course from an Excel spreadsheet or a CSV. Rows with errors are reported and the rest are imported; a question you already imported is not repeated.",
+      "template": {
+        "title": "Download the template",
+        "body": "It has one column per field and an example of each type: multiple choice, true/false, short answer, numeric and open answer.",
+        "download": {
+          "xlsx": "Download Excel template",
+          "csv": "Download as CSV"
+        },
+        "excel": "Fill it in Excel and upload it as it is. If you prefer the CSV, save it as \"CSV UTF-8 (Comma delimited)\": the plain CSV breaks accented characters and the file is rejected.",
+        "downloading": "Downloading…",
+        "failedTitle": "The template was not downloaded",
+        "failed": "We could not download the template. Try again in a few minutes."
+      },
+      "file": {
+        "title": "Choose the completed file",
+        "choose": "Choose file",
+        "hint": "An .xlsx or .csv file of up to {{ maxSize }} and {{ maxQuestions }} questions.",
+        "selected": "Chosen file:",
+        "remove": "Remove",
+        "send": "Import",
+        "sending": "Importing…"
+      },
+      "invalidFile": {
+        "title": "That file cannot be imported",
+        "extension": "It must be an .xlsx or .csv file.",
+        "empty": "The file is empty.",
+        "size": "The file is larger than {{ maxSize }}."
+      },
+      "failure": {
+        "title": "No question was imported",
+        "empty": "The file is empty.",
+        "format": "That format cannot be imported. Supported formats: {{ allowed }}.",
+        "tooLarge": "The file is larger than {{ max }}.",
+        "encoding": "The file is not UTF-8. In Excel, save it as \"CSV UTF-8 (Comma delimited)\" and upload it again.",
+        "malformed": "The file cannot be read. If it is a CSV, check that there are no unclosed quotes or repeated columns; if it is from Excel, that it is saved as .xlsx (the .xls of Excel 97-2003 is not supported).",
+        "headerMissing": "Required columns are missing: {{ columns }}.",
+        "headerUnknown": "The file has columns we do not recognize: {{ columns }}. Use the names of the template.",
+        "tooManyRows": "The file has more than {{ max }} questions. Split it into several files.",
+        "notTeacher": "Only a teacher who can edit this course can import questions into its bank.",
+        "coursesUnavailable": "We could not check the course. Try again in a few minutes.",
+        "network": "There is no connection to the server. Check your connection and try again.",
+        "unexpected": "Something unexpected went wrong while importing. Try again."
+      },
+      "result": {
+        "title": "Result",
+        "doneTitle": "Import finished",
+        "partialTitle": "Import finished, with rows to review",
+        "summary": "{{ added }} of {{ processed }} questions were imported. {{ duplicates }} were already in your bank and {{ rejected }} were not imported.",
+        "processed": "Read",
+        "added": "Created",
+        "duplicates": "Already there",
+        "rejected": "With errors",
+        "duplicatesTitle": "Already in your bank",
+        "duplicatesBody": "These rows did not create a new question: the question was already in your bank.",
+        "duplicatesCaption": "Rows whose question was already in the bank, with the question and a button to view it",
+        "errorsTitle": "Not imported",
+        "errorsBody": "Fix these rows in your spreadsheet and upload the file again: the questions already imported are not repeated.",
+        "errorsCaption": "Rows that were not imported, with the column and the reason of each error",
+        "row": "Row",
+        "column": "Column",
+        "reason": "Reason",
+        "question": "Question",
+        "questionNumber": "Question #{{ id }}",
+        "open": "View question",
+        "actions": "Actions",
+        "wholeRow": "Whole row",
+        "unknownReason": "The row could not be imported.",
+        "another": "Import another file",
+        "backToBank": "Back to the bank"
+      }
+    }
   },
   "theoryQuestion": {
     "true": "True",
