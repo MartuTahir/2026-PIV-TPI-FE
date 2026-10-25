@@ -28,14 +28,22 @@ export const QUESTION_IMPORT_MAX_BYTES = 1024 * 1024;
 export const QUESTION_IMPORT_MAX_QUESTIONS = 200;
 
 /**
- * Template with one example per supported type, served from the front assets until the
- * backend serves it (`GET /items/imports/template`, #8206). It carries a UTF-8 BOM so Excel
- * opens it with the accents right.
+ * Formats the backend serves the template in (`GET /items/imports/template?format=`, #8206): both
+ * come from the same rows, with one example per supported type. XLSX goes first because Excel in
+ * Spanish opens a comma-separated CSV in a single column.
  */
-export const QUESTION_IMPORT_TEMPLATE_URL = 'assets/templates/question-import-template.csv';
+export const QUESTION_IMPORT_TEMPLATE_FORMATS = ['xlsx', 'csv'] as const;
 
-/** Name the template is saved with. */
-export const QUESTION_IMPORT_TEMPLATE_NAME = 'plantilla-importacion-preguntas.csv';
+/** A format of the template. */
+export type QuestionImportTemplateFormat = (typeof QUESTION_IMPORT_TEMPLATE_FORMATS)[number];
+
+/**
+ * Name a template is saved with: the one of the backend `Content-Disposition`.
+ * @param format the format of the template
+ * @returns the file name, with its extension
+ */
+export const questionImportTemplateName = (format: QuestionImportTemplateFormat): string =>
+  `plantilla-importacion-preguntas.${format}`;
 
 /** The `field` the backend uses for a rejection that is not tied to one column. */
 export const WHOLE_ROW_FIELD = 'row';

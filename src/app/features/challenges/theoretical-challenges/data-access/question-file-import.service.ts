@@ -6,6 +6,7 @@ import { inlineErrors } from '../../data-access/challenge-error-message';
 
 import {
   QuestionImportResult,
+  QuestionImportTemplateFormat,
   RawQuestionImportResult,
   normalizeImportResult,
 } from './question-file-import.models';
@@ -13,6 +14,9 @@ import { ITEMS_PATH } from './theory-bank.service';
 
 /** Endpoint of the import (HU93 spike, HU108). */
 export const QUESTION_IMPORT_PATH = `${ITEMS_PATH}/imports`;
+
+/** Endpoint of the template (HU108, #8206): only a professor can download it. */
+export const QUESTION_IMPORT_TEMPLATE_PATH = `${QUESTION_IMPORT_PATH}/template`;
 
 /** Multipart part the backend reads the file from (`ItemFileImportService.FILE_FIELD`). */
 export const QUESTION_IMPORT_FILE_FIELD = 'file';
@@ -43,5 +47,18 @@ export class QuestionFileImportService {
         context: inlineErrors(),
       })
       .pipe(map(normalizeImportResult));
+  }
+
+  /**
+   * Downloads the template. It goes through the HTTP client, not a link, because the endpoint needs the
+   * session of the professor; the page shows a failure inline, so the global toast is off.
+   * @param format the format of the template
+   * @returns the file, as the backend built it
+   */
+  downloadTemplate(format: QuestionImportTemplateFormat): Observable<Blob> {
+    return this.http.getBlob(QUESTION_IMPORT_TEMPLATE_PATH, {
+      params: { format },
+      context: inlineErrors(),
+    });
   }
 }

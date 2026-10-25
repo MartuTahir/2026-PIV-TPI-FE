@@ -18994,8 +18994,14 @@
       "template": {
         "title": "Download the template",
         "body": "It has one column per field and an example of each type: multiple choice, true/false, short answer, numeric and open answer.",
-        "download": "Download CSV template",
-        "excel": "In Excel, save it as \"CSV UTF-8 (Comma delimited)\": the plain CSV breaks accented characters and the file is rejected."
+        "download": {
+          "xlsx": "Download Excel template",
+          "csv": "Download as CSV"
+        },
+        "excel": "Fill it in Excel and upload it as it is. If you prefer the CSV, save it as \"CSV UTF-8 (Comma delimited)\": the plain CSV breaks accented characters and the file is rejected.",
+        "downloading": "Downloading…",
+        "failedTitle": "The template was not downloaded",
+        "failed": "We could not download the template. Try again in a few minutes."
       },
       "file": {
         "title": "Choose the completed file",

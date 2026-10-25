@@ -12,7 +12,11 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
-import { QuestionImportResult } from '../../data-access/question-file-import.models';
+import { ExportService } from '../../../../../core/services/export.service';
+import {
+  QuestionImportResult,
+  QuestionImportTemplateFormat,
+} from '../../data-access/question-file-import.models';
 import { QuestionFileImportService } from '../../data-access/question-file-import.service';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 
@@ -24,6 +28,8 @@ import {
 describe('QuestionImportPageComponent (HU108)', () => {
   let fixture: ComponentFixture<QuestionImportPageComponent>;
   const importFile = vi.fn<(cohortId: string, file: File) => Observable<QuestionImportResult>>();
+  const downloadTemplate = vi.fn<(format: QuestionImportTemplateFormat) => Observable<Blob>>();
+  const saveBlob = vi.fn<(blob: Blob, name: string) => void>();
   const reload = vi.fn();
 
   /** The import page is opened from the bank of a course (HU111). */
@@ -71,25 +77,84 @@ describe('QuestionImportPageComponent (HU108)', () => {
 
   beforeEach(() => {
     importFile.mockReset();
+    downloadTemplate.mockReset();
+    saveBlob.mockReset();
     reload.mockReset();
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        { provide: QuestionFileImportService, useValue: { importFile } },
+        { provide: QuestionFileImportService, useValue: { importFile, downloadTemplate } },
+        { provide: ExportService, useValue: { saveBlob } },
         { provide: TheoryBankService, useValue: { reload } },
         { provide: ActivatedRoute, useValue: courseRoute('course-1') },
       ],
     });
   });
 
-  it('offers the template with one example per type, as a download named for the professor', () => {
+  const templateButtons = (): HTMLElement[] =>
+    Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '.template-actions [data-format]',
+      ),
+    );
+
+  it('offers the Excel template first and the CSV second, both from the backend', () => {
     render();
 
-    const link = (fixture.nativeElement as HTMLElement).querySelector('a.template-link');
-    expect(link?.getAttribute('href')).toBe('assets/templates/question-import-template.csv');
-    expect(link?.getAttribute('download')).toBe('plantilla-importacion-preguntas.csv');
+    expect(templateButtons().map(button => button.dataset['format'])).toEqual(['xlsx', 'csv']);
+    expect(templateButtons().map(button => button.textContent?.trim())).toEqual([
+      'Descargar plantilla de Excel',
+      'Descargar en CSV',
+    ]);
     expect(pageText()).toContain('CSV UTF-8 (delimitado por comas)');
+  });
+
+  it.each(['xlsx', 'csv'] as const)(
+    'downloads the %s template and saves it with the name of the backend',
+    format => {
+      const file = new Blob(['plantilla']);
+      downloadTemplate.mockReturnValue(of(file));
+      const page = render();
+
+      page.downloadTemplate(format);
+
+      expect(downloadTemplate).toHaveBeenCalledWith(format);
+      expect(saveBlob).toHaveBeenCalledWith(file, `plantilla-importacion-preguntas.${format}`);
+      expect(page.downloading()).toBeUndefined();
+    },
+  );
+
+  it('does not start a second download while one is running, and says it is downloading', () => {
+    const pending = new Subject<Blob>();
+    downloadTemplate.mockReturnValue(pending);
+    const page = render();
+
+    page.downloadTemplate('xlsx');
+    page.downloadTemplate('csv');
+    refresh();
+
+    expect(downloadTemplate).toHaveBeenCalledTimes(1);
+    expect(page.downloading()).toBe('xlsx');
+    expect(pageText()).toContain('Descargando…');
+    pending.complete();
+    expect(page.downloading()).toBeUndefined();
+  });
+
+  it('says so when the template cannot be downloaded, and clears it on the next try', () => {
+    downloadTemplate.mockReturnValue(throwError(() => new Error('sin conexion')));
+    const page = render();
+
+    page.downloadTemplate('xlsx');
+    refresh();
+
+    expect(saveBlob).not.toHaveBeenCalled();
+    expect(pageText()).toContain('No pudimos descargar la plantilla.');
+
+    downloadTemplate.mockReturnValue(of(new Blob(['plantilla'])));
+    page.downloadTemplate('xlsx');
+    refresh();
+    expect(page.templateFailed()).toBe(false);
   });
 
   it('accepts an Excel file like a CSV', () => {

@@ -18994,8 +18994,14 @@
       "template": {
         "title": "Descargá la plantilla",
         "body": "Tiene una columna por dato y un ejemplo de cada tipo: opción múltiple, verdadero/falso, respuesta corta, numérica y abierta.",
-        "download": "Descargar plantilla CSV",
-        "excel": "En Excel, guardala como «CSV UTF-8 (delimitado por comas)»: el CSV común rompe las tildes y el archivo se rechaza."
+        "download": {
+          "xlsx": "Descargar plantilla de Excel",
+          "csv": "Descargar en CSV"
+        },
+        "excel": "Completala en Excel y subila tal cual. Si preferís el CSV, guardalo como «CSV UTF-8 (delimitado por comas)»: el CSV común rompe las tildes y el archivo se rechaza.",
+        "downloading": "Descargando…",
+        "failedTitle": "No se descargó la plantilla",
+        "failed": "No pudimos descargar la plantilla. Volvé a intentar en unos minutos."
       },
       "file": {
         "title": "Elegí el archivo completado",

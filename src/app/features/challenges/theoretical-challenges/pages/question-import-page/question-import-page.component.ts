@@ -28,6 +28,7 @@ import {
 import { finalize } from 'rxjs';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ExportService } from '../../../../../core/services/export.service';
 import { bankUrl, editQuestionUrl, routeCohortId } from '../../data-access/course-bank';
 import {
   ImportFailure,
@@ -35,13 +36,14 @@ import {
   QUESTION_IMPORT_ACCEPT,
   QUESTION_IMPORT_MAX_BYTES,
   QUESTION_IMPORT_MAX_QUESTIONS,
-  QUESTION_IMPORT_TEMPLATE_NAME,
-  QUESTION_IMPORT_TEMPLATE_URL,
+  QUESTION_IMPORT_TEMPLATE_FORMATS,
   QuestionImportResult,
+  QuestionImportTemplateFormat,
   WHOLE_ROW_FIELD,
   formatMegabytes,
   importFailureOf,
   importFileProblem,
+  questionImportTemplateName,
   rowReasonKey,
 } from '../../data-access/question-file-import.models';
 import { QuestionFileImportService } from '../../data-access/question-file-import.service';
@@ -85,6 +87,7 @@ export const OPEN_EXISTING_ACTION = 'open';
 export class QuestionImportPageComponent {
   private readonly imports = inject(QuestionFileImportService);
   private readonly bank = inject(TheoryBankService);
+  private readonly files = inject(ExportService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
@@ -98,8 +101,7 @@ export class QuestionImportPageComponent {
   private readonly resultHeading = viewChild<ElementRef<HTMLElement>>('resultHeading');
 
   protected readonly accept = QUESTION_IMPORT_ACCEPT;
-  protected readonly templateUrl = QUESTION_IMPORT_TEMPLATE_URL;
-  protected readonly templateName = QUESTION_IMPORT_TEMPLATE_NAME;
+  protected readonly templateFormats = QUESTION_IMPORT_TEMPLATE_FORMATS;
   protected readonly limits = {
     maxQuestions: String(QUESTION_IMPORT_MAX_QUESTIONS),
     maxSize: formatMegabytes(QUESTION_IMPORT_MAX_BYTES),
@@ -110,6 +112,8 @@ export class QuestionImportPageComponent {
   private readonly _submitting = signal(false);
   private readonly _result = signal<QuestionImportResult | undefined>(undefined);
   private readonly _failure = signal<ImportFailure | undefined>(undefined);
+  private readonly _downloading = signal<QuestionImportTemplateFormat | undefined>(undefined);
+  private readonly _templateFailed = signal(false);
 
   /** The file ready to be sent, once it passed the checks. */
   readonly selectedFile = this._selectedFile.asReadonly();
@@ -125,6 +129,12 @@ export class QuestionImportPageComponent {
 
   /** Why the backend rejected the whole file. */
   readonly failure = this._failure.asReadonly();
+
+  /** The template being downloaded, if one is. */
+  readonly downloading = this._downloading.asReadonly();
+
+  /** Whether the last template download failed. */
+  readonly templateFailed = this._templateFailed.asReadonly();
 
   /*
    * Every computed that translates reads `i18n.lang()` first: `t()` reads the active dictionary once and is not
@@ -207,6 +217,28 @@ export class QuestionImportPageComponent {
       reason: this.i18n.t(rowReasonKey(error.rule, key => this.i18n.has(key))),
     }));
   });
+
+  /**
+   * Downloads the template from the backend and saves it with its name.
+   * @param format the format the professor chose
+   */
+  downloadTemplate(format: QuestionImportTemplateFormat): void {
+    if (this.downloading()) {
+      return;
+    }
+    this._downloading.set(format);
+    this._templateFailed.set(false);
+    this.imports
+      .downloadTemplate(format)
+      .pipe(
+        finalize(() => this._downloading.set(undefined)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: blob => this.files.saveBlob(blob, questionImportTemplateName(format)),
+        error: () => this._templateFailed.set(true),
+      });
+  }
 
   /**
    * Keeps the picked file if it can be sent, or says why not.

@@ -11,16 +11,24 @@
           {{ 'theoryBankUi.import.template.title' | t }}
         </h2>
         <p class="hint">{{ 'theoryBankUi.import.template.body' | t }}</p>
-        <a
-          genericButton
-          variant="secondary"
-          class="template-link"
-          [href]="templateUrl"
-          [attr.download]="templateName"
-          aria-describedby="import-template-excel"
-        >
-          {{ 'theoryBankUi.import.template.download' | t }}
-        </a>
+        <div class="template-actions">
+          @for (format of templateFormats; track format; let first = $first) {
+            <generic-button
+              [variant]="first ? 'secondary' : 'ghost'"
+              [attr.data-format]="format"
+              [disabled]="downloading() !== undefined"
+              aria-describedby="import-template-excel"
+              (click)="downloadTemplate(format)"
+            >
+              {{
+                (downloading() === format
+                  ? 'theoryBankUi.import.template.downloading'
+                  : 'theoryBankUi.import.template.download.' + format
+                ) | t
+              }}
+            </generic-button>
+          }
+        </div>
         <p id="import-template-excel" class="hint">
           {{ 'theoryBankUi.import.template.excel' | t }}
         </p>
@@ -69,6 +77,12 @@
   </generic-card>
 
   <div class="status" aria-live="polite">
+    @if (templateFailed()) {
+      <generic-callout tone="danger" [title]="'theoryBankUi.import.template.failedTitle' | t">
+        <p>{{ 'theoryBankUi.import.template.failed' | t }}</p>
+      </generic-callout>
+    }
+
     @if (fileProblem(); as problem) {
       <generic-callout tone="danger" [title]="'theoryBankUi.import.invalidFile.title' | t">
         <p>{{ 'theoryBankUi.import.invalidFile.' + problem | t: limits }}</p>

@@ -206,6 +206,24 @@ describe('HU108 - question file import wire contract', () => {
 
   afterEach(() => controller.verify());
 
+  it.each(['xlsx', 'csv'] as const)(
+    'downloads the %s template from the backend as a file, untouched by the interceptor',
+    async format => {
+      const file = new Blob(['plantilla'], { type: 'application/octet-stream' });
+      const pending = firstValueFrom(service.downloadTemplate(format));
+
+      const request = controller.expectOne(
+        req => req.url === '/api/theoretical-challenge/items/imports/template',
+      );
+      expect(request.request.method).toBe('GET');
+      expect(request.request.responseType).toBe('blob');
+      expect(request.request.params.get('format')).toBe(format);
+      request.flush(file);
+
+      expect(await pending).toBe(file);
+    },
+  );
+
   it('posts the file as multipart with the course as the cohortId query parameter', async () => {
     const file = fileOf('preguntas.csv');
     const pending = firstValueFrom(service.importFile('course-1', file));
