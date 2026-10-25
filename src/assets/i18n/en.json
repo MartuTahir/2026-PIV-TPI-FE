@@ -7261,6 +7261,63 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "parameterValues": {
+      "yes": "Yes",
+      "no": "No",
+      "single": "Value",
+      "level": "Level {{ n }}",
+      "entries": {
+        "PAR-01": {
+          "easy": "Easy",
+          "medium": "Medium",
+          "hard": "Hard"
+        },
+        "PAR-02": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        },
+        "PAR-03": {
+          "mandatory": "Mandatory",
+          "optional": "Optional"
+        },
+        "PAR-07": {
+          "avatarBorder": "Avatar border",
+          "badgeGlow": "Badge glow",
+          "titleColor": "Title color"
+        },
+        "PAR-09": {
+          "level_1": "Level 1",
+          "level_2": "Level 2",
+          "level_3": "Level 3",
+          "level_4": "Level 4",
+          "level_5": "Level 5"
+        },
+        "PAR-12": {
+          "initialLives": "Initial lives",
+          "maxLives": "Max lives"
+        },
+        "PAR-14": {
+          "average": "Average",
+          "dimension": "Per dimension"
+        }
+      },
+      "units": {
+        "coins": "coins",
+        "attempts": "attempts",
+        "years": "years",
+        "days": "days",
+        "answers": "answers",
+        "challengesPerDay": "challenges/day"
+      },
+      "errors": {
+        "valueRequired": "The value is required.",
+        "fieldsNeedNumber": "Fill in every field with a number.",
+        "extraNameRequired": "Give each new option a name.",
+        "extraDuplicate": "An option named \"{{ name }}\" already exists.",
+        "extraValueRequired": "Fill in the value of each new option."
+      }
+    },
     "triggers": {
       "statusDialog": {
         "titleDeactivate": "Pause the trigger?",
