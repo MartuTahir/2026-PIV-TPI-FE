@@ -625,7 +625,6 @@ export class CohortGeneralPageComponent {
   );
   /** Keeps the visible tree mounted while a silent list refresh is in flight. */
   private readonly lastLoadedSections = signal<SectionResponse[]>([]);
-  readonly bulkExpanded = signal<boolean | null>(null);
   /** Optimistic root order while a section move is being persisted. */
   private readonly optimisticSectionIds = signal<readonly string[] | null>(null);
   readonly allSections = computed<SectionResponse[]>(() => {
