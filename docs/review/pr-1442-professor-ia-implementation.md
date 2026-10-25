@@ -80,10 +80,13 @@ error recovery 1; help 1. Visible secondary panels are an intentional temporary 
 until UI-kit #265 is resolved. The backend deployment gate is a release dependency, not a successful
 end-to-end mutation test.
 
-## Delivery status
+## Final follow-up
 
-The user explicitly excluded admin repairs. Those files are untouched. Professor changes remain
-local on the existing branch because the global verify gate is blocked; hooks were not bypassed.
-The existing PR description was corrected to describe published `ea9afc9`, the Consumption/Credits
-separation and the single shared ai-credits implementation. It explicitly distinguishes the local
-follow-up from published code and attributes the 914-test result to the supplied external review.
+The user explicitly excluded custom admin repairs. The branch integrates current upstream develop
+without feature conflicts; no custom admin changes were made. The student header now exposes a
+keyboard-accessible link styled with the institutional button directive back to the course Credits
+list. Browser navigation was exercised in both directions. The proposed USD/credits selector was
+explicitly cancelled by the user, so Consumption continues to report backend USD costs.
+
+Final verification and publication status are recorded in the PR description; the earlier local
+verification failures above describe the pre-update baseline, not a passing final gate.
