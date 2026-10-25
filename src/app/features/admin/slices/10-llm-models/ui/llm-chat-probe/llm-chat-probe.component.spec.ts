@@ -47,6 +47,22 @@ describe('LlmChatProbeComponent', () => {
     expect(probe.draft()).toBe('');
   });
 
+  it('handlesTheFormSubmitInsteadOfLettingTheBrowserReloadThePage', () => {
+    const host = render();
+    const sent: string[] = [];
+    probe.send.subscribe(message => sent.push(message));
+    probe.draft.set('Hola');
+    fixture.detectChanges();
+
+    const form = host.querySelector('form');
+    const submit = new Event('submit', { bubbles: true, cancelable: true });
+    form?.dispatchEvent(submit);
+
+    // Without `FormsModule` the form is not an `NgForm`: the browser navigates and the SPA reloads.
+    expect(submit.defaultPrevented).toBe(true);
+    expect(sent).toEqual(['Hola']);
+  });
+
   it('disablesTheComposerForAPlatformModel', () => {
     const host = render({ blocked: true, error: null });
 

@@ -11,6 +11,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 
 import {
   GenericButton,
@@ -49,7 +50,15 @@ const MAX_CHAT_MESSAGE_LENGTH = 2000;
  */
 @Component({
   selector: 'app-llm-chat-probe',
-  imports: [GenericButton, GenericCallout, GenericChat, GenericSpinner, GenericTextarea, TPipe],
+  imports: [
+    FormsModule,
+    GenericButton,
+    GenericCallout,
+    GenericChat,
+    GenericSpinner,
+    GenericTextarea,
+    TPipe,
+  ],
   templateUrl: './llm-chat-probe.component.html',
   styleUrl: './llm-chat-probe.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

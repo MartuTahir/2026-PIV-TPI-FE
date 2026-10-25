@@ -198,11 +198,19 @@ describe('FunctionModelsService', () => {
     service.chatStream('d1', 'Hola').subscribe(event => events.push(event));
     const request = http.expectOne('/api/llm/admin/evaluator-models/d1/chat/stream');
 
-    request.event({ type: HttpEventType.DownloadProgress, partialText: 'event:delta\ndata:Ho' });
+    request.event({
+      type: HttpEventType.DownloadProgress,
+      loaded: 20,
+      partialText: 'event:delta\ndata:Ho',
+    });
     expect(events).toEqual([]);
 
     const streamed = 'event:delta\ndata:Hola\n\nevent:del';
-    request.event({ type: HttpEventType.DownloadProgress, partialText: streamed });
+    request.event({
+      type: HttpEventType.DownloadProgress,
+      loaded: streamed.length,
+      partialText: streamed,
+    });
     expect(events).toEqual([{ type: 'delta', text: 'Hola' }]);
 
     request.flush(`${streamed}ta\ndata: mundo\n\nevent:done\ndata:\n\n`);
