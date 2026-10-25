@@ -9120,6 +9120,38 @@
         }
       },
       "home": {
+        "help": {
+          "academicRisk": {
+            "title": "Academic risk",
+            "step1": "Evaluation of student performance and engagement for the selected course.",
+            "step2": "Students are grouped into high, medium, or low risk based on inactivity and failed challenges.",
+            "step3": "The button opens the teacher panel to follow up with individual students."
+          },
+          "attentionQueue": {
+            "title": "Action items",
+            "step1": "Priority incidents and events that require immediate administrator intervention.",
+            "step2": "Each row describes the triggered indicator, affected course, and severity level.",
+            "step3": "The action button beside the badge navigates directly to the screen to resolve it."
+          },
+          "recentChanges": {
+            "title": "Recent changes",
+            "step1": "Chronological log of recent configuration and platform events.",
+            "step2": "Displays the timestamp and type of action or parameter modified.",
+            "step3": "The 'View audit' button opens the full audit log with filters and detailed diffs."
+          },
+          "courseSatisfaction": {
+            "title": "Course satisfaction",
+            "step1": "Measures the share of positive responses (4 and 5 stars) from student feedback surveys.",
+            "step2": "Helps track student perception regarding classes and learning materials.",
+            "step3": "The 'View surveys' button links to the complete CSAT and detractor reports."
+          },
+          "dataFreshness": {
+            "title": "Data freshness",
+            "step1": "Tracks the time elapsed since the last event received from each microservice.",
+            "step2": "Progress bars highlight in gold when a source exceeds its expected interval without events.",
+            "step3": "Ensures real-time visibility into platform synchronization status."
+          }
+        },
         "title": "Overview",
         "greeting": "Welcome, {{ name }}!",
         "lede": {
