@@ -23188,7 +23188,6 @@
       "itemsNotAllowed": "No permitidos",
       "timeLimitActionDisabledHint": "Solo aplica con tiempo por intento.",
       "timeLimitActionHint": "Qué pasa con el intento cuando se acaba el tiempo.",
-      "aiActive": "Activa",
       "aiGroupLabel": "Dónde se usa la IA",
       "theoreticalGradingTitle": "Las respuestas abiertas se corrigen manualmente."
     },

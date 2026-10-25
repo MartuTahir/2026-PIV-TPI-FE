@@ -23188,7 +23188,6 @@
       "itemsNotAllowed": "Not allowed",
       "timeLimitActionDisabledHint": "Only applies when there is a time limit per attempt.",
       "timeLimitActionHint": "What happens to the attempt when time runs out.",
-      "aiActive": "Active",
       "aiGroupLabel": "Where AI is used",
       "theoreticalGradingTitle": "Open answers are graded manually."
     },
