@@ -18,6 +18,7 @@ import {
   GenericDrawer,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import {
@@ -44,7 +45,14 @@ export const COPIED_FEEDBACK_MS = 2000;
  */
 @Component({
   selector: 'app-credit-detail-drawer',
-  imports: [GenericButton, GenericDataList, GenericDataValue, GenericDrawer, TPipe],
+  imports: [
+    GenericButton,
+    GenericDataList,
+    GenericDataValue,
+    GenericDrawer,
+    OverlayFocusDirective,
+    TPipe,
+  ],
   templateUrl: './credit-detail-drawer.component.html',
   styleUrl: './credit-detail-drawer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
