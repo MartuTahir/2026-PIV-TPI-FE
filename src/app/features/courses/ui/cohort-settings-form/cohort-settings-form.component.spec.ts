@@ -1,12 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  provideSystemSettingsTesting,
+} from '../../../../core/config/system-settings/system-settings.testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   CohortSettings,
   UpdateCohortConfigurationRequest,
   readCohortSettings,
 } from '../../data-access/cohort-settings.models';
-import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
-import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortSettingsFormComponent } from './cohort-settings-form.component';
 
 describe('CohortSettingsFormComponent', () => {
@@ -891,6 +895,19 @@ describe('CohortSettingsFormComponent', () => {
       render({ settings: { ...savedSettings, modality: '', startTime: '', endTime: '' } });
 
       expect(component.summaries().schedule).toBe('Fechas: 01/04/2026–31/07/2026');
+    });
+
+    it('follows the date pattern the admin configures, without shifting the day by zone', () => {
+      render({ settings: { ...savedSettings, modality: '', startTime: '', endTime: '' } });
+      const settings = TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
+
+      settings.settings.update(current => ({
+        ...current,
+        dateTimeFormat: 'yyyy-MM-dd HH:mm',
+        timeZone: 'Pacific/Kiritimati',
+      }));
+
+      expect(component.summaries().schedule).toBe('Fechas: 2026-04-01–2026-07-31');
     });
 
     it('labels the enrollment status and the capacity', () => {

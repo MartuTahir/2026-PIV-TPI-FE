@@ -57,9 +57,12 @@ describe('StudentCourseHudComponent', () => {
     expect(fill?.style.width).toBe('25%');
   });
 
-  it('formats coins and XP with the number locale the admin configured (SYS-04)', () => {
-    settings.settings.update(current => ({ ...current, numberLocale: 'en-US' }));
+  it('re-formats coins and XP when the admin changes the number locale (SYS-04)', () => {
     render({ xp: 2500, coins: 1500, lives: 3, maxLives: 3 }, 'grid');
+    expect(host.querySelector('.xp-text')?.textContent).toBe('2.500 XP');
+
+    settings.settings.update(current => ({ ...current, numberLocale: 'en-US' }));
+    fixture.detectChanges();
 
     expect(host.textContent).toContain('1,500');
     expect(host.querySelector('.xp-text')?.textContent).toBe('2,500 XP');

@@ -12,7 +12,11 @@ try {
   // Already initialized
 }
 
-import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  provideSystemSettingsTesting,
+} from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseGradeBreakdown, GradebookColumn } from '../../data-access/cohort-grades.models';
 import { CohortGradeBreakdownComponent } from './cohort-grade-breakdown.component';
@@ -246,6 +250,24 @@ describe('CohortGradeBreakdownComponent', () => {
     // 14:30 UTC in the default SYS-02 zone (UTC-3) with the default SYS-03 pattern.
     expect(facts(attempts[0])['Entrega']).toBe('15/06/2026 11:30');
     expect(facts(attempts[1])).not.toHaveProperty('Entrega');
+  });
+
+  it('re-formats the submission date when the admin changes the zone or the pattern', () => {
+    setReady();
+    const settings = TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
+
+    settings.settings.update(current => ({ ...current, timeZone: 'UTC' }));
+    fixture.detectChanges();
+    expect(facts(attemptRows()[0])['Entrega']).toBe('15/06/2026 14:30');
+
+    settings.settings.update(current => ({
+      ...current,
+      timeZone: 'Asia/Tokyo',
+      dateTimeFormat: 'yyyy-MM-dd hh:mm a',
+      numberLocale: 'en-US',
+    }));
+    fixture.detectChanges();
+    expect(facts(attemptRows()[0])['Entrega']).toBe('2026-06-15 11:30 PM');
   });
 
   it('states the challenge header once, outside the attempt it grades', () => {
