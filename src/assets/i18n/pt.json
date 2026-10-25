@@ -1082,6 +1082,7 @@
     },
     "teacher": {
       "back": "Voltar ao rastreamento",
+      "crumbTracking": "Rastreamento",
       "openDelivery": "Ver entrega",
       "tabs": {
         "summary": {
@@ -20258,6 +20259,8 @@
     "pageStatus": "Página {{ page }} de {{ pages }}",
     "generate": "Gere com IA",
     "newQuestion": "Nova pergunta",
+    "newQuestionByHand": "Escrevê-la à mão",
+    "newQuestionMenu": "Como criar a pergunta",
     "created": "Pergunta criada",
     "close": "Fechar",
     "searchLabel": "Pesquisar por extrato",
