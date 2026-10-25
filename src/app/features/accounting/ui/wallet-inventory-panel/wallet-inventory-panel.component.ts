@@ -39,7 +39,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
     <!-- The kit card, so the panel has the same frame as the cards beside it in every appearance. -->
     <generic-card>
       <section class="panel" aria-labelledby="wallet-inventory-title">
-        <header class="head">
+        <header>
           <div class="title-row">
             <h2 id="wallet-inventory-title" class="title">
               <generic-icon name="bag" [size]="18" />
@@ -47,9 +47,6 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
             </h2>
             <app-help-hint [topic]="help.items" />
           </div>
-          <generic-badge class="count" tone="neutral" appearance="outline" size="sm">
-            {{ 'accounting.panel.items' | t: { count: totalItems() } }}
-          </generic-badge>
         </header>
 
         <div class="block">
@@ -134,12 +131,6 @@ export class WalletInventoryPanelComponent {
   protected readonly help = ACCOUNTING_HELP_TOPICS;
   /** A computed so the row preferences are only read again when the course changes. */
   private readonly courseId = computed(() => this.course().courseId);
-
-  /** Every unit the student owns in the course, in any state but consumed. */
-  protected readonly totalItems = computed(() => {
-    const { unlockedItems, equippedItems, reservedItems } = this.course();
-    return countUnits(unlockedItems) + countUnits(equippedItems) + countUnits(reservedItems);
-  });
 
   /**
    * Rows of the backpack with their slots, laid out like the inventory does (same row

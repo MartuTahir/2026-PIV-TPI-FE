@@ -125,8 +125,10 @@ describe('WalletInventoryPanelComponent', () => {
     expect(filled.map(slot => slot.dataset['glow'])).toEqual(['practice', 'practice']);
   });
 
-  it('counts every owned unit, in any state', () => {
-    // Angular Avanzado: 7 available, 3 equipped, 1 reserved.
-    expect(host.querySelector('.count')?.textContent).toContain('11 ítems');
+  it('shows the item count once, for the equipped units only', () => {
+    // Angular Avanzado: 7 available, 3 equipped, 1 reserved. The total (11) is not shown.
+    expect(host.querySelector('header generic-badge')).toBeNull();
+    expect(host.textContent?.match(/\d+ ítems/g)).toEqual(['3 ítems']);
+    expect(host.querySelector('.subhead')?.textContent).toContain('3 ítems');
   });
 });
