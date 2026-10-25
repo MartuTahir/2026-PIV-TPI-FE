@@ -10453,6 +10453,14 @@
           "remove": "Quitar logotipo",
           "previewAlt": "Logotipo actual de la organización"
         },
+        "organizationFavicon": {
+          "label": "Favicon de la organización",
+          "hint": "ICO, SVG, PNG o WebP, hasta 512 KB. Se muestra en la pestaña del navegador.",
+          "upload": "Subir favicon",
+          "change": "Cambiar favicon",
+          "remove": "Quitar favicon",
+          "previewAlt": "Favicon actual de la organización"
+        },
         "institutionalDomain": {
           "label": "Dominios institucionales",
           "hint": "Podés configurar uno o varios dominios permitidos (por ejemplo institucion.edu, frc.utn.edu.ar, gmail.com, outlook.com).",
@@ -10569,6 +10577,10 @@
         "logoTooLarge": "El archivo supera el tamaño máximo de 512 KB.",
         "logoEmpty": "El archivo está vacío.",
         "logoReadFailed": "No se pudo leer el archivo. Intentá de nuevo.",
+        "faviconFormat": "El archivo debe ser ICO, SVG, PNG o WebP.",
+        "faviconTooLarge": "El archivo supera el tamaño máximo de 512 KB.",
+        "faviconEmpty": "El archivo está vacío.",
+        "faviconReadFailed": "No se pudo leer el archivo. Intentá de nuevo.",
         "domainRequired": "Tenés que configurar al menos un dominio institucional.",
         "domainInvalid": "Ingresá un dominio válido (por ejemplo, institucion.edu o gmail.com).",
         "domainAlreadyAdded": "Ese dominio ya está en la lista.",
