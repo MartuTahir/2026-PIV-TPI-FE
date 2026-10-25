@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { computed } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -28,6 +29,16 @@ describe('MyKeysConsumptionComponent', () => {
 
   function render(value: CredentialsConsumption | undefined): HTMLElement {
     funds = fakeResource<CredentialsConsumption | undefined>(value);
+    // Like a real httpResource, value() throws while it is in error.
+    const stored = funds.value;
+    Object.assign(funds, {
+      value: computed(() => {
+        if (funds.error()) {
+          throw new Error('ResourceValueError');
+        }
+        return stored();
+      }),
+    });
     TestBed.configureTestingModule({
       imports: [MyKeysConsumptionComponent],
       providers: [

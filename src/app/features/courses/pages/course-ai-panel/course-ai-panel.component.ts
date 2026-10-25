@@ -132,8 +132,15 @@ export class CourseAiPanelComponent {
       ]),
     ) as Record<PersonalKeyUse, GenericSelectOption[]>;
   });
+  /** A resource in error throws on value(): the key controls must survive the course models failing. */
+  private readonly courseModelsLoaded = computed(
+    () => !this.assignments.error() && !this.deployments.error(),
+  );
   /** Model the course evaluator runs, the only one a personal key may use there. */
   private readonly evaluatorModelId = computed<string | null>(() => {
+    if (!this.courseModelsLoaded()) {
+      return null;
+    }
     const id = this.assignments
       .value()
       .find(item => item.function === 'EVALUATOR')?.principalModelDeploymentId;
@@ -151,7 +158,9 @@ export class CourseAiPanelComponent {
 
   /** What the course runs for the tutor when the personal key fails: principal, then backups. */
   readonly tutorFallback = computed(() =>
-    tutorFallbackOf(this.assignments.value(), this.deployments.value()),
+    this.courseModelsLoaded()
+      ? tutorFallbackOf(this.assignments.value(), this.deployments.value())
+      : [],
   );
 
   /** The chain only matters while my key is the one answering: it is where the key falls back to. */

@@ -193,6 +193,21 @@ describe('CourseAiPanelComponent', () => {
     ]);
   });
 
+  it('keepsTheKeyControlsWhenTheCourseModelsFailToLoad', () => {
+    render();
+    deployments.error.set({ status: 500 });
+    // Like a real httpResource, value() throws while it is in error.
+    Object.assign(deployments, {
+      value: () => {
+        throw new Error('ResourceValueError');
+      },
+    });
+
+    expect(panel.optionsByUse().evaluator).toEqual([]);
+    expect(panel.optionsByUse().agent.length).toBeGreaterThan(0);
+    expect(panel.tutorFallback()).toEqual([]);
+  });
+
   it('offersTheEvaluatorNothingWhileTheCourseEvaluatorIsUnknown', () => {
     render();
 

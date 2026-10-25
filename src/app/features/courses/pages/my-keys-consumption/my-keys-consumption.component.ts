@@ -49,7 +49,9 @@ export class MyKeysConsumptionComponent {
 
   readonly rows = computed<MyKeyConsumptionRow[]>(() => {
     const locale = this.i18n.locale();
-    return (this.funds.value()?.items ?? []).map(item => {
+    // A resource in error throws on value(), and the 404 still reaches this list.
+    const items = this.funds.error() ? [] : (this.funds.value()?.items ?? []);
+    return items.map(item => {
       const funded = compareUsd(item.fundedUsd, '0') > 0;
       return {
         id: item.credentialId,
