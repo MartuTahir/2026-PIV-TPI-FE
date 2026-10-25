@@ -36,6 +36,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 import { searchable } from '../../data-access/catalog-search';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalStatus, GoalSummary } from '../../data-access/course-goals-manage.models';
@@ -55,7 +59,9 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
 /** Benefit filter values: `ALL` or a goal benefit type. */
 const BENEFIT_VALUES = ['ALL', 'ITEM', 'EXTERNAL'] as const;
 
-const PAGE_SIZE = 12;
+/** Goals per page: two rows of the two-column card grid, or eight compact rows. */
+const CARDS_PAGE_SIZE = 4;
+const LIST_PAGE_SIZE = 8;
 /** Largest page `GET /goals` serves (the backend caps `size` at 100). */
 const CLIENT_FILTER_SIZE = 100;
 const CLOCK_TICK_MS = 30_000;
@@ -170,9 +176,17 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
           <div #results class="goals-results" tabindex="-1">
             @if (loadingFirstTime()) {
               <div aria-busy="true">
-                <div class="goals-grid" aria-hidden="true">
-                  @for (item of loadingPlaceholders; track item) {
-                    <generic-skeleton variant="card" />
+                <div
+                  aria-hidden="true"
+                  [class.goals-grid]="viewMode() === 'cards'"
+                  [class.goals-list]="viewMode() === 'list'"
+                >
+                  @for (item of loadingPlaceholders(); track item) {
+                    @if (viewMode() === 'list') {
+                      <generic-skeleton variant="text" [lines]="2" />
+                    } @else {
+                      <generic-skeleton variant="card" />
+                    }
                   }
                 </div>
               </div>
@@ -244,7 +258,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
               }
             }
 
-            @if (!loadingFirstTime() && !errorMessage() && listTotal() > pageSize) {
+            @if (!loadingFirstTime() && !errorMessage() && listTotal() > pageSize()) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
@@ -258,7 +272,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
                   [pageSizeOptions]="noPageSizeChoices"
                   [total]="listTotal()"
-                  [pageSize]="pageSize"
+                  [pageSize]="pageSize()"
                   [page]="shownPage()"
                   (pageChange)="onPageChange($event)"
                 />
@@ -330,36 +344,31 @@ export class CourseGoalsManagePageComponent {
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 
   readonly selectedStatus = signal<string>('ALL');
-  /** A reused page instance for another course starts again from its first page. */
+  readonly viewMode = signal<ViewMode>(readPersistedViewMode(VIEW_STORAGE_KEY, 'cards'));
+  /** The cards and the rows page by different sizes. */
+  readonly pageSize = computed(() =>
+    this.viewMode() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE,
+  );
+  /**
+   * Another course, or another view (whose page size differs), starts again from the first page,
+   * so the request never asks for a page past the end of the new size.
+   */
   readonly page = linkedSignal<string, number>({
-    source: () => this.courseId(),
+    source: () => `${this.courseId()}|${this.viewMode()}`,
     computation: () => 0,
   });
-  readonly pageSize = PAGE_SIZE;
   /** The page size is fixed by the backend query: the pager offers no size choice. */
   readonly noPageSizeChoices: number[] = [];
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
-  readonly loadingPlaceholders = Array.from({ length: 6 }, (_, i) => i);
-  readonly viewMode = signal<ViewMode>(this.readInitialView());
-
-  private readInitialView(): ViewMode {
-    try {
-      const stored = localStorage.getItem(VIEW_STORAGE_KEY);
-      if (stored === 'cards' || stored === 'list') return stored;
-    } catch {
-      // Ignore in non-browser or sandbox environments
-    }
-    return 'cards';
-  }
+  /** One skeleton per goal of a page, shaped like the view. */
+  readonly loadingPlaceholders = computed(() =>
+    Array.from({ length: this.pageSize() }, (_, i) => i),
+  );
 
   onViewModeChange(mode: ViewMode): void {
     this.viewMode.set(mode);
-    try {
-      localStorage.setItem(VIEW_STORAGE_KEY, mode);
-    } catch {
-      // Ignore
-    }
+    persistViewMode(VIEW_STORAGE_KEY, mode);
   }
 
   onStatusChange(status: string): void {
@@ -389,7 +398,7 @@ export class CourseGoalsManagePageComponent {
     () => (this.canEdit() ? this.courseId() : undefined),
     () => this.queryStatus(),
     () => (this.clientFiltered() ? 0 : this.page()),
-    () => (this.clientFiltered() ? CLIENT_FILTER_SIZE : this.pageSize),
+    () => (this.clientFiltered() ? CLIENT_FILTER_SIZE : this.pageSize()),
   );
 
   readonly goals = computed((): GoalSummary[] => {
@@ -423,7 +432,7 @@ export class CourseGoalsManagePageComponent {
       if (!response || response.content.length > 0 || untracked(() => this.clientFiltered())) {
         return;
       }
-      const lastPage = Math.max(0, Math.ceil(response.page.totalElements / this.pageSize) - 1);
+      const lastPage = Math.max(0, Math.ceil(response.page.totalElements / this.pageSize()) - 1);
       if (untracked(() => this.page()) > lastPage) this.page.set(lastPage);
     });
   }
@@ -495,10 +504,10 @@ export class CourseGoalsManagePageComponent {
     );
   });
 
-  /** Page of the filtered result; it starts again whenever a filter or the course changes. */
+  /** Page of the filtered result; it starts again whenever a filter, the view or the course changes. */
   private readonly filteredPage = linkedSignal({
     source: () =>
-      `${this.courseId()}|${this.selectedStatus()}|${this.benefitFilter()}|${this.searchQuery()}`,
+      `${this.courseId()}|${this.viewMode()}|${this.selectedStatus()}|${this.benefitFilter()}|${this.searchQuery()}`,
     computation: () => 0,
   });
 
@@ -510,15 +519,15 @@ export class CourseGoalsManagePageComponent {
   /** Page in view, kept inside the filtered result. */
   readonly shownPage = computed(() => {
     if (!this.clientFiltered()) return this.page();
-    const last = Math.max(0, Math.ceil(this.matching().length / PAGE_SIZE) - 1);
+    const last = Math.max(0, Math.ceil(this.matching().length / this.pageSize()) - 1);
     return Math.min(this.filteredPage(), last);
   });
 
   /** The goals in view: the server page, or the page of the filtered result. */
   readonly displayedGoals = computed((): GoalSummary[] => {
     if (!this.clientFiltered()) return this.goals();
-    const start = this.shownPage() * PAGE_SIZE;
-    return this.matching().slice(start, start + PAGE_SIZE);
+    const start = this.shownPage() * this.pageSize();
+    return this.matching().slice(start, start + this.pageSize());
   });
 
   /** Only the status ran on the server: then the empty page means that status has no goals. */
