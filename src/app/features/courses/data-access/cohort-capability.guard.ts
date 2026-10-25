@@ -10,7 +10,7 @@ import { ACCESS_DENIED_PATH, COHORT_ID_PARAM } from './cohort-membership.guard';
  * Keeps a cohort tab out of reach of a member whose pack lacks the permission its endpoints
  * require. Courses answers the cohort membership of an ADMIN as a read-only professor, so the
  * membership guards let it in, but its pack has no `course.content.read`,
- * `course.attendance.read` nor `course.cohort.configure` and every request of those tabs is a 403.
+ * `course.attendances.read` nor `course.cohort.configure` and every request of those tabs is a 403.
  * The redirect stays inside the cohort, on a tab the member can open.
  */
 export function cohortCapabilityGuard(capability: Capability, fallbackTab: string): CanActivateFn {

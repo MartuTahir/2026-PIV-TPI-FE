@@ -526,7 +526,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['viewAttemptEvidence', 'practical-challenge.assessment-evidence.read'],
     ['configureAutoGrading', 'sandbox.grading-profile.read'],
     ['readCourseContent', 'course.content.read'],
-    ['readCourseAttendance', 'course.attendance.read'],
+    ['readCourseAttendance', 'course.attendances.read'],
     ['configureCohortParameters', 'course.cohort.configure'],
     ['listOwnCohorts', 'course.cohort.read'],
     ['readCohortById', 'course.cohort.read'],
