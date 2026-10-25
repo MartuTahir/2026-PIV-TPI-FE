@@ -1,5 +1,6 @@
 <generic-popover
-  [(open)]="open"
+  [open]="open()"
+  (openChange)="onOpenChange($event)"
   [triggerLabel]="'userMiniProfile.open' | t: { name: name() }"
   [panelLabel]="'userMiniProfile.panel' | t: { name: name() }"
   placement="bottom"

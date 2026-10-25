@@ -181,16 +181,6 @@ export class UserMiniProfileComponent {
       this.clearHoverTimer();
     });
 
-    // Whatever closes the card (Escape, a click outside, the trigger) also drops the hover state, so a
-    // pending open can never bring back a card the person just dismissed.
-    effect(() => {
-      if (this.open()) return;
-      untracked(() => {
-        this.clearHoverTimer();
-        this.openedByHover = false;
-      });
-    });
-
     // Ticks only while the card is open and stops when it closes or the component is destroyed.
     effect(onCleanup => {
       if (!this.open()) return;
@@ -230,6 +220,16 @@ export class UserMiniProfileComponent {
     });
   }
 
+  /**
+   * The popover opened or closed on its own (Escape, a click outside, the trigger). A close drops
+   * the hover state right here, not on the next change detection, so a pending open can never bring
+   * back a card the person just dismissed and a pointer coming back at once is not cancelled.
+   */
+  protected onOpenChange(next: boolean): void {
+    this.open.set(next);
+    if (!next) this.resetHover();
+  }
+
   /** The pointer rests on the name: opens the card after a short pause. */
   protected onTriggerEnter(): void {
     if (!this.hoverEnabled()) return;
@@ -259,7 +259,7 @@ export class UserMiniProfileComponent {
   protected onClick(event: MouseEvent): void {
     if (!this.hoverEnabled() || !isMouseClick(event) || isOnLink(event)) return;
     event.stopPropagation();
-    this.clearHoverTimer();
+    this.resetHover();
     this.open.set(false);
     if (event.ctrlKey || event.metaKey || event.shiftKey) this.openProfileInNewTab();
     else void this.router.navigate(this.profileCommands());
@@ -289,9 +289,17 @@ export class UserMiniProfileComponent {
         // Already open (keyboard, click): leave it as it is, the pointer does not own it.
         if (this.open()) return;
         this.openedByHover = true;
+      } else {
+        this.openedByHover = false;
       }
       this.open.set(open);
     }, delay);
+  }
+
+  /** Forgets any pending hover timer and that the pointer opened the card. */
+  private resetHover(): void {
+    this.clearHoverTimer();
+    this.openedByHover = false;
   }
 
   private clearHoverTimer(): void {

@@ -415,6 +415,37 @@ describe('UserMiniProfileComponent', () => {
       expect(isOpen()).toBe(false);
     });
 
+    it('opens again when the pointer comes back before the close has been flushed', async () => {
+      host().dispatchEvent(new MouseEvent('mouseenter'));
+      await advance(200);
+      host().dispatchEvent(new MouseEvent('mouseleave'));
+      // The close timer fires here and nothing is rendered yet.
+      vi.advanceTimersByTime(300);
+
+      host().dispatchEvent(new MouseEvent('mouseenter'));
+      await settle();
+      await advance(200);
+
+      expect(isOpen()).toBe(true);
+    });
+
+    it('does not take a card reopened with the keyboard for one the pointer opened', async () => {
+      host().dispatchEvent(new MouseEvent('mouseenter'));
+      await advance(200);
+      expect(isOpen()).toBe(true);
+
+      // Closed and opened again before anything is rendered, like a quick Escape and Enter.
+      hoverTrigger().click();
+      hoverTrigger().click();
+      await settle();
+      expect(isOpen()).toBe(true);
+
+      host().dispatchEvent(new MouseEvent('mouseleave'));
+      await advance(1000);
+
+      expect(isOpen()).toBe(true);
+    });
+
     it('goes to the profile when the name is clicked with the mouse', async () => {
       hovered.componentInstance.ref.set('ref-1');
       hovered.detectChanges();
