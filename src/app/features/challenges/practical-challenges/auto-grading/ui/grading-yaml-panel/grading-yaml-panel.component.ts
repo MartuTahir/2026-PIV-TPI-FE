@@ -36,7 +36,7 @@ export interface TargetChangeSummary {
  * 1. State banner with callout according to validation and save readiness.
  * 2. Visual diff of `tests/grading.yml` against the committed version, line summary,
  *    and execution target changes notice.
- * 3. Compiled YAML of this version (`tests/grading.yml` and `tests/grading.retired.json`).
+ * 3. Compiled YAML of this version (`tests/grading.yml`; the reserved ids of deleted tests travel in its `retiredIds`).
  */
 @Component({
   selector: 'app-grading-yaml-panel',
@@ -77,12 +77,6 @@ export class GradingYamlPanelComponent {
   /** Execution target change, if modified compared to the saved target. */
   readonly targetChange = input<TargetChangeSummary | null>(null);
 
-  /** Logical deleted card ids reserved and never reused. */
-  readonly retiredIds = input<readonly string[]>([]);
-
-  /** Previously published retired json string, if any. */
-  readonly publishedRetiredJson = input<string | null>(null);
-
   /** Emitted when the user clicks "Revisar" in the error banner. */
   readonly review = output<void>();
 
@@ -91,17 +85,6 @@ export class GradingYamlPanelComponent {
 
   /** Id of the "changes" heading, unique per panel instance. */
   readonly diffTitleId = `grading-yaml-panel-${nextPanelId++}-diff-title`;
-
-  /** Formatted JSON representation of retired test identifiers. */
-  readonly retiredJson = computed(() =>
-    JSON.stringify(
-      {
-        retired: this.retiredIds().map(id => ({ id })),
-      },
-      null,
-      2,
-    ),
-  );
 
   /** Whether a published version exists, so the panel explains the difference. */
   readonly hasPublishedVersion = computed(() => this.publishedYaml() !== null);
@@ -122,19 +105,8 @@ export class GradingYamlPanelComponent {
   /** Whether the execution target has changed. */
   readonly targetChanged = computed(() => this.targetChange() !== null);
 
-  /** Whether retired tests have changed compared to the published state. */
-  readonly retiredChanged = computed(() => {
-    if (this.retiredIds().length === 0 && !this.publishedRetiredJson()) {
-      return false;
-    }
-    const defaultJson = JSON.stringify({ retired: [] }, null, 2);
-    return this.retiredJson() !== (this.publishedRetiredJson() ?? defaultJson);
-  });
-
-  /** Whether any change exists across YAML, target, or retired files. */
-  readonly hasAnyChange = computed(
-    () => this.hasYamlChanges() || this.targetChanged() || this.retiredChanged(),
-  );
+  /** Whether any change exists in the YAML or the execution target. */
+  readonly hasAnyChange = computed(() => this.hasYamlChanges() || this.targetChanged());
 
   /** State banner category driving tone and message. */
   readonly bannerState = computed<

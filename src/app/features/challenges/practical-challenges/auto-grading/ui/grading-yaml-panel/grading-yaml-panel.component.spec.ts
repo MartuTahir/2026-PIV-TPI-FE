@@ -33,7 +33,6 @@ describe('GradingYamlPanelComponent', () => {
     pointsTotal?: number;
     cardErrors?: { name: string; error: string }[];
     targetChange?: { from: string; to: string } | null;
-    retiredIds?: string[];
   }): void {
     fixture.componentRef.setInput('compiledYaml', config.compiled ?? COMPILED);
     fixture.componentRef.setInput('publishedYaml', config.published);
@@ -44,7 +43,6 @@ describe('GradingYamlPanelComponent', () => {
       'targetChange',
       config.targetChange !== undefined ? config.targetChange : null,
     );
-    fixture.componentRef.setInput('retiredIds', config.retiredIds ?? []);
     fixture.detectChanges();
   }
 
@@ -201,16 +199,14 @@ describe('GradingYamlPanelComponent', () => {
     );
   });
 
-  it('renders retired tests section with JSON representation', () => {
+  it('shows the reserved ids of deleted tests inside the YAML and offers no separate retired file', () => {
     render({
       published: null,
-      retiredIds: ['old-suite-1', 'old-suite-2'],
+      compiled: 'schemaVersion: 1\nprofile: java21-junit\nretiredIds:\n  - old-suite-1\n  - old-suite-2\n',
     });
 
-    expect(text()).toContain('tests/grading.retired.json');
-    expect(text()).toContain(
-      'Pruebas eliminadas: su identificador queda reservado y no se vuelve a usar.',
-    );
-    expect(fixture.componentInstance.retiredJson()).toContain('old-suite-1');
+    expect(text()).toContain('retiredIds:');
+    expect(text()).toContain('old-suite-1');
+    expect(text()).not.toContain('grading.retired.json');
   });
 });

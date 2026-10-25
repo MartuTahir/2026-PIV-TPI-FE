@@ -48,6 +48,12 @@ class DryRunSectionStubComponent {
 class GradingYamlPanelStubComponent {
   readonly compiledYaml = input.required<string>();
   readonly publishedYaml = input<string | null>(null);
+  readonly cardsCount = input<number>(0);
+  readonly pointsTotal = input<number>(100);
+  readonly cardErrors = input<readonly any[]>([]);
+  readonly targetChange = input<any>(null);
+  readonly retiredIds = input<readonly string[]>([]);
+  readonly review = output<void>();
 }
 
 const SAMPLE_PROFILE: GradingProfile = {
@@ -78,6 +84,7 @@ describe('AutoGradingPageComponent', () => {
   const memoryOptionsSignal = signal<number[]>([]);
   const yamlInvalidSignal = signal<boolean>(false);
   const cardsSignal = signal<TestCard[]>([]);
+  const cardErrorsSignal = signal<Record<string, Record<string, string>>>({});
   const suitesUnsupportedSignal = signal<boolean>(false);
   const validationSignal = signal<GradingValidationState>(initialGradingValidationState);
   const compiledYamlSignal = signal<string>('schemaVersion: 1\nprofile: java21-junit\n');
@@ -104,6 +111,7 @@ describe('AutoGradingPageComponent', () => {
   const setChallengeIdMock = vi.fn();
   const gradingYamlChangedMock = vi.fn();
   const clearServerErrorsMock = vi.fn();
+  const markAllTouchedMock = vi.fn();
 
   const storeMock = {
     profiles: profilesSignal,
@@ -128,6 +136,8 @@ describe('AutoGradingPageComponent', () => {
     gradingYamlChanged: gradingYamlChangedMock,
     validation: validationSignal,
     clearServerErrors: clearServerErrorsMock,
+    cardErrors: cardErrorsSignal,
+    markAllTouched: markAllTouchedMock,
   };
 
   beforeEach(() => {
@@ -144,6 +154,8 @@ describe('AutoGradingPageComponent', () => {
     suitesUnsupportedSignal.set(false);
     validationSignal.set(initialGradingValidationState);
     compiledYamlSignal.set('schemaVersion: 1\nprofile: java21-junit\n');
+    cardErrorsSignal.set({});
+    Element.prototype.scrollIntoView = vi.fn();
 
     targetService.get.mockReset().mockReturnValue(of(TARGET_ASSIGNMENT));
     targetService.assign.mockReset();
@@ -170,6 +182,13 @@ describe('AutoGradingPageComponent', () => {
             'El archivo tests/grading.yml contiene errores o no es un mapeo válido.',
           'grading.errors.UNSUPPORTED_PROFILE': 'El perfil no está disponible en el Sandbox.',
           'grading.errors.LIMIT_EXCEEDED': 'Supera el máximo de {{ max }}.',
+          'autoGrading.saveBar.profileResetLimits':
+            'Los límites vuelven a los predefinidos de {{ profile }}: {{ timeout }} s y {{ memory }} MB. Si querías otros, elegilos de nuevo.',
+          'autoGrading.saveBar.blockedLimits': 'Aplicá o descartá los cambios de la sección de ejecución.',
+          'autoGrading.saveBar.blockedErrorsOne': 'Hay 1 prueba con errores.',
+          'autoGrading.saveBar.blockedErrorsMany': 'Hay {{ count }} pruebas con errores.',
+          'autoGrading.saveBar.blockedEmpty': 'Agregá al menos una prueba.',
+          'autoGrading.saveBar.blockedPoints': 'Los puntos suman {{ total }}: tienen que sumar 100.',
           'autoGrading.yamlPanel.open': 'Ver YAML y cambios',
           'autoGrading.yamlPanel.title': 'YAML y cambios',
           'autoGrading.yamlPanel.subtitle':
@@ -1302,5 +1321,181 @@ suites: []
     stub.publish.emit();
 
     expect(emitted).toBe(1);
+  });
+
+  describe('E6 — Save bar, Unsaved Changes, and Profile notices', () => {
+    beforeEach(() => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set(SAMPLE_PROFILE.id);
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      fixture.detectChanges();
+    });
+
+    it('renders app-save-bar at the bottom of the page', () => {
+      const saveBar = fixture.nativeElement.querySelector('app-save-bar');
+      expect(saveBar).not.toBeNull();
+      expect(component.saveBarStatus()).toBe('none');
+      expect(component.isDirty()).toBe(false);
+      expect(component.canLeave()).toBe(true);
+    });
+
+    const validCard = (): TestCard => ({
+      uid: 'card-1',
+      typeId: 'methods',
+      name: 'Suma',
+      id: 'suma',
+      idEdited: false,
+      points: 100,
+      scoring: 'proportional',
+      visibility: 'tests',
+      className: 'ej4.SumaTest',
+      methods: ['suma'],
+      collapsed: false,
+    });
+
+    /** A saved baseline with one valid card, then an edit that leaves it ready to save. */
+    function editSoItIsReadyToSave(): void {
+      cardsSignal.set([validCard()]);
+      compiledYamlSignal.set('schemaVersion: 1\nprofile: java21-junit\nsuites: [a]\n');
+      fixture.detectChanges();
+      compiledYamlSignal.set('schemaVersion: 1\nprofile: java21-junit\nsuites: [b]\n');
+      fixture.detectChanges();
+    }
+
+    it('starts with nothing to save: the baseline is the YAML compiled when the profiles load', () => {
+      expect(component.isDirty()).toBe(false);
+      expect(component.saveBarStatus()).toBe('none');
+      expect(component.canLeave()).toBe(true);
+    });
+
+    it('reflects ready state and blocks leaving when a card changes', () => {
+      editSoItIsReadyToSave();
+
+      expect(component.isDirty()).toBe(true);
+      expect(component.canLeave()).toBe(false);
+      expect(component.saveBlocker()).toBeNull();
+      expect(component.saveBarStatus()).toBe('ready');
+    });
+
+    it('is blocked, with the reason, while the limits editor has changes not applied yet', () => {
+      component.openLimitsEditor();
+      component.onTimeoutChange(60);
+      fixture.detectChanges();
+
+      expect(component.isDirty()).toBe(true);
+      expect(component.canLeave()).toBe(false);
+      expect(component.saveBlocker()?.key).toBe('s1');
+      expect(component.saveBarStatus()).toBe('blocked');
+    });
+
+    it('shows blocked state with errors blocker when card validation errors exist', () => {
+      compiledYamlSignal.set('schemaVersion: 1\nprofile: java21-junit\nsuites: [changed]\n');
+      cardErrorsSignal.set({ 'card-1': { name: 'Falta nombre' } });
+      cardsSignal.set([
+        {
+          uid: 'card-1',
+          typeId: 'methods',
+          name: '',
+          id: 'test-1',
+          idEdited: false,
+          points: null,
+          scoring: 'proportional',
+          visibility: 'tests',
+          className: '',
+          methods: [],
+          collapsed: false,
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(component.saveBlocker()?.key).toBe('errors');
+      expect(component.saveBarStatus()).toBe('blocked');
+    });
+
+    it('navigates to first error when onBlockedSave is triggered', () => {
+      component.yamlDrawerOpen.set(true);
+
+      component.reviewFirstError();
+
+      expect(component.yamlDrawerOpen()).toBe(false);
+      expect(markAllTouchedMock).toHaveBeenCalled();
+    });
+
+    it('emits gradingYamlChange and marks saved when onSave is called while ready', () => {
+      let savedYaml: string | null = null;
+      component.gradingYamlChange.subscribe(yaml => {
+        savedYaml = yaml;
+      });
+
+      editSoItIsReadyToSave();
+
+      component.onSave();
+
+      expect(component.isSaving()).toBe(false);
+      expect(component.justSaved()).toBe(true);
+      expect(component.saveBarStatus()).toBe('saved');
+      expect(component.isDirty()).toBe(false);
+      expect(savedYaml).toBe('schemaVersion: 1\nprofile: java21-junit\nsuites: [b]\n');
+    });
+
+    it('shows a single combined profileNote callout when profile changes in limits editor', () => {
+      const otherProfile: GradingProfile = {
+        id: 'python3-pytest',
+        displayName: 'Python 3 + PyTest',
+        desktopToolchainImage: null,
+        cardTypes: [],
+        limits: {
+          defaultTimeoutSec: 60,
+          maxTimeoutSec: 180,
+          timeoutOptionsSec: [30, 60],
+          defaultMemoryMb: 512,
+          maxMemoryMb: 1024,
+          memoryOptionsMb: [256, 512],
+        },
+      };
+      profilesSignal.set([SAMPLE_PROFILE, otherProfile]);
+
+      component.openLimitsEditor();
+      fixture.detectChanges();
+      expect(component.profileNote()).toBeNull();
+
+      selectProfileMock.mockImplementation(id => selectedProfileIdSignal.set(id));
+      component.onProfileChange(otherProfile.id);
+      fixture.detectChanges();
+
+      const note = component.profileNote();
+      expect(note).not.toBeNull();
+      expect(note?.lines.length).toBeGreaterThanOrEqual(1);
+      expect(note?.lines[0]).toContain(
+        'Los límites vuelven a los predefinidos de Python 3 + PyTest',
+      );
+
+      const callouts = fixture.nativeElement.querySelectorAll('.auto-grading-profile-note-callout');
+      expect(callouts.length).toBe(1);
+    });
+
+    it('triggers preventDefault on beforeunload when isDirty is true', () => {
+      editSoItIsReadyToSave();
+
+      const event = new Event('beforeunload');
+      const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+
+      component.onBeforeUnload(event as BeforeUnloadEvent);
+
+      expect(preventDefaultSpy).toHaveBeenCalled();
+      expect((event as any).returnValue).toBe(true);
+    });
+
+    it('toggles showToTop when window scroll exceeds 500px', () => {
+      Object.defineProperty(window, 'scrollY', { value: 600, writable: true });
+      component.onWindowScroll();
+      expect(component.showToTop()).toBe(true);
+
+      Object.defineProperty(window, 'scrollY', { value: 200, writable: true });
+      component.onWindowScroll();
+      expect(component.showToTop()).toBe(false);
+    });
   });
 });

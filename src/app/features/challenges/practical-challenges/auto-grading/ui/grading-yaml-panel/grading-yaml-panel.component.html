@@ -14,8 +14,7 @@
           <ul class="diff-extra">
             @for (err of displayedErrors(); track err.name) {
               <li>
-                <strong>{{ err.name || 'Sin nombre' }}</strong>
-                : {{ err.error }}
+                <strong>{{ err.name || ('autoGrading.cards.unnamed' | t) }}</strong>: {{ err.error }}
               </li>
             }
             @if (remainingErrorsCount() > 0) {
@@ -133,19 +132,6 @@
       [code]="compiledYaml()"
       language="yaml"
       [filename]="'grading.yml'"
-      [showCopyButton]="true"
-    />
-
-    <p class="grading-yaml-panel-filename">
-      <strong>{{ 'autoGrading.yamlPanel.retiredTitle' | t }}</strong>
-    </p>
-    <p class="import-help">
-      {{ 'autoGrading.yamlPanel.retiredDescription' | t }}
-    </p>
-    <generic-code-block
-      [code]="retiredJson()"
-      language="json"
-      [filename]="'grading.retired.json'"
       [showCopyButton]="true"
     />
   </section>
