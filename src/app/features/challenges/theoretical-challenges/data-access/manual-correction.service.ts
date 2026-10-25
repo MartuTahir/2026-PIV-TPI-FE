@@ -2,6 +2,7 @@ import { Injectable, InjectionToken, computed, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
 import { ChallengeResponse } from '../../types/challenge-response';
 
 import { OWN_THEORETICAL_CHALLENGES_PATH } from './integrity-review.service';
@@ -111,7 +112,8 @@ export class ManualCorrectionService {
 
   /**
    * Settles the grade of one open answer. Grading is an imperative mutation,
-   * so it stays an Observable.
+   * so it stays an Observable. The correction page shows its own error, so the global toast
+   * stays quiet.
    * @param correctionId the answer to grade
    * @param points the grade out of 100
    * @param reason the mandatory reason when re-grading an already settled score (HU34)
@@ -133,12 +135,14 @@ export class ManualCorrectionService {
     return this.httpService.post<SettledCorrection, SettleCorrectionRequest>(
       settleCorrectionEndpoint(correctionId),
       payload,
+      { context: skipErrorToast() },
     );
   }
 
   /**
    * Settles the grade Tema 07 suggests (HU123). The service answers 409 when
-   * the answer has no suggestion, already has a grade or its deadline passed.
+   * the answer has no suggestion, already has a grade or its deadline passed. Like
+   * {@link settle}, the page shows its own error, so the global toast stays quiet.
    * @param correctionId the answer to grade
    * @param teacherFeedback what the student reads; blank, the student sees no text
    * @returns the settled grade
@@ -150,6 +154,7 @@ export class ManualCorrectionService {
     return this.httpService.post<SettledCorrection, AcceptSuggestionRequest>(
       acceptSuggestionEndpoint(correctionId),
       feedbackOf(teacherFeedback),
+      { context: skipErrorToast() },
     );
   }
 

@@ -14,29 +14,8 @@ import {
   unitWithZoneNodes,
   withSubsections,
 } from '../data-access/roadmap/roadmap.models';
-import { combinedRuleOf, flatRule, ruleLeaves } from './rule-tree';
+import { flatRule } from './rule-tree';
 import { missingRuleOf } from './missing-rule';
-
-/**
- * Nodes above `nodeId` in its own unit. Only they can be its prerequisites: node rules live inside
- * a unit (the order between units is a rule of the units, not of their nodes), never point forward
- * and can never close a cycle. Empty for the first node of a unit and for an unknown node.
- */
-export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
-  for (const section of withSubsections(sections)) {
-    const editable = section.activities.filter(isEditableActivity);
-    const index = editable.findIndex(activity => activity.id === nodeId);
-    if (index >= 0) return editable.slice(0, index);
-  }
-  return [];
-}
-
-/** Unit that owns the node, or undefined when no unit has it. */
-function unitOfNode(sections: Section[], nodeId: string): Section | undefined {
-  return withSubsections(sections).find(section =>
-    section.activities.some(activity => activity.id === nodeId),
-  );
-}
 
 /** Something a rule can require: a node or a unit, with what to show under its name. */
 export interface RuleCandidate {
@@ -46,49 +25,40 @@ export interface RuleCandidate {
   /** Requiring it would close a cycle. */
   readonly blocked: boolean;
   /**
-   * A saved prerequisite that no longer comes before the node (one of them was moved). It cannot
-   * be required anymore, but it stays enabled so the teacher can take it out of the rule.
+   * Unit rules only: a saved prerequisite that no longer comes before the unit. It cannot be
+   * required anymore, but it stays enabled so the teacher can take it out of the rule.
    */
   readonly misplaced?: boolean;
 }
 
 /**
- * What the rule of a node can require: the nodes above it in its unit, plus any prerequisite saved
- * before (so it can be removed). A node that would close a cycle comes blocked unless saved. A saved
- * one that no longer comes before the node comes `misplaced`: a rule can only look backwards, so it
- * is flagged, but never blocked, since a blocked one could not be taken out of the rule.
+ * What the rule of a node can require: every other mandatory node of the roadmap, in any unit and
+ * regardless of order, plus any prerequisite already saved (so it can be removed). Order no longer
+ * matters; the only limits are the ones the backend enforces: a boundary node is never offered and
+ * an optional node cannot be a prerequisite, while a node that would close a cycle comes blocked
+ * unless it is already saved.
  */
 export function nodeRuleCandidates(
   sections: Section[],
   connections: Connection[],
   nodeId: string,
 ): RuleCandidate[] {
-  const beforeList = nodesBefore(sections, nodeId);
-  const before = new Set(beforeList.map(node => node.id));
   const editableConnections = connectionsWithoutBoundary(sections, connections);
   const saved = new Set(prerequisitesOf(editableConnections, nodeId));
   const blocked = nodesThatWouldCloseCycle(editableConnections, nodeId);
-  const editedUnitId = unitOfNode(sections, nodeId)?.id;
-  // `nodesBefore` is exactly what sits above the node, so its length is the node's own position.
-  const editedIndex = beforeList.length;
-  return withSubsections(sections).flatMap(section => {
-    // Only the node's own unit has an order to compare: a prerequisite saved in another unit keeps
-    // its own position there, so this one never judges it.
-    const sameUnit = section.id === editedUnitId;
-    const editable = section.activities.filter(isEditableActivity);
-    return editable
-      .filter(node => before.has(node.id) || saved.has(node.id))
-      .map(node => {
-        const index = editable.findIndex(activity => activity.id === node.id);
-        return {
-          id: node.id,
-          name: node.name,
-          detail: section.name,
-          blocked: blocked.has(node.id) && !saved.has(node.id),
-          misplaced: sameUnit && index >= editedIndex,
-        };
-      });
-  });
+  return withSubsections(sections).flatMap(section =>
+    section.activities
+      .filter(isEditableActivity)
+      .filter(node => node.id !== nodeId && (node.isMandatory || saved.has(node.id)))
+      .map(node => ({
+        id: node.id,
+        name: node.name,
+        detail: sectionPath(sections, section.id)
+          .map(step => step.name)
+          .join(' › '),
+        blocked: blocked.has(node.id) && !saved.has(node.id),
+      })),
+  );
 }
 
 /**
@@ -149,50 +119,9 @@ export function unitRuleCandidates(sections: Section[], sectionId: string): Rule
     }));
 }
 
-/** Node right above `nodeId` in its unit: the one it requires by default. Undefined for the first. */
-export function previousInUnit(section: Section, nodeId: string): Activity | undefined {
-  const index = section.activities.findIndex(activity => activity.id === nodeId);
-  return index > 0 ? section.activities[index - 1] : undefined;
-}
-
 /** Current prerequisites of a node: the origins of the edges that point to it. */
 export function prerequisitesOf(connections: readonly Connection[], nodeId: string): string[] {
   return connections.filter(c => c.nodeDestinationId === nodeId).map(c => c.nodeOriginId);
-}
-
-/**
- * Prerequisites a move leaves pointing forward: moving `movedId` before/after `targetId` (as
- * `reorderActivity` does) breaks every edge of the moved node whose origin no longer sits above its
- * destination. Edges between other nodes keep their direction, and edges to another unit are not
- * judged. An edge of the moved node that already pointed forward before the move goes too, on
- * purpose: it can never unlock, and the teacher just touched that node. Maps each destination node
- * to the origins to unlink; empty when nothing breaks. A grouped rule (HU-59) keeps its
- * prerequisites in `node.rule`, so they are read from there.
- */
-export function prerequisitesBrokenByMove(
-  activities: readonly Activity[],
-  connections: readonly Connection[],
-  movedId: string,
-  targetId: string,
-  before: boolean,
-): Map<string, string[]> {
-  const order = activities.filter(activity => activity.id !== movedId).map(activity => activity.id);
-  const at = order.indexOf(targetId);
-  if (at < 0 || !activities.some(activity => activity.id === movedId)) return new Map();
-  order.splice(before ? at : at + 1, 0, movedId);
-  const broken = new Map<string, string[]>();
-  for (const node of activities) {
-    const grouped = combinedRuleOf(node);
-    const origins = grouped ? ruleLeaves(grouped) : prerequisitesOf(connections, node.id);
-    const gone = origins.filter(
-      origin =>
-        (origin === movedId || node.id === movedId) &&
-        order.includes(origin) &&
-        order.indexOf(origin) >= order.indexOf(node.id),
-    );
-    if (gone.length > 0) broken.set(node.id, gone);
-  }
-  return broken;
 }
 
 /**
@@ -215,31 +144,6 @@ export function nodesThatWouldCloseCycle(connections: Connection[], nodeId: stri
   return reached;
 }
 
-/**
- * Warnings of the HU-13 rule "first unit without prerequisites" (the student's way in). The
- * backend does not enforce it, so the form only warns and never blocks:
- * - `first-node`: the very first node of the roadmap gets any prerequisite;
- * - `first-unit-depends-on-other-unit`: a node of the first unit requires a node of another unit.
- */
-export type FirstUnitWarning = 'first-node' | 'first-unit-depends-on-other-unit';
-
-export function firstUnitWarnings(
-  sections: Section[],
-  nodeId: string,
-  prerequisiteIds: string[],
-): FirstUnitWarning[] {
-  const firstUnit = sections[0];
-  if (!firstUnit || prerequisiteIds.length === 0) return [];
-  const editable = firstUnit.activities.filter(isEditableActivity);
-  const firstUnitIds = new Set(editable.map(a => a.id));
-  if (!firstUnitIds.has(nodeId)) return [];
-  if (editable[0]?.id === nodeId) return ['first-node'];
-  return prerequisiteIds.some(id => !firstUnitIds.has(id))
-    ? ['first-unit-depends-on-other-unit']
-    : [];
-}
-
-/** Nodes the student already completed, the only way a prerequisite is satisfied. */
 function completedNodeIds(progress: Progress): Set<string> {
   return new Set(
     progress.nodes.filter(node => node.status === 'completed').map(node => node.nodeId),

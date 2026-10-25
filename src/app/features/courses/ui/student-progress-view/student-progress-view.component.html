@@ -106,12 +106,16 @@
                 />
                 <div class="level-xp">
                   @if (level.levelXp > 0) {
-                    <generic-xp-bar
-                      [currentXp]="level.currentXp"
-                      [levelXp]="level.levelXp"
-                      [level]="level.level"
-                      [levelLabel]="'dashboard.studentProgress.level.label' | t"
-                      [caption]="'dashboard.studentProgress.level.xpUnit' | t"
+                    <!-- TODO(ui-kit#227): restore GenericXpBar once its progressbar has a name. -->
+                    <p class="hint">
+                      {{ level.currentXp }} / {{ level.levelXp }}
+                      {{ 'dashboard.studentProgress.level.xpUnit' | t }}
+                    </p>
+                    <generic-progress
+                      [value]="level.currentXp"
+                      [max]="level.levelXp"
+                      tone="gold"
+                      [label]="xpLabel(level.currentXp, level.levelXp)"
                     />
                   }
                   @if (level.maxLevel) {

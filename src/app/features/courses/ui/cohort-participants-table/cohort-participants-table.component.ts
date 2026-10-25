@@ -1,7 +1,7 @@
 import { NgStyle } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 
-import { GenericBadge, GenericEmptyState, GenericPagination } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericEmptyState, GenericPagination, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
@@ -17,6 +17,8 @@ import {
   getParticipantRoleBadge,
   getParticipantStatusBadge,
   isParticipantInactive,
+  getParticipantGroups,
+  isParticipantInGroup,
 } from '../../data-access/cohort-participant.models';
 import { ParticipantGroupsMenuComponent } from '../participant-groups-menu/participant-groups-menu.component';
 import { ParticipantRowActionsComponent } from '../participant-row-actions/participant-row-actions.component';
@@ -41,6 +43,7 @@ export type ParticipantSortDir = 'asc' | 'desc';
     GenericBadge,
     GenericEmptyState,
     GenericPagination,
+    GenericTooltip,
     ParticipantGroupsMenuComponent,
     ParticipantRowActionsComponent,
     TPipe,
@@ -159,9 +162,14 @@ export class CohortParticipantsTableComponent {
     const translate = (key: string, params?: Record<string, string | number>): string =>
       this.i18n.t(key, params);
     if (typeof participantOrDate === 'object' && participantOrDate !== null) {
-      return formatRelativeTime(getParticipantLastConnection(participantOrDate), translate);
+      return formatRelativeTime(
+        getParticipantLastConnection(participantOrDate),
+        translate,
+        Date.now(),
+        this.i18n.locale(),
+      );
     }
-    return formatRelativeTime(participantOrDate, translate);
+    return formatRelativeTime(participantOrDate, translate, Date.now(), this.i18n.locale());
   }
 
   getRoleTone(role: CohortParticipantRole): 'cyan' | 'neutral' {
@@ -201,30 +209,8 @@ export class CohortParticipantsTableComponent {
     );
   }
 
-  getParticipantGroups(participant: CohortParticipant): CohortGroup[] {
-    if (participant.role !== 'STUDENT') {
-      return [];
-    }
-    if (participant.groups && participant.groups.length > 0) {
-      return participant.groups;
-    }
-    // Fallback if participant only had groupId or groupName from legacy mock
-    if (participant.groupName) {
-      return [
-        {
-          id: participant.groupId ?? participant.groupName,
-          name: participant.groupName,
-          courseCohortId: '',
-        },
-      ];
-    }
-    return [];
-  }
-
-  isParticipantInGroup(participant: CohortParticipant, groupId: string): boolean {
-    const groups = this.getParticipantGroups(participant);
-    return groups.some(g => g.id === groupId || g.name === groupId);
-  }
+  readonly getParticipantGroups = getParticipantGroups;
+  readonly isParticipantInGroup = isParticipantInGroup;
 
   toggleGroupOption(participant: CohortParticipant, group: CohortGroup): void {
     if (participant.role !== 'STUDENT' || this.isInactive(participant)) {

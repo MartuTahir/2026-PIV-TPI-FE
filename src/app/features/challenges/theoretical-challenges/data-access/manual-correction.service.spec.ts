@@ -3,6 +3,7 @@ import { of } from 'rxjs';
 import { Mock, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import {
   ManualCorrectionService,
   PENDING_BY_CONTENT_PATH,
@@ -75,7 +76,11 @@ describe('ManualCorrectionService.settle (HU34)', () => {
     const service = TestBed.inject(ManualCorrectionService);
     service.settle('c-1', 80).subscribe();
 
-    expect(postSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1', { points: 80 });
+    expect(postSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1',
+      { points: 80 },
+      expect.anything(),
+    );
   });
 
   it('posts points and trimmed reason when modifying an already settled grade', () => {
@@ -91,10 +96,29 @@ describe('ManualCorrectionService.settle (HU34)', () => {
     const service = TestBed.inject(ManualCorrectionService);
     service.settle('c-1', 75, '   se contempló el punto 3   ').subscribe();
 
-    expect(postSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1', {
-      points: 75,
-      reason: 'se contempló el punto 3',
+    expect(postSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1',
+      { points: 75, reason: 'se contempló el punto 3' },
+      expect.anything(),
+    );
+  });
+
+  it('keeps the global toast quiet on a failed grade: the page shows its own error', () => {
+    const postSpy = vi
+      .fn()
+      .mockReturnValue(of({ correctionId: 'c-1', pointsObtained: 80, challengeGraded: false }));
+    TestBed.configureTestingModule({
+      providers: [
+        ManualCorrectionService,
+        { provide: HttpGenericService, useValue: { post: postSpy, resource: vi.fn() } },
+      ],
     });
+
+    TestBed.inject(ManualCorrectionService).settle('c-1', 80).subscribe();
+
+    const options = postSpy.mock.calls[0][2] as
+      { context: import('@angular/common/http').HttpContext } | undefined;
+    expect(options?.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });
 
@@ -104,10 +128,11 @@ describe('ManualCorrectionService teacher feedback (HU123)', () => {
 
     service.settle('c-1', 25, null, '  Muy bien explicado.  ').subscribe();
 
-    expect(postSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1', {
-      points: 25,
-      teacherFeedback: 'Muy bien explicado.',
-    });
+    expect(postSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1',
+      { points: 25, teacherFeedback: 'Muy bien explicado.' },
+      expect.anything(),
+    );
   });
 
   it('sends the feedback together with the reason of a re-grade', () => {
@@ -115,11 +140,11 @@ describe('ManualCorrectionService teacher feedback (HU123)', () => {
 
     service.settle('c-1', 25, 'otro criterio', 'Revisá el punto 2.').subscribe();
 
-    expect(postSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1', {
-      points: 25,
-      reason: 'otro criterio',
-      teacherFeedback: 'Revisá el punto 2.',
-    });
+    expect(postSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1',
+      { points: 25, reason: 'otro criterio', teacherFeedback: 'Revisá el punto 2.' },
+      expect.anything(),
+    );
   });
 
   it('leaves out a blank feedback, so a re-grade keeps the previous one', () => {
@@ -127,7 +152,11 @@ describe('ManualCorrectionService teacher feedback (HU123)', () => {
 
     service.settle('c-1', 25, null, '   ').subscribe();
 
-    expect(postSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1', { points: 25 });
+    expect(postSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1',
+      { points: 25 },
+      expect.anything(),
+    );
   });
 });
 
@@ -143,6 +172,7 @@ describe('ManualCorrectionService.acceptSuggestion (HU123)', () => {
     expect(postSpy).toHaveBeenCalledWith(
       '/theoretical-challenge/corrections/c-1/accept-suggestion',
       { teacherFeedback: 'Bien, faltó un ejemplo.' },
+      expect.anything(),
     );
     expect(settled).toEqual({ correctionId: 'c-1', pointsObtained: 25, challengeGraded: false });
   });
@@ -157,12 +187,24 @@ describe('ManualCorrectionService.acceptSuggestion (HU123)', () => {
       1,
       '/theoretical-challenge/corrections/c-1/accept-suggestion',
       {},
+      expect.anything(),
     );
     expect(postSpy).toHaveBeenNthCalledWith(
       2,
       '/theoretical-challenge/corrections/c-1/accept-suggestion',
       {},
+      expect.anything(),
     );
+  });
+
+  it('keeps the global toast quiet when accepting fails: the page shows its own error', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.acceptSuggestion('c-1').subscribe();
+
+    const options = postSpy.mock.calls[0][2] as
+      { context: import('@angular/common/http').HttpContext } | undefined;
+    expect(options?.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });
 

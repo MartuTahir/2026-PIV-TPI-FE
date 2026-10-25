@@ -38,11 +38,13 @@ const fixedCents = (raw: string): number => {
  * are never touched. With nothing left, the automatic questions get 0 and the quiz reports it.
  * @param entries the questions, in order
  * @param fullScore the full score of the quiz, in cents
+ * @param locale the locale the filled-in points are written in
  * @returns the same entries with the automatic points filled in
  */
 export function rebalancePoints<T extends QuizPointsEntry>(
   entries: readonly T[],
   fullScore: number,
+  locale?: string,
 ): T[] {
   const automatic = entries.filter(entry => !entry.locked).length;
   if (automatic === 0) return [...entries];
@@ -57,6 +59,6 @@ export function rebalancePoints<T extends QuizPointsEntry>(
     if (entry.locked) return entry;
     const cents = base + (leftover > 0 ? 1 : 0);
     if (leftover > 0) leftover--;
-    return { ...entry, pointsInput: formatCents(cents) };
+    return { ...entry, pointsInput: formatCents(cents, locale) };
   });
 }

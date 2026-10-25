@@ -62,11 +62,13 @@ const REVIEW: SuggestionView = { kind: 'review' };
  * unknown status, outcome or reason as a verdict: those ask to review it.
  * @param suggestion the suggestion of the answer, if any
  * @param scale the scale the professor reads grades in
+ * @param locale the language the points are written in, for the decimal separator
  * @returns the case to show
  */
 export const suggestionView = (
   suggestion: CorrectionSuggestion | null | undefined,
   scale: GradeScale,
+  locale?: string,
 ): SuggestionView => {
   if (!suggestion) {
     return { kind: 'none' };
@@ -79,13 +81,17 @@ export const suggestionView = (
     case 'NO_ORIGIN':
       return { kind: 'noMaterial' };
     case 'SUGGESTED':
-      return suggestedView(suggestion, scale);
+      return suggestedView(suggestion, scale, locale);
     default:
       return REVIEW;
   }
 };
 
-const suggestedView = (suggestion: CorrectionSuggestion, scale: GradeScale): SuggestionView => {
+const suggestedView = (
+  suggestion: CorrectionSuggestion,
+  scale: GradeScale,
+  locale?: string,
+): SuggestionView => {
   const { aiOutcome, reviewReason, correct, suggestedPoints } = suggestion;
   if (aiOutcome === 'UNAVAILABLE') {
     return { kind: 'unavailable' };
@@ -102,7 +108,7 @@ const suggestedView = (suggestion: CorrectionSuggestion, scale: GradeScale): Sug
   if (correct == null || suggestedPoints == null) {
     return REVIEW;
   }
-  const points = formatInScale(suggestedPoints, scale);
+  const points = formatInScale(suggestedPoints, scale, locale);
   switch (aiOutcome) {
     case 'APPLIED':
       return { kind: 'rubric', met: correct, points, justification: suggestion.justification };

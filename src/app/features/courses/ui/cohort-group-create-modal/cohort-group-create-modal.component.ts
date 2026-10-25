@@ -22,6 +22,7 @@ import { CohortGroup } from '../../data-access/cohort-groups.models';
   template: `
     <form (submit)="onSubmit($event)">
       <generic-drawer
+        [closeLabel]="'common.actions.close' | t"
         [open]="true"
         [title]="(group() ? 'courses.groupEdit.title' : 'courses.groups.create') | t"
         [subtitle]="(group() ? 'courses.groupEdit.subtitle' : 'courses.groupCreate.subtitle') | t"

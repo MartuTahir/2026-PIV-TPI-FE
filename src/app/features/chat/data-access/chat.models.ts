@@ -20,9 +20,128 @@ export interface ChatRoom {
   readonly name: string;
 }
 
-/** Room kinds stored by the notifications chat API. */
+/**
+ * Room kinds stored by the notifications chat API. `DIRECT` is the global 1:1 chat and
+ * `FRIEND_GROUP` a group the students made themselves, bound to no course (HU-06).
+ */
 export type ConversationKind =
-  'STUDENT_PAIR' | 'STUDENT_TEACHER' | 'STAFF' | 'ADMIN_DIRECT' | 'GROUP';
+  | 'STUDENT_PAIR'
+  | 'STUDENT_TEACHER'
+  | 'STAFF'
+  | 'ADMIN_DIRECT'
+  | 'GROUP'
+  | 'DIRECT'
+  | 'FRIEND_GROUP';
+
+/** Folder of a message request: INBOX when the two share an active course, SPAM otherwise. */
+export type MessageRequestFolder = 'INBOX' | 'SPAM';
+
+/**
+ * A message request waiting for the signed-in person: "{Nombre} quiere enviarte un mensaje"
+ * (`GET /api/notifications/chat/requests`). A request from somebody who shares no active course
+ * lands in SPAM.
+ */
+export interface MessageRequest {
+  readonly requestId: string;
+  readonly channelId: string;
+  readonly requesterId: string;
+  /** Display name of the requester; null when Users cannot name them. */
+  readonly requesterName: string | null;
+  readonly requesterRole: string | null;
+  /** First message of the request, shown before accepting it. */
+  readonly preview: string | null;
+  readonly requestedAt: string;
+  readonly folder: MessageRequestFolder;
+  readonly sharedCourses: readonly { readonly courseId: string; readonly name: string }[];
+}
+
+/** One page of message requests and how many there are in all. */
+export interface MessageRequestPage {
+  readonly content: readonly MessageRequest[];
+  readonly totalElements: number;
+}
+
+/**
+ * Body of `POST /api/notifications/chat/requests`.
+ * Opens a request for someone the caller has not written to yet. The room stays closed
+ * until that person accepts.
+ */
+export interface CreateMessageRequest {
+  readonly peerId: string;
+  readonly courseId: string | null;
+  /** Optional first line shown before the other person accepts. */
+  readonly preview: string | null;
+}
+
+/** Answer to accepting a message request: the room both people may now write in. */
+export interface MessageRequestOutcome {
+  readonly requestId: string;
+  readonly channelId: string;
+}
+
+/** Most characters a friend group name may have. */
+export const FRIEND_GROUP_TITLE_MAX_LENGTH = 120;
+
+/**
+ * Most people a friend group may hold, the creator and the pending invitations included. The
+ * backend refuses more.
+ */
+export const FRIEND_GROUP_MAX_MEMBERS = 50;
+
+/** One person a broadcast reaches, in the course room that person shares with the sender. */
+export interface BroadcastRecipient {
+  readonly userId: string;
+  readonly courseId: string;
+}
+
+/**
+ * Body of `POST /api/notifications/chat/broadcasts`.
+ * Sends the same private text to each recipient and stores it in the history.
+ */
+export interface CreateBroadcastRequest {
+  readonly name: string;
+  readonly body: string;
+  readonly recipients: readonly BroadcastRecipient[];
+}
+
+/** Body of `POST /api/notifications/chat/groups`: a name and the people to invite (HU-06). */
+export interface CreateFriendGroupRequest {
+  /** Name of the group; blank stores "Grupo". */
+  readonly title: string;
+  /** People to invite besides the caller; at least one. */
+  readonly memberIds: readonly string[];
+}
+
+/**
+ * An invitation to a friend group waiting for the signed-in person
+ * (`GET /api/notifications/chat/groups/invitations`, HU-06 T03).
+ */
+export interface GroupInvitation {
+  readonly invitationId: string;
+  readonly channelId: string;
+  readonly groupTitle: string;
+  readonly inviterId: string;
+  /** Display name of the inviter; null when Users cannot name them. */
+  readonly inviterName: string | null;
+  readonly invitedAt: string;
+}
+
+/** Room kinds where a block applies (HU-13): the backend refuses sends there in both ways. */
+export const BLOCKABLE_KINDS: readonly ConversationKind[] = ['STUDENT_PAIR', 'DIRECT'];
+
+/** A block the signed-in person placed (`GET /api/notifications/chat/blocks`, HU-13). */
+export interface ChatUserBlock {
+  readonly blockedUserId: string;
+  readonly createdAt: string;
+  readonly active: boolean;
+}
+
+/**
+ * Who stopped a 1:1 chat, if anyone (HU-13). A block cuts the chat both ways: `BY_ME` when the
+ * viewer blocked the other person, `BY_PEER` when a send was refused because the other person
+ * blocked the viewer.
+ */
+export type ChatBlockState = 'NONE' | 'BY_ME' | 'BY_PEER';
 
 /** Who may read or write a room. */
 export type RoomAccess = 'OPEN' | 'CLOSED' | 'HIDDEN';

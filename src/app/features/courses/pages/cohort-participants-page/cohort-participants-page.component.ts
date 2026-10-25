@@ -31,7 +31,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -43,6 +43,7 @@ import {
   getParticipantRoleBadge,
   getParticipantStatusBadge,
   isParticipantInactive,
+  matchesParticipantStatusFilter,
 } from '../../data-access/cohort-participant.models';
 import {
   PARTICIPANT_CSV_COLUMNS,
@@ -162,7 +163,8 @@ export class CohortParticipantsPageComponent {
   private readonly coursesService = inject(CoursesService);
   private readonly cohortGroupsService = inject(CohortGroupsService);
   private readonly rosterUploadService = inject(RosterUploadService);
-  private readonly blobSaver = inject(BLOB_SAVER);
+  /** Saves the generated files: the shared download of core (audit #1314, B-02). */
+  private readonly exportService = inject(ExportService);
   private readonly toast = inject(ToastService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly i18n = inject(I18nPort);
@@ -229,7 +231,7 @@ export class CohortParticipantsPageComponent {
   /** Participant group filter ('', 'UNASSIGNED', or specific group identifier/name). */
   readonly groupFilter = signal<string>('');
 
-  /** Participant status filter ('', 'ACTIVE', 'INACTIVE'). */
+  /** Participant status filter ('' for active and pending, 'ACTIVE', 'PENDING', 'INACTIVE'). */
   readonly statusFilter = signal<string>('');
 
   /** Active sort criterion (Default, Newest connection, Oldest connection). */
@@ -272,12 +274,13 @@ export class CohortParticipantsPageComponent {
     ];
   });
 
-  /** Options of the status filter; `''` lists every status. */
+  /** Options of the status filter; `''` lists the active and pending participants. */
   readonly statusFilterOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
-      { value: '', label: this.i18n.t('courses.participants.allStatuses') },
+      { value: '', label: this.i18n.t('courses.participants.activeAndPendingFilter') },
       { value: 'ACTIVE', label: this.i18n.t('courses.participants.activeFilter') },
+      { value: 'PENDING', label: this.i18n.t('courses.participants.pendingFilter') },
       { value: 'INACTIVE', label: this.i18n.t('courses.participants.inactiveFilter') },
     ];
   });
@@ -563,15 +566,9 @@ export class CohortParticipantsPageComponent {
         }
       }
 
-      // 4. Status filter
-      if (status) {
-        const inactive = isParticipantInactive(participant.status);
-        if (status === 'ACTIVE' && inactive) {
-          return false;
-        }
-        if (status === 'INACTIVE' && !inactive) {
-          return false;
-        }
+      // 4. Status filter: without one, the inactive participants stay out of the list
+      if (!matchesParticipantStatusFilter(participant.status, status)) {
+        return false;
       }
 
       return true;
@@ -1228,7 +1225,10 @@ export class CohortParticipantsPageComponent {
       },
       this.i18n.locale(),
     );
-    this.blobSaver(new Blob([csv], { type: 'text/csv;charset=utf-8' }), this.exportFileName());
+    this.exportService.saveBlob(
+      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+      this.exportFileName(),
+    );
     this.isExportModalOpen.set(false);
     this.toast.show(this.i18n.t('courses.participants.toasts.exported'), { tone: 'green' });
   }
@@ -1270,7 +1270,7 @@ export class CohortParticipantsPageComponent {
   downloadTemplate(): void {
     try {
       const blob = buildRosterTemplateCsv();
-      this.blobSaver(blob, CSV_TEMPLATE_FILE_NAME);
+      this.exportService.saveBlob(blob, CSV_TEMPLATE_FILE_NAME);
       this.toast.show(this.i18n.t('courses.participants.toasts.templateDownloaded'), {
         tone: 'green',
       });

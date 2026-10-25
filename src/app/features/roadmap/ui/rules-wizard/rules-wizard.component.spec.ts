@@ -67,15 +67,15 @@ describe('RulesWizardComponent (rules of a node or a unit)', () => {
     );
 
     expect(text()).toContain('Reglas de «Nodo d»');
-    expect(text()).toContain('¿Qué nodos de la unidad tiene que completar antes?');
+    expect(text()).toContain('¿Qué nodos del curso tiene que completar antes?');
     expect(root().querySelector('generic-select')).toBeNull();
     expect(labels.length).toBe(3);
   });
 
-  it('says there is nothing before the first node of a unit, without steps', () => {
+  it('says there are no other nodes to require, without steps', () => {
     open([]);
 
-    expect(text()).toContain('Es el primer nodo de la unidad');
+    expect(text()).toContain('No hay otros nodos para exigir');
     expect(root().querySelector('generic-stepper')).toBeNull();
     expect(root().querySelector('generic-checkbox')).toBeNull();
   });

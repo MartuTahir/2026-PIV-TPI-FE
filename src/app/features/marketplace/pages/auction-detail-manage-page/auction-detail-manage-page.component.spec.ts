@@ -13,6 +13,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
+import { formatAuctionDateTime } from '../../data-access/auction-manage-view';
 import { AuctionDetailManagePageComponent } from './auction-detail-manage-page.component';
 
 const DETAIL_URL = '/api/market/courses/C1/auctions/a1/detail';
@@ -115,10 +116,10 @@ describe('AuctionDetailManagePageComponent', () => {
         `${textOf(row.querySelector('dt')!).trim()} ${textOf(row.querySelector('dd')!).trim()}`,
     );
     expect(timeline).toEqual([
-      'Apertura 19/10/2026 18:00',
+      `Apertura ${formatAuctionDateTime('2026-10-19T18:00:00')}`,
       'Duración 3 días',
-      'Fase final desde 22/10/2026 17:30',
-      'Cierre 22/10/2026 18:00',
+      `Fase final desde ${formatAuctionDateTime('2026-10-22T17:30:00')}`,
+      `Cierre ${formatAuctionDateTime('2026-10-22T18:00:00')}`,
     ]);
     expect(text()).toContain('Resultado al cierre');
   });

@@ -1,3 +1,6 @@
+import { DEFAULT_SYSTEM_SETTINGS } from '../../../core/config/system-settings';
+import { formatInstant } from '../../../core/format/regional-format';
+import { formatAutoRelative } from '../../../core/format/relative-time';
 import type { UserNotification } from './models/notification.model';
 
 const MINUTE = 60_000;
@@ -58,20 +61,23 @@ export function relativeTime(
     return value;
   }
   const elapsed = Math.max(0, now.getTime() - date.getTime());
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style });
   if (elapsed < JUST_NOW) {
-    return capitalize(format.format(0, 'second'));
+    return capitalize(formatAutoRelative(0, 'second', locale, style));
   }
   if (elapsed < HOUR) {
-    return capitalize(format.format(-Math.max(1, Math.floor(elapsed / MINUTE)), 'minute'));
+    return capitalize(
+      formatAutoRelative(-Math.max(1, Math.floor(elapsed / MINUTE)), 'minute', locale, style),
+    );
   }
   if (elapsed < DAY && calendarDaysBetween(date, now) === 0) {
-    return capitalize(format.format(-Math.floor(elapsed / HOUR), 'hour'));
+    return capitalize(formatAutoRelative(-Math.floor(elapsed / HOUR), 'hour', locale, style));
   }
   if (elapsed < DATE_FROM) {
-    return capitalize(format.format(-Math.max(1, calendarDaysBetween(date, now)), 'day'));
+    return capitalize(
+      formatAutoRelative(-Math.max(1, calendarDaysBetween(date, now)), 'day', locale, style),
+    );
   }
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date);
+  return formatInstant(date, 'd MMM y', locale, DEFAULT_SYSTEM_SETTINGS.timeZone);
 }
 
 /** Full date and time of a notice, for the tooltip of its relative time. */
@@ -80,21 +86,22 @@ export function absoluteTime(value: string, locale: string): string {
   if (!date) {
     return value;
   }
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return formatInstant(
+    date,
+    DEFAULT_SYSTEM_SETTINGS.dateTimeFormat,
+    locale,
+    DEFAULT_SYSTEM_SETTINGS.timeZone,
+  );
 }
 
 /** Heading of a calendar day: "hoy", "ayer", or the date (with the year when it is not this one). */
 export function dayLabel(date: Date, now: Date, locale: string): string {
   const days = calendarDaysBetween(date, now);
   if (days === 0 || days === 1) {
-    return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-days, 'day');
+    return formatAutoRelative(-days, 'day', locale);
   }
-  return new Intl.DateTimeFormat(locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
-  }).format(date);
+  const pattern = date.getFullYear() === now.getFullYear() ? 'EEEE d MMMM' : 'EEEE d MMMM y';
+  return formatInstant(date, pattern, locale, DEFAULT_SYSTEM_SETTINGS.timeZone);
 }
 
 /**

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import type { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 import type { AdminUser } from '../../admin/data-access/admin-users.model';
@@ -15,6 +16,7 @@ import type { MyCohortSummary } from '../../courses/data-access/course-cohort.mo
 import { CoursesService } from '../../courses/data-access/courses.service';
 import { ChatPeopleDirectory } from './chat-people-directory';
 import type {
+  ChatRoom,
   ChatUnreadBreakdown,
   ChatUnreadChannel,
   Conversation,
@@ -82,6 +84,18 @@ class ChatServiceStub {
       this.reloadCalls += 1;
     },
   };
+
+  private readonly roomRows = signal<readonly ChatRoom[]>([]);
+  readonly rooms = {
+    value: this.roomRows.asReadonly(),
+    error: signal<Error | undefined>(undefined).asReadonly(),
+    isLoading: signal(false).asReadonly(),
+    reload: (): void => undefined,
+  };
+
+  setRooms(rows: readonly ChatRoom[]): void {
+    this.roomRows.set(rows);
+  }
 
   setConversations(rows: readonly Conversation[]): void {
     this.conversationRows.set(rows);
@@ -160,6 +174,7 @@ describe('ChatPanelDataService', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         { provide: CoursesService, useValue: coursesStub },
         { provide: HttpGenericService, useValue: httpStub },
         { provide: ChatService, useValue: chatStub },
@@ -237,6 +252,50 @@ describe('ChatPanelDataService', () => {
 
     expect(chatStub.markReadCalls).toEqual(['conv-1']);
     expect(chatStub.unreadCalls).toBe(unreadBefore + 1);
+  });
+
+  it('lists the people of every course, each tagged with its course', () => {
+    loadOneCourse();
+
+    const people = service.allPeople();
+
+    expect(people.length).toBeGreaterThan(0);
+    expect(people.every(person => person.courseId === 'c-1')).toBe(true);
+    expect(people.every(person => person.courseTag === 'MAT')).toBe(true);
+  });
+
+  it('names and tags the group room of each course after its course', () => {
+    loadOneCourse();
+
+    const [row] = service.allGroupRows();
+
+    expect(row.key).toBe('course:c-1');
+    expect(row.title).toBe('Matemática');
+    expect(row.courseTag).toBe('MAT');
+  });
+
+  it('marks a friend group read by its id', () => {
+    loadOneCourse();
+
+    service.markTargetRead({ kind: 'friend', conversationId: 'fg-1', title: 'Estudio' });
+
+    expect(chatStub.markReadCalls).toEqual(['fg-1']);
+  });
+
+  it('lists the friend groups after the course room, named by the channel list', () => {
+    loadOneCourse();
+    chatStub.setConversations([
+      direct('conv-1', 'c-1', ['me', 'ana']),
+      { ...direct('fg-1', null, ['me', 'ana', 'bruno']), kind: 'FRIEND_GROUP' },
+    ]);
+    chatStub.setRooms([{ id: 'fg-1', name: 'Estudio' }]);
+
+    const rows = service.rowsFor('c-1', 'group');
+
+    expect(rows.map(row => row.key)).toEqual(['course:c-1', 'friend:fg-1']);
+    expect(rows[1].title).toBe('Estudio');
+    expect(rows[1].memberCount).toBe(3);
+    expect(service.rowsFor('c-1', 'individual').map(row => row.key)).toEqual(['direct:conv-1']);
   });
 
   it('marks the group room read through the channel id of the course', () => {

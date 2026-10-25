@@ -63,6 +63,8 @@
   />
 
   <p class="saved" role="status">{{ saved() }}</p>
-  <button type="button" class="btn back-btn" (click)="dismissed.emit()">Volver</button>
+  <button type="button" class="btn back-btn" (click)="dismissed.emit()">
+    {{ 'pads.back' | t }}
+  </button>
   <span class="hint">{{ 'pads.hintTyping' | t }}</span>
 </div>

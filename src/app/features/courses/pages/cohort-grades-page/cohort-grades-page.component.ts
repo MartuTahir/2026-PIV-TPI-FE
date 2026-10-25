@@ -33,7 +33,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
@@ -130,7 +130,8 @@ export class CohortGradesPageComponent {
   private readonly groupsService = inject(CohortGroupsService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
-  private readonly saveBlob = inject(BLOB_SAVER);
+  /** Saves the generated files: the shared download of core (audit #1314, B-02). */
+  private readonly exportService = inject(ExportService);
   private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
 
@@ -141,7 +142,6 @@ export class CohortGradesPageComponent {
     return id?.length ? id : undefined;
   });
   readonly studentId = input<string>();
-  readonly challengeId = input<string>();
 
   /** A direct return from telemetry restores the student even on a later roster page. */
   private readonly restoreSelection = effect(() => {
@@ -164,6 +164,7 @@ export class CohortGradesPageComponent {
 
   readonly search = signal('');
   readonly groupId = signal('');
+  readonly challengeId = signal('');
   readonly viewMode = signal<ViewMode>(readGradesView());
   /** Fixed by the screen: the kit's pager no longer offers a page size select. */
   readonly pageSize = PAGE_SIZE;
@@ -173,12 +174,13 @@ export class CohortGradesPageComponent {
 
   private readonly filters = computed<GradebookFilters>(() => ({
     search: this.search(),
-    groupId: this.groupId() || null,
+    groupId: this.groupId() ?? null,
+    challengeId: this.challengeId() ?? '',
   }));
 
   /** Changing a filter goes back to the first page; toggling the view does not. */
   readonly page = linkedSignal<GradebookFilters, number>({
-    source: this.filters,
+    source: computed(() => ({ ...this.filters(), challengeId: this.challengeId() })),
     computation: () => 0,
   });
 
@@ -201,10 +203,32 @@ export class CohortGradesPageComponent {
     return this.visibleRows().slice(start, start + this.pageSize);
   });
 
-  /** Every challenge of the roadmap is a column; the toolbar only filters the roster. */
-  readonly shownColumns = computed(() => this.columns());
+  /** A chosen challenge narrows the grade detail while student/group filters narrow the roster. */
+  readonly shownColumns = computed(() => {
+    const challengeId = this.challengeId();
+    return challengeId
+      ? this.columns().filter(column => column.challengeId === challengeId)
+      : this.columns();
+  });
 
-  readonly shownPageRows = computed<GradebookRow[]>(() => this.pageRows());
+  readonly shownRows = computed<GradebookRow[]>(() => {
+    const challengeId = this.challengeId();
+    if (!challengeId) return this.visibleRows();
+    return this.visibleRows().map(row => {
+      const cells = row.cells.filter(cell => cell.challengeId === challengeId);
+      return {
+        ...row,
+        cells,
+        passedChallenges: cells.filter(cell => cell.state === 'passed').length,
+        pendingCorrections: cells.filter(cell => cell.state === 'pendingCorrection').length,
+      };
+    });
+  });
+
+  readonly shownPageRows = computed<GradebookRow[]>(() => {
+    const start = this.page() * this.pageSize;
+    return this.shownRows().slice(start, start + this.pageSize);
+  });
 
   readonly view = computed<GradebookView>(() => {
     const snapshot = this.snapshot();
@@ -226,6 +250,16 @@ export class CohortGradesPageComponent {
     return [
       { value: '', label: this.i18n.t('courses.grades.toolbar.allGroups') },
       ...groups.map(group => ({ value: group.id, label: group.name })),
+    ];
+  });
+
+  readonly challengeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const cols = this.columns();
+    if (!cols.length) return [];
+    return [
+      { value: '', label: this.i18n.t('courses.grades.toolbar.allChallenges') },
+      ...cols.map(column => ({ value: column.challengeId, label: column.title })),
     ];
   });
 
@@ -399,13 +433,13 @@ export class CohortGradesPageComponent {
   /** Downloads what the professor is looking at: every page of the current filters. */
   exportCsv(): void {
     const id = this.cohortId();
-    const rows = this.visibleRows();
+    const rows = this.shownRows();
     if (!id || !rows.length) {
       return;
     }
     const t = (key: string): string => this.i18n.t('courses.grades.' + key);
     const csv = gradebookCsv(
-      this.columns(),
+      this.shownColumns(),
       rows,
       {
         student: t('table.student'),
@@ -421,7 +455,7 @@ export class CohortGradesPageComponent {
       },
       this.i18n.locale(),
     );
-    this.saveBlob(
+    this.exportService.saveBlob(
       new Blob([csv], { type: 'text/csv;charset=utf-8' }),
       this.i18n.t('courses.grades.export.fileName', { id }),
     );
@@ -447,6 +481,7 @@ export class CohortGradesPageComponent {
   clearFilters(): void {
     this.search.set(NO_GRADEBOOK_FILTERS.search);
     this.groupId.set('');
+    this.challengeId.set('');
   }
 
   /** A page change keeps keyboard and screen reader users at the top of the new results. */

@@ -1,3 +1,5 @@
+import { type ResourceRef } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 import { BadgeCatalog, NewBadge, StudentBadges } from './badges.models';
 
@@ -9,6 +11,11 @@ import { BadgeCatalog, NewBadge, StudentBadges } from './badges.models';
  *   { provide: BadgesDataPort, useClass: HttpBadgesAdapter }
  */
 export abstract class BadgesDataPort {
+  /** Reactive catalog for non-HTTP adapters; HTTP overrides this with httpResource. */
+  catalogResource(courseId: () => string | undefined): ResourceRef<BadgeCatalog[] | undefined> {
+    return rxResource({ params: courseId, stream: ({ params }) => this.getCatalog(params) });
+  }
+
   /** GET /api/roadmap/courses/{courseId}/badges — SYSTEM + TEACHER badges */
   abstract getCatalog(courseCohortId: string): Observable<BadgeCatalog[]>;
   /** GET /api/roadmap/courses/{courseId}/students/{studentId}/badges — student's earned and pending badges. */

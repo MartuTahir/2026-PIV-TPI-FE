@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,6 +27,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { LocalDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   Challenge,
@@ -38,6 +38,7 @@ import {
 import { ChallengeSettings, resolveChallengeSettings } from '../../types/challenge-settings';
 import { TeachingDestination, TeachingOptions } from '../../data-access/teaching-options.models';
 import { ChallengeSettingsFormComponent } from '../challenge-settings-form/challenge-settings-form.component';
+import { QuizEditActionComponent } from '../quiz-edit-action/quiz-edit-action.component';
 import {
   CHALLENGE_DESCRIPTION_MAX,
   canManageChallenge,
@@ -48,7 +49,11 @@ import {
   toDateTimeLocal,
   baseXpFor,
   settingsContext,
+  xpRangeFor,
 } from '../../utils/challenge-authoring.util';
+
+import { ChallengeDescriptionComponent } from '../challenge-description/challenge-description.component';
+import { QuizEditAvailability } from '../../utils/quiz-edit-availability.util';
 
 /**
  * Side panel for challenge details and version history, next to the catalog table.
@@ -58,7 +63,8 @@ import {
   selector: 'app-challenge-side-panel',
   standalone: true,
   imports: [
-    DatePipe,
+    ChallengeDescriptionComponent,
+    LocalDateTimePipe,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -71,6 +77,7 @@ import {
     GenericSelect,
     GenericTextarea,
     GenericSpinner,
+    QuizEditActionComponent,
     TPipe,
   ],
   templateUrl: './challenge-side-panel.component.html',
@@ -114,6 +121,14 @@ export class ChallengeSidePanelComponent {
   readonly openFull = output<Challenge>();
   readonly remove = output<Challenge>();
 
+  /**
+   * State of the "Editar preguntas" action of a theoretical challenge, computed by the page; `null`
+   * hides the whole section (a practical challenge, or a viewer who does not manage it).
+   */
+  readonly quizEdit = input<QuizEditAvailability | null>(null);
+  /** The professor asked to edit the questions of the challenge's quiz. */
+  readonly editQuestions = output<Challenge>();
+
   /** Quick edit of the basic definition; the page saves it and closes the mode on success. */
   readonly editing = model(false);
   readonly saving = input(false);
@@ -135,6 +150,7 @@ export class ChallengeSidePanelComponent {
       this.retries(),
       this.approvalThreshold(),
       baseXpFor(this.xpByDifficulty(), this.difficulty()),
+      xpRangeFor(this.xpByDifficulty(), this.difficulty()),
     ),
   );
   readonly settings = signal<ChallengeSettings>(resolveChallengeSettings(undefined));
@@ -154,6 +170,7 @@ export class ChallengeSidePanelComponent {
       String(version?.retries ?? this.challenge().retries),
       String(version?.approvalThreshold ?? this.challenge().approvalThreshold),
       baseXpFor(this.xpByDifficulty(), version?.difficulty ?? this.challenge().difficulty),
+      xpRangeFor(this.xpByDifficulty(), version?.difficulty ?? this.challenge().difficulty),
     );
   });
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);

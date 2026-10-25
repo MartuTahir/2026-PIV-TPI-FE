@@ -11,43 +11,48 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCheckbox,
-  GenericFilterChips,
   GenericInput,
   GenericSearchField,
-  type GenericFilterChipOption,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { NotificationCategorySummary } from '../../data-access/models/notification.model';
-import { categoryLabel } from '../../data-access/notification-category-label';
+import {
+  activeFilterTab,
+  NOTIFICATION_FILTER_TABS,
+  tabAccent as filterTabAccent,
+  type NotificationFilterTabId,
+} from '../../data-access/notification-filter-tabs';
 import {
   EMPTY_NOTIFICATION_FILTERS,
-  hasActiveFilters,
   type NotificationFilters,
 } from '../../data-access/notification-filters';
 
 /** Wait after the last keystroke before searching, so each letter is not a request. */
 export const SEARCH_DEBOUNCE_MS = 300;
 
-/** Value of the "all categories" chip. */
+/** Value of the "all categories" chip. Kept for links that still say every category. */
 export const ALL_CATEGORIES = 'ALL';
 
+/** The six category tabs, shared by the bell and the history page. */
+export const FILTER_TABS = NOTIFICATION_FILTER_TABS;
+
 /**
- * Filters of the notification history. Both versions pick one category at a time with chips,
- * as the design shows them.
+ * Filters of the notification history.
  *
- * `compact` is the bell's version: category chips and unread-only.
- * `full` is the history page's version: search and chips on top, then unread-only, the date
- * range and a clear button.
+ * `compact` is the bell: the six category tabs, full width.
+ * `full` is the history page: a short search, the tabs and "No leídas" on one line, then the
+ * date range on the next line, as wide as the tabs.
  * It only emits the new filters; the owner decides what to load.
  */
 @Component({
   selector: 'app-notification-filters',
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericCheckbox,
-    GenericFilterChips,
     GenericInput,
     GenericSearchField,
     TPipe,
@@ -74,22 +79,19 @@ export class NotificationFiltersComponent {
   /** Search box text, ahead of the debounced filter it turns into. */
   protected readonly query = linkedSignal(() => this.filters().q);
 
-  /** "All" followed by the categories the user has notices in, in their configured order. */
-  protected readonly chipOptions = computed<GenericFilterChipOption[]>(() => [
-    { value: ALL_CATEGORIES, label: this.i18n.t('notifications.filters.allCategories') },
-    ...this.categories().map(category => ({
-      value: category.code,
-      label: categoryLabel(this.i18n, category.code, category.defaultLabel),
-    })),
-  ]);
+  protected readonly tabs = FILTER_TABS;
 
-  /** The chips show one category; none, or several picked through a shared link, read as "all". */
-  protected readonly chipValue = computed(() => {
-    const selected = this.filters().categories;
-    return [selected.length === 1 ? selected[0] : ALL_CATEGORIES];
-  });
+  /** The tab whose codes are exactly the ones applied. A second press clears it at once. */
+  protected readonly activeTab = linkedSignal(() => activeFilterTab(this.filters().categories));
 
-  protected readonly hasFilters = computed(() => hasActiveFilters(this.filters()));
+  protected tabAccent(id: NotificationFilterTabId): string {
+    return filterTabAccent(id);
+  }
+
+  protected tabLabel(id: NotificationFilterTabId): string {
+    this.i18n.lang();
+    return this.i18n.t(`notifications.filters.tabs.${id}`);
+  }
 
   protected readonly invalidRange = computed(() => {
     const { from, to } = this.filters();
@@ -98,11 +100,20 @@ export class NotificationFiltersComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.cancelSearch());
+    // The catalog is still passed in; the six tabs no longer follow it.
+    void this.categories;
+    void this.showClear;
   }
 
-  protected selectChip(values: string[]): void {
-    const value = values[0] ?? ALL_CATEGORIES;
-    this.emit({ categories: value === ALL_CATEGORIES ? [] : [value] });
+  protected selectTab(id: NotificationFilterTabId): void {
+    if (this.activeTab() === id) {
+      this.activeTab.set(null);
+      this.emit({ categories: [] });
+      return;
+    }
+    this.activeTab.set(id);
+    const tab = FILTER_TABS.find(entry => entry.id === id);
+    this.emit({ categories: tab ? [...tab.codes] : [] });
   }
 
   protected setUnreadOnly(unreadOnly: boolean): void {
