@@ -55,9 +55,9 @@ h3 {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 3.75rem;
+  min-height: 3.25rem;
   height: auto;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-3);
   border-bottom: var(--border-width) solid var(--border-subtle);
   background: color-mix(in srgb, var(--offer) 12%, var(--bg-surface-alt));
   box-sizing: border-box;
@@ -154,8 +154,8 @@ h3 {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
   box-sizing: border-box;
 }
 
@@ -170,7 +170,7 @@ h3 {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  height: 3.75rem;
+  height: 3.25rem;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-control);
   background: var(--bg-surface-alt);
@@ -216,7 +216,7 @@ h3 {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  height: 2.25rem;
+  height: 2rem;
   padding: 0 var(--space-2);
   border-left: 3px solid var(--state);
   border-radius: var(--radius-control);
@@ -270,7 +270,7 @@ h3 {
   flex-direction: column;
   justify-content: center;
   gap: var(--space-1);
-  min-height: 3.5rem;
+  min-height: 2.75rem;
   height: auto;
   padding: var(--space-1) var(--space-2);
   border: var(--border-width) solid var(--border-subtle);
@@ -305,8 +305,8 @@ h3 {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: var(--space-2);
-  min-height: 6.5rem;
+  gap: var(--space-1);
+  min-height: 5.25rem;
   margin-top: auto;
   box-sizing: border-box;
 }
@@ -339,7 +339,7 @@ h3 {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 1.25rem;
+  min-height: 1rem;
   height: auto;
   box-sizing: border-box;
 }
@@ -497,9 +497,9 @@ h3 {
   grid-template-columns: minmax(12rem, 1.3fr) 16rem 10.5rem minmax(12rem, 1.5fr) 17.5rem;
   align-items: stretch;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-3);
   height: auto;
-  min-height: 6.75rem;
+  min-height: 5.25rem;
   box-sizing: border-box;
 }
 
@@ -530,8 +530,8 @@ h3 {
   flex-direction: column;
   justify-content: center;
   height: 100%;
-  min-height: 6rem;
-  padding: var(--space-2);
+  min-height: 4.75rem;
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-control);
   background: var(--bg-surface-alt);
   border: var(--border-width) solid var(--border-subtle);
@@ -569,8 +569,8 @@ h3 {
   align-items: flex-start;
   gap: var(--space-1);
   height: 100%;
-  min-height: 6rem;
-  padding: var(--space-2);
+  min-height: 4.75rem;
+  padding: var(--space-1) var(--space-2);
   border-left: 3px solid var(--state);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--state) 12%, var(--bg-surface-alt));
@@ -583,8 +583,8 @@ h3 {
   justify-content: center;
   gap: var(--space-1);
   height: 100%;
-  min-height: 6rem;
-  padding: var(--space-2);
+  min-height: 4.75rem;
+  padding: var(--space-1) var(--space-2);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--bg-surface-alt) 70%, transparent);
@@ -596,7 +596,7 @@ h3 {
   flex-direction: column;
   justify-content: center;
   height: 100%;
-  min-height: 6rem;
+  min-height: 4.75rem;
   margin-top: 0;
   gap: var(--space-1);
   box-sizing: border-box;
@@ -633,8 +633,8 @@ h3 {
   align-items: center;
   justify-content: center;
   height: 100%;
-  min-height: 6rem;
-  padding: var(--space-2);
+  min-height: 4.75rem;
+  padding: var(--space-1) var(--space-2);
   box-sizing: border-box;
 }
 
