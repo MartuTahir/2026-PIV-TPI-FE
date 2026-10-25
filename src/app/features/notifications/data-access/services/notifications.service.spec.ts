@@ -1,4 +1,4 @@
-import { HttpParams } from '@angular/common/http';
+import { HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
@@ -76,8 +76,8 @@ class HttpStub {
   failPatch = false;
   failUnread = false;
   failCategories = false;
-  /** What a failing request throws: a network error by default. */
-  failure: unknown = new Error('patch failed');
+  /** What a failing request throws: by default what the interceptor lets through with no answer. */
+  failure: unknown = new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' });
   failPost = false;
   pages = new Map<number, UserNotificationsPage>();
   unread: UnreadCountResponse = { count: 2 };
@@ -112,7 +112,7 @@ class HttpStub {
   post<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.calls.push({ method: 'POST', endpoint, body, options });
     if (this.failPost) {
-      return throwError(() => new Error('post failed'));
+      return throwError(() => this.failure);
     }
     return of(undefined as T);
   }
@@ -191,6 +191,7 @@ describe('NotificationsService', () => {
     const call = http.calls[0];
     expect(call?.endpoint).toBe('/api/notifications/unread-count');
     expect(call?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
+    expect(call?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('renders 99+ once the unread count passes 99', () => {
@@ -312,6 +313,30 @@ describe('NotificationsService', () => {
     expect(toast.warning).toHaveBeenCalledWith(
       expect.stringContaining('categorías de notificaciones'),
     );
+    const call = http.calls.find(recorded => recorded.endpoint === '/api/notifications/categories');
+    expect(call?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('tells a server failure of the unread count once, with the text it carries', () => {
+    http.failUnread = true;
+    http.failure = new ApiError(
+      {
+        type: 'about:blank',
+        title: 'Internal Server Error',
+        status: 500,
+        detail: 'x',
+        instance: '/',
+        requestId: 'r',
+      },
+      null,
+      'El servidor tuvo un problema.',
+    );
+
+    service.fetchUnreadCount();
+    service.fetchUnreadCount();
+
+    expect(toast.warning).toHaveBeenCalledOnce();
+    expect(toast.warning).toHaveBeenCalledWith('El servidor tuvo un problema.');
   });
 
   it('tells a repeated failure of marking read once, until one works again', () => {
@@ -445,6 +470,7 @@ describe('NotificationsService', () => {
     const post = http.calls.find(call => call.method === 'POST');
     expect(post?.endpoint).toBe('/api/notifications/read-all');
     expect(post?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
+    expect(post?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('opens one credentialed stream and ignores keep-alive comments', () => {

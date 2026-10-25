@@ -43,7 +43,8 @@ class NotificationTriggerServiceStub {
   updateId = '';
   updatePayload: UpdateNotificationTriggerRequest | null = null;
   shouldFail = false;
-  failureMessage = 'El identificador de disparador ya existe.';
+  failureMessage =
+    'Ya existe un disparador con ese identificador. Usá otro identificador o editá el existente.';
   /** When set, thrown as is by both calls (instead of the legacy-shaped failure). */
   failureError: unknown = null;
 
@@ -241,7 +242,9 @@ describe('TriggerFormModalComponent', () => {
 
       component.onSubmit();
 
-      expect(component.errorMessage()).toBe('El identificador de disparador ya existe.');
+      expect(component.errorMessage()).toBe(
+        'Ya existe un disparador con ese identificador. Usá otro identificador o editá el existente.',
+      );
       expect(component.isSubmitting()).toBe(false);
       // Ensure form values are preserved
       expect(component.form.controls.triggerName.value).toBe('Trigger Duplicado');
@@ -331,7 +334,9 @@ describe('TriggerFormModalComponent', () => {
       component.form.controls.modificationReason.setValue('Intento deshabilitar');
       component.onSubmit();
 
-      expect(component.errorMessage()).toContain('obligatorio por política del sistema');
+      expect(component.errorMessage()).toContain(
+        'obligatorio para el funcionamiento de la plataforma',
+      );
       expect(serviceStub.updatePayload).toBeNull();
     });
 

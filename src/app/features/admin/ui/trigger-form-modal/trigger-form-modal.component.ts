@@ -389,7 +389,8 @@ export class TriggerFormModalComponent implements AfterViewInit {
           this.isSubmitting.set(false);
           this.errorMessage.set(
             codedErrorMessage(err, 'Ocurrió un error al intentar dar de alta el disparador.', {
-              409: 'El identificador de disparador ya existe.',
+              // Same text as NOTIFICATIONS_TRIGGER_ALREADY_EXISTS, for a service that sends no code.
+              409: 'Ya existe un disparador con ese identificador. Usá otro identificador o editá el existente.',
             }),
           );
         },
@@ -399,7 +400,8 @@ export class TriggerFormModalComponent implements AfterViewInit {
       if (current?.systemRequired && this.form.controls.status.value === 'INACTIVO') {
         this.isSubmitting.set(false);
         this.errorMessage.set(
-          'Este disparador es obligatorio por política del sistema y no puede desactivarse.',
+          // Same text as NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED, so both paths read alike.
+          'Este disparador es obligatorio para el funcionamiento de la plataforma y no se puede desactivar.',
         );
         return;
       }
