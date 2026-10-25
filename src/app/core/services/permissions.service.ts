@@ -182,12 +182,25 @@ const RULES = {
   readPlatformOrganizations: ['ADMIN'],
   createPlatformOrganization: ['ADMIN'],
   suspendPlatformOrganization: ['ADMIN'],
-  readOrganizationPacks: ['ADMIN', 'GESTOR'],
-  manageOrganizationPacks: ['ADMIN', 'GESTOR'],
-  readOrganizationAccess: ['ADMIN', 'GESTOR'],
-  manageOrganizationAccess: ['ADMIN', 'GESTOR'],
-  readOrganizationEmailDomains: ['ADMIN', 'GESTOR'],
-  manageOrganizationEmailDomains: ['ADMIN', 'GESTOR'],
+  /** The pack, access and email-domain codes below are held by the ADMIN pack only. */
+  readOrganizationPacks: ['ADMIN'],
+  manageOrganizationPacks: ['ADMIN'],
+  readOrganizationAccess: ['ADMIN'],
+  manageOrganizationAccess: ['ADMIN'],
+  readOrganizationEmailDomains: ['ADMIN'],
+  manageOrganizationEmailDomains: ['ADMIN'],
+  /** Aggregated user statistics of the organization (`users.stats.read`). */
+  viewUserStats: ['ADMIN', 'GESTOR'],
+  /** Aggregated user statistics across organizations (`platform.user-stats.read`). */
+  viewPlatformUserStats: [],
+  /** Organization-wide economy dashboard (`accounting.economy.read`). */
+  viewOrganizationEconomy: ['ADMIN'],
+  /** Economy of one cohort (`accounting.cohort-economy.read`). */
+  viewCohortEconomy: ['ADMIN', 'PROFESSOR', 'GESTOR'],
+  /** Aggregated course statistics (`course.stats.read`). */
+  viewCourseStats: ['ADMIN', 'GESTOR'],
+  /** Settling ended auctions by hand (`market.auction-settlement.write`). */
+  settleAuctions: ['ADMIN'],
   readPlatformAccounts: ['ADMIN'],
   managePlatformAccounts: ['ADMIN'],
   readPlatformAccess: ['ADMIN'],
@@ -209,6 +222,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformAccess',
   'managePlatformPacks',
   'managePlatformOrganizationDomains',
+  'viewPlatformUserStats',
 ];
 
 /**
@@ -223,6 +237,11 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'startInstitutionalCalibration',
   'viewAlerts',
   'viewPlatformKpis',
+  // Courses answers 403 to an ADMIN on `/course-cohorts/me` and `/{id}` (tpi-course#75, #139).
+  'listOwnCohorts',
+  'readCohortById',
+  // `/me/items` answers STUDENT only although the ADMIN pack holds the read code.
+  'viewOwnInventory',
 ];
 
 /** Permission codes delivered by the capability snapshot; unmigrated capabilities keep role fallback. */
@@ -297,6 +316,12 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   startInstitutionalCalibration: ['llm.calibration.write'],
   manageBadges: ['roadmap.badge.read'],
   readGoalContributors: ['market.goal-contributors.read'],
+  viewUserStats: ['users.stats.read'],
+  viewPlatformUserStats: ['platform.user-stats.read'],
+  viewOrganizationEconomy: ['accounting.economy.read'],
+  viewCohortEconomy: ['accounting.cohort-economy.read'],
+  viewCourseStats: ['course.stats.read'],
+  settleAuctions: ['market.auction-settlement.write'],
 };
 
 /** Permissions that each open a Backoffice screen; holding any one of them opens `/admin`. */
@@ -316,6 +341,10 @@ const BACKOFFICE_ENTRY_PERMISSIONS: readonly string[] = [
   'llm.consumption.read',
   'llm.calibrations.read',
   'llm.rubric.read',
+  'users.stats.read',
+  'course.stats.read',
+  'accounting.economy.read',
+  'accounting.cohort-economy.read',
 ];
 
 /** Derived, never hand-written: a new rule is covered by the specs for free. */

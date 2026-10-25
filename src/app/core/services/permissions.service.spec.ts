@@ -73,6 +73,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortById',
     'manageBadges',
     'readGoalContributors',
+    'viewCohortEconomy',
   ],
   GESTOR: [
     'readCourseContent',
@@ -94,13 +95,10 @@ const EXPECTED: Record<Role, Capability[]> = {
     'listOwnCohorts',
     'pickTeacherPanelCourse',
     'readCohortById',
-    'readOrganizationPacks',
-    'manageOrganizationPacks',
-    'readOrganizationAccess',
-    'manageOrganizationAccess',
-    'readOrganizationEmailDomains',
-    'manageOrganizationEmailDomains',
     'viewAlerts',
+    'viewUserStats',
+    'viewCohortEconomy',
+    'viewCourseStats',
   ],
   ADMIN: [
     'readUsers',
@@ -141,6 +139,11 @@ const EXPECTED: Record<Role, Capability[]> = {
     'pickTeacherPanelCourse',
     'editUsers',
     'manageUserRoles',
+    'viewUserStats',
+    'viewOrganizationEconomy',
+    'viewCohortEconomy',
+    'viewCourseStats',
+    'settleAuctions',
     'readOrganizationPacks',
     'manageOrganizationPacks',
     'readOrganizationAccess',
@@ -534,6 +537,11 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['viewCourseAttempts', 'engine-challenge.course-attempt.read'],
     ['manageBadges', 'roadmap.badge.read'],
     ['readGoalContributors', 'market.goal-contributors.read'],
+    ['viewUserStats', 'users.stats.read'],
+    ['viewOrganizationEconomy', 'accounting.economy.read'],
+    ['viewCohortEconomy', 'accounting.cohort-economy.read'],
+    ['viewCourseStats', 'course.stats.read'],
+    ['settleAuctions', 'market.auction-settlement.write'],
   ];
 
   for (const [capability, code] of MAPPED) {
@@ -632,5 +640,51 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     expect(
       permissionsFor('ADMIN', 'ready', ['backoffice.ingestion.read']).can('followSourcesFreshness'),
     ).toBe(false);
+  });
+});
+
+describe('PermissionsService · role-bound cohort and inventory screens', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  for (const [capability, code] of [
+    ['listOwnCohorts', 'course.cohort.read'],
+    ['readCohortById', 'course.cohort.read'],
+    ['viewOwnInventory', 'accounting.inventory.read'],
+  ] as const) {
+    it(`keeps ${capability} closed to an ADMIN that holds ${code}`, () => {
+      expect(permissionsFor('ADMIN', 'ready', [code]).can(capability)).toBe(false);
+    });
+  }
+});
+
+describe('PermissionsService · aggregated statistics codes', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('opens the backoffice with any of the statistics and economy codes', () => {
+    for (const code of [
+      'users.stats.read',
+      'course.stats.read',
+      'accounting.economy.read',
+      'accounting.cohort-economy.read',
+    ]) {
+      expect(permissionsFor('GESTOR', 'ready', [code]).can('openBackoffice')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('offers the platform user statistics to a platform session only', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['platform.user-stats.read'], null).can(
+        'viewPlatformUserStats',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['platform.user-stats.read']).can('viewPlatformUserStats'),
+    ).toBe(false);
+  });
+
+  it('keeps the organization pack screens off the role fallback of a GESTOR', () => {
+    expect(permissionsFor('GESTOR', 'error').can('readOrganizationPacks')).toBe(false);
   });
 });
