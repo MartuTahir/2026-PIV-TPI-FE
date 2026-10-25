@@ -83,6 +83,25 @@ describe('renderMarkdown', () => {
     expect(doc.querySelectorAll('p br')).toHaveLength(1);
   });
 
+  it('reads a line break inside a paragraph as a space when the body is a document', () => {
+    const doc = renderHtml(
+      'Proyecto de ejemplo en Java 21 para probar el\ncircuito completo.\n\nOtro párrafo.\n\n- un ítem\n  que sigue\n- otro',
+      { softLineBreaks: true },
+    );
+
+    expect(doc.querySelectorAll('br')).toHaveLength(0);
+    expect(Array.from(doc.querySelectorAll('p')).map(p => p.textContent)).toEqual([
+      'Proyecto de ejemplo en Java 21 para probar el\ncircuito completo.',
+      'Otro párrafo.',
+    ]);
+    expect(doc.querySelector('li')?.textContent).toBe('un ítem\nque sigue');
+  });
+
+  it('still starts a new paragraph at a blank line, and keeps the default for chat posts', () => {
+    expect(renderHtml('a\n\nb', { softLineBreaks: true }).querySelectorAll('p')).toHaveLength(2);
+    expect(renderHtml('a\nb', { softLineBreaks: false }).querySelectorAll('p br')).toHaveLength(1);
+  });
+
   it('shows a task list box as text, not as a native checkbox', () => {
     const doc = renderHtml('- [x] hecho\n- [ ] pendiente');
 

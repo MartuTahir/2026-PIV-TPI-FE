@@ -40,6 +40,11 @@ export type MarkdownSegment = MarkdownHtmlSegment | MarkdownCodeSegment | Markdo
 export interface MarkdownRenderOptions {
   /** Level of a Markdown `#`. Deeper headings follow it and stop at `h6`. Defaults to 2. */
   readonly topHeadingLevel?: MarkdownHeadingLevel;
+  /**
+   * A line break inside a paragraph reads as a space, as in a README. Off, it stays a line break,
+   * as in a chat post where Enter ends the line. A blank line still starts a new paragraph.
+   */
+  readonly softLineBreaks?: boolean;
   /** Browsing context and localized warning supplied by the consuming view. */
   readonly links?: MarkdownLinkContext;
 }
@@ -177,7 +182,7 @@ export function renderMarkdown(
 }
 
 function toSegments(source: string, options: MarkdownRenderOptions): MarkdownSegment[] {
-  const tokens = markdown.lexer(source);
+  const tokens = markdown.lexer(source, options.softLineBreaks ? { breaks: false } : undefined);
   prepareTokens(tokens, options.topHeadingLevel ?? DEFAULT_TOP_HEADING_LEVEL);
 
   const segments: MarkdownSegment[] = [];
