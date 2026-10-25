@@ -12,11 +12,11 @@ import type { RuleGroup } from '../../data-access/roadmap/roadmap.models';
 import { formatRule, isRuleGroup, type RuleWords } from '../../domain/rule-tree';
 
 /** Radius of the circle that carries the type glyph. */
-export const NODE_RADIUS = 46;
+export const NODE_RADIUS = 66;
 /** Width of the slot a node occupies: the circle plus the two title lines under it. */
-export const NODE_SLOT_WIDTH = 156;
+export const NODE_SLOT_WIDTH = 208;
 /** Height of the slot: the badges above the circle and the title below it. */
-export const NODE_SLOT_HEIGHT = 152;
+export const NODE_SLOT_HEIGHT = 196;
 /** Empty space the separation pass keeps between two slots of the same unit. */
 export const NODE_MIN_GAP = 12;
 /** Distance the edge keeps from the circle it leaves or reaches, so the arrow head stays clear. */
@@ -204,7 +204,7 @@ export function layoutForceNodes(
     }
   }
 
-  separateSlots(moving, local);
+  separateNodeSlots(moving, local);
 
   const result = new Map<string, Point>();
   for (const id of ids) {
@@ -220,7 +220,7 @@ export function layoutForceNodes(
  * Deterministic separation pass: while two slots of the unit overlap, the pair is pushed apart on
  * the axis with less penetration. Bounded, so a pathological input can never hang the map.
  */
-function separateSlots(ids: readonly string[], points: Map<string, Point>): void {
+export function separateNodeSlots(ids: readonly string[], points: Map<string, Point>): void {
   const width = NODE_SLOT_WIDTH + NODE_MIN_GAP;
   const height = NODE_SLOT_HEIGHT + NODE_MIN_GAP;
   for (let pass = 0; pass < 240; pass++) {

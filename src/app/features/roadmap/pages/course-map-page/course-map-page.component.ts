@@ -97,6 +97,7 @@ import { RoadmapRoleService } from '../../data-access/session/roadmap-role.servi
 import {
   COLLAPSED_UNIT_RADIUS,
   compactSpread,
+  separateNodeSlots,
   edgeGeometry,
   layoutChildCircles,
   layoutCollapsedRing,
@@ -1091,6 +1092,9 @@ export class CourseMapPageComponent {
           for (const [id, point] of points) {
             points.set(id, { x: cx + (point.x - cx) * factor, y: cy + (point.y - cy) * factor });
           }
+          // Scaling brings the outliers in, but two slots may end up closer than the map allows:
+          // the separation pass runs again so no two nodes ever overlap.
+          separateNodeSlots([...points.keys()], points);
         }
       }
       return points;
