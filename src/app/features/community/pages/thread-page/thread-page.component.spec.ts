@@ -206,6 +206,8 @@ describe('ThreadPageComponent', () => {
     'community.thread.comments.listLabel': 'Comentarios',
     'community.thread.comments.deleted': 'Comentario eliminado',
     'community.thread.comments.hidden': 'Comentario oculto por moderación',
+    'community.hidden.badge': 'Oculto',
+    'community.hidden.reason': 'Contenido oculto por moderación',
     'community.thread.comments.delete': 'Eliminar comentario',
     'community.thread.comments.composerLabel': 'Tu comentario',
     'community.thread.comments.placeholder': 'Escribí un comentario...',
@@ -513,6 +515,50 @@ describe('ThreadPageComponent', () => {
 
       expect(nest?.textContent).toContain('Sobre tu respuesta');
       expect(follows(answer.querySelector('.answer-body'), nest)).toBe(true);
+    });
+
+    describe('an answer hidden by moderation', () => {
+      const hiddenThread = (contentMarkdown: string | null): PostDetail => ({
+        ...mockPost,
+        answers: [{ ...mockPost.answers[0], isHidden: true, contentMarkdown }],
+      });
+
+      it('leaves only the notice when the viewer cannot read it: no author, votes or actions', async () => {
+        const host = await render(hiddenThread(null));
+        const answer = host.querySelector('#answer-answer-1')!;
+
+        expect(answer.querySelector('app-community-hidden-content-notice')).not.toBeNull();
+        expect(answer.textContent).toContain('Contenido oculto por moderación');
+        expect(answer.querySelector('.answer-header')).toBeNull();
+        expect(answer.querySelector('app-vote-buttons')).toBeNull();
+        expect(answer.querySelector('.answer-actions-bar')).toBeNull();
+        expect(answer.querySelector('app-community-report-button')).toBeNull();
+        expect(answer.querySelector('app-comment-thread')).toBeNull();
+      });
+
+      it('shows the notice above the text to whoever can read it, without report or votes', async () => {
+        const host = await render(hiddenThread('Texto que solo ve el equipo'));
+        const answer = host.querySelector('#answer-answer-1')!;
+        const notice = answer.querySelector('app-community-hidden-content-notice');
+        const text = answer.querySelector('app-community-markdown');
+
+        expect(notice).not.toBeNull();
+        expect(follows(notice, text)).toBe(true);
+        expect(answer.textContent).toContain('Texto que solo ve el equipo');
+        expect(answer.querySelector('.answer-header')).not.toBeNull();
+        expect(answer.querySelector('app-community-report-button')).toBeNull();
+        expect(answer.querySelector<HTMLButtonElement>('app-vote-buttons button')?.disabled).toBe(
+          true,
+        );
+      });
+
+      it('does not touch an answer that is not hidden', async () => {
+        const host = await render();
+        const answer = host.querySelector('#answer-answer-1')!;
+
+        expect(answer.querySelector('app-community-hidden-content-notice')).toBeNull();
+        expect(answer.querySelector('.answer-header')).not.toBeNull();
+      });
     });
 
     it('shows an empty state while nobody answered', async () => {

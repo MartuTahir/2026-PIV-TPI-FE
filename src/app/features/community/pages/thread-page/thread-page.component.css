@@ -301,6 +301,12 @@
   font-style: italic;
 }
 
+/* Hidden content only reaches staff, student moderators and its author: they read it, but it
+   must not pass for a live answer. */
+.answer-card.is-hidden .markdown-content {
+  opacity: 0.7;
+}
+
 .inline-edit-form {
   display: flex;
   flex-direction: column;

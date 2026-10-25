@@ -83,6 +83,7 @@ import { CommentButtonComponent } from '../../ui/comment-button/comment-button.c
 import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { CommunityAuthorComponent } from '../../ui/community-author/community-author.component';
 import { CommunityMarkdownComponent } from '../../ui/community-markdown/community-markdown.component';
+import { HiddenContentNoticeComponent } from '../../ui/hidden-content-notice/hidden-content-notice.component';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
 import {
   PostModerationPanelComponent,
@@ -127,6 +128,7 @@ export const AGENT_MAX_CHECKS = 24;
     CommunityAuthorComponent,
     CommunityMarkdownComponent,
     HelpHintComponent,
+    HiddenContentNoticeComponent,
     PostAttachmentsComponent,
     PostModerationPanelComponent,
     PostAttachmentUploadComponent,
@@ -326,6 +328,14 @@ export class ThreadPageComponent implements OnInit {
    */
   canReport(authorUserId: string): boolean {
     return canReport(authorUserId, this.viewerContext());
+  }
+
+  /**
+   * Whether moderation hid the answer from this viewer: the backend flags it hidden and sends no
+   * text. Whoever may read it (staff, student moderators, its author) still gets the text.
+   */
+  hiddenFromViewer(answer: ThreadAnswer): boolean {
+    return answer.isHidden && answer.contentMarkdown === null;
   }
 
   /** Gets menu items for post ⋮ dropdown. */
