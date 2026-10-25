@@ -91,7 +91,7 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
           }
         </div>
         @if (canAssignModerators()) {
-          <a genericButton variant="secondary" size="sm" [routerLink]="moderatorsLink()">
+          <a genericButton variant="primary" size="sm" [routerLink]="moderatorsLink()">
             {{ 'community.moderators.page.entryLink' | t }}
           </a>
         }
