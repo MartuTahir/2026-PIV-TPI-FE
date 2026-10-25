@@ -96,56 +96,16 @@ describe('CommunityStore', () => {
   it('updates state and reacts to read-only status', () => {
     store.setCohortId(mockCohortId);
     store.setCommunity(mockCommunity);
-    store.setMe({
-      ...mockMe,
-      permissions: { ...mockMe.permissions, canCreateForums: true },
-    });
+    store.setMe(mockMe);
 
     expect(store.currentCohortId()).toBe(mockCohortId);
     expect(store.isReadOnly()).toBe(false);
     expect(store.canCreatePosts()).toBe(true);
-    expect(store.canCreateForums()).toBe(true);
 
     // When community is archived
     store.setCommunity({ ...mockCommunity, status: 'READ_ONLY' });
     expect(store.isReadOnly()).toBe(true);
     expect(store.canCreatePosts()).toBe(false);
-    expect(store.canCreateForums()).toBe(false);
-
-    // When community is active but user is read-only
-    store.setCommunity(mockCommunity);
-    store.setMe({
-      ...mockMe,
-      isReadOnly: true,
-      permissions: { ...mockMe.permissions, canCreateForums: true },
-    });
-    expect(store.isReadOnly()).toBe(true);
-    expect(store.canCreatePosts()).toBe(false);
-    expect(store.canCreateForums()).toBe(false);
-  });
-
-  it('sets read-only override via markReadOnly() upon 409 conflict', () => {
-    store.setCohortId(mockCohortId);
-    store.setCommunity(mockCommunity);
-    store.setMe(mockMe);
-
-    expect(store.isReadOnly()).toBe(false);
-    expect(store.canCreatePosts()).toBe(true);
-
-    store.markReadOnly();
-
-    expect(store.isReadOnly()).toBe(true);
-    expect(store.canCreatePosts()).toBe(false);
-    expect(store.canCreateForums()).toBe(false);
-
-    // Fresh cohort data from server clears the override
-    store.applyCohortData({
-      me: mockMe,
-      community: mockCommunity,
-      forums: [],
-    });
-    expect(store.isReadOnly()).toBe(false);
-    expect(store.canCreatePosts()).toBe(true);
   });
 
   it('manages forums and computes active forums sorted by displayOrder', () => {
@@ -290,6 +250,7 @@ describe('CommunityStore', () => {
 
     const withCreateForums = (isReadOnly: boolean): CohortMe => ({
       ...mockMe,
+      cohortRole: 'PROFESSOR',
       isReadOnly,
       permissions: { ...mockMe.permissions, canCreateForums: true },
     });
@@ -320,6 +281,19 @@ describe('CommunityStore', () => {
 
       store.setMe(mockMe);
       expect(store.canManageForums()).toBe(false);
+    });
+
+    it('never lets a student manage forums, even if the permission arrives as true', () => {
+      store.setMe({
+        ...mockMe,
+        cohortRole: 'STUDENT',
+        permissions: { ...mockMe.permissions, canCreateForums: true },
+      });
+      store.setCommunity(mockCommunity);
+
+      expect(store.isStaff()).toBe(false);
+      expect(store.canManageForums()).toBe(false);
+      expect(store.canCreateForums()).toBe(false);
     });
 
     it('selectedForum falls back to the first forum when every forum is archived', () => {
@@ -414,16 +388,12 @@ describe('CommunityStore', () => {
     });
   });
 
-  it('resets state properly including read-only override', () => {
+  it('resets state properly', () => {
     store.setCohortId(mockCohortId);
     store.setCommunity(mockCommunity);
-    store.markReadOnly();
-    expect(store.isReadOnly()).toBe(true);
-
     store.reset();
 
     expect(store.currentCohortId()).toBeNull();
     expect(store.community()).toBeNull();
-    expect(store.isReadOnly()).toBe(false);
   });
 });

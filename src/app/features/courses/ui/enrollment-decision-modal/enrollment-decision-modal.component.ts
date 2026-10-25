@@ -36,6 +36,7 @@ export type EnrollmentDecisionMode = 'approve' | 'reject' | 'withdraw';
   ],
   template: `
     <generic-modal
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="'courses.decisionModal.titles.' + mode() | t"
       [subtitle]="'courses.decisionModal.subtitles.' + mode() | t"

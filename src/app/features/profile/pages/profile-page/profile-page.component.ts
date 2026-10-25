@@ -15,7 +15,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DatePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { Observable, catchError, of, switchMap } from 'rxjs';
@@ -43,6 +42,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AccentService } from '../../../../core/accent/accent.service';
+import { LocalDayPipe } from '../../../../core/format';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
@@ -70,7 +70,6 @@ import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-provi
 import { BannerCropDialogComponent } from '../../ui/banner-crop-dialog/banner-crop-dialog.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
-import { ProfileStudentsPanelComponent } from '../profile-students-panel/profile-students-panel.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PROFILE_HELP_TOPICS } from '../../help-topics';
@@ -119,7 +118,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   selector: 'app-profile-page',
   standalone: true,
   imports: [
-    DatePipe,
+    LocalDayPipe,
     GenericIcon,
     OverlayFocusDirective,
     GenericBadge,
@@ -145,7 +144,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
     AccessHistoryPanelComponent,
-    ProfileStudentsPanelComponent,
     ProfileDetailsCardComponent,
     ProfileActivityCardComponent,
     HelpHintComponent,

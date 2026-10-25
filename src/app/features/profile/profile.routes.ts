@@ -49,6 +49,7 @@ export const PROFILE_ROUTES: Routes = [
   },
   {
     path: 'public/:ref',
+    title: () => inject(I18nPort).t('profile.publicProfile.title'),
     loadComponent: () =>
       import('./pages/public-profile-page/public-profile-page.component').then(
         m => m.PublicProfilePageComponent,

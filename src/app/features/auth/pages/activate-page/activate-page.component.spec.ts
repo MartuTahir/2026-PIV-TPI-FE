@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { throwError } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ActivatePageComponent } from './activate-page.component';
 
 describe('ActivatePageComponent', () => {
@@ -55,5 +55,41 @@ describe('ActivatePageComponent', () => {
     const alerts = (fixture.nativeElement as HTMLElement).querySelectorAll('[role="alert"]');
     expect(alerts.length).toBe(1);
     expect(alerts[0].textContent?.trim()).toBe('No pudimos activar la cuenta. Probá de nuevo.');
+  });
+});
+
+describe('ActivatePageComponent in English', () => {
+  async function createEnglish(token: string | null): Promise<HTMLElement> {
+    await TestBed.configureTestingModule({
+      imports: [ActivatePageComponent],
+      providers: [
+        provideRouter([]),
+        provideEnglishI18n(),
+        { provide: AuthService, useValue: { activate: vi.fn() } },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap(token ? { token } : {}) } },
+        },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ActivatePageComponent);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('writes the prompt and the button in English', async () => {
+    const page = await createEnglish('abc');
+
+    expect(page.textContent).toContain('Press the button to activate your account.');
+    expect(page.textContent).toContain('Activate my account');
+    expect(page.textContent).not.toContain('Activar');
+  });
+
+  it('writes the missing token error in English', async () => {
+    const page = await createEnglish(null);
+
+    expect(page.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      'The link has no valid token.',
+    );
   });
 });

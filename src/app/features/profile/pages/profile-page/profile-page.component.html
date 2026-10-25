@@ -69,10 +69,6 @@
             />
           }
 
-          @if (me.role === 'PROFESSOR') {
-            <app-profile-students-panel />
-          }
-
           @if (permissions.can('requestWhitelist')) {
             <generic-card>
               <section class="panel" aria-labelledby="profile-whitelist-title">
@@ -353,7 +349,7 @@
                         'profile.terms.graceBody'
                           | t
                             : {
-                                date: (current.enforcementDate | date: 'dd/MM/yyyy' : 'UTC') ?? '',
+                                date: (current.enforcementDate | localDay: 'UTC'),
                                 summary: current.changeSummary,
                               }
                       }}
@@ -383,8 +379,8 @@
                 }
                 @if (upcomingTerms(); as upcoming) {
                   <!-- ui-review: @let declarations, not visible text; dates in UTC like the rest here -->
-                  @let effective = upcoming.effectiveFrom | date: 'dd/MM/yyyy' : 'UTC';
-                  @let deadline = upcoming.enforcementDate | date: 'dd/MM/yyyy' : 'UTC';
+                  @let effective = upcoming.effectiveFrom | localDay: 'UTC';
+                  @let deadline = upcoming.enforcementDate | localDay: 'UTC';
                   <generic-callout
                     tone="info"
                     [title]="

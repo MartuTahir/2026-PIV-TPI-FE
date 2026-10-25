@@ -165,6 +165,38 @@ topic and at least one source each, so a topic without a source does not compile
   dependency on the session), only the i18n.
 - One help per concept, even if the concept appears on two screens: reuse the same topic.
 
+#### The mascot comes with the button
+
+There is nothing to add per screen. For a student with an equipped pet, the help shows that pet in
+3D beside the pop: it flies in from the button, looks towards the pop, reacts to each step and
+celebrates the last one. It needs a free column beside the button, so it does not appear when the
+pop opens above or below it or the window is narrower than 560 px; then the help works the same
+without it. The mascot belongs to the arcade appearance: in sober there is none. With
+`prefers-reduced-motion` the pet stands still.
+
+- The pet is asked for once per user (`GET /roadmap/students/me/pet`, an
+  `HttpGenericService.resource()`), as soon as the first help of the page is drawn (its "i"), so the
+  pet is ready when the help opens. Until Roadmap answers there is no mascot. Opening a help only looks
+  again at what the dock saved, it never asks again. Professors and admins never ask and never get
+  a mascot, whatever a student left saved in the same browser.
+- Roadmap's answer is the pet, also when it says "none". If Roadmap cannot be reached there is no
+  mascot: what the browser keeps may belong to another student. The pet saved by the Harbor dock only
+  counts when it changes after that answer (the student picked another one in this session).
+- The pop keeps the room for the mascot only when it opens beside the button and there is room on
+  at least one side; opening above or below it, it sits next to the button as usual.
+- The 3D canvas only covers the mascot's spot and the way to the "i", not the whole window, and it
+  is released when the app goes away. If the browser takes the WebGL context away, the mascot goes
+  and the help keeps working; the next help starts again with a new canvas.
+- A click on the mascot makes it jump and stops there: what is under it is not activated. When no
+  mascot could be drawn (no WebGL, a model that did not load, a lost context), that column is page:
+  a click there closes the help and reaches what is under it.
+- Specs of screens with a help need nothing extra: the source tolerates the partial doubles of the
+  session and HTTP services that many specs use. A spec that signs in a student and uses
+  `provideHttpClientTesting()` will see that request: provide a fake `HELP_MASCOT_SOURCE`
+  (`{ mascot: signal(null), load: () => undefined }`) instead of answering it.
+- The code lives in `src/app/core/ui/help-hint/mascot/`; how each pet moves is in
+  `help-mascot.pose.ts`.
+
 ### 8. Verify
 
 1. `npm run check:fast` and the specs of what changed
@@ -186,7 +218,7 @@ topic and at least one source each, so a topic without a source does not compile
      - axe (WCAG 2 A/AA, 2.2 AA and best practices) with the help open finds nothing **inside the
        help** (violations that were already in the page are not yours: note them, do not fix them
        here);
-     - touch: tapping the "i", "Siguiente" and outside the pop;
+     - touch: tapping the "i", the right arrow and outside the pop;
      - keyboard only: Tab reaches the button with a visible focus, the arrows go through the steps,
        the focus stays in the pop and `Esc` returns it to the button;
      - the fade-out happens, and with `prefers-reduced-motion` it closes at once;

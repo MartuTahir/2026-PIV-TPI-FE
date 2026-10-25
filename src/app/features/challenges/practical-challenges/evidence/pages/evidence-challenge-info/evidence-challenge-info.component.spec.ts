@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
@@ -24,6 +25,7 @@ describe('EvidenceChallengeInfoComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
+        provideRouter([]),
         EvidenceAttemptInfoService,
       ],
     });
@@ -82,13 +84,32 @@ describe('EvidenceChallengeInfoComponent', () => {
     expect(root.querySelector('generic-disclosure')).toBeNull();
     expect(root.textContent).not.toContain('Tu entrega');
     http.expectNone(req => req.url.includes('/workspace'));
-    http
-      .expectOne(url('a1', '/submission/files'))
-      .flush({ attemptId: 'a1', files: [{ path: 'Main.java', content: 'class Main {}' }] });
-    await settle();
-    expect(root.textContent).toContain('Main.java');
-    await settle();
+  });
+
+  it('sends the teacher to the review to read the code, comment it and grade it', async () => {
+    fixture.componentRef.setInput('reviewQueryParams', {
+      cohortId: 'cohort-1',
+      studentId: 'u1',
+      challengeId: 'c1',
+      tab: 'technical',
+    });
+    await answer();
+    const root = fixture.nativeElement as HTMLElement;
+    const link = root.querySelector<HTMLAnchorElement>('a');
+    expect(link?.getAttribute('href')).toBe(
+      '/challenges/practical/attempts/a1/review?cohortId=cohort-1&studentId=u1&challengeId=c1&tab=technical',
+    );
+    expect(link?.textContent?.trim()).toBe('Ver entrega y corregir');
+    expect(root.querySelector('generic-select, pre')).toBeNull();
     http.expectNone(url('a1', '/submission/files'));
+  });
+
+  it('points to the Entrega tab when it is embedded in the review', async () => {
+    fixture.componentRef.setInput('embedded', true);
+    await answer();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('a')).toBeNull();
+    expect(root.textContent).toContain('están en la pestaña Entrega');
   });
 
   it('shares summary and detail resources without repeating reads', async () => {
@@ -102,18 +123,14 @@ describe('EvidenceChallengeInfoComponent', () => {
     detail.componentRef.setInput('attemptId', 'a1');
     detail.detectChanges();
     await settle();
-    http.expectOne(url('a1', '/submission/files')).flush({ attemptId: 'a1', files: [] });
     http.expectNone(req => req.url.startsWith(url()));
     detail.destroy();
   });
 
-  it('keeps source failures independent and resets files on attempt navigation', async () => {
+  it('keeps source failures independent on attempt navigation', async () => {
     await answer();
-    const oldFiles = http.expectOne(url('a1', '/submission/files'));
     fixture.componentRef.setInput('attemptId', 'a2');
     await settle();
-    expect(oldFiles.cancelled).toBe(true);
-    expect(fixture.componentInstance.filesList()).toEqual([]);
     http.expectOne(url('a2')).flush({}, { status: 503, statusText: 'Unavailable' });
     http.expectOne(url('a2', '/correction')).flush({}, { status: 404, statusText: 'Not found' });
     http

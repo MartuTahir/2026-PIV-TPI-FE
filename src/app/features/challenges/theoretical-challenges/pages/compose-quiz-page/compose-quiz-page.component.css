@@ -178,38 +178,24 @@
   transition: transform 200ms ease;
 }
 
-.editor-body {
-  display: grid;
-  gap: 1rem;
-}
-
-/* The type of a new question, folded into one line once chosen. */
-.type-summary {
+/*
+ * HU122: the forms of the types the professor left keep what was written, out of sight. The
+ * wrapper carries the hidden state: the form has its own display rules, which would win over it.
+ */
+.editor-slot {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.6rem 0.85rem;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--tpi-radius-md);
-  background: var(--tpi-bg);
+  flex-direction: column;
 }
 
-.editor-problems {
-  margin: 0;
-  padding-left: 1.1rem;
+.editor-slot[hidden] {
+  display: none;
 }
 
-.type-picker ::ng-deep .tpi-tpl-grid {
-  /* 12 types in 6 columns: two even rows, instead of a row of seven and one of five. */
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-
-@media (width <= 900px) {
-  .type-picker ::ng-deep .tpi-tpl-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.editor-form {
+  flex: 1;
+  min-height: 0;
 }
 
 /* Narrow screens stack the header and let the page scroll instead. */

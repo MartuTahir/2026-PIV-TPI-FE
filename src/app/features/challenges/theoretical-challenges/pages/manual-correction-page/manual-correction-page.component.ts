@@ -128,7 +128,9 @@ export const gradeError = (
   const cents = typedCents(text);
   const maxCents = toScaleCents(item.points, item.gradeScale);
   if (!Number.isFinite(cents) || cents < 0 || cents > maxCents) {
-    return i18n.t('manualCorrection.validation.gradeRange', { max: formatCents(maxCents) });
+    return i18n.t('manualCorrection.validation.gradeRange', {
+      max: formatCents(maxCents, i18n.locale()),
+    });
   }
   const decimals = text.includes('.') ? text.split('.')[1].length : 0;
   return decimals > MAX_DECIMALS ? i18n.t('manualCorrection.validation.gradeDecimals') : null;
@@ -321,6 +323,7 @@ export const gradeError = (
 
       @if (selectedHistoryItem(); as selectedItem) {
         <generic-drawer
+          [closeLabel]="'common.actions.close' | t"
           [open]="true"
           [title]="'manualCorrection.historyTitle' | t"
           [subtitle]="selectedItem.statement | statementText"
@@ -673,7 +676,7 @@ export class ManualCorrectionPageComponent {
    * @returns the maximum, e.g. "2,50" for a 25-point question with scale 10
    */
   protected maxOf(item: PendingCorrection): string {
-    return formatInScale(item.points, item.gradeScale);
+    return formatInScale(item.points, item.gradeScale, this.i18n.locale());
   }
 
   /**
@@ -682,7 +685,9 @@ export class ManualCorrectionPageComponent {
    * @returns the formatted score, or empty string if not settled
    */
   protected previousScoreOf(item: PendingCorrection): string {
-    return item.currentScore != null ? formatInScale(item.currentScore, item.gradeScale) : '';
+    return item.currentScore != null
+      ? formatInScale(item.currentScore, item.gradeScale, this.i18n.locale())
+      : '';
   }
 
   /** Checks whether an answer already has a settled score (HU34). */
@@ -822,7 +827,7 @@ export class ManualCorrectionPageComponent {
    * @param scale grade scale
    */
   protected formatHistoryScore(score: number | null | undefined, scale: GradeScale): string {
-    return score != null ? formatInScale(score, scale) : '';
+    return score != null ? formatInScale(score, scale, this.i18n.locale()) : '';
   }
 
   /**

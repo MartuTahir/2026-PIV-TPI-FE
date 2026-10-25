@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
+import { TPipe } from '../../../../../core/i18n';
 
 import { AiEvaluation } from '../../data-access/ai-evaluation.models';
 
@@ -13,19 +14,14 @@ import { AiEvaluation } from '../../data-access/ai-evaluation.models';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AiEvaluationComponent {
-  private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   readonly evaluation = input.required<AiEvaluation>();
   readonly evaluatedAt = computed(() => {
     const date = new Date(this.evaluation().evaluatedAt);
-    return Number.isNaN(date.getTime())
-      ? null
-      : new Intl.DateTimeFormat(this.i18n.locale(), {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        }).format(date);
+    return Number.isNaN(date.getTime()) ? null : this.regional.dateTime(date);
   });
 
   formatWeight(value: number): string {
-    return new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 }).format(value);
+    return this.regional.number(value, '1.0-2');
   }
 }

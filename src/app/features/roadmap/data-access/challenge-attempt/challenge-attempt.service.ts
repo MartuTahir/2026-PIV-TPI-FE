@@ -103,9 +103,16 @@ function failureKey(
   | 'forbidden'
   | 'limited'
   | 'validation'
-  | 'missing' {
+  | 'missing'
+  | 'contentPending' {
   if (error.slug === 'attempts-exhausted') return 'exhausted';
   if (error.slug === 'attempt-cooldown-active') return 'cooldown';
+  if (
+    error.slug === 'refactoring-baseline-not-ready' ||
+    error.slug === 'bug-fix-baseline-not-ready'
+  ) {
+    return 'contentPending';
+  }
   if (error.problem.status === 401) return 'session';
   if (error.problem.status === 403) return 'forbidden';
   if (error.problem.status === 429) return 'limited';

@@ -52,7 +52,9 @@ import {
   validateQuestion,
 } from '../../data-access/question-editor.validation';
 import { CommunityMarkdownComponent } from '../community-markdown/community-markdown.component';
+import { CommunityTagInputComponent } from '../community-tag-input/community-tag-input.component';
 import { PostAttachmentUploadComponent } from '../post-attachment-upload/post-attachment-upload.component';
+import { tagTone } from '../community-post-card/community-post-card.component';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -86,6 +88,7 @@ export interface SubmitPostEvent extends CreatePostRequest {
     GenericCallout,
     GenericButtonStyle,
     CommunityMarkdownComponent,
+    CommunityTagInputComponent,
     PostAttachmentUploadComponent,
     TPipe,
   ],
@@ -94,6 +97,9 @@ export interface SubmitPostEvent extends CreatePostRequest {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PostEditorComponent {
+  /** Kit tone of a tag, the same one the feed cards give it. */
+  readonly tagTone = tagTone;
+
   readonly titleMaxLength = QUESTION_TITLE_MAX_LENGTH;
   readonly contentMaxLength = QUESTION_CONTENT_MAX_LENGTH;
 
@@ -102,12 +108,15 @@ export class PostEditorComponent {
   private readonly document = inject(DOCUMENT);
   private readonly titleInput = viewChild<GenericInput>('titleInput');
   private readonly bodyInput = viewChild(GenericTextarea);
-  private readonly tagsField = viewChild<GenericInput>('tagsField');
+  private readonly tagsField = viewChild<CommunityTagInputComponent>('tagsField');
 
   readonly errorSummary = viewChild<ElementRef<HTMLElement>>('errorSummaryRef');
 
   /** Active forums available for post submission in this cohort. */
   readonly forums = input.required<Forum[]>();
+
+  /** Off when the host already shows the heading, as the feed drawer does. */
+  readonly showHeader = input(true);
 
   /** Preferred forum preselected on entry, if any. */
   readonly selectedForumId = input<string>('');
@@ -167,6 +176,7 @@ export class PostEditorComponent {
   readonly title = signal<string>('');
   readonly content = signal<string>('');
   readonly activeTab = signal<string>('write');
+  readonly tags = signal<string[]>([]);
   readonly tagsInput = signal<string>('');
   readonly manualChallengeInput = signal(false);
 
@@ -190,7 +200,10 @@ export class PostEditorComponent {
   });
 
   readonly forumOptions = computed<GenericSelectOption[]>(() =>
-    this.forums().map(f => ({ value: f.id, label: f.title })),
+    // An archived forum is read only (the backend answers 409), so it is never offered.
+    this.forums()
+      .filter(f => !f.isArchived)
+      .map(f => ({ value: f.id, label: f.title })),
   );
 
   readonly challengeOptions = computed<GenericSelectOption[]>(() =>
@@ -215,13 +228,19 @@ export class PostEditorComponent {
     this.edit('contentMarkdown', appendAgentMention(this.content()));
   }
 
-  readonly parsedTags = computed<string[]>(() =>
-    Array.from(new Set(parseQuestionTags(this.tagsInput()).map(tag => tag.toLowerCase()))),
-  );
+  readonly parsedTags = computed<string[]>(() => {
+    const list = this.tags();
+    if (list.length > 0) {
+      return Array.from(new Set(list.map(tag => tag.toLowerCase()).filter(Boolean)));
+    }
+    return Array.from(new Set(parseQuestionTags(this.tagsInput()).map(tag => tag.toLowerCase())));
+  });
 
-  private readonly completedTags = computed(() =>
-    parseQuestionTags(this.tagsInput().split(',').slice(0, -1).join(',')),
-  );
+  private readonly completedTags = computed(() => {
+    const list = this.tags();
+    if (list.length > 0) return list;
+    return parseQuestionTags(this.tagsInput().split(',').slice(0, -1).join(','));
+  });
   readonly canSuggest = computed(() => this.completedTags().length < 5);
 
   private readonly draft = computed<QuestionDraft>(() => ({
@@ -297,16 +316,34 @@ export class PostEditorComponent {
     if (this.isFormDisabled()) return;
     if (field === 'title') this.title.set(value);
     if (field === 'contentMarkdown') this.content.set(value);
-    if (field === 'tags') this.tagsInput.set(value);
+    if (field === 'tags') {
+      this.tagsInput.set(value);
+      const parsed = Array.from(new Set(parseQuestionTags(value).map(t => t.toLowerCase())));
+      this.tags.set(parsed);
+    }
     this.fieldChanged.emit(field);
+  }
+
+  onTagsChange(newTags: string[]): void {
+    if (this.isFormDisabled()) return;
+    const normalized = Array.from(new Set(newTags.map(t => t.toLowerCase()).filter(Boolean)));
+    this.tags.set(normalized);
+    this.tagsInput.set(normalized.join(', '));
+    this.fieldChanged.emit('tags');
+  }
+
+  onTagQueryChange(query: string): void {
+    this.tagsQueryChanged.emit(query);
   }
 
   chooseTag(tag: QuestionTag): void {
     if (this.isFormDisabled() || !this.canSuggest()) return;
-    const completed = [...this.completedTags()];
-    if (!completed.some(value => normalizeQuestionTag(value) === tag.normalizedName))
-      completed.push(tag.name);
-    this.edit('tags', `${completed.join(', ')}, `);
+    const current = [...this.tags()];
+    const normalized = normalizeQuestionTag(tag.normalizedName || tag.name);
+    if (!current.some(value => normalizeQuestionTag(value) === normalized) && current.length < 5) {
+      current.push(normalized);
+      this.onTagsChange(current);
+    }
     this.document.getElementById(this.tagsField()?.inputId ?? '')?.focus();
   }
 
@@ -348,8 +385,12 @@ export class PostEditorComponent {
 
   constructor() {
     effect(() => {
-      const prefix = this.tagsInput().split(',').at(-1) ?? '';
-      this.tagsQueryChanged.emit(normalizeQuestionTag(prefix));
+      const input = this.tagsInput();
+      const current = this.tags();
+      const parsed = Array.from(new Set(parseQuestionTags(input).map(t => t.toLowerCase())));
+      if (parsed.join(',') !== current.join(',')) {
+        this.tags.set(parsed);
+      }
     });
 
     effect(() => {

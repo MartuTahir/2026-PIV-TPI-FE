@@ -1,3 +1,5 @@
+import { SystemSettingsService } from '../../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../../core/config/system-settings/system-settings.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
@@ -66,6 +68,7 @@ const withComment = (comment: typeof added3): NonNullable<GradingFeedbackView['d
 
 describe('GradingFeedbackComponent', () => {
   let fixture: ComponentFixture<GradingFeedbackComponent>;
+  let settings = createSystemSettingsStub();
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   const render = (
@@ -84,7 +87,29 @@ describe('GradingFeedbackComponent', () => {
   };
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    settings = createSystemSettingsStub();
+    TestBed.configureTestingModule({
+      providers: [{ provide: SystemSettingsService, useValue: settings }, provideSpanishI18n()],
+    });
+  });
+
+  it('updates the publication date and grade when regional settings change', () => {
+    render({ published, draft: null });
+    expect(fixture.componentInstance.publishedAt()).toBe('20/10/2026 09:00');
+    expect(fixture.componentInstance.grade()).toBe('85,5');
+
+    settings.settings.update(current => ({
+      ...current,
+      timeZone: 'UTC',
+      dateTimeFormat: 'yyyy-MM-dd HH:mm',
+      numberLocale: 'en-US',
+    }));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.publishedAt()).toBe('2026-10-20 12:00');
+    expect(fixture.componentInstance.grade()).toBe('85.5');
+    expect(host().textContent).toContain('2026-10-20 12:00');
+    expect(host().textContent).toContain('85.5');
   });
 
   it('shows the published grade, summary, criteria and comments to the student', () => {

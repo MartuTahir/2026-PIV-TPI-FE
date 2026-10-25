@@ -62,6 +62,8 @@
       [error]="fieldError('lastNames')"
     />
     <generic-input
+      [revealLabel]="'auth.login.showPassword' | t"
+      [hideLabel]="'auth.login.hidePassword' | t"
       [label]="'auth.staffInvitation.password' | t"
       type="password"
       [revealable]="true"
@@ -81,6 +83,8 @@
       ]"
     />
     <generic-input
+      [revealLabel]="'auth.login.showPassword' | t"
+      [hideLabel]="'auth.login.hidePassword' | t"
       [label]="'auth.staffInvitation.confirmPassword' | t"
       type="password"
       [revealable]="true"

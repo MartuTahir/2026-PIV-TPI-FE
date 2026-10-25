@@ -77,7 +77,7 @@
             [disabled]="isSaving() || isTriggering()"
           >
             @if (isSaving()) {
-              <generic-spinner size="sm" />
+              <generic-spinner [label]="'kit.loading' | t" size="sm" />
             }
             {{ 'notifications.courseAlerts.saveRule' | t }}
           </generic-button>
@@ -90,7 +90,7 @@
             (click)="onTriggerAlert()"
           >
             @if (isTriggering()) {
-              <generic-spinner size="sm" />
+              <generic-spinner [label]="'kit.loading' | t" size="sm" />
             } @else {
               <generic-icon name="bell" [size]="16" />
             }

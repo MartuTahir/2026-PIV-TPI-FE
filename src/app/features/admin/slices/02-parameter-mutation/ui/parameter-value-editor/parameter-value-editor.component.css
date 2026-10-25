@@ -26,6 +26,7 @@
   min-height: 1.75rem;
 }
 
+.delete-reason,
 .level-curve-hint {
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);

@@ -159,9 +159,14 @@ export class CohortParticipantsTableComponent {
     const translate = (key: string, params?: Record<string, string | number>): string =>
       this.i18n.t(key, params);
     if (typeof participantOrDate === 'object' && participantOrDate !== null) {
-      return formatRelativeTime(getParticipantLastConnection(participantOrDate), translate);
+      return formatRelativeTime(
+        getParticipantLastConnection(participantOrDate),
+        translate,
+        Date.now(),
+        this.i18n.locale(),
+      );
     }
-    return formatRelativeTime(participantOrDate, translate);
+    return formatRelativeTime(participantOrDate, translate, Date.now(), this.i18n.locale());
   }
 
   getRoleTone(role: CohortParticipantRole): 'cyan' | 'neutral' {

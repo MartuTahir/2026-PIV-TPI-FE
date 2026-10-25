@@ -37,6 +37,10 @@ export interface ItemsByStatus {
   reserved: AccountingItem[];
 }
 
+/** An owned instance; only the inventory (`/me/items`) says when it was bought. */
+type OwnedInstance = BackendEquipSummaryItem &
+  Partial<Pick<BackendInventoryItem, 'createdDatetime'>>;
+
 /**
  * Units count as the same item when they come from the same catalog item and have the
  * same charges left: two shields with 2 and 1 uses left are shown apart.
@@ -47,7 +51,7 @@ function groupKey(instance: BackendEquipSummaryItem): string {
 }
 
 /** Groups the instances of one state, keeping the order Accounting returned them in. */
-export function backendItemsToAccountingItems(items: BackendEquipSummaryItem[]): AccountingItem[] {
+export function backendItemsToAccountingItems(items: OwnedInstance[]): AccountingItem[] {
   const grouped = new Map<string, AccountingItem>();
   for (const instance of items) {
     const id = groupKey(instance);
@@ -55,6 +59,12 @@ export function backendItemsToAccountingItems(items: BackendEquipSummaryItem[]):
     if (existing) {
       existing.quantity += 1;
       existing.instanceIds?.push(instance.itemInstanceId);
+      if (instance.createdDatetime) {
+        existing.instanceCreated = {
+          ...existing.instanceCreated,
+          [instance.itemInstanceId]: instance.createdDatetime,
+        };
+      }
       continue;
     }
     grouped.set(id, {
@@ -68,13 +78,16 @@ export function backendItemsToAccountingItems(items: BackendEquipSummaryItem[]):
       ...(instance.maxCharges !== undefined ? { maxCharges: instance.maxCharges } : {}),
       ...(instance.remainingUses !== undefined ? { remainingUses: instance.remainingUses } : {}),
       instanceIds: [instance.itemInstanceId],
+      ...(instance.createdDatetime
+        ? { instanceCreated: { [instance.itemInstanceId]: instance.createdDatetime } }
+        : {}),
     });
   }
   return [...grouped.values()];
 }
 
 /** Splits the inventory by state; `CONSUMED` instances belong to the history, not here. */
-export function itemsByStatus(items: BackendEquipSummaryItem[]): ItemsByStatus {
+export function itemsByStatus(items: OwnedInstance[]): ItemsByStatus {
   const of = (status: BackendItemStatus): AccountingItem[] =>
     backendItemsToAccountingItems(items.filter(item => item.status === status));
   return { available: of('AVAILABLE'), equipped: of('EQUIPPED'), reserved: of('RESERVED') };

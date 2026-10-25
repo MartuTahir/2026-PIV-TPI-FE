@@ -13,7 +13,7 @@ import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
-import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import type { Activity, Section } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { RoadmapSectionNodesComponent } from '../../../roadmap/embeds';
@@ -215,20 +215,6 @@ describe('SectionResourcesContainerComponent', () => {
     });
   });
 
-  it('gives the node editor its section id and the section chain of a nested subsection', () => {
-    fixture.componentRef.setInput('editNodes', true);
-    fixture.componentRef.setInput('sectionTitle', 'Subsección anidada');
-    fixture.componentRef.setInput('ancestors', [
-      { courseSectionId: 'root-1', title: 'Sección raíz' },
-    ]);
-    fixture.detectChanges();
-    const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
-      .componentInstance as RoadmapSectionNodesComponent;
-
-    expect(nodes.courseSectionId()).toBe('section-1');
-    expect(nodes.ancestors()).toEqual([{ courseSectionId: 'root-1', title: 'Sección raíz' }]);
-  });
-
   it('keeps the plain resource list for whoever only reads the course', () => {
     const host = fixture.nativeElement as HTMLElement;
 
@@ -248,19 +234,114 @@ describe('SectionResourcesContainerComponent', () => {
       challengeId: 'challenge-passed',
     } as Activity;
 
+    /** The mocked store must be in place before the component first reads it. */
+    function recreateFixture(): void {
+      fixture.destroy();
+      fixture = TestBed.createComponent(SectionResourcesContainerComponent);
+      fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+      fixture.componentRef.setInput('courseSectionId', 'section-1');
+    }
+
     function prepareNode(completed: boolean): void {
       const store = TestBed.inject(RoadmapStore);
       vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
         id: 'unit-1',
         name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
         activities: [passedNode],
-      } as never);
+      });
       Object.defineProperty(store, 'completedNodeIds', {
         value: computed(() => new Set(completed ? [passedNode.id] : [])),
       });
+      recreateFixture();
       fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
       fixture.detectChanges();
     }
+
+    /** A challenge that needs five readings, only the first one passed once `completed` is set. */
+    function prepareChips(): { completed: ReturnType<typeof signal<boolean>> } {
+      const prerequisite = {
+        id: 'node-reading',
+        name: 'Lectura previa',
+        type: 'theory',
+      } as Activity;
+      const otherPrerequisites = Array.from(
+        { length: 4 },
+        (_, index) =>
+          ({
+            id: `node-reading-${index}`,
+            name: `Lectura ${index + 2}`,
+            type: 'theory',
+          }) as Activity,
+      );
+      const prerequisites = [prerequisite, ...otherPrerequisites];
+      const completed = signal(false);
+      const store = TestBed.inject(RoadmapStore);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+        id: 'unit-1',
+        name: 'Unidad 1',
+        activities: [...prerequisites, passedNode],
+      } as never);
+      Object.defineProperty(store, 'sections', {
+        value: signal([
+          { id: 'unit-1', name: 'Unidad 1', activities: [...prerequisites, passedNode] },
+        ]),
+      });
+      Object.defineProperty(store, 'connections', {
+        value: signal(
+          prerequisites.map((node, index) => ({
+            id: `dependency-${index}`,
+            nodeOriginId: node.id,
+            nodeDestinationId: passedNode.id,
+          })),
+        ),
+      });
+      Object.defineProperty(store, 'completedNodeIds', {
+        value: computed(() => new Set(completed() ? [prerequisite.id] : [])),
+      });
+      recreateFixture();
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+      return { completed };
+    }
+
+    it('labels a pending prerequisite without a status icon and blocks the node', () => {
+      prepareChips();
+      const host = fixture.nativeElement as HTMLElement;
+      const chip = host.querySelector('.dependency-chip');
+
+      expect(host.querySelector('.dependency-label')?.textContent).toContain('Depende de');
+      expect(chip?.textContent).toContain('Lectura previa');
+      expect(chip?.textContent).not.toContain('Pendiente');
+      expect(chip?.querySelector('.dependency-status-icon')).toBeNull();
+      expect(chip?.classList).toContain('tpi-btn-ghost');
+      expect(chip?.getAttribute('aria-label')).toContain('Pendiente');
+      expect(host.querySelector('.node-state-heading-blocked')).not.toBeNull();
+    });
+
+    it('folds the chips past the limit behind an expand control', () => {
+      prepareChips();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelectorAll('.dependency-chip')).toHaveLength(3);
+      host.querySelector<HTMLButtonElement>('.dependency-more')?.click();
+      fixture.detectChanges();
+      expect(host.querySelectorAll('.dependency-chip')).toHaveLength(5);
+    });
+
+    it('marks a passed prerequisite with the check and the success look', () => {
+      const { completed } = prepareChips();
+      const chip = (fixture.nativeElement as HTMLElement).querySelector('.dependency-chip');
+
+      completed.set(true);
+      fixture.detectChanges();
+
+      expect(chip?.textContent).not.toContain('Completado');
+      expect(chip?.querySelector('.dependency-status-icon')).not.toBeNull();
+      expect(chip?.classList).toContain('tpi-btn-success');
+      expect(chip?.getAttribute('aria-label')).toContain('Completado');
+    });
 
     it('shows a completed challenge as text, and requires an explicit repeat action', () => {
       prepareNode(true);
@@ -321,14 +402,18 @@ describe('SectionResourcesContainerComponent', () => {
         ...overrides,
       }) as Activity;
 
-    it('names a practical challenge by its kind only', () => {
-      expect(fixture.componentInstance.challengeDetails(challenge({}))).toBe('Desafío práctico');
+    it('names a practical challenge with its kind, obligatoriedad, and rule', () => {
+      expect(fixture.componentInstance.challengeDetails(challenge({}))).toBe(
+        'Desafío práctico · Obligatorio · Abierto al entrar a la unidad',
+      );
     });
 
-    it('names a theoretical challenge by its kind only', () => {
+    it('names a theoretical challenge with its kind, obligatoriedad, and rule', () => {
       const node = challenge({ type: 'theoretical-challenge' });
 
-      expect(fixture.componentInstance.challengeDetails(node)).toBe('Desafío teórico');
+      expect(fixture.componentInstance.challengeDetails(node)).toBe(
+        'Desafío teórico · Obligatorio · Abierto al entrar a la unidad',
+      );
     });
 
     it('leaves out the difficulty and the XP of the challenge', () => {
@@ -336,10 +421,187 @@ describe('SectionResourcesContainerComponent', () => {
         challenge({ difficulty: 'MEDIUM' }),
       );
 
-      expect(details).toBe('Desafío práctico');
+      expect(details).toContain('Desafío práctico');
       expect(details).not.toContain('XP');
       expect(details).not.toContain('MEDIUM');
-      expect(details).not.toContain('·');
+    });
+  });
+
+  describe('node requirements and obligatoriedad in simplified view (HU-68, #581)', () => {
+    it('shows obligatoriedad and requirements for challenge nodes', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const theoryNode: Activity = {
+        id: 'theory-1',
+        name: 'Teoría 1',
+        type: 'theory',
+        isMandatory: true,
+        positionX: 0,
+        positionY: 0,
+      };
+      const practicalNode: Activity = {
+        id: 'practical-2',
+        name: 'Práctica 2',
+        type: 'practical-challenge',
+        isMandatory: true,
+        positionX: 50,
+        positionY: 0,
+      };
+      const mandatoryChallenge: Activity = {
+        id: 'ch-mandatory',
+        name: 'Desafío obligatorio',
+        type: 'practical-challenge',
+        challengeId: 'c-mand',
+        isMandatory: true,
+        positionX: 100,
+        positionY: 0,
+      };
+      const optionalChallenge: Activity = {
+        id: 'ch-optional',
+        name: 'Desafío opcional',
+        type: 'theoretical-challenge',
+        challengeId: 'c-opt',
+        isMandatory: false,
+        positionX: 150,
+        positionY: 0,
+      };
+
+      const unit: Section = {
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [theoryNode, practicalNode, mandatoryChallenge, optionalChallenge],
+      };
+
+      vi.spyOn(store, 'sections').mockReturnValue([unit]);
+      vi.spyOn(store, 'connections').mockReturnValue([
+        { id: 'c1', nodeOriginId: 'theory-1', nodeDestinationId: 'ch-mandatory' },
+        { id: 'c2', nodeOriginId: 'practical-2', nodeDestinationId: 'ch-mandatory' },
+      ]);
+
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue(unit);
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const details = Array.from(host.querySelectorAll('.node-details')).map(el =>
+        el.textContent?.trim(),
+      );
+      expect(details).toContain(
+        'Desafío práctico · Obligatorio · Requiere: Teoría 1, Práctica 2 (todos)',
+      );
+      expect(details).toContain('Desafío teórico · Opcional · Abierto al entrar a la unidad');
+    });
+
+    it('shows obligatoriedad and requirements on matching reading resources', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const fileNode: Activity = {
+        id: 'theory-file',
+        name: 'Guía.pdf',
+        type: 'theory',
+        contentId: FILE_CONTENT.id,
+        isMandatory: true,
+        positionX: 50,
+        positionY: 0,
+      };
+      const prereqNode: Activity = {
+        id: 'prereq-1',
+        name: 'Introducción',
+        type: 'theory',
+        isMandatory: true,
+        positionX: 0,
+        positionY: 0,
+      };
+
+      const unit: Section = {
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [prereqNode, fileNode],
+      };
+
+      vi.spyOn(store, 'sections').mockReturnValue([unit]);
+      vi.spyOn(store, 'connections').mockReturnValue([
+        { id: 'c1', nodeOriginId: 'prereq-1', nodeDestinationId: 'theory-file' },
+      ]);
+
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue(unit);
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.resource-details')?.textContent).toContain(
+        'Obligatorio · Requiere: Introducción',
+      );
+    });
+
+    it('does not associate a resource with a same-title reading that has no resource identifier', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const linkedContent: CourseContent = {
+        ...FILE_CONTENT,
+        id: 'link-1',
+        type: 'LINK',
+        title: 'Lectura compartida',
+        externalUrl: 'https://example.test/guide',
+        fileName: null,
+        contentType: null,
+        size: null,
+      };
+      service.contentsValue.set([linkedContent]);
+      const prerequisite: Activity = {
+        id: 'prerequisite-1',
+        name: 'Lectura previa',
+        type: 'theory',
+      } as Activity;
+      const unassociatedDuplicate: Activity = {
+        id: 'theory-duplicate',
+        name: linkedContent.title,
+        type: 'theory',
+      } as Activity;
+      const matchingLink: Activity = {
+        id: 'theory-link',
+        name: linkedContent.title,
+        type: 'theory',
+        resourceUrl: linkedContent.externalUrl ?? undefined,
+        isMandatory: true,
+        positionX: 50,
+        positionY: 0,
+      };
+      const unit: Section = {
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [prerequisite, unassociatedDuplicate, matchingLink],
+      };
+
+      vi.spyOn(store, 'sections').mockReturnValue([unit]);
+      vi.spyOn(store, 'connections').mockReturnValue([
+        {
+          id: 'c1',
+          nodeOriginId: prerequisite.id,
+          nodeDestinationId: unassociatedDuplicate.id,
+        },
+      ]);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue(unit);
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+
+      const requirement = fixture.componentInstance.resourceRequirements().get(linkedContent.id);
+      expect(requirement).toBeDefined();
+      expect(requirement).not.toContain('Requiere: Lectura previa');
+    });
+
+    it('displays as plain resources without error when section has no roadmap unit (CA3)', () => {
+      const store = TestBed.inject(RoadmapStore);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue(undefined);
+      fixture.componentRef.setInput('sectionTitle', 'Sección sin roadmap');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.challenge-list')).toBeNull();
+      expect(host.querySelector('.resource-details')?.textContent).toBe('Archivo · 2 KB');
     });
   });
 
@@ -442,11 +704,23 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    vi.spyOn(TestBed.inject(RoadmapStore), 'unitOfCourseSection').mockReturnValue({
+    const store = TestBed.inject(RoadmapStore);
+    vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
       id: 'unit-1',
       name: 'Unidad 1',
+      xpThreshold: 0,
+      order: 1,
       activities: [node('a'), node('b')],
-    } as never);
+    });
+    // A node without a progress row reads as blocked, so both nodes report one.
+    Object.defineProperty(store, 'progress', {
+      value: signal({
+        nodes: [
+          { nodeId: 'a', status: 'enabled' },
+          { nodeId: 'b', status: 'enabled' },
+        ],
+      }),
+    });
 
     fixture = TestBed.createComponent(SectionResourcesContainerComponent);
     fixture.componentRef.setInput('courseCohortId', 'cohort-1');

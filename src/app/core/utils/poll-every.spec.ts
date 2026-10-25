@@ -1,3 +1,4 @@
+import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
@@ -117,5 +118,40 @@ describe('pollEvery', () => {
     expect(reload).not.toHaveBeenCalled();
     expect(remove.mock.calls.some(([type]) => type === 'visibilitychange')).toBe(true);
     remove.mockRestore();
+  });
+  it('polls_stopCalled_stopsTheTimerAndTheTabListenerBeforeTheContextEnds', () => {
+    const remove = vi.spyOn(document, 'removeEventListener');
+    let stop = (): void => undefined;
+    TestBed.runInInjectionContext(() => (stop = pollEvery(reload)));
+
+    stop();
+    vi.advanceTimersByTime(DEFAULT_POLL_MS * 2);
+
+    expect(reload).not.toHaveBeenCalled();
+    expect(remove.mock.calls.some(([type]) => type === 'visibilitychange')).toBe(true);
+    remove.mockRestore();
+  });
+
+  it('polls_stopCalledTwiceOrAfterTheContextEnds_doesNothing', () => {
+    let stop = (): void => undefined;
+    TestBed.runInInjectionContext(() => (stop = pollEvery(reload)));
+
+    stop();
+    TestBed.resetTestingModule();
+
+    expect(() => stop()).not.toThrow();
+  });
+
+  it('polls_withAnInjector_startsOutsideAnInjectionContext', () => {
+    const injector = TestBed.inject(Injector);
+
+    pollEvery(reload, { injector });
+    vi.advanceTimersByTime(DEFAULT_POLL_MS);
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('polls_withoutAnInjectorOutsideAnInjectionContext_throws', () => {
+    expect(() => pollEvery(reload)).toThrow();
   });
 });
