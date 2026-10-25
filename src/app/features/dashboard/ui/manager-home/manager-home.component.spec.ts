@@ -12,7 +12,7 @@ import { ManagerHomeComponent } from './manager-home.component';
 
 const COUNTS: Record<string, number> = { PENDING_EMAIL: 3, PENDING_COURSE: 2 };
 
-function setUp(count: (status: string) => Observable<number>): {
+function setUp(count: (status: string, options?: { quiet?: boolean }) => Observable<number>): {
   host: HTMLElement;
   listUsers: ReturnType<typeof vi.fn>;
   fixture: ReturnType<typeof TestBed.createComponent<ManagerHomeComponent>>;
@@ -88,6 +88,15 @@ describe('ManagerHomeComponent', () => {
     // The summary tile is the sum of both states.
     expect(host.textContent).toContain('5');
     expect(listUsers).not.toHaveBeenCalled();
+  });
+
+  it('asks for the counts without the error toast, since the card shows its own error', async () => {
+    const count = vi.fn((status: string, _options?: { quiet?: boolean }) => of(COUNTS[status]));
+    const { fixture } = setUp(count);
+    await settle(fixture);
+
+    expect(count).toHaveBeenCalledWith('PENDING_EMAIL', { quiet: true });
+    expect(count).toHaveBeenCalledWith('PENDING_COURSE', { quiet: true });
   });
 
   it('shows a dash and a retry when a count fails, and counts again on retry', async () => {

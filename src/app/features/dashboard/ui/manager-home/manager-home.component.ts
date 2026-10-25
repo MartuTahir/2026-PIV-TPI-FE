@@ -201,11 +201,12 @@ export class ManagerHomeComponent {
   private readonly admin = inject(AdminUsersService);
   private readonly router = inject(Router);
   protected readonly currentUser = inject(AuthService).currentUser;
+  // The card shows its own dash and retry when a count fails, so the interceptor must not toast it too.
   private readonly emailCount = rxResource({
-    stream: () => this.admin.countUsersByStatus('PENDING_EMAIL'),
+    stream: () => this.admin.countUsersByStatus('PENDING_EMAIL', { quiet: true }),
   });
   private readonly courseCount = rxResource({
-    stream: () => this.admin.countUsersByStatus('PENDING_COURSE'),
+    stream: () => this.admin.countUsersByStatus('PENDING_COURSE', { quiet: true }),
   });
   protected readonly requests = rxResource({ stream: () => this.admin.listWhitelistRequests() });
   protected readonly cohorts = inject(DashboardService).activeCohorts(() => true);
