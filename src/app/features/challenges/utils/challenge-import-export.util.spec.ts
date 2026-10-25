@@ -158,6 +158,19 @@ describe('challenge import/export', () => {
     expect(standard.warnings).not.toContain('challengeCreate.io.warnings.xpAdjusted');
   });
 
+  it('accepts every two-decimal multiplier an older export could write', () => {
+    const refused: number[] = [];
+    for (let hundredths = 0; hundredths <= 1000; hundredths++) {
+      const xpMultiplier = hundredths / 100;
+      const result = parseImport(
+        JSON.stringify({ ...file, settings: { ...file.settings, xpPoints: null, xpMultiplier } }),
+        catalogs,
+      );
+      if (!result.ok) refused.push(xpMultiplier);
+    }
+    expect(refused).toEqual([]);
+  });
+
   it('rejects legacy XP multipliers outside the old format domain', () => {
     for (const xpMultiplier of [10.5, 1.234]) {
       const result = parseImport(

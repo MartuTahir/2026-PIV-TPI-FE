@@ -205,7 +205,7 @@ export function parseImport(
     const base = difficulty ? baseXpFor(catalogs.xpByDifficulty, difficulty) : null;
     const hasValidPrecision =
       typeof multiplier === 'number' &&
-      Math.abs(multiplier * 100 - Math.round(multiplier * 100)) < Number.EPSILON * 100;
+      Math.abs(multiplier * 100 - Math.round(multiplier * 100)) <= 1e-9;
     if (
       typeof multiplier !== 'number' ||
       !Number.isFinite(multiplier) ||
