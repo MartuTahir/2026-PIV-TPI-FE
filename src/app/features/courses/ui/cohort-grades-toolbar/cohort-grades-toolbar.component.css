@@ -129,6 +129,26 @@
   text-align: center;
 }
 
+/* Challenge selector inside Filtros */
+.challenge-filter-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.filter-field-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.challenge-filter-list {
+  max-height: 180px;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-sm);
+  padding: var(--space-1);
+}
+
 /* Dropdown trigger chevron */
 .dropdown-chev {
   width: 14px;
