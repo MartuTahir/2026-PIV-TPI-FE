@@ -1,7 +1,7 @@
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   createParameterValueDraft,
   ParameterValueDraft,
@@ -21,7 +21,7 @@ describe('ParameterValueEditorComponent', () => {
       providers: [provideSpanishI18n()],
     }).compileComponents();
     showErrors = signal(false);
-    draft = createParameterValueDraft(signal(source), showErrors);
+    draft = createParameterValueDraft(signal(source), showErrors, spanishI18n());
     fixture = TestBed.createComponent(ParameterValueEditorComponent);
     fixture.componentRef.setInput('draft', draft);
     fixture.componentRef.setInput('locked', locked);
@@ -93,13 +93,116 @@ describe('ParameterValueEditorComponent', () => {
     expect(draft.finalValue()).toEqual({ easy: 100, medium: 250, hard: 500, ultra: 900 });
   });
 
-  it('reminds that the level curve has exactly ten levels', async () => {
-    const curve = Object.fromEntries(
-      Array.from({ length: 10 }, (_, index) => [`level_${index + 1}`, (index + 1) * 100]),
+  function levelCurve(count: number): Record<string, number> {
+    return Object.fromEntries(
+      Array.from({ length: count }, (_, index) => [`level_${index + 1}`, index * 100]),
     );
-    await render({ key: 'PAR-09', value: curve });
+  }
 
-    expect(host.querySelector('.level-curve-hint')?.textContent).toContain('exactamente 10');
+  function deleteButton(key: string): HTMLButtonElement {
+    const button = host
+      .querySelector(`#field-${key}`)
+      ?.closest('.field-group')
+      ?.querySelector<HTMLButtonElement>('button');
+    if (!button) throw new Error(`no delete button for "${key}"`);
+    return button;
+  }
+
+  /** The single note under the grid that tells why some entry cannot be deleted. */
+  function reasonNote(): string {
+    return host.querySelector('.delete-reason')?.textContent?.trim() ?? '';
+  }
+
+  it('reminds that the level curve has between one and ten levels', async () => {
+    await render({ key: 'PAR-09', value: levelCurve(10) });
+
+    expect(host.querySelector('.level-curve-hint')?.textContent).toContain('entre 1 y 10 niveles');
+  });
+
+  it('lets a level be deleted and renumbers the rest', async () => {
+    await render({ key: 'PAR-09', value: levelCurve(10) });
+
+    expect(deleteButton('level_4').disabled).toBe(false);
+    expect(deleteButton('level_4').getAttribute('aria-describedby')).toBeNull();
+    deleteButton('level_4').click();
+    fixture.detectChanges();
+
+    expect(Object.keys(draft.draftValue() as object).length).toBe(9);
+    expect(host.querySelector('#field-level_10')).toBeNull();
+  });
+
+  it('locks level 1 at 0 XP, undeletable and uneditable, and says why in one note', async () => {
+    await render({ key: 'PAR-09', value: levelCurve(10) });
+
+    expect(deleteButton('level_1').disabled).toBe(true);
+    expect(input('#field-level_1').disabled).toBe(true);
+    expect(input('#field-level_2').disabled).toBe(false);
+    expect(host.querySelectorAll('.delete-reason').length).toBe(1);
+    expect(reasonNote()).toContain('arranca en 0 XP');
+    expect(deleteButton('level_1').getAttribute('aria-describedby')).toBe('delete-reason');
+    // The locked field is described by the same note, so it is announced when the field is reached.
+    expect(input('#field-level_1').getAttribute('aria-describedby')).toBe('delete-reason');
+    expect(input('#field-level_2').getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('describes the locked level 1 by the note and by the error of the value, in that order', async () => {
+    await render({ key: 'PAR-09', value: { level_1: 0, level_2: 0 } });
+    showErrors.set(true);
+    fixture.detectChanges();
+
+    expect(input('#field-level_1').getAttribute('aria-describedby')).toBe(
+      'delete-reason value-error',
+    );
+    expect(input('#field-level_2').getAttribute('aria-describedby')).toBe('value-error');
+  });
+
+  it('prefixes the description ids of a locked field like the rest of its ids', async () => {
+    await render({ key: 'PAR-09', value: levelCurve(3) });
+    fixture.componentRef.setInput('idPrefix', 'course-');
+    fixture.detectChanges();
+
+    expect(input('#course-field-level_1').getAttribute('aria-describedby')).toBe(
+      'course-delete-reason',
+    );
+    expect(host.querySelector('#course-delete-reason')).not.toBeNull();
+  });
+
+  it('lets a stored level 1 that is not 0 be edited, so it can be fixed', async () => {
+    await render({ key: 'PAR-09', value: { level_1: 100, level_2: 500 } });
+
+    expect(input('#field-level_1').disabled).toBe(false);
+  });
+
+  it('never leaves the curve empty: the only level is level 1 and cannot be deleted', async () => {
+    await render({ key: 'PAR-09', value: levelCurve(1) });
+
+    expect(deleteButton('level_1').disabled).toBe(true);
+    expect(reasonNote()).toContain('arranca en 0 XP');
+  });
+
+  it('shows the delete of a base difficulty disabled and says why, and leaves a custom one free', async () => {
+    await render({ key: 'PAR-01', value: { easy: 100, medium: 250, hard: 500, ultra: 900 } });
+
+    expect(deleteButton('easy').disabled).toBe(true);
+    expect(host.querySelectorAll('.delete-reason').length).toBe(1);
+    expect(reasonNote()).toContain('dificultades base');
+    const reasonId = deleteButton('easy').getAttribute('aria-describedby');
+    expect(reasonId).toBe('delete-reason');
+    expect(host.querySelector(`#${reasonId}`)?.textContent).toContain('dificultades base');
+    expect(deleteButton('ultra').disabled).toBe(false);
+    expect(deleteButton('ultra').getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('says that the difficulties sort themselves by XP', async () => {
+    await render({ key: 'PAR-01', value: { easy: 100, medium: 250, hard: 500 } });
+
+    expect(host.textContent).toContain('se ordenan solas por el XP');
+  });
+
+  it('shows no delete button on a parameter whose options cannot be changed', async () => {
+    await render({ key: 'PAR-03', value: { mandatory: 100, optional: 50 } });
+
+    expect(host.querySelector('.field-label-row button')).toBeNull();
   });
 
   it('disables every control while locked', async () => {

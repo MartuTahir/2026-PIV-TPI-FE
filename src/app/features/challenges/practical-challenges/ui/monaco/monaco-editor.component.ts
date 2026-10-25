@@ -14,6 +14,7 @@ import {
 
 import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../core/i18n';
 import monaco from './monaco-setup';
 
 /** A text selection of the editor, as offsets of the whole text. */
@@ -101,12 +102,12 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
   selector: 'app-monaco-editor',
   standalone: true,
   host: { '[class.pick-lines]': 'pickLineNumbers()' },
-  imports: [GenericButton, GenericEmptyState],
+  imports: [GenericButton, GenericEmptyState, TPipe],
   template: `
     @if (editorUnavailable()) {
       <generic-empty-state
-        title="No se pudo cargar el editor"
-        description="Refrescá la página y volvé a intentar. La resolución se habilita únicamente en el IDE embebido."
+        [title]="'monaco.unavailableTitle' | t"
+        [description]="'monaco.unavailableBody' | t"
       />
     } @else {
       <div class="monaco-host" #editorHost [style.height.px]="hostHeight()"></div>
@@ -193,6 +194,15 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
 
       :host ::ng-deep .monaco-line-pending {
         background: color-mix(in srgb, var(--tpi-primary) 16%, transparent);
+      }
+
+      /* The line whose number the pointer is over: lighter than a pending or a marked line. */
+      :host ::ng-deep .monaco-line-hover {
+        background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
+      }
+
+      :host ::ng-deep .monaco-line-hover-gutter {
+        border-left: 4px solid color-mix(in srgb, var(--tpi-primary) 70%, transparent);
       }
 
       /* Size and line height come from the editor font, so the tag zooms with the code. */
@@ -375,6 +385,8 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   private markRanges?: monaco.editor.IEditorDecorationsCollection;
   /** The pending line. */
   private markTags?: monaco.editor.IEditorDecorationsCollection;
+  /** The line whose number the pointer is over, when picking line numbers. */
+  private hoveredLine?: monaco.editor.IEditorDecorationsCollection;
   /** One tag per line mark, at the right edge of its first line. */
   private tagWidgets: monaco.editor.IOverlayWidget[] = [];
   private menuWidget?: monaco.editor.IContentWidget;
@@ -499,6 +511,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     this.highlights = undefined;
     this.markRanges = undefined;
     this.markTags = undefined;
+    this.hoveredLine = undefined;
     this.tagWidgets = [];
     this.menuWidget = undefined;
     this.editor?.dispose();
@@ -621,13 +634,16 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Emits the line number clicked in the gutter, when picking line numbers.
+   * Emits the line number clicked in the gutter, when picking line numbers, and highlights the
+   * line whose number the pointer is over, so it reads as something that can be picked.
    * @param editor the editor just created
    */
   private wireLineNumberPicking(editor: monaco.editor.IStandaloneCodeEditor): void {
     if (!this.pickLineNumbers()) {
       return;
     }
+    this.hoveredLine = editor.createDecorationsCollection();
+    const hovered = this.hoveredLine;
     this.editorDisposables.push(
       editor.onMouseDown(event => {
         const line = event.target.position?.lineNumber;
@@ -635,6 +651,24 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
           this.lineNumberClick.emit(line);
         }
       }),
+      editor.onMouseMove(event => {
+        const line = event.target.position?.lineNumber;
+        hovered.set(
+          event.target.type === monaco.editor.MouseTargetType.GUTTER_LINE_NUMBERS && line
+            ? [
+                {
+                  range: new monaco.Range(line, 1, line, 1),
+                  options: {
+                    isWholeLine: true,
+                    className: 'monaco-line-hover',
+                    linesDecorationsClassName: 'monaco-line-hover-gutter',
+                  },
+                },
+              ]
+            : [],
+        );
+      }),
+      editor.onMouseLeave(() => hovered.clear()),
     );
   }
 
@@ -743,13 +777,19 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
         model.getLineCount(),
       );
       const top = editor.getTopForLineNumber(line) - editor.getScrollTop();
+      // Hidden only once its line is fully out of view: the editor clips a partly visible one.
+      if (top <= -font.lineHeight || top >= layout.height) {
+        tag.style.display = 'none';
+        return;
+      }
+      tag.style.display = '';
       tag.style.position = 'absolute';
       tag.style.fontFamily = font.fontFamily;
       tag.style.fontSize = `${font.fontSize}px`;
       tag.style.lineHeight = `${font.lineHeight}px`;
       tag.style.top = `${top}px`;
+      // Measured once shown: a hidden tag is 0 wide and would be placed past the right edge.
       tag.style.left = `${layout.width - layout.verticalScrollbarWidth - tag.offsetWidth - TAG_GAP}px`;
-      tag.style.display = top < 0 || top > layout.height - font.lineHeight ? 'none' : '';
       editor.layoutOverlayWidget(widget);
     });
   }

@@ -1,8 +1,9 @@
-import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { throwError } from 'rxjs';
 import { it, vi } from 'vitest';
+import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { HttpInventoryAdapter, InventoryApiError } from './inventory-http.adapter';
@@ -71,7 +72,9 @@ describe('HttpInventoryAdapter', () => {
         },
         null,
       );
-      vi.spyOn(TestBed.inject(HttpClient), 'get').mockReturnValue(throwError(() => wrapped));
+      vi.spyOn(TestBed.inject(HttpGenericService), 'get').mockReturnValue(
+        throwError(() => wrapped),
+      );
       let failure: InventoryApiError | undefined;
       adapter
         .getInventory('c1')

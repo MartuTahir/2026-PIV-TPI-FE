@@ -28,12 +28,14 @@ describe('LLM_MODELS_HELP_TOPICS', () => {
   it('has a help topic for each function and chat moderation', () => {
     const topicKeys = Object.keys(LLM_MODELS_HELP_TOPICS).sort();
     expect(topicKeys).toEqual([
+      'agent',
       'authoring',
       'chatModeration',
       'embedding',
       'evaluator',
       'generator',
       'moderator',
+      'openAnswerGrader',
       'practicalGrader',
       'tutor',
     ]);

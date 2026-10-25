@@ -65,9 +65,6 @@
   "src/app/features/challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component.css": {
     "font-size": 4
   },
-  "src/app/features/challenges/theoretical-challenges/pages/question-editor-page/question-editor-page.component.css": {
-    "font-size": 1
-  },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-mechanics/calculator-pad/calculator-pad.component.css": {
     "color": 13,
     "font-family": 1,
@@ -134,24 +131,6 @@
     "font-family": 4,
     "font-size": 4,
     "color": 30
-  },
-  "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-choice-editor.component.css": {
-    "font-size": 4,
-    "color": 3
-  },
-  "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-cloze-editor.component.css": {
-    "font-size": 4,
-    "color": 2
-  },
-  "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-item-form.component.css": {
-    "font-size": 7,
-    "color": 2
-  },
-  "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-matching-editor.component.css": {
-    "font-size": 5
-  },
-  "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-ordering-editor.component.css": {
-    "font-size": 3
   },
   "src/app/features/courses/pages/cohort-participants-page/cohort-participants-page.component.css": {
     "font-size": 2

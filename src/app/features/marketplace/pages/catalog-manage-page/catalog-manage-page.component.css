@@ -34,7 +34,12 @@
 }
 
 .pager {
-  display: flex;
-  justify-content: center;
   padding-block: var(--space-2);
+}
+
+/* The kit pager is an inline-size container with no intrinsic width: it needs the full row, or it
+   collapses into its narrow layout and stacks the page buttons. */
+.pager generic-pagination {
+  display: block;
+  width: 100%;
 }

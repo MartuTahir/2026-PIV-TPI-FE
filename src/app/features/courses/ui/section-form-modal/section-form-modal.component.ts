@@ -60,6 +60,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
   ],
   template: `
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="modalTitle()"
       [subtitle]="modalSubtitle()"

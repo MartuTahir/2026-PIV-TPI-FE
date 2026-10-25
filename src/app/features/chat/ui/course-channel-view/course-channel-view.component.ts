@@ -38,6 +38,7 @@ import {
   MAX_MENTIONS,
   MentionCandidate,
   activeMentionQuery,
+  MAX_MENTION_SUGGESTIONS,
   filterMentionCandidates,
   insertMention,
   mentionedUserIds,
@@ -475,7 +476,13 @@ export class CourseChannelViewComponent {
     if (!mention || mention.start === this.dismissedAt() || mentioned.length >= MAX_MENTIONS) {
       return [];
     }
-    return filterMentionCandidates(this.mentionCandidates(), mention.query, new Set(mentioned));
+    return filterMentionCandidates(
+      this.mentionCandidates(),
+      mention.query,
+      new Set(mentioned),
+      MAX_MENTION_SUGGESTIONS,
+      this.i18n.locale(),
+    );
   });
 
   /** Highlighted suggestion; back to the first one whenever the list changes. */

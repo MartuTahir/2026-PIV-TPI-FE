@@ -85,6 +85,7 @@ class SectionsServiceStub {
       payload: SectionSettingsRequest,
     ) => Observable<SectionSettingsResponse>
   >(() => of({ ...DEFAULT_SECTION_SETTINGS_RESPONSE, revision: 5 }));
+  readonly invalidateListingCache = vi.fn<() => void>();
 
   getSectionById(): HttpResourceRef<SectionResponse | undefined> {
     return this.resource;
@@ -301,6 +302,7 @@ describe('SectionSettingsPageComponent', () => {
       3,
       DEFAULT_SECTION_SETTINGS,
     );
+    expect(service.invalidateListingCache).toHaveBeenCalledTimes(1);
     expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general']);
   });
 
@@ -325,6 +327,7 @@ describe('SectionSettingsPageComponent', () => {
       4,
       DEFAULT_SECTION_SETTINGS,
     );
+    expect(service.invalidateListingCache).toHaveBeenCalledTimes(1);
     expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general']);
   });
 
