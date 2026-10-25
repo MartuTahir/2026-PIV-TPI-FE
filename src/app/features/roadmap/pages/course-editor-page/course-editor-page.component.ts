@@ -42,6 +42,11 @@ const GRAPH_PATH = 'graph';
 /** Value of `?tab=` that opens the guide tab. */
 const GUIDE_TAB_PARAM = 'guia';
 
+/** Tabs that show one roadmap of the course, and so keep the picked one (`?roadmap=`, REPO-03). */
+function isRoadmapTab(id: string): boolean {
+  return id === 'nodes' || id === 'graph';
+}
+
 /**
  * Map of a course roadmap for the teacher (`teacher/course/:id/map`). The nodes of each unit are
  * edited inside its section, in the course content of Courses; this page draws the whole roadmap
@@ -126,6 +131,12 @@ export class CourseEditorPageComponent {
    */
   readonly activeTab = computed<EditorTab>(() => (this.guideQuery() ? 'guide' : this.outletTab()));
 
+  /**
+   * A non-primary roadmap is open on a tab that edits it (nodes or graph): the page says so and
+   * offers the way back to the list of roadmaps.
+   */
+  readonly showOtherRoadmap = computed(() => !!this.roadmapId() && isRoadmapTab(this.activeTab()));
+
   /** Tab whose child route fills the outlet, even while the guide covers it. */
   readonly outletTab = computed<OutletTab>(() => {
     const path = this.childPath();
@@ -156,8 +167,10 @@ export class CourseEditorPageComponent {
       });
       return;
     }
-    // Back to the primary roadmap's map from the roadmaps tab; a non-primary one stays open.
-    const keepRoadmap = id === 'nodes' && this.childPath() !== ROADMAPS_PATH;
+    // The nodes and graph tabs edit the same roadmap, so a non-primary one (`?roadmap=`) stays
+    // open between them (REPO-03). The roadmaps tab drops it, and leaving that tab opens the
+    // primary roadmap.
+    const keepRoadmap = isRoadmapTab(id) && this.childPath() !== ROADMAPS_PATH;
     const path = id === 'roadmaps' ? ROADMAPS_PATH : id === 'graph' ? GRAPH_PATH : 'map';
     void this.router.navigate([path], {
       relativeTo: this.route,
