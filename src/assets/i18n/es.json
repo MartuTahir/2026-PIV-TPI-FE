@@ -10439,6 +10439,12 @@
         "sending": "Enviando..."
       },
       "page": {
+        "loadingNames": "Cargando los nombres de los alumnos.",
+        "searchMissingOne": "La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.",
+        "searchMissingMany": "La búsqueda no incluye a {{ count }} alumnos cuyos nombres no se pudieron leer.",
+        "loadingPanel": "Cargando el panel del curso.",
+        "statusRefreshFailed": "No se pudo actualizar el panel. Se muestran los últimos datos.",
+        "statusLoaded": "Panel cargado. Mostrando {{ shown }} de {{ total }} alumnos.",
         "title": "Panel docente",
         "context": "Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero.",
         "freshnessUnknown": "Frescura no informada",
