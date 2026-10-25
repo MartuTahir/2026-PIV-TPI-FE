@@ -80,12 +80,12 @@ function isUnavailable(error: unknown): boolean {
   return status === 0 || (status !== null && status >= 500);
 }
 
-function formatDateTime(value: string | null | undefined): string | null {
+function formatDateTime(value: string | null | undefined, locale: string): string | null {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? null
-    : date.toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
+    : date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 @Component({
@@ -232,7 +232,7 @@ export class PublicProfilePageComponent {
     if (p.createdAt) {
       facts.push({
         labelKey: 'profile.identity.memberSince',
-        value: new Date(p.createdAt).toLocaleDateString('es-AR'),
+        value: new Date(p.createdAt).toLocaleDateString(this.i18n.locale()),
       });
     }
     return facts;
@@ -262,8 +262,12 @@ export class PublicProfilePageComponent {
     ];
   });
 
-  protected readonly firstAccess = computed(() => formatDateTime(this.profile()?.firstAccessAt));
-  protected readonly lastAccess = computed(() => formatDateTime(this.profile()?.lastAccessAt));
+  protected readonly firstAccess = computed(() =>
+    formatDateTime(this.profile()?.firstAccessAt, this.i18n.locale()),
+  );
+  protected readonly lastAccess = computed(() =>
+    formatDateTime(this.profile()?.lastAccessAt, this.i18n.locale()),
+  );
 
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {
