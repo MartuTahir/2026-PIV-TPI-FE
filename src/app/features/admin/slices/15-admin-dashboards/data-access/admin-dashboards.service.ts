@@ -1,10 +1,11 @@
-import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, forkJoin, map, of } from 'rxjs';
+import { Injectable, Injector, computed, inject } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { Observable, map } from 'rxjs';
 
 import { AdminCourseCatalogService } from '../../../data-access/admin-course-catalog.service';
 import { AdminUsersService } from '../../../data-access/admin-users.service';
-import { AccountingService } from '../../../../accounting/data-access/accounting.service';
 import {
+  ADMIN_ACCOUNTING_SOURCE,
   AccountingMetricsData,
   CourseMetricsData,
   UserMetricsData,
@@ -14,27 +15,33 @@ import {
 export class AdminDashboardsService {
   private readonly courseCatalog = inject(AdminCourseCatalogService);
   private readonly usersService = inject(AdminUsersService);
-  private readonly accountingService = inject(AccountingService);
+  private readonly accountingSource = inject(ADMIN_ACCOUNTING_SOURCE);
+  private readonly injector = inject(Injector);
+
+  readonly courseCatalogState = computed(() => this.courseCatalog.state());
 
   getCourseMetrics(): Observable<CourseMetricsData> {
     this.courseCatalog.ensureLoaded();
-    const courses = this.courseCatalog.entries();
-    const total = courses.length;
-    const active = courses.filter(c => (c.status as string) === 'ACTIVE').length;
-    const planned = courses.filter(c => (c.status as string) === 'DRAFT').length;
-    const finished = courses.filter(c => (c.status as string) === 'ARCHIVED').length;
+    return toObservable(this.courseCatalog.entries, { injector: this.injector }).pipe(
+      map(courses => {
+        const total = courses.length;
+        const active = courses.filter(c => (c.status as string) === 'ACTIVE').length;
+        const planned = courses.filter(c => (c.status as string) === 'DRAFT').length;
+        const finished = courses.filter(c => (c.status as string) === 'ARCHIVED').length;
 
-    return of({
-      totalCourses: total,
-      activeCourses: active,
-      plannedCourses: planned,
-      finishedCourses: finished,
-      statusDistribution: [
-        { label: 'ACTIVE', value: active },
-        { label: 'DRAFT', value: planned },
-        { label: 'ARCHIVED', value: finished },
-      ],
-    });
+        return {
+          totalCourses: total,
+          activeCourses: active,
+          plannedCourses: planned,
+          finishedCourses: finished,
+          statusDistribution: [
+            { label: 'ACTIVE', value: active },
+            { label: 'DRAFT', value: planned },
+            { label: 'ARCHIVED', value: finished },
+          ],
+        };
+      }),
+    );
   }
 
   getUserMetrics(): Observable<UserMetricsData> {
@@ -65,44 +72,10 @@ export class AdminDashboardsService {
           })),
         };
       }),
-      catchError(() =>
-        of({
-          totalUsers: 0,
-          activeUsers: 0,
-          roleDistribution: [],
-          statusDistribution: [],
-        }),
-      ),
     );
   }
 
   getAccountingMetrics(): Observable<AccountingMetricsData> {
-    const userAcc = this.accountingService.userAccounting.value();
-    const courses = userAcc?.courses ?? [];
-    const totalCoins = courses.reduce((sum, c) => sum + (c.coins ?? 0), 0);
-    const totalLives = courses.reduce((sum, c) => sum + (c.lives ?? 0), 0);
-
-    return of({
-      totalCoins,
-      totalLives,
-      courseBalances: courses.map(c => ({
-        courseId: c.courseId,
-        courseName: c.courseName,
-        coins: c.coins,
-        lives: c.lives,
-      })),
-    });
-  }
-
-  loadAllMetrics(): Observable<{
-    readonly courses: CourseMetricsData;
-    readonly users: UserMetricsData;
-    readonly accounting: AccountingMetricsData;
-  }> {
-    return forkJoin({
-      courses: this.getCourseMetrics(),
-      users: this.getUserMetrics(),
-      accounting: this.getAccountingMetrics(),
-    });
+    return this.accountingSource.getAccountingData();
   }
 }

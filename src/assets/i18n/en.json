@@ -10911,7 +10911,8 @@
         "statusDistribution": "Users by account status",
         "roleCol": "Role",
         "statusCol": "Status",
-        "countCol": "Total users"
+        "countCol": "Total users",
+        "error": "Could not load user metrics."
       },
       "accounting": {
         "title": "Economy Metrics",

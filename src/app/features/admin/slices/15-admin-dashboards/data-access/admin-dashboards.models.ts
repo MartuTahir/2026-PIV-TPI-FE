@@ -1,3 +1,6 @@
+import { InjectionToken } from '@angular/core';
+import { Observable, of } from 'rxjs';
+
 export interface DashboardMetricSummary {
   readonly label: string;
   readonly value: number | string;
@@ -19,13 +22,35 @@ export interface UserMetricsData {
   readonly statusDistribution: readonly { readonly label: string; readonly value: number }[];
 }
 
+export interface CourseBalanceMetrics {
+  readonly courseId: string;
+  readonly courseName?: string;
+  readonly coins: number;
+  readonly lives: number;
+}
+
 export interface AccountingMetricsData {
   readonly totalCoins: number;
   readonly totalLives: number;
-  readonly courseBalances: readonly {
-    readonly courseId: string;
-    readonly courseName: string;
-    readonly coins: number;
-    readonly lives: number;
-  }[];
+  readonly courseBalances: readonly CourseBalanceMetrics[];
 }
+
+/** Port for administrative accounting/economy data. Decoupled from personal student wallet. */
+export interface AdminAccountingSource {
+  getAccountingData(): Observable<AccountingMetricsData>;
+}
+
+export const ADMIN_ACCOUNTING_SOURCE = new InjectionToken<AdminAccountingSource>(
+  'ADMIN_ACCOUNTING_SOURCE',
+  {
+    providedIn: 'root',
+    factory: (): AdminAccountingSource => ({
+      getAccountingData: (): Observable<AccountingMetricsData> =>
+        of({
+          totalCoins: 0,
+          totalLives: 0,
+          courseBalances: [],
+        }),
+    }),
+  },
+);

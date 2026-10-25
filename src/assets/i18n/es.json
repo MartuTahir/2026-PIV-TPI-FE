@@ -10911,7 +10911,8 @@
         "statusDistribution": "Usuarios por estado de cuenta",
         "roleCol": "Rol",
         "statusCol": "Estado",
-        "countCol": "Total usuarios"
+        "countCol": "Total usuarios",
+        "error": "No se pudieron cargar las métricas de usuarios."
       },
       "accounting": {
         "title": "Métricas de Economía",

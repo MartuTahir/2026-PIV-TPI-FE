@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { catchError, of, tap } from 'rxjs';
 
 import {
+  GenericCallout,
   GenericCard,
   GenericChartPoint,
+  GenericSkeleton,
   GenericTabItem,
   GenericTabs,
   GenericTitle,
@@ -23,7 +26,15 @@ export type DashboardTab = 'courses' | 'users' | 'accounting';
 @Component({
   selector: 'app-admin-dashboards-page',
   standalone: true,
-  imports: [GenericCard, GenericTabs, GenericTitle, TPipe, DashboardAccessibleChartComponent],
+  imports: [
+    GenericCallout,
+    GenericCard,
+    GenericSkeleton,
+    GenericTabs,
+    GenericTitle,
+    TPipe,
+    DashboardAccessibleChartComponent,
+  ],
   templateUrl: './admin-dashboards-page.component.html',
   styleUrl: './admin-dashboards-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,6 +44,11 @@ export class AdminDashboardsPageComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly selectedTab = signal<DashboardTab>('courses');
+
+  readonly usersLoading = signal(true);
+  readonly usersError = signal<string | null>(null);
+
+  readonly coursesState = this.dashboardsService.courseCatalogState;
 
   private readonly initialCourseMetrics: CourseMetricsData = {
     totalCourses: 0,
@@ -55,24 +71,32 @@ export class AdminDashboardsPageComponent {
     courseBalances: [],
   };
 
-  private readonly courseMetricsSignal = toSignal(this.dashboardsService.getCourseMetrics(), {
+  readonly courseMetrics = toSignal(this.dashboardsService.getCourseMetrics(), {
     initialValue: this.initialCourseMetrics,
   });
 
-  private readonly userMetricsSignal = toSignal(this.dashboardsService.getUserMetrics(), {
-    initialValue: this.initialUserMetrics,
-  });
-
-  private readonly accountingMetricsSignal = toSignal(
-    this.dashboardsService.getAccountingMetrics(),
+  readonly userMetrics = toSignal(
+    this.dashboardsService.getUserMetrics().pipe(
+      tap({
+        next: () => {
+          this.usersLoading.set(false);
+          this.usersError.set(null);
+        },
+        error: () => {
+          this.usersLoading.set(false);
+          this.usersError.set(this.i18n.t('admin.dashboards.users.error'));
+        },
+      }),
+      catchError(() => of(this.initialUserMetrics)),
+    ),
     {
-      initialValue: this.initialAccountingMetrics,
+      initialValue: this.initialUserMetrics,
     },
   );
 
-  readonly courseMetrics = computed(() => this.courseMetricsSignal());
-  readonly userMetrics = computed(() => this.userMetricsSignal());
-  readonly accountingMetrics = computed(() => this.accountingMetricsSignal());
+  readonly accountingMetrics = toSignal(this.dashboardsService.getAccountingMetrics(), {
+    initialValue: this.initialAccountingMetrics,
+  });
 
   readonly tabs = computed<GenericTabItem[]>(() => [
     { id: 'courses', label: this.i18n.t('admin.dashboards.tabs.courses') },
@@ -106,7 +130,7 @@ export class AdminDashboardsPageComponent {
 
   readonly accountingChartPoints = computed<GenericChartPoint[]>(() =>
     this.accountingMetrics().courseBalances.map(item => ({
-      label: item.courseName || item.courseId,
+      label: item.courseName ?? item.courseId,
       value: item.coins,
     })),
   );
