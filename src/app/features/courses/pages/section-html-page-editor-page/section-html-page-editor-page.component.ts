@@ -118,6 +118,8 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
   protected readonly pickerMaxMb = Math.ceil((HTML_PAGE_MAX_BYTES * 2) / (1024 * 1024));
   protected readonly maxSizeHint = (mb: number): string =>
     this.i18n.t('courses.htmlPage.picker.maxSize', { mb });
+  protected readonly rejectionMessage = (name: string, mb: number): string =>
+    this.i18n.t('courses.htmlPage.picker.rejectionMessage', { name, mb });
 
   readonly resource = this.sectionsService.getSectionById(() => this.sectionId());
   readonly section = computed(() => (this.resource.hasValue() ? this.resource.value() : undefined));

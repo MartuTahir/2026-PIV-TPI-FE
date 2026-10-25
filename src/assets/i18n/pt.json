@@ -23337,12 +23337,8 @@
         "subtitle": "O aluno poderá moderar a comunidade desta coorte.",
         "closeLabel": "Fechar o painel de atribuição de moderador",
         "requiredText": "Preencha os campos marcados como obrigatórios.",
-        "searchLabel": "Pesquisar aluno",
-        "searchHint": "Escrevi um nome para restringir a lista. Apenas as primeiras 20 partidas são mostradas.",
-        "searchPlaceholder": "Nome do aluno",
-        "studentLabel": "Estudante (obrigatório)",
-        "studentHint": "Somente alunos que ainda não são moderadores ativos aparecem.",
-        "studentPlaceholder": "Eu escolhi um aluno",
+        "studentLabel": "Estudante",
+        "studentPlaceholder": "Procure um estudante pelo nome",
         "reasonLabel": "Razão (opcional)",
         "reasonHint": "Por que você está designando este aluno? Até 1000 caracteres.",
         "reasonPlaceholder": "Por exemplo: participe muito e ajude nos fóruns",
@@ -23355,7 +23351,8 @@
           "studentRequired": "Eu escolhi um aluno.",
           "reasonTooLong": "O motivo pode ter no máximo 1.000 caracteres.",
           "expiresAtPast": "A expiração deve ser uma data e hora futuras."
-        }
+        },
+        "studentNumber": "Matrícula {{ number }}"
       },
       "revoke": {
         "title": "Revogar {{ name }}",
@@ -23394,8 +23391,7 @@
           "assigned": "Moderador designado.",
           "revoked": "Designação revogada."
         },
-        "entryLink": "Gerenciar moderadores",
-        "back": "Voltar à moderação"
+        "entryLink": "Gerenciar moderadores"
       }
     },
     "markdown": {
@@ -23599,7 +23595,8 @@
       "tabs": {
         "pending": "Brincos",
         "resolved": "Resolvido",
-        "dismissed": "Rejeitado"
+        "dismissed": "Rejeitado",
+        "audit": "Auditoria"
       },
       "column": {
         "content": "Conteúdo",
@@ -23703,6 +23700,67 @@
         "visible": "Visível",
         "restored": "Restaurado",
         "gone": "Já não existe"
+      },
+      "audit": {
+        "title": "Auditoria de Moderação",
+        "subtitle": "Histórico imutável de ações de moderação na turma",
+        "emptyTitle": "Nenhum registro de auditoria",
+        "emptyDescription": "Ainda não foram registradas ações de moderação nesta turma.",
+        "filterActionLabel": "Ação",
+        "filterActionAll": "Todas as ações",
+        "filterModeratorLabel": "Moderador",
+        "filterModeratorAll": "Todos os moderadores",
+        "filterReset": "Limpar filtros",
+        "filteredEmptyTitle": "Nenhum resultado para os filtros selecionados",
+        "filteredEmptyDescription": "Tente alterar os filtros de ação ou de moderador.",
+        "table": {
+          "caption": "Histórico de auditoria de moderação",
+          "date": "Data",
+          "moderator": "Moderador",
+          "role": "Papel",
+          "delegated": "Por delegação",
+          "action": "Ação",
+          "target": "Alvo",
+          "reason": "Motivo"
+        },
+        "delegated": {
+          "yes": "Sim",
+          "no": "Não"
+        },
+        "actions": {
+          "HIDE_CONTENT": "Ocultar conteúdo",
+          "RESTORE_CONTENT": "Restaurar conteúdo",
+          "CLOSE_QUESTION": "Fechar pergunta",
+          "REOPEN": "Reabrir pergunta",
+          "LOCK": "Bloquear",
+          "UNLOCK": "Desbloquear",
+          "DUPLICATE": "Marcar como duplicada",
+          "FEATURE": "Destacar",
+          "DISMISS_REPORT": "Descartar denúncia"
+        },
+        "roles": {
+          "STUDENT": "Aluno",
+          "PROFESSOR": "Professor",
+          "PROFESSOR_READ_ONLY": "Professor (somente leitura)",
+          "GESTOR": "Gestor",
+          "ADMIN": "Administrador"
+        },
+        "target": {
+          "viewPost": "Ver pergunta",
+          "viewAnswer": "Ver resposta",
+          "viewComment": "Ver comentário",
+          "unknown": "Ver alvo"
+        },
+        "pagination": {
+          "noun": "registros",
+          "showing": "Mostrando",
+          "of": "de",
+          "pageSize": "Por página",
+          "nav": "Paginação da auditoria",
+          "previous": "Página anterior",
+          "next": "Próxima página",
+          "page": "Página"
+        }
       }
     },
     "postModeration": {
@@ -24450,8 +24508,7 @@
     "management": {
       "title": "Gestão",
       "moderation": "Moderação",
-      "moderators": "Moderadores",
-      "back": "Voltar para a comunidade"
+      "moderators": "Moderadores"
     },
     "tagExplorer": {
       "viewAll": "Ver tudo ( {{ count }} )",

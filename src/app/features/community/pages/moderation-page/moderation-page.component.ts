@@ -39,7 +39,7 @@ import {
 } from '../../ui/moderation-table/moderation-table.component';
 import { ModerationAuditStore } from '../../data-access/moderation-audit.store';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 
 /**
  * Moderation tray of a cohort community: the pending, resolved and dismissed reports of
@@ -61,7 +61,6 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AnnouncePaginationDirective,
-    BackLinkComponent,
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
@@ -80,9 +79,6 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
   providers: [ModerationQueueStore, ModerationAuditStore],
   template: `
     <section class="moderation" [attr.aria-label]="'community.moderation.title' | t">
-      <!-- Always there, also while loading or without permission, so the way out never depends on them. -->
-      <app-back-link [to]="communityLink()" [label]="'community.management.back' | t" />
-
       <header class="moderation-head">
         <div class="moderation-title">
           <generic-title [level]="1">{{ 'community.moderation.title' | t }}</generic-title>
@@ -344,8 +340,6 @@ export class ModerationPageComponent {
     () => this.store.me()?.permissions.canAssignModerators === true,
   );
 
-  protected readonly communityLink = computed(() => ['/courses', this.cohortId(), 'community']);
-
   protected readonly moderatorsLink = computed(() => [
     '/courses',
     this.cohortId(),
@@ -424,6 +418,14 @@ export class ModerationPageComponent {
   );
 
   constructor() {
+    // Like the thread: the page owns its whole tail, Comunidad then Moderación.
+    inject(BreadcrumbService).bindPageCrumbs(() => [
+      {
+        label: this.i18n.t('community.title'),
+        path: `/courses/${this.cohortId()}/community`,
+      },
+      { label: this.i18n.t('community.moderation.title') },
+    ]);
     inject(DestroyRef).onDestroy(() => {
       this.cancelScheduledSearch();
       if (this.toastId) this.toast.dismiss(this.toastId);
@@ -549,19 +551,25 @@ export class ModerationPageComponent {
   }
 
   /**
-   * Address of the reported question. The wire does not carry the parent question of an
-   * answer or a comment yet, so those land on the community feed of the cohort.
+   * Address of the reported content. A question opens its thread. An answer or a comment opens
+   * the thread of its question at the content itself: the fragment is the id the thread gives to
+   * that answer or comment, and the thread page scrolls to it. When the question is gone
+   * (`targetPostId` is null) there is no thread to open, and the feed of the cohort is the
+   * closest place.
    *
    * @param item Report of the moderation tray.
-   * @returns Absolute path of the thread behind the report.
+   * @returns Absolute path of the thread behind the report, with the fragment when it has one.
    */
   private threadPath(item: ReportItem): string {
     const cohortId = this.cohortId();
     if (!cohortId) return '/courses';
+    const community = `/courses/${cohortId}/community`;
     if (item.targetType === 'POST') {
-      return `/courses/${cohortId}/community/posts/${item.targetId}`;
+      return `${community}/posts/${item.targetId}`;
     }
-    return `/courses/${cohortId}/community`;
+    if (!item.targetPostId) return community;
+    const anchor = item.targetType === 'ANSWER' ? 'answer' : 'comment';
+    return `${community}/posts/${item.targetPostId}#${anchor}-${item.targetId}`;
   }
 
   /** Translates with the active language as the reactivity anchor of the caller. */

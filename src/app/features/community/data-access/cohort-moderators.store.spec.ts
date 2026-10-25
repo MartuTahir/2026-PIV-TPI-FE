@@ -241,7 +241,31 @@ describe('CohortModeratorsStore', () => {
     TestBed.tick();
     store.load();
 
-    expect(store.studentOptions()).toEqual([{ value: 'student-2', label: 'Beto' }]);
+    expect(store.studentOptions()).toEqual([
+      { value: 'student-2', label: 'Beto', studentNumber: null, email: 'student-2@utn.test' },
+    ]);
+  });
+
+  it('carries the student number, trimmed, so the picker can tell namesakes apart', () => {
+    const store = setup();
+    participants.set(pageOf([{ ...student('student-3', 'Carla'), studentNumber: '  45678 ' }]));
+
+    TestBed.tick();
+    store.load();
+
+    expect(store.studentOptions()).toEqual([
+      { value: 'student-3', label: 'Carla', studentNumber: '45678', email: 'student-3@utn.test' },
+    ]);
+  });
+
+  it('reads a blank student number as missing', () => {
+    const store = setup();
+    participants.set(pageOf([{ ...student('student-4', 'Dani'), studentNumber: '   ' }]));
+
+    TestBed.tick();
+    store.load();
+
+    expect(store.studentOptions()[0].studentNumber).toBeNull();
   });
 
   it('reads one small page of students and never walks the rest', () => {
