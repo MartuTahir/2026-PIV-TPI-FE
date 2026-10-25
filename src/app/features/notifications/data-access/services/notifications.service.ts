@@ -1,4 +1,3 @@
-import { HttpContext } from '@angular/common/http';
 import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -8,8 +7,8 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { I18nPort } from '../../../../core/i18n';
+import { skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -83,14 +82,15 @@ export class NotificationsService {
    * These calls tell their own failures ({@link reportFailure}), so the interceptor's toast is off:
    * it stays quiet for some answered errors (rate limit, forbidden), and would double the rest.
    */
-  private readonly quietOptions: RequestOptions = {
-    context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-  };
+  private get quietOptions(): RequestOptions {
+    return { context: skipErrorToast() };
+  }
   /** A failed background read is told once, until a read works again. */
   private unreadCountWarned = false;
   private categoriesWarned = false;
-  /** Same for marking read, one or all: repeated failures of either are told once. */
+  /** Same for marking read; one and all are separate actions, so each is told on its own. */
   private markReadWarned = false;
+  private markAllReadWarned = false;
   private readonly createEventSource = inject(NOTIFICATION_EVENT_SOURCE_FACTORY);
   private readonly soundEngine = inject(NotificationSoundEngineService, { optional: true });
   private readonly channel =
@@ -233,7 +233,10 @@ export class NotificationsService {
         this.unreadCountState.set(snapshotCount);
         this.categoriesState.set(snapshotCategories);
         // A read the app made by itself (an open chat) is not worth telling the person about.
-        if (!options.silent) this.reportMarkReadFailure(error, 'notifications.errors.markRead');
+        if (!options.silent && !this.markReadWarned) {
+          this.markReadWarned = true;
+          this.reportFailure(error, 'notifications.errors.markRead');
+        }
       },
     });
   }
@@ -248,14 +251,16 @@ export class NotificationsService {
 
     this.http.post<unknown>(`${NOTIFICATIONS_API}/read-all`, {}, this.quietOptions).subscribe({
       next: () => {
-        this.markReadWarned = false;
+        this.markAllReadWarned = false;
         this.publish({ type: 'ALL_NOTIFICATIONS_READ' });
       },
       error: (error: unknown) => {
         this.restoreFeeds(snapshots);
         this.unreadCountState.set(snapshotCount);
         this.categoriesState.set(snapshotCategories);
-        this.reportMarkReadFailure(error, 'notifications.errors.markAllRead');
+        if (this.markAllReadWarned) return;
+        this.markAllReadWarned = true;
+        this.reportFailure(error, 'notifications.errors.markAllRead');
       },
     });
   }
@@ -489,19 +494,14 @@ export class NotificationsService {
     this.channel?.postMessage(message);
   }
 
-  /** Tells a failed mark-read once, until one works again, like the background reads. */
-  private reportMarkReadFailure(error: unknown, key: string): void {
-    if (this.markReadWarned) return;
-    this.markReadWarned = true;
-    this.reportFailure(error, key);
-  }
-
   /**
    * Tells the person a request failed. An answered error ({@link ApiError}) already carries its
    * text, resolved from `errors.byCode`, the type or the status; one that never got an answer
    * (offline, timeout) gets the message of the action that failed.
    */
   private reportFailure(error: unknown, key: string): void {
+    // A lost session already sends the person to /login; a toast on top would be noise.
+    if (error instanceof ApiError && error.problem.status === 401) return;
     this.toast.warning(error instanceof ApiError ? error.message : this.i18n.t(key));
   }
 

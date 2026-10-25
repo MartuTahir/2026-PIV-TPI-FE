@@ -332,7 +332,7 @@ describe('NotificationsService', () => {
     expect(toast.warning).toHaveBeenCalledTimes(2);
   });
 
-  it('counts marking one and marking all as the same kind of failure', () => {
+  it('tells a failed mark-all even when a failed mark-one was already told', () => {
     http.pages.set(0, page(0, [notification('a')], false));
     service.fetchNotifications(0, 10);
     http.failPatch = true;
@@ -341,7 +341,27 @@ describe('NotificationsService', () => {
     service.markAsRead('a');
     service.markAllAsRead();
 
-    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(toast.warning).toHaveBeenCalledTimes(2);
+  });
+
+  it('stays quiet when the failure is a lost session, which already goes to login', () => {
+    http.failUnread = true;
+    http.failure = new ApiError(
+      {
+        type: 'about:blank',
+        title: 'Unauthorized',
+        status: 401,
+        detail: 'x',
+        instance: '/',
+        requestId: 'r',
+      },
+      null,
+      'Tu sesión terminó.',
+    );
+
+    service.fetchUnreadCount();
+
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 
   it('does not let a silent failure use up the notice of an explicit one', () => {
