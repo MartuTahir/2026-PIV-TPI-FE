@@ -1,14 +1,25 @@
 <app-page [title]="'admin.backoffice.sections.parameters' | t">
   <app-help-hint help [topic]="help.catalog" />
 
-  <div actions>
-    @if (!isReadOnly()) {
+  @if (!isReadOnly()) {
+    <div actions>
       <generic-button variant="primary" (click)="openCreateDrawer()">
         + {{ 'admin.backoffice.parameters.create.button' | t }}
       </generic-button>
-    }
+    </div>
+  }
 
+  <!-- The search and the export work on what the table shows, so they stay with it. -->
+  <div class="toolbar">
+    <generic-search-field
+      class="search"
+      [label]="'admin.backoffice.parameters.catalog.search.label' | t"
+      [placeholder]="'admin.backoffice.parameters.catalog.search.placeholder' | t"
+      [(value)]="searchQuery"
+    />
     @if (exportableRows().length > 0) {
+      <!-- TODO(ui-kit): GenericDropdown has no size input; its trigger stays at 32px next to the
+           38px search until the kit offers one. -->
       <generic-dropdown
         align="right"
         [label]="'admin.backoffice.parameters.export' | t"
@@ -17,14 +28,6 @@
       />
     }
   </div>
-
-  <!-- The search filters the table, so it stays with it. -->
-  <generic-search-field
-    class="search"
-    [label]="'admin.backoffice.parameters.catalog.search.label' | t"
-    [placeholder]="'admin.backoffice.parameters.catalog.search.placeholder' | t"
-    [(value)]="searchQuery"
-  />
 
   <div class="table-area">
     @if (parametersResource.isLoading() && !parametersResource.value()) {

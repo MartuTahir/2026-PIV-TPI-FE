@@ -1168,7 +1168,7 @@ describe('ParameterCatalogPageComponent', () => {
     it('offers to export the catalog from the header, with the formats it can download', async () => {
       await createFixture();
 
-      const trigger = element().querySelector('app-page [actions] generic-dropdown');
+      const trigger = element().querySelector('.toolbar generic-dropdown');
       expect(trigger?.textContent).toContain('Exportar');
     });
 
@@ -1206,7 +1206,7 @@ describe('ParameterCatalogPageComponent', () => {
     it('offers nothing to export while there is no data', async () => {
       await createFixture({ value: [] });
 
-      expect(element().querySelector('app-page [actions] generic-dropdown')).toBeNull();
+      expect(element().querySelector('.toolbar generic-dropdown')).toBeNull();
       fixture.componentInstance.exportCatalog('json');
       expect(exportService.exportToJson).not.toHaveBeenCalled();
     });
