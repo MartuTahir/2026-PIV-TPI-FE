@@ -10193,8 +10193,6 @@
             "chart": "Chart",
             "levels": "By level"
           },
-          "captionOne": "{{ course }} · 1 student, {{ calculated }} with a computed risk; by days without activity and failed challenges",
-          "captionMany": "{{ course }} · {{ count }} students, {{ calculated }} with a computed risk; by days without activity and failed challenges",
           "chartCaption": "Students with a computed risk",
           "levelLink": "{{ level }}: view {{ count }} in the teacher panel",
           "share": "{{ share }} % of students with a computed risk",
@@ -10333,7 +10331,8 @@
             "occurredAt": "When",
             "user": "User",
             "event": "Event",
-            "resource": "Resource and detail"
+            "resource": "Resource and detail",
+            "actions": "Actions"
           },
           "emptyTitle": "No audit records",
           "emptyDescription": "There are no administrative actions for the chosen filters.",

@@ -98,7 +98,11 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
             } @else {
               <span class="cell-sub">{{ row.source }}</span>
             }
-            <!-- Every row opens its detail, where the trace lives; a row with a change says so. -->
+          </div>
+        </ng-template>
+        <ng-template genericTableCell="actions" let-row>
+          <!-- Every row opens its detail, where the trace lives; a row with a change says so. -->
+          <div class="table-actions">
             <button
               genericButton
               type="button"
@@ -152,6 +156,7 @@ export class AdminAuditTableComponent {
       { key: 'actor', header: header('user') },
       { key: 'action', header: header('event') },
       { key: 'resource', header: header('resource') },
+      { key: 'actions', header: header('actions'), align: 'right' },
     ];
   });
 
