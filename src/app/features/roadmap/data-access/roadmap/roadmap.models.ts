@@ -278,6 +278,11 @@ export function sortOrderOf(node: Pick<Activity, 'sortOrder'>, index: number): n
 /** A node a rule requires: a leaf of the rule tree (HU-59). */
 export interface RuleLeaf {
   elementId: string;
+  /**
+   * Kind of element the leaf names, when it is not the one of the rule's owner. A section as a
+   * prerequisite of a node has to travel typed: the backend inherits the owner's type otherwise.
+   */
+  elementType?: 'NODE' | 'SECTION';
 }
 
 /** Operands combined with AND (all of them) or OR (any one); operands may be groups. */

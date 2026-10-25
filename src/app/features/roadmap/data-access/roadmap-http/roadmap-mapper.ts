@@ -520,7 +520,10 @@ export function toBackendRule(rule: RuleNode): BackendRuleNode {
         operands: rule.operands.map(toBackendRule),
         ...(rule.minXp !== undefined ? { minXp: rule.minXp } : {}),
       }
-    : { elementId: rule.elementId };
+    : {
+        elementId: rule.elementId,
+        ...(rule.elementType ? { elementType: rule.elementType } : {}),
+      };
 }
 
 /**

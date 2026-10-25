@@ -60,6 +60,7 @@ import {
   type NodeType,
   type PrerequisiteMode,
   type RuleGroup,
+  type RuleNode,
 } from '../../data-access/roadmap/roadmap.models';
 import {
   addDraftLeaf,
@@ -77,7 +78,7 @@ import {
   type RequirementGroupDraft,
   type RequirementRef,
 } from '../../domain/requirement-picker';
-import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
+import { isRuleGroup, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import {
   NO_PREREQUISITE_OPTIONS,
   optionIdsOf,
@@ -1388,8 +1389,28 @@ export class EntityEditorDialogComponent {
       this.currentRuleDraft(),
       id => positions.get(id) ?? Number.MAX_SAFE_INTEGER,
     );
-    const namesSection = ruleNamesSection(this.ruleOptions(), ruleLeaves(tree));
-    return needsRuleTree(tree) || namesSection ? tree : undefined;
+    const typed = this.withSectionTypes(tree);
+    const namesSection = ruleNamesSection(this.ruleOptions(), ruleLeaves(typed));
+    return needsRuleTree(typed) || namesSection ? typed : undefined;
+  }
+
+  /**
+   * Marks the leaves that name a section: the backend inherits the owner's type otherwise, so a
+   * section would be stored as a node. Nodes keep the default and stay untyped on the wire.
+   */
+  private withSectionTypes(rule: RuleGroup): RuleGroup {
+    const sections = new Set(
+      this.ruleOptions()
+        .elements.filter(element => element.kind === 'section')
+        .map(element => element.id),
+    );
+    const walk = (node: RuleNode): RuleNode =>
+      isRuleGroup(node)
+        ? { ...node, operands: node.operands.map(walk) }
+        : sections.has(node.elementId)
+          ? { ...node, elementType: 'SECTION' }
+          : node;
+    return walk(rule) as RuleGroup;
   }
 
   /** The all / any the save sends: one operand is always `AND`, there is nothing to combine. */
