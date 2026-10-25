@@ -554,6 +554,34 @@ describe('ExecutionLimitsFormComponent', () => {
       fixture.detectChanges();
     }
 
+    it('letsTheTeacherTypeAValueWhosePrefixMatchesAPreset', () => {
+      fixture.componentRef.setInput('timeoutOptions', [10, 30, 60]);
+      fixture.componentRef.setInput('memoryOptions', [256, 512, 1024]);
+      fixture.componentRef.setInput('timeoutMax', 300);
+      fixture.componentRef.setInput('memoryMax', 4096);
+      fixture.componentRef.setInput('timeoutSec', 60);
+      fixture.componentRef.setInput('memoryMb', 512);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const typed: number[] = [];
+      component.timeoutChange.subscribe((sec: number) => {
+        typed.push(sec);
+        fixture.componentRef.setInput('timeoutSec', sec);
+      });
+      const input = (): HTMLInputElement =>
+        host.querySelector<HTMLInputElement>('[data-testid="timeout-custom"] input')!;
+
+      for (const text of ['1', '10', '100']) {
+        input().value = text;
+        input().dispatchEvent(new Event('input', { bubbles: true }));
+        fixture.detectChanges();
+        expect(input().value).toBe(text);
+      }
+
+      expect(typed).toEqual([1, 10, 100]);
+      expect(host.querySelector('[data-testid="timeout-custom-error"]')).toBeNull();
+    });
+
     it('emits a custom timeout inside the profile maximum', () => {
       const host = setup();
       const emitted: number[] = [];

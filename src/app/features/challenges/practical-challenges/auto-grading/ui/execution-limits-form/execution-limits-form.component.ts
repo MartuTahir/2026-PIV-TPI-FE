@@ -38,6 +38,28 @@ export interface ExecutionLimitsFormModel {
  * Pure visual component; coordinates user inputs via outputs.
  * Uses Signal Forms while ensuring the store inputs remain the single source of truth.
  */
+/**
+ * Text of a custom limit input: empty while a preset is chosen. What the teacher typed stays while
+ * it is the value in force, so typing "100" does not lose the "10" that matches a preset on the way.
+ * @param current limit in force
+ * @param options presets of the profile
+ * @param typed text the input had
+ * @returns the text the input shows
+ */
+function customText(
+  current: number | null,
+  options: readonly number[],
+  typed: string | undefined,
+): string {
+  if (current === null) {
+    return '';
+  }
+  if (typed !== undefined && typed.trim() !== '' && Number(typed.trim()) === current) {
+    return typed;
+  }
+  return options.includes(current) ? '' : String(current);
+}
+
 @Component({
   selector: 'app-execution-limits-form',
   standalone: true,
@@ -88,25 +110,23 @@ export class ExecutionLimitsFormComponent {
   /**
    * Value of the custom timeout input, empty when a preset is selected.
    */
-  readonly timeoutCustomValue = linkedSignal<string>(() => {
-    const current = this.timeoutSec();
-    const options = this.timeoutOptions();
-    if (current === null || options.includes(current)) {
-      return '';
-    }
-    return String(current);
+  readonly timeoutCustomValue = linkedSignal<
+    { current: number | null; options: readonly number[] },
+    string
+  >({
+    source: () => ({ current: this.timeoutSec(), options: this.timeoutOptions() }),
+    computation: (source, previous) => customText(source.current, source.options, previous?.value),
   });
 
   /**
    * Value of the custom memory input, empty when a preset is selected.
    */
-  readonly memoryCustomValue = linkedSignal<string>(() => {
-    const current = this.memoryMb();
-    const options = this.memoryOptions();
-    if (current === null || options.includes(current)) {
-      return '';
-    }
-    return String(current);
+  readonly memoryCustomValue = linkedSignal<
+    { current: number | null; options: readonly number[] },
+    string
+  >({
+    source: () => ({ current: this.memoryMb(), options: this.memoryOptions() }),
+    computation: (source, previous) => customText(source.current, source.options, previous?.value),
   });
 
   readonly timeoutCustomError = signal('');

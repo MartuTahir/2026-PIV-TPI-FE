@@ -229,6 +229,46 @@ describe('TestCardsSectionComponent list tools', () => {
       expect(names()).toEqual(['Suma', 'Resta', 'Cola']);
     });
 
+    it('stopsOfferingToUndoOnceAnotherEditChangedTheTests', () => {
+      seed(3);
+      component.onRemove(store.cards()[0].uid);
+      fixture.detectChanges();
+      expect(text()).toContain('eliminada.');
+
+      store.updateCard(store.cards()[0].uid, { points: 55 });
+      fixture.detectChanges();
+
+      expect(text()).not.toContain('eliminada.');
+      component.undo();
+      expect(names()).toEqual(['Resta', 'Cola']);
+      expect(store.cards()[0].points).toBe(55);
+    });
+
+    it('stopsOfferingToUndoWhenTheFileIsReloaded', () => {
+      seed(2);
+      component.onRemove(store.cards()[0].uid);
+      fixture.detectChanges();
+
+      store.loadCards(
+        store.cards().map(({ uid: _uid, ...draft }) => draft),
+        [],
+      );
+      fixture.detectChanges();
+
+      expect(text()).not.toContain('eliminada.');
+    });
+
+    it('keepsOfferingToUndoWhenACardIsOnlyCollapsedOrOpened', () => {
+      seed(3);
+      component.onRemove(store.cards()[0].uid);
+      fixture.detectChanges();
+
+      store.toggleCollapsed(store.cards()[0].uid);
+      fixture.detectChanges();
+
+      expect(text()).toContain('eliminada.');
+    });
+
     it('the notice can be closed and then there is nothing to undo', () => {
       seed(2);
       component.onRemove(store.cards()[0].uid);

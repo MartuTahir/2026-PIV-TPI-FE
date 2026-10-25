@@ -5,9 +5,11 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -42,7 +44,13 @@ import {
 import { ImportRow } from '../../data-access/import/parse-import';
 import { testTreeFromFiles } from '../../data-access/test-tree/test-tree-from-files';
 import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
-import { UndoEntry, captureSnapshot, popUndo, pushUndo } from '../../data-access/undo/undo-manager';
+import {
+  UndoEntry,
+  captureSnapshot,
+  popUndo,
+  pushUndo,
+  undoSignature,
+} from '../../data-access/undo/undo-manager';
 import { errorsForTarget } from '../../data-access/validation/field-error-map';
 import {
   CardServerErrorField,
@@ -288,6 +296,22 @@ export class TestCardsSectionComponent {
 
   private readonly undoStack = signal<readonly UndoEntry[]>([]);
 
+  /** The cards as the last undoable action left them; anything else that changes them is an edit. */
+  private undoBaseline: string | null = null;
+
+  /**
+   * An undo step restores a whole snapshot, so it must not be offered once something else changed
+   * the cards (an edit, a new YAML, another challenge): it would silently drop that change.
+   */
+  private readonly dropStaleUndo = effect(() => {
+    const signature = undoSignature(this.store.cards(), this.store.retiredIds());
+    untracked(() => {
+      if (this.undoStack().length > 0 && signature !== this.undoBaseline) {
+        this.undoStack.set([]);
+      }
+    });
+  });
+
   /** The action that Deshacer would undo now, or null when there is none. */
   readonly pendingUndo = computed<UndoEntry | null>(() => this.undoStack().at(-1) ?? null);
 
@@ -418,6 +442,7 @@ export class TestCardsSectionComponent {
     });
     this.rememberForUndo(message);
     this.store.removeCard(uid);
+    this.markUndoBaseline();
     this.focusAfterRender(() => this.document.getElementById(this.titleId));
   }
 
@@ -428,6 +453,7 @@ export class TestCardsSectionComponent {
   onSplit(points: readonly number[]): void {
     this.rememberForUndo(this.i18n.t('autoGrading.listTools.undo.split'));
     this.store.setPoints(points);
+    this.markUndoBaseline();
   }
 
   // --- List tools ------------------------------------------------------------------------------
@@ -463,6 +489,7 @@ export class TestCardsSectionComponent {
         ? { scoring: change.value as TestCardScoring }
         : { visibility: change.value as TestCardVisibility };
     this.store.batchUpdateCards(targets.map(card => ({ uid: card.uid, patch })));
+    this.markUndoBaseline();
     this.bulkOpen.set(false);
   }
 
@@ -506,6 +533,7 @@ export class TestCardsSectionComponent {
       collapsed: true,
     }));
     this.store.batchAddCards(drafts);
+    this.markUndoBaseline();
     this.clearFilters();
   }
 
@@ -551,6 +579,7 @@ export class TestCardsSectionComponent {
         ...(row.ref !== '' ? { ref: row.ref } : {}),
       })),
     );
+    this.markUndoBaseline();
     this.clearFilters();
   }
 
@@ -563,12 +592,17 @@ export class TestCardsSectionComponent {
       return;
     }
     this.store.restoreSnapshot(entry.snapshot.cards, entry.snapshot.retiredIds);
+    this.markUndoBaseline();
     this.undoStack.set(remaining);
   }
 
   /** Closes the notice: what it could undo is no longer offered. */
   dismissUndo(): void {
     this.undoStack.set([]);
+  }
+
+  private markUndoBaseline(): void {
+    this.undoBaseline = undoSignature(this.store.cards(), this.store.retiredIds());
   }
 
   private rememberForUndo(message: string): void {

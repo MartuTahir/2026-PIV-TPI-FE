@@ -34,6 +34,18 @@ export function captureSnapshot(
 }
 
 /**
+ * A comparable text of what an undo step brings back: every field of the cards and the retired
+ * ids. A collapsed card is left out because opening or closing a card is not an edit.
+ *
+ * @param cards cards of the form
+ * @param retiredIds reserved retired ids
+ * @returns text that changes when the cards or the retired ids are edited
+ */
+export function undoSignature(cards: readonly TestCard[], retiredIds: readonly string[]): string {
+  return JSON.stringify([cards.map(({ collapsed: _collapsed, ...card }) => card), retiredIds]);
+}
+
+/**
  * Pushes a new undo entry onto the stack.
  *
  * @param stack current stack
