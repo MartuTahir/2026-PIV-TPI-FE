@@ -16816,7 +16816,8 @@
         "subtitle": "Its code replaces what is in the editor.",
         "dropzoneLabel": "Drag the .html file",
         "dropzoneHint": "or click to choose it",
-        "maxSize": "Up to {{ mb }} MB"
+        "maxSize": "Up to {{ mb }} MB",
+        "rejectionMessage": "File {{ name }} exceeds the {{ mb }} MB limit. Select a smaller file or compress it before continuing."
       }
     }
   },
@@ -22845,7 +22846,8 @@
         "conflict": "{{ filename }}: the post or community does not accept attachments.",
         "serverRejected": "{{ filename }}: the server rejected this file."
       },
-      "success": "Attachments uploaded."
+      "success": "Attachments uploaded.",
+      "rejectionMessage": "File {{ name }} exceeds the {{ maxSizeMb }} MB limit. Select a smaller file or compress it before continuing."
     },
     "moderators": {
       "status": {

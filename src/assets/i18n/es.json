@@ -16816,7 +16816,8 @@
         "subtitle": "Su código reemplaza lo que hay en el editor.",
         "dropzoneLabel": "Arrastrá el archivo .html",
         "dropzoneHint": "o hacé clic para elegirlo",
-        "maxSize": "Hasta {{ mb }} MB"
+        "maxSize": "Hasta {{ mb }} MB",
+        "rejectionMessage": "El archivo {{ name }} supera el límite de {{ mb }} MB. Seleccioná un archivo más liviano o comprimilo antes de continuar."
       }
     }
   },
@@ -22845,7 +22846,8 @@
         "conflict": "{{ filename }}: la publicación o comunidad no permite adjuntar archivos.",
         "serverRejected": "{{ filename }}: el servidor rechazó el archivo."
       },
-      "success": "Archivos adjuntos cargados."
+      "success": "Archivos adjuntos cargados.",
+      "rejectionMessage": "El archivo {{ name }} supera el límite de {{ maxSizeMb }} MB. Seleccioná un archivo más liviano o comprimilo antes de continuar."
     },
     "moderators": {
       "status": {

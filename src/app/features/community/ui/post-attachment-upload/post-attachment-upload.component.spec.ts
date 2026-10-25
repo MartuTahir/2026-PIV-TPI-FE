@@ -32,6 +32,17 @@ describe('PostAttachmentUploadComponent', () => {
     expect(modal.maxSizeMb()).toBe(5);
   });
 
+  it('provides an actionable rejection message for files that exceed the size limit (ERR-206)', () => {
+    const modal = fixture.debugElement.query(By.directive(GenericFileModal))
+      .componentInstance as GenericFileModal;
+
+    const message = modal.rejectionMessage()('video.mp4', 5);
+    expect(message).toContain('video.mp4');
+    expect(message).toContain('5 MB');
+    expect(message).toContain('Seleccioná un archivo más liviano o comprimilo');
+    expect(message).not.toBe('video.mp4 supera 5 MB');
+  });
+
   it('emits selected files when the author confirms the accessible picker', () => {
     const file = new File(['code'], 'Main.java', { type: 'text/x-java' });
     const filesSelected = vi.fn();

@@ -1,11 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, input, model, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
-import { ToastService } from '@2026-p4-fe/ui';
+import { GenericFileModal, ToastService } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -178,6 +179,16 @@ describe('SectionHtmlPageEditorPageComponent', () => {
 
       expect(page.filePickerOpen()).toBe(false);
       expect(page.title()).toBe('Bienvenida');
+    });
+
+    it('provides an actionable rejection message for files that exceed the size limit (ERR-206)', () => {
+      const modal = fixture.debugElement.query(By.directive(GenericFileModal))
+        .componentInstance as GenericFileModal;
+      const message = modal.rejectionMessage()('gran-pagina.html', 1);
+      expect(message).toContain('gran-pagina.html');
+      expect(message).toContain('1 MB');
+      expect(message).toContain('Seleccioná un archivo más liviano o comprimilo');
+      expect(message).not.toBe('gran-pagina.html supera 1 MB');
     });
 
     it('takes pasted code as HTML', async () => {
