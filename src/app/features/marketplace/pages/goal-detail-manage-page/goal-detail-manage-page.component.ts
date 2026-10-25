@@ -36,13 +36,14 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
-import { GoalProfessorView } from '../../data-access/course-goals-manage.models';
+import { GoalProfessorView, GoalRewardItem } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
 import { goalRemainingMs } from '../../data-access/goal-deadline';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
+import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalContributorsTableComponent } from '../../ui/goal-contributors-table/goal-contributors-table.component';
@@ -203,7 +204,13 @@ const CLOCK_TICK_MS = 30_000;
               <h2 class="section-title">{{ 'marketplace.goals.manage.benefit' | t }}</h2>
               @if (g.benefitType === 'ITEM' && g.rewardItem) {
                 <div class="reward-item-row">
-                  <generic-item-icon [kind]="rewardItemKind(g.rewardItem.itemType)" [size]="28" />
+                  @let rewardIcon = rewardItemIcon(g.rewardItem);
+                  <generic-item-icon
+                    [kind]="rewardItemKind(g.rewardItem.itemType)"
+                    [tier]="rewardIcon.shape"
+                    [variant]="rewardIcon.variant"
+                    [size]="28"
+                  />
                   <div class="reward-info">
                     <span class="reward-name">{{ g.rewardItem.customName }}</span>
                     @if (g.rewardItem.configuration?.charges) {
@@ -577,6 +584,11 @@ export class GoalDetailManagePageComponent {
     if (itemType === 'BOOST_XP') return 'xp-boost';
     if (itemType === 'BOOST_COINS') return 'coins-boost';
     return 'trophy';
+  }
+
+  /** The icon copied from the source offer when the goal was created. */
+  rewardItemIcon(item: GoalRewardItem): ItemIcon {
+    return itemIconOf(item.itemType, item, item.configuration);
   }
 
   /** The goal form; Editar navigates, so it is a link styled as a button. */

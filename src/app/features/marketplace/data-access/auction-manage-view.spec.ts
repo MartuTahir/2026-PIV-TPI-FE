@@ -154,6 +154,20 @@ describe('auction-manage-view', () => {
       i18n = TestBed.inject(I18nPort);
     });
 
+    it('draws the icon frozen in the lot, or the shape of its strength without one', () => {
+      const stored = toAuctionCardView(
+        i18n,
+        auction({ lot: { itemType: 'SHIELD', iconShape: 4, iconVariant: 'amber' } }),
+      );
+      const legacy = toAuctionCardView(
+        i18n,
+        auction({ lot: { itemType: 'SHIELD', configuration: { charges: 2 } } }),
+      );
+
+      expect(stored.itemIcon).toEqual({ shape: 4, variant: 'amber' });
+      expect(legacy.itemIcon).toEqual({ shape: 2, variant: 'default' });
+    });
+
     it('says a duration in days and hours', () => {
       expect(formatAuctionDuration(i18n, 1440)).toBe('1 día');
       expect(formatAuctionDuration(i18n, 4320)).toBe('3 días');

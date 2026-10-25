@@ -9,6 +9,7 @@ import {
   AuctionResponse,
   AuctionStatus,
 } from './auction-manage.models';
+import { ItemIcon, itemIconOf } from './item-icon';
 import { parseMarketDateTime } from './offer-publication';
 
 /**
@@ -205,6 +206,8 @@ export interface AuctionCardView {
   readonly id: string;
   readonly name: string;
   readonly itemKind: ItemKind;
+  /** Icon frozen in the lot: shape (the kit `tier`) and colour. */
+  readonly itemIcon: ItemIcon;
   readonly typeLabel: string;
   readonly lotSummary: string;
   readonly status: AuctionStatus;
@@ -276,6 +279,7 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
     // An empty name falls back too, not only a missing one.
     name: auction.lot?.name?.trim() ? auction.lot.name : typeLabel ? typeLabel : t('lot.unnamed'),
     itemKind: auctionItemKind(itemType),
+    itemIcon: itemIconOf(itemType, auction.lot, auction.lot?.configuration),
     typeLabel,
     lotSummary: auctionLotSummary(i18n, auction.lot),
     status: auction.status,

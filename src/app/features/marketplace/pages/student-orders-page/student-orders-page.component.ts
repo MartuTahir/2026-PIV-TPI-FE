@@ -37,6 +37,7 @@ import { CourseMarketContextService } from '../../data-access/course-market-cont
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import { marketErrorMessage, marketProblemOf } from '../../data-access/market-api-error';
 import { cancelOrderErrorMessage } from '../../data-access/orders.errors';
+import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
 import { OrdersService } from '../../data-access/orders.service';
 import {
   OrderStatus,
@@ -207,7 +208,13 @@ interface OrderRow {
                     @for (row of shown(); track row.order.orderId) {
                       <li class="tpi-card row">
                         <div class="item">
-                          <generic-item-icon [kind]="itemKind(row.order)" [size]="40" />
+                          @let icon = itemIcon(row.order);
+                          <generic-item-icon
+                            [kind]="itemKind(row.order)"
+                            [tier]="icon.shape"
+                            [variant]="icon.variant"
+                            [size]="40"
+                          />
                           <div class="item-text">
                             <span class="name">
                               {{ row.order.customName || ('marketplace.purchases.reward' | t) }}
@@ -378,6 +385,11 @@ export class StudentOrdersPageComponent {
     return itemType
       ? ORDER_ITEM_KINDS[itemType]
       : (this.offerKindsById().get(order.offerId) ?? 'trophy');
+  }
+
+  /** The icon copied from the offer when buying; shape 1 and `default` when the order has none. */
+  itemIcon(order: StudentOrder): ItemIcon {
+    return itemIconOf(order.itemType, order);
   }
 
   readonly statusOptions = computed((): GenericRadioOption[] => {
