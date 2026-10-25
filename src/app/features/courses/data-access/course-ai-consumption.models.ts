@@ -3,6 +3,7 @@ import type {
   CourseBudget,
   DomainsConsumption,
 } from '../../admin/slices/17-ai-consumption/data-access/ai-consumption.models';
+import type { CohortParticipant } from './cohort-participant.models';
 import type { DecimalUsd } from '../../admin/slices/17-ai-consumption/data-access/decimal-usd';
 
 /** Maximum recipients of one atomic allocation, defined by llm-service OpenAPI
@@ -25,6 +26,15 @@ export interface CourseAiSummary extends CourseAiUsage {
   includeNonAi: boolean;
   estimated: boolean;
   providers: (CourseAiUsage & { provider: string })[];
+}
+
+/** A progressively collected roster, not a fabricated single backend page. */
+export interface CourseAiRoster {
+  students: readonly CohortParticipant[];
+  expectedCount: number;
+  pendingPages: number;
+  failedPages: readonly number[];
+  complete: boolean;
 }
 
 /** Existing informative allocation; not an incremental top-up or a financial charge. */
