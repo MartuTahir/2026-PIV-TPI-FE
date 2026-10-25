@@ -1,6 +1,6 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
   catchError,
   distinctUntilChanged,
@@ -254,6 +254,7 @@ export class RoadmapStore {
   private readonly syncChannel = inject(SyncChannelService, { optional: true });
   private readonly auth = inject(AuthService);
   private readonly logger = inject(LoggerService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly selection = inject(RoadmapSelection, { optional: true });
 
@@ -301,6 +302,9 @@ export class RoadmapStore {
   // Latest roadmap request: a newer reload() cancels it and ignores its late answer (T-33.1).
   private reloadRequest?: Subscription;
   private reloadSeq = 0;
+  // Latest materials request: a newer loadMaterials() cancels it and ignores its late answer.
+  private materialsRequest?: Subscription;
+  private materialsSeq = 0;
   private readonly _groupSelection = signal<GroupSelection | null>(null);
   /** Groups of the student in the open course; empty when the roadmap is not filtered by group. */
   readonly availableGroups = computed(() => this._groupSelection()?.availableGroups ?? []);
@@ -510,6 +514,9 @@ export class RoadmapStore {
     // Reopening the same course keeps previous data (stale-while-revalidate) to prevent blank flashes
     const sameCourse = this._courseCohortId() === courseCohortId && this._roadmapId() === roadmapId;
     if (!sameCourse) {
+      // A read of the previous course's files must not land after the new course is open.
+      this.materialsRequest?.unsubscribe();
+      this.materialsSeq++;
       this._chosenGroupId.set(null);
       this._groupSelection.set(null);
       this._roadmap.set(null);
@@ -598,23 +605,32 @@ export class RoadmapStore {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     const sections = this.sections().map(section => ({ id: section.id, name: section.name }));
+    // A newer read (another course, or another retry) wins: the previous request is cancelled,
+    // so its late answer never overwrites the materials on screen.
+    this.materialsRequest?.unsubscribe();
+    const request = ++this.materialsSeq;
+    const stale = (): boolean =>
+      request !== this.materialsSeq || this.courseCohortId() !== courseCohortId;
     this._materialsStatus.set('loading');
-    this.port.listSectionMaterials(courseCohortId, sections).subscribe({
-      next: materials => {
-        if (this.courseCohortId() !== courseCohortId) return;
-        this._materials.set(materials);
-        this._materialsStatus.set('ready');
-      },
-      error: (error: unknown) => {
-        this.logger.error('Roadmap materials load failed', {
-          status: statusOf(error),
-          code: codeOf(error),
-          traceId: traceIdOf(error),
-        });
-        if (this.courseCohortId() !== courseCohortId) return;
-        this._materialsStatus.set('error');
-      },
-    });
+    this.materialsRequest = this.port
+      .listSectionMaterials(courseCohortId, sections)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: materials => {
+          if (stale()) return;
+          this._materials.set(materials);
+          this._materialsStatus.set('ready');
+        },
+        error: (error: unknown) => {
+          this.logger.error('Roadmap materials load failed', {
+            status: statusOf(error),
+            code: codeOf(error),
+            traceId: traceIdOf(error),
+          });
+          if (stale()) return;
+          this._materialsStatus.set('error');
+        },
+      });
   }
 
   /** Materials the editor can offer for the content nodes of a unit. */
@@ -656,28 +672,31 @@ export class RoadmapStore {
       this._roadmapId() !== roadmapId;
     const groupId = this._chosenGroupId() ?? undefined;
     const options = this.studentReading ? { quiet: true } : undefined;
-    this.reloadRequest = this.port.getRoadmap(courseCohortId, groupId, options).subscribe({
-      next: r => {
-        if (stale()) return;
-        this._groupSelection.set(r.groupSelection ?? null);
-        this._roadmap.set(r);
-        this._roadmapMissing.set(false);
-        this._roadmapStatus.set('ready');
-      },
-      error: (err: unknown) => {
-        if (stale()) return;
-        this._roadmap.set(null);
-        const choices = groupChoicesOf(err);
-        if (choices) {
-          this._groupSelection.set({ availableGroups: choices, selectedGroupId: null });
+    this.reloadRequest = this.port
+      .getRoadmap(courseCohortId, groupId, options)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: r => {
+          if (stale()) return;
+          this._groupSelection.set(r.groupSelection ?? null);
+          this._roadmap.set(r);
           this._roadmapMissing.set(false);
-          this._roadmapStatus.set('group-required');
-          return;
-        }
-        this._roadmapMissing.set(isNotFound(err));
-        this._roadmapStatus.set(isNotFound(err) ? 'missing' : 'error');
-      },
-    });
+          this._roadmapStatus.set('ready');
+        },
+        error: (err: unknown) => {
+          if (stale()) return;
+          this._roadmap.set(null);
+          const choices = groupChoicesOf(err);
+          if (choices) {
+            this._groupSelection.set({ availableGroups: choices, selectedGroupId: null });
+            this._roadmapMissing.set(false);
+            this._roadmapStatus.set('group-required');
+            return;
+          }
+          this._roadmapMissing.set(isNotFound(err));
+          this._roadmapStatus.set(isNotFound(err) ? 'missing' : 'error');
+        },
+      });
   }
 
   /**

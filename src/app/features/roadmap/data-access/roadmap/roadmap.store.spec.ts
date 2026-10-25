@@ -23,6 +23,7 @@ import {
   Roadmap,
   RuleGroup,
   Section,
+  SectionMaterials,
 } from './roadmap.models';
 import { withoutElement } from '../../domain/rule-tree';
 import { COURSE_SEED_ID } from '../mocks/seed';
@@ -1559,6 +1560,42 @@ describe('RoadmapStore', () => {
         code: 'SERVICE_UNAVAILABLE',
         traceId: 'trace-material',
       });
+    });
+
+    it('ignores a late answer from an earlier materials read of the same course', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+      const first = new Subject<Record<string, SectionMaterials>>();
+      const second = new Subject<Record<string, SectionMaterials>>();
+      vi.spyOn(port, 'listSectionMaterials')
+        .mockReturnValueOnce(first.asObservable())
+        .mockReturnValueOnce(second.asObservable());
+
+      store.loadMaterials();
+      store.loadMaterials();
+      second.next({
+        [sectionId]: { matched: true, materials: [{ contentId: 'c-2', title: 'Archivo B' }] },
+      });
+      first.next({ [sectionId]: { matched: true, materials: [] } });
+
+      expect(store.materialChoicesOf(sectionId).materials).toEqual([
+        { contentId: 'c-2', title: 'Archivo B' },
+      ]);
+    });
+
+    it('ignores a late materials answer for a course that is no longer open', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+      const late = new Subject<Record<string, SectionMaterials>>();
+      vi.spyOn(port, 'listSectionMaterials').mockReturnValueOnce(late.asObservable());
+
+      store.loadMaterials();
+      store.open(OTHER_COURSE);
+      late.next({
+        [sectionId]: { matched: true, materials: [{ contentId: 'c-2', title: 'Archivo B' }] },
+      });
+
+      expect(store.materialChoicesOf(sectionId)).toEqual({ status: 'loading', materials: [] });
     });
 
     it('forgets the materials of the previous course when another one is opened', () => {
