@@ -39,6 +39,7 @@ import {
   QUESTION_IMPORT_TEMPLATE_URL,
   QuestionImportResult,
   WHOLE_ROW_FIELD,
+  formatMegabytes,
   importFailureOf,
   importFileProblem,
   rowReasonKey,
@@ -101,23 +102,29 @@ export class QuestionImportPageComponent {
   protected readonly templateName = QUESTION_IMPORT_TEMPLATE_NAME;
   protected readonly limits = {
     maxQuestions: String(QUESTION_IMPORT_MAX_QUESTIONS),
-    maxSize: `${QUESTION_IMPORT_MAX_BYTES / (1024 * 1024)} MB`,
+    maxSize: formatMegabytes(QUESTION_IMPORT_MAX_BYTES),
   };
 
+  private readonly _selectedFile = signal<File | undefined>(undefined);
+  private readonly _fileProblem = signal<ImportFileProblem | undefined>(undefined);
+  private readonly _submitting = signal(false);
+  private readonly _result = signal<QuestionImportResult | undefined>(undefined);
+  private readonly _failure = signal<ImportFailure | undefined>(undefined);
+
   /** The file ready to be sent, once it passed the checks. */
-  readonly selectedFile = signal<File | undefined>(undefined);
+  readonly selectedFile = this._selectedFile.asReadonly();
 
   /** Why the last picked file cannot be sent, if it cannot. */
-  readonly fileProblem = signal<ImportFileProblem | undefined>(undefined);
+  readonly fileProblem = this._fileProblem.asReadonly();
 
   /** Whether the file is being sent. */
-  readonly submitting = signal(false);
+  readonly submitting = this._submitting.asReadonly();
 
   /** What happened with every row of the last imported file. */
-  readonly result = signal<QuestionImportResult | undefined>(undefined);
+  readonly result = this._result.asReadonly();
 
   /** Why the backend rejected the whole file. */
-  readonly failure = signal<ImportFailure | undefined>(undefined);
+  readonly failure = this._failure.asReadonly();
 
   /*
    * Every computed that translates reads `i18n.lang()` first: `t()` reads the active dictionary once and is not
@@ -207,22 +214,22 @@ export class QuestionImportPageComponent {
    */
   onFilesSelected(files: File[]): void {
     const file = files[0];
-    this.failure.set(undefined);
+    this._failure.set(undefined);
     if (!file) {
       return;
     }
     const problem = importFileProblem(file);
-    this.fileProblem.set(problem);
-    this.selectedFile.set(problem ? undefined : file);
+    this._fileProblem.set(problem);
+    this._selectedFile.set(problem ? undefined : file);
     if (!problem) {
-      this.result.set(undefined);
+      this._result.set(undefined);
     }
   }
 
   /** Drops the picked file without sending it; the "remove" button leaves, so the focus moves. */
   clearSelection(): void {
-    this.selectedFile.set(undefined);
-    this.fileProblem.set(undefined);
+    this._selectedFile.set(undefined);
+    this._fileProblem.set(undefined);
     this.focusAfterRender(this.fileHeading);
   }
 
@@ -233,34 +240,34 @@ export class QuestionImportPageComponent {
     if (!cohortId || !file || this.submitting()) {
       return;
     }
-    this.submitting.set(true);
-    this.failure.set(undefined);
+    this._submitting.set(true);
+    this._failure.set(undefined);
     this.imports
       .importFile(cohortId, file)
       .pipe(
-        finalize(() => this.submitting.set(false)),
+        finalize(() => this._submitting.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: result => {
-          this.result.set(result);
+          this._result.set(result);
           // The "import" button leaves with the staged file: the focus goes to the result
           // instead of falling back to the top of the page (WCAG 2.4.3).
-          this.selectedFile.set(undefined);
+          this._selectedFile.set(undefined);
           this.focusAfterRender(this.resultHeading);
           if (result.addedCount > 0) {
             // The bank lists the new questions when the professor goes back to it.
             this.bank.reload();
           }
         },
-        error: (error: unknown) => this.failure.set(importFailureOf(error)),
+        error: (error: unknown) => this._failure.set(importFailureOf(error)),
       });
   }
 
   /** Clears the result to import another file; the focus goes back to the file step. */
   importAnother(): void {
-    this.result.set(undefined);
-    this.failure.set(undefined);
+    this._result.set(undefined);
+    this._failure.set(undefined);
     this.clearSelection();
   }
 
