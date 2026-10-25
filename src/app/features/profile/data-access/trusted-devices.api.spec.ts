@@ -1,9 +1,14 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { Observable } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+
 import { TrustedDevice, TrustedDevicesApi, TrustedDevicesList } from './trusted-devices.api';
 
 describe('TrustedDevicesApi', () => {
@@ -29,6 +34,9 @@ describe('TrustedDevicesApi', () => {
 
     const req = http.expectOne('/api/users/auth/trusted-devices');
     expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(req.request.body).toBeNull();
+    expect(req.request.withCredentials).toBe(false);
     req.flush({
       max_devices: 5,
       trimmed: 1,
@@ -60,6 +68,7 @@ describe('TrustedDevicesApi', () => {
     const req = http.expectOne('/api/users/auth/trusted-devices/d1');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ name: 'Notebook de casa' });
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
     req.flush({ id: 'd1', name: 'Notebook de casa', last_used_at: '2026-10-02T10:00:00Z' });
 
     expect(item?.name).toBe('Notebook de casa');
@@ -75,11 +84,17 @@ describe('TrustedDevicesApi', () => {
   });
 
   it('revokes one device by id', () => {
-    api.revoke('d1').subscribe();
+    const next = vi.fn();
+    const complete = vi.fn();
+    api.revoke('d1').subscribe({ next, complete });
 
     const req = http.expectOne('/api/users/auth/trusted-devices/d1');
     expect(req.request.method).toBe('DELETE');
+    expect(req.request.body).toBeNull();
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
     req.flush(null, { status: 204, statusText: 'No Content' });
+    expect(next).toHaveBeenCalledExactlyOnceWith(null);
+    expect(complete).toHaveBeenCalledOnce();
   });
 
   it('revokes every device', () => {
@@ -87,6 +102,76 @@ describe('TrustedDevicesApi', () => {
 
     const req = http.expectOne('/api/users/auth/trusted-devices');
     expect(req.request.method).toBe('DELETE');
+    expect(req.request.body).toBeNull();
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
     req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('passes a blank name through without trimming or replacing it', () => {
+    api.rename('d1', '  ').subscribe();
+    const req = http.expectOne('/api/users/auth/trusted-devices/d1');
+    expect(req.request.body).toEqual({ name: '  ' });
+    req.flush({ id: 'd1', name: null });
+  });
+
+  it.each([
+    { operation: 'list', status: 401, url: '/api/users/auth/trusted-devices' },
+    { operation: 'list', status: 500, url: '/api/users/auth/trusted-devices' },
+    { operation: 'rename', status: 422, url: '/api/users/auth/trusted-devices/d1' },
+    { operation: 'rename', status: 404, url: '/api/users/auth/trusted-devices/d1' },
+    { operation: 'revoke', status: 403, url: '/api/users/auth/trusted-devices/d1' },
+    { operation: 'revokeAll', status: 409, url: '/api/users/auth/trusted-devices' },
+  ] as const)('propagates $operation errors with status $status', ({ operation, status, url }) => {
+    const request: Observable<unknown> = {
+      list: () => api.list(),
+      rename: () => api.rename('d1', 'Work'),
+      revoke: () => api.revoke('d1'),
+      revokeAll: () => api.revokeAll(),
+    }[operation]();
+    let error: HttpErrorResponse | undefined;
+    request.subscribe({ error: (value: HttpErrorResponse) => (error = value) });
+    http.expectOne(url).flush(
+      {
+        code: 'DEVICE_ERROR',
+        request_id: 'r-device',
+        errors: [{ field: 'name', code: 'INVALID' }],
+      },
+      { status, statusText: 'Request failed' },
+    );
+    expect(error).toBeInstanceOf(HttpErrorResponse);
+    expect(error?.status).toBe(status);
+    expect(error?.url).toBe(url);
+    expect(error?.error).toEqual({
+      code: 'DEVICE_ERROR',
+      requestId: 'r-device',
+      errors: [{ field: 'name', code: 'INVALID' }],
+    });
+  });
+
+  it('routes every operation through the shared HTTP service', () => {
+    const shared = TestBed.inject(HttpGenericService);
+    const get = vi.spyOn(shared, 'get');
+    const patch = vi.spyOn(shared, 'patch');
+    const remove = vi.spyOn(shared, 'delete');
+
+    api.list().subscribe();
+    http
+      .expectOne('/api/users/auth/trusted-devices')
+      .flush({ max_devices: 0, trimmed: 0, items: [] });
+    api.rename('d1', null).subscribe();
+    http.expectOne('/api/users/auth/trusted-devices/d1').flush({ id: 'd1', name: null });
+    api.revoke('d1').subscribe();
+    http.expectOne('/api/users/auth/trusted-devices/d1').flush(null);
+    api.revokeAll().subscribe();
+    http.expectOne('/api/users/auth/trusted-devices').flush(null);
+
+    expect(get).toHaveBeenCalledOnce();
+    expect(patch).toHaveBeenCalledExactlyOnceWith('/api/users/auth/trusted-devices/d1', {
+      name: null,
+    });
+    expect(remove.mock.calls).toEqual([
+      ['/api/users/auth/trusted-devices/d1'],
+      ['/api/users/auth/trusted-devices'],
+    ]);
   });
 });
