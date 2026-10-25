@@ -450,11 +450,11 @@ export class ArcadeWalkwayComponent {
    */
   readonly awaitingReview = input(false);
 
-  /** Whether the sign offers the way back to the roadmap, when the attempt came from there. */
-  readonly canGoBack = input(false);
+  /** Whether the attempt came from a roadmap unit: the sign then leads back there, else it leads home. */
+  readonly hasRoadmap = input(false);
 
-  /** The student asked to go back to the roadmap, from the sign at the end of the tour. */
-  readonly backToRoadmap = output<void>();
+  /** The student asked to leave the delivered attempt, from the sign at the end of the tour. */
+  readonly leave = output<void>();
 
   /** The student asked to see the detail of the attempt, from the sign at the end of the tour. */
   readonly detail = output<void>();
@@ -912,7 +912,7 @@ export class ArcadeWalkwayComponent {
       const last = station.spots.length - 1;
       const reachEnd =
         last < 0
-          ? this.npcX(i)
+          ? this.npcX(i) + TALK_RANGE
           : this.spotX(i, last) + (this.spotGap() * spanOfSpot(station.spots[last])) / 2;
       return x <= reachEnd;
     });
@@ -2574,13 +2574,8 @@ export class ArcadeWalkwayComponent {
     );
   }
 
-  /** Starts the walking loop, if it is not running yet. Once submitted the player stays put. */
+  /** Starts the walking loop, if it is not running yet. */
   startWalking(): void {
-    if (this.submitted()) {
-      this.direction.set(0);
-      this.climb.set(0);
-      return;
-    }
     this.tourHold.set(false);
     if (this.frame !== null || typeof requestAnimationFrame === 'undefined') {
       return;
@@ -2604,9 +2599,15 @@ export class ArcadeWalkwayComponent {
   /**
    * Moves the player in the current direction, inside the walkway, never into
    * an empty hole and, in `FORWARD_ONLY`, never past the next character to talk to.
+   * Once the attempt is submitted the player stays put: it drops any pending direction and does not move.
    * @param seconds how much time passed since the last move
    */
   advance(seconds: number): void {
+    if (this.submitted()) {
+      this.direction.set(0);
+      this.climb.set(0);
+      return;
+    }
     const direction = this.direction();
     const x = this.playerX();
     const reach =

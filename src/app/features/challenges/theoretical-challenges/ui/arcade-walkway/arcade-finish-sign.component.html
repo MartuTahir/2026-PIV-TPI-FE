@@ -35,7 +35,7 @@
     (click)="back.emit()"
   >
     {{
-      (canGoBack() ? 'theoretical.attempt.header.backToRoadmap' : 'arcadeWalkway.finishHome') | t
+      (hasRoadmap() ? 'theoretical.attempt.header.backToRoadmap' : 'arcadeWalkway.finishHome') | t
     }}
   </button>
 </div>

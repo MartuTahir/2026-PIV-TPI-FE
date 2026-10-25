@@ -54,7 +54,7 @@ describe('ArcadeFinishSignComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('.finish-back')?.textContent).toContain('Ir al inicio');
 
-    fixture.componentRef.setInput('canGoBack', true);
+    fixture.componentRef.setInput('hasRoadmap', true);
     fixture.detectChanges();
     expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al roadmap');
     host.querySelector<HTMLButtonElement>('.finish-back')!.click();

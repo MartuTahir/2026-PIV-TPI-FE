@@ -398,7 +398,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [submitted]="submitted()"
               [outcomes]="walkwayOutcomes()"
               [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
-              [canGoBack]="roadmapLink !== null"
+              [hasRoadmap]="roadmapLink !== null"
               [gradeLabel]="gradeLabel()"
               [navigation]="view()?.navigation ?? 'FREE'"
               [lockedQuestions]="lockedQuestions()"
@@ -408,7 +408,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               (committed)="fixAt($event)"
               (exit)="submit()"
               (detail)="openDetail()"
-              (backToRoadmap)="leaveDelivered()"
+              (leave)="leaveDelivered()"
             >
               <!-- HU97: the controls of the page are over the scene itself, not in a bar above it. -->
               <div sceneCorner class="scene-controls">
@@ -1105,7 +1105,11 @@ export class AttemptPageComponent {
 
   /** Leaves a delivered arcade attempt: to the unit it started from, or home when it is unknown. */
   leaveDelivered(): void {
-    void this.router.navigate(this.roadmapLink ?? ['/dashboard']);
+    if (this.roadmapLink) {
+      this.backToRoadmap();
+    } else {
+      void this.router.navigate(['/dashboard']);
+    }
   }
 
   /**

@@ -1959,11 +1959,11 @@ describe('ArcadeWalkwayComponent', () => {
       };
 
       /** Shows the walkway submitted and waiting for the professor, under reduced motion. */
-      const renderUnderReview = (canGoBack = false): HTMLElement => {
+      const renderUnderReview = (hasRoadmap = false): HTMLElement => {
         setReducedMotion(true);
         const host = render();
         fixture.componentRef.setInput('awaitingReview', true);
-        fixture.componentRef.setInput('canGoBack', canGoBack);
+        fixture.componentRef.setInput('hasRoadmap', hasRoadmap);
         fixture.componentRef.setInput('submitted', true);
         fixture.componentRef.setInput('outcomes', underReview);
         fixture.detectChanges();
@@ -1994,7 +1994,7 @@ describe('ArcadeWalkwayComponent', () => {
         fixture.destroy();
         const host = renderUnderReview(true);
         const emitted = vi.fn();
-        walkway.backToRoadmap.subscribe(emitted);
+        walkway.leave.subscribe(emitted);
         expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al roadmap');
 
         host.querySelector<HTMLButtonElement>('.finish-back')?.click();
