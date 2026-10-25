@@ -1242,7 +1242,7 @@ export class AttemptPageComponent {
       return null;
     }
     const scale = gradeScaleOf(result.gradeScale);
-    return `${formatInScale(result.grade ?? 0, scale)} / ${scale}`;
+    return `${formatInScale(result.grade ?? 0, scale, this.i18n.locale())} / ${scale}`;
   });
 
   /**

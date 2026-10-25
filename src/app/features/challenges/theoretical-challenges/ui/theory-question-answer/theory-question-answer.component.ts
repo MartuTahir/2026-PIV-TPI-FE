@@ -495,7 +495,9 @@ export class TheoryQuestionAnswerComponent {
   });
 
   /** The points in the scale of the content, e.g. "2,50" for 25 on a scale of 10. */
-  protected readonly pointsLabel = computed(() => formatInScale(this.points(), this.gradeScale()));
+  protected readonly pointsLabel = computed(() =>
+    formatInScale(this.points(), this.gradeScale(), this.i18n.locale()),
+  );
 
   /** `MULTIPLE_CHOICE` options, identified by their index. */
   protected readonly choiceOptions = computed<GenericChoiceOption[]>(() =>

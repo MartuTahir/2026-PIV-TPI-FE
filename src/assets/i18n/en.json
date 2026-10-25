@@ -19086,6 +19086,7 @@
     "points": "{{ points }} pts"
   },
   "quizList": {
+    "gradeScaleRange": "0 to {{ max }}",
     "correction": {
       "IMMEDIATE": "Immediate",
       "DEFERRED": "Deferred"
