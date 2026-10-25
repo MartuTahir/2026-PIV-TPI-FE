@@ -899,17 +899,23 @@ export class ArcadeWalkwayComponent {
     return gapOfSpot(near && this.stations()[near.question]?.spots[near.spot]);
   });
 
-  /** The station whose spots the player is among, from 0, or -1 when they are away from all. */
+  /**
+   * The station whose spots the player is among, from 0, or -1 when they are away from all. A
+   * station with no spots (a machine for the whole question) reaches only up to its character.
+   */
   private readonly stationInReach = computed(() => {
     const x = this.playerX();
-    return this.stations().findIndex(
-      (station, i) =>
-        station !== null &&
-        x >= this.npcX(i) - TALK_RANGE &&
-        x <=
-          this.spotX(i, station.spots.length - 1) +
-            (this.spotGap() * spanOfSpot(station.spots[station.spots.length - 1])) / 2,
-    );
+    return this.stations().findIndex((station, i) => {
+      if (station === null || x < this.npcX(i) - TALK_RANGE) {
+        return false;
+      }
+      const last = station.spots.length - 1;
+      const reachEnd =
+        last < 0
+          ? this.npcX(i)
+          : this.spotX(i, last) + (this.spotGap() * spanOfSpot(station.spots[last])) / 2;
+      return x <= reachEnd;
+    });
   });
 
   /**
@@ -2568,8 +2574,13 @@ export class ArcadeWalkwayComponent {
     );
   }
 
-  /** Starts the walking loop, if it is not running yet. */
+  /** Starts the walking loop, if it is not running yet. Once submitted the player stays put. */
   startWalking(): void {
+    if (this.submitted()) {
+      this.direction.set(0);
+      this.climb.set(0);
+      return;
+    }
     this.tourHold.set(false);
     if (this.frame !== null || typeof requestAnimationFrame === 'undefined') {
       return;
@@ -2580,7 +2591,7 @@ export class ArcadeWalkwayComponent {
 
   private step(time: number): void {
     const moving = this.direction() !== 0 || this.climb() !== 0 || this.playerMode() !== 'walk';
-    if (!moving || this.busy()) {
+    if (!moving || this.busy() || this.submitted()) {
       this.frame = null;
       return;
     }

@@ -408,7 +408,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               (committed)="fixAt($event)"
               (exit)="submit()"
               (detail)="openDetail()"
-              (backToRoadmap)="backToRoadmap()"
+              (backToRoadmap)="leaveDelivered()"
             >
               <!-- HU97: the controls of the page are over the scene itself, not in a bar above it. -->
               <div sceneCorner class="scene-controls">
@@ -1101,6 +1101,11 @@ export class AttemptPageComponent {
   backToRoadmap(): void {
     const link = this.roadmapLink;
     if (link) void this.router.navigate(link);
+  }
+
+  /** Leaves a delivered arcade attempt: to the unit it started from, or home when it is unknown. */
+  leaveDelivered(): void {
+    void this.router.navigate(this.roadmapLink ?? ['/dashboard']);
   }
 
   /**
