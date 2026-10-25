@@ -361,6 +361,16 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               </div>
             }
             <div class="action-group action-group-status" data-testid="action-group-status">
+              @if (frontendBadgeText(); as badge) {
+                <generic-badge
+                  class="frontend-badge"
+                  tone="neutral"
+                  appearance="outline"
+                  data-testid="frontend-badge"
+                >
+                  {{ badge }}
+                </generic-badge>
+              }
               <span class="status" [class.status-dirty]="headerDirty()">
                 <span class="status-dot" aria-hidden="true"></span>
                 {{
@@ -485,6 +495,15 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
           @if (saveError(); as error) {
             <generic-callout tone="danger" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
               <p>{{ error }}</p>
+            </generic-callout>
+          }
+          @if (emptyFrontendWarning(); as warning) {
+            <generic-callout
+              class="empty-frontend-callout"
+              tone="warning"
+              data-testid="empty-frontend-callout"
+            >
+              <p>{{ warning }}</p>
             </generic-callout>
           }
           <generic-page-loading
@@ -1446,6 +1465,50 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         ? 'practicalAuthoringV2.loadingTitle'
         : 'practicalAuthoringV2.untitledChallenge',
     );
+  });
+
+  readonly frontendKind = computed<string | null>(() => {
+    const challenge = this.service.challenge.hasValue()
+      ? this.service.challenge.value()
+      : undefined;
+    const raw = challenge?.frontendKind?.trim();
+    if (!raw) return null;
+    const lower = raw.toLowerCase();
+    return lower === 'none' ? null : lower;
+  });
+
+  readonly frontendKindLabel = computed<string | null>(() => {
+    this.i18n.lang();
+    const kind = this.frontendKind();
+    if (!kind) return null;
+    const optionKey = `practicalFrontend.options.${kind}`;
+    const translated = this.i18n.has(optionKey) ? this.i18n.t(optionKey) : null;
+    return translated && translated !== optionKey ? translated : kind;
+  });
+
+  readonly frontendBadgeText = computed<string | null>(() => {
+    this.i18n.lang();
+    const label = this.frontendKindLabel();
+    if (!label) return null;
+    return this.i18n.t('practicalFrontend.badge', { kind: label });
+  });
+
+  readonly hasFrontendFiles = computed<boolean>(() =>
+    this.draftFiles().some(
+      file =>
+        file.path.startsWith('frontend/') &&
+        !file.path.endsWith('/.gitkeep') &&
+        file.content.trim().length > 0,
+    ),
+  );
+
+  readonly emptyFrontendWarning = computed<string | null>(() => {
+    this.i18n.lang();
+    const kind = this.frontendKind();
+    if (!kind) return null;
+    if (this.hasFrontendFiles()) return null;
+    const kindLabel = this.frontendKindLabel() ?? kind;
+    return this.i18n.t('practicalFrontend.emptyFolder', { kind: kindLabel });
   });
   readonly treeFiles = computed(() =>
     this.draftFiles()
