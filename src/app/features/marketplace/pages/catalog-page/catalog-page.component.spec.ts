@@ -1,6 +1,6 @@
 import { BackendAccountState } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
