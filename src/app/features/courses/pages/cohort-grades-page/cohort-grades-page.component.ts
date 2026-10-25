@@ -66,6 +66,9 @@ const PAGE_SIZE = 10;
 const correctionsUrl = (cohortId: string): string =>
   '/courses/' + encodeURIComponent(cohortId) + '/grades/corrections';
 
+const appealsUrl = (cohortId: string): string =>
+  '/courses/' + encodeURIComponent(cohortId) + '/grades/appeals';
+
 const COURSE_STATUSES: CourseGradeStatus[] = ['APPROVED', 'FAILED', 'IN_PROGRESS', 'NOT_STARTED'];
 const CELL_STATES: GradeCellState[] = [
   'notStarted',
@@ -271,6 +274,12 @@ export class CohortGradesPageComponent {
   readonly correctionsLink = computed(() => {
     const cohortId = this.cohortId();
     return this.canCorrect() && cohortId ? correctionsUrl(cohortId) : null;
+  });
+
+  /** HU122: the appeals are resolved by whoever corrects, so they follow the same rule. */
+  readonly appealsLink = computed(() => {
+    const cohortId = this.cohortId();
+    return this.canCorrect() && cohortId ? appealsUrl(cohortId) : null;
   });
 
   readonly submissionItems = computed<GenericMenuItem[]>(() =>

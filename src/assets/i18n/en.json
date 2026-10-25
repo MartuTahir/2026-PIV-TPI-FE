@@ -180,7 +180,6 @@
       "ROADMAP_MULTIPLE_NOT_ALLOWED": "This course does not allow several roadmaps. Turn on “Allow several roadmaps” and try again.",
       "ROADMAP_NAME_TAKEN": "There is already a roadmap with that name in the course. Pick another one.",
       "ROADMAP_NAME_REQUIRED": "Type a name for the roadmap.",
-      "ROADMAP_PRIMARY_ARCHIVE": "The primary roadmap cannot be archived. First make another one primary.",
       "ROADMAP_PRIMARY_UNSET": "The primary roadmap changes by making another one primary.",
       "ROADMAP_NOT_FOUND_BY_ID": "That roadmap no longer exists or was archived. The list was refreshed.",
       "ROADMAP_CONFLICT": "Another change to the course roadmaps happened at the same time. Check the list and try again.",
@@ -2635,6 +2634,12 @@
     },
     "remove": "Archive",
     "loadContent": "Add content",
+    "editQuestions": "Edit questions",
+    "quizEdit": {
+      "title": "Quiz",
+      "action": "Edit questions",
+      "archived": "This challenge is archived: its questions can no longer be edited."
+    },
     "create": "Create challenge",
     "marketplace": "Shared catalog",
     "theoreticalBank": "Theoretical challenges",
@@ -2699,6 +2704,7 @@
     "missingContext": "Open tracking from a challenge with its cohort. A cohort will not be selected automatically.",
     "loading": "Loading submissions and students…",
     "errorTitle": "The operation could not be completed",
+    "loadErrorTitle": "We could not load the submission tracking",
     "loadError": "We could not load the tracking data. Try again.",
     "partialTitle": "Incomplete tracking",
     "partialRoster": "We could not load the cohort roster: names are unavailable.",
@@ -3096,7 +3102,7 @@
       "emptyTitle": "No badges created yet",
       "emptyDescription": "Create the first badge for this course using the button above.",
       "errors": {
-        "session": "Your session expired. Sign in again and refresh the catalog before trying to remove the badge again.",
+        "session": "Your session expired. Sign in again and refresh the catalog before trying to delete the badge again.",
         "limited": "Too many requests were made. Wait a few minutes and refresh the catalog before trying again.",
         "title": "The badge could not be created",
         "titleEdit": "The badge could not be saved",
@@ -3106,8 +3112,8 @@
         "invalidEdit": "The name, description or icon are not valid. Check them and try again.",
         "genericEdit": "We could not save the badge. Check the fields and try again in a moment.",
         "generic": "We could not create the badge. Check the fields and try again in a moment.",
-        "deleteTitle": "The badge could not be removed",
-        "deleteGeneric": "We could not remove the badge. Check your connection and try again.",
+        "deleteTitle": "The badge could not be deleted",
+        "deleteGeneric": "We could not delete the badge. Check your connection and try again.",
         "notFound": "The badge is no longer in the catalog: the list was reloaded.",
         "notFoundTitle": "The badge is no longer in the catalog"
       },
@@ -3119,17 +3125,16 @@
       "edit": "Edit",
       "editAria": "Edit the badge {{ name }}",
       "editBlocked": "It cannot be edited: its rule has no criterion.",
-      "delete": "Remove",
-      "deleteAria": "Remove the badge {{ name }}",
-      "deleteDialogTitle": "Remove this badge?",
+      "delete": "Delete",
+      "deleteAria": "Delete the badge {{ name }}",
+      "deleteDialogTitle": "Delete this badge?",
       "deleteDialogMessage": "“{{ name }}” will stop being awarded to students. Badges they already earned are kept.",
-      "deleteConfirm": "Remove",
+      "deleteConfirm": "Delete",
       "description": "Description",
-      "save": "save changes",
-      "saving": "saving…",
+      "save": "Save changes",
+      "saving": "Saving…",
       "name": "Name",
       "icon": "Icon",
-      "iconPending": "pending",
       "type": "Type",
       "typeCross": "Cross-cutting",
       "typePerNode": "Per node",
@@ -3139,17 +3144,22 @@
       "valueStreakDays": "Streak days (for example, 7).",
       "node": "Node",
       "pickNode": "Pick a node…",
-      "creating": "creating…",
-      "create": "create",
-      "cancel": "cancel",
+      "creating": "Creating…",
+      "create": "Create",
+      "cancel": "Cancel",
       "new": "＋ New badge",
       "loading": "Loading...",
-      "pendingIcon": "icon pending",
       "typePerNodeLabel": "per node",
       "typeCrossLabel": "cross-cutting",
       "origin": {
         "SYSTEM": "System",
         "TEACHER": "Teacher"
+      },
+      "help": {
+        "teacherBadge": {
+          "title": "Editable badge",
+          "step1": "This badge was created by a teacher and can be edited."
+        }
       }
     },
     "mine": {
@@ -4297,6 +4307,7 @@
       "editTitle": "Edit question",
       "newSubtitle": "It is added to the quiz and reaches your bank when you save the quiz.",
       "editBankSubtitle": "Changes are saved to your bank as a new version when you save the quiz.",
+      "editSavedSubtitle": "Changes go to the new version of the quiz when you save it; earlier attempts keep the question as it was.",
       "closeEditor": "Close the editor",
       "chooseType": "Question type",
       "typesNoun": "types",
@@ -4413,6 +4424,16 @@
     },
     "back": "Challenge catalog",
     "title": "My quiz",
+    "edit": {
+      "title": "Edit quiz",
+      "loading": "Loading the quiz…",
+      "attemptsTitle": "This quiz already has attempts",
+      "attempts": "In progress: {{ open }} · Submitted: {{ submitted }}. They keep their version and grade; the next attempts get the one you save.",
+      "failedTitle": "We could not load the quiz",
+      "failed": "Try again in a moment. If the problem continues, go back to the list.",
+      "retry": "Try again",
+      "backToCatalog": "Back to the challenges"
+    },
     "information": {
       "title": "Quiz information",
       "description": "The available information follows the current theoretical-challenge contract.",
@@ -4561,7 +4582,8 @@
       "totalMismatch": "Scores must add up to exactly {{total}}.",
       "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
       "wizardArcade": "A wizard quiz cannot be composed in arcade mode: the wizard is played on its own screens. Choose the classic mode.",
-      "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over."
+      "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over.",
+      "replacedMeanwhile": "Another save changed this quiz while you were editing it, so we did not overwrite it. Open it again to see the current version."
     },
     "mode": {
       "navigation": "Navigation",
@@ -6792,6 +6814,96 @@
     }
   },
   "theoretical": {
+    "rubric": {
+      "presetLabel": "Start from a predefined rubric",
+      "presetPlaceholder": "Choose a rubric...",
+      "defaultOption": "{{ title }} (recommended)",
+      "fieldLabel": "Grading criterion for the AI (optional)",
+      "fieldHint": "The AI applies it when it suggests a grade. It is separate from the rubric above, which whoever grades reads. The student never sees it.",
+      "fieldPlaceholder": "What a good answer has to say and how the grade is split",
+      "improve": "Improve with AI",
+      "suggesting": "Asking the assistant for a proposal...",
+      "suggestingWait": "It can take around 15 seconds.",
+      "cancel": "Cancel",
+      "errorTitle": "We could not build the proposal",
+      "proposalTitle": "Assistant proposal",
+      "current": "Your current criterion",
+      "currentEmpty": "You have not written one yet.",
+      "proposed": "Proposal",
+      "rationale": "Why:",
+      "useProposal": "Use this one",
+      "discardProposal": "Discard",
+      "replaceTitle": "Replace your criterion?",
+      "replaceMessage": "What you wrote is replaced by the rubric \"{{ title }}\". You can edit it afterwards.",
+      "replaceConfirm": "Replace",
+      "proposalTooLong": "The proposal is longer than the {{ max }} characters of the field, so it cannot be used as it is. Ask for another one or discard it.",
+      "proposalStale": "The proposal was asked with a different statement or criterion, so it is out of date. Ask for another one or discard it.",
+      "catalogFailedTitle": "We could not load the predefined rubrics",
+      "catalogFailedBody": "You can write the criterion by hand and save the question anyway.",
+      "hints": {
+        "courseWithoutAi": "This course does not use AI, so the assistant is not available.",
+        "noCourse": "Open the question from a course to use the assistant.",
+        "noStatement": "Write the statement so the assistant can propose a criterion."
+      },
+      "errors": {
+        "unexpected": "Something went wrong. Try again.",
+        "offline": "There is no connection to the assistant. Check your connection and try again.",
+        "validation": "The assistant rejected the request. Check the marked texts.",
+        "session": "Your session expired. Sign in again to use the assistant.",
+        "forbidden": "You are not a professor of this course, so you cannot ask the assistant for a proposal.",
+        "notFound": "The request does not exist.",
+        "reused": "This request was already used with other data. Try again.",
+        "aiDisabled": "The assistant is not available: the course does not use AI or the corrector AI is off. Write the criterion or pick a predefined rubric.",
+        "budget": "The assistant has no budget available now. Try later.",
+        "limit": "You reached today's limit of requests in this course.",
+        "limitWait": "You reached today's limit of requests in this course. You can ask again in {{ wait }}.",
+        "unavailable": "The assistant is not available now. Try again or write the criterion.",
+        "timeout": "The assistant took too long to answer. Try again or write the criterion.",
+        "generic": "The assistant could not answer. Try again in a few minutes."
+      }
+    },
+    "appeal": {
+      "closedTitle": "Appeals are closed",
+      "loadFailed": {
+        "title": "We could not load your appeals",
+        "text": "We cannot tell which questions you already appealed, so appealing is off for now. Try again.",
+        "retry": "Try again"
+      },
+      "open": "Appeal this grade",
+      "send": "Send appeal",
+      "sending": "Sending...",
+      "cancel": "Cancel",
+      "errorTitle": "The appeal could not be sent",
+      "reasonLabel": "Why you disagree with the grade",
+      "reasonHint": "You can appeal each question once. A teacher will review it.",
+      "validation": {
+        "reasonRequired": "Write the reason for the appeal.",
+        "reasonTooLong": "The reason can have up to {{ max }} characters."
+      },
+      "pending": {
+        "title": "Appeal sent",
+        "text": "A teacher will review your grade. When they answer, you will see it here. Your reason:"
+      },
+      "upheld": {
+        "title": "Your grade was kept",
+        "text": "A teacher reviewed the appeal and the grade stays at {{ points }}. Their answer:"
+      },
+      "modified": {
+        "title": "Your grade was changed",
+        "text": "A teacher reviewed the appeal: the grade went from {{ before }} to {{ after }}. Their answer:"
+      },
+      "unknown": {
+        "title": "Appeal under review",
+        "text": "We cannot show you the state of your appeal yet. Come back later."
+      },
+      "errors": {
+        "notGraded": "You cannot appeal yet: the submission has no final grade.",
+        "deadlinePassedOn": "The deadline to appeal ended on {{ date }}.",
+        "deadlinePassed": "The deadline to appeal has ended.",
+        "alreadyExists": "You already appealed this question. We show you the state of your appeal.",
+        "generic": "We could not send the appeal. Try again in a few seconds."
+      }
+    },
     "attempt": {
       "monitoring": {
         "title": "Monitoring is active",
@@ -6809,8 +6921,8 @@
       },
       "errors": {
         "forwardOnly": "This quiz is forward only: an answer that is already fixed cannot be changed or cleared.",
-        "save": "The draft could not be saved.",
-        "submit": "The attempt could not be submitted.",
+        "save": "We could not save your answers. Check your connection and try again.",
+        "submit": "We could not submit the attempt. Check your connection and try again; what you already saved is kept.",
         "notFound": "This attempt does not exist. Open it again from the challenge.",
         "forbidden": "This attempt does not belong to you.",
         "generic": "The theoretical challenges service did not respond.",
@@ -6884,6 +6996,8 @@
         "blank": "Blank {{ number }}",
         "pendingNote": "A professor grades this question; you will see the score when they do.",
         "noKeyNote": "The correct answer is not shown for now.",
+        "aiAssisted": "Graded with the help of AI and confirmed by your teacher",
+        "feedback": "Your teacher's feedback",
         "outcome": {
           "correct": "Correct",
           "partial": "Partially correct",
@@ -7536,6 +7650,37 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "placeholder": {
+      "title": "Section under construction",
+      "description": "This section is under construction. The team will complete it soon."
+    },
+    "userDelete": {
+      "title": "Delete user",
+      "codeTitle": "Confirm with your code",
+      "codeLead": "We emailed you a verification code. Enter it to permanently delete",
+      "confirmLead": "This action cannot be undone. You will need to confirm your password and a verification code.",
+      "emailLabel": "Email of the account to delete",
+      "emailPlaceholder": "name@frc.utn.edu.ar",
+      "passwordLabel": "Your password",
+      "passwordPlaceholder": "Your administrator password",
+      "confirmDelete": "Delete permanently",
+      "sendCode": "Send code",
+      "sending": "Sending…",
+      "deleted": "User deleted",
+      "errors": {
+        "invalidCode": "The verification code is wrong or has expired.",
+        "lastAdmin": "The last administrator cannot be deleted.",
+        "userNotFound": "That user no longer exists. Refresh the list.",
+        "generic": "We could not delete the user. Try again.",
+        "noAccount": "We could not identify your account. Reload the page.",
+        "codeNotSent": "We could not send the verification code.",
+        "wrongPassword": "Your current password is wrong.",
+        "tooManyAttempts": "Too many attempts. Try again in a while."
+      }
+    },
+    "otp": {
+      "label": "Verification code"
+    },
     "parameterValues": {
       "yes": "Yes",
       "no": "No",
@@ -7618,6 +7763,81 @@
       }
     },
     "triggers": {
+      "catalog": {
+        "title": "Trigger catalog",
+        "subtitle": "Management of the event triggers linked to notification templates.",
+        "newTrigger": "+ New trigger",
+        "createAria": "Create a new notification trigger",
+        "operationErrorTitle": "Operation error",
+        "loading": "Loading the trigger catalog...",
+        "loadErrorTitle": "Error loading the catalog",
+        "loadErrorText": "We couldn't get the trigger catalog from the server.",
+        "retry": "Retry",
+        "retryAria": "Retry loading the trigger catalog",
+        "emptyRegion": "Empty catalog",
+        "emptyTitle": "No triggers configured",
+        "emptyText": "No notification triggers have been registered in the system catalog yet.",
+        "createFirstAria": "Create the first system trigger",
+        "caption": "Notification triggers",
+        "assigned": "Assigned",
+        "noTemplate": "No template",
+        "protected": "Protected",
+        "configurable": "Configurable",
+        "pause": "Pause",
+        "activate": "Activate",
+        "edit": "Edit",
+        "pauseAria": "Pause trigger {{ name }}",
+        "activateAria": "Activate trigger {{ name }}",
+        "editAria": "Edit trigger {{ name }}",
+        "requiredAria": "Required system trigger {{ name }}; it cannot be paused",
+        "channelInApp": "In the app",
+        "statusValue": {
+          "ACTIVO": "Active",
+          "INACTIVO": "Inactive"
+        },
+        "columns": {
+          "trigger": "Trigger",
+          "template": "Assigned template",
+          "channel": "Channel",
+          "type": "Type",
+          "status": "Status",
+          "actions": "Action"
+        },
+        "statusChangeFailed": "We couldn't change the status of the trigger. Refresh the list and try again."
+      },
+      "form": {
+        "titleCreate": "New notification trigger",
+        "titleEdit": "Edit trigger",
+        "close": "Close the form dialog",
+        "idLabel": "Identifier (Trigger ID)",
+        "idPlaceholder": "E.G.: CHALLENGE_PUBLISHED",
+        "idHint": "The identifier cannot be changed once created.",
+        "nameLabel": "Descriptive name",
+        "namePlaceholder": "E.g. New challenge available notice",
+        "nameRequired": "The trigger name is required.",
+        "currentTemplate": "Current template:",
+        "templateLabelEdit": "Reassign template (Template ID)",
+        "templateLabelCreate": "Assigned template (Template ID)",
+        "templatePlaceholder": "E.g. TPL_CHALLENGE_PUBLISHED",
+        "templateRequired": "The associated template is required.",
+        "statusLabel": "Status",
+        "statusHintLocked": "Required system trigger: it cannot be deactivated.",
+        "statusInactiveLocked": "Inactive (locked by the system)",
+        "channelLabel": "Channel",
+        "reasonLabel": "Reason for the operation (Audit)",
+        "reasonPlaceholder": "Describe why this trigger is being created or modified...",
+        "reasonRequired": "The reason for the operation is required for auditing.",
+        "createAria": "Create new trigger",
+        "saveAria": "Save the trigger changes",
+        "saving": "Saving...",
+        "create": "Create trigger",
+        "save": "Save changes",
+        "idRequired": "The trigger identifier is required.",
+        "idFormat": "It must follow the UPPER_SNAKE_CASE format (e.g. NEW_CHALLENGE).",
+        "createFailed": "We couldn't create the trigger. Check the data you entered and try again.",
+        "saveFailed": "We couldn't save the trigger changes. Check the values you entered and try again.",
+        "systemRequiredError": "This trigger is required for the platform to work and cannot be deactivated."
+      },
       "statusDialog": {
         "titleDeactivate": "Pause the trigger?",
         "titleActivate": "Activate the trigger?",
@@ -8403,12 +8623,142 @@
       }
     },
     "userRole": {
+      "updated": "Role updated",
+      "pick": "Choose the new role for this user.",
+      "errors": {
+        "lastAdmin": "The ADMIN role cannot be removed from the last administrator.",
+        "invalidTransition": "That role change is not allowed.",
+        "userNotFound": "That user no longer exists. Refresh the list.",
+        "generic": "We could not change the role. Try again."
+      },
       "closeLabel": "Close role panel"
     },
     "usersList": {
+      "title": "Users",
+      "newUser": "+ New user",
+      "empty": "There are no users yet.",
+      "noun": "users",
+      "countOne": "{{ count }} user",
+      "countMany": "{{ count }} users",
+      "loadErrorTitle": "We could not load the users",
+      "createPanel": "New administrator",
+      "rolePanel": "Change user role",
+      "search": {
+        "label": "Search users",
+        "placeholder": "Search by name or email…",
+        "clear": "Clear search"
+      },
+      "noMatch": {
+        "title": "No user matches the filters.",
+        "description": "Try another search or remove a filter."
+      },
+      "columns": {
+        "user": "User",
+        "email": "Email",
+        "role": "Role",
+        "status": "Status",
+        "createdAt": "Created",
+        "actions": "Actions"
+      },
+      "status": {
+        "ACTIVE": "Active",
+        "PENDING_EMAIL": "Pending email",
+        "PENDING_COURSE": "Pending course",
+        "DEACTIVATED": "Deactivated"
+      },
+      "menu": {
+        "profile": "View profile",
+        "role": "Change role",
+        "delete": "Delete"
+      },
+      "errors": {
+        "network": "We could not reach the server. Check your internet connection and try again.",
+        "server": "The server could not process the request. Please try again in a few moments.",
+        "generic": "We could not load the users. If your internet connection works, try again in a few moments."
+      },
       "rowActionsAria": "Actions for {{ name }}"
     },
     "whitelist": {
+      "title": "Access requests",
+      "view": "View",
+      "proposeGroup": "Enable email",
+      "notInList": "is not on the list",
+      "enabling": "Enabling…",
+      "enableAsProfessor": "Enable as Professor",
+      "enableAsManager": "Enable as Manager",
+      "search": {
+        "label": "Search or enable an email",
+        "placeholder": "Search or enable an email…",
+        "clear": "Clear search"
+      },
+      "views": {
+        "enabled": "Enabled",
+        "pending": "Pending",
+        "done": "Finished"
+      },
+      "columns": {
+        "email": "Email",
+        "role": "Role",
+        "added": "Added",
+        "actions": "Actions",
+        "reason": "Reason",
+        "requested": "Requested",
+        "expires": "Expires",
+        "result": "Result",
+        "detail": "Detail",
+        "date": "Date"
+      },
+      "status": {
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected",
+        "EXPIRED": "Expired"
+      },
+      "loadError": {
+        "search": "We could not search the list.",
+        "list": "We could not load the allowlist.",
+        "requests": "We could not load the requests."
+      },
+      "serviceHint": "Check that the service is up.",
+      "remove": "Remove",
+      "removeAria": "Remove {{ email }}",
+      "noMatchEnabled": {
+        "title": "No enabled email matches.",
+        "description": "Type the full email to enable it."
+      },
+      "emptyEnabled": "There are no enabled emails yet.",
+      "pageStatus": "Page {{ page }} of {{ pages }} · {{ count }} emails",
+      "noun": "emails",
+      "approveNote": "When approved, the email is enabled as",
+      "approve": "Approve",
+      "reject": "Reject",
+      "noMatchRequests": "No request matches.",
+      "nonePending": "There are no pending requests.",
+      "noneDone": "There are no finished requests yet.",
+      "expiredOn": "Expired: {{ at }}",
+      "rejectModal": {
+        "title": "Reject request",
+        "reasonLabel": "Reason (required)",
+        "reasonPlaceholder": "e.g. the email does not belong to the course staff",
+        "reasonRequired": "Write the reason for the rejection."
+      },
+      "removeModal": {
+        "title": "Remove from the allowlist?",
+        "body": "will no longer be able to sign up. If they already have an account, it stays active: to deactivate it, do it from Users."
+      },
+      "toasts": {
+        "added": "Email enabled on the allowlist",
+        "alreadyEnabled": "That email is already enabled.",
+        "addFailed": "We could not enable the email",
+        "removed": "Email removed from the allowlist",
+        "removeFailed": "We could not remove the email",
+        "listChanged": "The list changed. We went back to the first page.",
+        "reasonRequired": "A rejection needs a reason",
+        "approved": "Request approved",
+        "rejected": "Request rejected",
+        "requestExpired": "The request expired and can no longer be approved or rejected.",
+        "reviewFailed": "We could not update the request status. Please try again."
+      },
       "rejecting": "Rejecting…",
       "inviteLabel": "Invite by email",
       "inviteHint": "The person will receive a link to complete registration.",
@@ -8428,7 +8778,9 @@
         "alreadyRegistered": "That email is already registered.",
         "alreadyRegisteredOtherRole": "That email is already registered as {{ role }}. To give them another role, manage it from the user administration panel.",
         "validation": "Check the email address you entered.",
-        "resend": "We couldn't resend the invitation."
+        "resend": "We couldn't resend the invitation.",
+        "loadEntries": "Check your connection and try again in a few seconds.",
+        "listChanged": "The list changed while you were browsing it. Load it again."
       },
       "invitationStates": {
         "ISSUED": "Sent",
@@ -9129,7 +9481,6 @@
         "parameterHistory": "History of {{ name }}",
         "goldenSetRuns": "Calibration runs",
         "goldenSetCases": "Institutional golden set",
-        "goldenSetGovernance": "Calibration governance",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "New administrator",
@@ -9190,6 +9541,12 @@
           }
         },
         "catalog": {
+          "search": {
+            "label": "Search parameter",
+            "placeholder": "Search by key, name or description"
+          },
+          "noMatch": "No parameter matches the search.",
+          "readOnlyHint": "Only ADMIN can edit parameters",
           "loading": "Loading parameters catalog...",
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
@@ -9891,7 +10248,7 @@
         "errors": {
           "duplicatedName": "There is already a provider with that name.",
           "duplicatedUrl": "There is already a provider with that URL.",
-          "rejectedTitle": "The key is not valid (422)",
+          "rejectedTitle": "The key is not valid",
           "rejectedBody": "Nothing was saved. Check the key and try again.",
           "rejectedShort": "Rejected by the provider",
           "rateLimitedShort": "Too many tests, wait a moment",
@@ -9900,9 +10257,13 @@
           "providerNotFound": "The provider is no longer available. Refresh the list and try again.",
           "rotateRejectedTitle": "The provider rejected the new key",
           "rotateRejectedBody": "The current key stays active. Check the key and try again.",
-          "vaultDownTitle": "The vault is not responding (503)",
+          "vaultDownTitle": "The vault is not responding",
           "vaultDownBody": "Nothing was stored. Try again in a few minutes.",
-          "vaultDownRotate": "The current key stays active. Try again in a few minutes."
+          "vaultDownRotate": "The current key stays active. Try again in a few minutes.",
+          "saveFailed": "We couldn't save the provider. Check the data you entered and try again.",
+          "rotateFailed": "We couldn't change the key. The current key is still active; try again in a few minutes.",
+          "removeFailed": "We couldn't remove the provider. Refresh the list and try again.",
+          "testFailed": "We couldn't test the connection to the provider. Check the URL and the key, and try again."
         },
         "toast": {
           "added": "{{ name }} added",
@@ -10506,6 +10867,7 @@
       "link": "Rubric templates",
       "version": "Version {{ version }}",
       "nextVersion": "New version",
+      "edit": "Edit",
       "noun": "templates",
       "noDelete": "Published versions are kept for audit: to change one, create a new version.",
       "loading": "Loading the templates…",
@@ -10527,12 +10889,14 @@
       },
       "create": {
         "title": "New template",
-        "summary": "It starts as a draft with the five dimensions empty.",
+        "summary": "It starts as a draft with the five dimensions at 20% each, ready to complete.",
         "name": "Template name",
         "hint": "Teachers see it when they create the course rubric.",
         "submit": "Create draft",
         "creating": "Creating…",
-        "required": "Enter a name for the template."
+        "required": "Enter a name for the template.",
+        "duplicate": "A template with that name already exists. Choose another one.",
+        "invalid": "The server rejected the template. Check the name and the data, and try again."
       },
       "errors": {
         "generic": "It could not be completed. Try again in a moment.",
@@ -10562,133 +10926,6 @@
         "creatingNext": "Creating the new version…",
         "saved": "Draft saved.",
         "published": "Template published."
-      }
-    },
-    "calibrationGovernance": {
-      "limits": {
-        "intro": "The limits keep the cost and time of each calibration in check. They apply to every course from the moment you save them, and teachers see them in the calibration wizard before launching.",
-        "saved": "Limits saved: up to {{ skills }} skills and {{ size }} KB in all, {{ tokens }} context tokens and {{ requests }} calibrations every {{ minutes }} minutes.",
-        "saving": "Saving…",
-        "save": "Save limits",
-        "reason": "Reason for the change",
-        "reasonHint": "It is recorded in the audit. Between {{ min }} and {{ max }} characters.",
-        "fields": {
-          "maxSkillCount": "Skills per calibration",
-          "maxSkillKilobytes": "Total skill size (KB)",
-          "maxContextTokens": "Context tokens",
-          "maxRequestsPerWindow": "Calibrations per period",
-          "windowMinutes": "Period (minutes)"
-        },
-        "errors": {
-          "number": "Enter a whole number from 0.",
-          "window": "The period must be at least 1 minute.",
-          "reason": "The reason must have between {{ min }} and {{ max }} characters.",
-          "save": "The calibration limits could not be saved. Try again in a few moments.",
-          "validation": "The limits could not be saved. Make sure the values entered are within the allowed ranges.",
-          "network": "Could not connect to the server. Check your internet connection and try again."
-        },
-        "howTo": "llm-service does not let you read the current values: fill in all five and they replace the previous ones. Until limits are saved there is no cap on skills, and the AI model caps the context.",
-        "hints": {
-          "maxSkillCount": "How many instruction files (.md) a teacher may add to a calibration.",
-          "maxSkillKilobytes": "How much all the skills of a calibration may weigh together. 1 KB is about 1,000 letters.",
-          "maxContextTokens": "How much text the Evaluator may read for each answer it grades: rubric, skills and answer. When the model takes less, the model rules.",
-          "maxRequestsPerWindow": "How many calibrations a course may launch within the period next to it.",
-          "windowMinutes": "The period of the previous count. For example, 5 calibrations every 60 minutes."
-        }
-      },
-      "searching": "Searching…",
-      "link": "Audit, verification and limits",
-      "title": "Calibration governance",
-      "intro": "Tools to keep an eye on the Evaluator's calibration in every course: what was done, whether the active calibrations still grade well and how much each calibration may use.",
-      "tabs": {
-        "audit": "Audit",
-        "policy": "Periodic verification",
-        "limits": "Limits"
-      },
-      "search": "Search",
-      "audit": {
-        "intro": "What happened with the calibration of each course: who started or discarded a draft, who launched a calibration and who changed the limits. Use it to look into a complaint or to understand why a calibration changed. It never shows the conversations.",
-        "action": "What happened",
-        "caption": "Calibration audit events",
-        "noun": "events",
-        "emptyTitle": "No events",
-        "emptyBody": "Nothing of that kind happened.",
-        "allActions": "Everything",
-        "reason": "Why are you looking?",
-        "reasonHint": "This is audited information: llm-service records who read it and why. Between {{ min }} and {{ max }} characters.",
-        "wholePlatform": "The whole platform",
-        "columns": {
-          "occurred": "Date",
-          "action": "What happened",
-          "course": "Course",
-          "actor": "Who",
-          "reason": "Reason"
-        },
-        "roles": {
-          "TEACHER": "Teacher",
-          "ADMIN": "Administrator",
-          "SYSTEM": "Automatic"
-        },
-        "reasons": {
-          "RUN_QUEUED": "The run was launched"
-        },
-        "actions": {
-          "DRAFT_CREATED": "A teacher started a calibration draft",
-          "DRAFT_UPDATED": "A teacher changed the rubric or the Golden Set of a draft",
-          "DRAFT_SKILL_UPLOADED": "A teacher added a skill to a draft",
-          "DRAFT_CONSUMED": "The calibration of a draft was launched",
-          "DRAFT_ABANDONED": "A draft was discarded",
-          "DRAFT_READ": "A teacher opened a draft",
-          "DRAFT_RESOURCES_READ": "A teacher checked what a draft uses",
-          "ADMIN_DRAFT_READ": "An administrator read drafts",
-          "LIMIT_POLICY_VERSION_CREATED": "An administrator changed the limits",
-          "EVALUATOR_PROMOTED": "The calibrated Evaluator started grading in the course",
-          "EVALUATOR_PROMOTION_FAILED": "The calibrated Evaluator could not be put to use",
-          "other": "Another action"
-        }
-      },
-      "policy": {
-        "intro": "An approved calibration may stop grading well over time, for example when the AI model changes. With periodic verification, llm-service grades the course's Golden Set again every so often and warns when the Evaluator's grades drift away from the teacher's. Pick a course to see or change its verification.",
-        "course": "Course",
-        "courseHint": "Look it up by its name.",
-        "state": "State",
-        "on": "On",
-        "off": "Off",
-        "nextDue": "Next verification",
-        "lastRun": "Last verification",
-        "enabled": "Verify this course periodically",
-        "interval": "How often",
-        "intervalHint": "More often finds a problem sooner, but every verification uses the AI model and has a cost.",
-        "reason": "Reason for the change",
-        "reasonHint": "Required to turn it off. It is recorded.",
-        "none": "This course has no periodic verification yet. You can turn it on and save it.",
-        "save": "Save changes",
-        "saving": "Saving…",
-        "saved": "The course verification was saved.",
-        "errors": {
-          "interval": "Pick how often to verify.",
-          "reasonRequired": "Turning verification off needs a reason.",
-          "reasonTooLong": "The reason takes up to 500 characters."
-        },
-        "frequency": "Frequency",
-        "every": {
-          "days": "Every {{ count }} days",
-          "daysOne": "Every day",
-          "hours": "Every {{ count }} hours",
-          "hoursOne": "Every hour",
-          "minutes": "Every {{ count }} minutes",
-          "minutesOne": "Every minute",
-          "seconds": "Every {{ count }} seconds",
-          "secondsOne": "Every second"
-        }
-      },
-      "errors": {
-        "badRequest": "The query is not valid: check the reason.",
-        "saveRejected": "The change was rejected: check the frequency and the reason, and that the course still exists.",
-        "forbidden": "You have no permission to see this.",
-        "notFound": "What you asked for was not found.",
-        "conflict": "Another change was saved first: reload and try again.",
-        "unavailable": "The service did not answer. Try again in a few minutes."
       }
     },
     "settings": {
@@ -10930,7 +11167,8 @@
       "actionsLabel": "Actions of {{ name }}",
       "subtitleOf": "Version {{ version }} · {{ count }} cases",
       "nextVersion": "New version",
-      "deleteDraft": "Delete draft",
+      "edit": "Edit",
+      "deleteDraft": "Delete",
       "view": {
         "label": "Show the golden set as",
         "cards": "Cards",
@@ -10949,7 +11187,7 @@
       "delete": {
         "title": "Delete the draft “{{ name }}”?",
         "body": "Its cases are deleted. Only a draft no calibration used can be deleted; this cannot be undone.",
-        "confirm": "Delete draft",
+        "confirm": "Delete",
         "cancel": "Cancel"
       },
       "errors": {
@@ -11383,6 +11621,10 @@
         "badges": "Special badges and achievements earned in the course.",
         "level": "Level reached based on total experience points.",
         "percentile": "Share of the course at this place or below it. The P90 zone is the top 10 %: an exact 90th percentile stays out."
+      },
+      "roadmap": {
+        "label": "Ranking scope",
+        "course": "Entire course"
       }
     },
     "detail": {
@@ -12979,6 +13221,10 @@
         "title": "Pending corrections",
         "description": "Open answers of theoretical challenges waiting for a grade."
       },
+      "gradesAppeals": {
+        "title": "Appeals",
+        "description": "Open question grades that students asked to review."
+      },
       "groups": {
         "title": "Groups",
         "description": "Create groups and manage their students."
@@ -13397,9 +13643,11 @@
       "created": "The {{ entity }} “{{ title }}” was created successfully.",
       "createdStatus": "The {{ entity }} {{ title }} was created.",
       "createError": "Couldn't create the section. Try again.",
+      "saved": "Changes to section “{{ title }}” were saved.",
       "visibleStatus": "Section {{ title }} visible to students.",
       "hiddenStatus": "Section {{ title }} hidden from students.",
       "visibilityError": "Couldn't change the section visibility. Check your connection or try again.",
+      "visibilityFromCoursesError": "This unit belongs to a course section. Change its visibility from Courses.",
       "deleted": "The section “{{ title }}” was removed.",
       "deletedStatus": "The section {{ title }} was removed.",
       "deleteError": "Couldn't remove the section.",
@@ -13453,7 +13701,8 @@
       "sectionActions": "Actions for section {{ title }}",
       "menu": {
         "view": "View",
-        "settings": "Edit",
+        "settings": "Settings",
+        "edit": "Edit",
         "unitRules": "Unit rules",
         "hide": "Hide",
         "show": "Show",
@@ -14156,7 +14405,12 @@
       "memberCount": "{{ count }} members",
       "memberCountOne": "1 member",
       "moreActions": "More actions for {{ name }}",
-      "layoutAria": "Groups and members"
+      "layoutAria": "Groups and members",
+      "moveConfirmTitle": "Move students to another commission?",
+      "moveConfirmBody": "{{ students }} already belongs to another commission. Do you want to move them to “{{ group }}”? The XP they have already earned will stay with them.",
+      "moveConfirmBodyMultiple": "These students already belong to other commissions: {{ students }}. Do you want to move them to “{{ group }}”? The XP they have already earned will stay with them.",
+      "moveConfirmAction": "Move students",
+      "moveStudentDescription": "“{{ name }}” (commission “{{ commission }}”)"
     },
     "groupCreate": {
       "subtitle": "Choose a name to organize students within this course.",
@@ -15082,6 +15336,7 @@
         "submissions": "View submissions",
         "section": "Section",
         "allSections": "All sections",
+        "appeals": "Appeals",
         "type": "Challenge type",
         "allTypes": "All types",
         "typePractical": "Practical",
@@ -18509,6 +18764,12 @@
     "unitsBadge": "{{ n }} units",
     "nodesBadge": "{{ n }} nodes",
     "prereqBadge": "{{ n }} prerequisites",
+    "roadmapSelect": {
+      "label": "Roadmap",
+      "primary": "primary"
+    },
+    "noRoadmapTitle": "No roadmap assigned",
+    "noRoadmapDescription": "There is no roadmap visible to you in this course yet.",
     "syncErrorTitle": "The units were not updated from Subjects",
     "retry": "Retry",
     "retiredTitle": "Units retired in Subjects",
@@ -18524,6 +18785,12 @@
       "title": "You are editing a roadmap that is not the primary one",
       "body": "Changes to units and nodes go to this roadmap. Units are not synced with Courses: that only happens on the primary one.",
       "back": "Back to roadmaps"
+    },
+    "commissionSelect": {
+      "label": "Group",
+      "all": "All groups",
+      "emptyTitle": "No roadmaps for this group",
+      "emptyBody": "This group cannot see any roadmap yet. Assign at least one roadmap to it in the roadmap visibility settings."
     }
   },
   "courseRoadmaps": {
@@ -18534,7 +18801,6 @@
         "create": "We could not confirm roadmap creation",
         "update": "We could not confirm the roadmap changes",
         "primary": "We could not confirm the primary roadmap change",
-        "archive": "We could not confirm roadmap archiving",
         "clone": "We could not confirm the roadmap copy in the destination course",
         "courses": "We could not load destination courses"
       },
@@ -18547,11 +18813,10 @@
       "limited": "Too many requests were made. Wait a few minutes and refresh the list before trying again.",
       "server": "The service is currently unavailable. Refresh the list to check whether the change was applied before trying again. If this continues, contact the administrator.",
       "unknown": "Refresh the list to check its state before trying again. If this continues, contact the administrator.",
-      "archiveCheck": "Check the refreshed list. You can archive again only if the roadmap is still available and is not the primary one.",
       "refresh": "Refresh list"
     },
     "title": "Course roadmaps",
-    "lead": "The primary roadmap is the one students see by default. You can add other roadmaps, choose how their XP counts and archive the ones you no longer use.",
+    "lead": "The primary roadmap is the one students see by default. You can add other roadmaps and choose how their XP counts.",
     "retry": "Retry",
     "cancel": "Cancel",
     "close": "Close",
@@ -18581,9 +18846,7 @@
       "edit": "Edit",
       "editOf": "Edit {{ name }}",
       "makePrimary": "Make primary",
-      "makePrimaryOf": "Make primary {{ name }}",
-      "archive": "Archive",
-      "archiveOf": "Archive {{ name }}"
+      "makePrimaryOf": "Make primary {{ name }}"
     },
     "view": {
       "group": "Roadmaps view",
@@ -18614,13 +18877,6 @@
     "edit": {
       "title": "Edit roadmap"
     },
-    "archive": {
-      "title": "Archive “{{ name }}”?",
-      "body": "It stops showing in the course and in this list, along with its units and nodes. Students keep their progress and XP.",
-      "noUndo": "This cannot be undone.",
-      "confirm": "Archive",
-      "saving": "Archiving…"
-    },
     "columns": {
       "name": "Name",
       "primary": "Primary",
@@ -18642,8 +18898,7 @@
       "multipleOff": "The course no longer allows new roadmaps. The existing ones stay as they are.",
       "created": "“{{ name }}” was created.",
       "saved": "“{{ name }}” was saved.",
-      "primary": "“{{ name }}” is now the primary roadmap.",
-      "archived": "“{{ name }}” was archived. Students keep their progress."
+      "primary": "“{{ name }}” is now the primary roadmap."
     },
     "clone": {
       "title": "Clone \"{{ name }}\"",
@@ -18677,7 +18932,7 @@
       "nameTaken": "There is already a roadmap with that name in the course. Pick another one.",
       "nameRequired": "Type a name for the roadmap.",
       "nameTooLong": "The name can have up to {{ max }} characters.",
-      "primaryArchive": "The primary roadmap cannot be archived. First make another one primary.",
+      "primaryOwn": "The primary roadmap must follow the course content. Choose another roadmap to make it independent.",
       "primaryUnset": "The primary roadmap changes by making another one primary.",
       "courseArchived": "The course is archived: its roadmaps are read-only.",
       "notOwner": "Only the professor in charge of the course can manage its roadmaps.",
@@ -18685,7 +18940,9 @@
       "conflict": "Another change to the course roadmaps happened at the same time. Check the list and try again.",
       "unknown": "The change could not be confirmed. Refresh the list to check its state before trying again. If it persists, contact the administrator.",
       "groupsRequired": "Pick at least one group or mark the roadmap for every student of the course.",
-      "groupUnknown": "One of the groups no longer exists in the course. We refreshed the list."
+      "groupUnknown": "One of the groups no longer exists in the course. We refreshed the list.",
+      "groupUncovered": "Every group must have at least one roadmap. One or more groups would be left without a roadmap.",
+      "groupUncoveredWithNames": "Every group must have at least one roadmap. These groups would be left without one: {{ groups }}."
     },
     "audience": {
       "all": "All students",
@@ -18702,6 +18959,32 @@
       "withDeleted": "{{ names }} (deleted: {{ count }})",
       "onlyDeleted": "Deleted groups: {{ count }}",
       "deletedNote": "Assigned groups that no longer exist in the course: {{ count }}. They are removed on save."
+    },
+    "groupAssignment": {
+      "title": "Choose a roadmap for this group",
+      "description": "Choose how {{ group }} will access roadmaps.",
+      "modeLabel": "Roadmap access",
+      "share": "Share an existing roadmap",
+      "new": "Create a roadmap from scratch",
+      "clone": "Clone an existing roadmap",
+      "roadmap": "Roadmap",
+      "cloneSource": "Roadmap to clone",
+      "name": "New roadmap name",
+      "unassignedWarning": "Students without a group may stop seeing shared roadmaps while group filtering is active.",
+      "confirm": "Continue",
+      "saving": "Saving…",
+      "failure": "The setup could not finish. You can retry the remaining steps.",
+      "partialFailure": "A service call failed; no completed creation or cloning will be repeated.",
+      "pending": "The remaining steps will be retried.",
+      "steps": {
+        "share": "Shared roadmap access updated",
+        "settings": "Multiple roadmaps enabled",
+        "create": "New roadmap created",
+        "clone": "Roadmap cloned",
+        "scope": "Roadmap progress scope set",
+        "assignment": "New roadmap assigned to the group",
+        "sharedRoadmaps": "Previously shared roadmaps restricted"
+      }
     }
   },
   "courseBuilder": {
@@ -19937,7 +20220,14 @@
     "title": "My theoretical challenges",
     "searching": "Looking for your theoretical challenges...",
     "loadFailedTitle": "We could not load your theoretical challenges",
-    "loadFailedBody": "The theoretical challenges service did not respond. Try again in a few seconds.",
+    "errors": {
+      "sessionExpired": "Your session expired. Sign in again to see your theoretical challenges.",
+      "forbidden": "You do not have permission to see these theoretical challenges. If you think this is a mistake, check with an administrator.",
+      "invalidFilters": "We could not process the request for this list. Reload the page and try again.",
+      "unavailable": "The theoretical challenges service is not responding. Try again in a few minutes.",
+      "network": "We could not connect to bring your theoretical challenges. Check your connection and try again.",
+      "generic": "We could not bring your theoretical challenges. Try again in a moment."
+    },
     "retry": "Retry",
     "emptyTitle": "You have no theoretical challenges yet",
     "emptyDescription": "Create a theoretical challenge from the catalog to see it here.",
@@ -19994,6 +20284,43 @@
     "bank": "Question bank",
     "corrections": "Pending grading",
     "integrity": "Integrity review"
+  },
+  "teacherAppeals": {
+    "title": "Pending appeals",
+    "subtitle": "Students asked for a review of their grade. Who appealed is not shown.",
+    "countOne": "1 pending appeal",
+    "countMany": "{{ count }} pending appeals",
+    "searching": "Looking for appeals...",
+    "loadErrorTitle": "We could not load the appeals",
+    "loadErrorDescription": "Try again in a few seconds.",
+    "retry": "Retry",
+    "emptyTitle": "You have no pending appeals",
+    "emptyDescription": "When a student appeals a grade, it shows up here.",
+    "instructions": "Instructions:",
+    "answer": "Student's answer",
+    "noAnswer": "No answer.",
+    "gradeAppealed": "Appealed grade: {{ points }} of {{ max }}",
+    "reason": "Student's reason",
+    "decisionLabel": "Decision",
+    "upheld": "Keep the grade",
+    "modified": "Change the grade",
+    "pointsLabel": "New grade (0 to {{ max }})",
+    "responseLabel": "Answer for the student",
+    "responseHint": "Between {{ min }} and {{ max }} characters. The student reads it.",
+    "resolve": "Resolve appeal",
+    "resolving": "Saving...",
+    "resolvedTitle": "Appeal resolved",
+    "resolvedUpheld": "The grade was kept.",
+    "resolvedModified": "The grade was changed.",
+    "staleTitle": "That appeal is no longer pending",
+    "staleBody": "Another teacher already resolved it. We refreshed the list.",
+    "resolveFailed": "The appeal could not be resolved.",
+    "validation": {
+      "decisionRequired": "Choose whether you keep or change the grade.",
+      "responseRequired": "Write the answer for the student.",
+      "responseTooShort": "The answer must have at least {{ min }} characters.",
+      "responseTooLong": "The answer can have up to {{ max }} characters."
+    }
   },
   "desktopOnly": {
     "title": "A computer is required",
@@ -21801,6 +22128,7 @@
     "missingFileDescription": "The file tests/grading.yml was not found in the draft. Add it from the Content tab to configure the execution.",
     "invalidYamlTitle": "Invalid YAML file",
     "invalidYamlDescription": "The file tests/grading.yml has format errors. Fix it in the Content tab and come back to this tab.",
+    "invalidYamlAtLine": "The tests/grading.yml file has a format error on line {{ line }}. Fix that line in the YAML editor to keep setting up the grading.",
     "loading": "Loading profiles...",
     "errorTitle": "The execution profiles could not be loaded",
     "errorDescription": "We could not reach the Sandbox. Check your connection and try again.",
@@ -23726,8 +24054,91 @@
     }
   },
   "iaGovernance": {
+    "calibration": {
+      "title": "Course calibration",
+      "seeAll": "See all alerts",
+      "seeAllAria": "See the full list of governance alerts",
+      "loading": "Loading the calibration status...",
+      "restrictedTitle": "Restricted console",
+      "restrictedText": "The calibration console is reserved for platform administrators. If you are the head teacher of the course, ask an administrator to review the calibration.",
+      "notFoundRegion": "Course without a calibration projection",
+      "noDataTitle": "No calibration data",
+      "noDataText": "No calibration has been projected for this course yet.",
+      "errorTitle": "Error loading the calibration",
+      "retry": "Retry",
+      "retryAria": "Retry loading the calibration status",
+      "cardAria": "Calibration status of the course",
+      "statusAria": "Calibration status: {{ status }}",
+      "lastDeviation": "Last measured deviation",
+      "noMeasurements": "No measurements",
+      "courseStart": "Course start",
+      "noProjectedDate": "No projected date",
+      "approvedOn": "Approved on",
+      "notApproved": "Not approved",
+      "approvedBy": "Approved by",
+      "titular": "Head teacher",
+      "unassigned": "Unassigned",
+      "lastUpdate": "Last update",
+      "unnamedTeacher": "Unnamed teacher",
+      "status": {
+        "NO_CALIBRADA": "Not calibrated",
+        "EN_PROCESO": "In progress",
+        "APROBADA": "Approved"
+      },
+      "courseStatus": {
+        "DRAFT": "In preparation",
+        "ACTIVE": "Running",
+        "CLOSED": "Finished"
+      },
+      "errors": {
+        "offline": "We couldn't reach the calibration server. Check your internet connection and press Retry.",
+        "server": "The calibration server is not responding or had an internal problem. Try again in a moment.",
+        "generic": "We couldn't get the calibration status of the course. Check your connection and try again."
+      }
+    },
     "alerts": {
-      "noun": "alerts"
+      "title": "AI governance",
+      "subtitle": "Calibration alerts of the courses you are responsible for.",
+      "filterLabel": "Filter by course",
+      "filterPlaceholder": "Course identifier",
+      "loading": "Loading governance alerts...",
+      "loadErrorTitle": "Error loading the alerts",
+      "retry": "Retry",
+      "retryAria": "Retry loading the governance alerts",
+      "emptyRegion": "No governance alerts",
+      "emptyTitle": "There are no governance alerts",
+      "unread": "Unread alert",
+      "course": "Course",
+      "detected": "Detected",
+      "deviation": "Deviation",
+      "openConsole": "Open console",
+      "openConsoleAria": "Open the calibration console of the course {{ course }}",
+      "markRead": "Mark as read",
+      "markReadAria": "Mark the alert of the course {{ course }} as read",
+      "event": {
+        "CURSO_SIN_CALIBRACION": "Course without an approved calibration",
+        "DESVIO_RECALIBRACION": "Deviation in the recalibration"
+      },
+      "severity": {
+        "ADVERTENCIA": "Warning",
+        "CRITICA": "Critical",
+        "label": "Severity: {{ severity }}"
+      },
+      "loadErrors": {
+        "forbidden": "You do not have permission to view the governance alerts of the platform.",
+        "offline": "We couldn't reach the server. Check your internet connection and try again.",
+        "server": "The server could not process the alerts request. Please try again in a moment.",
+        "generic": "We couldn't get the governance alerts from the server. Try again in a moment."
+      },
+      "empty": {
+        "filtered": "No course matches the applied filter.",
+        "none": "There are no courses with pending calibration problems."
+      },
+      "noun": "alerts",
+      "errors": {
+        "markAsReadTitle": "We could not update the alert",
+        "markAsRead": "We could not mark the alert as read. Press \"Mark as read\" again; if it keeps failing, reload the page."
+      }
     }
   },
   "grading": {
@@ -24215,6 +24626,36 @@
       "valueAxisLabel": "Value axis",
       "categoryAxisLabel": "Categories"
     }
+  },
+  "roadmapSetup": {
+    "title": "Configure roadmaps",
+    "lead": "Choose who can see each roadmap in the course.",
+    "back": "Back to roadmaps",
+    "open": "Configure roadmaps",
+    "noGroupsTitle": "There are no groups yet",
+    "noGroupsBody": "You can create a shared roadmap and add groups later.",
+    "groupsLink": "Go to Groups",
+    "modeLabel": "Roadmap distribution",
+    "shared": "One shared roadmap",
+    "perGroup": "One per group",
+    "adding": "This course already has roadmaps. Add any others you need.",
+    "primary": "Primary roadmap",
+    "roadmap": "Roadmap",
+    "name": "Name",
+    "assignment": "Groups that can see it",
+    "allGroups": "All groups",
+    "uncoveredTitle": "Some groups have no roadmap",
+    "failure": "The setup did not finish. Completed work is kept; retry to finish pending steps.",
+    "done": "assigned",
+    "pendingAssignment": "assignment pending",
+    "pendingCreate": "creation pending",
+    "add": "Add roadmap",
+    "saving": "Saving…",
+    "confirm": "Confirm",
+    "confirmTitle": "Configure these roadmaps?",
+    "confirmMessage": "The selected roadmaps will be created for this course.",
+    "loadErrorTitle": "We could not load the roadmaps and groups",
+    "loadErrorBody": "Try again in a few seconds."
   },
   "wellbeing": {
     "title": "Student Health Status",

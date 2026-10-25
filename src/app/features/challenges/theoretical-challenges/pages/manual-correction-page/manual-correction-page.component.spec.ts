@@ -9,6 +9,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericInput, GenericDrawer, GenericTextarea } from '@2026-p4-fe/ui';
 
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../../../core/models/problem-details.model';
 import { CORRECTION_EXPIRED_MESSAGE } from '../../data-access/correction-deadline';
 import {
   CorrectionHistoryEntry,
@@ -279,6 +284,48 @@ describe('ManualCorrectionPageComponent', () => {
     );
     expect(text(fixture)).not.toContain('la correccion es de un contenido ajeno');
     expect(service.reload).toHaveBeenCalled();
+  });
+
+  it('shows the stale callout for a 409 the interceptor wrapped in an ApiError, never its detail', () => {
+    pendingValue.set([answer()]);
+    const body: ProblemDetails = {
+      type: 'https://tpi.utn.frc/errors/conflict',
+      title: 'Conflict',
+      status: 409,
+      detail: 'la correccion ya fue asentada por otro docente',
+      instance: '/theoretical-challenge/corrections/c-1',
+      requestId: 'r1',
+    };
+    service.settle.mockReturnValue(throwError(() => new ApiError(body, problemTypeSlug(body))));
+
+    const fixture = render();
+    typeGrade(fixture, '10');
+    clickSettle(fixture);
+
+    expect(text(fixture)).toContain('Esa respuesta ya no está en tu cola');
+    expect(text(fixture)).not.toContain('No se pudo asentar la nota.');
+    expect(text(fixture)).not.toContain('la correccion ya fue asentada');
+    expect(service.reload).toHaveBeenCalled();
+  });
+
+  it('shows the settle failure for a generic ApiError, never its detail', () => {
+    pendingValue.set([answer()]);
+    const body: ProblemDetails = {
+      type: 'about:blank',
+      title: 'Internal Server Error',
+      status: 500,
+      detail: 'NullPointerException at CorrectionService',
+      instance: '/theoretical-challenge/corrections/c-1',
+      requestId: 'r1',
+    };
+    service.settle.mockReturnValue(throwError(() => new ApiError(body, problemTypeSlug(body))));
+
+    const fixture = render();
+    typeGrade(fixture, '10');
+    clickSettle(fixture);
+
+    expect(text(fixture)).toContain('No se pudo asentar la nota.');
+    expect(text(fixture)).not.toContain('NullPointerException');
   });
 
   it('HU82 CA4: marks the answers that are due soon with text, not only color', () => {
