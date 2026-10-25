@@ -15,7 +15,6 @@ import {
 import { Router, RouterLink } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
@@ -103,7 +102,6 @@ const STALE_STATUSES = new Set([403, 404, 409]);
     StatementViewComponent,
     OverlayFocusDirective,
     RouterLink,
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -182,7 +180,10 @@ const STALE_STATUSES = new Set([403, 404, 409]);
           [style.height.px]="focusHeight()"
         >
           <div class="focus-scroll">
-            <generic-back-link [link]="backLink()" [label]="'manualCorrection.focus.back' | t" />
+            <a genericButton variant="ghost" size="sm" [routerLink]="backLink()">
+              <generic-icon name="arrow-left" [size]="14" label="" />
+              {{ 'manualCorrection.focus.back' | t }}
+            </a>
             <header class="focus-header">
               <div>
                 <h2 id="focus-title">{{ titleOf(group) }}</h2>

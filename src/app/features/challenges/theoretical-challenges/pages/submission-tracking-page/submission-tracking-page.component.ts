@@ -12,7 +12,6 @@ import {
   GenericTable,
   GenericTableCell,
   GenericTextarea,
-  GenericTitle,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
@@ -20,7 +19,7 @@ import { TPipe } from '../../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { EvidenceEntryLinkComponent } from '../../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { UserMiniProfileComponent } from '../../../../../shared/ui/user-mini-profile/user-mini-profile.component';
-import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { SubmissionTrackingPageComponent } from '../../../pages/submission-tracking-page/submission-tracking-page.component';
@@ -31,7 +30,7 @@ import { injectTheoreticalContentResources } from '../../data-access/theoretical
 @Component({
   selector: 'app-theoretical-submission-tracking-page',
   imports: [
-    BackLinkComponent,
+    PageComponent,
     OverlayFocusDirective,
     TPipe,
     GenericBadge,
@@ -44,7 +43,6 @@ import { injectTheoreticalContentResources } from '../../data-access/theoretical
     GenericTable,
     GenericTableCell,
     GenericTextarea,
-    GenericTitle,
     GenericTooltip,
     EvidenceEntryLinkComponent,
     UserMiniProfileComponent,

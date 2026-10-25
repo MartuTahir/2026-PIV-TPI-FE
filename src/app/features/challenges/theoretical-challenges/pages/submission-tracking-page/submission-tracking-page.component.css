@@ -12,14 +12,6 @@
   color: var(--tpi-text);
 }
 
-.breadcrumb {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
 generic-title:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 4px;
@@ -172,11 +164,6 @@ generic-table {
 }
 
 @media (width <= 40rem) {
-  .breadcrumb {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
   .summary-row {
     flex-direction: column;
     align-items: stretch;

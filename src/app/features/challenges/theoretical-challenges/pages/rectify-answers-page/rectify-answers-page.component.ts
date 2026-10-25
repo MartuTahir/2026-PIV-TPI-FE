@@ -26,14 +26,12 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
-  GenericSubtitle,
   GenericTextarea,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
-import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
@@ -69,7 +67,7 @@ import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page
   selector: 'app-rectify-answers-page',
   imports: [
     AppealQueuePageComponent,
-    BackLinkComponent,
+    PageComponent,
     CorrectionCardComponent,
     ErrorStateComponent,
     GenericBadge,
@@ -81,9 +79,7 @@ import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page
     GenericRadioGroup,
     GenericSelect,
     GenericSpinner,
-    GenericSubtitle,
     GenericTextarea,
-    GenericTitle,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -178,9 +174,6 @@ export class RectifyAnswersPageComponent {
   readonly notice = signal(false);
   readonly expired = signal(false);
   readonly failed = signal(false);
-  private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
-    read: ElementRef,
-  });
   private readonly expiredNotice = viewChild<ElementRef<HTMLElement>>('expiredNotice');
 
   // Estado para la acción masiva (HU / Paso 2)
@@ -278,7 +271,6 @@ export class RectifyAnswersPageComponent {
       this.bulkBatchError.set(null);
       this.bulkRemainingIds.set(null);
     });
-    afterNextRender(() => this.heading()?.nativeElement.focus());
   }
 
   reloadContent(): void {
