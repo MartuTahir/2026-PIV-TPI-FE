@@ -23098,7 +23098,8 @@
       "requires": "«{{ target }}» requiere «{{ source }}»",
       "directed": "«{{ source }}» → «{{ target }}»: {{ label }}",
       "symmetric": "«{{ source }}» y «{{ target }}»: {{ label }}",
-      "hidden": "{{ text }} (oculta)"
+      "hidden": "{{ text }} (oculta)",
+      "selectHint": "Elegí una relación para editarla en el panel."
     },
     "pending": {
       "pair": "Nueva relación: «{{ source }}» → «{{ target }}»",
@@ -23116,12 +23117,17 @@
     },
     "data": {
       "name": "Nombre",
-      "type": "Tipo",
-      "unit": "Unidad",
       "mandatory": "Obligatorio para completar la unidad",
-      "yes": "Sí",
-      "no": "No",
-      "editHint": "Para cambiar estos datos usá el editor del nodo en el mapa del curso."
+      "editHint": "Los demás datos del nodo se editan en el mapa del curso.",
+      "nameHint": "Entre {{ min }} y {{ max }} caracteres.",
+      "nameTooShort": "El nombre necesita al menos {{ n }} caracteres.",
+      "nameTooLong": "El nombre admite hasta {{ n }} caracteres.",
+      "mandatoryHint": "Solo un nodo obligatorio puede ser prerrequisito de otro.",
+      "mandatoryFixed": "Este tipo de nodo mantiene su valor de obligatorio.",
+      "errorTitle": "No se guardaron los datos",
+      "saveFailed": "Los datos no se guardaron. Volvé a intentar; lo que escribiste sigue acá.",
+      "save": "Guardar datos",
+      "saving": "Guardando…"
     },
     "rule": {
       "root": "Grupo principal",
@@ -23163,7 +23169,38 @@
       "saved": "Regla de «{{ name }}» guardada.",
       "pending": "Relación propuesta: «{{ source }}» → «{{ target }}». Elegí el tipo.",
       "pendingCancelled": "Relación cancelada; no se creó nada.",
-      "requiresDrafted": "«{{ source }}» agregado a la regla de «{{ target }}». Guardá la regla para confirmarlo."
+      "requiresDrafted": "«{{ source }}» agregado a la regla de «{{ target }}». Guardá la regla para confirmarlo.",
+      "dataSaved": "Datos de «{{ name }}» guardados."
+    },
+    "edge": {
+      "title": "Relación",
+      "opened": "Editando la relación: {{ text }}.",
+      "label": "Etiqueta",
+      "labelHint": "Vacía usa el nombre del tipo de relación.",
+      "visible": "Visible para el alumno",
+      "errorTitle": "No se pudo aplicar el cambio",
+      "save": "Guardar",
+      "saved": "Relación guardada.",
+      "saveFailed": "La relación no se guardó. Volvé a intentar; tus cambios siguen acá.",
+      "remove": "Quitar relación",
+      "removeTitle": "¿Quitar esta relación?",
+      "removeMessage": "Se quita solo «{{ text }}». Las demás relaciones entre estos nodos siguen.",
+      "removeConfirm": "Quitar relación",
+      "removeCancel": "Cancelar",
+      "removed": "Relación quitada: {{ text }}.",
+      "removeFailed": "La relación no se quitó. Volvé a intentar.",
+      "requiresExplain": "«{{ source }}» es un requisito de la regla de «{{ target }}». Se cambia desde esa regla.",
+      "requiresPending": "Ya está fuera del borrador de «{{ target }}». Guardá esa regla para confirmarlo.",
+      "editRule": "Editar regla completa",
+      "removeFromDraft": "Quitar del borrador",
+      "removedFromDraft": "«{{ source }}» quitado del borrador de «{{ target }}». Guardá la regla para confirmarlo.",
+      "close": "Cerrar"
+    },
+    "leave": {
+      "title": "¿Salir sin guardar las reglas?",
+      "message": "Hay reglas sin guardar en: {{ names }}. Si salís, se descartan.",
+      "discard": "Descartar y salir",
+      "stay": "Seguir editando"
     }
   }
 }

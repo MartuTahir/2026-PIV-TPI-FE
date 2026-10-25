@@ -95,17 +95,32 @@
           [count]="relationRows().length"
           [open]="true"
         >
+          <p id="graph-relations-heading" class="hint" tabindex="-1">
+            {{ 'graphEditor.relations.selectHint' | t }}
+          </p>
           @if (relationRows().length === 0) {
             <p class="hint">{{ 'graphEditor.relations.empty' | t }}</p>
           } @else {
-            <ul class="relation-list">
+            <ul class="relation-list" aria-labelledby="graph-relations-heading">
               @for (row of relationRows(); track row.relation.key) {
                 <li
                   class="relation"
                   [attr.data-kind]="row.relation.kind"
                   [class.is-hidden]="!row.relation.visible"
                 >
-                  {{ row.text }}
+                  <button
+                    type="button"
+                    genericButton
+                    size="sm"
+                    class="relation-button"
+                    aria-controls="graph-panel"
+                    [variant]="isSelectedRelation(row.relation) ? 'primary' : 'quiet'"
+                    [attr.aria-pressed]="isSelectedRelation(row.relation)"
+                    [attr.data-relation-key]="row.relation.key"
+                    (click)="selectRelation(row.relation)"
+                  >
+                    {{ row.text }}
+                  </button>
                 </li>
               }
             </ul>
@@ -113,9 +128,93 @@
         </generic-disclosure>
       </div>
 
-      <aside class="panel" aria-labelledby="graph-panel-title">
-        @if (owner(); as current) {
-          <h3 id="graph-panel-title" class="panel-title">{{ current.name }}</h3>
+      <aside id="graph-panel" class="panel" aria-labelledby="graph-panel-title">
+        @if (selectedRelation(); as relation) {
+          <!-- Escape inside the editor closes it and returns focus to its row. -->
+          <div
+            class="edge-editor"
+            role="group"
+            aria-labelledby="graph-panel-title"
+            (keydown)="onEdgeEditorKeydown($event)"
+          >
+            <h3 id="graph-panel-title" class="panel-title" tabindex="-1">
+              {{ 'graphEditor.edge.title' | t }}
+            </h3>
+            <p class="panel-meta">{{ selectedRelationText() }}</p>
+
+            @if (relation.kind === 'info') {
+              <generic-input
+                type="text"
+                autocomplete="off"
+                [label]="'graphEditor.edge.label' | t"
+                [hint]="'graphEditor.edge.labelHint' | t"
+                [maxlength]="nameMax"
+                [disabled]="edgeSaving()"
+                [value]="edgeLabel()"
+                (valueChange)="edgeLabel.set($event)"
+              />
+              <generic-checkbox
+                [label]="'graphEditor.edge.visible' | t"
+                [disabled]="edgeSaving()"
+                [checked]="edgeVisible()"
+                (checkedChange)="edgeVisible.set($event)"
+              />
+              @if (edgeError()) {
+                <generic-callout tone="danger" [title]="'graphEditor.edge.errorTitle' | t">
+                  {{ edgeError() }}
+                </generic-callout>
+              }
+              <div class="footer-actions">
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  [disabled]="!edgeDirty() || edgeSaving()"
+                  (click)="saveRelation()"
+                >
+                  {{ 'graphEditor.edge.save' | t }}
+                </generic-button>
+                <generic-button
+                  variant="danger"
+                  size="sm"
+                  [disabled]="edgeSaving()"
+                  (click)="requestRemoveRelation()"
+                >
+                  {{ 'graphEditor.edge.remove' | t }}
+                </generic-button>
+              </div>
+            } @else {
+              <p class="hint">
+                {{
+                  'graphEditor.edge.requiresExplain'
+                    | t: { source: requiresSourceName(), target: requiresTargetName() }
+                }}
+              </p>
+              @if (!requiresInDraft()) {
+                <p class="hint">
+                  {{ 'graphEditor.edge.requiresPending' | t: { target: requiresTargetName() } }}
+                </p>
+              }
+              <div class="footer-actions">
+                <generic-button variant="primary" size="sm" (click)="editRequiresRule()">
+                  {{ 'graphEditor.edge.editRule' | t }}
+                </generic-button>
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="!requiresInDraft()"
+                  (click)="removeRequiresFromDraft()"
+                >
+                  {{ 'graphEditor.edge.removeFromDraft' | t }}
+                </generic-button>
+              </div>
+            }
+
+            <generic-button variant="quiet" size="sm" (click)="closeEdgeEditor(true)">
+              {{ 'graphEditor.edge.close' | t }}
+            </generic-button>
+          </div>
+        } @else if (owner(); as current) {
+          <h3 id="graph-panel-title" class="panel-title" tabindex="-1">{{ current.name }}</h3>
           <p class="panel-meta">
             {{ typeLabel(current) }}
             @if (typeLabel(current)) {
@@ -144,7 +243,44 @@
               id="graph-panel-panel-data"
               aria-labelledby="graph-panel-tab-data"
             >
-              <generic-data-list [items]="ownerFacts()" [dense]="true" />
+              <generic-input
+                type="text"
+                autocomplete="off"
+                [label]="'graphEditor.data.name' | t"
+                [required]="true"
+                [maxlength]="nameMax"
+                [hint]="'graphEditor.data.nameHint' | t: { min: 3, max: nameMax }"
+                [error]="nameError()"
+                [disabled]="dataSaving()"
+                [value]="dataName()"
+                (valueChange)="dataName.set($event)"
+              />
+              <generic-checkbox
+                [label]="'graphEditor.data.mandatory' | t"
+                [description]="
+                  mandatoryEditable()
+                    ? ('graphEditor.data.mandatoryHint' | t)
+                    : ('graphEditor.data.mandatoryFixed' | t)
+                "
+                [disabled]="dataSaving() || !mandatoryEditable()"
+                [checked]="dataMandatory()"
+                (checkedChange)="dataMandatory.set($event)"
+              />
+              @if (dataError()) {
+                <generic-callout tone="danger" [title]="'graphEditor.data.errorTitle' | t">
+                  {{ dataError() }}
+                </generic-callout>
+              }
+              <div class="footer-actions">
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  [disabled]="!dataDirty() || dataSaving()"
+                  (click)="saveData()"
+                >
+                  {{ (dataSaving() ? 'graphEditor.data.saving' : 'graphEditor.data.save') | t }}
+                </generic-button>
+              </div>
               <p class="hint">{{ 'graphEditor.data.editHint' | t }}</p>
             </div>
           } @else {
@@ -395,3 +531,26 @@
     </footer>
   }
 </section>
+
+<generic-confirm-modal
+  [destructive]="true"
+  [open]="confirmRemoveRelation()"
+  [title]="'graphEditor.edge.removeTitle' | t"
+  [message]="'graphEditor.edge.removeMessage' | t: { text: selectedRelationText() }"
+  [confirmLabel]="'graphEditor.edge.removeConfirm' | t"
+  [cancelLabel]="'graphEditor.edge.removeCancel' | t"
+  (openChange)="confirmRemoveRelation.set($event)"
+  (confirmed)="removeRelation()"
+  (cancelled)="confirmRemoveRelation.set(false)"
+/>
+
+<generic-confirm-modal
+  [destructive]="true"
+  [open]="confirmLeave()"
+  [title]="'graphEditor.leave.title' | t"
+  [message]="leaveMessage()"
+  [confirmLabel]="'graphEditor.leave.discard' | t"
+  [cancelLabel]="'graphEditor.leave.stay' | t"
+  (confirmed)="resolveLeave(true)"
+  (cancelled)="resolveLeave(false)"
+/>

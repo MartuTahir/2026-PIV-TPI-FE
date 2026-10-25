@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import type { Routes } from '@angular/router';
 
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
 import { RoadmapRoleService } from './data-access/session/roadmap-role.service';
 import { RoadmapShellComponent } from './pages/roadmap-shell/roadmap-shell.component';
@@ -68,6 +69,8 @@ export const ROADMAP_ROUTES: Routes = [
           {
             path: 'graph',
             title: () => inject(I18nPort).t('graphEditor.title'),
+            // Unsaved rule drafts: the page asks to discard them or stay before leaving.
+            canDeactivate: [unsavedChangesGuard],
             loadComponent: () =>
               import('./pages/graph-editor-page/graph-editor-page.component').then(
                 m => m.GraphEditorPageComponent,
