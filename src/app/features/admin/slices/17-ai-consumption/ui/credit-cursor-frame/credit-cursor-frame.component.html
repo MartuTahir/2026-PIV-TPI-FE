@@ -28,14 +28,16 @@
       />
     }
     <ng-content />
-    @if (asOf(); as observed) {
+    @if (asOf() !== null) {
       <p class="meta" role="status">
         {{ 'admin.aiConsumption.credits.list.loaded' | t: { count: count() } }}
-        ·
-        {{
-          'admin.aiConsumption.credits.list.asOf'
-            | t: { date: (observed | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
-        }}
+        @if (showAsOf()) {
+          ·
+          {{
+            'admin.aiConsumption.credits.list.asOf'
+              | t: { date: (asOf() | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
+          }}
+        }
       </p>
     }
     @if (nextCursor() !== null && !problem()) {

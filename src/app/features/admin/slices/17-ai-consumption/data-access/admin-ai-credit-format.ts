@@ -1,4 +1,8 @@
 import type { AdminCreditAmount } from '../../../../../shared/ai-credits/data-access/ai-credit.models';
+import {
+  creditLabelKey,
+  hasCreditValue,
+} from '../../../../../shared/ai-credits/data-access/ai-credit-format';
 
 import {
   AdminCreditBalance,
@@ -63,4 +67,36 @@ export function creditUsdText(
 ): string {
   const usd = typeof amount === 'string' ? amount : amount?.usd;
   return usd ? formatUsd(usd, locale) : unknown;
+}
+
+/**
+ * Translation key of a history label (kind, quality, reservation state) in the admin's own texts.
+ * The known values are the ones of the shared credit base; any other one reads as unknown.
+ *
+ * @param group kind of label.
+ * @param value value as the service sent it.
+ * @returns the key to translate.
+ */
+export function adminCreditLabelKey(
+  group: 'kinds' | 'qualities' | 'reservationStates',
+  value: string | null,
+): string {
+  return creditLabelKey(group, value).replace(
+    /^aiCredits\./,
+    'admin.aiConsumption.credits.labels.',
+  );
+}
+
+/**
+ * Whether every amount of the balance is exactly zero, in credits and in USD. Only then can the
+ * screen fold them; any nonzero digit keeps them in sight.
+ *
+ * @param balance balance as the service sent it.
+ * @returns true when nothing differs from zero.
+ */
+export function creditBalanceIsZero(balance: AdminCreditBalance): boolean {
+  return ADMIN_CREDIT_BALANCE_KEYS.every(key => {
+    const amount = balance[key];
+    return !!amount && !hasCreditValue(amount.exactCredits) && !hasCreditValue(amount.usd);
+  });
 }

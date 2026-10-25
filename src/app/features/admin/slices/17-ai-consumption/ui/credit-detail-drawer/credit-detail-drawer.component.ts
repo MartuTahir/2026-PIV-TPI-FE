@@ -19,14 +19,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { creditLabelKey } from '../../../../../../shared/ai-credits/data-access/ai-credit-format';
 
 import {
   AdminCreditMovement,
   CreditAdministrativeOrigin,
   CreditPhysicalCall,
 } from '../../data-access/admin-ai-credit.models';
-import { creditUsdText } from '../../data-access/admin-ai-credit-format';
+import { adminCreditLabelKey, creditUsdText } from '../../data-access/admin-ai-credit-format';
 import { domainLabel } from '../../data-access/ai-domain-labels';
 
 /** What the drawer shows: one row of the history or one physical attempt. */
@@ -68,7 +67,7 @@ export class CreditDetailDrawerComponent {
       return '';
     }
     return detail.kind === 'movement'
-      ? this.i18n.t(creditLabelKey('kinds', detail.item.kind))
+      ? this.i18n.t(adminCreditLabelKey('kinds', detail.item.kind))
       : domainLabel(detail.item.domain, this.i18n);
   });
 
@@ -127,7 +126,7 @@ export class CreditDetailDrawerComponent {
       { label: this.label('date'), value: this.date(item.occurredAt) },
       {
         label: this.label('quality'),
-        value: this.i18n.t(creditLabelKey('qualities', item.quality)),
+        value: this.i18n.t(adminCreditLabelKey('qualities', item.quality)),
       },
       { label: this.label('late'), value: this.yesNo(item.late) },
     ];

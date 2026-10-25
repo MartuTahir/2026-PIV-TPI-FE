@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,9 +23,6 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { creditRangeIsValid } from '../../../../../../shared/ai-credits/data-access/ai-credit-format';
-import { CreditAmountComponent } from '../../../../../../shared/ai-credits/ui/credit-amount/credit-amount.component';
-import { CreditAvailabilityComponent } from '../../../../../../shared/ai-credits/ui/credit-availability/credit-availability.component';
-import { CreditTokenUsageComponent } from '../../../../../../shared/ai-credits/ui/credit-token-usage/credit-token-usage.component';
 import { SearchableSelectComponent } from '../../../../../../shared/ui/searchable-select/searchable-select.component';
 import { getParticipantDisplayName } from '../../../../../courses/data-access/cohort-participant.models';
 import { CourseAiConsumptionService } from '../../../../../courses/data-access/course-ai-consumption.service';
@@ -44,6 +41,7 @@ import {
 import {
   ADMIN_CREDIT_BALANCE_KEYS,
   ADMIN_CREDIT_TOTAL_KEYS,
+  creditBalanceIsZero,
   creditSummaryDiscrepancies,
   creditUsdText,
 } from '../../data-access/admin-ai-credit-format';
@@ -53,7 +51,10 @@ import {
 } from '../../data-access/admin-ai-credit-cursor.store';
 import { AdminAiCreditsService } from '../../data-access/admin-ai-credits.service';
 import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
+import { AdminCreditAmountComponent } from '../../ui/admin-credit-amount/admin-credit-amount.component';
+import { AdminCreditTokenUsageComponent } from '../../ui/admin-credit-token-usage/admin-credit-token-usage.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
+import { CreditAccountStatusComponent } from '../../ui/credit-account-status/credit-account-status.component';
 import { CreditCallsListComponent } from '../../ui/credit-calls-list/credit-calls-list.component';
 import { CreditCursorFrameComponent } from '../../ui/credit-cursor-frame/credit-cursor-frame.component';
 import {
@@ -82,7 +83,8 @@ const TECHNICAL_TABS_PREFIX = 'ai-credits-technical-tabs';
  * - The summary is current: the period only filters its physical usage.
  * - The history (movements and reservations) and the technical detail (events and physical
  *   attempts) each keep their own cursor and are asked for only when shown: every read is audited.
- * - "Actualizar" reads the summary again and starts a new walk of the cursors of the lists shown.
+ * - There is no refresh button: the reads run again when the account or the period changes or
+ *   the page opens again, and every failure offers its own retry.
  * - Nothing is computed: amounts are the decimal strings the service sent, null is unknown.
  */
 @Component({
@@ -99,9 +101,10 @@ const TECHNICAL_TABS_PREFIX = 'ai-credits-technical-tabs';
     CoursePickerComponent,
     SearchableSelectComponent,
     ConsumptionStateComponent,
-    CreditAmountComponent,
-    CreditAvailabilityComponent,
-    CreditTokenUsageComponent,
+    NgTemplateOutlet,
+    CreditAccountStatusComponent,
+    AdminCreditAmountComponent,
+    AdminCreditTokenUsageComponent,
     CreditCursorFrameComponent,
     CreditMovementsListComponent,
     CreditCallsListComponent,
@@ -182,6 +185,54 @@ export class AiCreditsAccountPageComponent {
       .sort((a, b) => a.label.localeCompare(b.label, this.i18n.locale()));
   });
 
+  /** Whether every page of the roster was read, so its counts are final. */
+  private readonly rosterRead = computed(() => {
+    if (this.roster.error() || !this.roster.hasValue() || this.roster.isLoading()) {
+      return false;
+    }
+    const roster = this.roster.value();
+    return !!roster && roster.pendingPages === 0 && roster.failedPages.length === 0;
+  });
+
+  /** Whether the whole roster was read and has no student with an account. */
+  readonly rosterEmpty = computed(() => this.rosterRead() && this.studentOptions().length === 0);
+
+  /** Why the student picker is disabled, as a translation key. */
+  readonly studentDisabledHint = computed(() => {
+    if (!this.courseCohortId()) {
+      return 'admin.aiConsumption.credits.account.pickCourseFirst';
+    }
+    return this.rosterEmpty()
+      ? 'admin.aiConsumption.credits.account.noStudentsWithAccount'
+      : 'admin.aiConsumption.credits.account.loadingStudents';
+  });
+
+  /**
+   * What the picker leaves out: pending invitations, whose person has no account yet, and pages of
+   * the roster that could not be read.
+   */
+  readonly studentHint = computed(() => {
+    this.i18n.lang();
+    if (this.roster.error() || !this.roster.hasValue()) {
+      return '';
+    }
+    const roster = this.roster.value();
+    const hints: string[] = [];
+    if (roster && roster.failedPages.length > 0) {
+      hints.push(this.i18n.t('admin.aiConsumption.credits.account.studentsIncomplete'));
+    }
+    // A count is said only once every page was read: before that it is not final.
+    const invitations = this.rosterRead() ? (roster?.pendingInvitations ?? 0) : 0;
+    if (invitations > 0) {
+      hints.push(
+        this.i18n.t('admin.aiConsumption.credits.account.pendingInvitations', {
+          count: invitations,
+        }),
+      );
+    }
+    return hints.join(' ');
+  });
+
   /** Name of the student on display. */
   readonly studentName = computed(
     () => this.studentOptions().find(option => option.value === this.studentId())?.label ?? '',
@@ -214,6 +265,39 @@ export class AiCreditsAccountPageComponent {
   readonly summaryProblem = computed<ConsumptionProblem | null>(() => {
     const error = this.summary.error();
     return error ? toConsumptionProblem(error) : null;
+  });
+
+  /** Whether the economic account was never initialized. */
+  readonly uninitialized = computed(
+    () => this.summaryData()?.availability.initializationStatus === 'UNINITIALIZED',
+  );
+
+  /**
+   * Whether the amounts can be folded: only for an account never initialized whose amounts are all
+   * exactly zero. Any consumption, reservation, debt or other nonzero amount stays in sight.
+   */
+  readonly foldAmounts = computed(() => {
+    const summary = this.summaryData();
+    return !!summary && this.uninitialized() && creditBalanceIsZero(summary.balance);
+  });
+
+  /** Quality warnings that apply, shown even while the breakdown is closed. */
+  readonly qualityWarnings = computed(() => {
+    const quality = this.summaryData()?.financialQuality;
+    if (!quality) {
+      return [];
+    }
+    const warnings: { key: string; count?: number }[] = [];
+    if (quality.hasEstimatedSettlements) {
+      warnings.push({ key: 'estimated' });
+    }
+    if (quality.hasPartialSettlements) {
+      warnings.push({ key: 'partial' });
+    }
+    if (quality.pendingAttempts > 0) {
+      warnings.push({ key: 'pendingWarning', count: quality.pendingAttempts });
+    }
+    return warnings;
   });
 
   /** Required financial amounts that arrived as null: a contract discrepancy, never a zero. */
@@ -377,20 +461,13 @@ export class AiCreditsAccountPageComponent {
     }
   }
 
-  /** Reads the summary again and starts a new walk of the cursors of the lists shown. */
-  refresh(): void {
-    if (!this.account()) {
-      return;
-    }
-    this.summary.reload();
-    const shown = this.shown().lists;
-    for (const view of ['MOVEMENTS', 'RESERVATIONS', 'EVENTS'] as const) {
-      if (shown.has(view)) {
-        this.cursors.history(view).refresh();
-      }
-    }
-    if (shown.has('CALLS')) {
-      this.cursors.calls.refresh();
+  /**
+   * Reads the summary again after a failure. There is no general refresh: the data is read when the
+   * account or the period changes, and each list retries on its own.
+   */
+  reloadSummary(): void {
+    if (this.account()) {
+      this.summary.reload();
     }
   }
 
@@ -455,7 +532,11 @@ export class AiCreditsAccountPageComponent {
    * @returns the text to show.
    */
   usd(usd: string | null | undefined): string {
-    return creditUsdText(usd ?? null, this.i18n.locale(), this.i18n.t('aiCredits.unknown'));
+    return creditUsdText(
+      usd ?? null,
+      this.i18n.locale(),
+      this.i18n.t('admin.aiConsumption.credits.amount.unknown'),
+    );
   }
 
   private historyQuery(

@@ -35,11 +35,10 @@
         </dl>
         @if (item.financialLink.postedStudentCharge; as charge) {
           <div>
-            <app-credit-amount
+            <app-admin-credit-amount
               [label]="'admin.aiConsumption.credits.calls.studentCharge' | t"
               [amount]="charge"
             />
-            <p>{{ usd(charge.usd) }}</p>
           </div>
         }
         <div class="actions">

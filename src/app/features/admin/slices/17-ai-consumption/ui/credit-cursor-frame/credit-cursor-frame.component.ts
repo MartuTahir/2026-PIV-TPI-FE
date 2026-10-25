@@ -14,7 +14,8 @@ const STATUS_FORBIDDEN = 403;
 
 /**
  * Frame of a list read page after page with the cursor of the service: the first load, the
- * failure, the empty answer, the "load more" button and when the service read the last page.
+ * failure, the empty answer, the "load more" button and how many rows are loaded. When it was read
+ * is said only with `showAsOf`: the summary already says it for the account.
  * The rows are projected. There is no total nor page number: the service does not give them.
  *
  * A failure with rows already loaded keeps them on screen and says so beside a retry; a failure
@@ -39,6 +40,8 @@ export class CreditCursorFrameComponent {
   readonly problem = input<ConsumptionProblem | null>(null);
   /** When the service read the last page; null before the first one arrives. */
   readonly asOf = input<string | null>(null);
+  /** Whether to say when the list was read: the technical lists may be read at another time. */
+  readonly showAsOf = input(false);
   /** Cursor of the next page; null when there are no more. */
   readonly nextCursor = input<string | null>(null);
   /** Title of the empty answer. */

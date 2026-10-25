@@ -8795,18 +8795,20 @@
       "credits": {
         "title": "Créditos de alumnos",
         "lead": "Saldo, movimientos y uso de IA de la cuenta de un alumno en un curso. Cada consulta queda registrada.",
-        "refresh": "Actualizar",
         "account": {
           "course": "Curso",
           "student": "Alumno",
           "studentPlaceholder": "Buscá por nombre",
-          "noStudents": "Ningún alumno coincide",
+          "noStudents": "Ningún alumno coincide con la búsqueda.",
           "pickCourseFirst": "Primero elegí un curso",
           "loadingStudents": "Cargando alumnos del curso…",
           "studentsFailed": "No pudimos cargar los alumnos de este curso. Probá de nuevo en unos minutos.",
           "unnamedStudent": "Alumno sin nombre",
           "emptyTitle": "Elegí un curso y un alumno",
-          "emptyDescription": "Los créditos se consultan por cuenta: un alumno dentro de un curso."
+          "emptyDescription": "Los créditos se consultan por cuenta: un alumno dentro de un curso.",
+          "noStudentsWithAccount": "No hay alumnos con cuenta disponibles para seleccionar en este curso.",
+          "studentsIncomplete": "No pudimos cargar todos los alumnos: puede faltar alguno.",
+          "pendingInvitations": "Hay {{ count }} invitaciones pendientes sin cuenta de usuario; todavía no pueden seleccionarse."
         },
         "period": {
           "title": "Período",
@@ -8822,15 +8824,12 @@
           "title": "Cuenta del alumno",
           "titleNamed": "Cuenta de {{ name }}",
           "asOf": "Saldo consultado: {{ date }} UTC",
-          "tokensTitle": "Uso de tokens en el período",
-          "tokensDescription": "Tokens que procesaron y generaron los modelos en la asistencia del alumno. No son créditos.",
           "discrepancyTitle": "Información financiera incompleta",
           "discrepancy": "No recibimos algunos importes requeridos. No podemos confirmar el saldo completo. No se reemplazan por cero. Informá el código de consulta al soporte.",
-          "budgetMode": {
-            "OFF": "Control de presupuesto: apagado.",
-            "OBSERVE": "Control de presupuesto: solo observación, no bloquea.",
-            "ENFORCE": "Control de presupuesto: activo."
-          }
+          "uninitializedTitle": "Cuenta económica sin inicializar",
+          "uninitialized": "La cuenta todavía no fue inicializada. El uso de IA puede existir igual: se muestra abajo.",
+          "amountsTitle": "Ver detalle financiero",
+          "amountsSummary": "Todos los importes de la cuenta son cero."
         },
         "balance": {
           "available": "Disponible",
@@ -8842,7 +8841,7 @@
         },
         "totals": {
           "title": "Totales registrados y calidad",
-          "summary": "Ya están incluidos en el saldo: no se suman de nuevo.",
+          "summary": "Desglose de los importes registrados. Estos conceptos ya participan en el saldo; no deben sumarse nuevamente.",
           "settledConsumption": "Consumo liquidado",
           "historicalConsumption": "Consumo histórico",
           "topUps": "Recargas",
@@ -8861,7 +8860,8 @@
           "breakdown": {
             "true": "El detalle de ajustes está disponible.",
             "false": "El detalle de ajustes no está disponible."
-          }
+          },
+          "warningTitle": "Advertencias de calidad"
         },
         "history": {
           "title": "Historial",
@@ -8897,7 +8897,7 @@
           "attemptFilter": "Mostrando solo las llamadas de un intento.",
           "clearAttempt": "Ver todas las llamadas",
           "callsEmptyTitle": "Sin intentos vinculados a esta cuenta",
-          "callsEmpty": "No se encontraron intentos con vínculo financiero a esta cuenta para los filtros elegidos. Esto no demuestra que no exista actividad física atribuida al alumno."
+          "callsEmpty": "No se encontraron intentos vinculados financieramente a esta cuenta para esta consulta. Esto no demuestra ausencia de actividad ni gratuidad."
         },
         "calls": {
           "tokensIn": "Tokens de entrada",
@@ -8959,9 +8959,9 @@
           "more": "Cargar más",
           "loading": "Cargando…",
           "retry": "Reintentar",
-          "loaded": "{{ count }} cargados",
-          "asOf": "consultado {{ date }} UTC",
-          "emptyPage": "Esta página vino vacía, pero puede haber más: usá «Cargar más»."
+          "loaded": "{{ count }} registros cargados",
+          "emptyPage": "Esta página vino vacía, pero puede haber más: usá «Cargar más».",
+          "asOf": "consultado {{ date }} UTC"
         },
         "policy": {
           "title": "Cómo se calculan los créditos",
@@ -8984,7 +8984,88 @@
           },
           "editable": "Edición",
           "notEditable": "No editable",
-          "explanation": "Explicación que ve el alumno"
+          "note": "Los créditos representan el presupuesto económico. Los tokens y el costo físico de una llamada pueden diferir del cargo imputado al alumno."
+        },
+        "availability": {
+          "title": "Disponibilidad de la asistencia con IA",
+          "status": {
+            "NOT_ENFORCED": "Sin límite por créditos",
+            "INITIALIZATION_REQUIRED": "Cuenta sin inicializar",
+            "PENDING_COURSE_POOL": "Esperando presupuesto del curso",
+            "INSUFFICIENT_BUDGET": "Saldo insuficiente",
+            "CHECK_ON_REQUEST": "Se verifica en cada solicitud"
+          },
+          "explanation": {
+            "NOT_ENFORCED": "En el modo actual, los créditos no limitan la asistencia con IA de este alumno.",
+            "INITIALIZATION_REQUIRED": "La asignación inicial de créditos todavía no se hizo. Consultar el saldo no la crea.",
+            "PENDING_COURSE_POOL": "La asignación inicial espera que el curso tenga presupuesto disponible.",
+            "INSUFFICIENT_BUDGET": "Con los controles actuales, el saldo no alcanza para nuevos usos pagos.",
+            "CHECK_ON_REQUEST": "Cada solicitud se cotiza y se admite al pedirla: este estado no garantiza que la próxima pueda hacerse."
+          },
+          "initialization": {
+            "UNINITIALIZED": "La cuenta todavía no recibió créditos.",
+            "PENDING_POOL": "La inicialización espera el presupuesto del curso.",
+            "READY": "La cuenta está inicializada."
+          },
+          "mode": {
+            "OFF": "Control de presupuesto: apagado.",
+            "OBSERVE": "Control de presupuesto: solo observa, no bloquea.",
+            "ENFORCE": "Control de presupuesto: activo."
+          }
+        },
+        "amount": {
+          "unknown": "Sin datos",
+          "unknownHint": "Sin información suficiente; no significa cero.",
+          "exact": "Exacto: {{ value }} créditos · {{ usd }}"
+        },
+        "tokens": {
+          "title": "Uso de tokens en el período",
+          "description": "Tokens que procesaron y generaron los modelos en la asistencia del alumno. No son créditos ni cargos.",
+          "period": "Período: {{ from }} al {{ to }} (UTC).",
+          "input": "Tokens de entrada",
+          "output": "Tokens de salida",
+          "total": "Tokens totales",
+          "recorded": "Total informado",
+          "incomplete": "Subtotal conocido · incompleto",
+          "attempts": "Intentos registrados: {{ recorded }} · parciales: {{ partial }} · sin evidencia: {{ unknown }} · pendientes: {{ pending }}.",
+          "estimates": "Incluye estimaciones",
+          "legacy": "Incluye registros históricos"
+        },
+        "labels": {
+          "kinds": {
+            "INITIAL_ALLOCATION": "Asignación inicial",
+            "TOP_UP": "Recarga",
+            "ALLOCATION": "Asignación",
+            "CONSUMPTION": "Consumo",
+            "ADJUSTMENT": "Ajuste",
+            "RECONCILIATION": "Conciliación",
+            "SETTLEMENT": "Liquidación",
+            "REQUEST_ENVELOPE": "Reserva de la solicitud",
+            "HISTORICAL_CONSUMPTION": "Consumo histórico",
+            "ATTEMPT_RETENTION": "Retención del intento",
+            "FIXED_RESERVATION": "Reserva de cargo fijo",
+            "unknown": "Otro registro"
+          },
+          "qualities": {
+            "CALCULATED": "Calculado",
+            "ESTIMATED": "Estimado",
+            "PARTIAL": "Parcial",
+            "UNKNOWN": "Desconocido",
+            "RECORDED": "Registrado",
+            "CURRENT_STATE": "Estado actual",
+            "PENDING": "Pendiente",
+            "unknown": "Calidad no informada"
+          },
+          "reservationStates": {
+            "OPEN": "Abierta",
+            "CLOSED": "Cerrada",
+            "HELD": "Retenida",
+            "NO_RETAINED_BALANCE": "Sin saldo retenido",
+            "EXPOSED": "Expuesta",
+            "CONFIRMED": "Confirmada",
+            "RELEASED": "Liberada",
+            "unknown": "Estado no acreditable"
+          }
         }
       },
       "estimated": {

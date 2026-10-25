@@ -18,20 +18,13 @@
       [value]="studentId()"
       [placeholder]="'admin.aiConsumption.credits.account.studentPlaceholder' | t"
       [noResultsLabel]="'admin.aiConsumption.credits.account.noStudents' | t"
-      [disabled]="!courseCohortId() || rosterLoading()"
-      [disabledHint]="
-        (courseCohortId()
-          ? 'admin.aiConsumption.credits.account.loadingStudents'
-          : 'admin.aiConsumption.credits.account.pickCourseFirst'
-        ) | t
-      "
+      [disabled]="!courseCohortId() || rosterLoading() || rosterEmpty()"
+      [disabledHint]="studentDisabledHint() | t"
+      [hint]="studentHint()"
       [error]="rosterFailed() ? ('admin.aiConsumption.credits.account.studentsFailed' | t) : ''"
       (valueChange)="selectStudent($event)"
     />
   </div>
-  <generic-button variant="secondary" [disabled]="!account()" (click)="refresh()">
-    {{ 'admin.aiConsumption.credits.refresh' | t }}
-  </generic-button>
 </div>
 
 @if (!account()) {
@@ -87,7 +80,7 @@
     <app-consumption-state
       [loading]="summaryLoading() && !summaryData()"
       [problem]="summaryProblem()"
-      (retry)="refresh()"
+      (retry)="reloadSummary()"
     >
       @if (summaryData(); as data) {
         <div class="summary">
@@ -99,35 +92,65 @@
               <p>{{ 'admin.aiConsumption.credits.summary.discrepancy' | t }}</p>
             </generic-callout>
           }
-          <app-credit-availability [availability]="data.availability" />
-          <p class="meta">
-            {{
-              'admin.aiConsumption.credits.summary.budgetMode.' + data.availability.budgetMode | t
-            }}
-          </p>
-          <div class="stats">
-            @for (key of balanceKeys; track key) {
-              <div class="stat">
-                <app-credit-amount
-                  [label]="'admin.aiConsumption.credits.balance.' + key | t"
-                  [amount]="data.balance[key] ?? null"
-                />
-                <p class="meta">{{ usd(data.balance[key]?.usd) }}</p>
-              </div>
-            }
-          </div>
+          <app-credit-account-status [availability]="data.availability" />
+          @if (uninitialized()) {
+            <generic-callout
+              tone="info"
+              [title]="'admin.aiConsumption.credits.summary.uninitializedTitle' | t"
+            >
+              <p>{{ 'admin.aiConsumption.credits.summary.uninitialized' | t }}</p>
+            </generic-callout>
+          }
+          @if (foldAmounts()) {
+            <!-- Only an uninitialized account whose amounts are all exactly zero folds them. -->
+            <generic-disclosure
+              [flush]="true"
+              [title]="'admin.aiConsumption.credits.summary.amountsTitle' | t"
+              [summary]="'admin.aiConsumption.credits.summary.amountsSummary' | t"
+            >
+              <ng-container [ngTemplateOutlet]="balanceStats" />
+            </generic-disclosure>
+          } @else {
+            <ng-container [ngTemplateOutlet]="balanceStats" />
+          }
+          <ng-template #balanceStats>
+            <div class="stats">
+              @for (key of balanceKeys; track key) {
+                <div class="stat">
+                  <app-admin-credit-amount
+                    [label]="'admin.aiConsumption.credits.balance.' + key | t"
+                    [amount]="data.balance[key] ?? null"
+                  />
+                </div>
+              }
+            </div>
+          </ng-template>
           <p class="meta">
             {{
               'admin.aiConsumption.credits.summary.asOf'
                 | t: { date: (data.asOf | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
             }}
           </p>
-          <app-credit-token-usage
-            [usage]="data.physicalUsage"
-            [title]="'admin.aiConsumption.credits.summary.tokensTitle' | t"
-            [description]="'admin.aiConsumption.credits.summary.tokensDescription' | t"
-            [headingLevel]="3"
-          />
+          <app-admin-credit-token-usage [usage]="data.physicalUsage" />
+          @if (qualityWarnings().length > 0) {
+            <generic-callout
+              tone="warning"
+              [title]="'admin.aiConsumption.credits.quality.warningTitle' | t"
+            >
+              <ul class="quality">
+                @for (warning of qualityWarnings(); track warning.key) {
+                  <li>
+                    {{
+                      (warning.key === 'pendingWarning'
+                        ? 'admin.aiConsumption.credits.quality.pending'
+                        : 'admin.aiConsumption.credits.quality.' + warning.key + '.true'
+                      ) | t: { count: warning.count ?? 0 }
+                    }}
+                  </li>
+                }
+              </ul>
+            </generic-callout>
+          }
           <generic-disclosure
             [flush]="true"
             [title]="'admin.aiConsumption.credits.totals.title' | t"
@@ -136,11 +159,10 @@
             <div class="stats">
               @for (key of totalKeys; track key) {
                 <div class="stat">
-                  <app-credit-amount
+                  <app-admin-credit-amount
                     [label]="'admin.aiConsumption.credits.totals.' + key | t"
                     [amount]="data.recordedTotals[key] ?? null"
                   />
-                  <p class="meta">{{ usd(data.recordedTotals[key]?.usd) }}</p>
                 </div>
               }
             </div>
@@ -239,6 +261,7 @@
               [loading]="eventsList.loading()"
               [problem]="problemOf(eventsList.error())"
               [asOf]="eventsList.asOf()"
+              [showAsOf]="true"
               [nextCursor]="eventsList.nextCursor()"
               [emptyTitleKey]="'admin.aiConsumption.credits.history.emptyTitle'"
               [emptyDescriptionKey]="'admin.aiConsumption.credits.history.empty.EVENTS'"
@@ -265,6 +288,7 @@
               [loading]="callsList.loading()"
               [problem]="problemOf(callsList.error())"
               [asOf]="callsList.asOf()"
+              [showAsOf]="true"
               [nextCursor]="callsList.nextCursor()"
               [emptyTitleKey]="'admin.aiConsumption.credits.technical.callsEmptyTitle'"
               [emptyDescriptionKey]="'admin.aiConsumption.credits.technical.callsEmpty'"
@@ -338,11 +362,8 @@
             <dt>{{ 'admin.aiConsumption.credits.policy.editable' | t }}</dt>
             <dd>{{ 'admin.aiConsumption.credits.policy.notEditable' | t }}</dd>
           </div>
-          <div>
-            <dt>{{ 'admin.aiConsumption.credits.policy.explanation' | t }}</dt>
-            <dd>{{ policy.explanation }}</dd>
-          </div>
         </dl>
+        <p class="meta">{{ 'admin.aiConsumption.credits.policy.note' | t }}</p>
       }
     </app-consumption-state>
   }

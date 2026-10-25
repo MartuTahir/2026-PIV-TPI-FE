@@ -18,6 +18,7 @@ import calls from '../../testing/credits/admin-calls.json';
 import history from '../../testing/credits/admin-history.json';
 import policy from '../../testing/credits/admin-policy.json';
 import summary from '../../testing/credits/admin-summary.json';
+import { creditUsdText } from '../../data-access/admin-ai-credit-format';
 import { AiCreditsAccountPageComponent } from './ai-credits-account-page.component';
 
 const COURSE = summary.course_cohort_id;
@@ -28,7 +29,16 @@ describe('AiCreditsAccountPageComponent', () => {
   let fixture: ComponentFixture<AiCreditsAccountPageComponent>;
   let http: HttpTestingController;
 
-  function setup(query: Record<string, string> = {}): void {
+  function setup(
+    query: Record<string, string> = {},
+    roster: Record<string, unknown> = {
+      students: [{ id: 'p1', userId: STUDENT, fullName: 'Ana Pérez', email: 'a@x' }],
+      expectedCount: 1,
+      pendingPages: 0,
+      failedPages: [],
+      complete: true,
+    },
+  ): void {
     TestBed.configureTestingModule({
       imports: [AiCreditsAccountPageComponent],
       providers: [
@@ -61,13 +71,7 @@ describe('AiCreditsAccountPageComponent', () => {
           provide: CourseAiConsumptionService,
           useValue: {
             studentsRosterResource: (): object => ({
-              value: signal({
-                students: [{ id: 'p1', userId: STUDENT, fullName: 'Ana Pérez', email: 'a@x' }],
-                expectedCount: 1,
-                pendingPages: 0,
-                failedPages: [],
-                complete: true,
-              }),
+              value: signal(roster),
               hasValue: (): boolean => true,
               error: (): unknown => undefined,
               isLoading: (): boolean => false,
@@ -139,8 +143,8 @@ describe('AiCreditsAccountPageComponent', () => {
     expect(llmRequests('/credit-policy')).toHaveLength(0);
     // Credits keep their digits, USD keeps every decimal: nothing is recomputed.
     expect(text()).toContain('42.000');
-    expect(text()).toContain('0,42');
-    expect(text()).toContain('aiCredits.kinds.ADJUSTMENT');
+    expect(creditUsdText(summary.balance.available.usd, 'es-AR', '')).toBe('US$ 0,42');
+    expect(text()).toContain('admin.aiConsumption.credits.labels.kinds.ADJUSTMENT');
     expect(text()).not.toContain('admin.aiConsumption.credits.summary.discrepancyTitle');
   });
 
@@ -161,7 +165,7 @@ describe('AiCreditsAccountPageComponent', () => {
     fixture.componentInstance.selectMainView('MOVEMENTS');
     await settle();
     expect(llmRequests('/credits/history')).toHaveLength(0);
-    expect(text()).toContain('aiCredits.kinds.CONSUMPTION');
+    expect(text()).toContain('admin.aiConsumption.credits.labels.kinds.CONSUMPTION');
   });
 
   it('reads events and attempts only when the technical detail is opened, by course and financial student', async () => {
@@ -223,7 +227,7 @@ describe('AiCreditsAccountPageComponent', () => {
     await settle();
     expect(fixture.componentInstance.discrepancies()).toEqual(['balance.available']);
     expect(text()).toContain('admin.aiConsumption.credits.summary.discrepancyTitle');
-    expect(text()).toContain('aiCredits.unknown');
+    expect(text()).toContain('admin.aiConsumption.credits.amount.unknown');
   });
 
   it('rejects half a period and sends a valid one to every read', async () => {
@@ -267,19 +271,126 @@ describe('AiCreditsAccountPageComponent', () => {
     expect(text()).toContain('exact_credits = usd * 100000');
   });
 
-  it('reads the summary and the shown lists again on refresh, from their first page', async () => {
+  it('keeps every decimal of a small amount and never reads a positive one as zero', async () => {
     setup({ course: COURSE, student: STUDENT });
-    expectOne('/credits').flush(summary);
-    expectOne('/credits/history').flush({ ...history, next_cursor: 'next' });
+    expectOne('/credits').flush({
+      ...summary,
+      balance: {
+        ...summary.balance,
+        consumed: { usd: '0.00002000', credits: '2', exact_credits: '2.000' },
+        reserved: { usd: '0.00000100', credits: '0', exact_credits: '0.100' },
+      },
+    });
+    expectOne('/credits/history').flush(history);
     await settle();
+    // The USD and the exact credits go in the hint of each amount, every decimal as sent.
+    expect(creditUsdText('0.00002000', 'es-AR', '')).toBe('US$ 0,00002');
+    expect(creditUsdText('0.00000100', 'es-AR', '')).toBe('US$ 0,000001');
+    expect(text()).toContain('admin.aiConsumption.credits.amount.exact');
+    expect(text()).not.toContain('aiCredits.');
+  });
 
-    fixture.componentInstance.refresh();
+  it('keeps nonzero amounts in sight even when the account is not initialized', async () => {
+    setup({ course: COURSE, student: STUDENT });
+    expectOne('/credits').flush({
+      ...summary,
+      availability: { ...summary.availability, initialization_status: 'UNINITIALIZED' },
+    });
+    expectOne('/credits/history').flush(history);
+    await settle();
+    expect(fixture.componentInstance.uninitialized()).toBe(true);
+    expect(fixture.componentInstance.foldAmounts()).toBe(false);
+    expect(text()).toContain('42.000');
+  });
+
+  it('has no refresh button, and retrying the summary reads only the summary', async () => {
+    setup({ course: COURSE, student: STUDENT });
+    expectOne('/credits').flush({ status: 503 }, { status: 503, statusText: 'Unavailable' });
+    expectOne('/credits/history').flush(history);
+    await settle();
+    expect(text()).not.toContain('admin.aiConsumption.credits.refresh');
+
+    fixture.componentInstance.reloadSummary();
     step();
     expectOne('/credits').flush(summary);
-    const historyRequest = expectOne('/credits/history');
-    expect(historyRequest.request.params.has('cursor')).toBe(false);
-    historyRequest.flush(history);
+    expect(llmRequests('/credits/history')).toHaveLength(0);
     await settle();
+    expect(text()).toContain('42.000');
+  });
+
+  it('folds the amounts of an account that never received credits and says why', async () => {
+    setup({ course: COURSE, student: STUDENT });
+    expectOne('/credits').flush({
+      ...summary,
+      balance: Object.fromEntries(
+        Object.keys(summary.balance).map(key => [
+          key,
+          { usd: '0.00000000', credits: '0', exact_credits: '0.000' },
+        ]),
+      ),
+      availability: {
+        ...summary.availability,
+        budget_mode: 'OFF',
+        initialization_status: 'UNINITIALIZED',
+        status: 'NOT_ENFORCED',
+      },
+    });
+    expectOne('/credits/history').flush({ ...history, items: [] });
+    await settle();
+    expect(fixture.componentInstance.uninitialized()).toBe(true);
+    expect(fixture.componentInstance.foldAmounts()).toBe(true);
+    expect(text()).toContain('admin.aiConsumption.credits.summary.uninitializedTitle');
+    expect(text()).toContain('admin.aiConsumption.credits.availability.status.NOT_ENFORCED');
+    expect(text()).toContain('admin.aiConsumption.credits.availability.mode.OFF');
+    expect(text()).not.toContain('aiCredits.');
+  });
+
+  it('shows the availability for the admin, with the budget mode, for an initialized account', async () => {
+    setup({ course: COURSE, student: STUDENT });
+    expectOne('/credits').flush(summary);
+    expectOne('/credits/history').flush(history);
+    await settle();
+    expect(fixture.componentInstance.uninitialized()).toBe(false);
+    expect(text()).toContain('admin.aiConsumption.credits.availability.status.CHECK_ON_REQUEST');
+    expect(text()).toContain('admin.aiConsumption.credits.availability.mode.ENFORCE');
+    expect(text()).not.toContain('admin.aiConsumption.credits.summary.uninitializedTitle');
+  });
+
+  it('says when the course has no student with an account and how many invitations are left out', () => {
+    setup(
+      { course: COURSE },
+      {
+        students: [],
+        expectedCount: 3,
+        pendingInvitations: 3,
+        pendingPages: 0,
+        failedPages: [],
+        complete: true,
+      },
+    );
+    const page = fixture.componentInstance;
+    expect(page.rosterEmpty()).toBe(true);
+    expect(page.studentDisabledHint()).toBe(
+      'admin.aiConsumption.credits.account.noStudentsWithAccount',
+    );
+    expect(page.studentHint()).toContain('admin.aiConsumption.credits.account.pendingInvitations');
+  });
+
+  it('warns when some roster pages could not be read', () => {
+    setup(
+      { course: COURSE },
+      {
+        students: [{ id: 'p1', userId: STUDENT, fullName: 'Ana Pérez', email: 'a@x' }],
+        expectedCount: 2,
+        pendingPages: 0,
+        failedPages: [1],
+        complete: false,
+      },
+    );
+    expect(fixture.componentInstance.rosterEmpty()).toBe(false);
+    expect(fixture.componentInstance.studentHint()).toContain(
+      'admin.aiConsumption.credits.account.studentsIncomplete',
+    );
   });
 
   it('drops the student and the lists when another course is picked', async () => {

@@ -4,10 +4,10 @@ import { ChangeDetectionStrategy, Component, inject, input, output } from '@angu
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { CreditAmountComponent } from '../../../../../../shared/ai-credits/ui/credit-amount/credit-amount.component';
 
 import { CreditPhysicalCall } from '../../data-access/admin-ai-credit.models';
 import { creditUsdText } from '../../data-access/admin-ai-credit-format';
+import { AdminCreditAmountComponent } from '../admin-credit-amount/admin-credit-amount.component';
 import { domainLabel } from '../../data-access/ai-domain-labels';
 
 /**
@@ -17,7 +17,7 @@ import { domainLabel } from '../../data-access/ai-domain-labels';
  */
 @Component({
   selector: 'app-credit-calls-list',
-  imports: [DatePipe, GenericBadge, GenericButton, CreditAmountComponent, TPipe],
+  imports: [DatePipe, GenericBadge, GenericButton, AdminCreditAmountComponent, TPipe],
   templateUrl: './credit-calls-list.component.html',
   styleUrl: './credit-calls-list.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,7 +49,7 @@ export class CreditCallsListComponent {
    */
   protected tokens(value: number | null): string {
     return value === null
-      ? this.i18n.t('aiCredits.unknown')
+      ? this.i18n.t('admin.aiConsumption.credits.amount.unknown')
       : new Intl.NumberFormat(this.i18n.locale()).format(value);
   }
 
@@ -60,6 +60,10 @@ export class CreditCallsListComponent {
    * @returns the text to show.
    */
   protected usd(usd: string | null): string {
-    return creditUsdText(usd, this.i18n.locale(), this.i18n.t('aiCredits.unknown'));
+    return creditUsdText(
+      usd,
+      this.i18n.locale(),
+      this.i18n.t('admin.aiConsumption.credits.amount.unknown'),
+    );
   }
 }

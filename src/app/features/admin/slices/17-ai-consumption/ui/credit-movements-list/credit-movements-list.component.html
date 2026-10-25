@@ -26,22 +26,20 @@
         <div class="amounts">
           @if (item.reservation; as reservation) {
             <div>
-              <app-credit-amount
+              <app-admin-credit-amount
                 [label]="'admin.aiConsumption.credits.history.currentHeld' | t"
                 [amount]="reservation.currentHeld"
               />
-              <p>{{ usd(reservation.currentHeld?.usd) }}</p>
             </div>
           } @else if (item.direction === 'NOT_POSTED' || item.direction === 'NONE') {
             <p>{{ 'admin.aiConsumption.credits.history.direction.' + item.direction | t }}</p>
           } @else {
             <div>
-              <app-credit-amount
+              <app-admin-credit-amount
                 [label]="'admin.aiConsumption.credits.history.direction.' + item.direction | t"
                 [amount]="item.postedDelta"
                 [direction]="item.direction"
               />
-              <p>{{ usd(item.postedDelta?.usd) }}</p>
             </div>
           }
         </div>
