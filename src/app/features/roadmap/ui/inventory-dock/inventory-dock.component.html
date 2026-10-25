@@ -28,24 +28,35 @@
 
 <section class="sec">
   <h3 class="label ui-font">{{ 'inventoryRm.dock.team' | t: { count: total() } }}</h3>
-  @if (chosen().length > 0) {
-    <ul class="team">
-      @for (entry of chosen(); track entry.stack.id) {
-        <li>
-          <app-accounting-item-slot
-            [item]="entry.stack"
-            [quantity]="entry.count"
-            (picked)="dropped.emit(entry.stack)"
-          />
-        </li>
-      }
-    </ul>
+  @if (groups().length > 0) {
+    @for (group of groups(); track group.section.scope) {
+      <div class="group">
+        <div class="group-head">
+          <generic-badge
+            [tone]="group.section.tone"
+            [appearance]="group.section.appearance"
+            size="sm"
+          >
+            {{ group.section.labelKey | t }}
+          </generic-badge>
+          <span class="group-count tabular ui-font">{{ group.units }}</span>
+        </div>
+        <ul class="team">
+          @for (entry of group.entries; track entry.stack.id) {
+            <li>
+              <app-accounting-item-slot
+                [item]="entry.stack"
+                [quantity]="entry.count"
+                (picked)="dropped.emit(entry.stack)"
+              />
+            </li>
+          }
+        </ul>
+      </div>
+    }
     <p class="note ui-font">{{ 'inventoryRm.dock.teamHint' | t }}</p>
   } @else {
     <p class="note ui-font">{{ 'inventoryRm.dock.teamEmpty' | t }}</p>
-  }
-  @if (others() > 0) {
-    <p class="note ui-font">{{ 'inventoryRm.dock.others' | t: { count: others() } }}</p>
   }
 </section>
 

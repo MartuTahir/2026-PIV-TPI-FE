@@ -60,6 +60,19 @@ export function equippableStacks(items: readonly InventoryItemView[]): Accountin
   );
 }
 
+/**
+ * Equipped items the backpack cannot list because their scope has no row (Accounting equips
+ * them from elsewhere). They stay in the selection, so a save would keep them equipped; the
+ * screen shows them in the team so the student can take them out. They are not counted against
+ * the nine: no row of the backpack holds them.
+ */
+export function equippedStrays(items: readonly InventoryItemView[]): AccountingItem[] {
+  const equipped = items.filter(item => item.status === 'EQUIPPED');
+  return backendItemsToAccountingItems(equipped.map(asAccountingUnit)).filter(
+    stack => !isEquippable(stack.scope),
+  );
+}
+
 /** Instances that are equipped now. */
 export function equippedIds(items: readonly InventoryItemView[]): EquipmentSelection {
   return new Set(items.filter(item => item.status === 'EQUIPPED').map(item => item.itemInstanceId));

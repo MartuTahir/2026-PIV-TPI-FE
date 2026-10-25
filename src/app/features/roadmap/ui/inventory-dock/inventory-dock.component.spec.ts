@@ -22,7 +22,6 @@ describe('InventoryDockComponent', () => {
   function render(
     over: Partial<{
       chosen: ChosenStack[];
-      others: number;
       total: number;
       full: boolean;
       locked: boolean;
@@ -52,10 +51,10 @@ describe('InventoryDockComponent', () => {
     return found;
   }
 
-  it('is a dark scene, so it keeps its contrast in every theme and appearance', () => {
+  it('follows the theme of the app instead of forcing a dark scene', () => {
     const fixture = render();
-    expect(root(fixture).classList.contains('rm-dark')).toBe(true);
-    expect(root(fixture).getAttribute('data-theme')).toBe('dark');
+    expect(root(fixture).classList.contains('rm-dark')).toBe(false);
+    expect(root(fixture).hasAttribute('data-theme')).toBe(false);
   });
 
   it('shows the lives over the maximum, or alone while the maximum is unknown', () => {
@@ -67,6 +66,47 @@ describe('InventoryDockComponent', () => {
     const fixture = render({ chosen: [{ stack: stacks[0], count: 1 }], total: 1 });
     expect(root(fixture).querySelectorAll('.team generic-item-tile')).toHaveLength(1);
     expect(root(fixture).textContent).toContain('sacar una unidad');
+  });
+
+  describe('team groups', () => {
+    /** One picked item of each scope: general, theoretical, no-exams and practical. */
+    const chosen = stacks.map(stack => ({ stack, count: 1 }));
+
+    function groupsOf(fixture: ComponentFixture<InventoryDockComponent>): string[] {
+      return Array.from(root(fixture).querySelectorAll('.group')).map(group =>
+        (group.querySelector('generic-badge')?.textContent ?? '').trim(),
+      );
+    }
+
+    it('tells apart what is for practical and for theoretical challenges', () => {
+      const fixture = render({ chosen, total: 4 });
+      expect(groupsOf(fixture)).toEqual([
+        'Todos los desafíos',
+        'Prácticos',
+        'Teóricos',
+        'Accesorios',
+      ]);
+    });
+
+    it('puts every item under its own kind and counts the units of each', () => {
+      const fixture = render({
+        chosen: [
+          { stack: stacks.find(s => s.scope === 'PRACTICAL_ONLY') ?? stacks[0], count: 2 },
+          { stack: stacks.find(s => s.scope === 'THEORETICAL_ONLY') ?? stacks[0], count: 1 },
+        ],
+        total: 3,
+      });
+      const [practical, theoretical] = Array.from(root(fixture).querySelectorAll('.group'));
+      expect(practical.querySelectorAll('generic-item-tile')).toHaveLength(1);
+      expect(practical.querySelector('.group-count')?.textContent?.trim()).toBe('2');
+      expect(theoretical.querySelector('.group-count')?.textContent?.trim()).toBe('1');
+    });
+
+    it('does not list a kind with nothing picked', () => {
+      const practical = stacks.find(s => s.scope === 'PRACTICAL_ONLY') ?? stacks[0];
+      const fixture = render({ chosen: [{ stack: practical, count: 1 }], total: 1 });
+      expect(groupsOf(fixture)).toEqual(['Prácticos']);
+    });
   });
 
   it('asks the student to pick something while the team is empty', () => {
@@ -114,11 +154,5 @@ describe('InventoryDockComponent', () => {
 
   it('says the team is full when no other unit fits', () => {
     expect(root(render({ full: true })).textContent).toContain('Tu equipo está lleno');
-  });
-
-  it('says some equipped items are not listed for the chosen type, and that they stay', () => {
-    const t = root(render({ others: 3 })).textContent;
-    expect(t).toContain('3 equipados');
-    expect(t).toContain('No se tocan');
   });
 });

@@ -163,13 +163,16 @@ describe('InventoryHudComponent', () => {
       expect(tiles(fixture)).toHaveLength(1);
     });
 
-    it('shows only the items of the chosen type of challenge and keeps the rest equipped', () => {
+    it('narrows the backpack by the type of challenge but not the team', () => {
       const fixture = render(view());
       boardOf(fixture).filter.set('PRACTICAL_ONLY');
       fixture.detectChanges();
-      // A general item and the practical one; the theoretical one is equipped and not listed.
+      // The backpack lists a general item and the practical one...
       expect(tiles(fixture)).toHaveLength(2);
-      expect(text(fixture)).toContain('Además tenés 1 equipados');
+      // ...but the equipped theoretical item stays in the team, where it can be taken out.
+      expect(teamTiles(fixture)).toHaveLength(1);
+      expect(text(fixture)).toContain('Teóricos');
+      expect(text(fixture)).toContain('Tu equipo · 1');
     });
   });
 
@@ -251,8 +254,43 @@ describe('InventoryHudComponent', () => {
       fixture.detectChanges();
       // Six general units fit beside the three practical ones, the seventh does not.
       for (const tile of tiles(fixture)) press(fixture, tile);
-      expect(text(fixture)).toContain('Tu equipo · 6');
+      // The team lists the three practical ones too, so it reads nine and full.
+      expect(text(fixture)).toContain('Tu equipo · 9');
       expect(text(fixture)).toContain('Tu equipo está lleno');
+    });
+
+    it('can take out an equipped unit that the backpack cannot list', () => {
+      const stray = {
+        ...generalItems(1)[0],
+        itemInstanceId: 'stray-1',
+        catalogItemId: 'stray',
+        itemName: 'Ítem raro',
+        applicableChallengeScope: 'SOMETHING_NEW',
+        status: 'EQUIPPED',
+      };
+      const fixture = render(view({ items: [stray, ...generalItems(1)] }));
+      const emitted: (readonly string[])[] = [];
+      fixture.componentInstance.equip.subscribe(ids => emitted.push(ids));
+      expect(text(fixture)).toContain('Otro alcance');
+      expect(text(fixture)).toContain('Tu equipo · 1');
+      press(fixture, teamTiles(fixture)[0]);
+      equipButton(fixture).click();
+      expect(emitted).toEqual([[]]);
+    });
+
+    it('does not count an equipped unit that the backpack cannot list against the nine', () => {
+      const stray = {
+        ...generalItems(1)[0],
+        itemInstanceId: 'stray-1',
+        catalogItemId: 'stray',
+        itemName: 'Ítem raro',
+        applicableChallengeScope: 'SOMETHING_NEW',
+        status: 'EQUIPPED',
+      };
+      const fixture = render(view({ items: [stray, ...generalItems(9)] }));
+      for (const tile of tiles(fixture)) press(fixture, tile);
+      // Nine of the backpack plus the stray one that stays out of the count.
+      expect(text(fixture)).toContain('Tu equipo · 10');
     });
 
     it('ignores presses and the button while the data is out of date', () => {

@@ -19,6 +19,7 @@ import {
   dropUnit,
   equippableStacks,
   equippedIds,
+  equippedStrays,
   fitsFilter,
   isBackpackFull,
   pickedUnits,
@@ -123,23 +124,21 @@ export class InventoryHudComponent {
 
   protected readonly full = computed(() => isBackpackFull(this.selection(), this.stacks()));
 
-  /** The team for the chosen type: its picked items, whatever the search says. */
+  /** Equipped items the backpack cannot list (a scope with no row): shown in the team to remove. */
+  private readonly strays = computed(() => equippedStrays(this.view().items));
+
+  /**
+   * The whole team, whatever the type of challenge or the search say: the save replaces
+   * everything that is equipped, so nothing equipped may stay out of sight.
+   */
   protected readonly chosen = computed<ChosenStack[]>(() =>
-    this.stacks()
-      .filter(stack => fitsFilter(stack, this.type()))
+    [...this.stacks(), ...this.strays()]
       .map(stack => ({ stack, count: pickedUnits(stack, this.selection()) }))
       .filter(entry => entry.count > 0),
   );
 
   protected readonly total = computed(() =>
     this.chosen().reduce((sum, entry) => sum + entry.count, 0),
-  );
-
-  /** Picked units that do not apply to the chosen type: they stay as they are. */
-  protected readonly others = computed(() =>
-    this.stacks()
-      .filter(stack => !fitsFilter(stack, this.type()))
-      .reduce((sum, stack) => sum + pickedUnits(stack, this.selection()), 0),
   );
 
   protected readonly dirty = computed(() => differsFrom(this.selection(), this.equipped()));

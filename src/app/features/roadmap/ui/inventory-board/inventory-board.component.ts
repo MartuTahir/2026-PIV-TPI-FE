@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -50,6 +51,7 @@ const TYPE_VALUES = ['PRACTICAL_ONLY', 'THEORETICAL_ONLY', 'NO_EXAMS'] as const;
     GenericTooltipContent,
     TPipe,
   ],
+  host: { '(click)': 'releasePointerFocus($event)' },
   templateUrl: './inventory-board.component.html',
   styleUrl: './inventory-board.component.css',
 })
@@ -76,6 +78,7 @@ export class InventoryBoardComponent {
   readonly pressed = output<AccountingItem>();
 
   private readonly i18n = inject(I18nPort);
+  private readonly document = inject(DOCUMENT);
 
   protected readonly units = computed(() =>
     this.stacks().reduce((sum, stack) => sum + stack.quantity, 0),
@@ -94,6 +97,19 @@ export class InventoryBoardComponent {
 
   protected picked(stack: AccountingItem): number {
     return pickedUnits(stack, this.selection());
+  }
+
+  /**
+   * The tooltip of the kit opens with the focus as well as with the pointer, and a tile keeps the
+   * focus a mouse press gives it, so the tooltip would stay open after the pointer left. A press
+   * with the pointer (`detail` above 0) gives the focus back; one with the keyboard (Enter or
+   * Space, `detail` 0) keeps it, so a keyboard user does not lose their place.
+   */
+  protected releasePointerFocus(event: MouseEvent): void {
+    const active = this.document.activeElement;
+    if (event.detail > 0 && active instanceof HTMLElement && active.closest('generic-item-tile')) {
+      active.blur();
+    }
   }
 
   protected press(stack: AccountingItem): void {

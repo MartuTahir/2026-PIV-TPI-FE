@@ -18451,7 +18451,6 @@
       "team": "Tu equipo · {{ count }}",
       "teamHint": "Tocá un ítem del equipo para sacar una unidad.",
       "teamEmpty": "Todavía no elegiste ítems.",
-      "others": "Además tenés {{ count }} equipados que sirven para otros tipos de desafío. No se tocan.",
       "full": "Tu equipo está lleno. Sacá un ítem para sumar otro.",
       "stale": "Tus datos están desactualizados. Esperá a que se actualicen para equipar.",
       "equip": "Equipar ({{ count }})",

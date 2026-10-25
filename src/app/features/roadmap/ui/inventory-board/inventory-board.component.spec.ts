@@ -107,6 +107,27 @@ describe('InventoryBoardComponent', () => {
     expect(fixture.componentInstance.filter()).toBe('THEORETICAL_ONLY');
   });
 
+  describe('focus after a press', () => {
+    function pressWith(detail: number): HTMLButtonElement {
+      const fixture = render();
+      const tile = tiles(fixture)[0];
+      tile.focus();
+      expect(document.activeElement).toBe(tile);
+      tile.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+      return tile;
+    }
+
+    it('gives the focus back after a press with the pointer, so the tooltip closes', () => {
+      const tile = pressWith(1);
+      expect(document.activeElement).not.toBe(tile);
+    });
+
+    it('keeps the focus after a press with the keyboard', () => {
+      const tile = pressWith(0);
+      expect(document.activeElement).toBe(tile);
+    });
+  });
+
   it('emits the item that was pressed', () => {
     const fixture = render();
     const pressed: AccountingItem[] = [];

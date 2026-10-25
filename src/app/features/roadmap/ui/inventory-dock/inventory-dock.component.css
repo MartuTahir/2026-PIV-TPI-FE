@@ -1,5 +1,5 @@
-/* The dock is a dark scene (`rm-dark` on the host repaints the tokens), so it stands out from the
-   board in every theme and appearance and the kit components drawn on it keep their contrast. */
+/* The dock sits one step above the board (the alternate surface token), so it reads as the place
+   where the choices end up in every theme and appearance, without forcing a dark scene. */
 :host {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -8,7 +8,7 @@
   padding: var(--space-5);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
-  background: var(--bg-surface);
+  background: var(--bg-surface-alt);
   color: var(--text-primary);
 }
 
@@ -33,7 +33,7 @@
 .label {
   margin: 0;
   font-size: var(--fs-micro);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
@@ -55,6 +55,22 @@
   font-size: var(--fs-micro);
   color: var(--text-muted);
   overflow-wrap: anywhere;
+}
+
+.group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.group-count {
+  font-size: var(--fs-micro);
+  color: var(--text-muted);
 }
 
 .team {

@@ -6,6 +6,7 @@ import {
   dropUnit,
   equippableStacks,
   equippedIds,
+  equippedStrays,
   fitsFilter,
   isBackpackFull,
   pickedUnits,
@@ -74,6 +75,22 @@ describe('inventory equipment', () => {
       ]);
 
       expect(stacks.map(stack => stack.scope)).toEqual(['ALL', 'NO_EXAMS']);
+    });
+  });
+
+  describe('equippedStrays', () => {
+    it('lists only the equipped units whose scope has no row in the backpack', () => {
+      const strays = equippedStrays([
+        unit('ok', { status: 'EQUIPPED' }),
+        unit('odd', { catalogItemId: 'odd', status: 'EQUIPPED', applicableChallengeScope: 'NEW' }),
+        unit('odd-free', {
+          catalogItemId: 'odd2',
+          status: 'AVAILABLE',
+          applicableChallengeScope: 'NEW',
+        }),
+      ]);
+
+      expect(strays.flatMap(stack => stack.instanceIds ?? [])).toEqual(['odd']);
     });
   });
 

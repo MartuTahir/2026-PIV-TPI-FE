@@ -18451,7 +18451,6 @@
       "team": "Your team · {{ count }}",
       "teamHint": "Tap an item of the team to take a unit out.",
       "teamEmpty": "You have not picked any items yet.",
-      "others": "You also have {{ count }} equipped that work in other kinds of challenge. They are not touched.",
       "full": "Your team is full. Take an item out to add another.",
       "stale": "Your data is out of date. Wait for it to update before equipping.",
       "equip": "Equip ({{ count }})",
