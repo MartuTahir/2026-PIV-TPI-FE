@@ -134,10 +134,8 @@ describe('challenge import/export', () => {
         settings: { ...file.settings, xpPoints: null, xpMultiplier },
       });
     const cases = [
-      ['MEDIUM', 0, 250],
       ['MEDIUM', 0.5, 250],
       ['MEDIUM', 3, 500],
-      ['ADVANCED', 0, 500],
       ['ADVANCED', 0.5, 500],
       ['BASIC', 3, 250],
     ] as const;
@@ -148,6 +146,21 @@ describe('challenge import/export', () => {
       expect(result.values?.xp).toBe(expectedXp);
       expect(result.warnings).toContain('challengeCreate.io.warnings.xpAdjusted');
     }
+
+    const zeroMedium = parseImport(legacy('MEDIUM', 0), catalogs);
+    expect(zeroMedium.values?.xp).toBe(250);
+    expect(zeroMedium.warnings).toContain('challengeCreate.io.warnings.xpZeroAdjusted');
+    expect(zeroMedium.warnings).not.toContain('challengeCreate.io.warnings.xpAdjusted');
+
+    const zeroAdvanced = parseImport(legacy('ADVANCED', 0), catalogs);
+    expect(zeroAdvanced.values?.xp).toBe(500);
+    expect(zeroAdvanced.warnings).toContain('challengeCreate.io.warnings.xpZeroAdjusted');
+    expect(zeroAdvanced.warnings).not.toContain('challengeCreate.io.warnings.xpAdjusted');
+
+    const zeroBasic = parseImport(legacy('BASIC', 0), catalogs);
+    expect(zeroBasic.values?.xp).toBe(0);
+    expect(zeroBasic.warnings).not.toContain('challengeCreate.io.warnings.xpZeroAdjusted');
+    expect(zeroBasic.warnings).not.toContain('challengeCreate.io.warnings.xpAdjusted');
 
     const inRange = parseImport(legacy('MEDIUM', 1.5), catalogs);
     expect(inRange.values?.xp).toBe(375);

@@ -222,7 +222,11 @@ export function parseImport(
       if (range === null) errors.push('challengeCreate.io.errors.xpConversion');
       else if (!isXpInRange(convertedXp, range)) {
         xp = Math.min(range.max, Math.max(range.min, convertedXp));
-        warnings.push('challengeCreate.io.warnings.xpAdjusted');
+        warnings.push(
+          multiplier === 0
+            ? 'challengeCreate.io.warnings.xpZeroAdjusted'
+            : 'challengeCreate.io.warnings.xpAdjusted',
+        );
       } else xp = convertedXp;
     }
   }

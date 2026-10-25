@@ -146,6 +146,10 @@ describe('xpRangeFor', () => {
     expect(xpRangeFor({ easy: 80, medium: 202 }, 'MEDIUM')).toBeNull();
     expect(xpRangeFor({ easy: 80, hard: 500 }, 'BASIC')).toBeNull();
   });
+
+  it('is null when the medium base is above the advanced base', () => {
+    expect(xpRangeFor({ medium: 500, hard: 202 }, 'MEDIUM')).toBeNull();
+  });
 });
 
 describe('settingsContext', () => {

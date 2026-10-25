@@ -28,7 +28,7 @@ export const MAX_ITEMS_PER_ATTEMPT = 3;
 /** How the engine reads `xp`: a flat amount, or the most a full score earns. */
 export type ChallengeXpSemantics = 'FLAT' | 'MAX_PROPORTIONAL';
 
-/** Highest experience the engine accepts for a challenge. */
+/** Absolute engine ceiling; used when no difficulty range is known and enforced for every difficulty. */
 export const ENGINE_MAX_XP = 100000;
 
 export interface ChallengeSettings {

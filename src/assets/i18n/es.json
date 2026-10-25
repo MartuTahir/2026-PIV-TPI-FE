@@ -2532,6 +2532,7 @@
     "retriesValue": "{{ count }} reintentos",
     "coinsValue": "{{ count }} monedas",
     "xpValue": "hasta {{ value }} XP",
+    "xpFlatValue": "{{ value }} XP",
     "createdAt": "Creado",
     "closeDetails": "Cerrar detalles",
     "details": "Más información",
@@ -23757,7 +23758,8 @@
         "retiredModality": "La modalidad importada está retirada; elegí una vigente antes de guardar.",
         "unknownLanguage": "El lenguaje importado no está en el catálogo; elegí uno vigente antes de guardar.",
         "unknownModality": "La modalidad importada no está en el catálogo; elegí una vigente antes de guardar.",
-        "xpAdjusted": "La XP del archivo quedaba fuera del rango de la dificultad y se ajustó al límite más cercano."
+        "xpAdjusted": "La XP del archivo quedaba fuera del rango de la dificultad y se ajustó al límite más cercano.",
+        "xpZeroAdjusted": "El archivo no otorgaba XP, pero esta dificultad exige un mínimo: se puso el mínimo de la dificultad. Revisalo antes de guardar."
       },
       "dropTitle": "Arrastrá el .json acá",
       "dropOrChoose": "o elegilo",

@@ -171,7 +171,7 @@ export function baseXpFor(
   return typeof value === 'number' && value > 0 ? value : null;
 }
 
-/** Most experience the hardest difficulty may give. */
+/** Product limit at the top of the hardest difficulty window; the engine ceiling applies to every difficulty. */
 export const MAX_XP_FOR_HARDEST_DIFFICULTY = 50000;
 
 /** Use the engine bounds when Backoffice has not provided enough data to determine a range. */
@@ -195,8 +195,11 @@ export function xpRangeFor(
     case 'BASIC':
       return medium === null ? null : { min: 0, max: medium };
     case 'MEDIUM':
-      return medium === null || hard === null ? null : { min: medium, max: hard };
+      if (medium === null || hard === null || medium > hard) return null;
+      return { min: medium, max: hard };
     case 'ADVANCED':
-      return hard === null ? null : { min: hard, max: MAX_XP_FOR_HARDEST_DIFFICULTY };
+      return hard === null || hard > MAX_XP_FOR_HARDEST_DIFFICULTY
+        ? null
+        : { min: hard, max: MAX_XP_FOR_HARDEST_DIFFICULTY };
   }
 }
