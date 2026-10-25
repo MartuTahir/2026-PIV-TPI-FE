@@ -2,7 +2,9 @@
 
 Run `npm run test:e2e:parameters` after `npm install`. The Playwright runner starts
 the Angular development server and the repository's authentication mock when
-they are not already running. It uses Microsoft Edge on Windows.
+they are not already running. It uses the bundled Chromium by default; set
+`E2E_BROWSER_CHANNEL` (for example `msedge` or `chrome`) to use an installed browser,
+and `E2E_BASE_URL` / `E2E_AUTH_MOCK_URL` to point at servers on other hosts or ports.
 
 The test logs in as the mock ADMIN, opens `/admin/parameters`, confirms that
 the Courses `develop` catalog is received but empty, then selects a Roadmap
