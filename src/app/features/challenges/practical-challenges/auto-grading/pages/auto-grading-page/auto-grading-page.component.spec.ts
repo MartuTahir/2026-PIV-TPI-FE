@@ -954,6 +954,17 @@ suites: []
       expect(emitted).toEqual([`${FILE_YAML}retiredIds:\n  - base-tests\n`]);
     });
 
+    it('writesTheRetiredIdsWhenOnlyTheyChangeAfterASave', () => {
+      open([LOADED_CARD]);
+
+      emitted.length = 0;
+      retiredIdsSignal.set(['base-tests']);
+      fixture.detectChanges();
+
+      expect(emitted).toHaveLength(1);
+      expect(emitted[0]).toContain('retiredIds:\n  - base-tests\n');
+    });
+
     it('writesTheRetiredIdsWhenCompilingAWholeNewFile', () => {
       open();
       fixture.componentRef.setInput('gradingYaml', null);
@@ -1383,6 +1394,40 @@ suites: []
       component.onSave();
       finish!(true);
       expect(markSavedMock).toHaveBeenCalledTimes(1);
+      expect(markSavedMock).toHaveBeenCalledWith(['suma']);
+    });
+
+    it('recordsTheIdsThatWereSentNotTheOnesOfTheMomentTheSaveEnds', () => {
+      let finish: ((saved: boolean) => void) | null = null;
+      component.saveRequested.subscribe(done => {
+        finish = done;
+      });
+      editSoItIsReadyToSave();
+
+      component.onSave();
+      cardsSignal.set([...cardsSignal(), { ...validCard(), uid: 'card-2', id: 'late' }]);
+      finish!(true);
+
+      expect(markSavedMock).toHaveBeenCalledWith(['suma']);
+    });
+
+    it('isNotDirtyAfterSavingAFileWithCommentsThatThePatchKeeps', () => {
+      component.saveRequested.subscribe(done => done(true));
+      fixture.componentRef.setInput(
+        'gradingYaml',
+        '# Challenge 3\nschemaVersion: 1\nprofile: java21-junit\nimage: custom@sha256:1\n' +
+          'limits:\n  timeoutSec: 120\n  memoryMb: 1024\nsuites: []\n',
+      );
+      fixture.detectChanges();
+      editSoItIsReadyToSave();
+      expect(component.isDirty()).toBe(true);
+
+      component.onSave();
+      fixture.detectChanges();
+
+      expect(component.isDirty()).toBe(false);
+      expect(component.saveBarStatus()).toBe('saved');
+      expect(component.canLeave()).toBe(true);
     });
 
     it('savesByPatchingTheFileSoItKeepsWhatTheFormDoesNotEdit', () => {

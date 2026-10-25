@@ -65,3 +65,17 @@ PR notes (deviations and open points): `C:\Users\lantieri\orca-handoff\PR_NOTES_
 
 `npm run verify` passes on every commit, specs cover each task, the screen matches the mock in both themes, and the human
 approves the front (no push, PR or comment before that).
+
+## Follow-up after the review of PR #1436
+
+Found in the second review, each fixed with its spec first:
+
+- After a save the page kept saying "unsaved changes": `isDirty` compares the compiled YAML with the
+  baseline, and the baseline was the patched text that is written. The baseline is now the compiled
+  YAML of the moment the save was sent.
+- Renaming a saved test did not retire its old id. The slice now retires the id a saved card leaves
+  (unless another card uses it) and frees a saved id the card goes back to.
+- "Undo" stayed offered after a save, which would take a retired id out of the draft. Undo is tied to
+  a `revision` that counts loads and saves, so a save or a load of another challenge drops it, also
+  when both test lists are empty.
+- `markSaved` takes the ids that were sent, not the ones of the moment the save ends.

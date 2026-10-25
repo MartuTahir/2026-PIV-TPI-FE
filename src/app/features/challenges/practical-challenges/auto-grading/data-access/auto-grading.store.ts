@@ -567,6 +567,7 @@ export const AutoGradingStore = signalStore(
         cards: [],
         retiredIds: [],
         savedCardIds: [],
+        revision: store.revision() + 1,
         suitesUnsupported: false,
         allTouched: false,
       });
