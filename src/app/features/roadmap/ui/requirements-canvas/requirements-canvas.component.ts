@@ -134,6 +134,7 @@ export class RequirementsCanvasComponent {
       'requirementsPicker.canvas.itemsCount',
       { n: unit.nodeNames.length },
     )}`;
+    if (unit.self) return `${scope}. ${this.i18n.t('requirementsPicker.canvas.self')}`;
     return unit.eligible ? scope : `${scope}. ${this.i18n.t('requirementsPicker.canvas.later')}`;
   }
 

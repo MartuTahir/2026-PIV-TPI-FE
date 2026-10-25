@@ -18373,9 +18373,7 @@
       "itemsCount": "{{ n }} nodos",
       "label": "Elementos que pueden ser prerrequisito",
       "self": "Es este mismo: no puede ser prerrequisito",
-      "later": "Va después: no puede ser prerrequisito",
-      "blocked": "«{{ name }}» va después del elemento: no puede ser prerrequisito.",
-      "focus": "Foco en «{{ name }}»."
+      "later": "Va después: no puede ser prerrequisito"
     },
     "announce": {
       "picked": "«{{ name }}» marcado como prerrequisito.",

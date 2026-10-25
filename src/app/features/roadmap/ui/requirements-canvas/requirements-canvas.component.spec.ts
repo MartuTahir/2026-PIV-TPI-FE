@@ -34,6 +34,7 @@ const UNIT_UNITS: RequirementUnit[] = [
     name: 'Unidad 2',
     order: 1,
     eligible: false,
+    self: true,
     nodeNames: ['C'],
     items: [],
   },
@@ -121,5 +122,6 @@ describe('RequirementsCanvasComponent', () => {
     expect(boxes()[0].textContent).toContain('Toda la unidad');
     expect(inputs()[1].disabled).toBe(true);
     expect(boxes()[1].textContent).toContain('Unidad 2');
+    expect(boxes()[1].textContent).toContain('Es este mismo');
   });
 });
