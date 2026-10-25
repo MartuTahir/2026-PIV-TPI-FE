@@ -341,12 +341,19 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   });
 
   it('does not fetch the cohort again when the language changes', async () => {
+    // Without an assigned name the effect translates the unnamed-course fallback.
+    assignedCourses$ = of([{ courseId: 'course-1' }]);
     const getCohortSpy = vi.spyOn(mockCoursesService, 'getCohortById');
-    await component.i18n.setLang('en');
-    fixture.detectChanges();
+    const unnamedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    unnamedFixture.detectChanges();
+    expect(getCohortSpy).toHaveBeenCalledTimes(1);
 
-    expect(getCohortSpy).not.toHaveBeenCalled();
+    await unnamedFixture.componentInstance.i18n.setLang('en');
+    unnamedFixture.detectChanges();
+
+    expect(getCohortSpy).toHaveBeenCalledTimes(1);
     getCohortSpy.mockRestore();
+    unnamedFixture.destroy();
   });
 
   it('uses the cohort display name when the base name is missing', () => {

@@ -3249,12 +3249,14 @@
       "title": "Activar cuenta",
       "success": "Tu cuenta fue activada. Ya podés iniciar sesión.",
       "login": "Iniciar sesión",
+      "requestLink": "Pedir un nuevo enlace",
       "prompt": "Presioná el botón para activar tu cuenta. Por seguridad, no la activamos automáticamente al abrir el enlace.",
       "activating": "Activando...",
       "activate": "Activar mi cuenta",
       "errors": {
         "noToken": "El enlace no tiene un token válido.",
-        "invalidLink": "El enlace de activación es inválido o ya venció."
+        "invalidLink": "El enlace de activación es inválido o ya venció.",
+        "failed": "No pudimos activar la cuenta. Probá de nuevo."
       }
     },
     "gates": {
@@ -22975,8 +22977,7 @@
       "successToastBody": "Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.",
       "errorToastTitle": "No pudimos enviar tu evaluación",
       "errorToastBody": "Tus respuestas no se perdieron. Revisá tu conexión y volvé a intentar.",
-      "noCohort": "Identificador de cohorte no especificado.",
-      "successAllToastBody": "Muchas gracias por tu evaluación. Has completado todas las encuestas obligatorias."
+      "noCohort": "Identificador de cohorte no especificado."
     },
     "matrix": {
       "label": "Matriz de evaluación",

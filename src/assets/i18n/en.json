@@ -3247,14 +3247,16 @@
   "auth": {
     "activate": {
       "title": "Activate account",
-      "success": "Your account was activated. You can now sign in.",
+      "success": "Your account was activated. You can sign in now.",
       "login": "Sign in",
-      "prompt": "Press the button to activate your account. For security, we do not activate it automatically when you open the link.",
+      "requestLink": "Ask for a new link",
+      "prompt": "Press the button to activate your account. For security, we do not activate it automatically when the link is opened.",
       "activating": "Activating...",
       "activate": "Activate my account",
       "errors": {
-        "noToken": "The link does not have a valid token.",
-        "invalidLink": "The activation link is invalid or has expired."
+        "noToken": "The link has no valid token.",
+        "invalidLink": "The activation link is invalid or has expired.",
+        "failed": "We couldn't activate the account. Try again."
       }
     },
     "gates": {
@@ -3499,7 +3501,7 @@
       "validatingCopy": "The Courses system still has to validate your roster entry. This happens automatically and there is nothing you can do to speed it up — but you can check again at any time.",
       "stillPendingEmail": "Your email has not been verified yet.",
       "stillPending": "It is still pending. Try again later.",
-      "nowActive": "Your account is now active! Sign in again to refresh it.",
+      "nowActive": "Your account is now active! Sign in again so it refreshes.",
       "reLogin": "Sign in again",
       "checking": "Checking…",
       "check": "Check status",
@@ -22975,8 +22977,7 @@
       "successToastBody": "Thank you for your evaluation. You have completed the mandatory survey.",
       "errorToastTitle": "We couldn't send your evaluation",
       "errorToastBody": "Your answers are still here. Check your connection and try again.",
-      "noCohort": "No cohort identifier was given.",
-      "successAllToastBody": "Thank you for your evaluation. You have completed all the mandatory surveys."
+      "noCohort": "No cohort identifier was given."
     },
     "matrix": {
       "label": "Evaluation matrix",
