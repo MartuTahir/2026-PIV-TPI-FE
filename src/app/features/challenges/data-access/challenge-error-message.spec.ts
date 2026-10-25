@@ -1,19 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
-import { I18nPort } from '../../../core/i18n';
 import {
   ApiError,
   ERROR_MESSAGES,
   ErrorTypeSlug,
-  GENERIC_ERROR_MESSAGE,
   ProblemDetails,
 } from '../../../core/models/problem-details.model';
 import {
   challengeErrorMessage,
   challengeErrorReason,
   challengeErrorStatus,
-  listingErrorMessage,
 } from './challenge-error-message';
 
 /** Problem response as the auth interceptor hands it over, with optional extension members. */
@@ -109,53 +106,5 @@ describe('challengeErrorMessage', () => {
 
     expect(challengeErrorMessage(raw, 'fallback')).toBe('fallback');
     expect(challengeErrorMessage(rawMessage, 'fallback')).toBe('fallback');
-  });
-});
-describe('listingErrorMessage', () => {
-  /** The active language of these cases, so the generic fallback is recognized by its text. */
-  const GENERIC_IN_ACTIVE_LANGUAGE = 'Something went wrong. Please try again in a moment.';
-  const i18n = {
-    t: (key: string): string => (key === 'errors.unexpected' ? GENERIC_IN_ACTIVE_LANGUAGE : key),
-  } as unknown as I18nPort;
-
-  /** A failure as the interceptor hands it over: the message already comes from the dictionaries. */
-  function resolved(message: string): ApiError {
-    const problem: ProblemDetails = {
-      type: 'about:blank',
-      title: 'Forbidden',
-      status: 403,
-      detail: 'Access denied',
-      instance: '/api/engine-challenge/challenges',
-      requestId: 'request-1',
-    };
-    return new ApiError(problem, null, message);
-  }
-
-  it('shows the text resolved for the failure, which says more than the listing line (ERR-056)', () => {
-    const byStatus = 'No tenés permiso para hacer esto. Consultalo con un docente.';
-
-    expect(listingErrorMessage(i18n, resolved(byStatus), 'fallback')).toBe(byStatus);
-  });
-
-  it('uses the page text when the failure only resolved to the generic fallback', () => {
-    expect(listingErrorMessage(i18n, resolved(GENERIC_IN_ACTIVE_LANGUAGE), 'fallback')).toBe(
-      'fallback',
-    );
-  });
-
-  it('uses the page text while the dictionary has not loaded yet', () => {
-    expect(listingErrorMessage(i18n, resolved(GENERIC_ERROR_MESSAGE), 'fallback')).toBe('fallback');
-  });
-
-  it('keeps an engine placeholder detail out of the callout', () => {
-    expect(listingErrorMessage(i18n, apiError(409), 'fallback')).toBe('fallback');
-  });
-
-  it('uses the page text for a failure that never reached the interceptor', () => {
-    expect(listingErrorMessage(i18n, new HttpErrorResponse({ status: 500 }), 'fallback')).toBe(
-      'fallback',
-    );
-    expect(listingErrorMessage(i18n, new Error('offline'), 'fallback')).toBe('fallback');
-    expect(listingErrorMessage(i18n, undefined, 'fallback')).toBe('fallback');
   });
 });

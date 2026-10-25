@@ -1,5 +1,5 @@
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -135,7 +135,7 @@ describe('MyQuizzesPageComponent', () => {
     expect(context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
-  it('says what the failure was instead of one line for every error (ERR-056)', () => {
+  it('names the refusal instead of blaming the service (ERR-056)', () => {
     const problem: ProblemDetails = {
       type: 'about:blank',
       title: 'Forbidden',
@@ -144,21 +144,28 @@ describe('MyQuizzesPageComponent', () => {
       instance: '/api/engine-challenge/challenges',
       requestId: 'request-1',
     };
-    const refusal = 'No tenés permiso para hacer esto. Consultalo con un docente.';
-    error.set(new ApiError(problem, null, refusal));
+    error.set(new ApiError(problem, null));
     const { fixture } = render();
 
     const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
-    expect(callout?.textContent).toContain(refusal);
-    expect(callout?.textContent).not.toContain('El servicio de desafíos teóricos no respondió');
+    expect(callout?.textContent).toContain('No tenés permiso para ver estos desafíos teóricos');
+    expect(callout?.textContent).not.toContain('no está respondiendo');
   });
 
-  it('keeps its own text when the failure says nothing specific (ERR-056)', () => {
-    error.set(new Error('Network down'));
+  it('blames the connection when the request never reached the server (ERR-056)', () => {
+    error.set(new HttpErrorResponse({ status: 0 }));
     const { fixture } = render();
 
     const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
-    expect(callout?.textContent).toContain('El servicio de desafíos teóricos no respondió');
+    expect(callout?.textContent).toContain('Revisá tu conexión');
+  });
+
+  it('falls back to its own text for a failure with no status to read (ERR-056)', () => {
+    error.set(new Error('boom'));
+    const { fixture } = render();
+
+    const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
+    expect(callout?.textContent).toContain('No pudimos traer tus desafíos teóricos');
   });
 
   it('renders the empty state when there are no theoretical challenges', () => {

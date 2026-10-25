@@ -19833,7 +19833,14 @@
     "title": "Mis desafíos teóricos",
     "searching": "Buscando tus desafíos teóricos...",
     "loadFailedTitle": "No pudimos traer tus desafíos teóricos",
-    "loadFailedBody": "El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.",
+    "errors": {
+      "sessionExpired": "Tu sesión venció. Iniciá sesión de nuevo para ver tus desafíos teóricos.",
+      "forbidden": "No tenés permiso para ver estos desafíos teóricos. Si creés que es un error, consultalo con un administrador.",
+      "invalidFilters": "No pudimos procesar la consulta de la lista. Recargá la página y volvé a intentar.",
+      "unavailable": "El servicio de desafíos teóricos no está respondiendo. Volvé a intentar en unos minutos.",
+      "network": "No pudimos conectarnos para traer tus desafíos teóricos. Revisá tu conexión y volvé a intentar.",
+      "generic": "No pudimos traer tus desafíos teóricos. Volvé a intentar en unos momentos."
+    },
     "retry": "Reintentar",
     "emptyTitle": "Todavía no tenés desafíos teóricos",
     "emptyDescription": "Creá un desafío teórico desde el catálogo para verlo acá.",

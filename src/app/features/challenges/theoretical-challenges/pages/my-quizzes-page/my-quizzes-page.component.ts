@@ -16,7 +16,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { inlineErrors, listingErrorMessage } from '../../../data-access/challenge-error-message';
+import { inlineErrors } from '../../../data-access/challenge-error-message';
+import { challengeLoadErrorKey } from '../../../data-access/challenge-page-errors';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { Challenge } from '../../../types/challenge-response';
 import { formatChallengeDate } from '../../../utils/challenge-authoring.util';
@@ -66,7 +67,7 @@ const PAGE_SIZE = 20;
         </div>
       } @else if (resource.error()) {
         <generic-callout tone="danger" [title]="'myQuizzes.loadFailedTitle' | t">
-          <p>{{ loadErrorBody() }}</p>
+          <p>{{ loadErrorKey() | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="resource.reload()">
             {{ 'myQuizzes.retry' | t }}
           </generic-button>
@@ -203,19 +204,11 @@ export class MyQuizzesPageComponent {
   );
 
   /**
-   * What the callout says when the listing fails. The dictionaries already hold a text per error
-   * code and per HTTP status, so a refused request reads differently from a service that is down
-   * or a connection that dropped; the page's own text stands in when the failure carries nothing
-   * specific.
+   * Key of the text the callout shows when the listing fails: one per cause, as the challenge
+   * catalog and library do, so an expired session, a refusal, a service that is down and a
+   * connection that dropped each say what happened and what to do next.
    */
-  readonly loadErrorBody = computed(() => {
-    this.i18n.lang();
-    return listingErrorMessage(
-      this.i18n,
-      this.resource.error(),
-      this.i18n.t('myQuizzes.loadFailedBody'),
-    );
-  });
+  readonly loadErrorKey = computed(() => challengeLoadErrorKey(this.resource.error(), 'myQuizzes'));
 
   /** Challenges currently listed. */
   readonly rows = computed<Challenge[]>(() =>
