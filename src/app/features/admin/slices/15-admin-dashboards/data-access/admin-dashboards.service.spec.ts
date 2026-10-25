@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,9 +17,9 @@ describe('AdminDashboardsService', () => {
   beforeEach(() => {
     mockCourseCatalog = {
       ensureLoaded: vi.fn(),
-      entries: vi.fn().mockReturnValue([
+      entries: signal([
         { id: 'c1', name: 'Angular 1', status: 'ACTIVE', startDate: '', endDate: '' },
-        { id: 'c2', name: 'Angular 2', status: 'PLANNED', startDate: '', endDate: '' },
+        { id: 'c2', name: 'Angular 2', status: 'DRAFT', startDate: '', endDate: '' },
       ]),
     };
 

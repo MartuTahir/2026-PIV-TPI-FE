@@ -20,9 +20,9 @@ export class AdminDashboardsService {
     this.courseCatalog.ensureLoaded();
     const courses = this.courseCatalog.entries();
     const total = courses.length;
-    const active = courses.filter(c => (c.status ?? '').toUpperCase() === 'ACTIVE').length;
-    const planned = courses.filter(c => (c.status ?? '').toUpperCase() === 'PLANNED').length;
-    const finished = courses.filter(c => (c.status ?? '').toUpperCase() === 'FINISHED').length;
+    const active = courses.filter(c => (c.status as string) === 'ACTIVE').length;
+    const planned = courses.filter(c => (c.status as string) === 'DRAFT').length;
+    const finished = courses.filter(c => (c.status as string) === 'ARCHIVED').length;
 
     return of({
       totalCourses: total,
@@ -31,8 +31,8 @@ export class AdminDashboardsService {
       finishedCourses: finished,
       statusDistribution: [
         { label: 'Activos', value: active },
-        { label: 'Planificados', value: planned },
-        { label: 'Finalizados', value: finished },
+        { label: 'Borrador', value: planned },
+        { label: 'Archivados', value: finished },
       ],
     });
   }
