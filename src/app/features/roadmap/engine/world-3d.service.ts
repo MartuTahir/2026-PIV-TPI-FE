@@ -12,6 +12,7 @@ import {
 import { CameraController } from './camera-controller';
 import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
+import { fitSpaceAnnex } from './space-annex-fit';
 import type { AvatarBuild } from './avatar-modular.service';
 import { yawMovement, type View } from './camera-controller';
 import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
@@ -270,6 +271,9 @@ const SPACE_LIFT: Record<string, number> = {
   [`${SPACE}/pickup_crate_1.glb`]: 0.429,
 };
 const isSpaceProp = (m: string): boolean => m.startsWith(`${SPACE}/`);
+// SPACE_SCALE sizes the kit as scenery; the building of a node is what the student looks for, so it
+// draws larger (the round rover ~1.7u and the ground panel ~1.1u, inside a ~1.9u tile).
+const SPACE_ANNEX_BOOST = 1.6;
 // Graveyard kit (Kenney) is close to the hexagon pack's size: scales measured from each .glb's
 // bounding box so a gravestone reaches the student's waist (~0.7u), a pine ~1.8u and the crypt
 // fits a tile. A model without an entry takes CEMETERY_DEFAULT_SCALE.
@@ -2330,6 +2334,10 @@ export class World3dService {
       g.rotation.y = x.rotY;
       this.fitCyber(g, x.model);
       this.fitCemetery(g, x.model);
+      // Space kit: its models are not the hexagon pack's size and may be off-centre
+      if (isSpaceProp(x.model)) {
+        fitSpaceAnnex(g, (SPACE_SCALE[x.model] ?? 0.2) * SPACE_ANNEX_BOOST);
+      }
       this.recordAttachmentFogBounds(x.attachmentId, g);
       shadowed(g);
       this.scene.add(g);
