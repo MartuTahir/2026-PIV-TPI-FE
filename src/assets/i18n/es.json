@@ -6806,6 +6806,96 @@
     }
   },
   "theoretical": {
+    "rubric": {
+      "presetLabel": "Partir de una rúbrica predefinida",
+      "presetPlaceholder": "Elegí una rúbrica...",
+      "defaultOption": "{{ title }} (recomendada)",
+      "fieldLabel": "Criterio de corrección para la IA (opcional)",
+      "fieldHint": "Lo aplica la IA al sugerir una nota. Es aparte de la rúbrica de arriba, que lee quien corrige. El alumno nunca lo ve.",
+      "fieldPlaceholder": "Qué tiene que decir una buena respuesta y cómo se reparte la nota",
+      "improve": "Mejorar con IA",
+      "suggesting": "Pidiéndole una propuesta al asistente...",
+      "suggestingWait": "Puede tardar unos 15 segundos.",
+      "cancel": "Cancelar",
+      "errorTitle": "No pudimos armar la propuesta",
+      "proposalTitle": "Propuesta del asistente",
+      "current": "Tu criterio actual",
+      "currentEmpty": "Todavía no escribiste uno.",
+      "proposed": "Propuesta",
+      "rationale": "Por qué:",
+      "useProposal": "Usar esta",
+      "discardProposal": "Descartar",
+      "replaceTitle": "¿Reemplazar tu criterio?",
+      "replaceMessage": "Lo que escribiste se reemplaza por la rúbrica «{{ title }}». Después podés editarla.",
+      "replaceConfirm": "Reemplazar",
+      "proposalTooLong": "La propuesta supera los {{ max }} caracteres del campo, así que no se puede usar tal cual. Pedí otra o descartala.",
+      "proposalStale": "La propuesta se pidió con otro enunciado o criterio, así que quedó vieja. Pedí otra o descartala.",
+      "catalogFailedTitle": "No pudimos traer las rúbricas predefinidas",
+      "catalogFailedBody": "Podés escribir el criterio a mano y guardar la pregunta igual.",
+      "hints": {
+        "courseWithoutAi": "Este curso no usa IA, así que el asistente no está disponible.",
+        "noCourse": "Abrí la pregunta desde un curso para usar el asistente.",
+        "noStatement": "Escribí el enunciado para que el asistente pueda proponer un criterio."
+      },
+      "errors": {
+        "unexpected": "Algo salió mal. Probá de nuevo.",
+        "offline": "No hay conexión con el asistente. Revisá tu conexión y probá de nuevo.",
+        "validation": "El asistente rechazó el pedido. Revisá los textos marcados.",
+        "session": "Tu sesión venció. Volvé a iniciar sesión para usar el asistente.",
+        "forbidden": "No sos profesor de este curso, así que no podés pedirle una propuesta al asistente.",
+        "notFound": "El pedido no existe.",
+        "reused": "Este pedido ya se usó con otros datos. Probá de nuevo.",
+        "aiDisabled": "El asistente no está disponible: el curso no usa IA o la IA del corrector está apagada. Escribí el criterio o elegí una rúbrica predefinida.",
+        "budget": "El asistente no tiene presupuesto disponible ahora. Probá más tarde.",
+        "limit": "Llegaste al tope de pedidos de hoy en este curso.",
+        "limitWait": "Llegaste al tope de pedidos de hoy en este curso. Podés volver a pedir en {{ wait }}.",
+        "unavailable": "El asistente no está disponible ahora. Probá de nuevo o escribí el criterio.",
+        "timeout": "El asistente tardó demasiado en responder. Probá de nuevo o escribí el criterio.",
+        "generic": "El asistente no pudo responder. Probá de nuevo en unos minutos."
+      }
+    },
+    "appeal": {
+      "closedTitle": "Ya no se puede apelar",
+      "loadFailed": {
+        "title": "No pudimos cargar tus apelaciones",
+        "text": "No podemos saber qué preguntas ya apelaste, así que por ahora no se puede apelar. Probá de nuevo.",
+        "retry": "Reintentar"
+      },
+      "open": "Apelar esta nota",
+      "send": "Enviar apelación",
+      "sending": "Enviando...",
+      "cancel": "Cancelar",
+      "errorTitle": "No se pudo enviar la apelación",
+      "reasonLabel": "Por qué no estás de acuerdo con la nota",
+      "reasonHint": "Podés apelar una sola vez por pregunta. Un docente la va a revisar.",
+      "validation": {
+        "reasonRequired": "Escribí el motivo de la apelación.",
+        "reasonTooLong": "El motivo puede tener hasta {{ max }} caracteres."
+      },
+      "pending": {
+        "title": "Apelación enviada",
+        "text": "Un docente va a revisar tu nota. Cuando responda, lo vas a ver acá. Tu motivo:"
+      },
+      "upheld": {
+        "title": "Se mantuvo tu nota",
+        "text": "Un docente revisó la apelación y la nota queda en {{ points }}. Su respuesta:"
+      },
+      "modified": {
+        "title": "Se modificó tu nota",
+        "text": "Un docente revisó la apelación: la nota pasó de {{ before }} a {{ after }}. Su respuesta:"
+      },
+      "unknown": {
+        "title": "Apelación en revisión",
+        "text": "Todavía no podemos mostrarte el estado de tu apelación. Volvé a entrar más tarde."
+      },
+      "errors": {
+        "notGraded": "Todavía no se puede apelar: la entrega no tiene nota final.",
+        "deadlinePassedOn": "El plazo para apelar venció el {{ date }}.",
+        "deadlinePassed": "El plazo para apelar venció.",
+        "alreadyExists": "Ya apelaste esta pregunta. Te mostramos el estado de tu apelación.",
+        "generic": "No pudimos enviar la apelación. Probá de nuevo en unos segundos."
+      }
+    },
     "attempt": {
       "monitoring": {
         "title": "Monitoreo activo",
@@ -6898,6 +6988,8 @@
         "blank": "Espacio {{ number }}",
         "pendingNote": "Esta pregunta la corrige un profesor; vas a ver el puntaje cuando lo haga.",
         "noKeyNote": "Por ahora no se muestra la respuesta correcta.",
+        "aiAssisted": "Corregida con ayuda de IA y confirmada por tu docente",
+        "feedback": "Devolución de tu docente",
         "outcome": {
           "correct": "Correcta",
           "partial": "Parcialmente correcta",

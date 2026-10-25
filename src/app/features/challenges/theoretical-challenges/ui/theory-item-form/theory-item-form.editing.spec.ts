@@ -1,14 +1,20 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { EMPTY, of } from 'rxjs';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { OpenAnswerRubricService } from '../../data-access/open-answer-rubric.service';
 import { TheoryItemType } from '../../data-access/theory-bank.models';
+import { provideOpenAnswerRubricStub } from '../open-answer-criterion/open-answer-criterion.testing';
 import { TheoryItemFormComponent } from './theory-item-form.component';
 
 describe('TheoryItemFormComponent authoring operations', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n(), provideRouter([]), ...provideOpenAnswerRubricStub()],
+    });
   });
 
   const render = (type: TheoryItemType): TheoryItemFormComponent => {
@@ -451,5 +457,158 @@ describe('TheoryItemFormComponent authoring operations', () => {
     expect(form.mcWeights()).toEqual([0, 100]);
     expect(form.isMcOptionCorrect(1)).toBe(true);
     expect(form.getMcWeight(4)).toBe('0');
+  });
+
+  describe('grading criterion of an open answer (D19)', () => {
+    const open = (criterion?: Record<string, unknown>): TheoryItemFormComponent => {
+      const fixture = TestBed.createComponent(TheoryItemFormComponent);
+      fixture.componentRef.setInput('type', 'OPEN_ANSWER');
+      fixture.componentRef.setInput('item', {
+        itemId: 1,
+        itemVersionId: 10,
+        versionNumber: 1,
+        totalVersions: 1,
+        statement: 'Explain dependency inversion',
+        type: 'OPEN_ANSWER',
+        authorId: 'prof-1',
+        createdAt: '2026-09-01T10:00:00Z',
+        payload: { instructions: 'Use an example' },
+        criterion,
+      });
+      fixture.detectChanges();
+      return fixture.componentInstance;
+    };
+
+    it('saves the rubric of the professor and the criterion of the AI as two texts', () => {
+      const form = open();
+      form.openRubric.set('  Look at the example  ');
+      form.openGradingInstructions.set('  Mentions abstractions  ');
+
+      expect(form.buildRequest().criterion).toEqual({
+        rubric: 'Look at the example',
+        gradingInstructions: 'Mentions abstractions',
+      });
+    });
+
+    it('saves only the text that was written', () => {
+      const onlyRubric = open();
+      onlyRubric.openRubric.set('Look at the example');
+      const onlyAi = open();
+      onlyAi.openGradingInstructions.set('Mentions abstractions');
+
+      expect(onlyRubric.buildRequest().criterion).toEqual({ rubric: 'Look at the example' });
+      expect(onlyAi.buildRequest().criterion).toEqual({
+        gradingInstructions: 'Mentions abstractions',
+      });
+    });
+
+    it('saves which predefined rubric the criterion of the AI still is', () => {
+      const form = open();
+      form.openGradingInstructions.set('Compare both');
+      form.openRubricRef.set({ id: 'comparison', version: 1 });
+
+      expect(form.buildRequest().criterion).toEqual({
+        gradingInstructions: 'Compare both',
+        rubricRef: { id: 'comparison', version: 1 },
+      });
+    });
+
+    it('opens a saved criterion with both texts and its reference', () => {
+      const form = open({
+        rubric: 'Look at the example',
+        gradingInstructions: 'Compare both',
+        rubricRef: { id: 'comparison', version: 1 },
+      });
+
+      expect(form.openRubric()).toBe('Look at the example');
+      expect(form.openGradingInstructions()).toBe('Compare both');
+      expect(form.openRubricRef()).toEqual({ id: 'comparison', version: 1 });
+      expect(form.dirty()).toBe(false);
+    });
+
+    it('keeps the rubric of the professor when only the criterion of the AI changes', () => {
+      const form = open({ rubric: 'Look at the example', gradingInstructions: 'Compare both' });
+      form.openGradingInstructions.set('Compare both, with an example');
+
+      expect(form.buildRequest().criterion).toEqual({
+        rubric: 'Look at the example',
+        gradingInstructions: 'Compare both, with an example',
+      });
+    });
+
+    it('opens a question that only has the old rubric without copying it to the AI', () => {
+      const form = open({ rubric: 'Old rubric' });
+
+      expect(form.openRubric()).toBe('Old rubric');
+      expect(form.openGradingInstructions()).toBe('');
+      expect(form.openRubricRef()).toBeNull();
+      expect(form.dirty()).toBe(false);
+      expect(form.buildRequest().criterion).toEqual({ rubric: 'Old rubric' });
+    });
+
+    it('sends no criterion when both texts are cleared, and no reference without text', () => {
+      const form = open({
+        rubric: 'Look at the example',
+        gradingInstructions: 'Compare both',
+        rubricRef: { id: 'comparison', version: 1 },
+      });
+      form.openRubric.set('   ');
+      form.openGradingInstructions.set('   ');
+
+      expect(form.buildRequest().criterion).toBeUndefined();
+    });
+
+    it('drops the reference when the criterion of the AI is cleared', () => {
+      const form = open({
+        rubric: 'Look at the example',
+        gradingInstructions: 'Compare both',
+        rubricRef: { id: 'comparison', version: 1 },
+      });
+      form.openGradingInstructions.set('');
+
+      expect(form.buildRequest().criterion).toEqual({ rubric: 'Look at the example' });
+    });
+
+    it('does not count the default rubric of a new question as an edit, but saves it', () => {
+      TestBed.overrideProvider(OpenAnswerRubricService, {
+        useValue: {
+          list: () =>
+            of({
+              rubrics: [
+                {
+                  id: 'general',
+                  version: 2,
+                  title: 'General',
+                  description: '',
+                  gradingInstructions: 'Explains the concept',
+                  default: true,
+                },
+              ],
+            }),
+          suggest: () => EMPTY,
+        },
+      });
+      const fixture = TestBed.createComponent(TheoryItemFormComponent);
+      fixture.componentRef.setInput('type', 'OPEN_ANSWER');
+      fixture.detectChanges();
+      const form = fixture.componentInstance;
+
+      expect(form.openGradingInstructions()).toBe('Explains the concept');
+      expect(form.dirty()).toBe(false);
+      expect(form.buildRequest().criterion).toEqual({
+        gradingInstructions: 'Explains the concept',
+        rubricRef: { id: 'general', version: 2 },
+      });
+
+      form.openGradingInstructions.set('Explains the concept with an example');
+      expect(form.dirty()).toBe(true);
+    });
+
+    it('counts a changed reference as an edit', () => {
+      const form = open({ gradingInstructions: 'Compare both' });
+      form.openRubricRef.set({ id: 'comparison', version: 1 });
+
+      expect(form.dirty()).toBe(true);
+    });
   });
 });
