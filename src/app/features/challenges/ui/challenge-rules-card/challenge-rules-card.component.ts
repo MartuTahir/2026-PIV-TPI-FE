@@ -174,7 +174,9 @@ export class ChallengeRulesCardComponent {
     // The engine stores flat experience points (`settings.xp`), not a multiplier of the base.
     const xp = settings.xp;
     if (xp !== null && (!Number.isInteger(xp) || xp < 0 || xp > MAX_XP_POINTS)) {
-      errors['xpMultiplier'] = t('challengeSettings.validation.xpPoints', { maximum: MAX_XP_POINTS });
+      errors['xpMultiplier'] = t('challengeSettings.validation.xpPoints', {
+        maximum: MAX_XP_POINTS,
+      });
     }
 
     // The engine refuses items without any allowed effect.
