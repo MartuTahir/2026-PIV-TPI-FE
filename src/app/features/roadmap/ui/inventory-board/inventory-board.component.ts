@@ -65,6 +65,9 @@ export class InventoryBoardComponent {
   /** Ids of the items that cannot take one more unit because the backpack is full. */
   readonly blocked = input<ReadonlySet<string>>(new Set());
 
+  /** Ids of the items whose next press takes them out of the team. */
+  readonly removing = input<ReadonlySet<string>>(new Set());
+
   /** True while the data may be out of date: nothing can be picked then. */
   readonly locked = input(false);
 

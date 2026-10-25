@@ -19475,6 +19475,7 @@
     "title": "MI INVENTARIO",
     "lives": "{{ current }} de {{ max }} vidas",
     "livesCurrent": "{{ current }} vidas",
+    "livesOver": "{{ current }} vidas (el máximo del curso ahora es {{ max }})",
     "tally": "{{ free }} disponibles · {{ reserved }} reservadas · {{ coins }} monedas",
     "board": {
       "title": "Mi mochila",
@@ -19486,7 +19487,8 @@
       "tipPress": "Tocá para sumarlo a tu equipo o sacarlo.",
       "tipMore": "Tocá para sumar otra unidad.",
       "tipFull": "Tu equipo está lleno. Sacá un ítem para sumar este.",
-      "tipLocked": "Tus datos están desactualizados. Esperá a que se actualicen.",
+      "tipRemove": "Tocá para sacarlo de tu equipo.",
+      "tipLocked": "Tus datos están desactualizados. Tocá «volver a intentar» arriba para actualizarlos.",
       "type": "Tipo de desafío",
       "typeAny": "Todos"
     },
@@ -19496,12 +19498,13 @@
       "teamHint": "Tocá un ítem del equipo para sacar una unidad.",
       "teamEmpty": "Todavía no elegiste ítems.",
       "full": "Tu equipo está lleno. Sacá un ítem para sumar otro.",
-      "stale": "Tus datos están desactualizados. Esperá a que se actualicen para equipar.",
+      "stale": "Tus datos están desactualizados. Tocá «volver a intentar» para actualizarlos y poder equipar.",
       "equip": "Equipar ({{ count }})",
       "saveTeam": "Guardar equipo",
       "saving": "Guardando..."
     },
     "equipErrorTitle": "No se pudo equipar",
+    "equipSomeGone": "Alguna unidad ya no estaba disponible (por ejemplo, está en uso en un desafío) y no se equipó. El resto se guardó.",
     "equipTooMany": "Mientras tanto se equipó algo desde otro lado y tu equipo ya no entra en la mochila. No se cambió nada: sacá un ítem y probá de nuevo.",
     "noneToEquipTitle": "No tenés ítems para equipar ahora",
     "noneToEquipBody": "Los ítems que están en uso o que ya se gastaron no aparecen acá.",

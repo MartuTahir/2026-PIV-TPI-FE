@@ -162,7 +162,7 @@ export class MyInventoryPageComponent {
           return next.fits
             ? this.accounting
                 .replaceMyEquipment(courseId, next.ids)
-                .pipe(map(result => ({ result })))
+                .pipe(map(result => ({ result, gone: next.gone })))
             : of(null);
         }),
         takeUntilDestroyed(this.destroyRef),
@@ -179,6 +179,8 @@ export class MyInventoryPageComponent {
           }
           if (saved.result.rejected.length > 0) {
             this._equipError.set(equipmentRejectionKey(saved.result.rejected));
+          } else if (saved.gone > 0) {
+            this._equipError.set('inventoryRm.equipSomeGone');
           }
           this.inventory.update(current =>
             current

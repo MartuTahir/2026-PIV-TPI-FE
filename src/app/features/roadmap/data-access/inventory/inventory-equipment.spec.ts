@@ -11,6 +11,7 @@ import {
   isBackpackFull,
   onTopOfEquipped,
   pickedUnits,
+  pressRemoves,
   pressStack,
   sameSelection,
   withEquipped,
@@ -143,6 +144,29 @@ describe('inventory equipment', () => {
       const result = onTopOfEquipped([fresh('b', 'AVAILABLE')], ids(), ids('b'));
 
       expect(result.ids).toEqual(['b']);
+    });
+
+    it('does not send an added unit Accounting no longer lists as pickable, and counts it', () => {
+      const result = onTopOfEquipped(
+        [
+          fresh('a', 'EQUIPPED'),
+          fresh('reserved', 'RESERVED'),
+          fresh('consumed', 'CONSUMED'),
+          fresh('b', 'AVAILABLE'),
+        ],
+        ids('a'),
+        ids('a', 'b', 'reserved', 'consumed', 'unknown'),
+      );
+
+      expect([...result.ids].sort()).toEqual(['a', 'b']);
+      expect(result.gone).toBe(3);
+      expect(result.fits).toBe(true);
+    });
+
+    it('reports no unit gone when everything added is still pickable', () => {
+      const result = onTopOfEquipped([fresh('b', 'AVAILABLE')], ids(), ids('b'));
+
+      expect(result.gone).toBe(0);
     });
 
     it('does not fit when what was equipped elsewhere leaves no room for what was added', () => {
@@ -279,6 +303,33 @@ describe('inventory equipment', () => {
       const result = pressStack(stacks[0], selection, stacks);
 
       expect(result.selection).toEqual(ids('ghost', 'a'));
+    });
+  });
+
+  describe('pressRemoves', () => {
+    it('is false while one more unit can be picked', () => {
+      const stacks = equippableStacks(units('xp', 3));
+
+      expect(pressRemoves(stacks[0], ids('xp-1'), stacks)).toBe(false);
+    });
+
+    it('is true when every unit the student owns of the item is picked', () => {
+      const stacks = equippableStacks(units('xp', 2));
+
+      expect(pressRemoves(stacks[0], ids('xp-1', 'xp-2'), stacks)).toBe(true);
+    });
+
+    it('is true when units are left but the backpack has no room for them', () => {
+      const stacks = equippableStacks([...units('a', 8), ...units('b', 2)]);
+      const picked = ids(...(stacks[0].instanceIds ?? []), 'b-1');
+
+      expect(pressRemoves(stacks[1], picked, stacks)).toBe(true);
+    });
+
+    it('is false for an item with nothing picked, even when the backpack is full', () => {
+      const stacks = equippableStacks([...units('a', 9), ...units('b', 1)]);
+
+      expect(pressRemoves(stacks[1], ids(...(stacks[0].instanceIds ?? [])), stacks)).toBe(false);
     });
   });
 

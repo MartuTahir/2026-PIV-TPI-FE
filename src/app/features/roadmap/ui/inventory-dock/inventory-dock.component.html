@@ -2,9 +2,17 @@
   <h2 class="label ui-font">{{ 'inventoryRm.dock.lives' | t }}</h2>
   <div class="lives">
     @if (maxLives(); as max) {
-      <app-lives [current]="view().currentLives" [max]="max" [size]="18" />
+      <!-- Lowering the maximum keeps the lives an account already has: draw them all, say why. -->
+      <app-lives
+        [current]="view().currentLives"
+        [max]="max < view().currentLives ? view().currentLives : max"
+        [size]="18"
+      />
       <span class="lives-label ui-font">
-        {{ 'inventoryRm.lives' | t: { current: view().currentLives, max } }}
+        {{
+          (max < view().currentLives ? 'inventoryRm.livesOver' : 'inventoryRm.lives')
+            | t: { current: view().currentLives, max }
+        }}
       </span>
     } @else {
       <app-lives [current]="view().currentLives" [max]="view().currentLives" [size]="18" />
@@ -27,7 +35,7 @@
 </section>
 
 <section class="sec">
-  <h2 class="label ui-font">{{ 'inventoryRm.dock.team' | t: { count: total() } }}</h2>
+  <h2 class="label ui-font">{{ 'inventoryRm.dock.team' | t: { count: teamUnits() } }}</h2>
   @if (groups().length > 0) {
     @for (group of groups(); track group.section.scope) {
       <div class="group">
@@ -41,7 +49,7 @@
           </generic-badge>
           <span class="group-count tabular ui-font">{{ group.units }}</span>
         </div>
-        <ul class="team">
+        <ul class="team" [class.saving]="saving()" [attr.inert]="saving() ? '' : null">
           @for (entry of group.entries; track entry.stack.id) {
             <li>
               <app-accounting-item-slot

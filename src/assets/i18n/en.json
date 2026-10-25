@@ -19475,6 +19475,7 @@
     "title": "MY INVENTORY",
     "lives": "{{ current }} of {{ max }} lives",
     "livesCurrent": "{{ current }} lives",
+    "livesOver": "{{ current }} lives (the course maximum is now {{ max }})",
     "tally": "{{ free }} available · {{ reserved }} reserved · {{ coins }} coins",
     "board": {
       "title": "My backpack",
@@ -19486,7 +19487,8 @@
       "tipPress": "Tap to add it to your team or take it out.",
       "tipMore": "Tap to add another unit.",
       "tipFull": "Your team is full. Take an item out to add this one.",
-      "tipLocked": "Your data is out of date. Wait for it to update.",
+      "tipRemove": "Tap to take it out of your team.",
+      "tipLocked": "Your data is out of date. Use “try again” above to refresh it.",
       "type": "Challenge type",
       "typeAny": "All"
     },
@@ -19496,12 +19498,13 @@
       "teamHint": "Tap an item of the team to take a unit out.",
       "teamEmpty": "You have not picked any items yet.",
       "full": "Your team is full. Take an item out to add another.",
-      "stale": "Your data is out of date. Wait for it to update before equipping.",
+      "stale": "Your data is out of date. Use “try again” to refresh it before equipping.",
       "equip": "Equip ({{ count }})",
       "saveTeam": "Save team",
       "saving": "Saving..."
     },
     "equipErrorTitle": "Could not equip",
+    "equipSomeGone": "Some unit was no longer available (for example, it is in use in a challenge) and was not equipped. The rest was saved.",
     "equipTooMany": "Something was equipped from somewhere else in the meantime and your team no longer fits the backpack. Nothing was changed: take an item out and try again.",
     "noneToEquipTitle": "You have no items to equip right now",
     "noneToEquipBody": "Items that are in use or already spent do not show up here.",

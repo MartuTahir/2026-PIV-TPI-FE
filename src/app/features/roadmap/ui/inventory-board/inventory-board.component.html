@@ -50,6 +50,8 @@
                   {{ 'inventoryRm.board.tipLocked' | t }}
                 } @else if (blocked().has(stack.id)) {
                   {{ 'inventoryRm.board.tipFull' | t }}
+                } @else if (removing().has(stack.id)) {
+                  {{ 'inventoryRm.board.tipRemove' | t }}
                 } @else if (stack.quantity > 1) {
                   {{ 'inventoryRm.board.tipMore' | t }}
                 } @else {

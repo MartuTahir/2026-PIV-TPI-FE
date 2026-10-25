@@ -120,6 +120,18 @@ export function canPickMore(
 }
 
 /**
+ * True when pressing the item takes its units out of the team instead of adding one: some are
+ * picked and no other fits (all of them are picked, or the backpack has no room left).
+ */
+export function pressRemoves(
+  stack: AccountingItem,
+  selection: EquipmentSelection,
+  stacks: readonly AccountingItem[],
+): boolean {
+  return pickedUnits(stack, selection) > 0 && !canPickMore(stack, selection, stacks);
+}
+
+/**
  * True when there are units left to pick but none of them fits: the student has to take one out
  * first. Having picked everything they own is not a full backpack.
  */
@@ -180,6 +192,10 @@ export function sameSelection(a: EquipmentSelection, b: EquipmentSelection): boo
  * on this screen (something else was equipped elsewhere meanwhile). A save that only takes units
  * out always fits.
  *
+ * A unit the student added that Accounting no longer lists as pickable (a challenge reserved it,
+ * it was consumed) is not sent: the save would come back with it rejected and a team that
+ * is otherwise fine would show an error. They are counted in `gone` so the page can say so.
+ *
  * @param fresh every unit of the student as Accounting reports them now
  * @param shown the instances that were equipped when this screen read the inventory
  * @param selection the instances the student wants equipped
@@ -188,9 +204,13 @@ export function onTopOfEquipped(
   fresh: readonly BackendEquipSummaryItem[],
   shown: EquipmentSelection,
   selection: EquipmentSelection,
-): { ids: string[]; fits: boolean } {
+): { ids: string[]; fits: boolean; gone: number } {
   const removed = new Set([...shown].filter(id => !selection.has(id)));
-  const added = [...selection].filter(id => !shown.has(id));
+  const pickableNow = new Set(
+    fresh.filter(item => PICKABLE_STATUSES.includes(item.status)).map(item => item.itemInstanceId),
+  );
+  const wanted = [...selection].filter(id => !shown.has(id));
+  const added = wanted.filter(id => pickableNow.has(id));
   const equippedNow = fresh
     .filter(item => item.status === 'EQUIPPED')
     .map(item => item.itemInstanceId);
@@ -205,7 +225,11 @@ export function onTopOfEquipped(
     const scope = scopeById.get(id);
     return scope && isEquippable(scope) ? [scope] : [];
   });
-  return { ids: [...ids], fits: added.length === 0 || fitsBackpack(scopes) };
+  return {
+    ids: [...ids],
+    fits: added.length === 0 || fitsBackpack(scopes),
+    gone: wanted.length - added.length,
+  };
 }
 
 /**

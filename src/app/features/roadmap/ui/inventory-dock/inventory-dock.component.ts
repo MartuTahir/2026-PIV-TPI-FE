@@ -47,7 +47,7 @@ export class InventoryDockComponent {
   /** Every item of the team, whatever its kind of challenge, with its picked units. */
   readonly chosen = input.required<readonly ChosenStack[]>();
 
-  /** Units picked in all, as the button counts them. */
+  /** Units of the backpack picked, as the button counts them: the limit of nine applies to these. */
   readonly total = input.required<number>();
 
   /** True when no other unit fits in the backpack. */
@@ -79,6 +79,11 @@ export class InventoryDockComponent {
       const entries = this.chosen().filter(entry => entry.stack.scope === section.scope);
       return { section, entries, units: entries.reduce((sum, entry) => sum + entry.count, 0) };
     }).filter(group => group.entries.length > 0),
+  );
+
+  /** Every unit listed in the team, including equipped ones the backpack cannot list. */
+  protected readonly teamUnits = computed(() =>
+    this.chosen().reduce((sum, entry) => sum + entry.count, 0),
   );
 
   protected readonly canEquip = computed(() => this.dirty() && !this.saving() && !this.locked());

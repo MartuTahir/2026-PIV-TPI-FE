@@ -43,6 +43,7 @@ describe('InventoryBoardComponent', () => {
       stacks: AccountingItem[];
       selection: ReadonlySet<string>;
       blocked: ReadonlySet<string>;
+      removing: ReadonlySet<string>;
       locked: boolean;
     }> = {},
   ): ComponentFixture<InventoryBoardComponent> {
@@ -50,6 +51,7 @@ describe('InventoryBoardComponent', () => {
     fixture.componentRef.setInput('stacks', over.stacks ?? stacks);
     fixture.componentRef.setInput('selection', over.selection ?? new Set<string>());
     if (over.blocked) fixture.componentRef.setInput('blocked', over.blocked);
+    if (over.removing) fixture.componentRef.setInput('removing', over.removing);
     if (over.locked !== undefined) fixture.componentRef.setInput('locked', over.locked);
     fixture.detectChanges();
     return fixture;
@@ -125,6 +127,33 @@ describe('InventoryBoardComponent', () => {
     it('keeps the focus after a press with the keyboard', () => {
       const tile = pressWith(0);
       expect(document.activeElement).toBe(tile);
+    });
+  });
+
+  describe('tooltip action', () => {
+    /** Text of the tooltip the first tile opens when it gets the focus. */
+    function tipOfFirst(fixture: ComponentFixture<InventoryBoardComponent>): string {
+      tiles(fixture)[0].focus();
+      tiles(fixture)[0].dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      const tip = (fixture.nativeElement as HTMLElement).querySelector(
+        '[role="tooltip"] .tip-action',
+      );
+      return tip?.textContent?.trim() ?? '';
+    }
+
+    it('offers one more unit while the item has units left and room', () => {
+      expect(tipOfFirst(render())).toContain('sumar otra unidad');
+    });
+
+    it('says it takes the item out when the next press does, instead of offering one more', () => {
+      const fixture = render({
+        selection: new Set(stacks[0].instanceIds),
+        removing: new Set([stacks[0].id]),
+      });
+      const tip = tipOfFirst(fixture);
+      expect(tip).toContain('sacarlo de tu equipo');
+      expect(tip).not.toContain('sumar otra unidad');
     });
   });
 

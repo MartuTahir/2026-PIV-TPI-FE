@@ -73,6 +73,10 @@
   color: var(--text-muted);
 }
 
+.team.saving {
+  opacity: 0.55;
+}
+
 .team {
   display: flex;
   flex-wrap: wrap;

@@ -23,6 +23,7 @@ import {
   fitsFilter,
   isBackpackFull,
   pickedUnits,
+  pressRemoves,
   pressStack,
   sameSelection,
   type EquipmentFilter,
@@ -142,6 +143,16 @@ export class InventoryHudComponent {
       ),
   );
 
+  /** Items whose next press takes them out of the team, so the tooltip does not say "add". */
+  protected readonly removing = computed(
+    () =>
+      new Set(
+        this.visible()
+          .filter(stack => pressRemoves(stack, this.selection(), this.stacks()))
+          .map(stack => stack.id),
+      ),
+  );
+
   protected readonly full = computed(() => isBackpackFull(this.selection(), this.stacks()));
 
   /** Equipped items the backpack cannot list (a scope with no row): shown in the team to remove. */
@@ -157,8 +168,12 @@ export class InventoryHudComponent {
       .filter(entry => entry.count > 0),
   );
 
+  /**
+   * Units of the backpack picked: what the button and the limit of nine count. Equipped units of
+   * a scope with no row are listed in the team to be removed, but they are not part of the backpack.
+   */
   protected readonly total = computed(() =>
-    this.chosen().reduce((sum, entry) => sum + entry.count, 0),
+    this.stacks().reduce((sum, stack) => sum + pickedUnits(stack, this.selection()), 0),
   );
 
   protected readonly dirty = computed(() => differsFrom(this.selection(), this.equipped()));

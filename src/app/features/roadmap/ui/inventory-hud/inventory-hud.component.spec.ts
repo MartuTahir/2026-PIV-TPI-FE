@@ -289,8 +289,9 @@ describe('InventoryHudComponent', () => {
       };
       const fixture = render(view({ items: [stray, ...generalItems(9)] }));
       for (const tile of tiles(fixture)) press(fixture, tile);
-      // Nine of the backpack plus the stray one that stays out of the count.
+      // The team lists the stray one too, but the button and the limit count the backpack only.
       expect(text(fixture)).toContain('Tu equipo · 10');
+      expect(equipButton(fixture).textContent).toContain('Equipar (9)');
     });
 
     it('ignores presses and the button while the data is out of date', () => {
@@ -299,7 +300,9 @@ describe('InventoryHudComponent', () => {
       fixture.componentInstance.equip.subscribe(ids => emitted.push(ids));
       press(fixture, tiles(fixture)[0]);
       expect(text(fixture)).toContain('Tu equipo · 1');
-      expect(text(fixture)).toContain('Esperá a que se actualicen para equipar');
+      expect(text(fixture)).toContain(
+        'Tocá «volver a intentar» para actualizarlos y poder equipar',
+      );
       expect(equipButton(fixture).disabled).toBe(true);
       expect(emitted).toHaveLength(0);
     });

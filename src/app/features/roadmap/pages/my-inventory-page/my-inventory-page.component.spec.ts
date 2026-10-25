@@ -459,6 +459,19 @@ describe('MyInventoryPageComponent', () => {
       expect([...saves[0].itemInstanceIds].sort()).toEqual([HINT, LIFE, 'other-tab'].sort());
     });
 
+    it('does not send a unit that was reserved meanwhile, and tells the student', async () => {
+      freshAnswer = of({
+        items: backendItems(view()).map(item =>
+          item.itemInstanceId === LIFE ? { ...item, status: 'RESERVED' as const } : item,
+        ),
+      });
+      saveAnswer = of({ equipped: [HINT], unequipped: [], rejected: [] });
+      const fixture = await render();
+      await pickFirstAndEquip(fixture);
+      expect(saves[0].itemInstanceIds).toEqual([HINT]);
+      expect(text(fixture)).toContain('Alguna unidad ya no estaba disponible');
+    });
+
     it('does not save, and says so, when what was equipped elsewhere leaves no room', async () => {
       const nine = Array.from({ length: 9 }, (_, i) => equippedElsewhere(`other-${i}`));
       freshAnswer = of({ items: [...backendItems(view()), ...nine] });

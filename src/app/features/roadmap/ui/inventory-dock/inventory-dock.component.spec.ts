@@ -62,6 +62,22 @@ describe('InventoryDockComponent', () => {
     expect(root(render({ maxLives: null })).textContent).toContain('3 vidas');
   });
 
+  it('draws every life and says why when the account has more than the new maximum', () => {
+    // Lowering the maximum keeps the lives an account already has: 3 lives against a maximum of 2.
+    const fixture = render({ maxLives: 2 });
+    expect(root(fixture).textContent).toContain('3 vidas (el máximo del curso ahora es 2)');
+    expect(root(fixture).textContent).not.toContain('3 de 2 vidas');
+    expect(root(fixture).querySelectorAll('app-lives app-pixel-icon')).toHaveLength(3);
+  });
+
+  it('makes the team tiles inert while the selection is being saved', () => {
+    const chosen = [{ stack: stacks[0], count: 1 }];
+    const idle = render({ chosen, total: 1 });
+    expect(root(idle).querySelector('.team')?.hasAttribute('inert')).toBe(false);
+    const saving = render({ chosen, total: 1, saving: true });
+    expect(root(saving).querySelector('.team')?.hasAttribute('inert')).toBe(true);
+  });
+
   it('lists the picked items as tiles and tells what to do with them', () => {
     const fixture = render({ chosen: [{ stack: stacks[0], count: 1 }], total: 1 });
     expect(root(fixture).querySelectorAll('.team generic-item-tile')).toHaveLength(1);
@@ -148,7 +164,9 @@ describe('InventoryDockComponent', () => {
     it('is off when the data is out of date, with the reason', () => {
       const fixture = render({ dirty: true, total: 2, locked: true });
       expect(button(fixture).disabled).toBe(true);
-      expect(root(fixture).textContent).toContain('Esperá a que se actualicen para equipar');
+      expect(root(fixture).textContent).toContain(
+        'Tocá «volver a intentar» para actualizarlos y poder equipar',
+      );
     });
   });
 
