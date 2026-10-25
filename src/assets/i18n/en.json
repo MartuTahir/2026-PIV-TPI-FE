@@ -3247,16 +3247,14 @@
   "auth": {
     "activate": {
       "title": "Activate account",
-      "success": "Your account was activated. You can sign in now.",
+      "success": "Your account was activated. You can now sign in.",
       "login": "Sign in",
-      "requestLink": "Ask for a new link",
-      "prompt": "Press the button to activate your account. For security, we do not activate it automatically when the link is opened.",
+      "prompt": "Press the button to activate your account. For security, we do not activate it automatically when you open the link.",
       "activating": "Activating...",
       "activate": "Activate my account",
       "errors": {
-        "noToken": "The link has no valid token.",
-        "invalidLink": "The activation link is invalid or has expired.",
-        "failed": "We couldn't activate the account. Try again."
+        "noToken": "The link does not have a valid token.",
+        "invalidLink": "The activation link is invalid or has expired."
       }
     },
     "gates": {
@@ -3501,7 +3499,7 @@
       "validatingCopy": "The Courses system still has to validate your roster entry. This happens automatically and there is nothing you can do to speed it up — but you can check again at any time.",
       "stillPendingEmail": "Your email has not been verified yet.",
       "stillPending": "It is still pending. Try again later.",
-      "nowActive": "Your account is now active! Sign in again so it refreshes.",
+      "nowActive": "Your account is now active! Sign in again to refresh it.",
       "reLogin": "Sign in again",
       "checking": "Checking…",
       "check": "Check status",
@@ -3524,7 +3522,8 @@
       "successText": "If the email is registered, you will receive a new activation link shortly.",
       "backToLogin": "Back to login",
       "sending": "Sending…",
-      "send": "Resend link"
+      "send": "Resend link",
+      "error": "We could not process the request. Try again in a moment."
     },
     "resetPassword": {
       "title": "New password",
@@ -6636,6 +6635,26 @@
         "one": "1 person online",
         "many": "{{ count }} people online"
       }
+    },
+    "desk": {
+      "railLabel": "Courses and people",
+      "title": "Chat",
+      "loadingPeople": "Loading people",
+      "myCourses": "My courses",
+      "groupRoom": "Group room",
+      "teacherOf": "{{ name }} · Teacher",
+      "studentOf": "{{ name }} · Student",
+      "adminOf": "{{ name }} · Admin",
+      "noCourses": "You have no active courses to chat in.",
+      "pickCourse": "Choose a course to see who you can talk to.",
+      "administration": "Administration",
+      "adminsError": "The list of administrators could not be loaded.",
+      "noAdmins": "There are no administrators to open a chat with.",
+      "coursesError": "The chat courses could not be read.",
+      "notEnabled": "That conversation is not enabled yet.",
+      "openError": "The conversation could not be opened.",
+      "pickPersonTitle": "Choose who to talk to",
+      "pickPersonLead": "On the left you will find your courses, the group room and the people. The message opens in this panel."
     }
   },
   "theoretical": {
@@ -7456,7 +7475,7 @@
         "curveGrowing": "The XP of the level curve ({{ key }}) must be strictly increasing from one level to the next.",
         "numericType": "The data type for {{ key }} must be numeric."
       },
-    "errors": {
+      "errors": {
         "valueRequired": "The value is required.",
         "fieldsNeedNumber": "Fill in every field with a number.",
         "extraNameRequired": "Give each new option a name.",
@@ -10688,6 +10707,42 @@
           "oneIsEnough": "One is enough to enter; you can link the others later from your profile.",
           "invitationEmail": "The provider email must match the invitation email."
         }
+      }
+    },
+    "avatar": {
+      "title": "Choose your avatar",
+      "lead": "Choose an avatar for your profile."
+    },
+    "tour": {
+      "title": "Welcome to the platform!",
+      "lead": "Let's take a quick tour so you know where everything is.",
+      "homeTitle": "Home",
+      "homeBody": "Here you will see your upcoming deliveries and your grades.",
+      "finish": "Finish tour"
+    },
+    "errors": {
+      "confirm": "We could not confirm the onboarding. Try again.",
+      "tour": "We could not register the tour. Try again.",
+      "complete": "We could not complete the onboarding. Try again."
+    },
+    "gitLink": {
+      "working": "We are linking your account…",
+      "retrying": "Retrying…",
+      "cancelled": "You cancelled the authorization. You can try again.",
+      "success": "Done, we linked your {{ provider }} account.",
+      "errors": {
+        "invalidState": "The link expired or was already used. Try again.",
+        "userMismatch": "Another session started this link. Start the process again.",
+        "alreadyLinked": "You already have a {{ provider }} account linked to this account.",
+        "accountTaken": "This {{ provider }} account is already used by another account.",
+        "notLinked": "There is no {{ provider }} account to unlink.",
+        "notSupported": "{{ provider }} is not available right now.",
+        "unavailable": "{{ provider }} did not respond. Try again in a few minutes.",
+        "generic": "We could not complete the link. Try again.",
+        "restart": "We could not restart the link. Try again.",
+        "emailMismatch": "The email of your {{ provider }} does not match the one of your account.",
+        "emailMismatchDetail": "The {{ provider }} @{{ username }} has the email {{ providerEmail }}, but your account uses {{ accountEmail }}.",
+        "emailMismatchAdvice": "Change the verified primary email of your {{ provider }} (or use another {{ provider }} account) and try again."
       }
     }
   },
@@ -20095,7 +20150,9 @@
       "all": "All",
       "results": "{{ count }} results",
       "resultsOne": "1 result",
-      "more": "More filters"
+      "more": "More filters",
+      "selectAll": "Select all",
+      "clearSelection": "Clear"
     },
     "pagination": {
       "showing": "Showing",
@@ -21029,6 +21086,12 @@
       "discordThreadTitle": "Discord Threads & Forum Channels",
       "discordThreadStep1": "The Thread ID allows the Webhook to post directly inside a thread or forum channel rather than the root.",
       "discordThreadStep2": "Copy the thread ID by right-clicking the channel or thread with Developer Mode enabled in Discord."
+    },
+    "externalLinks": {
+      "label": "External groups of the course",
+      "title": "Course groups",
+      "joinTelegram": "Join Telegram",
+      "joinDiscord": "Join Discord"
     }
   },
   "challenges": {

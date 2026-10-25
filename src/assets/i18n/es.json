@@ -3249,14 +3249,12 @@
       "title": "Activar cuenta",
       "success": "Tu cuenta fue activada. Ya podés iniciar sesión.",
       "login": "Iniciar sesión",
-      "requestLink": "Pedir un nuevo enlace",
       "prompt": "Presioná el botón para activar tu cuenta. Por seguridad, no la activamos automáticamente al abrir el enlace.",
       "activating": "Activando...",
       "activate": "Activar mi cuenta",
       "errors": {
         "noToken": "El enlace no tiene un token válido.",
-        "invalidLink": "El enlace de activación es inválido o ya venció.",
-        "failed": "No pudimos activar la cuenta. Probá de nuevo."
+        "invalidLink": "El enlace de activación es inválido o ya venció."
       }
     },
     "gates": {
@@ -3524,7 +3522,8 @@
       "successText": "Si el email está registrado, vas a recibir un nuevo enlace de activación en breve.",
       "backToLogin": "Volver a iniciar sesión",
       "sending": "Enviando…",
-      "send": "Reenviar enlace"
+      "send": "Reenviar enlace",
+      "error": "No pudimos procesar el pedido. Probá de nuevo en un momento."
     },
     "resetPassword": {
       "title": "Nueva contraseña",
@@ -6636,6 +6635,26 @@
         "one": "1 persona en línea",
         "many": "{{ count }} personas en línea"
       }
+    },
+    "desk": {
+      "railLabel": "Cursos y personas",
+      "title": "Chat",
+      "loadingPeople": "Cargando personas",
+      "myCourses": "Mis cursos",
+      "groupRoom": "Sala grupal",
+      "teacherOf": "{{ name }} · Docente",
+      "studentOf": "{{ name }} · Alumno",
+      "adminOf": "{{ name }} · Admin",
+      "noCourses": "No tenés cursos activos para chatear.",
+      "pickCourse": "Elegí un curso para ver con quién podés hablar.",
+      "administration": "Administración",
+      "adminsError": "No se pudo cargar la lista de administradores.",
+      "noAdmins": "No hay administradores para abrir un chat.",
+      "coursesError": "No se pudieron leer los cursos del chat.",
+      "notEnabled": "Esa conversación todavía no está habilitada.",
+      "openError": "No se pudo abrir la conversación.",
+      "pickPersonTitle": "Elegí con quién hablar",
+      "pickPersonLead": "A la izquierda están tus cursos, la sala grupal y las personas. El mensaje se abre en este panel."
     }
   },
   "theoretical": {
@@ -7456,7 +7475,7 @@
         "curveGrowing": "El XP de la curva de niveles ({{ key }}) debe ser estrictamente creciente de un nivel al siguiente.",
         "numericType": "El tipo de dato para {{ key }} debe ser numérico."
       },
-    "errors": {
+      "errors": {
         "valueRequired": "El valor es obligatorio.",
         "fieldsNeedNumber": "Completá todos los campos con un número.",
         "extraNameRequired": "Poné un nombre a cada opción nueva.",
@@ -10688,6 +10707,42 @@
           "oneIsEnough": "Con uno alcanza para ingresar; los otros podés vincularlos más tarde desde tu perfil.",
           "invitationEmail": "El email del proveedor debe coincidir con el email de la invitación."
         }
+      }
+    },
+    "avatar": {
+      "title": "Elegí tu avatar",
+      "lead": "Elegí un avatar para tu perfil."
+    },
+    "tour": {
+      "title": "¡Bienvenido/a a la plataforma!",
+      "lead": "Hagamos un recorrido rápido para que sepas dónde está todo.",
+      "homeTitle": "Inicio",
+      "homeBody": "Acá vas a ver tus próximas entregas y tus calificaciones.",
+      "finish": "Finalizar recorrido"
+    },
+    "errors": {
+      "confirm": "No pudimos confirmar el onboarding. Probá de nuevo.",
+      "tour": "No pudimos registrar el tour. Probá de nuevo.",
+      "complete": "No pudimos completar el onboarding. Probá de nuevo."
+    },
+    "gitLink": {
+      "working": "Estamos vinculando tu cuenta…",
+      "retrying": "Reintentando…",
+      "cancelled": "Cancelaste la autorización. Podés volver a intentar.",
+      "success": "Listo, vinculamos tu cuenta de {{ provider }}.",
+      "errors": {
+        "invalidState": "La vinculación venció o ya se usó. Volvé a intentar.",
+        "userMismatch": "Esta vinculación la empezó otra sesión. Volvé a iniciar el proceso.",
+        "alreadyLinked": "Ya tenés una cuenta de {{ provider }} vinculada a esta cuenta.",
+        "accountTaken": "Este {{ provider }} ya está usado por otra cuenta.",
+        "notLinked": "No hay una cuenta de {{ provider }} para desvincular.",
+        "notSupported": "{{ provider }} no está disponible ahora.",
+        "unavailable": "{{ provider }} no respondió. Probá de nuevo en unos minutos.",
+        "generic": "No pudimos completar la vinculación. Probá de nuevo.",
+        "restart": "No pudimos reiniciar la vinculación. Probá de nuevo.",
+        "emailMismatch": "El mail de tu {{ provider }} no coincide con el de tu cuenta.",
+        "emailMismatchDetail": "El {{ provider }} @{{ username }} tiene el mail {{ providerEmail }}, pero tu cuenta usa {{ accountEmail }}.",
+        "emailMismatchAdvice": "Cambiá el mail principal verificado de tu {{ provider }} (o usá otra cuenta de {{ provider }}) y reintentá."
       }
     }
   },
@@ -20095,7 +20150,9 @@
       "all": "Todos",
       "results": "{{ count }} resultados",
       "resultsOne": "1 resultado",
-      "more": "Más filtros"
+      "more": "Más filtros",
+      "selectAll": "Seleccionar todos",
+      "clearSelection": "Limpiar"
     },
     "pagination": {
       "showing": "Mostrando",
@@ -21029,6 +21086,12 @@
       "discordThreadTitle": "Hilos y Canales Foro de Discord",
       "discordThreadStep1": "El Thread ID permite que el Webhook publique directamente dentro de un hilo o canal foro en lugar de en la raíz.",
       "discordThreadStep2": "Copiá el ID del hilo haciendo clic derecho sobre el canal o hilo con el Modo Desarrollador activado en Discord."
+    },
+    "externalLinks": {
+      "label": "Grupos externos del curso",
+      "title": "Grupos del curso",
+      "joinTelegram": "Unirme a Telegram",
+      "joinDiscord": "Unirme a Discord"
     }
   },
   "challenges": {

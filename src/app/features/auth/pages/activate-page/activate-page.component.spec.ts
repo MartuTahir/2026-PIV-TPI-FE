@@ -11,12 +11,13 @@ describe('ActivatePageComponent', () => {
   async function create(
     token: string | null,
     activate = vi.fn(),
+    lang: 'es' | 'en' = 'es',
   ): Promise<ComponentFixture<ActivatePageComponent>> {
     await TestBed.configureTestingModule({
       imports: [ActivatePageComponent],
       providers: [
         provideRouter([]),
-        provideSpanishI18n(),
+        lang === 'en' ? provideEnglishI18n() : provideSpanishI18n(),
         { provide: AuthService, useValue: { activate } },
         {
           provide: ActivatedRoute,
@@ -36,6 +37,18 @@ describe('ActivatePageComponent', () => {
     const fixture = await create(null);
 
     expect(alert(fixture)?.textContent?.trim()).toBe('El enlace no tiene un token válido.');
+  });
+
+  it('writes the page, the button and the token error in English', async () => {
+    const missing = await create(null, vi.fn(), 'en');
+    expect(alert(missing)?.textContent?.trim()).toBe('The link does not have a valid token.');
+    TestBed.resetTestingModule();
+
+    const fixture = await create('abc', vi.fn(), 'en');
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Press the button to activate your account.');
+    expect(text).toContain('Activate my account');
+    expect(text).not.toContain('Activar');
   });
 
   it('shows nothing urgent before the person asks to activate', async () => {
