@@ -614,6 +614,8 @@ export class CourseMapPageComponent {
   readonly removeTarget = signal<{ sectionId: string; id: string; label: string } | null>(null);
   /** Nodes that require the selected one: name and id, to warn and to open their prerequisites. */
   readonly removeDependents = signal<readonly { id: string; name: string }[]>([]);
+  /** 1: the plain confirmation; 2: the teacher already pressed delete and is asked again. */
+  readonly removeStep = signal<1 | 2>(1);
   readonly collapsed = signal<string[]>([]);
   readonly showMinimap = signal(true);
   /**
@@ -3345,12 +3347,14 @@ export class CourseMapPageComponent {
       .filter(connection => connection.nodeOriginId === s.id)
       .map(connection => connection.nodeDestinationId);
     this.removeDependents.set(dependents.map(id => ({ id, name: this.nodeNameOf(id) })));
+    this.removeStep.set(1);
     this.removeTarget.set({ sectionId: s.sectionId, id: s.id, label: s.label });
   }
 
   confirmRemoveSelected(): void {
     const target = this.removeTarget();
     this.removeTarget.set(null);
+    this.removeStep.set(1);
     if (!target) return;
     this.store.removeActivity(target.sectionId, target.id, () => {
       if (this.selId() === target.id) this.selId.set('');
@@ -3361,6 +3365,20 @@ export class CourseMapPageComponent {
 
   cancelRemoveSelected(): void {
     this.removeTarget.set(null);
+    this.removeStep.set(1);
+  }
+
+  /**
+   * The first press only warns when something depends on the node: the dialog switches to the
+   * second question instead of sending a delete the backend will refuse. Without dependents it
+   * goes straight to the request.
+   */
+  requestRemoveConfirmation(): void {
+    if (this.removeDependents().length === 0) {
+      this.confirmRemoveSelected();
+      return;
+    }
+    this.removeStep.set(2);
   }
 
   removeSelectedEdge(): void {

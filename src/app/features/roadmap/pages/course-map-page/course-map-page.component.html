@@ -1206,23 +1206,45 @@
       </generic-callout>
     }
 
+    @if (removeStep() === 2) {
+      <generic-callout tone="danger" density="compact" [title]="'courseMap.deleteSureTitle' | t">
+        <p class="side-text">
+          {{ 'courseMap.deleteSureBody' | t: { name: target.label } }}
+        </p>
+      </generic-callout>
+    }
+
     <div class="side-actions">
       <generic-button variant="ghost" size="sm" (click)="cancelRemoveSelected()">
         {{ 'common.actions.cancel' | t }}
       </generic-button>
-      @if (removeDependents().length > 0) {
+      @if (removeStep() === 1) {
+        @if (removeDependents().length > 0) {
+          <a
+            genericButton
+            variant="secondary"
+            size="sm"
+            [routerLink]="requirementsLink('node', removeDependents()[0].id)"
+          >
+            {{ 'courseMap.deleteChangePrerequisites' | t }}
+          </a>
+        }
+        <generic-button variant="danger" size="sm" (click)="requestRemoveConfirmation()">
+          {{ 'courseMap.delete' | t }}
+        </generic-button>
+      } @else {
         <a
           genericButton
           variant="secondary"
           size="sm"
           [routerLink]="requirementsLink('node', removeDependents()[0].id)"
         >
-          {{ 'courseMap.deleteChangePrerequisites' | t }}
+          {{ 'courseMap.deleteBackToPrerequisites' | t }}
         </a>
+        <generic-button variant="danger" size="sm" (click)="confirmRemoveSelected()">
+          {{ 'courseMap.deleteSure' | t }}
+        </generic-button>
       }
-      <generic-button variant="danger" size="sm" (click)="confirmRemoveSelected()">
-        {{ 'courseMap.delete' | t }}
-      </generic-button>
     </div>
   </generic-modal>
 }
