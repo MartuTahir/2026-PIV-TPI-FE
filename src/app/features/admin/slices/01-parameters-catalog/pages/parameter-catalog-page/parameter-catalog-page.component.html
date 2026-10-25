@@ -18,8 +18,6 @@
       [(value)]="searchQuery"
     />
     @if (exportableRows().length > 0) {
-      <!-- TODO(ui-kit): GenericDropdown has no size input; its trigger stays at 32px next to the
-           38px search until the kit offers one. -->
       <generic-dropdown
         align="right"
         [label]="'admin.backoffice.parameters.export' | t"
