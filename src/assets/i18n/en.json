@@ -13452,6 +13452,7 @@
       "myProgress": "My progress",
       "myAttempts": "My attempts",
       "general": "General",
+      "dashboard": "Summary",
       "chat": "Chat",
       "participants": "Participants",
       "attendance": "Attendance",
@@ -13488,6 +13489,10 @@
       "calibrationWizard": {
         "title": "Calibrate with a draft",
         "description": "Pick the resources, add skills and start a calibration"
+      },
+      "dashboard": {
+        "title": "Summary",
+        "description": "Enrollment, attendance, progress and XP of the whole cohort."
       },
       "participants": {
         "title": "Participants",
@@ -17045,7 +17050,8 @@
         "subtitle": "Its code replaces what is in the editor.",
         "dropzoneLabel": "Drag the .html file",
         "dropzoneHint": "or click to choose it",
-        "maxSize": "Up to {{ mb }} MB"
+        "maxSize": "Up to {{ mb }} MB",
+        "rejectionMessage": "File {{ name }} exceeds the {{ mb }} MB limit. Select a smaller file or compress it before continuing."
       }
     }
   },
@@ -23304,7 +23310,8 @@
         "conflict": "{{ filename }}: the post or community does not accept attachments.",
         "serverRejected": "{{ filename }}: the server rejected this file."
       },
-      "success": "Attachments uploaded."
+      "success": "Attachments uploaded.",
+      "rejectionMessage": "File {{ name }} exceeds the {{ maxSizeMb }} MB limit. Select a smaller file or compress it before continuing."
     },
     "moderators": {
       "status": {
@@ -25058,6 +25065,101 @@
       "title": "Course Dashboard",
       "subtitle": "Academic metrics, performance, and overall cohort activity",
       "cohortSelector": "Selected Cohort",
+      "summary": {
+        "loading": "Loading the cohort summary…",
+        "updatedAt": "Courses data as of {{ date }}",
+        "progress": {
+          "title": "Progress and activity",
+          "loading": "Loading the cohort progress…",
+          "updatedAt": "Roadmap data as of {{ date }}",
+          "averageProgress": "Average progress",
+          "averageXp": "Average XP",
+          "active": "Active in the last 7 days",
+          "activeHint": "Out of {{ total }} students of the roadmap. It counts learning activity, not logins.",
+          "notAvailable": "Not available",
+          "reason": {
+            "noData": "This cohort has no activity or completed nodes yet.",
+            "insufficientSample": "Statistics not available because of the minimum sample rule.",
+            "unavailable": "The service did not report this figure."
+          },
+          "error": {
+            "title": "We couldn't load the progress",
+            "description": "The progress service didn't respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You don't have access to this progress",
+            "description": "It's available to whoever manages the course and to the teacher who owns the cohort."
+          }
+        },
+        "xp": {
+          "title": "XP generated per week",
+          "loading": "Loading the weekly XP…",
+          "updatedAt": "Roadmap data as of {{ date }}",
+          "period": "Last {{ weeks }} weeks, up to {{ to }}. It doesn't change the cards above.",
+          "caption": "XP generated per week in the last {{ weeks }} weeks, up to {{ to }}",
+          "weekColumn": "Week",
+          "xpColumn": "XP generated",
+          "activeColumn": "Active students",
+          "weekLabel": "Week {{ week }} ({{ range }})",
+          "notAvailable": "Not available",
+          "noData": {
+            "title": "There is no XP in these weeks yet",
+            "description": "Once students start earning XP, you will see it here week by week."
+          },
+          "insufficientSample": {
+            "title": "Series not available because of the minimum sample rule",
+            "description": "With few students the weekly XP is not shown, as it would be one person's."
+          },
+          "unavailable": {
+            "title": "We couldn't read the series",
+            "description": "The progress service sent weeks that can't be shown."
+          },
+          "error": {
+            "title": "We couldn't load the weekly XP",
+            "description": "The progress service didn't respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You don't have access to the weekly XP",
+            "description": "It's available to whoever manages the course and to the teacher who owns the cohort."
+          }
+        },
+        "error": {
+          "title": "We couldn't load the summary",
+          "description": "The courses service didn't respond. Try again in a few minutes."
+        },
+        "forbidden": {
+          "title": "You don't have access to this summary",
+          "description": "It's available to whoever manages the course and to teaching staff with edit permission."
+        },
+        "enrollment": {
+          "title": "Enrollment",
+          "validated": "Validated enrollments",
+          "pending": "Pending",
+          "rejected": "Rejected",
+          "withdrawn": "Withdrawals",
+          "withdrawnHint": "Counted apart: they are not part of the enrollments.",
+          "empty": "This cohort has no enrollments, withdrawals or invitations yet.",
+          "unfinished": "Invitations not completed past the deadline",
+          "unfinishedHint": "The cohort has no alert period configured.",
+          "unfinishedHintDays": "Cohort alert days: {{ days }}. They have not finished enrolling.",
+          "groups": "Groups",
+          "team": "Assigned team members",
+          "teamHint": "Includes whoever manages the course."
+        },
+        "attendance": {
+          "title": "Attendance",
+          "average": "Average attendance",
+          "classes": "Classes given",
+          "flagged": "Students flagged for attendance",
+          "flaggedHint": "They reached the cohort's absence threshold.",
+          "notAvailable": "Not available",
+          "reason": {
+            "noData": "No classes have been given yet.",
+            "insufficientSample": "Average not available because of the minimum sample rule.",
+            "unavailable": "The service did not report the average."
+          }
+        }
+      },
       "kpis": {
         "enrollment": "Total Enrollment",
         "activeStudents": "Active Students",
