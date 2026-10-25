@@ -117,6 +117,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       'Vista de nodos',
       'Personaje guía',
       'Roadmaps',
+      'Mapa de aprendizaje',
     ]);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
     expect(page.textContent).toContain('map view');

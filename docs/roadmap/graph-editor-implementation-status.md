@@ -1,21 +1,40 @@
 # Unified graph editor — implementation handoff
 
-Branch: `feature/roadmap-unified-editor`. Base: the documentation cherry-pick `0182d705a`. The intended product is specified in [graph-editor-requirements.md](graph-editor-requirements.md) and [graph-editor-handoff.md](graph-editor-handoff.md). This branch contains an initial domain increment, not a finished graph screen.
+Branch: `feature/roadmap-unified-editor`. The intended product is specified in [graph-editor-requirements.md](graph-editor-requirements.md) and [graph-editor-handoff.md](graph-editor-handoff.md). The branch now has the shared domain policy wired into the existing editors and a first version of the teacher graph screen. It is not the finished product: see the gaps below.
 
 ## Implemented in this branch
 
-- `domain/prerequisite-policy.ts` introduces typed node/section identities and a shared pure validator for missing, self, optional, boundary, containment, and cycle cases. Candidate order does not affect eligibility. Mandatory content remains eligible under DEC-023.
-- `domain/unlock-rules.ts` uses that validator for node and section candidates across units. Saved invalid references remain available to remove. The `misplaced` field remains for caller compatibility, but order no longer marks a candidate invalid.
-- `roadmap.store.ts` preserves rules and connections when reordering a node. It no longer sends unlink mutations or announces removed restrictions after a reorder.
-- Adjacent domain and store specs were adjusted; new policy specs cover typed ID collisions, nested rule projections, optional content, indirect cycles, and section containment.
+### Shared domain policy
 
-## Next implementation steps
+- `domain/prerequisite-policy.ts` validates typed node/section identities for missing, self, optional, boundary, containment and cycle cases. Display order never affects eligibility; mandatory content stays eligible under DEC-023. `describePrerequisiteRejection` turns the reasons into translated text (`prerequisitePolicy.reason.*`).
+- `domain/unlock-rules.ts` (node and unit rule candidates, used by the wizard and the section embed) uses that policy.
+- `domain/requirement-picker.ts`: `requirementCanvasOf` offers every unit and node of the course with policy reasons; `draftFromRule` keeps refused or unknown saved leaves in the draft (`invalid`) instead of dropping them; `invalidDraftLeafIds` is the save-boundary check; `applyCandidateBatch` applies a batch all or nothing to the active group or as a new AND/OR group; `addEmptyDraftGroup` creates an empty subgroup. Removing a leaf only prunes groups that removal emptied. The summary shows only a positive minimum XP; an explicit `0` is still kept in the rule.
+- `domain/semantic-move.ts`: preflight of an explicit unit change. It compares every saved dependency before and after the move and reports only the new violations. With today's untyped wire leaves, a node move cannot create a containment or cycle violation, so it currently always passes; it becomes meaningful once typed mixed leaves exist.
+- `domain/graph-editor-projection.ts`: nodes with a deterministic one-row-per-unit layout, `requires` relations derived from saved rules, informational relations with their own identity, the presentation filter, and the pairs the kit graph can draw.
 
-1. Connect `prerequisitePolicy` to the requirements picker page, node/unit wizard, graph connect mode, and final save boundary. Show translated rejection reasons. The picker still uses old order-based eligibility and single-click draft edits, so this work is essential before claiming PR 2 is complete.
-2. Preserve invalid saved leaves in draft and on save; `draftFromRule` still reports/drops unknown or ineligible leaves. Add batch selection with all-or-nothing validation, active group selection, and the documented three apply modes.
-3. Handle explicit cross-unit movement with preflight containment/cycle validation and server-aligned rejection. Reordering within a unit is the only movement changed here. Inspect `swapSiblings`, which still swaps rule choices, before allowing that command in the new editor.
-4. Verify backend support for typed rule leaves, operand IDs, deeper groups, XP-only groups, and optimistic conflict handling. Existing frontend DTOs do not establish those wire capabilities; do not flatten complex rules to claim persistence.
-5. Reuse the UI kit's `GenericCurriculumGraph` as the foundation and request extensions for nested units, selectable/parallel typed edges, node movement, and node templates. Follow `docs/design/SKILL.md`, accessibility, tokens, and UI-kit ownership. The 2D graph page and exact visual composition are not implemented on this branch.
-6. Continue through the test matrix in the full handoff, then run `npm run verify` and the required UI review before a UI PR is marked ready.
+### Existing screens
 
-The original six-node fixture and sandboxed/CSP HTML reference are embedded in the complete handoff. The historical prototype is demonstration data, never a server contract or a production save implementation.
+- Requirements picker (`teacher/course/:id/requirements`): cross-unit candidates with the reason for each refusal; canvas clicks fill a candidate batch, kept apart from the draft; an active group with three apply modes; invalid saved prerequisites marked, removable and blocking the save.
+- Course map: REQUIRES connections pass the shared policy and announce the reason. Dropping a node on a sibling swaps display order only (`RoadmapStore.swapSiblingOrder`; `swapRuleChoices` was removed). Dropping it in another unit runs the move preflight first.
+- `roadmap.store.ts` keeps rules and connections on a reorder (previous increment).
+
+### Unified graph screen (first version)
+
+`pages/graph-editor-page` at `teacher/course/:id/graph`, opened from a new «Mapa de aprendizaje» tab of the course editor.
+
+- Toolbar: Seleccionar/Relacionar (`GenericSegmented`), Ver filter (`GenericSelect`) and «Mostrar relaciones ocultas» (`GenericCheckbox`). These are presentation state only.
+- Graph: `GenericCurriculumGraph` with the course nodes and the filtered relations, including selection, keyboard navigation, pan, zoom and minimap. Every relation is also listed in words in a `GenericDisclosure` («Entrega final requiere Introducción»; symmetric relations without a direction; «(oculta)» for hidden ones).
+- Pending connection bar: shows the source → target pair, a type selector, «Agregar relación» and «Cancelar». A REQUIRES connection is checked against the policy and added to the target's draft; the teacher confirms it with «Guardar regla». An informational relation is saved with `addRelation`. A refusal keeps the bar open with its reason.
+- Panel: the «Datos» tab is read only. The «Regla de desbloqueo» tab shows the root group and its subgroups, each with an active-group button, AND/OR, minimum XP and removable leaves. It also has «+ Requisito» (the candidate picker inside the panel, with a unit filter and batch apply), «+ Subgrupo», «Se desbloquea con», the save state, «Descartar cambios», «Guardar regla», and a link to the unit's own rule.
+- Drafts are kept per owner, so changing the selection never discards one. Only the service's confirmation clears a draft; a failure keeps it.
+- Specs reproduce the six-node fixture of the handoff, including the initial E rule summary, OR → AND without losing arrows, D refused as optional, F refused as a cycle, F → E rejected in the bar, A → F drafted and saved only on «Guardar regla», failure recovery and filters.
+
+## Not done / gaps
+
+1. **UI-kit graph capabilities.** `GenericCurriculumGraph` has no unit containers or collapse, no typed, labelled or parallel edges (relations between the same pair collapse into one line), no edge selection or editing, no node templates (rule summary on the card), no `nodeMoved` output and fixed 168×56 boxes. Issues for 2026-P4-FE/2026-PIV-TPI-UI-KIT still have to be filed (`npm run ui-kit:issue`). Until then the relation list is the typed alternative. The kit also checks cycles on every drawn edge, informational ones included.
+2. **Visual fidelity.** The screen has not been rendered or compared with the reference image. Saved canvas coordinates are not used, because the wire cannot tell a saved zero from a missing one.
+3. **Backend contracts.** The following have not been verified: typed leaves, operand ids, deep groups, XP-only groups, conflicts and position persistence. `draftToRule` still drops an empty group even when it has XP. The rule nesting limit on the wire is unconfirmed.
+4. **`xpMode: COURSE | ROADMAP`.** It does not exist anywhere in the frontend, so the panel cannot say which XP scope a threshold uses yet.
+5. **Editing from the panel.** The «Datos» tab is read only, and there is no edge editor (label, visibility, removal of a single informational relation). Leaving the screen with unsaved drafts has no save/discard/stay guard.
+6. **Wizard step.** «Prerrequisitos» before «Revisión» in the creation wizard has not been added.
+7. **Quality gates.** `npm run verify`, `/impeccable audit` and `npm run ui:review` were not run at the user's request; `check:fast` and `tsc` pass. The two `save-feedback.service.spec.ts` failures predate this work: neither the spec nor the service changed on this branch.

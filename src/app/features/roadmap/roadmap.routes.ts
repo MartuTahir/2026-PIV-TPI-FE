@@ -64,6 +64,15 @@ export const ROADMAP_ROUTES: Routes = [
                 m => m.CourseMapPageComponent,
               ),
           },
+          // Unified graph editor: units and nodes with the active node's unlock rule beside them.
+          {
+            path: 'graph',
+            title: () => inject(I18nPort).t('graphEditor.title'),
+            loadComponent: () =>
+              import('./pages/graph-editor-page/graph-editor-page.component').then(
+                m => m.GraphEditorPageComponent,
+              ),
+          },
           // Roadmaps of the course: allow several, create, rename, primary, XP mode, archive (T-57.3).
           {
             path: 'roadmaps',

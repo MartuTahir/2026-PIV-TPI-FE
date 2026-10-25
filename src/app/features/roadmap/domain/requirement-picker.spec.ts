@@ -5,6 +5,7 @@ import type { PrerequisiteRejection, PrerequisiteVerdict } from './prerequisite-
 import { needsRuleTree } from './rule-tree';
 import {
   addDraftLeaf,
+  addEmptyDraftGroup,
   applyCandidateBatch,
   canvasVerdictOf,
   dissolveDraftGroup,
@@ -524,5 +525,25 @@ describe('applyCandidateBatch', () => {
   it('toggles a candidate in the batch keeping the marking order', () => {
     expect(toggleBatchCandidate(['a'], 'b')).toEqual(['a', 'b']);
     expect(toggleBatchCandidate(['a', 'b'], 'a')).toEqual(['b']);
+  });
+});
+
+describe('addEmptyDraftGroup', () => {
+  it('creates an empty group inside the active one that survives removing another leaf', () => {
+    const draft = addDraftLeaf(addDraftLeaf(emptyRequirementDraft(), 'a'), 'b');
+    const created = addEmptyDraftGroup(draft, 0, 'OR');
+
+    expect(created?.groupId).toBe(1);
+    const after = removeDraftLeaf(created!.draft, 'b');
+    expect(draftGroupIds(after)).toEqual([1]);
+    expect(draftToRule(after)).toEqual({ op: 'AND', operands: [{ elementId: 'a' }] });
+    expect(addEmptyDraftGroup(draft, 7)).toBeNull();
+  });
+
+  it('keeps an explicit zero minimum in the rule but leaves it out of the summary', () => {
+    const draft = setDraftMinXp(addDraftLeaf(emptyRequirementDraft(), 'a'), 0, '0');
+
+    expect(draftToRule(draft).minXp).toBe(0);
+    expect(requirementSummary(draft, names, WORDS)).toBe('A');
   });
 });

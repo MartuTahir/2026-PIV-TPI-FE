@@ -243,7 +243,8 @@ export function removeDraftLeaf(draft: RequirementDraft, itemId: string): Requir
     const operands = node.operands
       .map(prune)
       .filter((operand): operand is RequirementDraftNode => operand !== null);
-    return operands.length === 0 ? null : { ...node, operands };
+    // Only a group this removal emptied goes; one the teacher just created empty stays.
+    return operands.length === 0 && node.operands.length > 0 ? null : { ...node, operands };
   };
   return {
     ...draft,
@@ -594,6 +595,28 @@ function appendToGroup(
 }
 
 /**
+ * Creates an empty group inside the root (0) or another group, so the teacher can fill it next.
+ * The caller makes it the active group. An empty group without XP is dropped by
+ * {@link draftToRule}, so leaving it empty never sends an empty group to the backend.
+ */
+export function addEmptyDraftGroup(
+  draft: RequirementDraft,
+  parentId: number,
+  op: PrerequisiteMode = 'OR',
+): { draft: RequirementDraft; groupId: number } | null {
+  if (!draftHasGroup(draft, parentId)) return null;
+  const groupId = lastGroupId(draft) + 1;
+  const group: RequirementGroupDraft = {
+    kind: 'group',
+    id: groupId,
+    op,
+    minXpText: '',
+    operands: [],
+  };
+  return { draft: appendToGroup(draft, parentId, [group]), groupId };
+}
+
+/**
  * Applies a batch to the draft all or nothing. Every element is revalidated with `verdictOf`
  * against the latest state; one refusal rejects the whole batch with every reason, and a target
  * group that no longer exists rejects it too. Elements already required anywhere in the draft are
@@ -631,6 +654,12 @@ export function applyCandidateBatch(
   return { ok: true, draft: appendToGroup(draft, groupId, [group]), added, groupId: created };
 }
 
+/** A typed minimum the summary mentions: only a positive one, since 0 asks for nothing. */
+function summaryXp(text: string): number | undefined {
+  const xp = draftMinXp(text);
+  return xp !== undefined && xp > 0 ? xp : undefined;
+}
+
 /**
  * The rule in words, as the screen shows it: `A y (B o C) · 200 XP`. A group inside another one
  * goes in parentheses; its minimum follows it, since it is one more condition of that group.
@@ -646,16 +675,16 @@ export function requirementSummary(
     const parts = node.operands.map(operand => render(operand, depth + 1));
     const joined = parts.join(` ${node.op === 'OR' ? words.or : words.and} `);
     const text = depth > 0 && parts.length > 1 ? `(${joined})` : joined;
-    const xp = draftMinXp(node.minXpText);
+    const xp = summaryXp(node.minXpText);
     return xp === undefined ? text : `${text} · ${words.xp(xp)}`;
   };
   const parts = draft.operands.map(operand => render(operand, 1));
   if (parts.length === 0) {
-    const xp = draftMinXp(draft.minXpText);
+    const xp = summaryXp(draft.minXpText);
     return xp === undefined ? '' : words.xp(xp);
   }
   const joined = parts.join(` ${draft.op === 'OR' ? words.or : words.and} `);
-  const xp = draftMinXp(draft.minXpText);
+  const xp = summaryXp(draft.minXpText);
   return xp === undefined ? joined : `${joined} · ${words.xp(xp)}`;
 }
 

@@ -17789,7 +17789,8 @@
       "title": "Estás editando un roadmap que no es el principal",
       "body": "Los cambios de unidades y nodos van a este roadmap. Las unidades no se sincronizan con Materias: eso solo pasa en el principal.",
       "back": "Volver a los roadmaps"
-    }
+    },
+    "tabGraph": "Mapa de aprendizaje"
   },
   "courseRoadmaps": {
     "recovery": {
@@ -23045,5 +23046,124 @@
       "cycle": "formaría un ciclo de prerrequisitos"
     },
     "reasonList": "{{ first }} (y {{ n }} motivos más)"
+  },
+  "graphEditor": {
+    "title": "Mapa de aprendizaje",
+    "subtitle": "Elegí un nodo para ver y editar su regla de desbloqueo. Las flechas muestran las reglas guardadas.",
+    "loading": "Cargando el mapa de aprendizaje…",
+    "loadErrorTitle": "No se pudo abrir el mapa",
+    "loadErrorBody": "Volvé a intentar en unos segundos. Si sigue fallando, revisá tu sesión.",
+    "retry": "Reintentar",
+    "emptyTitle": "Todavía no hay nodos",
+    "emptyBody": "Agregá nodos a las unidades del curso para armar sus reglas acá.",
+    "toolbar": "Herramientas del mapa",
+    "mode": {
+      "label": "Modo",
+      "select": "Seleccionar",
+      "connect": "Relacionar"
+    },
+    "filter": {
+      "label": "Ver",
+      "all": "Todas las relaciones",
+      "requires": "Solo prerrequisitos",
+      "info": "Solo informativas"
+    },
+    "showHidden": "Mostrar relaciones ocultas",
+    "node": {
+      "optional": "opcional"
+    },
+    "graph": {
+      "caption": "Mapa de aprendizaje del curso",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "zoomReset": "Restablecer vista",
+      "requires": "Requiere",
+      "unlocks": "Habilita",
+      "inCycle": "Forma parte de un ciclo",
+      "connecting": "Origen de la relación",
+      "pickTarget": "Origen elegido. Elegí el destino.",
+      "proposed": "Elegí el tipo de relación en la barra de arriba.",
+      "cancelled": "Relación cancelada",
+      "selected": "Seleccionado",
+      "minimap": "Minimapa",
+      "rejected": {
+        "self": "Un nodo no puede relacionarse consigo mismo.",
+        "duplicate": "Esa relación ya está dibujada.",
+        "cycle": "No se puede relacionar: formaría un ciclo."
+      }
+    },
+    "relations": {
+      "title": "Relaciones",
+      "empty": "No hay relaciones para mostrar con este filtro.",
+      "requires": "«{{ target }}» requiere «{{ source }}»",
+      "directed": "«{{ source }}» → «{{ target }}»: {{ label }}",
+      "symmetric": "«{{ source }}» y «{{ target }}»: {{ label }}",
+      "hidden": "{{ text }} (oculta)"
+    },
+    "pending": {
+      "pair": "Nueva relación: «{{ source }}» → «{{ target }}»",
+      "type": "Tipo",
+      "requiresType": "Requiere · bloquea",
+      "add": "Agregar relación",
+      "cancel": "Cancelar",
+      "invalid": "No se puede crear esa relación: ya existe o no corresponde a estos nodos."
+    },
+    "panel": {
+      "tabData": "Datos",
+      "tabRule": "Regla de desbloqueo",
+      "empty": "Elegí un nodo del mapa para ver su regla.",
+      "otherDrafts": "Cambios sin guardar en: {{ names }}."
+    },
+    "data": {
+      "name": "Nombre",
+      "type": "Tipo",
+      "unit": "Unidad",
+      "mandatory": "Obligatorio para completar la unidad",
+      "yes": "Sí",
+      "no": "No",
+      "editHint": "Para cambiar estos datos usá el editor del nodo en el mapa del curso."
+    },
+    "rule": {
+      "root": "Grupo principal",
+      "subgroup": "Subgrupo {{ n }}",
+      "opLabel": "Cómo se combina {{ group }}",
+      "opAnd": "Todos (Y)",
+      "opOr": "Alguno (O)",
+      "xpLabel": "XP mínimo de {{ group }} (opcional)",
+      "xpAtLeast": "≥ {{ xp }} XP",
+      "removeLeafAria": "Quitar requisito {{ name }}",
+      "removeGroup": "Quitar subgrupo",
+      "removeGroupAria": "Quitar {{ group }} y dejar sus elementos",
+      "contains": "Contiene {{ group }}",
+      "addRequirement": "+ Requisito",
+      "addSubgroup": "+ Subgrupo",
+      "unlocksWith": "Se desbloquea con",
+      "discard": "Descartar cambios",
+      "save": "Guardar regla",
+      "unitRules": "Prerrequisitos de la unidad «{{ unit }}»"
+    },
+    "picker": {
+      "unit": "Unidad",
+      "allUnits": "Todas las unidades"
+    },
+    "status": {
+      "clean": "Sin cambios: la regla es la guardada.",
+      "unsaved": "Cambios sin guardar.",
+      "saving": "Guardando la regla…",
+      "saved": "Regla guardada.",
+      "saveFailed": "La regla no se guardó. Volvé a intentar; tus cambios siguen acá."
+    },
+    "announce": {
+      "connectOn": "Modo relacionar: elegí el origen y después el destino.",
+      "connectOff": "Modo seleccionar.",
+      "selected": "«{{ name }}», {{ unit }}. Se desbloquea con: {{ rule }}.",
+      "leafRemoved": "«{{ name }}» quitado de la regla (sin guardar).",
+      "subgroupAdded": "{{ group }} creado y activo.",
+      "discarded": "Cambios descartados.",
+      "saved": "Regla de «{{ name }}» guardada.",
+      "pending": "Relación propuesta: «{{ source }}» → «{{ target }}». Elegí el tipo.",
+      "pendingCancelled": "Relación cancelada; no se creó nada.",
+      "requiresDrafted": "«{{ source }}» agregado a la regla de «{{ target }}». Guardá la regla para confirmarlo."
+    }
   }
 }

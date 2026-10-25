@@ -28,10 +28,16 @@ import { MentorEditorComponent } from '../../ui/mentor-editor/mentor-editor.comp
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /** Tabs of the course editor (T-69.2), plus the roadmaps of the course (T-57.3). */
-type EditorTab = 'nodes' | 'roadmaps' | 'guide';
+type EditorTab = 'nodes' | 'graph' | 'roadmaps' | 'guide';
+
+/** Tabs shown in the router outlet, as opposed to the guide, which is a query parameter. */
+type OutletTab = Exclude<EditorTab, 'guide'>;
 
 /** Child route of the roadmaps tab (T-57.3). */
 const ROADMAPS_PATH = 'roadmaps';
+
+/** Child route of the unified graph editor tab. */
+const GRAPH_PATH = 'graph';
 
 /** Value of `?tab=` that opens the guide tab. */
 const GUIDE_TAB_PARAM = 'guia';
@@ -118,15 +124,21 @@ export class CourseEditorPageComponent {
    * Tab of the page: the nodes map (default, as «Ver mapa» always opened), the roadmaps of the
    * course (T-57.3) or the guide (T-69.2).
    */
-  readonly activeTab = computed<EditorTab>(() => {
-    if (this.guideQuery()) return 'guide';
-    return this.childPath() === ROADMAPS_PATH ? 'roadmaps' : 'nodes';
+  readonly activeTab = computed<EditorTab>(() => (this.guideQuery() ? 'guide' : this.outletTab()));
+
+  /** Tab whose child route fills the outlet, even while the guide covers it. */
+  readonly outletTab = computed<OutletTab>(() => {
+    const path = this.childPath();
+    if (path === ROADMAPS_PATH) return 'roadmaps';
+    if (path === GRAPH_PATH) return 'graph';
+    return 'nodes';
   });
 
   readonly tabs = computed(() => [
     { id: 'nodes', label: this.i18n.t('courseEditor.tabNodes') },
     { id: 'guide', label: this.i18n.t('courseEditor.tabGuide') },
     { id: 'roadmaps', label: this.i18n.t('courseEditor.tabRoadmaps') },
+    { id: 'graph', label: this.i18n.t('courseEditor.tabGraph') },
   ]);
 
   /**
@@ -146,7 +158,8 @@ export class CourseEditorPageComponent {
     }
     // Back to the primary roadmap's map from the roadmaps tab; a non-primary one stays open.
     const keepRoadmap = id === 'nodes' && this.childPath() !== ROADMAPS_PATH;
-    void this.router.navigate([id === 'roadmaps' ? ROADMAPS_PATH : 'map'], {
+    const path = id === 'roadmaps' ? ROADMAPS_PATH : id === 'graph' ? GRAPH_PATH : 'map';
+    void this.router.navigate([path], {
       relativeTo: this.route,
       queryParams: { tab: null, roadmap: keepRoadmap ? this.roadmapId() : null },
       queryParamsHandling: 'merge',

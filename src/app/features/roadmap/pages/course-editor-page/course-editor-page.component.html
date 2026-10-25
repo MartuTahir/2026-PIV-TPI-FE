@@ -67,10 +67,8 @@
   <section
     class="editor-view"
     role="tabpanel"
-    [id]="'course-editor-panel-' + (activeTab() === 'roadmaps' ? 'roadmaps' : 'nodes')"
-    [attr.aria-labelledby]="
-      'course-editor-tab-' + (activeTab() === 'roadmaps' ? 'roadmaps' : 'nodes')
-    "
+    [id]="'course-editor-panel-' + outletTab()"
+    [attr.aria-labelledby]="'course-editor-tab-' + outletTab()"
     [hidden]="activeTab() === 'guide'"
   >
     <router-outlet />

@@ -1,0 +1,397 @@
+<section class="editor" aria-labelledby="graph-editor-title">
+  <header class="editor-head">
+    <h2 id="graph-editor-title" class="editor-title">{{ 'graphEditor.title' | t }}</h2>
+    <p class="editor-hint">{{ 'graphEditor.subtitle' | t }}</p>
+  </header>
+
+  @if (store.roadmapStatus() === 'loading') {
+    <generic-page-loading [title]="'graphEditor.loading' | t" [level]="3" />
+  } @else if (store.roadmapStatus() === 'error' || store.roadmapStatus() === 'missing') {
+    <app-error-state
+      [title]="'graphEditor.loadErrorTitle' | t"
+      [description]="'graphEditor.loadErrorBody' | t"
+      [retryLabel]="'graphEditor.retry' | t"
+      (retry)="store.reload()"
+    />
+  } @else if (nodes().length === 0) {
+    <generic-callout tone="info" [title]="'graphEditor.emptyTitle' | t">
+      {{ 'graphEditor.emptyBody' | t }}
+    </generic-callout>
+  } @else {
+    <div class="toolbar" role="toolbar" [attr.aria-label]="'graphEditor.toolbar' | t">
+      <generic-segmented
+        size="sm"
+        [label]="'graphEditor.mode.label' | t"
+        [options]="modeOptions()"
+        [value]="mode()"
+        (valueChange)="setMode($event)"
+      />
+      <div class="toolbar-view">
+        <generic-select
+          class="toolbar-filter"
+          variant="native"
+          [label]="'graphEditor.filter.label' | t"
+          [options]="filterOptions()"
+          [value]="relationFilter()"
+          (valueChange)="setFilter($event)"
+        />
+        <generic-checkbox
+          [label]="'graphEditor.showHidden' | t"
+          [checked]="showHidden()"
+          (checkedChange)="showHidden.set($event)"
+        />
+      </div>
+    </div>
+
+    @if (pending()) {
+      <div class="pending" role="group" aria-labelledby="graph-pending-pair">
+        <p id="graph-pending-pair" class="pending-pair">{{ pendingText() }}</p>
+        <generic-select
+          class="pending-type"
+          variant="native"
+          [label]="'graphEditor.pending.type' | t"
+          [options]="relationTypeOptions()"
+          [value]="pendingType()"
+          (valueChange)="setPendingType($event)"
+        />
+        <div class="pending-actions">
+          <generic-button
+            variant="primary"
+            size="sm"
+            [disabled]="pendingBusy()"
+            (click)="confirmPending()"
+          >
+            {{ 'graphEditor.pending.add' | t }}
+          </generic-button>
+          <generic-button variant="quiet" size="sm" (click)="cancelPending()">
+            {{ 'graphEditor.pending.cancel' | t }}
+          </generic-button>
+        </div>
+        @if (pendingError()) {
+          <p class="pending-error">{{ pendingError() }}</p>
+        }
+      </div>
+    }
+
+    <div class="workspace">
+      <div class="graph-pane">
+        <generic-curriculum-graph
+          class="graph"
+          [caption]="'graphEditor.graph.caption' | t"
+          [nodes]="graphNodes()"
+          [edges]="graphEdges()"
+          [connectMode]="mode() === 'connect'"
+          [minimap]="true"
+          [labels]="graphLabels()"
+          [(selectedId)]="selectedId"
+          [(zoom)]="zoom"
+          (selectNode)="onSelectNode($event)"
+          (connect)="onConnect($event)"
+          (connectRejected)="onConnectRejected($event)"
+        />
+
+        <generic-disclosure
+          [title]="'graphEditor.relations.title' | t"
+          [count]="relationRows().length"
+          [open]="true"
+        >
+          @if (relationRows().length === 0) {
+            <p class="hint">{{ 'graphEditor.relations.empty' | t }}</p>
+          } @else {
+            <ul class="relation-list">
+              @for (row of relationRows(); track row.relation.key) {
+                <li
+                  class="relation"
+                  [attr.data-kind]="row.relation.kind"
+                  [class.is-hidden]="!row.relation.visible"
+                >
+                  {{ row.text }}
+                </li>
+              }
+            </ul>
+          }
+        </generic-disclosure>
+      </div>
+
+      <aside class="panel" aria-labelledby="graph-panel-title">
+        @if (owner(); as current) {
+          <h3 id="graph-panel-title" class="panel-title">{{ current.name }}</h3>
+          <p class="panel-meta">
+            {{ typeLabel(current) }}
+            @if (typeLabel(current)) {
+              ·
+            }
+            {{ current.unitName }}
+          </p>
+
+          @if (dirtyNames().length > 1) {
+            <p class="hint">
+              {{ 'graphEditor.panel.otherDrafts' | t: { names: dirtyNames().join(', ') } }}
+            </p>
+          }
+
+          <generic-tabs
+            idPrefix="graph-panel"
+            [tabs]="tabs()"
+            [activeId]="tab()"
+            (activeIdChange)="setTab($event)"
+          />
+
+          @if (tab() === 'data') {
+            <div
+              class="tab-body"
+              role="tabpanel"
+              id="graph-panel-panel-data"
+              aria-labelledby="graph-panel-tab-data"
+            >
+              <generic-data-list [items]="ownerFacts()" [dense]="true" />
+              <p class="hint">{{ 'graphEditor.data.editHint' | t }}</p>
+            </div>
+          } @else {
+            <div
+              class="tab-body"
+              role="tabpanel"
+              id="graph-panel-panel-rule"
+              aria-labelledby="graph-panel-tab-rule"
+            >
+              @if (invalidLeafIds().length > 0) {
+                <generic-callout tone="warning" [title]="'requirementsPicker.invalidTitle' | t">
+                  {{ 'requirementsPicker.invalidBody' | t: { n: invalidLeafIds().length } }}
+                </generic-callout>
+              }
+
+              @for (group of groupViews(); track group.id) {
+                <div
+                  class="rule-group"
+                  [class.is-active]="isActiveGroup(group.id)"
+                  [style.--group-depth]="group.depth"
+                  [attr.data-group]="group.id"
+                >
+                  <div class="group-head">
+                    <button
+                      type="button"
+                      genericButton
+                      size="sm"
+                      [variant]="isActiveGroup(group.id) ? 'primary' : 'quiet'"
+                      [attr.aria-pressed]="isActiveGroup(group.id)"
+                      [attr.aria-label]="
+                        'requirementsPicker.useAsActiveAria' | t: { group: groupTitle(group.id) }
+                      "
+                      (click)="setActiveGroup(group.id)"
+                    >
+                      {{ groupTitle(group.id) }}
+                      @if (isActiveGroup(group.id)) {
+                        <span class="group-active">
+                          · {{ 'requirementsPicker.activeGroup' | t }}
+                        </span>
+                      }
+                    </button>
+                    @if (group.id !== 0) {
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        [ariaLabel]="
+                          'graphEditor.rule.removeGroupAria' | t: { group: groupTitle(group.id) }
+                        "
+                        (click)="removeGroup(group.id)"
+                      >
+                        {{ 'graphEditor.rule.removeGroup' | t }}
+                      </generic-button>
+                    }
+                  </div>
+
+                  <generic-segmented
+                    size="sm"
+                    [label]="'graphEditor.rule.opLabel' | t: { group: groupTitle(group.id) }"
+                    [options]="opOptions()"
+                    [value]="group.op"
+                    (valueChange)="setOp(group.id, $event)"
+                  />
+
+                  <generic-input
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    [label]="'graphEditor.rule.xpLabel' | t: { group: groupTitle(group.id) }"
+                    [hint]="'requirementsPicker.xpHint' | t"
+                    [error]="
+                      invalidXpGroup() === group.id ? ('requirementsPicker.xpInvalid' | t) : ''
+                    "
+                    [value]="group.minXpText"
+                    (valueChange)="setXp(group.id, $event)"
+                  />
+
+                  @if (group.leaves.length > 0) {
+                    <ul class="leaves">
+                      @for (leaf of group.leaves; track leaf.id) {
+                        <li class="leaf">
+                          <span class="leaf-name">
+                            {{ leaf.name }}
+                            @if (leaf.invalidNote) {
+                              <span class="leaf-invalid">{{ leaf.invalidNote }}</span>
+                            }
+                          </span>
+                          <generic-button
+                            variant="quiet"
+                            size="sm"
+                            [ariaLabel]="'graphEditor.rule.removeLeafAria' | t: { name: leaf.name }"
+                            (click)="removeLeaf(leaf.id)"
+                          >
+                            ✕
+                          </generic-button>
+                        </li>
+                      }
+                    </ul>
+                  }
+                  @for (child of group.groups; track child.id) {
+                    <p class="hint">
+                      {{ 'graphEditor.rule.contains' | t: { group: child.label } }}
+                    </p>
+                  }
+                  @if (group.leaves.length === 0 && group.groups.length === 0) {
+                    <p class="hint">{{ 'requirementsPicker.groupEmpty' | t }}</p>
+                  }
+                </div>
+              }
+
+              <div class="rule-actions">
+                <button
+                  type="button"
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  aria-controls="graph-picker"
+                  [attr.aria-expanded]="pickerOpen()"
+                  (click)="togglePicker()"
+                >
+                  {{ 'graphEditor.rule.addRequirement' | t }}
+                </button>
+                <button
+                  type="button"
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  (click)="addSubgroup()"
+                >
+                  {{ 'graphEditor.rule.addSubgroup' | t }}
+                </button>
+              </div>
+
+              @if (pickerOpen()) {
+                <div id="graph-picker" class="picker">
+                  <generic-select
+                    variant="native"
+                    [label]="'graphEditor.picker.unit' | t"
+                    [options]="unitOptions()"
+                    [value]="unitFilter()"
+                    (valueChange)="setUnitFilter($event)"
+                  />
+                  <app-requirements-canvas
+                    mode="node"
+                    [units]="candidateUnits()"
+                    [selected]="batch()"
+                    [inRule]="leafIds()"
+                    (toggled)="onCandidateToggled($event)"
+                  />
+                  <p class="hint">
+                    {{
+                      'requirementsPicker.batch.target' | t: { group: groupTitle(activeGroup()) }
+                    }}
+                  </p>
+                  <div class="batch-actions">
+                    <button
+                      type="button"
+                      genericButton
+                      variant="primary"
+                      size="sm"
+                      [disabled]="batch().length === 0"
+                      (click)="applyBatch('active')"
+                    >
+                      {{ 'requirementsPicker.batch.applyActive' | t }}
+                    </button>
+                    <button
+                      type="button"
+                      genericButton
+                      variant="secondary"
+                      size="sm"
+                      [disabled]="batch().length === 0"
+                      (click)="applyBatch('and')"
+                    >
+                      {{ 'requirementsPicker.batch.applyAnd' | t }}
+                    </button>
+                    <button
+                      type="button"
+                      genericButton
+                      variant="secondary"
+                      size="sm"
+                      [disabled]="batch().length === 0"
+                      (click)="applyBatch('or')"
+                    >
+                      {{ 'requirementsPicker.batch.applyOr' | t }}
+                    </button>
+                  </div>
+                  @if (rejectedRows().length > 0) {
+                    <generic-callout
+                      tone="danger"
+                      [title]="'requirementsPicker.batch.rejectedTitle' | t"
+                    >
+                      <p>{{ 'requirementsPicker.batch.rejectedBody' | t }}</p>
+                      <ul class="leaves">
+                        @for (row of rejectedRows(); track row.id) {
+                          <li>{{ row.text }}</li>
+                        }
+                      </ul>
+                    </generic-callout>
+                  }
+                </div>
+              }
+
+              <div class="rule-footer">
+                <h4 class="footer-title">{{ 'graphEditor.rule.unlocksWith' | t }}</h4>
+                <p class="summary">{{ summary() || ('requirementsPicker.summaryEmpty' | t) }}</p>
+                <p class="save-status" [class.is-error]="saveState() === 'error'">
+                  {{ saveStatusText() }}
+                </p>
+                <div class="footer-actions">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="!dirty() || saveState() === 'saving'"
+                    (click)="discard()"
+                  >
+                    {{ 'graphEditor.rule.discard' | t }}
+                  </generic-button>
+                  <generic-button
+                    variant="primary"
+                    [disabled]="!dirty() || saveState() === 'saving'"
+                    (click)="save()"
+                  >
+                    {{ 'graphEditor.rule.save' | t }}
+                  </generic-button>
+                </div>
+                @if (unitRulesQuery(); as query) {
+                  <a
+                    genericButton
+                    variant="link"
+                    size="sm"
+                    [routerLink]="unitRulesLink()"
+                    [queryParams]="query"
+                  >
+                    {{ 'graphEditor.rule.unitRules' | t: { unit: current.unitName } }}
+                  </a>
+                }
+              </div>
+            </div>
+          }
+        } @else {
+          <p class="hint">{{ 'graphEditor.panel.empty' | t }}</p>
+        }
+      </aside>
+    </div>
+
+    <footer class="status">
+      <p class="status-text" aria-live="polite">{{ liveStatus() }}</p>
+      <p class="status-alert" role="alert">{{ liveAlert() }}</p>
+    </footer>
+  }
+</section>

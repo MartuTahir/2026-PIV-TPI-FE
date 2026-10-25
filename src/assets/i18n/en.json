@@ -17789,7 +17789,8 @@
       "title": "You are editing a roadmap that is not the primary one",
       "body": "Changes to units and nodes go to this roadmap. Units are not synced with Courses: that only happens on the primary one.",
       "back": "Back to roadmaps"
-    }
+    },
+    "tabGraph": "Learning map"
   },
   "courseRoadmaps": {
     "recovery": {
@@ -23045,5 +23046,124 @@
       "cycle": "would close a prerequisite cycle"
     },
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
+  },
+  "graphEditor": {
+    "title": "Learning map",
+    "subtitle": "Choose a node to see and edit its unlock rule. The arrows show the saved rules.",
+    "loading": "Loading the learning map…",
+    "loadErrorTitle": "The map could not be opened",
+    "loadErrorBody": "Try again in a few seconds. If it keeps failing, check your session.",
+    "retry": "Retry",
+    "emptyTitle": "No nodes yet",
+    "emptyBody": "Add nodes to the course units to build their rules here.",
+    "toolbar": "Map tools",
+    "mode": {
+      "label": "Mode",
+      "select": "Select",
+      "connect": "Connect"
+    },
+    "filter": {
+      "label": "View",
+      "all": "All relations",
+      "requires": "Prerequisites only",
+      "info": "Informational only"
+    },
+    "showHidden": "Show hidden relations",
+    "node": {
+      "optional": "optional"
+    },
+    "graph": {
+      "caption": "Learning map of the course",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "zoomReset": "Reset view",
+      "requires": "Requires",
+      "unlocks": "Unlocks",
+      "inCycle": "Part of a cycle",
+      "connecting": "Source of the relation",
+      "pickTarget": "Source chosen. Choose the target.",
+      "proposed": "Choose the relation type in the bar above.",
+      "cancelled": "Relation cancelled",
+      "selected": "Selected",
+      "minimap": "Minimap",
+      "rejected": {
+        "self": "A node cannot be related to itself.",
+        "duplicate": "That relation is already drawn.",
+        "cycle": "Cannot relate them: it would close a cycle."
+      }
+    },
+    "relations": {
+      "title": "Relations",
+      "empty": "No relations to show with this filter.",
+      "requires": "“{{ target }}” requires “{{ source }}”",
+      "directed": "“{{ source }}” → “{{ target }}”: {{ label }}",
+      "symmetric": "“{{ source }}” and “{{ target }}”: {{ label }}",
+      "hidden": "{{ text }} (hidden)"
+    },
+    "pending": {
+      "pair": "New relation: “{{ source }}” → “{{ target }}”",
+      "type": "Type",
+      "requiresType": "Requires · blocks",
+      "add": "Add relation",
+      "cancel": "Cancel",
+      "invalid": "That relation cannot be created: it already exists or does not fit these nodes."
+    },
+    "panel": {
+      "tabData": "Data",
+      "tabRule": "Unlock rule",
+      "empty": "Choose a node on the map to see its rule.",
+      "otherDrafts": "Unsaved changes in: {{ names }}."
+    },
+    "data": {
+      "name": "Name",
+      "type": "Type",
+      "unit": "Unit",
+      "mandatory": "Mandatory to complete the unit",
+      "yes": "Yes",
+      "no": "No",
+      "editHint": "To change these data use the node editor on the course map."
+    },
+    "rule": {
+      "root": "Root group",
+      "subgroup": "Subgroup {{ n }}",
+      "opLabel": "How {{ group }} combines",
+      "opAnd": "All (AND)",
+      "opOr": "Any (OR)",
+      "xpLabel": "Minimum XP of {{ group }} (optional)",
+      "xpAtLeast": "≥ {{ xp }} XP",
+      "removeLeafAria": "Remove requirement {{ name }}",
+      "removeGroup": "Remove subgroup",
+      "removeGroupAria": "Remove {{ group }} and keep its elements",
+      "contains": "Contains {{ group }}",
+      "addRequirement": "+ Requirement",
+      "addSubgroup": "+ Subgroup",
+      "unlocksWith": "Unlocks with",
+      "discard": "Discard changes",
+      "save": "Save rule",
+      "unitRules": "Prerequisites of the unit “{{ unit }}”"
+    },
+    "picker": {
+      "unit": "Unit",
+      "allUnits": "All units"
+    },
+    "status": {
+      "clean": "No changes: this is the saved rule.",
+      "unsaved": "Unsaved changes.",
+      "saving": "Saving the rule…",
+      "saved": "Rule saved.",
+      "saveFailed": "The rule was not saved. Try again; your changes are still here."
+    },
+    "announce": {
+      "connectOn": "Connect mode: choose the source, then the target.",
+      "connectOff": "Select mode.",
+      "selected": "“{{ name }}”, {{ unit }}. Unlocks with: {{ rule }}.",
+      "leafRemoved": "“{{ name }}” removed from the rule (not saved).",
+      "subgroupAdded": "{{ group }} created and active.",
+      "discarded": "Changes discarded.",
+      "saved": "Rule of “{{ name }}” saved.",
+      "pending": "Proposed relation: “{{ source }}” → “{{ target }}”. Choose its type.",
+      "pendingCancelled": "Relation cancelled; nothing was created.",
+      "requiresDrafted": "“{{ source }}” added to the rule of “{{ target }}”. Save the rule to confirm it."
+    }
   }
 }

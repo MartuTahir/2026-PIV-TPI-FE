@@ -1,0 +1,275 @@
+:host {
+  display: block;
+}
+
+.editor {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.editor-head {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-4) 0;
+}
+
+.editor-title {
+  margin: 0;
+  font-size: var(--fs-title-3);
+  font-weight: 500;
+}
+
+.editor-hint,
+.hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-block: 1px solid var(--tpi-border);
+}
+
+.toolbar-view {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+/* Pending connection: a bar under the tools, never a modal. */
+.pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-inline: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-primary);
+  border-radius: var(--radius-control);
+}
+
+.pending-pair {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.pending-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.pending-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--tpi-danger);
+  font-size: var(--fs-small);
+}
+
+/* Graph on the left, the contextual panel on the right (310 px reference). */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 19.375rem;
+  min-width: 0;
+  border-top: 1px solid var(--tpi-border);
+}
+
+.graph-pane {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+}
+
+.graph {
+  display: block;
+  min-height: 38.75rem;
+}
+
+.relation-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+
+.relation {
+  overflow-wrap: anywhere;
+}
+
+/* Hidden relations: said in words by the text, also shown muted. */
+.relation.is-hidden {
+  color: var(--tpi-text-secondary);
+}
+
+.panel {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border-inline-start: 1px solid var(--tpi-border);
+}
+
+.panel-title {
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.panel-meta {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.tab-body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rule-group {
+  display: grid;
+  gap: var(--space-2);
+  margin-inline-start: calc(var(--group-depth, 0) * var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-inline-start-width: 3px;
+  border-radius: var(--radius-control);
+}
+
+/* The active group is marked by its pressed button and its label too, not only this border. */
+.rule-group.is-active {
+  border-inline-start-color: var(--tpi-primary);
+}
+
+.group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.group-active {
+  font-weight: 400;
+}
+
+.leaves {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leaf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.leaf-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.leaf-invalid {
+  display: block;
+  color: var(--tpi-danger);
+  font-size: var(--fs-small);
+}
+
+.rule-actions,
+.batch-actions,
+.footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.picker {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.rule-footer {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.footer-title {
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 500;
+}
+
+.summary {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.save-status {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.save-status.is-error {
+  color: var(--tpi-danger);
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--tpi-border);
+  font-size: var(--fs-small);
+}
+
+.status-text,
+.status-alert {
+  margin: 0;
+}
+
+.status-alert {
+  color: var(--tpi-danger);
+}
+
+/* Narrow screens: the panel moves under the map and its border goes on top. */
+@media (width <= 48.75rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel {
+    border-inline-start: 0;
+    border-top: 1px solid var(--tpi-border);
+  }
+
+  .rule-group {
+    max-width: 33.125rem;
+  }
+}
