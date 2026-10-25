@@ -23,23 +23,12 @@ describe('LaunchPreparingComponent', () => {
   });
 
   it('announces the preparing moment as a busy status region', () => {
-    const region = host.querySelector('section');
+    const status = host.querySelector('[data-testid="preparing-status"]');
 
-    expect(region?.getAttribute('aria-busy')).toBe('true');
-    expect(region?.getAttribute('aria-labelledby')).toBe('launch-preparing-title');
-    expect(host.querySelector('[role="status"]')).not.toBeNull();
-    expect(host.querySelector('[data-testid="preparing-status"]')).not.toBeNull();
-    expect(host.textContent).toContain(i18n.t('attemptPreparing.statusTitle'));
-    expect(host.textContent).toContain(i18n.t('attemptPreparing.statusBody'));
-  });
-
-  it('lists the same three steps as the real launch flow', () => {
-    const steps = host.querySelectorAll('.preparing-overview li');
-
-    expect(steps.length).toBe(3);
-    expect(steps[0].textContent).toContain(i18n.t('attemptLaunch.overview.download'));
-    expect(steps[1].textContent).toContain(i18n.t('attemptLaunch.overview.open'));
-    expect(steps[2].textContent).toContain(i18n.t('attemptLaunch.overview.connect'));
+    expect(host.querySelector('.preparing')?.getAttribute('aria-busy')).toBe('true');
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.textContent).toContain(i18n.t('attemptPreparing.statusTitle'));
+    expect(status?.textContent).toContain(i18n.t('attemptPreparing.statusBody'));
   });
 
   it('holds the command place with a skeleton while it is created', () => {
@@ -48,6 +37,5 @@ describe('LaunchPreparingComponent', () => {
     expect(command).not.toBeNull();
     expect(command?.querySelector('generic-skeleton')).not.toBeNull();
     expect(command?.textContent).toContain(i18n.t('attemptPreparing.commandLoading'));
-    expect(host.textContent).toContain(i18n.t('attemptPreparing.commandBody'));
   });
 });

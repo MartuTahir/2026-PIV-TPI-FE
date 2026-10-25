@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideFakeI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PARTICIPANT_CSV_COLUMNS, ParticipantCsvColumn } from '../../data-access/participants-csv';
 import { ParticipantsExportModalComponent } from './participants-export-modal.component';
 
@@ -110,5 +110,21 @@ describe('ParticipantsExportModalComponent', () => {
 
     expect(cancelled).toBe(1);
     expect(exported).toEqual([]);
+  });
+});
+
+describe('ParticipantsExportModalComponent close button', () => {
+  it('is named with the text of the app, not the Spanish default of the kit', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ParticipantsExportModalComponent],
+      providers: [provideFakeI18n({ 'common.actions.close': 'Close-X' })],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ParticipantsExportModalComponent);
+    fixture.componentRef.setInput('count', 3);
+    fixture.detectChanges();
+
+    expect(document.body.querySelector('[aria-label="Close-X"]')).not.toBeNull();
+    expect(document.body.querySelector('[aria-label="Cerrar"]')).toBeNull();
+    fixture.destroy();
   });
 });

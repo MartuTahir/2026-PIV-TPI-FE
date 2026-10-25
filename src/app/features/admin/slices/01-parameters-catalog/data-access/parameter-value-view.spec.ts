@@ -139,20 +139,43 @@ describe('buildParameterValueView', () => {
     });
 
     it('should keep unknown keys after the known ones, in arrival order', () => {
-      const view = buildParameterValueView('PAR-01', { zeta: 1, hard: 500, alfa: 2, easy: 100 });
+      const view = buildParameterValueView('PAR-03', {
+        zeta: 1,
+        optional: 50,
+        alfa: 2,
+        mandatory: 100,
+      });
 
       expect(entryTexts(view)).toEqual([
+        'Obligatorio 100 monedas',
+        'Opcional 50 monedas',
+        'Zeta 1 monedas',
+        'Alfa 2 monedas',
+      ]);
+    });
+
+    it('should list the difficulties from the lowest XP to the highest', () => {
+      const view = buildParameterValueView('PAR-01', {
+        hard: 500,
+        ultra: 900,
+        tiny: 50,
+        easy: 100,
+        medium: 250,
+      });
+
+      expect(entryTexts(view)).toEqual([
+        'Tiny 50 XP',
         'Fácil 100 XP',
+        'Medio 250 XP',
         'Difícil 500 XP',
-        'Zeta 1 XP',
-        'Alfa 2 XP',
+        'Ultra 900 XP',
       ]);
     });
 
     it('should show a null property as a dash', () => {
-      const view = buildParameterValueView('PAR-01', { easy: null, medium: 250 });
+      const view = buildParameterValueView('PAR-03', { mandatory: null, optional: 50 });
 
-      expect(entryTexts(view)).toEqual(['Fácil —', 'Medio 250 XP']);
+      expect(entryTexts(view)).toEqual(['Obligatorio —', 'Opcional 50 monedas']);
     });
 
     it('should split the unit from the number of every entry', () => {
@@ -167,11 +190,11 @@ describe('buildParameterValueView', () => {
     });
 
     it('should give a null property no unit', () => {
-      const view = buildParameterValueView('PAR-01', { easy: null, medium: 250 });
+      const view = buildParameterValueView('PAR-03', { mandatory: null, optional: 50 });
 
       expect(view.kind === 'entries' && view.entries.map(entry => entry.unit)).toEqual([
         undefined,
-        'XP',
+        'monedas',
       ]);
     });
 
