@@ -630,9 +630,12 @@ export class ChallengeStudentAttemptsPageComponent {
     const parsed = new Date(isoDate);
     if (Number.isNaN(parsed.getTime())) return '—';
 
-    return new Intl.DateTimeFormat(this.i18n.lang() === 'es' ? 'es-AR' : 'en', {
-      dateStyle: 'short',
-      timeStyle: 'short',
-    }).format(parsed);
+    return new Intl.DateTimeFormat(
+      this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en',
+      {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      },
+    ).format(parsed);
   }
 }
