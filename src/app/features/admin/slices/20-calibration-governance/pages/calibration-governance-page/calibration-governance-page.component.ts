@@ -6,11 +6,12 @@ import {
   DestroyRef,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription } from 'rxjs';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, map, of, throwError } from 'rxjs';
 
 import {
   GenericBadge,
@@ -36,12 +37,12 @@ import { CourseLookupService } from '../../../../data-access/course-lookup.servi
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
   AdminPage,
+  AuditQuery,
   CalibrationAuditEvent,
   failureStatus,
   MAX_REASON_LENGTH,
   MIN_REASON_LENGTH,
   policyProblem,
-  VerificationPolicy,
 } from '../../data-access/calibration-governance.models';
 import { CalibrationGovernanceService } from '../../data-access/calibration-governance.service';
 import {
@@ -121,10 +122,33 @@ export class CalibrationGovernancePageComponent {
 
   readonly auditReason = signal('');
   readonly auditAction = signal('');
-  readonly auditPage = signal(0);
-  readonly audit = signal<AdminPage<CalibrationAuditEvent> | null>(null);
-  readonly auditLoading = signal(false);
-  readonly auditError = signal<string | null>(null);
+  /**
+   * The search asked for, or `null` before the first one. Every search is a new object, so
+   * searching again with the same filters reads (and records the access) again.
+   */
+  private readonly auditQuery = signal<AuditQuery | null>(null);
+  private readonly auditResource = rxResource({
+    params: () => this.auditQuery() ?? undefined,
+    stream: ({ params }) => this.governance.auditEvents(params),
+  });
+  readonly auditPage = computed(() => this.auditQuery()?.page ?? 0);
+  /** The page on screen: a new search starts empty, another page keeps the last one meanwhile. */
+  readonly audit = linkedSignal<
+    { page: number; result: AdminPage<CalibrationAuditEvent> | undefined },
+    AdminPage<CalibrationAuditEvent> | null
+  >({
+    source: () => ({
+      page: this.auditPage(),
+      result: this.auditResource.hasValue() ? this.auditResource.value() : undefined,
+    }),
+    computation: ({ page, result }, previous) =>
+      result ?? (page === 0 ? null : (previous?.value ?? null)),
+  });
+  readonly auditLoading = computed(() => this.auditResource.isLoading());
+  readonly auditError = computed(() => {
+    const failure = this.auditResource.error();
+    return failure ? this.failureText(failure) : null;
+  });
   readonly auditReasonOk = computed(() => reasonFits(this.auditReason()));
 
   /** What the filter offers: every action, then each one in words. */
@@ -138,9 +162,6 @@ export class CalibrationGovernancePageComponent {
       })),
     ];
   });
-  /** The filters of the last search: its other pages are read with them, not with later edits. */
-  private auditFilter: { reason: string; action?: string } | null = null;
-  private auditRequest: Subscription | null = null;
 
   readonly auditColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -185,56 +206,70 @@ export class CalibrationGovernancePageComponent {
    *   and another page of it keeps the filters it was made with
    */
   searchAudit(page = 0): void {
-    if (page === 0 || !this.auditFilter) {
-      if (!this.auditReasonOk()) {
-        return;
-      }
-      this.auditFilter = {
-        reason: this.auditReason().trim(),
-        action: this.auditAction().trim() || undefined,
-      };
+    const last = this.auditQuery();
+    if (page !== 0 && last) {
+      // Another page of the last search keeps the filters it was made with, not later edits.
+      this.auditQuery.set({ ...last, page });
+      return;
     }
-    this.auditPage.set(page);
-    if (page === 0) {
-      this.audit.set(null);
+    if (!this.auditReasonOk()) {
+      return;
     }
-    this.auditLoading.set(true);
-    this.auditError.set(null);
-    this.auditRequest?.unsubscribe();
-    this.auditRequest = this.governance
-      .auditEvents({ ...this.auditFilter, page, size: PAGE_SIZE })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: result => {
-          this.audit.set(result);
-          this.auditLoading.set(false);
-        },
-        error: (failure: unknown) => {
-          this.auditLoading.set(false);
-          this.auditError.set(this.failureText(failure));
-        },
-      });
+    this.auditQuery.set({
+      reason: this.auditReason().trim(),
+      action: this.auditAction().trim() || undefined,
+      page,
+      size: PAGE_SIZE,
+    });
   }
 
   // ---- Verification policy -----------------------------------------------------------------
 
   readonly policyCourse = signal('');
-  readonly policy = signal<VerificationPolicy | null>(null);
-  readonly policyLoading = signal(false);
-  readonly policyError = signal<string | null>(null);
-  readonly policyEnabled = signal(false);
-  readonly policyInterval = signal('');
-  readonly policyReason = signal('');
+  /** The course whose policy is asked for; a new object per load, so loading again reads again. */
+  private readonly policyQuery = signal<{ course: string } | null>(null);
+  /** The policy of a course, or `null` when it has none yet (404): the form then creates one. */
+  private readonly policyResource = rxResource({
+    params: () => this.policyQuery() ?? undefined,
+    stream: ({ params }) =>
+      this.governance.policy(params.course).pipe(
+        map(policy => ({ course: params.course, policy })),
+        catchError((failure: unknown) =>
+          failureStatus(failure) === 404
+            ? of({ course: params.course, policy: null })
+            : throwError(() => failure),
+        ),
+      ),
+  });
+  private readonly policyLoaded = computed(() =>
+    this.policyResource.hasValue() ? this.policyResource.value() : undefined,
+  );
+  readonly policy = computed(() => this.policyLoaded()?.policy ?? null);
+  readonly policyLoading = computed(() => this.policyResource.isLoading());
+  /** Why saving failed; cleared by the next load or save. */
+  private readonly policySaveError = signal<string | null>(null);
+  readonly policyError = computed(() => {
+    const failure = this.policyResource.error();
+    return this.policySaveError() ?? (failure ? this.failureText(failure) : null);
+  });
+  // The form starts from the loaded policy, or from a new one turned off, once a day.
+  readonly policyEnabled = linkedSignal(() => this.policyLoaded()?.policy?.enabled ?? false);
+  readonly policyInterval = linkedSignal(() =>
+    String(this.policyLoaded()?.policy?.interval_seconds ?? 86400),
+  );
+  readonly policyReason = linkedSignal(() => {
+    this.policyLoaded();
+    return '';
+  });
   readonly policySaving = signal(false);
   /** Saving keeps its Idempotency-Key while a retry may repeat it. */
-  private policyRequest: Subscription | null = null;
   private policyKey: { intent: string; key: string } | null = null;
   /**
    * The course whose policy the form shows: one that has it, or one that has none yet (404).
    * Picking another course hides the form until that one is loaded, so a save never sends the
    * settings of one course to another.
    */
-  readonly policyLoadedFor = signal<string | null>(null);
+  readonly policyLoadedFor = computed(() => this.policyLoaded()?.course ?? null);
 
   /** The usual intervals in words, plus the one the course has when it is not among them. */
   readonly intervalOptions = computed<GenericSelectOption[]>(() => {
@@ -268,33 +303,8 @@ export class CalibrationGovernancePageComponent {
     if (course === '') {
       return;
     }
-    this.policyLoading.set(true);
-    this.policyError.set(null);
-    this.policyLoadedFor.set(null);
-    this.policyRequest?.unsubscribe();
-    this.policyRequest = this.governance
-      .policy(course)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: policy => {
-          this.policyLoading.set(false);
-          this.showPolicy(policy);
-          this.policyLoadedFor.set(course);
-        },
-        error: (failure: unknown) => {
-          this.policyLoading.set(false);
-          this.policy.set(null);
-          // Only a 404 means the course has no policy yet: that is no error, the form creates one.
-          if (failureStatus(failure) === 404) {
-            this.policyEnabled.set(false);
-            this.policyInterval.set('86400');
-            this.policyReason.set('');
-            this.policyLoadedFor.set(course);
-            return;
-          }
-          this.policyError.set(this.failureText(failure));
-        },
-      });
+    this.policySaveError.set(null);
+    this.policyQuery.set({ course });
   }
 
   savePolicy(): void {
@@ -307,7 +317,7 @@ export class CalibrationGovernancePageComponent {
       this.policyKey = { intent, key: crypto.randomUUID() };
     }
     this.policySaving.set(true);
-    this.policyError.set(null);
+    this.policySaveError.set(null);
     this.governance
       .updatePolicy(update, this.policyKey.key)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -317,7 +327,7 @@ export class CalibrationGovernancePageComponent {
           this.policyKey = null;
           // The admin may have moved to another course while this one was saving.
           if (this.policyLoadedFor() === update.course_cohort_id) {
-            this.showPolicy(policy);
+            this.policyResource.set({ course: update.course_cohort_id, policy });
           }
           this.toast.success(this.i18n.t('admin.calibrationGovernance.policy.saved'));
         },
@@ -328,7 +338,7 @@ export class CalibrationGovernancePageComponent {
           if (status > 0 && status < 500 && status !== 408 && status !== 429) {
             this.policyKey = null;
           }
-          this.policyError.set(this.failureText(failure, true));
+          this.policySaveError.set(this.failureText(failure, true));
         },
       });
   }
@@ -363,13 +373,6 @@ export class CalibrationGovernancePageComponent {
       return '—';
     }
     return 'text' in shown ? shown.text : this.i18n.t(shown.key);
-  }
-
-  private showPolicy(policy: VerificationPolicy): void {
-    this.policy.set(policy);
-    this.policyEnabled.set(policy.enabled);
-    this.policyInterval.set(String(policy.interval_seconds));
-    this.policyReason.set('');
   }
 
   /** @returns why a request failed, from its status; never the server's text */
