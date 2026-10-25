@@ -13318,6 +13318,7 @@
       "filtersDone": "Done"
     },
     "participantsTable": {
+      "paginationNoun": "participants",
       "aria": "Participants roster",
       "name": "Participant",
       "role": "Role",
