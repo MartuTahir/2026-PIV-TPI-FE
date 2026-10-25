@@ -45,6 +45,8 @@ type EnsureFromMotorStub = (
   courseId: string,
   type: PracticalChallengeType,
   courseCohortId?: string,
+  language?: string,
+  frontendKind?: string,
 ) => Observable<{ courseCohortId: string }>;
 
 class TeachingOptionsStub {
@@ -220,6 +222,7 @@ describe('ChallengeCreatePageComponent', () => {
       approvalThreshold: 70,
       practicalType: null,
       language: null,
+      frontendKind: null,
       timeLimitMinutes: null,
       onTimeLimit: null,
       gradingMode: 'MIXED',
@@ -1558,6 +1561,26 @@ describe('ChallengeCreatePageComponent', () => {
     });
   });
 
+  it('sends the selected Java frontend to practical repository provisioning', () => {
+    const catalog = TestBed.inject(LanguageCatalogService);
+    (
+      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
+    ).set([{ ...JAVA_LANGUAGE, availableFrontendKinds: ['none', 'angular'] }]);
+    component.frontendKind.set('angular');
+    fillRequired();
+
+    component.onSubmit();
+
+    expect(ensureFromMotor.mock.calls[0]).toEqual([
+      mockCreatedChallenge.id,
+      'course-base-1',
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      DESTINATION_COHORT_ID,
+      undefined,
+      'angular',
+    ]);
+  });
+
   it('resets bug fixing when switching from Java to another language', () => {
     component.practicalType.set(PracticalChallengeType.BugFixing);
     fixture.detectChanges();
@@ -1890,6 +1913,7 @@ describe('ChallengeCreatePageComponent', () => {
         approvalThreshold: 60,
         practicalType: null,
         language: null,
+        frontendKind: null,
         timeLimitMinutes: null,
         onTimeLimit: null,
         gradingMode: 'AUTOMATIC',

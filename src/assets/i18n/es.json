@@ -16612,15 +16612,16 @@
   "practicalFrontend": {
     "label": "Frontend",
     "options": {
-      "none": "Sin frontend",
+      "none": "Ninguno",
       "angular": "Angular",
       "typescript": "TypeScript",
       "javascript": "JavaScript",
-      "static": "Estático (HTML/CSS)"
+      "static": "Estático"
     },
     "rejected": "El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».",
     "badge": "Frontend: {{ kind }}",
-    "emptyFolder": "El desafío usa {{ kind }} pero todavía no tiene archivos en frontend/. Creá los archivos del frontend dentro de esa carpeta."
+    "emptyFolder": "El desafío usa {{ kind }} pero todavía no tiene archivos en frontend/. Creá los archivos del frontend dentro de esa carpeta.",
+    "hint": "Framework o tecnología de frontend que se usa con el lenguaje seleccionado."
   },
   "writeError": {
     "http": "{{ action }} falló (HTTP {{ status }}).",
@@ -23952,7 +23953,8 @@
         "retiredLanguage": "El lenguaje importado está retirado; elegí uno vigente antes de guardar.",
         "retiredModality": "La modalidad importada está retirada; elegí una vigente antes de guardar.",
         "unknownLanguage": "El lenguaje importado no está en el catálogo; elegí uno vigente antes de guardar.",
-        "unknownModality": "La modalidad importada no está en el catálogo; elegí una vigente antes de guardar."
+        "unknownModality": "La modalidad importada no está en el catálogo; elegí una vigente antes de guardar.",
+        "unknownFrontend": "El frontend importado no está disponible para este lenguaje; se seleccionó «Ninguno»."
       },
       "dropTitle": "Arrastrá el .json acá",
       "dropOrChoose": "o elegilo",

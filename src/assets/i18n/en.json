@@ -16612,15 +16612,16 @@
   "practicalFrontend": {
     "label": "Frontend",
     "options": {
-      "none": "No frontend",
+      "none": "None",
       "angular": "Angular",
       "typescript": "TypeScript",
       "javascript": "JavaScript",
-      "static": "Static (HTML/CSS)"
+      "static": "Static"
     },
     "rejected": "The selected frontend can only be used with Java challenges. Choose Java or \"No frontend\".",
     "badge": "Frontend: {{ kind }}",
-    "emptyFolder": "The challenge uses {{ kind }} but does not have any files in frontend/ yet. Create the frontend files inside that folder."
+    "emptyFolder": "The challenge uses {{ kind }} but does not have any files in frontend/ yet. Create the frontend files inside that folder.",
+    "hint": "Frontend framework or technology used with the selected language."
   },
   "writeError": {
     "http": "{{ action }} failed (HTTP {{ status }}).",
@@ -23952,7 +23953,8 @@
         "retiredLanguage": "The imported language is retired; choose a current one before saving.",
         "retiredModality": "The imported modality is retired; choose a current one before saving.",
         "unknownLanguage": "The imported language is not in the catalog; choose a current language before saving.",
-        "unknownModality": "The imported modality is not in the catalog; choose a current modality before saving."
+        "unknownModality": "The imported modality is not in the catalog; choose a current modality before saving.",
+        "unknownFrontend": "The imported frontend is not available for this language; no frontend was selected."
       },
       "dropTitle": "Drop the .json here",
       "dropOrChoose": "or choose it",
