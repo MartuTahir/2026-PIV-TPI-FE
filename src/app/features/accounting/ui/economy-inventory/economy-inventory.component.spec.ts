@@ -106,7 +106,8 @@ describe('EconomyInventoryComponent', () => {
         .querySelector(`${selector} app-help-hint button[aria-haspopup]`)
         ?.getAttribute('aria-label') ?? null;
 
-    expect(help('.suitcase .pack-head')).toBe('Ayuda: Cómo equipar');
+    // The equip help sits beside the meter of the slots, in the second row under the title.
+    expect(help('.suitcase .pack-meta .title-row:nth-child(2)')).toBe('Ayuda: Cómo equipar');
     expect(
       host.querySelector('.title-hint button[aria-haspopup]')?.getAttribute('aria-label'),
     ).toBe('Ayuda: Ítems disponibles');
@@ -385,7 +386,7 @@ describe('EconomyInventoryComponent', () => {
   it('tells in the popup where the items of the picked scope work', () => {
     click(poolTile('Cofre sorpresa'));
 
-    expect(popupText()).toContain('Solo ejercicios ·');
+    expect(popup()?.querySelector('generic-badge')?.textContent?.trim()).toBe('Solo ejercicios');
     expect(popupText()).toContain('Prácticos y teóricos, pero NO en exámenes.');
 
     click(poolTile('Libro de Signals'));
