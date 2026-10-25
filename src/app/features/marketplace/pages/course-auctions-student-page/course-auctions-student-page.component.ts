@@ -23,6 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { MARKET_FIXED_VIEWPORT_QUERY } from '../../../../core/layout/market-viewport.constants';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -116,6 +117,7 @@ function writeViewPref(view: ViewMode): void {
     <section
       class="auctions-page"
       [appFitToWindow]="fitContent()"
+      [fitFrom]="fitQuery()"
       [attr.aria-label]="'marketplace.studentAuctions.title' | t"
     >
       <div class="page-head">
@@ -330,6 +332,15 @@ export class CourseAuctionsStudentPageComponent {
       .map(String)
       .join('|'),
   );
+
+  protected readonly fitQuery = computed(() => {
+    // Only fit to window when showing 1 row of cards (pageSize === 3 in cards view).
+    // When showing 6 or 9 cards, or in list view, keep natural scale and allow scrolling.
+    if (this.pageSize() > 3 || this.viewMode() === 'list') {
+      return 'not all';
+    }
+    return MARKET_FIXED_VIEWPORT_QUERY;
+  });
 
   protected readonly submittingId = signal<string | null>(null);
   protected readonly ownBids = signal<Record<string, number | undefined>>({});

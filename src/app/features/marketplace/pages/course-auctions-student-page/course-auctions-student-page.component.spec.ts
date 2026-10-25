@@ -233,4 +233,23 @@ describe('CourseAuctionsStudentPageComponent', () => {
     const shown = target.shown();
     expect(shown.map(a => a.id)).toEqual(['bid-a', 'bid-z', 'open-no-bid', 'closed-item']);
   });
+
+  it('adjusts fitQuery based on page size and view mode so 9 cards allow natural scrolling', () => {
+    const comp = fixture.componentInstance as unknown as {
+      pageSize: { set: (v: number) => void };
+      viewMode: { set: (v: 'cards' | 'list') => void };
+      fitQuery: () => string;
+    };
+
+    comp.pageSize.set(3);
+    comp.viewMode.set('cards');
+    expect(comp.fitQuery()).toContain('width > 900px');
+
+    comp.pageSize.set(9);
+    expect(comp.fitQuery()).toBe('not all');
+
+    comp.pageSize.set(3);
+    comp.viewMode.set('list');
+    expect(comp.fitQuery()).toBe('not all');
+  });
 });

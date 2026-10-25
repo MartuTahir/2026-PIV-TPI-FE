@@ -1,6 +1,9 @@
 :host {
   display: block;
+  flex: 1;
+  min-height: 0;
   min-width: 0;
+  overflow: hidden auto;
   box-sizing: border-box;
 }
 
@@ -139,6 +142,7 @@
   :host {
     flex: 1;
     min-height: 0;
+    overflow: hidden auto;
   }
 
   .cards {
