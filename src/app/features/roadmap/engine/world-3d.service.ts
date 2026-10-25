@@ -427,8 +427,8 @@ const MOON_DUST_LIFE = 0.9;
 const NPC_HIGHLIGHT_SECONDS = 8;
 /** How far from a character the node list leaves the student (characters have no collider). */
 const NPC_STAND_RING = 1.3;
-/** Radius of the green ring at the base of an unlocked node. */
-const UNLOCK_NODE_RING_RADIUS = 1.5;
+/** Radius of the magenta ring at the base of an unlocked node. */
+const UNLOCK_NODE_RING_RADIUS = 2.5;
 
 /**
  * What happened when the node list asked to go to a node: the character is walking there, the
@@ -730,7 +730,7 @@ export class World3dService {
   private partyT = 0;
 
   /**
-   * Unlock animation playing now: camera trip to the node, green ring at its base and the sign the
+   * Unlock animation playing now: camera trip to the node, magenta ring at its base and the sign the
    * page draws when the camera arrives. Null when nothing is celebrating.
    */
   private unlockCelebration: {
@@ -2817,7 +2817,7 @@ export class World3dService {
 
   /**
    * Unlock animation of a node of the open unit (HU-14 / the node list): a camera trip to its
-   * chest or tower, then a green ring pulsing for a couple of seconds while the page shows the
+   * chest or tower, then a magenta ring pulsing for a couple of seconds while the page shows the
    * sign. It only plays for a node that has a place in this world; the page decides when, from the
    * progress diff and the screen context.
    *
@@ -2878,7 +2878,7 @@ export class World3dService {
     this.finishUnlockCelebration();
   }
 
-  /** Where the green ring sits: the chest, the tower or the character that holds the node. */
+  /** Where the unlock ring sits: the chest, the tower or the character that holds the node. */
   private nodeRingPoint(nodeId: string): THREE.Vector3 | null {
     const layout = this.layout;
     if (!layout) return null;
@@ -3867,7 +3867,7 @@ export class World3dService {
 
       // Character navigation compass / guide indicator
       if (this.guideIndicator) {
-        if (!this.guideTarget || !char) {
+        if (!this.guideTarget || !char || this.unlockCelebration) {
           this.guideIndicator.group.visible = false;
         } else {
           const spot = this.nodeSpot(this.guideTarget.nodeId);

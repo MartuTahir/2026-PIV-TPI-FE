@@ -6,10 +6,10 @@ export const UNLOCK_PULSE_SECONDS = 2.6;
 export const UNLOCK_TRAVEL_SECONDS = 0.9;
 
 /** Unlock, selection and navigation guide use distinct colors so their roles stay clear. */
-export const UNLOCK_RING_COLOR = 0xfacc15;
+export const UNLOCK_RING_COLOR = 0xe879f9;
 export const SELECTION_RING_COLOR = 0x38bdf8;
 
-/** Gold ring on the base of an unlocked target, pulsing while the sign is on screen. */
+/** Magenta ring on the base of an unlocked target, pulsing while the sign is on screen. */
 export interface UnlockRing {
   readonly mesh: THREE.Mesh;
   /** Seconds it has been pulsing. */
@@ -39,7 +39,8 @@ export function createUnlockRing(point: THREE.Vector3, radius: number): UnlockRi
     opacity: 0.9,
     side: THREE.DoubleSide,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
+    depthTest: false,
   });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(point.x, point.y + 0.07, point.z);

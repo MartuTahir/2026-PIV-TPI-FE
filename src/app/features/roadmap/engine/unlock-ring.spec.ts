@@ -11,7 +11,7 @@ import {
 } from './unlock-ring';
 
 describe('selection and unlock markers', () => {
-  it('finishes the gold unlock without removing the steady sky-blue selection', () => {
+  it('finishes the magenta unlock without removing the steady sky-blue selection', () => {
     const scene = new THREE.Scene();
     const point = new THREE.Vector3(4, 0, 8);
     const selection = createSelectionRing(point, 1.5);
