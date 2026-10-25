@@ -1,7 +1,4 @@
-<app-page
-  [title]="'admin.llm.providers.title' | t"
-  [subtitle]="'admin.llm.providers.globalNote' | t"
->
+<app-page [title]="'admin.llm.providers.title' | t">
   <app-help-hint help [topic]="help" />
   <app-llm-providers-panel #panel [scope]="scope" [hideIntro]="true" (goToModels)="goToModels()" />
   <!-- The screen's main action lives in the page header, like every other screen's. It comes after

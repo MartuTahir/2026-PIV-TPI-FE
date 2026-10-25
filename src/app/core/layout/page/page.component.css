@@ -54,12 +54,14 @@
   margin-bottom: 0;
 }
 
+/* As tall as a button whether the screen has actions or not, so switching tabs never moves the band. */
 .title-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  min-height: var(--control-height);
 }
 
 .titles {

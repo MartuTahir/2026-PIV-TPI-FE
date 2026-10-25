@@ -8,7 +8,8 @@ export const LLM_PROVIDERS_HELP_TOPICS = {
   global: {
     id: 'providers-global',
     titleKey: 'admin.llm.providers.title',
-    stepKeys: ['admin.llm.providers.lede'],
+    // The global note used to sit under the page title; the page shows only the title now.
+    stepKeys: ['admin.llm.providers.lede', 'admin.llm.providers.globalNote'],
   },
   course: {
     id: 'providers-course',

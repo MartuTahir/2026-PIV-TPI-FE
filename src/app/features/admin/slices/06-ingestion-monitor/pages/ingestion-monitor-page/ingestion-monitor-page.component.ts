@@ -59,10 +59,7 @@ export const FRESHNESS_REFRESH_MS = 5_000;
   ],
   providers: [CourseLookupService],
   template: `
-    <app-page
-      [title]="'admin.backoffice.ingestion.pageTitle' | t"
-      [subtitle]="'admin.backoffice.ingestion.pageDescription' | t"
-    >
+    <app-page [title]="'admin.backoffice.ingestion.pageTitle' | t">
       <app-help-hint help [topic]="help.dataMonitor" />
 
       @if (refreshFailed()) {

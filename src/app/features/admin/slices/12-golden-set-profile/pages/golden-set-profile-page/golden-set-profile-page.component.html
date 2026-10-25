@@ -1,8 +1,4 @@
-<app-page
-  [title]="'admin.calibration.profile.title' | t"
-  [subtitle]="'admin.calibration.profile.subtitle' | t"
-  [attr.aria-busy]="profile.isLoading()"
->
+<app-page [title]="'admin.calibration.profile.title' | t" [attr.aria-busy]="profile.isLoading()">
   <app-help-hint help [topic]="help.institutionalProfile" />
 
   <generic-page-loading

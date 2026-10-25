@@ -1,10 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  contentChild,
+  inject,
+  input,
+} from '@angular/core';
 import { Params, UrlTree } from '@angular/router';
 
-import { GenericSubtitle, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../i18n';
 import { BackLinkComponent } from '../../../shared/ui/back-link/back-link.component';
+import { HelpHintComponent } from '../../ui/help-hint/help-hint.component';
 import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
 import { RouteTabsComponent } from '../route-tabs/route-tabs.component';
 import { PAGE_TABS } from './page-tabs';
@@ -24,7 +32,7 @@ let nextInstanceId = 0;
  */
 @Component({
   selector: 'app-page',
-  imports: [BackLinkComponent, GenericSubtitle, GenericTitle, RouteTabsComponent],
+  imports: [BackLinkComponent, GenericTitle, HelpHintComponent, RouteTabsComponent],
   template: `
     <section class="page" [attr.aria-labelledby]="titleId">
       <!-- The back link and the tabs stay in view while the page scrolls; the title and actions go. -->
@@ -40,14 +48,15 @@ let nextInstanceId = 0;
       <header class="head">
         <div class="title-row">
           <div class="titles">
-            <!-- The help sits beside the h1, never inside it, so the page keeps its own name. -->
+            <!-- Only the title shows: what the screen is about goes in the "i" beside it, never
+                 inside the h1, so the page keeps its own name and the header keeps one height. -->
             <div class="heading">
               <generic-title [attr.id]="titleId" [level]="1">{{ heading() }}</generic-title>
               <ng-content select="[help]" />
+              @if (subtitle() && !ownHelp()) {
+                <app-help-hint [title]="heading()" [steps]="[subtitle()!]" />
+              }
             </div>
-            @if (subtitle()) {
-              <generic-subtitle>{{ subtitle() }}</generic-subtitle>
-            }
           </div>
           <div class="actions"><ng-content select="[actions]" /></div>
         </div>
@@ -73,6 +82,8 @@ export class PageComponent {
 
   /** The `h1`, already translated; under a layout with tabs, the group's name shows instead. */
   readonly title = input.required<string>();
+  /** What the screen is about, shown in an "i" beside the title (not under it) when the screen
+   *  brings no help of its own; with its own help, that help should already say it. */
   readonly subtitle = input<string>();
   /** Where back goes when the parent crumb is not enough; leave out to use the parent crumb. */
   readonly backLink = input<string | readonly unknown[] | UrlTree>();
@@ -82,6 +93,8 @@ export class PageComponent {
   readonly backQueryParams = input<Params | null>(null);
 
   protected readonly titleId = `app-page-title-${nextInstanceId++}`;
+
+  protected readonly ownHelp = contentChild(HelpHintComponent);
 
   protected readonly tabs = computed(() => this.layoutTabs?.() ?? null);
 

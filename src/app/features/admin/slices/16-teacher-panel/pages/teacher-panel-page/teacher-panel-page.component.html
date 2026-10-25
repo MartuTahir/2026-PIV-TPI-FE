@@ -1,7 +1,4 @@
-<app-page
-  [title]="'admin.teacherPanel.page.title' | t"
-  [subtitle]="'admin.teacherPanel.page.context' | t"
->
+<app-page [title]="'admin.teacherPanel.page.title' | t">
   <app-help-hint help [topic]="help.teacherPanel" />
   <div actions>
     @if (panel()) {
