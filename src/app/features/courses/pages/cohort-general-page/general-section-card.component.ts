@@ -197,7 +197,7 @@ export class GeneralSectionCardComponent {
       );
     }
 
-    const unit = this.store?.unitOfCourseSection(this.section().title);
+    const unit = this.store?.unitOfCourseSection(this.section().title, this.section().id);
     if (unit) {
       const theoryNodes = unit.activities.filter(a => a.type === 'theory');
       const linkedContentIds = new Set(theoryNodes.map(n => n.contentId).filter(Boolean));

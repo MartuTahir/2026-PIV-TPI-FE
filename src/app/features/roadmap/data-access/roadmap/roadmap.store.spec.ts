@@ -583,6 +583,54 @@ describe('RoadmapStore', () => {
       expect(store.unitOfCourseSection('Una sección que no existe')).toBeUndefined();
       expect(store.unitOfCourseSection(current.sections[0].name)).toBeUndefined();
     });
+
+    it('finds a zone made from a Courses subsection by its id, at any depth (HU-58)', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const unit = current.sections[0];
+      const deep = {
+        id: 'zone-deep',
+        name: 'Claro',
+        xpThreshold: 0,
+        order: 1,
+        activities: [],
+        parentSectionId: 'zone-1',
+        courseSectionId: 'courses-deep',
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: [
+            {
+              ...unit,
+              courseSectionId: 'courses-unit',
+              subsections: [
+                {
+                  id: 'zone-1',
+                  name: 'Bosque',
+                  xpThreshold: 0,
+                  order: 1,
+                  activities: [],
+                  parentSectionId: unit.id,
+                  courseSectionId: 'courses-zone',
+                  subsections: [deep],
+                },
+              ],
+            },
+            ...current.sections.slice(1),
+          ],
+        }),
+      );
+      store.syncSections();
+
+      // The id wins over the name, which a subsection may share with another section
+      expect(store.unitOfCourseSection('Otro nombre', 'courses-deep')?.id).toBe('zone-deep');
+      expect(store.unitOfCourseSection('Bosque', 'courses-zone')?.id).toBe('zone-1');
+      expect(store.unitOfCourseSection(unit.name, 'courses-unit')?.id).toBe(unit.id);
+      // An id the roadmap does not have falls back to the unit's name
+      expect(store.unitOfCourseSection(unit.name, 'courses-missing')?.id).toBe(unit.id);
+    });
   });
 
   describe('syncSections() (HU-37, T-37.2)', () => {

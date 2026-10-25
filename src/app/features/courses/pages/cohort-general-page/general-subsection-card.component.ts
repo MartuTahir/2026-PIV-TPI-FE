@@ -372,7 +372,7 @@ export class GeneralSubsectionCardComponent {
       );
     }
 
-    const unit = this.store?.unitOfCourseSection(this.subsection().title);
+    const unit = this.store?.unitOfCourseSection(this.subsection().title, this.subsection().id);
     if (unit) {
       const theoryNodes = unit.activities.filter(a => a.type === 'theory');
       const linkedContentIds = new Set(theoryNodes.map(n => n.contentId).filter(Boolean));
@@ -475,8 +475,8 @@ export class GeneralSubsectionCardComponent {
   }
 
   /**
-   * A subsection is never mirrored as a roadmap unit by the Courses sync: it offers challenges only
-   * when a unit already carries its name.
+   * The Courses sync turns a subsection into a zone of the roadmap (HU-58): it offers challenges
+   * once that zone is there, the same as a section with its unit.
    */
   contentActionItems(canAddSubsection: boolean, hasUnit = true): GenericMenuItem[] {
     this.i18n.lang();

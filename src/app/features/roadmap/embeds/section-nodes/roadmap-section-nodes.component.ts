@@ -288,7 +288,9 @@ export class RoadmapSectionNodesComponent {
   readonly editHtmlPage = output<string>();
 
   /** Roadmap unit of the section; undefined until the sync brings it, or if the name is ambiguous. */
-  readonly unit = computed(() => this.store.unitOfCourseSection(this.sectionTitle()));
+  readonly unit = computed(() =>
+    this.store.unitOfCourseSection(this.sectionTitle(), this.courseSectionId() || undefined),
+  );
 
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;

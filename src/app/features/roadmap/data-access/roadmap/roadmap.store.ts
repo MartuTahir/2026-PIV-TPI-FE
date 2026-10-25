@@ -776,13 +776,14 @@ export class RoadmapStore {
     });
   }
 
-  removeSection(sectionId: string): void {
+  removeSection(sectionId: string, onOk: () => void = noop): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     this.port.removeSection(courseCohortId, sectionId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.sectionRemoved'));
+        onOk();
       },
       error: err =>
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.sectionRemoveFailed'))),
@@ -808,11 +809,18 @@ export class RoadmapStore {
   }
 
   /**
-   * Unit of the open roadmap that a Courses section became (HU-36). They are paired by name, as
-   * the sync keeps each unit named after its section and the roadmap does not carry the section
-   * id. Undefined when no unit or more than one shares the name, so a wrong unit is never guessed.
+   * Unit or zone of the open roadmap that a Courses section or subsection became (HU-36, HU-58).
+   * By its Courses id when the backend sends it, at any depth; else a unit by name, as the sync
+   * keeps each unit named after its section. Undefined when no unit or more than one shares the
+   * name, so a wrong unit is never guessed.
    */
-  unitOfCourseSection(sectionTitle: string): Section | undefined {
+  unitOfCourseSection(sectionTitle: string, courseSectionId?: string): Section | undefined {
+    if (courseSectionId) {
+      const linked = withSubsections(this.sections()).find(
+        section => section.courseSectionId === courseSectionId,
+      );
+      if (linked) return linked;
+    }
     const name = sectionTitle.trim().toLowerCase();
     const units = this.sections().filter(u => u.name.trim().toLowerCase() === name);
     return units.length === 1 ? units[0] : undefined;

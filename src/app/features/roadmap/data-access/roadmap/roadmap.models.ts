@@ -394,6 +394,9 @@ export interface Section {
   subsections?: Section[];
   // Section that holds this subsection (HU-58); absent on a unit.
   parentSectionId?: string;
+  // Courses section it mirrors (HU-36, HU-58): Courses manages its name and its removal. Absent
+  // when the section is the roadmap's own.
+  courseSectionId?: string;
 }
 
 /**
