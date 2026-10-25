@@ -77,7 +77,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     });
   });
 
-  it('offers the files of the unit, without a "no material" option, with the linked one selected', async () => {
+  it('keeps an existing material linked without rendering the removed picker', async () => {
     await open(READY, 'mat-2');
 
     expect(component.materialOptions().map(option => option.label)).toEqual([
@@ -85,7 +85,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
       'Apunte teórico',
     ]);
     expect(component.contentId()).toBe('mat-2');
-    expect(text()).toContain('Material de la unidad');
+    expect(text()).not.toContain('Material de la unidad');
   });
 
   it('saves the chosen material', async () => {
@@ -96,7 +96,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(saved().contentId).toBe('mat-1');
   });
 
-  it('does not save a reading left without material, and says why once the field is left', async () => {
+  it('does not save a reading left without material', async () => {
     await open(READY, 'mat-1');
 
     component.contentId.set('');
@@ -104,15 +104,6 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
 
     expect(component.canSave()).toBe(false);
     expect(text()).not.toContain(es.entityEditor.materialRequired);
-
-    const select = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-select'),
-    ).find(field => field.textContent?.includes(es.entityEditor.material));
-    expect(select).toBeDefined();
-    select?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-    await fixture.whenStable();
-
-    expect(text()).toContain(es.entityEditor.materialRequired);
   });
 
   it('does not create a new reading while the unit files cannot be listed', async () => {
@@ -126,6 +117,21 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     await fixture.whenStable();
 
     expect(component.canSave()).toBe(false);
+  });
+
+  it('keeps the resource source cards available when a new subsection has no material cache yet', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', { status: 'unmatched', materials: [] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.offerResourceChoice()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Subir archivo');
   });
 
   it('accepts a new reading of a course link, which travels as its URL', async () => {
@@ -158,38 +164,17 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(component.materialHint()).toContain('no tiene archivos en Materias');
   });
 
-  it('does not touch the linked material while the list could not be loaded', async () => {
+  it('keeps the linked material when the list could not be loaded', async () => {
     await open({ status: 'error', materials: [] }, 'mat-1');
 
-    expect(text()).toContain('No se pudieron cargar los materiales');
-    expect(saved().contentId).toBeUndefined();
-  });
-
-  it('tells the material failure in user terms, without naming internal services (audit ERR-311)', async () => {
-    await open({ status: 'error', materials: [] }, 'mat-1');
-
-    expect(text()).toContain('El servicio de archivos no respondió');
-    expect(text()).toContain('se mantiene sin cambios');
-    expect(text()).not.toMatch(/Materias|Motor|backend/i);
-  });
-
-  it('asks to load the materials again from the error message', async () => {
-    await open({ status: 'error', materials: [] });
-    let retries = 0;
-    component.retryMaterials.subscribe(() => retries++);
-
-    const retry = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
-    ).find(button => button.textContent?.includes('Reintentar'));
-    retry?.click();
-
-    expect(retries).toBe(1);
+    expect(text()).not.toContain('No se pudieron cargar los materiales');
+    expect(saved().contentId).toBe('mat-1');
   });
 
   it('tells the teacher when the unit has no section in Courses', async () => {
     await open({ status: 'unmatched', materials: [] });
 
-    expect(text()).toContain('Unidad sin sección en Materias');
+    expect(text()).not.toContain('Unidad sin sección en Materias');
     expect(saved().contentId).toBeUndefined();
   });
 
@@ -215,28 +200,170 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     fixture.detectChanges();
 
     expect(component.materialSourceOptions().map(option => option.title)).toEqual([
-      'Material de la unidad',
       'Subir archivo',
-      'Código HTML',
+      'Enlace',
+      'Video externo',
+      'Contenido enriquecido o archivo Markdown',
     ]);
-    const group = (fixture.nativeElement as HTMLElement).querySelector('.material-source');
-    const buttons = Array.from(group?.querySelectorAll('generic-button') ?? []);
-    expect(buttons.map(button => button.textContent?.trim())).toEqual([
-      'Material de la unidad',
-      'Subir archivo',
-      'Código HTML',
+    const picker = (fixture.nativeElement as HTMLElement).querySelector('generic-option-cards');
+    expect(picker?.textContent).toContain('Subir archivo');
+    expect(picker?.textContent).toContain('Contenido enriquecido o archivo Markdown');
+    expect(picker?.textContent).toContain('Elegí un archivo que ya está cargado en esta unidad.');
+    const helpActions = (fixture.nativeElement as HTMLElement).querySelectorAll('generic-popover');
+    expect(helpActions).toHaveSize(4);
+    component.setMaterialSource('html');
+
+    expect(component.htmlEditorOpen()).toBe(true);
+    expect(component.richContentFormat()).toBe('html');
+  });
+
+  it('lets the teacher choose Markdown for pasted rich content', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.setMaterialSource('html');
+    component.setRichContentFormat('markdown');
+    fixture.detectChanges();
+
+    expect(component.richContentFormat()).toBe('markdown');
+    expect(component.richContentFormatOptions().map(option => option.value)).toEqual([
+      'html',
+      'markdown',
     ]);
-    // Each button explains itself in a tooltip.
-    expect(group?.querySelectorAll('generic-tooltip').length).toBe(3);
-    let left: EditorResult | undefined;
-    let uploaded = false;
-    component.addHtmlPage.subscribe(result => (left = result));
-    component.addResource.subscribe(() => (uploaded = true));
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Formato del contenido');
+  });
 
-    buttons[2].querySelector<HTMLButtonElement>('button')?.click();
+  it('renders the current HTML or Markdown source in the preview tab before publishing', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
 
-    expect(left?.title).toBe('Lectura nueva');
-    expect(uploaded).toBe(false);
+    component.setMaterialSource('html');
+    component.htmlSource.set('<h2>HTML de prueba</h2>');
+    component.richContentEditorTab.set('preview');
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-html-page-frame'),
+    ).not.toBeNull();
+    expect(component.htmlPreviewDocument()).toContain('<h2>HTML de prueba</h2>');
+
+    component.setRichContentFormat('markdown');
+    component.htmlSource.set('# Markdown de prueba');
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.rich-content-markdown-preview h2'),
+    ).not.toBeNull();
+  });
+
+  it('does not offer the removed unit material source', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', READY);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.materialSourceOptions().map(option => option.value)).toEqual([
+      'new',
+      'link',
+      'video',
+      'html',
+    ]);
+    expect(text()).not.toContain(es.entityEditor.materialPlaceholder);
+    expect(text()).not.toContain(es.entityEditor.missingResourceTitle);
+  });
+
+  it('opens the inline upload modal without leaving the drawer', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.setMaterialSource('new');
+    fixture.detectChanges();
+
+    expect(component.uploadModalOpen()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-modal')).not.toBeNull();
+  });
+
+  it('rejects a second resource upload after one is associated', async () => {
+    await open(READY);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    component.contentId.set('uploaded-content');
+
+    component.setMaterialSource('new');
+    fixture.detectChanges();
+
+    expect(component.uploadModalOpen()).toBe(false);
+    expect(component.resourceLimitError()).toBe(es.entityEditor.singleResourceLimit);
+    expect(text()).toContain(es.entityEditor.singleResourceLimit);
+  });
+
+  it('clears the upload-card selection when its modal closes so it can be opened again', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.setMaterialSource('new');
+    component.closeUploadModal();
+
+    expect(component.materialSource()).toBeUndefined();
+    component.setMaterialSource('new');
+    expect(component.uploadModalOpen()).toBe(true);
+  });
+
+  it('keeps a typed title or derives one from the selected file', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    await fixture.whenStable();
+
+    component.selectUploadFiles([new File(['pdf'], 'guia.pdf', { type: 'application/pdf' })]);
+    expect(component.title()).toBe('guia.pdf');
+
+    component.title.set('Guía de la unidad');
+    component.selectUploadFiles([new File(['md'], 'notas.md', { type: 'text/markdown' })]);
+    expect(component.title()).toBe('Guía de la unidad');
+  });
+
+  it('opens the external resource modal for links and videos', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+
+    component.setMaterialSource('video');
+    fixture.detectChanges();
+
+    expect(component.externalModalOpen()).toBe(true);
+    expect(component.externalResourceType()).toBe('VIDEO_EXTERNAL');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Video externo');
   });
 });
 

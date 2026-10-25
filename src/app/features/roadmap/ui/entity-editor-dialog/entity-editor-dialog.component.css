@@ -384,29 +384,302 @@
 }
 
 /*
- * How a new reading gets its content: three buttons that share the row. Each one is at least as
- * wide as its label (the kit button does not wrap), so a narrow dialog moves one to the next line
- * instead of letting the text leave the button.
+ * ui-kit#240/#241: GenericOptionCards has no compact density, column-layout or supplementary
+ * action input.
+ * Keep all choices visible in the editor drawer without clipping their copy; the kit should own
+ * this once the compact variant is available.
  */
-.material-source {
+.material-source-picker {
+  position: relative;
+}
+
+.material-source ::ng-deep .tpi-tpl-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.material-source ::ng-deep .tpi-tpl-card {
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+
+.material-source ::ng-deep .tpi-tpl-card .tpi-icon {
+  width: var(--space-5);
+  height: var(--space-5);
+}
+
+.material-source ::ng-deep .tpi-tpl-blurb {
+  display: none;
+}
+
+.material-source-info {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.material-source-info generic-popover {
+  place-self: start end;
+  margin: var(--space-1);
+  pointer-events: auto;
+}
+
+.material-source-info-trigger {
+  display: inline-flex;
+}
+
+.material-source-info-copy {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.file-picker-content,
+.external-resource-form,
+.uploaded-resources {
   display: grid;
   gap: var(--space-2);
 }
 
-.material-source-label {
+.selected-file,
+.uploaded-resources h3,
+.uploaded-resources ul,
+.uploaded-resources li {
   margin: 0;
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--tpi-text);
 }
 
-.material-source-actions {
+.selected-file {
+  overflow-wrap: anywhere;
+}
+
+.selected-file strong {
+  color: var(--tpi-primary);
+}
+
+.uploading-inline {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
 }
 
-.material-source-tip {
+.uploaded-resources {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.uploaded-resources h3 {
+  font-size: var(--fs-small);
+}
+
+.uploaded-resources ul {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.uploaded-resources li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.uploaded-resources li span {
+  color: var(--tpi-text-secondary);
+}
+
+.uploaded-resource-copy {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.uploaded-resource-copy strong {
+  overflow-wrap: anywhere;
+  color: var(--tpi-text);
+}
+
+.html-editor-panel {
+  display: grid;
+  gap: var(--space-4);
+  min-height: 0;
+}
+
+.html-editor-header {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.html-editor-header h2,
+.html-editor-card h3 {
+  margin: 0;
+}
+
+.html-editor-header p {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.html-editor-card {
+  display: grid;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.html-editor-tab-panel,
+.rich-content-preview {
+  min-width: 0;
+}
+
+.rich-content-preview {
+  min-height: 18rem;
+}
+
+.rich-content-markdown-preview {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.rich-content-markdown-preview :is(.markdown-html, .markdown-plain) {
+  overflow-wrap: anywhere;
+}
+
+.rich-content-markdown-preview .markdown-html :is(p, ul, ol, blockquote, pre, hr) {
+  margin: 0 0 var(--space-3);
+}
+
+.rich-content-markdown-preview .markdown-html > :last-child {
+  margin-bottom: 0;
+}
+
+.rich-content-markdown-preview .markdown-html :is(ul, ol) {
+  padding-inline-start: var(--space-5);
+}
+
+.rich-content-markdown-preview .markdown-html a {
+  color: var(--tpi-primary);
+  text-decoration: underline;
+}
+
+.rich-content-markdown-preview .markdown-plain {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.inline-code-editor {
   display: block;
-  flex: 1 1 auto;
+  block-size: min(52dvh, 34rem);
+  min-height: 18rem;
+  overflow: hidden;
+}
+
+.html-editor-loading {
+  display: grid;
+  min-height: 22rem;
+  place-items: center;
+}
+
+.html-editor-meta,
+.html-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.html-editor-meta {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-sm);
+}
+
+.html-editor-meta .error {
+  color: var(--tpi-danger);
+}
+
+.html-editor-actions > div {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.html-source-title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.html-source-title p,
+.html-source-title strong {
+  grid-column: 1;
+  margin: 0;
+}
+
+.html-source-title p {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.html-source-title strong {
+  overflow-wrap: anywhere;
+}
+
+.html-source-title generic-import-button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+@media (width <= 50rem) {
+  .material-source ::ng-deep .tpi-tpl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .material-source-info {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 34rem) {
+  .material-source ::ng-deep .tpi-tpl-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .material-source-info {
+    grid-template-columns: 1fr;
+  }
+
+  .html-editor-meta,
+  .html-editor-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .html-editor-actions > div {
+    justify-content: flex-end;
+  }
+
+  .html-source-title {
+    grid-template-columns: 1fr;
+  }
+
+  .html-source-title generic-import-button {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .uploaded-resources li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
