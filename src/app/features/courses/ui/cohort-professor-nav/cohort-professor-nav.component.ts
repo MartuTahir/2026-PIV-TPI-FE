@@ -202,6 +202,7 @@ export class CohortProfessorNavComponent {
     },
     { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
     { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
+    { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
     { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
     {
       id: 'ai-consumption',
@@ -231,6 +232,12 @@ export class CohortProfessorNavComponent {
       label: 'courses.nav.attendance',
       path: 'my-attendance',
       icon: 'check',
+    },
+    {
+      id: 'community',
+      label: 'courses.nav.community',
+      path: 'community',
+      icon: 'chat',
     },
     {
       id: 'wellbeing',

@@ -45,6 +45,7 @@ describe('SystemSettingsPageComponent', () => {
   };
   let parametersService: {
     createParameter: ReturnType<typeof vi.fn>;
+    capabilitiesResource: ReturnType<typeof vi.fn>;
   };
   let element: HTMLElement;
 
@@ -66,6 +67,12 @@ describe('SystemSettingsPageComponent', () => {
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
     parametersService = {
       createParameter: vi.fn().mockReturnValue(of({ param_key: 'test.param' })),
+      capabilitiesResource: vi.fn().mockReturnValue({
+        value: signal([]),
+        isLoading: signal(false),
+        error: signal(undefined),
+        reload: vi.fn(),
+      }),
     };
     gitLinkStored = signal<GitLinkSettings | undefined>({
       gitLinkRequired: true,
