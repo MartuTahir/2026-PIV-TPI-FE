@@ -112,7 +112,6 @@ describe('StudentAuctionCardComponent', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     const buttons = el.querySelectorAll('generic-button');
-    expect(buttons.length).toBe(2);
 
     const withdrawBtn = Array.from(buttons).find(b =>
       b.textContent?.includes('marketplace.studentAuctions.withdraw'),
@@ -135,8 +134,31 @@ describe('StudentAuctionCardComponent', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     const buttons = el.querySelectorAll('generic-button');
-    expect(buttons.length).toBe(1);
+    const withdrawBtn = Array.from(buttons).find(b =>
+      b.textContent?.includes('marketplace.studentAuctions.withdraw'),
+    );
+    expect(withdrawBtn).toBeFalsy();
     expect(el.textContent).not.toContain('marketplace.studentAuctions.withdraw');
+  });
+
+  it('opens details modal when clicking the title button or detail icon', () => {
+    expect(fixture.componentInstance.detailOpen()).toBe(false);
+
+    const el = fixture.nativeElement as HTMLElement;
+    const titleBtn = el.querySelector<HTMLButtonElement>('.title-link');
+    titleBtn?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.detailOpen()).toBe(true);
+  });
+
+  it('displays clarified raise hint with diff from balance when user has an active bid', () => {
+    // bestBid = 50, minIncrement = 5 -> minBid = 55. Student has myBid = 50 -> diff = 5
+    fixture.componentRef.setInput('myBid', 50);
+    fixture.detectChanges();
+
+    const hintText = fixture.componentInstance.hint();
+    expect(hintText).toContain('marketplace.studentAuctions.raiseHint');
   });
 
   it('renders in row layout mode without errors', () => {

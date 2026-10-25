@@ -55,7 +55,8 @@ h3 {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 3.5rem;
+  min-height: 3.75rem;
+  height: auto;
   padding: var(--space-2) var(--space-3);
   border-bottom: var(--border-width) solid var(--border-subtle);
   background: color-mix(in srgb, var(--offer) 12%, var(--bg-surface-alt));
@@ -77,8 +78,45 @@ h3 {
   gap: var(--space-2);
 }
 
+.badge-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
 .mode {
   flex-shrink: 0;
+}
+
+.title-link {
+  all: unset;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+
+.title-link:hover {
+  text-decoration: underline;
+  color: var(--accent-gold);
+}
+
+.title-link:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+
+.detail-btn {
+  color: var(--text-secondary);
+}
+
+.detail-btn:hover {
+  color: var(--accent-gold);
 }
 
 h3 {
@@ -97,9 +135,18 @@ h3 {
 }
 
 .effect {
+  cursor: pointer;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.effect:hover {
+  color: var(--text-primary);
 }
 
 /* 2. Card body */
@@ -292,17 +339,15 @@ h3 {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 1.25rem;
+  min-height: 1.25rem;
+  height: auto;
   box-sizing: border-box;
 }
 
 .action-hint {
   font-size: var(--fs-micro);
   color: var(--text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: 1.2;
+  line-height: 1.25;
   text-align: center;
 }
 
@@ -325,6 +370,123 @@ h3 {
   font-size: var(--fs-small);
   line-height: 1.25;
   box-sizing: border-box;
+}
+
+/* ==========================================================================
+   2.5 Detail Modal Presentation
+   ========================================================================== */
+.auction-detail-modal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  color: var(--text-primary);
+}
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--offer) 12%, var(--bg-surface-alt));
+  border: var(--border-width) solid var(--border-subtle);
+}
+
+.detail-titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.detail-titles h3.detail-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.detail-section h4 {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.detail-desc {
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
+  border: var(--border-width) solid var(--border-subtle);
+  font-size: var(--fs-body);
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.detail-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background: var(--bg-surface-alt);
+  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--border-subtle);
+}
+
+.detail-cell dt {
+  color: var(--text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.detail-cell dd {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.detail-rule {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.detail-mine {
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--state) 12%, var(--bg-surface-alt));
+  border-left: 3px solid var(--state);
+}
+
+.detail-mine p {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.3;
+}
+
+.detail-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 /* ==========================================================================
@@ -477,7 +639,8 @@ h3 {
 }
 
 .auction.is-row .action-footer {
-  height: 1.125rem;
+  min-height: 1.125rem;
+  height: auto;
 }
 
 @media (width <= 1280px) {
