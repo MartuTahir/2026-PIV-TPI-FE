@@ -519,7 +519,8 @@ export class SectionSettingsEditorComponent {
       schemaVersion: 1,
       content: {
         format: this.contentFormat(),
-        html: this.contentHtml().trim() || this.description().trim(),
+        // Backend accepts empty string for sections without introductory body text (DEFAULT_SECTION_SETTINGS.content.html = '').
+        html: this.contentHtml().trim() || this.description().trim() || '',
       },
       presentation: {
         displayStyle: this.displayStyle(),

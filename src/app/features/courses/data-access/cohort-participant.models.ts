@@ -421,3 +421,35 @@ export function getParticipantRoleBadge(role: CohortParticipantRole): {
       return { tone: 'neutral', label: role };
   }
 }
+
+/**
+ * Extracts normalized groups for a participant.
+ * Only students belong to groups.
+ */
+export function getParticipantGroups(participant: CohortParticipant): CohortGroup[] {
+  if (participant.role !== 'STUDENT') {
+    return [];
+  }
+  if (participant.groups && participant.groups.length > 0) {
+    return participant.groups;
+  }
+  // Fallback if participant only had groupId or groupName from legacy mock
+  if (participant.groupName) {
+    return [
+      {
+        id: participant.groupId ?? participant.groupName,
+        name: participant.groupName,
+        courseCohortId: '',
+      },
+    ];
+  }
+  return [];
+}
+
+/**
+ * Checks whether a participant belongs to a given group by ID or name.
+ */
+export function isParticipantInGroup(participant: CohortParticipant, groupId: string): boolean {
+  const groups = getParticipantGroups(participant);
+  return groups.some(g => g.id === groupId || g.name === groupId);
+}

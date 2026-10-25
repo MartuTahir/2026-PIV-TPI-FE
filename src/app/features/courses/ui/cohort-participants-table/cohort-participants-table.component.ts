@@ -17,6 +17,8 @@ import {
   getParticipantRoleBadge,
   getParticipantStatusBadge,
   isParticipantInactive,
+  getParticipantGroups,
+  isParticipantInGroup,
 } from '../../data-access/cohort-participant.models';
 import { ParticipantGroupsMenuComponent } from '../participant-groups-menu/participant-groups-menu.component';
 import { ParticipantRowActionsComponent } from '../participant-row-actions/participant-row-actions.component';
@@ -207,30 +209,8 @@ export class CohortParticipantsTableComponent {
     );
   }
 
-  getParticipantGroups(participant: CohortParticipant): CohortGroup[] {
-    if (participant.role !== 'STUDENT') {
-      return [];
-    }
-    if (participant.groups && participant.groups.length > 0) {
-      return participant.groups;
-    }
-    // Fallback if participant only had groupId or groupName from legacy mock
-    if (participant.groupName) {
-      return [
-        {
-          id: participant.groupId ?? participant.groupName,
-          name: participant.groupName,
-          courseCohortId: '',
-        },
-      ];
-    }
-    return [];
-  }
-
-  isParticipantInGroup(participant: CohortParticipant, groupId: string): boolean {
-    const groups = this.getParticipantGroups(participant);
-    return groups.some(g => g.id === groupId || g.name === groupId);
-  }
+  readonly getParticipantGroups = getParticipantGroups;
+  readonly isParticipantInGroup = isParticipantInGroup;
 
   toggleGroupOption(participant: CohortParticipant, group: CohortGroup): void {
     if (participant.role !== 'STUDENT' || this.isInactive(participant)) {

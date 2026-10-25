@@ -225,7 +225,6 @@ import { SearchableSelectComponent } from '../../../../shared/ui/searchable-sele
     </section>
   `,
   styleUrl: './cohort-grades-toolbar.component.css',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortGradesToolbarComponent {
   private readonly i18n = inject(I18nPort);
