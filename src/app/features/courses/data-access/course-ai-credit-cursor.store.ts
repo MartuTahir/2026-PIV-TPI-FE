@@ -166,7 +166,10 @@ export const CourseAiCreditCursorStore = signalStore(
     },
     refreshStudents(): void {
       const first = store.studentsCursor() === undefined;
+      // A snapshot read before a write must never publish after it: cancel it, like a context change.
+      store.studentsRefresh.set(undefined);
       patchState(store, {
+        studentsRefreshRequest: undefined,
         studentsCursor: undefined,
         studentLoadedCursors: [],
         loadedStudents: [],

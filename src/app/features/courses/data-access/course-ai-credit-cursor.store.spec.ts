@@ -210,6 +210,21 @@ describe('CourseAiCreditCursorStore', () => {
     next.flush(students);
     await settle();
   });
+  it('cancels an in-flight snapshot before a write so an older page never lands', async () => {
+    store.setStudentsQuery(QUERY);
+    tick();
+    request('students').flush(students);
+    await settle();
+    store.refreshStudentsInBackground();
+    tick();
+    const stale = request('students');
+    store.refreshStudents();
+    tick();
+    expect(stale.cancelled).toBe(true);
+    request('students').flush(students);
+    await settle();
+    expect(store.studentItems()).toHaveLength(students.items.length);
+  });
   it('publishes nothing when a later page of a background refresh fails', async () => {
     store.setStudentsQuery(QUERY);
     tick();
