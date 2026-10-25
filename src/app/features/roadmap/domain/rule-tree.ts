@@ -86,17 +86,6 @@ export function asFlatRule(
   return { mode: rule.op, prerequisiteIds: ruleLeaves(rule) };
 }
 
-/** Every leaf the rule requires, with the type it names (absent means the owner's type). */
-export function ruleLeafRefs(rule: RuleNode): RuleLeaf[] {
-  const found: RuleLeaf[] = [];
-  const visit = (node: RuleNode): void => {
-    if (isRuleGroup(node)) node.operands.forEach(visit);
-    else found.push(node);
-  };
-  visit(rule);
-  return found;
-}
-
 /** Every node the rule requires, once each, in the order they appear. */
 export function ruleLeaves(rule: RuleNode): string[] {
   const found = new Set<string>();

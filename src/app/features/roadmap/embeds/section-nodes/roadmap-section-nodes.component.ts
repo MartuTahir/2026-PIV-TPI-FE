@@ -288,10 +288,8 @@ export class RoadmapSectionNodesComponent {
 
   /** A material of the section that is not a node yet is removed from Courses (not the roadmap). */
   readonly removeResource = output<string>();
-  /** Roadmap unit or zone of the section; undefined until it exists, or if the name is ambiguous. */
-  readonly unit = computed(() =>
-    this.store.unitOfCourseSection(this.sectionTitle(), this.courseSectionId()),
-  );
+  /** Roadmap unit of the section; undefined until the sync brings it, or if the name is ambiguous. */
+  readonly unit = computed(() => this.store.unitOfCourseSection(this.sectionTitle()));
 
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
