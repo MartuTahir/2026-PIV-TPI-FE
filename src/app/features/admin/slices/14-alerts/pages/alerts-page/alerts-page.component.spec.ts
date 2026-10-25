@@ -356,7 +356,7 @@ describe('AlertsPageComponent', () => {
         button => button.textContent?.trim(),
       );
 
-      expect(labels).toEqual(['Nueva alerta', 'Nuevo umbral']);
+      expect(labels).toEqual(['Nuevo']);
       expect(root.textContent).not.toContain('Ejecutar evaluación');
       expect('triggerEvaluation' in component).toBe(false);
     });
@@ -655,19 +655,62 @@ describe('AlertsPageComponent', () => {
     expect(component.feedbackError()).not.toContain('notification_worker_password=secret');
   });
 
-  it('shows Nuevo umbral button on thresholds tab and hides it on alerts tab', () => {
-    component.activeTab.set('thresholds');
-    fixture.detectChanges();
+  it('headerButton_everyTab_isASingleNewButton', () => {
     const root = fixture.nativeElement as HTMLElement;
-    const findNuevoUmbral = (): Element | undefined =>
-      Array.from(root.querySelectorAll('.header-actions generic-button')).find(btn =>
-        btn.textContent?.includes('Nuevo umbral'),
+    const labels = (): (string | undefined)[] =>
+      Array.from(root.querySelectorAll('.header-actions generic-button')).map(btn =>
+        btn.textContent?.trim(),
       );
-    expect(findNuevoUmbral()).toBeDefined();
 
-    component.activeTab.set('alerts');
+    for (const tab of ['thresholds', 'alerts', 'manual'] as const) {
+      component.activeTab.set(tab);
+      fixture.detectChanges();
+      expect(labels()).toEqual(['Nuevo']);
+    }
+  });
+
+  it('newButton_opensTheChooserWithoutOpeningAnyForm', () => {
+    const root = fixture.nativeElement as HTMLElement;
+
+    root.querySelector<HTMLButtonElement>('.header-actions generic-button button')?.click();
     fixture.detectChanges();
-    expect(findNuevoUmbral()).toBeUndefined();
+
+    expect(component.isNewItemOpen()).toBe(true);
+    expect(root.querySelector('app-new-alert-item-drawer generic-drawer')).not.toBeNull();
+    expect(component.isManualAlertOpen()).toBe(false);
+    expect(component.isModalOpen()).toBe(false);
+  });
+
+  it('startNewItem_threshold_swapsTheChooserForTheThresholdForm', () => {
+    component.openNewItem();
+
+    component.startNewItem('threshold');
+
+    expect(component.isNewItemOpen()).toBe(false);
+    expect(component.isModalOpen()).toBe(true);
+    expect(component.selectedThreshold()).toBeNull();
+    expect(component.activeTab()).toBe('thresholds');
+    expect(component.isManualAlertOpen()).toBe(false);
+  });
+
+  it('startNewItem_alert_swapsTheChooserForTheManualAlertForm', () => {
+    component.openNewItem();
+
+    component.startNewItem('alert');
+
+    expect(component.isNewItemOpen()).toBe(false);
+    expect(component.isManualAlertOpen()).toBe(true);
+    expect(component.isModalOpen()).toBe(false);
+  });
+
+  it('closeNewItem_closesTheChooserAndOpensNothing', () => {
+    component.openNewItem();
+
+    component.closeNewItem();
+
+    expect(component.isNewItemOpen()).toBe(false);
+    expect(component.isManualAlertOpen()).toBe(false);
+    expect(component.isModalOpen()).toBe(false);
   });
 
   describe('manual alert (#11865)', () => {
@@ -682,10 +725,7 @@ describe('AlertsPageComponent', () => {
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
     function openDrawer(): void {
-      const button = Array.from(root().querySelectorAll('generic-button')).find(
-        candidate => candidate.textContent?.trim() === 'Nueva alerta',
-      );
-      button?.querySelector('button')?.click();
+      component.startNewItem('alert');
       fixture.detectChanges();
     }
 
