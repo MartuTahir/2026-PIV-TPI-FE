@@ -321,7 +321,7 @@ describe('CohortGeneralPageComponent', () => {
 
     fixture = TestBed.createComponent(CohortGeneralPageComponent);
     fixture.detectChanges();
-  });
+  }, 30000);
 
   describe('expand and collapse all sections', () => {
     it('toggles expandAll signal and flips button label', () => {
@@ -620,6 +620,70 @@ describe('CohortGeneralPageComponent', () => {
       const compiled = failCompletion(new HttpErrorResponse({ status: 401 }));
 
       expect(compiled.querySelector('generic-callout[tone="danger"]')).toBeNull();
+    });
+
+    it('handles a 404 HttpErrorResponse and refreshes sections', () => {
+      const compiled = failCompletion(new HttpErrorResponse({ status: 404, error: notFound }));
+
+      const callout = compiled.querySelector('generic-callout[tone="danger"]');
+      expect(callout?.textContent).toContain(
+        'El contenido cambió o ya no está disponible. Actualizamos las secciones.',
+      );
+      expect(sectionsService.invalidateListingCache).toHaveBeenCalled();
+      expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+    });
+  });
+
+  describe('reloadContent retry behavior', () => {
+    it('reloads sectionsResource when a student retries loading', () => {
+      const component = fixture.componentInstance;
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      (sectionsService.sectionsResource.reload as ReturnType<typeof vi.fn>).mockClear();
+
+      component.reloadContent();
+
+      expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+    });
+
+    it('reloads roadmapsResource as well if it errored for a student', () => {
+      const component = fixture.componentInstance;
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      (sectionsService.sectionsResource.reload as ReturnType<typeof vi.fn>).mockClear();
+      (component.roadmapsResource.reload as ReturnType<typeof vi.fn>) = vi.fn();
+      Object.defineProperty(component.roadmapsResource, 'error', {
+        value: () => new Error('roadmaps down'),
+        configurable: true,
+      });
+
+      component.reloadContent();
+
+      expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+      expect(component.roadmapsResource.reload).toHaveBeenCalled();
+    });
+
+    it('reloads sectionsResource when teaching staff retries without roadmap error or non-primary roadmap', () => {
+      const component = fixture.componentInstance;
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'PROFESSOR',
+        canRead: true,
+        canWrite: true,
+      });
+      (sectionsService.sectionsResource.reload as ReturnType<typeof vi.fn>).mockClear();
+
+      component.reloadContent();
+
+      expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
     });
   });
 

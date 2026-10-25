@@ -987,6 +987,13 @@ export class CohortGeneralPageComponent {
     this.subsectionsByParent().get(sectionId) ?? [];
 
   reloadContent(): void {
+    if (this.isStudent()) {
+      this.sectionsResource.reload();
+      if (this.roadmapsResource.error()) {
+        this.roadmapsResource.reload();
+      }
+      return;
+    }
     if (this.roadmapsResource.error()) {
       this.roadmapsResource.reload();
     } else if (this.isNonPrimaryRoadmap()) {

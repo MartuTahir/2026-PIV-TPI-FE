@@ -3,7 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { EMPTY, Observable, expand, reduce } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { skipErrorToast } from '../../../core/http/http-context-tokens';
 
 import {
   CreateSectionRequest,
@@ -23,7 +23,7 @@ import {
  * quiet. A new context per request, because the interceptor writes to it.
  */
 function screenHandledErrors(): HttpContext {
-  return new HttpContext().set(SKIP_ERROR_TOAST, true);
+  return skipErrorToast();
 }
 
 function normalizeSectionPage(raw: unknown): SectionPageResponse {

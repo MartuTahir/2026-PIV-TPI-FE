@@ -1,7 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { I18nParams, I18nPort } from '../i18n';
-import { ApiError, errorCodeMessageKey, hasAgreedMessage } from '../models/problem-details.model';
+import {
+  ApiError,
+  ProblemDetails,
+  errorCodeMessageKey,
+  hasAgreedMessage,
+  problemSlug,
+  translatedAgreedMessage,
+} from '../models/problem-details.model';
 
 /**
  * Body of a failed request. The auth interceptor turns every `problem+json` answer into an
@@ -62,8 +69,19 @@ export function errorCodeMessage(error: unknown, i18n: I18nPort): string | null 
  * `conflict` would otherwise replace its more specific text.
  */
 export function userErrorMessage(error: unknown, i18n: I18nPort, fallback: string): string {
-  return (
-    errorCodeMessage(error, i18n) ??
-    (error instanceof ApiError && hasAgreedMessage(error.slug) ? error.message : fallback)
-  );
+  const specific = errorCodeMessage(error, i18n);
+  if (specific) return specific;
+
+  if (error instanceof ApiError) {
+    return hasAgreedMessage(error.slug) ? error.message : fallback;
+  }
+
+  const body = errorBody(error);
+  if (body) {
+    const slug = problemSlug(body as unknown as ProblemDetails);
+    const agreed = translatedAgreedMessage(i18n, slug);
+    if (agreed) return agreed;
+  }
+
+  return fallback;
 }
