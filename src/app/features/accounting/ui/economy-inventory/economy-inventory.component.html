@@ -141,7 +141,7 @@
         [from]="current.from"
         [free]="current.free"
         [section]="sectionOf(current.item)"
-        [scopeDescriptionKey]="sectionOf(current.item).descriptionKey"
+        [scopeDescriptionKey]="'accounting.inventory.scopeHints.' + current.item.scope"
         [description]="descriptionOf(current.item)"
         [uses]="usesOf(current.item)"
         [noSlotReason]="

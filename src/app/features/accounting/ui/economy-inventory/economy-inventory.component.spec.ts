@@ -159,9 +159,9 @@ describe('EconomyInventoryComponent', () => {
 
   it('explains under each row badge where its items work', () => {
     expect(rows().map(row => row.querySelector('.comp-label small')?.textContent?.trim())).toEqual([
-      'Desafíos prácticos, incluso en exámenes.',
-      'Desafíos teóricos, incluso en exámenes.',
-      'Ejercicios prácticos y teóricos, pero NO en exámenes.',
+      'Incluso en exámenes.',
+      'Incluso en exámenes.',
+      'Prácticos y teóricos, pero NO en exámenes.',
     ]);
   });
 
@@ -386,11 +386,11 @@ describe('EconomyInventoryComponent', () => {
     click(poolTile('Cofre sorpresa'));
 
     expect(popupText()).toContain('Solo ejercicios ·');
-    expect(popupText()).toContain('Ejercicios prácticos y teóricos, pero NO en exámenes.');
+    expect(popupText()).toContain('Prácticos y teóricos, pero NO en exámenes.');
 
     click(poolTile('Libro de Signals'));
 
-    expect(popupText()).toContain('Desafíos teóricos, incluso en exámenes.');
+    expect(popupText()).toContain('Incluso en exámenes.');
   });
 
   it('describes the picked item by its type when Accounting sends no description', () => {

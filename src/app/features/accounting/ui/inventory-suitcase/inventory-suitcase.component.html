@@ -33,7 +33,7 @@
           <generic-badge [tone]="row.section.tone" [appearance]="row.section.appearance" size="sm">
             {{ row.section.labelKey | t }}
           </generic-badge>
-          <small>{{ row.section.descriptionKey | t }}</small>
+          <small>{{ 'accounting.inventory.scopeHints.' + row.section.scope | t }}</small>
         </div>
         <div class="slots">
           @for (cell of row.cells; track $index) {

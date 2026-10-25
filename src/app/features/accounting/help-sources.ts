@@ -42,7 +42,8 @@ export const ACCOUNTING_HELP_SOURCES: Readonly<
     '2026-PIV-TPI-FE:src/app/features/accounting/data-access/item-art.ts (tileScope)',
     '2026-PIV-TPI-FE:src/app/features/accounting/data-access/equip-layout.ts (canEquipIn)',
     'defined by Melina Abril (Equipamiento screen), 2026-10-23',
-    'step 2 names the items for all challenges "generales", as the rows say: approved by Ismael Ceballos (Accounting), 2026-10-24',
+    '2026-PIV-TPI-FE:src/app/features/accounting/data-access/inventory-filters.ts (InventoryEntry)',
+    'defined by Flor Colombetti (412289-COLOMBETTI, Accounting), 2026-10-24',
   ],
   equip: [EQUIP_FLOW, 'defined by Melina Abril (Equipamiento screen), 2026-10-23'],
   itemUse: [

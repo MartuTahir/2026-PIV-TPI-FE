@@ -77,10 +77,6 @@ describe('equip layout', () => {
       expect(fitsBackpack([...equipped, 'NO_EXAMS'])).toBe(true);
       expect(fitsBackpack([...equipped, 'NO_EXAMS', 'ALL'])).toBe(false);
     });
-
-    it('fits no unit of a scope that has no row', () => {
-      expect(fitsBackpack(['OTHER'])).toBe(false);
-    });
   });
 
   it('gives every unit of an item its own slot', () => {

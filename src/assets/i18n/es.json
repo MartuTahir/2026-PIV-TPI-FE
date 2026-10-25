@@ -13035,6 +13035,12 @@
       "emptySlot": "Sin ítems equipados en {{ scope }}",
       "slotsUsed": "{{ count }} ranuras ocupadas",
       "slotsUsedOne": "1 ranura ocupada",
+      "scopeHints": {
+        "ALL": "Sirven en cualquier desafío, incluso en exámenes.",
+        "PRACTICAL_ONLY": "Incluso en exámenes.",
+        "THEORETICAL_ONLY": "Incluso en exámenes.",
+        "NO_EXAMS": "Prácticos y teóricos, pero NO en exámenes."
+      },
       "slotWith": "{{ item }} en {{ scope }}",
       "remove": "Quitar",
       "equip": "Equipar",
@@ -13225,8 +13231,8 @@
       },
       "available": {
         "title": "Ítems disponibles",
-        "step1": "El color del borde indica el tipo de desafío del ítem: rojo para prácticos, azul para teóricos y amarillo para accesorios o todos los desafíos.",
-        "step2": "Cada ítem va en la fila de su tipo. Los generales, que sirven en todos los desafíos, entran en cualquier fila.",
+        "step1": "Son los ítems que tenés en este curso y todavía no equipaste.",
+        "step2": "El color del borde indica en qué tipo de desafíos sirven: rojo para prácticos y verde para teóricos.",
         "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
       },
       "equip": {

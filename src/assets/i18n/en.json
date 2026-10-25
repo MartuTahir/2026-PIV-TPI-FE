@@ -13035,6 +13035,12 @@
       "emptySlot": "No items equipped in {{ scope }}",
       "slotsUsed": "{{ count }} slots used",
       "slotsUsedOne": "1 slot used",
+      "scopeHints": {
+        "ALL": "They work in any challenge, even in exams.",
+        "PRACTICAL_ONLY": "Even in exams.",
+        "THEORETICAL_ONLY": "Even in exams.",
+        "NO_EXAMS": "Practical and theoretical, but NOT in exams."
+      },
       "slotWith": "{{ item }} in {{ scope }}",
       "remove": "Remove",
       "equip": "Equip",
@@ -13225,8 +13231,8 @@
       },
       "available": {
         "title": "Available items",
-        "step1": "The border colour shows the challenge type of the item: red for practical, blue for theoretical and yellow for accessories or all challenges.",
-        "step2": "Each item goes in the row of its type. General items, which work in every challenge, fit in any row.",
+        "step1": "These are the items you have in this course and have not equipped yet.",
+        "step2": "The border colour shows the type of challenge they work in: red for practical and green for theoretical.",
         "step3": "Uses are how many times an item can be spent. When they run out, it leaves your inventory."
       },
       "equip": {
