@@ -174,8 +174,9 @@ describe('CohortGradesPageComponent', () => {
     expect(host.querySelector('.title-row .help-trigger')?.getAttribute('aria-label')).toBe(
       'Cómo se calculan las calificaciones',
     );
-    expect(host.querySelector('app-cohort-grades-table')).not.toBeNull();
-    expect(host.querySelector('app-cohort-grades-cards')).toBeNull();
+    // Both views stay rendered (phones always get the cards); the selected one is shown.
+    expect(host.querySelector('.is-selected app-cohort-grades-table')).not.toBeNull();
+    expect(host.querySelector('.is-selected app-cohort-grades-cards')).toBeNull();
     expect(host.querySelector('generic-pagination')).toBeNull();
     expect(text(host.querySelector('[aria-live="polite"]'))).toBe('Se muestran 2 alumnos.');
   });
@@ -187,8 +188,8 @@ describe('CohortGradesPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(host.querySelector('app-cohort-grades-cards')).not.toBeNull();
-    expect(host.querySelector('app-cohort-grades-table')).toBeNull();
+    expect(host.querySelector('.is-selected app-cohort-grades-cards')).not.toBeNull();
+    expect(host.querySelector('.is-selected app-cohort-grades-table')).toBeNull();
     expect(localStorage.getItem('tpi.view.courses.grades')).toBe('cards');
   });
 

@@ -502,7 +502,10 @@ describe('TeacherPanelStudentDetailComponent', () => {
     const levelBadge = fixture.debugElement.query(By.directive(GenericLevelBadge));
     const coinCounter = fixture.debugElement.query(By.directive(GenericCoinCounter));
     const xpBar = fixture.debugElement.query(By.directive(GenericXpBar));
-    const icons = fixture.debugElement.queryAll(By.directive(GenericIcon));
+    // Only the hearts row: the lives badge above it carries its own heart icon.
+    const icons = fixture.debugElement
+      .query(By.css('app-teacher-panel-lives-hearts'))
+      .queryAll(By.directive(GenericIcon));
 
     // THEN
     expect(levelBadge).toBeTruthy();

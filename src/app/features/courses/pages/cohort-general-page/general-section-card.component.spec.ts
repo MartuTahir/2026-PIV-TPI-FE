@@ -480,15 +480,15 @@ describe('GeneralSectionCardComponent', () => {
     expect(fixture.componentInstance.sectionExpanded()).toBe(true);
   });
 
-  it('expands or collapses when expandAll input changes', () => {
+  it('expands or collapses when bulkExpanded input changes', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.sectionExpanded()).toBe(false);
 
-    fixture.componentRef.setInput('expandAll', true);
+    fixture.componentRef.setInput('bulkExpanded', true);
     fixture.detectChanges();
     expect(fixture.componentInstance.sectionExpanded()).toBe(true);
 
-    fixture.componentRef.setInput('expandAll', false);
+    fixture.componentRef.setInput('bulkExpanded', false);
     fixture.detectChanges();
     expect(fixture.componentInstance.sectionExpanded()).toBe(false);
   });
@@ -604,13 +604,14 @@ describe('GeneralSectionCardComponent', () => {
     expect(preventDefaultSpy).not.toHaveBeenCalled();
   });
 
-  it('displays descriptive stats for subsections and fallback activities', () => {
+  it('displays descriptive stats for subsections and published resources', () => {
     fixture.componentRef.setInput('subsections', [SUBSECTION]);
+    fixture.componentRef.setInput('resourceCounts', new Map([[SECTION.id, 2]]));
     fixture.detectChanges();
 
     const stats = text('.section-stats');
     expect(stats).toContain('1 subsección');
-    expect(stats).toContain('2 actividades');
+    expect(stats).toContain('2 recursos');
   });
 
   it('displays multiple subsections plural correctly', () => {

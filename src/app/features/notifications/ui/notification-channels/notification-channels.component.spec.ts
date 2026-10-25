@@ -78,6 +78,7 @@ describe('NotificationChannelsComponent', () => {
     setCategoryEnabled: ReturnType<typeof vi.fn>;
     soundEnabled: ReturnType<typeof vi.fn>;
     setSoundEnabled: ReturnType<typeof vi.fn>;
+    categories: ReturnType<typeof vi.fn>;
   };
 
   function host(): HTMLElement {
@@ -112,6 +113,7 @@ describe('NotificationChannelsComponent', () => {
       setCategoryEnabled: vi.fn(),
       soundEnabled: vi.fn(() => true),
       setSoundEnabled: vi.fn(),
+      categories: vi.fn(() => ({})),
     };
 
     TestBed.configureTestingModule({

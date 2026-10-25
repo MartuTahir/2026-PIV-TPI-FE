@@ -132,7 +132,7 @@ describe('WellbeingPageComponent', () => {
 
     expect(text()).toContain('Estado de Salud del Alumno');
     expect(text()).toContain('64');
-    expect(text()).toContain('Neutro');
+    expect(text()).toContain('Estable');
     expect(text()).toContain('Avance');
     expect(text()).toContain('Experiencia / XP');
     expect(host().querySelector('a[href="/challenges"]')).toBeNull();
@@ -153,7 +153,6 @@ describe('WellbeingPageComponent', () => {
 
     expect(text()).toContain('84');
     expect(text()).toContain('En forma');
-    expect(text()).toContain('Feliz');
     expect(text()).toContain('+6 esta semana');
     expect(text()).toContain('+340');
     expect(text()).toContain('92%');

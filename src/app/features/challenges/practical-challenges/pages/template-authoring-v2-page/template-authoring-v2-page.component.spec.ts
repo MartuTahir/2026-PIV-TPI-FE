@@ -156,6 +156,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     memoryOptions: signal([256, 512, 1024]),
     yamlInvalid: signal(false),
     cards: signal([]),
+    retiredIds: signal([]),
     cardErrors: signal({}),
     suitesUnsupported: signal(false),
     canSaveGradingConfig: autoGradingCanSaveSignal,

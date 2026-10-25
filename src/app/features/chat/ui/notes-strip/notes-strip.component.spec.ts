@@ -301,7 +301,7 @@ describe('NotesStripComponent', () => {
     fixture.detectChanges();
     expect(own().textContent?.trim()).toBe('Active note');
     expect(own().classList.contains('note-placeholder')).toBe(false);
-    expect(styleValue(own(), 'color')).toBe('var(--tpi-text)');
+    expect(styleValue(own(), 'color')).toBe('var(--note-bubble-ink)');
   });
 
   it('keeps English accessible labels without helper copy, counters, lifetime labels or self captions', () => {

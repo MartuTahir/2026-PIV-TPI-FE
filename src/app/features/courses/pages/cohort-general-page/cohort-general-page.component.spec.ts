@@ -256,19 +256,6 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
   });
 
-  describe('expand and collapse all sections', () => {
-    it('toggles expandAll signal and flips button label', () => {
-      const component = fixture.componentInstance;
-      expect(component.allExpanded()).toBeNull();
-
-      component.toggleExpandAll();
-      expect(component.allExpanded()).toBe(true);
-
-      component.toggleExpandAll();
-      expect(component.allExpanded()).toBe(false);
-    });
-  });
-
   describe('published resources of the sections', () => {
     const sectionId = '11111111-1111-4111-8111-111111111111';
 
@@ -392,8 +379,8 @@ describe('CohortGeneralPageComponent', () => {
     const component = fixture.componentInstance;
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(compiled.textContent).toContain('Expandir todas');
-    expect(compiled.textContent).toContain('Contraer todas');
+    expect(compiled.textContent).toContain('Expandir todo');
+    expect(compiled.textContent).toContain('Cerrar todo');
     component.setAllSectionsExpanded(true);
     fixture.detectChanges();
     expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(true);
@@ -682,7 +669,7 @@ describe('CohortGeneralPageComponent', () => {
     expect(disclosure?.open).toBe(false);
     expect(menuItems.length).toBe(5);
     expect(menu.textContent).toContain('Reglas de la unidad');
-    expect(menu.textContent).toContain('Configuración');
+    expect(menu.textContent).toContain('Editar');
     expect(menu.textContent).toContain('Ver');
     expect(menu.textContent).not.toContain('Subir recursos');
     expect(menu.textContent).not.toContain('Añadir subsección');

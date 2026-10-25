@@ -13,8 +13,9 @@ describe('StudentAuctionCardComponent', () => {
     id: 'auction-1',
     status: 'OPEN',
     mode: 'VISIBLE',
-    startsAt: '2026-10-24T12:00:00Z',
-    endsAt: '2026-10-25T12:00:00Z',
+    // Relative to now, so the auction is still open whenever the suite runs.
+    startsAt: new Date(Date.now() - 86_400_000).toISOString(),
+    endsAt: new Date(Date.now() + 86_400_000).toISOString(),
     bestBid: 50,
     inFinalPhase: false,
     baseAmount: 10,

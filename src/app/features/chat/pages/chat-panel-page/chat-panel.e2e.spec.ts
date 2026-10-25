@@ -112,6 +112,7 @@ class ChatServiceStub {
   readonly markReadCalls: string[] = [];
   readonly muteCalls: { channelId: string; muted: boolean }[] = [];
   readonly openRequests: OpenConversationRequest[] = [];
+  readonly sentRequests: { peerId: string; courseId: string | null }[] = [];
 
   private readonly rows = signal<readonly Conversation[]>([
     conversation('conv-1', 'c-1', ['me', 'ana']),
@@ -177,6 +178,14 @@ class ChatServiceStub {
   openConversation(request: OpenConversationRequest): Observable<Conversation> {
     this.openRequests.push(request);
     return of(conversation('conv-9', 'c-1', ['me', 'bruno']));
+  }
+
+  createMessageRequest(request: {
+    peerId: string;
+    courseId: string | null;
+  }): Observable<{ requestId: string }> {
+    this.sentRequests.push({ peerId: request.peerId, courseId: request.courseId });
+    return of({ requestId: 'req-1' });
   }
 }
 
@@ -252,7 +261,7 @@ describe('Chat panel (student, end to end)', () => {
           provide: TokenStoreService,
           useValue: { userId: signal('me'), roles: actorRoles },
         },
-        { provide: ToastService, useValue: { error: vi.fn() } },
+        { provide: ToastService, useValue: { error: vi.fn(), success: vi.fn() } },
       ],
     })
       .overrideComponent(ChatPanelPageComponent, {
@@ -302,10 +311,9 @@ describe('Chat panel (student, end to end)', () => {
     expect(
       rows().every(row => row.querySelector('.conv-course')?.textContent?.trim() === 'MAT'),
     ).toBe(true);
-    expect(rows()).toHaveLength(2);
+    expect(rows()).toHaveLength(1);
     const ana = rows().find(row => row.textContent?.includes('Ana'));
     expect(ana?.textContent).toContain('3');
-    expect(element.textContent).toContain('Bruno');
     expect(element.textContent).not.toContain('Luis');
     expect(TestBed.inject(ChatPanelStateService).tab()).toBe('individual');
     expect(polling.total()).toBe(3);
@@ -344,10 +352,10 @@ describe('Chat panel (student, end to end)', () => {
     await settle();
 
     expect(state.view()).toBe('list');
-    expect(rows()).toHaveLength(2);
+    expect(rows()).toHaveLength(1);
   });
 
-  it('finds a classmate with no chat yet and opens a new conversation with them', async () => {
+  it('finds a classmate with no chat yet and sends them a message request', async () => {
     await openAndLoad();
 
     state.setQuery('bruno');
@@ -358,9 +366,10 @@ describe('Chat panel (student, end to end)', () => {
     result?.click();
     await settle();
 
-    expect(chat.openRequests).toHaveLength(1);
-    expect(state.target()).toEqual({ kind: 'direct', conversationId: 'conv-9' });
-    expect(element.querySelector('.stub-direct')?.textContent).toContain('conv-9');
+    // Without an accepted room the panel asks for one and stays on the list.
+    expect(chat.sentRequests).toEqual([{ peerId: 'bruno', courseId: 'c-1' }]);
+    expect(chat.openRequests).toHaveLength(0);
+    expect(element.querySelector('.stub-direct')).toBeNull();
   });
 
   it('opens the existing conversation instead of creating another one', async () => {

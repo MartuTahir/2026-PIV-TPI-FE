@@ -312,7 +312,7 @@ describe('StudentHomeComponent', () => {
   it('render_whenAttemptsFail_showsTheUnavailableState', () => {
     attemptsError.set(new Error('boom'));
     fixture.detectChanges();
-    expect(text()).toContain('No disponible por ahora');
+    expect(text()).toContain('No pudimos cargar estos datos.');
   });
 
   it('render_whenAttemptsExist_showsCompletedAndInProgressRows', () => {

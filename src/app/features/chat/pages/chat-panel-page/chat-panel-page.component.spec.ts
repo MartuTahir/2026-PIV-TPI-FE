@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, input, signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -33,6 +33,7 @@ import {
 } from '../../data-access/chat-panel.models';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import type { NotePerson } from '../../data-access/notes.models';
 import type { PresenceStatus } from '../../data-access/presence.models';
 import { PresenceService } from '../../data-access/presence.service';
 import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list.component';
@@ -122,6 +123,14 @@ class ChatGroupInvitationsServiceStub {
   template: '',
 })
 class ChatNotesStub {
+  readonly active = input(false);
+  readonly visible = input(false);
+  readonly cohortId = input<string | null>(null);
+  readonly roster = input<readonly NotePerson[]>([]);
+  readonly roleFilter = input('ALL');
+  readonly openingChat = input(false);
+  readonly openChat = output<NotePerson>();
+
   chatSelection(): null {
     return null;
   }
