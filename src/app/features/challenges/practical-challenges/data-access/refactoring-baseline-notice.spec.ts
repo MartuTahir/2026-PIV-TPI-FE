@@ -13,6 +13,7 @@ import {
   refactoringMetricsComparison,
   refactoringPreviewNotice,
   refactoringPreviewProblem,
+  refactoringPreviewRequestProblem,
   refactoringPreviewStatus,
   refactoringRunRequestProblem,
   refactoringRunStatus,
@@ -164,6 +165,32 @@ describe('refactoring baseline helpers', () => {
     );
   });
 
+  it('maps preview refusals by their stable code', () => {
+    const error = (status: number, code: string): ChallengeAuthoringWriteError =>
+      new ChallengeAuthoringWriteError(status, 'Failed', {
+        code,
+        type: undefined,
+        title: undefined,
+        detail: undefined,
+        retryAfter: undefined,
+      });
+
+    expect(
+      refactoringPreviewRequestProblem(error(409, 'PRACTICAL_REFACTORING_BASELINE_NOT_READY')),
+    ).toBe('practicalAuthoringV2.refactoringBaseline.previewBaselineNotReady');
+    expect(
+      refactoringPreviewRequestProblem(
+        error(409, 'PRACTICAL_REFACTORING_PREVIEW_LANGUAGE_UNSUPPORTED'),
+      ),
+    ).toBe('practicalAuthoringV2.refactoringBaseline.previewLanguageUnsupported');
+    expect(
+      refactoringPreviewRequestProblem(error(400, 'PRACTICAL_REFACTORING_PREVIEW_INVALID')),
+    ).toBe('practicalAuthoringV2.refactoringBaseline.previewRejected');
+    expect(
+      refactoringPreviewRequestProblem(error(403, 'PRACTICAL_REFACTORING_BASELINE_FORBIDDEN')),
+    ).toBe('practicalAuthoringV2.refactoringBaseline.previewForbidden');
+  });
+
   it('names the refactoring policy when the save is incomplete', () => {
     const failure = new ChallengeAuthoringWriteError(400, 'Incomplete', {
       code: 'PRACTICAL_CHALLENGE_CONTENT_INCOMPLETE',
@@ -299,26 +326,42 @@ describe('refactoringPreviewProblem', () => {
   });
 
   it('rejects no files or more than 100', () => {
-    expect(refactoringPreviewProblem([])).toBe(
-      'practicalAuthoringV2.refactoringBaseline.previewLimits.files',
-    );
+    expect(refactoringPreviewProblem([])).toMatchObject({
+      key: 'practicalAuthoringV2.refactoringBaseline.previewLimits.files',
+    });
     expect(
       refactoringPreviewProblem(
         Array.from({ length: 101 }, (_, index) => file(`src/A${index}.java`)),
       ),
-    ).toBe('practicalAuthoringV2.refactoringBaseline.previewLimits.files');
+    ).toMatchObject({ key: 'practicalAuthoringV2.refactoringBaseline.previewLimits.files' });
   });
 
   it('rejects more than 512 KiB of UTF-8 source', () => {
-    expect(refactoringPreviewProblem([file('src/A.java', 'ñ'.repeat(256 * 1024 + 1))])).toBe(
-      'practicalAuthoringV2.refactoringBaseline.previewLimits.size',
-    );
+    expect(
+      refactoringPreviewProblem([file('src/A.java', 'ñ'.repeat(256 * 1024 + 1))]),
+    ).toMatchObject({ key: 'practicalAuthoringV2.refactoringBaseline.previewLimits.size' });
   });
 
   it('rejects a draft without Java files', () => {
-    expect(refactoringPreviewProblem([file('README.md')])).toBe(
-      'practicalAuthoringV2.refactoringBaseline.previewLimits.java',
-    );
+    expect(refactoringPreviewProblem([file('README.md')])).toMatchObject({
+      key: 'practicalAuthoringV2.refactoringBaseline.previewLimits.java',
+    });
+  });
+
+  it('rejects a production path whose folder is named tests, as the backend does', () => {
+    expect(
+      refactoringPreviewProblem([file('src/A.java'), file('src/main/java/app/tests/Helper.java')]),
+    ).toMatchObject({
+      key: 'practicalAuthoringV2.refactoringBaseline.previewTestPath',
+      params: { path: 'src/main/java/app/tests/Helper.java' },
+    });
+  });
+
+  it('rejects an unsafe path before sending it', () => {
+    expect(refactoringPreviewProblem([file('src/A.java'), file('../A.java')])).toMatchObject({
+      key: 'practicalAuthoringV2.refactoringBaseline.previewUnsafePath',
+      params: { path: '../A.java' },
+    });
   });
 });
 
@@ -345,9 +388,21 @@ describe('refactoringMetricsComparison', () => {
     const comparison = refactoringMetricsComparison(baseline('READY'), null);
 
     expect(comparison.hasMetrics).toBe(true);
+    expect(comparison.hasBaseline).toBe(true);
     expect(comparison.rows.find(row => row.key === 'complexityScore')?.baseline).toBe(45);
     expect(comparison.rows.every(row => row.draft === null)).toBe(true);
     expect(comparison.complexityImprovementMet).toBeNull();
+  });
+
+  it('does not present an INVALID baseline as a frozen baseline', () => {
+    const comparison = refactoringMetricsComparison(
+      baseline('INVALID'),
+      preview('INVALID', { baselineMetrics: null }),
+    );
+
+    expect(comparison.hasBaseline).toBe(false);
+    expect(comparison.rows.find(row => row.key === 'complexityScore')?.baseline).toBeNull();
+    expect(comparison.rows.find(row => row.key === 'complexityScore')?.draft).toBe(52.5);
   });
 
   it('lets the preview baseline win and compares the draft against the thresholds', () => {

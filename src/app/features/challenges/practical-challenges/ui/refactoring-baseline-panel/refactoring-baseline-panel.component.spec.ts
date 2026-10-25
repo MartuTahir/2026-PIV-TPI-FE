@@ -167,6 +167,23 @@ describe('RefactoringBaselinePanelComponent', () => {
     ).toBeNull();
   });
 
+  it('does not present metrics of an INVALID baseline as the baseline', () => {
+    fixture.componentRef.setInput('baseline', baseline({ status: 'INVALID' }));
+    fixture.componentRef.setInput('preview', preview({ status: 'INVALID', baselineMetrics: null }));
+    render();
+
+    expect(
+      elementOf(fixture).querySelector('[data-testid="refactoring-no-baseline"]'),
+    ).not.toBeNull();
+    const baselineColumn = elementOf(fixture).querySelector(
+      '[data-testid="refactoring-baseline-metrics"]',
+    );
+    expect(baselineColumn?.textContent).not.toContain('45');
+    expect(
+      elementOf(fixture).querySelector('[data-testid="refactoring-draft-metrics"]')?.textContent,
+    ).toContain('52,5');
+  });
+
   it('exposes the metric sections as named headings', () => {
     fixture.componentRef.setInput('baseline', baseline());
     render();

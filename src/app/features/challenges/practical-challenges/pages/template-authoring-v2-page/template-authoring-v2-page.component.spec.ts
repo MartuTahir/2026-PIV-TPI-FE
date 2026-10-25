@@ -2012,6 +2012,46 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
     });
 
+    it('names a production file under a tests folder before sending it', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'src/main/java/app/tests/Helper.java', content: 'class Helper {}' },
+      ]);
+
+      fixture.componentInstance.rerunRefactoringBaseline();
+
+      expect(api.rerunRefactoringBaseline).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith(
+        'El archivo src/main/java/app/tests/Helper.java está dentro de una carpeta tests, que el backend reserva para los tests. Movelo fuera de tests/ antes de probar el borrador.',
+      );
+    });
+
+    it('explains when the preview needs the template saved first', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.rerunRefactoringBaseline.mockReturnValueOnce(
+        throwError(
+          () =>
+            new ChallengeAuthoringWriteError(409, 'Save the template first', {
+              code: 'PRACTICAL_REFACTORING_BASELINE_NOT_READY',
+              type: undefined,
+              title: undefined,
+              detail: undefined,
+              retryAfter: undefined,
+            }),
+        ),
+      );
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+
+      fixture.componentInstance.rerunRefactoringBaseline();
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'Primero guardá el contenido del desafío, incluidos los tests privados, para poder probar el borrador.',
+      );
+    });
+
     it('tells the professor when a draft preview could not be requested', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       api.rerunRefactoringBaseline.mockReturnValueOnce(throwError(() => new Error('down')));

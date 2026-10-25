@@ -116,6 +116,7 @@ import {
   refactoringBaselineNotice,
   refactoringPreviewNotice,
   refactoringPreviewProblem,
+  refactoringPreviewRequestProblem,
   refactoringPreviewStatus,
   refactoringRunRequestProblem,
   refactoringRunStatus,
@@ -295,7 +296,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                   class="preview-draft"
                   variant="ghost"
                   size="md"
-                  aria-describedby="refactoring-preview-hint"
                   [disabled]="
                     !canPreviewRefactoring() ||
                     rerunningRefactoringBaseline() ||
@@ -374,9 +374,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     <generic-status-icon tone="info" [size]="16" />
                   </button>
                 </generic-tooltip>
-                <span id="refactoring-preview-hint" class="preview-hint">
-                  {{ 'practicalAuthoringV2.refactoringBaseline.previewHint' | t }}
-                </span>
               </div>
             }
             <div class="action-group action-group-status" data-testid="action-group-status">
@@ -2494,7 +2491,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const signature = draftFilesSignature(files);
     const problem = refactoringPreviewProblem(files);
     if (problem) {
-      this.toast.error(this.i18n.t(problem));
+      this.toast.error(this.i18n.t(problem.key, problem.params));
       return;
     }
     const id = this.challengeId();
@@ -2510,13 +2507,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         error: (failure: unknown) => {
           if (id !== this.challengeId()) return;
           this.rerunningRefactoringBaseline.set(false);
-          this.toast.error(
-            this.i18n.t(
-              httpStatus(failure) === 400
-                ? 'practicalAuthoringV2.refactoringBaseline.previewRejected'
-                : 'practicalAuthoringV2.refactoringBaseline.previewRequestFailed',
-            ),
-          );
+          this.toast.error(this.i18n.t(refactoringPreviewRequestProblem(failure)));
         },
       });
   }
