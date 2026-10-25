@@ -480,7 +480,7 @@ describe('BadgesCatalogPageComponent', () => {
       // The backend sends the code in upper case: the picker still shows the badge's icon chosen.
       expect(iconOption('generic_sword')?.getAttribute('aria-pressed')).toBe('true');
       expect(text).toContain('Editar insignia');
-      expect(text).toContain('guardar cambios');
+      expect(text).toContain('Guardar cambios');
       // The rule is not edited here: no type nor criterion fields.
       expect(text).not.toContain('Tipo');
     });

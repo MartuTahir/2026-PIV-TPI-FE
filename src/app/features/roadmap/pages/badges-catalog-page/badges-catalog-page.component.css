@@ -92,18 +92,6 @@
   gap: var(--space-1);
 }
 
-.field-md {
-  max-width: none;
-}
-
-.field-sm {
-  max-width: none;
-}
-
-.field-wide {
-  min-width: 0;
-}
-
 .field-label {
   font-size: var(--fs-micro);
 }

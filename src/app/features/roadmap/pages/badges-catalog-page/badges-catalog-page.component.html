@@ -239,7 +239,7 @@
               }
               <div class="catalog-card-title">
                 <generic-title [level]="3">{{ i.name }}</generic-title>
-                @if (i.origin === 'TEACHER' && isBadgeEditable(i)) {
+                @if (roles.role() === 'TEACHER' && i.origin === 'TEACHER' && isBadgeEditable(i)) {
                   <app-help-hint [topic]="help.teacherBadge" />
                 }
               </div>
