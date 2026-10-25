@@ -25,6 +25,7 @@ export interface LanguageDescriptor {
   readonly applicableDimensions: readonly RubricDimension[];
   readonly availableStyleChecks: readonly RubricStyleCheck[];
   readonly defaultStyleChecks: readonly RubricStyleCheck[];
+  readonly availableFrontendKinds: readonly string[];
 }
 
 export interface LanguageDefinition {
@@ -60,6 +61,7 @@ export const JAVA_LANGUAGE: LanguageDescriptor = {
   applicableDimensions: RUBRIC_DIMENSIONS,
   availableStyleChecks: RUBRIC_STYLE_CHECKS,
   defaultStyleChecks: RUBRIC_COMMON_STYLE_CHECKS,
+  availableFrontendKinds: ['none'],
 };
 
 const javascript_source = 'export function solve() {\n  return 0;\n}\n';
@@ -272,10 +274,17 @@ export function monacoLanguageForPath(path: string): string {
   return (
     language?.monacoId ??
     (
-      { json: 'json', xml: 'xml', md: 'markdown', yml: 'yaml', yaml: 'yaml' } as Record<
-        string,
-        string
-      >
+      {
+        ts: 'typescript',
+        html: 'html',
+        css: 'css',
+        scss: 'scss',
+        json: 'json',
+        xml: 'xml',
+        md: 'markdown',
+        yml: 'yaml',
+        yaml: 'yaml',
+      } as Record<string, string>
     )[extension] ??
     'plaintext'
   );

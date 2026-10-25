@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { formatInstantDay } from '../../../core/format';
 import { I18nParams } from '../../../core/i18n';
 import { ApiError, errorCodeMessageKey } from '../../../core/models/problem-details.model';
 
@@ -50,18 +51,9 @@ function failureOf(error: unknown): { status: number; body: Record<string, unkno
   return { status: 0, body: {} };
 }
 
-/** Formats an instant as `DD/MM/YYYY` in the local time zone; null when it is not a date. */
-function toLocalDisplayDate(value: unknown): string | null {
-  if (typeof value !== 'string') {
-    return null;
-  }
-  const date = new Date(value);
-  if (isNaN(date.getTime())) {
-    return null;
-  }
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  return `${day}/${month}/${date.getFullYear()}`;
+/** Formats an instant as a day of the user's time zone, written for `locale`; null if not a date. */
+function toLocalDisplayDate(value: unknown, locale: string): string | null {
+  return typeof value === 'string' ? formatInstantDay(value, locale) : null;
 }
 
 /**
@@ -69,25 +61,28 @@ function toLocalDisplayDate(value: unknown): string | null {
  * text is the code's one in the shared dictionary; the variants with the count and the date come
  * from extra body fields, so they keep their own keys.
  */
-function pendingEvaluationsMessage(body: Record<string, unknown>): ArchiveErrorMessage {
+function pendingEvaluationsMessage(
+  body: Record<string, unknown>,
+  locale: string,
+): ArchiveErrorMessage {
   const base = 'courses.archiveErrors.PENDING_LLM_EVALUATIONS';
   const count = body['pendingCount'];
   if (typeof count !== 'number' || !Number.isInteger(count) || count <= 0) {
     return { key: errorCodeMessageKey('PENDING_LLM_EVALUATIONS') };
   }
-  const date = toLocalDisplayDate(body['oldestPendingAt']);
+  const date = toLocalDisplayDate(body['oldestPendingAt'], locale);
   return date
     ? { key: `${base}_COUNT_SINCE`, params: { count, date } }
     : { key: `${base}_COUNT`, params: { count } };
 }
 
 /** Maps a failed archive request to a message the user can act on. */
-export function archiveErrorMessage(error: unknown): ArchiveErrorMessage {
+export function archiveErrorMessage(error: unknown, locale = 'es-AR'): ArchiveErrorMessage {
   const { status, body } = failureOf(error);
   const code = body['code'];
 
   if (status === 409 && code === 'PENDING_LLM_EVALUATIONS') {
-    return pendingEvaluationsMessage(body);
+    return pendingEvaluationsMessage(body, locale);
   }
   if (status === 409 && isConflictCode(code)) {
     return { key: errorCodeMessageKey(code) };

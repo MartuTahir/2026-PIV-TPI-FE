@@ -254,7 +254,7 @@ export class NotificationBellComponent {
     const authorId = chatNotificationAuthorId(item.title);
     const person = authorId ? this.names.users().get(authorId) : undefined;
     const name = person ? joinedPersonName(person.firstNames, person.lastNames) : null;
-    const title = chatNotificationTitle(item.title, name, item.notificationType);
+    const title = chatNotificationTitle(item.title, name, item.notificationType, this.i18n);
     if (name && isPlaceholderPersonName(title)) return name;
     return isPlaceholderPersonName(title) ? this.i18n.t('notifications.untitled') : title;
   }

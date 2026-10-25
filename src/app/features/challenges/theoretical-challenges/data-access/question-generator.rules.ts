@@ -608,11 +608,46 @@ export const formatWait = (seconds: number, t: TheoryTranslate = key => key): st
 /** What the page shows after a failed call to the generator. */
 export interface GeneratorErrorView {
   message: string;
-  /** Field messages of a `400 validation_error`. */
+  /** Field messages of a `400 validation_error`, in the active language. */
   violations: string[];
   /** Whether the same action can be retried as is. */
   retryable: boolean;
 }
+
+/**
+ * How llm-service words each rejected rule of a `400 validation_error`, by the part of the
+ * request it names. The service answers with free Spanish sentences built at runtime
+ * (`GenerationRequestValidator`), sometimes carrying a document id or name inside, so the
+ * rules recognize them by their stable wording instead of showing that text.
+ */
+const VIOLATION_PATTERNS: readonly [RegExp, string][] = [
+  [/cantidad de preguntas/i, 'theoretical.generator.violations.totalQuestions'],
+  [/porcentajes por tipo|tipo de evaluaci/i, 'theoretical.generator.violations.typePercent'],
+  [/porcentajes por dificultad/i, 'theoretical.generator.violations.difficultyPercent'],
+  // Before the document one: a page range names the document it belongs to.
+  [/p[aá]gina/i, 'theoretical.generator.violations.pages'],
+  [/documento/i, 'theoretical.generator.violations.documents'],
+  [/tema de foco/i, 'theoretical.generator.violations.focusTopic'],
+  [/indicaciones/i, 'theoretical.generator.violations.instructions'],
+];
+
+/**
+ * Explains the violations of a rejected generation in the active language (ERR-062): each one
+ * the rules recognize becomes the copy of the part of the request it names, and any other
+ * wording becomes the generic invitation to review the form. The raw server text is never
+ * listed, as it may carry internal identifiers or the professor's own instructions back at them.
+ * @param violations the raw messages the service answered with
+ * @param t translation function, read in the active language
+ * @returns one message per rule broken, without repeats
+ */
+const localizeViolations = (violations: readonly string[], t: TheoryTranslate): string[] => {
+  const keys = violations.map(
+    violation =>
+      VIOLATION_PATTERNS.find(([pattern]) => pattern.test(violation))?.[1] ??
+      'theoretical.generator.violations.generic',
+  );
+  return [...new Set(keys)].map(key => t(key));
+};
 
 /** A failed call to llm-service or to the bank: its status, its body and, when known, its headers. */
 export interface HttpFailure {
@@ -672,7 +707,7 @@ export const describeGeneratorError = (
   const { problem } = failure;
   const view = (message: string, retryable = false): GeneratorErrorView => ({
     message,
-    violations: problem.violations ?? [],
+    violations: localizeViolations(problem.violations ?? [], t),
     retryable,
   });
   switch (failure.status) {

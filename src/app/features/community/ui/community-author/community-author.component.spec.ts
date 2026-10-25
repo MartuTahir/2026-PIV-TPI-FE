@@ -65,4 +65,32 @@ describe('CommunityAuthorComponent', () => {
     expect(host.querySelector('generic-avatar')?.getAttribute('aria-hidden')).toBe('true');
     expect(host.querySelector('generic-text')?.textContent?.trim()).toBe('Lucía López');
   });
+
+  it('shows the initials when the person has no avatar', () => {
+    fixture.componentRef.setInput('name', 'Lucia Lopez');
+    fixture.componentRef.setInput('showAvatar', true);
+    fixture.componentRef.setInput('avatarUrl', null);
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-avatar img')).toBeNull();
+    expect(host.querySelector('generic-avatar .tpi-initials')?.textContent?.trim()).toBe('LL');
+  });
+
+  it('falls back to the initials when the avatar image fails and retries a new address', () => {
+    fixture.componentRef.setInput('name', 'Lucia Lopez');
+    fixture.componentRef.setInput('showAvatar', true);
+    fixture.componentRef.setInput('avatarUrl', '/avatars/broken.png');
+    fixture.detectChanges();
+
+    host.querySelector('generic-avatar img')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(host.querySelector('generic-avatar img')).toBeNull();
+    expect(host.querySelector('generic-avatar .tpi-initials')).toBeTruthy();
+
+    fixture.componentRef.setInput('avatarUrl', '/avatars/fixed.png');
+    fixture.detectChanges();
+    expect(host.querySelector('generic-avatar img')?.getAttribute('src')).toBe(
+      '/avatars/fixed.png',
+    );
+  });
 });

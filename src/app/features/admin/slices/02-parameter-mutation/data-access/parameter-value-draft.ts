@@ -1,10 +1,12 @@
 import { computed, linkedSignal, Signal, WritableSignal } from '@angular/core';
 
+import { I18nPort } from '../../../../../core/i18n';
 import {
-  humanizeEntryKey,
+  entryLabelOf,
   ownValue,
   PARAMETER_VALUE_DISPLAY,
   ParameterValueDisplay,
+  unitOf,
 } from '../../01-parameters-catalog/data-access/parameter-value-labels';
 import { orderKeys } from '../../01-parameters-catalog/data-access/parameter-value-view';
 import {
@@ -19,6 +21,13 @@ const ADDABLE_OPTION_KEYS: ReadonlySet<string> = new Set(['PAR-01', 'PAR-02', 'P
 
 /** Level curve: new options are the next levels, so their names are not typed. */
 const LEVEL_CURVE_KEY = 'PAR-09';
+
+/**
+ * Why an entry cannot be deleted. The editor turns each reason into a sentence for the admin:
+ * - `base-difficulty`: Desafíos looks the XP up by easy/medium/hard (low/medium/high for PAR-02).
+ * - `first-level`: Roadmap needs level 1 to start at 0 XP, or it reads the curve as unavailable.
+ */
+export type DeleteBlockReason = 'base-difficulty' | 'first-level';
 
 /** The parameter whose value is being edited: its key and the value in force. */
 export interface ParameterValueSource {
@@ -76,9 +85,10 @@ export interface ParameterValueDraft {
   /** The level curve names its new options itself ("Nivel 6", key `level_6`). */
   readonly hasFixedNames: Signal<boolean>;
   readonly isLevelCurve: Signal<boolean>;
+  /** The entries are listed from the lowest value to the highest (difficulties, by their XP). */
+  readonly sortsByValue: Signal<boolean>;
   readonly totalLevelsCount: Signal<number>;
-  readonly isDeleteLevelsDisabled: Signal<boolean>;
-  /** The level curve has exactly 10 levels (RF-NIV-04): no level is added past the tenth. */
+  /** A course has at most 10 levels (RF-NIV-04): no level is added past the tenth. */
   readonly isAddLevelsDisabled: Signal<boolean>;
   /** False while the level curve is outside its allowed number of levels. */
   readonly hasValidLevelCount: Signal<boolean>;
@@ -91,8 +101,12 @@ export interface ParameterValueDraft {
 
   /** Label of an option, whether it was just added or was already saved. */
   labelOf(key: string): string;
+  /** True when the saved entry can be deleted right now. */
   canDeleteField(key: string): boolean;
-  isDeleteDisabled(): boolean;
+  /** True when the value of the entry cannot be edited (the first level, while it is at 0 XP). */
+  isFixedField(key: string): boolean;
+  /** Why the saved entry cannot be deleted; null when it can, or when the parameter has no delete. */
+  deleteBlockReason(key: string): DeleteBlockReason | null;
   removeExistingField(key: string): void;
   addOption(): void;
   removeOption(id: number): void;
@@ -109,10 +123,13 @@ export interface ParameterValueDraft {
  *
  * @param source The parameter being edited.
  * @param showErrors Whether problems are reported yet (after the first save attempt).
+ * @param i18n Translation port: the labels of the platform's options, the units and the
+ *   messages follow the active language; the name of an option a user adds is kept as typed.
  */
 export function createParameterValueDraft(
   source: Signal<ParameterValueSource>,
   showErrors: Signal<boolean>,
+  i18n: I18nPort,
 ): ParameterValueDraft {
   const draftValue = linkedSignal<unknown>(() => source().value);
   const extras = linkedSignal<ParameterValueSource, ExtraOption[]>({
@@ -128,13 +145,18 @@ export function createParameterValueDraft(
   );
 
   const extraRows = computed<readonly ExtraRow[]>(() => {
+    i18n.lang();
     const draft = draftValue();
     const existing = isRecord(draft) ? Object.keys(draft) : [];
     const lastLevel = Math.max(0, ...existing.map(levelNumber));
     return extras().map((extra, index) => {
       if (hasFixedNames()) {
         const level = lastLevel + index + 1;
-        return { ...extra, key: `level_${level}`, label: `Nivel ${level}` };
+        return {
+          ...extra,
+          key: `level_${level}`,
+          label: i18n.t('admin.parameterValues.level', { n: level }),
+        };
       }
       const name = extra.name.trim().replace(/\s+/g, ' ');
       return { ...extra, key: name.toLowerCase().replace(/ /g, '_'), label: name };
@@ -167,8 +189,8 @@ export function createParameterValueDraft(
     const existingCount = isRecord(draft) ? Object.keys(draft).length : 0;
     return existingCount + extras().length;
   });
-  const isDeleteLevelsDisabled = computed(
-    () => isLevelCurve() && totalLevelsCount() <= MIN_LEVEL_CURVE_COUNT,
+  const sortsByValue = computed(
+    () => parameterDisplay().sortByValue === true && isRecord(source().value),
   );
   const isAddLevelsDisabled = computed(
     () => isLevelCurve() && totalLevelsCount() >= MAX_LEVEL_CURVE_COUNT,
@@ -184,78 +206,100 @@ export function createParameterValueDraft(
     if (!isRecord(draft)) {
       return [];
     }
+    i18n.lang();
     const display = parameterDisplay();
-    const entryLabels = display.entryLabels ?? {};
     let keys = Object.keys(draft);
     if (isLevelCurve()) {
       keys = [...keys].sort((a, b) => levelNumber(a) - levelNumber(b));
     } else {
-      keys = orderKeys(keys, display);
+      // The saved value orders the rows, not what is being typed, so a row never jumps away
+      // from under the cursor; a new difficulty takes its place once it is saved.
+      const saved = source().value;
+      keys = orderKeys(keys, display, isRecord(saved) ? saved : undefined);
     }
     return keys.map(key => ({
       key,
-      label: ownValue(entryLabels, key) ?? humanizeEntryKey(key),
+      label: entryLabelOf(i18n, display, key),
       value: draft[key],
     }));
   });
 
   const extrasError = computed(() => {
     if (!showErrors()) return '';
+    i18n.lang();
     const draft = draftValue();
-    const entryLabels = parameterDisplay().entryLabels ?? {};
+    const display = parameterDisplay();
     const taken = new Set<string>();
     if (isRecord(draft)) {
       for (const key of Object.keys(draft)) {
         taken.add(key.toLowerCase());
-        taken.add((ownValue(entryLabels, key) ?? humanizeEntryKey(key)).toLowerCase());
+        taken.add(entryLabelOf(i18n, display, key).toLowerCase());
       }
     }
     for (const row of extraRows()) {
-      if (!row.key) return 'Poné un nombre a cada opción nueva.';
+      if (!row.key) return i18n.t('admin.parameterValues.errors.extraNameRequired');
       if (taken.has(row.key) || taken.has(row.label.toLowerCase())) {
-        return `Ya existe una opción llamada "${row.label}".`;
+        return i18n.t('admin.parameterValues.errors.extraDuplicate', { name: row.label });
       }
       taken.add(row.key);
       taken.add(row.label.toLowerCase());
-      if (!isFiniteNumber(row.value)) return 'Completá el valor de cada opción nueva.';
+      if (!isFiniteNumber(row.value)) {
+        return i18n.t('admin.parameterValues.errors.extraValueRequired');
+      }
     }
     return '';
   });
 
   const valueError = computed(() => {
     if (!showErrors()) return '';
+    i18n.lang();
     const draft = draftValue();
     if (draft === undefined || draft === null || draft === '') {
-      return 'El valor es obligatorio.';
+      return i18n.t('admin.parameterValues.errors.valueRequired');
     }
     if (isRecord(draft) && Object.values(draft).some(entry => !isFiniteNumber(entry))) {
-      return 'Completá todos los campos con un número.';
+      return i18n.t('admin.parameterValues.errors.fieldsNeedNumber');
     }
     // An unfinished added option is reported by `extrasError`; validating it here would repeat it.
     return extrasError() ? '' : validateParameterValue(source().key, finalValue());
   });
 
-  function canDeleteField(key: string): boolean {
+  function deleteBlockReason(key: string): DeleteBlockReason | null {
     if (!canAddOptions()) {
-      return false;
+      return null;
     }
     if (isLevelCurve()) {
-      return true;
+      return isFirstLevel(key) ? 'first-level' : null;
     }
     const base = BASE_DIFFICULTIES.get(source().key);
-    return !base?.some(b => b.toLowerCase() === key.toLowerCase());
+    return base?.some(b => b.toLowerCase() === key.toLowerCase()) ? 'base-difficulty' : null;
   }
 
-  function isDeleteDisabled(): boolean {
-    return isLevelCurve() ? isDeleteLevelsDisabled() : false;
+  /** True for the first level of the curve, the one Roadmap needs at 0 XP. */
+  function isFirstLevel(key: string): boolean {
+    const draft = draftValue();
+    if (!isLevelCurve() || !isRecord(draft)) {
+      return false;
+    }
+    return levelNumber(key) === Math.min(...Object.keys(draft).map(levelNumber));
+  }
+
+  /** The first level is locked while it is at 0; a stored one that is not can still be fixed. */
+  function isFixedField(key: string): boolean {
+    const draft = draftValue();
+    return isFirstLevel(key) && isRecord(draft) && draft[key] === 0;
+  }
+
+  function canDeleteField(key: string): boolean {
+    return canAddOptions() && deleteBlockReason(key) === null;
   }
 
   function removeExistingField(key: string): void {
     const draft = draftValue();
     if (!isRecord(draft)) return;
 
+    if (!canAddOptions() || deleteBlockReason(key) !== null) return;
     if (isLevelCurve()) {
-      if (isDeleteLevelsDisabled()) return;
       const remaining = Object.entries(draft)
         .map(([entryKey, val]) => ({ key: entryKey, num: levelNumber(entryKey), val }))
         .sort((a, b) => a.num - b.num)
@@ -268,7 +312,6 @@ export function createParameterValueDraft(
       draftValue.set(renumbered);
       return;
     }
-    if (!canDeleteField(key)) return;
     const copy = { ...draft };
     delete copy[key];
     draftValue.set(copy);
@@ -280,7 +323,10 @@ export function createParameterValueDraft(
     extraRows,
     finalValue,
     parameterDisplay,
-    unitLabel: computed(() => parameterDisplay().unit ?? ''),
+    unitLabel: computed(() => {
+      i18n.lang();
+      return unitOf(i18n, parameterDisplay()) ?? '';
+    }),
     prefixLabel: computed(() => parameterDisplay().prefix ?? ''),
     isPar15: computed(() => source().key === 'PAR-15'),
     isNumericScalar,
@@ -297,8 +343,8 @@ export function createParameterValueDraft(
     canAddOptions,
     hasFixedNames,
     isLevelCurve,
+    sortsByValue,
     totalLevelsCount,
-    isDeleteLevelsDisabled,
     isAddLevelsDisabled,
     hasValidLevelCount,
     objectFields,
@@ -307,12 +353,11 @@ export function createParameterValueDraft(
 
     labelOf(key: string): string {
       const added = extraRows().find(row => row.key === key);
-      return (
-        added?.label ?? ownValue(parameterDisplay().entryLabels ?? {}, key) ?? humanizeEntryKey(key)
-      );
+      return added?.label ?? entryLabelOf(i18n, parameterDisplay(), key);
     },
     canDeleteField,
-    isDeleteDisabled,
+    isFixedField,
+    deleteBlockReason,
     removeExistingField,
     addOption(): void {
       if (isAddLevelsDisabled()) {

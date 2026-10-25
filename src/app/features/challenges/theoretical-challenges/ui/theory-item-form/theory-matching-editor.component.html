@@ -1,10 +1,11 @@
-<fieldset class="form-section" aria-labelledby="theory-matching-title">
+<fieldset class="form-section answer-section" aria-labelledby="theory-matching-title">
   <legend class="section-legend">
-    <span id="theory-matching-title">{{ 'theoryForm.matchingColumns' | t }}</span>
+    <span class="legend-icon" aria-hidden="true"><generic-icon name="link" [size]="16" /></span>
+    <span id="theory-matching-title" class="legend-text">{{ 'theoryForm.matchingPairs' | t }}</span>
     <app-help-hint
-      [iconSize]="20"
-      [title]="'theoryForm.matchingColumns' | t"
-      [steps]="['theoryForm.matchingHelp' | t]"
+      [iconSize]="18"
+      [title]="'theoryForm.matchingPairs' | t"
+      [steps]="['theoryForm.matchingPairsHelp' | t]"
     />
   </legend>
   @if (error('payload')) {
@@ -12,111 +13,91 @@
       <p>{{ error('payload') }}</p>
     </generic-callout>
   }
-  <div class="matching-columns-grid">
-    <div class="matching-col">
-      <h3 class="col-title">{{ 'theoryForm.leftColumn' | t }}</h3>
-      @if (error('payload.left')) {
-        <generic-callout class="field-error-banner" tone="danger" density="compact">
-          <p>{{ error('payload.left') }}</p>
-        </generic-callout>
-      }
-      <div class="col-items-list">
-        @for (item of left(); track $index) {
-          <div class="matching-item-row">
-            <span class="item-badge">{{ $index + 1 }}</span>
-            <div class="item-input">
-              <generic-input
-                [placeholder]="'theoryForm.conceptN' | t: { n: $index + 1 }"
-                [value]="item"
-                (valueChange)="updateLeft.emit({ index: $index, value: $event })"
-              />
-            </div>
-            @if (left().length > 1) {
-              <generic-button
-                variant="ghost"
-                destructive
-                size="sm"
-                [ariaLabel]="'theoryForm.removeConcept' | t: { n: $index + 1 }"
-                (click)="removeLeft.emit($index)"
-              >
-                {{ 'common.actions.delete' | t }}
-              </generic-button>
-            }
-          </div>
+  @if (error('payload.left') || error('payload.right')) {
+    <generic-callout class="field-error-banner" tone="danger" density="compact">
+      <p>{{ error('payload.left') || error('payload.right') }}</p>
+    </generic-callout>
+  }
+  <!-- One row per pair: what the student reads on the left, its answer on the right. -->
+  <ol class="pairs-list">
+    @for (concept of left(); track $index) {
+      <li class="pair-row">
+        <generic-input
+          [placeholder]="'theoryForm.conceptN' | t: { n: $index + 1 }"
+          [value]="concept"
+          (valueChange)="conceptChanged.emit({ index: $index, value: $event })"
+        />
+        <generic-icon class="pair-arrow" name="arrow-right" [size]="16" />
+        <generic-input
+          [placeholder]="'theoryForm.answerN' | t: { n: $index + 1 }"
+          [value]="answerOf($index)"
+          (valueChange)="answerChanged.emit({ index: $index, value: $event })"
+        />
+        @if (canRemovePair()) {
+          <button
+            genericIconButton
+            size="sm"
+            type="button"
+            [attr.aria-label]="'theoryForm.removePairN' | t: { n: $index + 1 }"
+            (click)="pairRemoved.emit($index)"
+          >
+            <generic-icon name="trash" [size]="16" />
+          </button>
+        } @else {
+          <span class="remove-slot" aria-hidden="true"></span>
         }
-      </div>
-      <generic-button variant="secondary" size="sm" (click)="addLeft.emit()">
-        {{ 'theoryForm.addConcept' | t }}
-      </generic-button>
-    </div>
-    <div class="matching-col">
-      <h3 class="col-title">{{ 'theoryForm.rightColumn' | t }}</h3>
-      @if (error('payload.right')) {
-        <generic-callout class="field-error-banner" tone="danger" density="compact">
-          <p>{{ error('payload.right') }}</p>
-        </generic-callout>
-      }
-      <div class="col-items-list">
-        @for (item of right(); track $index) {
-          <div class="matching-item-row">
-            <span class="item-badge">{{ $index + 1 }}</span>
-            <div class="item-input">
-              <generic-input
-                [placeholder]="'theoryForm.definitionN' | t: { n: $index + 1 }"
-                [value]="item"
-                (valueChange)="updateRight.emit({ index: $index, value: $event })"
-              />
-            </div>
-            @if (right().length > 1) {
-              <generic-button
-                variant="ghost"
-                destructive
-                size="sm"
-                [ariaLabel]="'theoryForm.removeOption' | t: { n: $index + 1 }"
-                (click)="removeRight.emit($index)"
-              >
-                {{ 'common.actions.delete' | t }}
-              </generic-button>
-            }
-          </div>
-        }
-      </div>
-      <generic-button variant="secondary" size="sm" (click)="addRight.emit()">
-        {{ 'theoryForm.addOption' | t }}
-      </generic-button>
-    </div>
-  </div>
-  <div class="pairs-definition-section">
-    <h3 class="col-title">{{ 'theoryForm.pairsTitle' | t }}</h3>
-    @if (error('criterion.pairs') || error('criterion')) {
-      <generic-callout class="field-error-banner" tone="danger" density="compact">
-        <p>{{ error('criterion.pairs') || error('criterion') }}</p>
-      </generic-callout>
+      </li>
     }
-    <div class="pairs-list">
-      @for (leftItem of left(); track $index) {
-        @if (leftItem.trim()) {
-          <div class="pair-assignment-row">
-            <span class="pair-left-name">«{{ leftItem }}»</span>
-            <span class="pair-arrow">➔ {{ 'theoryForm.correspondsTo' | t }}</span>
-            <select
-              class="pair-select"
-              [value]="matchedRight(leftItem)"
-              (change)="pairChanged.emit({ left: leftItem, right: $any($event.target).value })"
+  </ol>
+  @if (error('criterion.pairs') || error('criterion')) {
+    <generic-callout class="field-error-banner" tone="danger" density="compact">
+      <p>{{ error('criterion.pairs') || error('criterion') }}</p>
+    </generic-callout>
+  }
+  <button
+    genericButton
+    variant="ghost"
+    size="sm"
+    type="button"
+    class="add-row"
+    (click)="pairAdded.emit()"
+  >
+    {{ 'theoryForm.addPair' | t }}
+  </button>
+
+  <!-- Answers that match no concept: optional, so they go last, after a gap of their own. -->
+  <div class="distractors">
+    @if (distractors().length > 0) {
+      <ul class="pairs-list">
+        @for (distractor of distractors(); track $index) {
+          <li class="distractor-row">
+            <generic-input
+              [placeholder]="'theoryForm.distractorN' | t: { n: $index + 1 }"
+              [value]="distractor"
+              (valueChange)="distractorChanged.emit({ index: $index, value: $event })"
+            />
+            <button
+              genericIconButton
+              size="sm"
+              type="button"
+              [attr.aria-label]="'theoryForm.removeDistractorN' | t: { n: $index + 1 }"
+              (click)="distractorRemoved.emit($index)"
             >
-              <option value="">{{ 'theoryForm.selectMatch' | t }}</option>
-              <!-- Each option marks itself: the select's own [value] runs before its options exist. -->
-              @for (rightItem of right(); track $index) {
-                @if (rightItem.trim()) {
-                  <option [value]="rightItem" [selected]="matchedRight(leftItem) === rightItem">
-                    {{ rightItem }}
-                  </option>
-                }
-              }
-            </select>
-          </div>
+              <generic-icon name="trash" [size]="16" />
+            </button>
+          </li>
         }
-      }
-    </div>
+      </ul>
+    }
+    <button
+      genericButton
+      variant="ghost"
+      size="sm"
+      type="button"
+      class="add-row tone-gold"
+      (click)="distractorAdded.emit()"
+    >
+      {{ 'theoryForm.addDistractor' | t }}
+    </button>
   </div>
 </fieldset>

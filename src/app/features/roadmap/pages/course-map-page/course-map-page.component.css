@@ -205,7 +205,7 @@
 
 .group-title {
   fill: var(--tpi-text);
-  font-size: var(--fs-body);
+  font-size: var(--fs-small);
   font-weight: 700;
   paint-order: stroke;
   stroke: var(--tpi-bg);
@@ -386,14 +386,13 @@
 /* The type is read from the glyph, not from the colour of the ring. */
 .node-glyph {
   fill: var(--tpi-text);
-  font-size: var(--fs-body);
-  font-weight: 700;
+  font-size: var(--fs-small);
   pointer-events: none;
 }
 
 .node-title {
   fill: var(--tpi-text);
-  font-size: var(--fs-small);
+  font-size: var(--fs-micro);
   font-weight: 700;
   text-anchor: middle;
   pointer-events: none;
@@ -548,51 +547,6 @@
   border-radius: var(--radius-control);
   background: var(--bg-surface-alt);
   font-size: var(--fs-small);
-}
-
-/*
- * Side panel (M-11, Primer action list): one column of grouped blocks separated by dividers, the
- * facts as label–value pairs and the unit's nodes as a list of rows with a leading type icon and a
- * trailing state label. Scannable top to bottom, nothing repeated from the canvas.
- */
-.side-facts {
-  display: block;
-  margin-top: var(--space-3);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.side-nodes {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.side-nodes-title {
-  margin: 0;
-  font-size: var(--fs-small);
-  font-weight: 700;
-  color: var(--tpi-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.side-node-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* A row is one line: the type on the left, the title and its detail in the middle, the state right. */
-.side-node-list generic-list-item {
-  display: block;
-  width: 100%;
 }
 
 .side-rule p {

@@ -255,6 +255,7 @@ export class CohortParametersEditorComponent {
   readonly valueDraft: ParameterValueDraft = createParameterValueDraft(
     this.editSource,
     this.showDraftErrors,
+    this.i18n,
   );
   private rowActionOpener: HTMLElement | null = null;
   private readonly restoreFocusWhenDrawerCloses = effect(() => {

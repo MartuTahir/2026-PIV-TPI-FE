@@ -19,6 +19,9 @@
     <ul class="upload-list" [attr.aria-label]="'community.attachments.queueLabel' | t">
       @for (item of items(); track item.id) {
         <li class="upload-item">
+          @if (previews().get(item.id); as preview) {
+            <img class="file-thumb" alt="" [src]="preview" />
+          }
           <div class="file-info">
             <span class="file-name">{{ item.file.name }}</span>
             <span class="file-status" role="status">{{ statusKey(item) | t }}</span>
@@ -83,8 +86,7 @@
 <!-- ui-kit#206: keep the kit's 5 MB rejection guard until its text and rejected-file output are localizable. -->
 <generic-file-modal
   [(open)]="pickerOpen"
-  [files]="pickerFiles()"
-  (filesChange)="onPickerFilesChange($event)"
+  [(files)]="pickerFiles"
   [title]="'community.attachments.pickerTitle' | t"
   [subtitle]="'community.attachments.pickerDescription' | t"
   [dropzoneLabel]="'community.attachments.dropzoneLabel' | t"
@@ -95,12 +97,6 @@
   [maxSizeMb]="maxFileSizeMb"
   (openChange)="onPickerOpenChange($event)"
 >
-  @if (rejectedPickerFileCount() > 0) {
-    <generic-callout footer tone="warning" role="status">
-      <p>{{ 'community.attachments.errors.unsupportedSelection' | t }}</p>
-    </generic-callout>
-  }
-
   <generic-button footer variant="ghost" type="button" (click)="onPickerOpenChange(false)">
     {{ 'community.attachments.cancel' | t }}
   </generic-button>

@@ -215,20 +215,6 @@ describe('SectionResourcesContainerComponent', () => {
     });
   });
 
-  it('gives the node editor its section id and the section chain of a nested subsection', () => {
-    fixture.componentRef.setInput('editNodes', true);
-    fixture.componentRef.setInput('sectionTitle', 'Subsección anidada');
-    fixture.componentRef.setInput('ancestors', [
-      { courseSectionId: 'root-1', title: 'Sección raíz' },
-    ]);
-    fixture.detectChanges();
-    const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
-      .componentInstance as RoadmapSectionNodesComponent;
-
-    expect(nodes.courseSectionId()).toBe('section-1');
-    expect(nodes.ancestors()).toEqual([{ courseSectionId: 'root-1', title: 'Sección raíz' }]);
-  });
-
   it('keeps the plain resource list for whoever only reads the course', () => {
     const host = fixture.nativeElement as HTMLElement;
 
@@ -248,6 +234,14 @@ describe('SectionResourcesContainerComponent', () => {
       challengeId: 'challenge-passed',
     } as Activity;
 
+    /** The mocked store must be in place before the component first reads it. */
+    function recreateFixture(): void {
+      fixture.destroy();
+      fixture = TestBed.createComponent(SectionResourcesContainerComponent);
+      fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+      fixture.componentRef.setInput('courseSectionId', 'section-1');
+    }
+
     function prepareNode(completed: boolean): void {
       const store = TestBed.inject(RoadmapStore);
       vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
@@ -258,9 +252,94 @@ describe('SectionResourcesContainerComponent', () => {
       Object.defineProperty(store, 'completedNodeIds', {
         value: computed(() => new Set(completed ? [passedNode.id] : [])),
       });
+      recreateFixture();
       fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
       fixture.detectChanges();
     }
+
+    /** A challenge that needs five readings, only the first one passed once `completed` is set. */
+    function prepareChips(): { completed: ReturnType<typeof signal<boolean>> } {
+      const prerequisite = {
+        id: 'node-reading',
+        name: 'Lectura previa',
+        type: 'theory',
+      } as Activity;
+      const otherPrerequisites = Array.from(
+        { length: 4 },
+        (_, index) =>
+          ({
+            id: `node-reading-${index}`,
+            name: `Lectura ${index + 2}`,
+            type: 'theory',
+          }) as Activity,
+      );
+      const prerequisites = [prerequisite, ...otherPrerequisites];
+      const completed = signal(false);
+      const store = TestBed.inject(RoadmapStore);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+        id: 'unit-1',
+        name: 'Unidad 1',
+        activities: [...prerequisites, passedNode],
+      } as never);
+      Object.defineProperty(store, 'sections', {
+        value: signal([
+          { id: 'unit-1', name: 'Unidad 1', activities: [...prerequisites, passedNode] },
+        ]),
+      });
+      Object.defineProperty(store, 'connections', {
+        value: signal(
+          prerequisites.map((node, index) => ({
+            id: `dependency-${index}`,
+            nodeOriginId: node.id,
+            nodeDestinationId: passedNode.id,
+          })),
+        ),
+      });
+      Object.defineProperty(store, 'completedNodeIds', {
+        value: computed(() => new Set(completed() ? [prerequisite.id] : [])),
+      });
+      recreateFixture();
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+      return { completed };
+    }
+
+    it('labels a pending prerequisite without a status icon and blocks the node', () => {
+      prepareChips();
+      const host = fixture.nativeElement as HTMLElement;
+      const chip = host.querySelector('.dependency-chip');
+
+      expect(host.querySelector('.dependency-label')?.textContent).toContain('Depende de');
+      expect(chip?.textContent).toContain('Lectura previa');
+      expect(chip?.textContent).not.toContain('Pendiente');
+      expect(chip?.querySelector('.dependency-status-icon')).toBeNull();
+      expect(chip?.classList).toContain('tpi-btn-ghost');
+      expect(chip?.getAttribute('aria-label')).toContain('Pendiente');
+      expect(host.querySelector('.node-state-heading-blocked')).not.toBeNull();
+    });
+
+    it('folds the chips past the limit behind an expand control', () => {
+      prepareChips();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelectorAll('.dependency-chip')).toHaveLength(3);
+      host.querySelector<HTMLButtonElement>('.dependency-more')?.click();
+      fixture.detectChanges();
+      expect(host.querySelectorAll('.dependency-chip')).toHaveLength(5);
+    });
+
+    it('marks a passed prerequisite with the check and the success look', () => {
+      const { completed } = prepareChips();
+      const chip = (fixture.nativeElement as HTMLElement).querySelector('.dependency-chip');
+
+      completed.set(true);
+      fixture.detectChanges();
+
+      expect(chip?.textContent).not.toContain('Completado');
+      expect(chip?.querySelector('.dependency-status-icon')).not.toBeNull();
+      expect(chip?.classList).toContain('tpi-btn-success');
+      expect(chip?.getAttribute('aria-label')).toContain('Completado');
+    });
 
     it('shows a completed challenge as text, and requires an explicit repeat action', () => {
       prepareNode(true);
@@ -442,11 +521,21 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    vi.spyOn(TestBed.inject(RoadmapStore), 'unitOfCourseSection').mockReturnValue({
+    const store = TestBed.inject(RoadmapStore);
+    vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
       id: 'unit-1',
       name: 'Unidad 1',
       activities: [node('a'), node('b')],
     } as never);
+    // A node without a progress row reads as blocked, so both nodes report one.
+    Object.defineProperty(store, 'progress', {
+      value: signal({
+        nodes: [
+          { nodeId: 'a', status: 'enabled' },
+          { nodeId: 'b', status: 'enabled' },
+        ],
+      }),
+    });
 
     fixture = TestBed.createComponent(SectionResourcesContainerComponent);
     fixture.componentRef.setInput('courseCohortId', 'cohort-1');

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,6 +9,7 @@ import {
   linkedSignal,
   output,
   signal,
+  TemplateRef,
 } from '@angular/core';
 
 import {
@@ -48,6 +50,8 @@ const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TO
   PRACTICAL_GRADER: 'practicalGrader',
   GENERATOR: 'generator',
   AUTHORING: 'authoring',
+  OPEN_ANSWER_GRADER: 'openAnswerGrader',
+  AGENT: 'agent',
   EMBEDDING: 'embedding',
 };
 
@@ -91,6 +95,7 @@ export interface EvaluatorState {
     GenericSelect,
     GenericSpinner,
     GenericStatusIcon,
+    NgTemplateOutlet,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -115,6 +120,22 @@ export class LlmFunctionCardComponent {
   readonly overrides = input(0);
   readonly evaluator = input<EvaluatorState | null>(null);
   readonly course = input<CourseFunctionState | null>(null);
+  /**
+   * Only shows what the function runs with: no selectors, no test, no save. A teacher sees the
+   * course AI this way, since only an ADMIN changes the models of a course.
+   */
+  readonly readOnly = input(false);
+  /**
+   * Extra content for the drawer of a read-only card (a teacher's personal key for the tutor and
+   * the theory generator). When it is set the card offers a link to it.
+   */
+  readonly drawerExtra = input<TemplateRef<unknown> | null>(null);
+  /** Platform Agent: `TUTOR` while it has no model of its own and uses the Tutor's. */
+  readonly inheritsFrom = input<'TUTOR' | null>(null);
+  /** Platform Agent with a model of its own: it can go back to the Tutor's. */
+  readonly canInherit = input(false);
+  /** The model it inherits, readable ("Groq · llama-3.3-70b-versatile"), when `inheritsFrom` is set. */
+  readonly inheritedLabel = input('');
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
@@ -187,7 +208,7 @@ export class LlmFunctionCardComponent {
 
   /** The course variant shows the selectors once personalized or while personalizing. */
   readonly showSelectors = computed(() => {
-    if (this.hasCandidate()) {
+    if (this.readOnly() || this.hasCandidate()) {
       return false;
     }
     return !this.isCourse() || this.course()?.source === 'COURSE' || this.customizing();
@@ -330,6 +351,11 @@ export class LlmFunctionCardComponent {
     }
     const ref = this.saved().principal;
     if (!ref) {
+      // The Agent without a model of its own is served by the Tutor's.
+      if (this.inheritsFrom()) {
+        // It does inherit: when the Tutor's model is not in the list, say so instead of "none".
+        return this.inheritedLabel() || this.i18n.t('admin.llm.functions.inheritedUnknown');
+      }
       return this.i18n.t('admin.llm.functions.noModelAssigned');
     }
     const choice = this.choices().find(c => c.ref === ref);
