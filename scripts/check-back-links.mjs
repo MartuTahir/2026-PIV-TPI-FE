@@ -42,6 +42,8 @@ const UNMIGRATED_APP_BACK_LINKS = new Set([
   'features/challenges/practical-review/pages/practical-review-page/practical-review-page.component.html',
   'features/challenges/theoretical-challenges/pages/attempt-review-page/attempt-review-page.component.ts',
   'features/challenges/ui/challenge-history-heading/challenge-history-heading.component.ts',
+  'features/community/pages/moderation-page/moderation-page.component.ts',
+  'features/community/pages/moderators-page/moderators-page.component.ts',
   'features/community/pages/post-editor-page/post-editor-page.component.html',
   'features/course-calibration/pages/calibration-run-page/calibration-run-page.component.html',
   'features/course-calibration/pages/challenge-rubric-overlay-editor-page/challenge-rubric-overlay-editor-page.component.html',
