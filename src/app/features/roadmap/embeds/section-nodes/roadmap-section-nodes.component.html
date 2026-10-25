@@ -109,12 +109,12 @@
                   (itemSelect)="onMoveMenuPick($event, row)"
                 />
               }
-              @if (resource?.htmlPage) {
+              @if (resource?.richContentFormat) {
                 <generic-button
                   variant="ghost"
                   size="sm"
                   [ariaLabel]="'roadmapNodes.editHtmlAria' | t: { name: titleOf(row) }"
-                  (click)="editHtmlPage.emit(resource!.id)"
+                  (click)="editRichContent(row, resource!.richContentFormat)"
                 >
                   {{ 'roadmapNodes.editHtml' | t }}
                 </generic-button>
@@ -179,8 +179,11 @@
       [initialTimeLimitMinutes]="e.timeLimitMinutes"
       [initialItemEffects]="e.allowedItemEffects"
       [initialUsesAi]="e.usesAi ?? false"
+      [openRichContentFormat]="e.richContentFormat ?? null"
       [aiEnabled]="aiEnabled()"
       [materials]="store.materialChoicesOf(e.sectionId)"
+      [courseCohortId]="store.courseCohortId()"
+      [courseSectionId]="courseSectionId()"
       [challengePool]="challengePoolStore.catalog()"
       [isNew]="e.isNew"
       [canCreateChallenge]="canAuthorChallenges()"
@@ -203,6 +206,7 @@
       (addResource)="leaveToAddResource($event)"
       (addHtmlPage)="leaveToAddResource($event, 'html')"
       (materialLinked)="confirmMaterialLinked()"
+      (resourceUploaded)="onResourceUploaded()"
     />
   }
 
@@ -213,6 +217,8 @@
       [challengePool]="challengePoolStore.catalog()"
       [materialsOf]="materialsOf"
       [aiEnabled]="aiEnabled()"
+      [courseCohortId]="store.courseCohortId() ?? ''"
+      [courseSectionId]="courseSectionId()"
       [saving]="wizardSaving()"
       (cancelled)="closeWizard()"
       (retryChallengePool)="challengePoolStore.reload()"

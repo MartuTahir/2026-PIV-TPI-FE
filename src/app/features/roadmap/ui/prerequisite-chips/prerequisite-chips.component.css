@@ -32,14 +32,16 @@
 
 .dependency-unit {
   flex: none;
-  color: var(--tpi-text-secondary);
+
+  /* The color comes from the kit button, so it stays readable on every variant (ghost, success). */
+  color: inherit;
   font-size: var(--fs-micro);
   white-space: nowrap;
 }
 
 .dependency-type-icon {
   flex: none;
-  color: var(--tpi-primary);
+  color: inherit;
 }
 
 .dependency-status-icon {

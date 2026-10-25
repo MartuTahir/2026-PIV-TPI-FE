@@ -175,6 +175,7 @@ export class CohortGradesPageComponent {
   private readonly filters = computed<GradebookFilters>(() => ({
     search: this.search(),
     groupId: this.groupId() ?? null,
+    challengeId: this.challengeId() ?? '',
   }));
 
   /** Changing a filter goes back to the first page; toggling the view does not. */

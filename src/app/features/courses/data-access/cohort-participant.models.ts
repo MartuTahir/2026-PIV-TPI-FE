@@ -145,6 +145,45 @@ export function isParticipantInactive(status: string | null | undefined): boolea
   );
 }
 
+/**
+ * Checks if a participant status denotes an active enrollment or assignment.
+ */
+export function isParticipantActive(status: string | null | undefined): boolean {
+  const norm = (status ?? '').trim().toUpperCase();
+  return norm === 'ACTIVE' || norm === 'VALIDATED' || norm === 'CONFIRMED' || norm === 'ENROLLED';
+}
+
+/**
+ * Checks if a participant status is still waiting for a decision (validation of the enrollment).
+ */
+export function isParticipantPending(status: string | null | undefined): boolean {
+  const norm = (status ?? '').trim().toUpperCase();
+  return norm === 'PENDING' || norm === 'PENDING_REVIEW';
+}
+
+/**
+ * Whether a participant passes the status filter of the participants list. Without a filter only
+ * the active and pending participants are listed: the inactive ones show up only when asked for.
+ *
+ * @param status status of the participant
+ * @param filter '' (active and pending), 'ACTIVE', 'PENDING' or 'INACTIVE'
+ */
+export function matchesParticipantStatusFilter(
+  status: string | null | undefined,
+  filter: string,
+): boolean {
+  switch (filter) {
+    case 'ACTIVE':
+      return isParticipantActive(status);
+    case 'PENDING':
+      return isParticipantPending(status);
+    case 'INACTIVE':
+      return isParticipantInactive(status);
+    default:
+      return isParticipantActive(status) || isParticipantPending(status);
+  }
+}
+
 function resolveDateCandidate(candidate: unknown): string | null {
   if (!candidate) {
     return null;
@@ -271,7 +310,8 @@ export type TranslateFn = (key: string, params?: I18nParams) => string;
 
 /**
  * Moment of a date value in epoch milliseconds: ISO text, or an epoch number in seconds or
- * milliseconds (the backend sends both). Null when the value is missing or is not a date.
+ * milliseconds (the backend sends both). Null when the value is missing, empty or only spaces, or
+ * is not a date.
  */
 export function parseInstant(value: string | null | undefined): number | null {
   if (!value || typeof value !== 'string' || !value.trim()) {
@@ -300,7 +340,10 @@ export type RelativeTimeSpan =
   | { readonly kind: 'ago'; readonly unit: RelativeTimeUnit; readonly count: number }
   | { readonly kind: 'date' };
 
-/** Weeks after which a moment is told as a date instead of "N weeks ago". */
+/**
+ * Weeks after which a moment is told as a date instead of "N weeks ago". A courses policy for now;
+ * it moves to the shared configuration once `core/format` offers relative time (audit #1314).
+ */
 const RELATIVE_TIME_MAX_WEEKS = 4;
 
 /**
@@ -428,4 +471,36 @@ export function getParticipantRoleBadge(role: CohortParticipantRole): {
     default:
       return { tone: 'neutral', label: role };
   }
+}
+
+/**
+ * Extracts normalized groups for a participant.
+ * Only students belong to groups.
+ */
+export function getParticipantGroups(participant: CohortParticipant): CohortGroup[] {
+  if (participant.role !== 'STUDENT') {
+    return [];
+  }
+  if (participant.groups && participant.groups.length > 0) {
+    return participant.groups;
+  }
+  // Fallback if participant only had groupId or groupName from legacy mock
+  if (participant.groupName) {
+    return [
+      {
+        id: participant.groupId ?? participant.groupName,
+        name: participant.groupName,
+        courseCohortId: '',
+      },
+    ];
+  }
+  return [];
+}
+
+/**
+ * Checks whether a participant belongs to a given group by ID or name.
+ */
+export function isParticipantInGroup(participant: CohortParticipant, groupId: string): boolean {
+  const groups = getParticipantGroups(participant);
+  return groups.some(g => g.id === groupId || g.name === groupId);
 }

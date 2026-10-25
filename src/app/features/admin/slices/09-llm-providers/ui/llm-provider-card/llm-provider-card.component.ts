@@ -78,6 +78,7 @@ export class LlmProviderCardComponent {
   readonly action = output<ProviderCardAction>();
 
   private readonly openButton = viewChild.required<ElementRef<HTMLButtonElement>>('openButton');
+  private readonly menu = viewChild(GenericDropdown);
 
   /** "Usado por 2 funciones", or "Sin uso" when no function uses the provider. */
   readonly usageText = computed(() => {
@@ -142,6 +143,10 @@ export class LlmProviderCardComponent {
   });
 
   constructor() {
+    effect(() => {
+      this.layout();
+      untracked(() => this.closeMenu());
+    });
     // When the detail closes, focus comes back to the provider name, the card's own way into it,
     // whether the detail was opened from the name, the card or the ⋮ menu (whose entry is gone).
     let wasOpen = false;
@@ -156,6 +161,11 @@ export class LlmProviderCardComponent {
       }
       wasOpen = open;
     });
+  }
+
+  /** Release the UI-kit menu overlay before a view or route change. */
+  closeMenu(): void {
+    this.menu()?.open.set(false);
   }
 
   /** @param item the picked menu entry */

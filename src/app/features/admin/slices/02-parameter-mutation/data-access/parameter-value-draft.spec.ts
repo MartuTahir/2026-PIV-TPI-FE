@@ -1,5 +1,8 @@
 import { signal, WritableSignal } from '@angular/core';
 
+import { englishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../core/i18n';
+
 import {
   createParameterValueDraft,
   ParameterValueDraft,
@@ -19,6 +22,7 @@ describe('createParameterValueDraft', () => {
   function draftOf(
     source: ParameterValueSource,
     showErrors = false,
+    i18n: I18nPort = spanishI18n(),
   ): {
     draft: ParameterValueDraft;
     source: WritableSignal<ParameterValueSource>;
@@ -27,7 +31,7 @@ describe('createParameterValueDraft', () => {
     const sourceSignal = signal(source);
     const errorsSignal = signal(showErrors);
     return {
-      draft: createParameterValueDraft(sourceSignal, errorsSignal),
+      draft: createParameterValueDraft(sourceSignal, errorsSignal, i18n),
       source: sourceSignal,
       showErrors: errorsSignal,
     };
@@ -332,5 +336,24 @@ describe('createParameterValueDraft', () => {
 
     expect([par04.prefixLabel(), par04.unitLabel()]).toEqual(['±', '%']);
     expect([unknown.prefixLabel(), unknown.unitLabel()]).toEqual(['', '']);
+  });
+});
+
+describe('createParameterValueDraft labels', () => {
+  it('names the options the platform ships in the language of the app', () => {
+    const source = { key: 'PAR-01', value: { easy: 100, medium: 250, hard: 500 } };
+    const english = createParameterValueDraft(signal(source), signal(false), englishI18n());
+    const spanish = createParameterValueDraft(signal(source), signal(false), spanishI18n());
+
+    expect(english.labelOf('easy')).toBe('Easy');
+    expect(spanish.labelOf('easy')).toBe('Fácil');
+    expect(english.unitLabel()).toBe('XP');
+  });
+
+  it('keeps the name of an option a user wrote, whatever the language', () => {
+    const source = { key: 'PAR-01', value: { easy: 100, muy_fácil: 50 } };
+    const english = createParameterValueDraft(signal(source), signal(false), englishI18n());
+
+    expect(english.labelOf('muy_fácil')).toBe('Muy fácil');
   });
 });

@@ -664,7 +664,7 @@ describe('HttpRoadmapAdapter', () => {
     expect(usesAi).toBe(true);
   });
 
-  it('lists the Courses files of each unit paired by name (T-04.3)', () => {
+  it('lists the Courses files and links of each unit paired by name (T-04.3)', () => {
     httpService.getHandler = (endpoint: string): Observable<unknown> =>
       endpoint.includes('/sections')
         ? of({ content: [{ id: 'cs-1', title: 'Unit' }] })
@@ -686,7 +686,13 @@ describe('HttpRoadmapAdapter', () => {
       '/course/course-cohorts/c-1/contents?course_section_id=cs-1',
     ]);
     expect(materials).toEqual({
-      's-1': { matched: true, materials: [{ contentId: 'm-1', title: 'Guía' }] },
+      's-1': {
+        matched: true,
+        materials: [
+          { contentId: 'm-1', title: 'Guía' },
+          { contentId: 'm-2', title: 'Sitio' },
+        ],
+      },
       's-2': { matched: false, materials: [] },
     });
   });

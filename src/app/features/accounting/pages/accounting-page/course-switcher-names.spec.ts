@@ -46,6 +46,12 @@ describe('courseSwitcherNames', () => {
     ]);
 
     expect(first.name).toBe(`${GESTION} · 10/14 – 11/14`);
+
+    const [older] = courseSwitcherNames(englishI18n(), [
+      course('a', GESTION, '2025-10-13', '2025-12-11'),
+      course('c', GESTION, '2026-10-13', '2026-12-11'),
+    ]);
+    expect(older.name).toBe(`${GESTION} · 10/13/25 – 12/11/25`);
   });
 
   it('keeps the name of a repeated course that brings no dates', () => {

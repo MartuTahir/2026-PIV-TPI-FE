@@ -90,8 +90,8 @@ describe('RefactoringBaselinePanelComponent', () => {
     );
 
     expect(baselineColumn?.textContent).toContain('45');
-    expect(draftColumn?.textContent).toContain('52.5');
-    expect(deltaColumn?.textContent).toContain('16.67 %');
+    expect(draftColumn?.textContent).toContain('52,5');
+    expect(deltaColumn?.textContent).toContain('16,67 %');
     expect(deltaColumn?.textContent).toContain('mínimo 10 %');
     expect(deltaColumn?.textContent).toContain('cumple');
     expect(deltaColumn?.textContent).toContain('máximo 0 %');
@@ -165,6 +165,23 @@ describe('RefactoringBaselinePanelComponent', () => {
     expect(
       elementOf(fixture).querySelector('[data-testid="refactoring-baseline-metrics"]'),
     ).toBeNull();
+  });
+
+  it('does not present metrics of an INVALID baseline as the baseline', () => {
+    fixture.componentRef.setInput('baseline', baseline({ status: 'INVALID' }));
+    fixture.componentRef.setInput('preview', preview({ status: 'INVALID', baselineMetrics: null }));
+    render();
+
+    expect(
+      elementOf(fixture).querySelector('[data-testid="refactoring-no-baseline"]'),
+    ).not.toBeNull();
+    const baselineColumn = elementOf(fixture).querySelector(
+      '[data-testid="refactoring-baseline-metrics"]',
+    );
+    expect(baselineColumn?.textContent).not.toContain('45');
+    expect(
+      elementOf(fixture).querySelector('[data-testid="refactoring-draft-metrics"]')?.textContent,
+    ).toContain('52,5');
   });
 
   it('exposes the metric sections as named headings', () => {

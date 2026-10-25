@@ -14,6 +14,11 @@ import { vi } from 'vitest';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettings,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
+import {
   provideSpanishI18n,
   provideSwitchableI18n,
 } from '../../../../../../core/i18n/i18n-testing';
@@ -189,9 +194,11 @@ describe('ReportBuilderPageComponent', () => {
   let fixture: ComponentFixture<ReportBuilderPageComponent>;
   let component: ReportBuilderPageComponent;
   let service: ReportBuilderServiceStub;
+  let settings: WritableSignal<SystemSettings>;
 
   async function render(isAdmin = true): Promise<void> {
     service = new ReportBuilderServiceStub();
+    settings = signal({ ...DEFAULT_SYSTEM_SETTINGS });
     await TestBed.configureTestingModule({
       imports: [ReportBuilderPageComponent],
       providers: [
@@ -199,6 +206,7 @@ describe('ReportBuilderPageComponent', () => {
         provideHttpClientTesting(),
         provideSwitchableI18n(),
         { provide: ReportBuilderService, useValue: service },
+        { provide: SystemSettingsService, useValue: { settings } },
         {
           provide: PermissionsService,
           useValue: {
@@ -223,6 +231,8 @@ describe('ReportBuilderPageComponent', () => {
       })
       .compileComponents();
     fixture = TestBed.createComponent(ReportBuilderPageComponent);
+    const i18n = TestBed.inject(I18nPort);
+    vi.spyOn(i18n, 'has').mockImplementation(key => i18n.t(key) !== key);
     component = fixture.componentInstance;
     fixture.detectChanges();
   }
@@ -233,6 +243,36 @@ describe('ReportBuilderPageComponent', () => {
     fixture.detectChanges();
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   };
+
+  it('settings_updated_passesTheActiveLimitsToTheForm', async () => {
+    // GIVEN
+    await render();
+    const form = fixture.debugElement.query(By.directive(ReportConfigFormComponent))
+      .componentInstance as ReportConfigFormComponent;
+
+    // WHEN
+    settings.update(current => ({
+      ...current,
+      reportLimits: { minDays: 2, defaultDays: 10, maxDays: 20 },
+    }));
+    fixture.detectChanges();
+
+    // THEN
+    expect(form.reportLimits()).toEqual({ minDays: 2, defaultDays: 10, maxDays: 20 });
+  });
+
+  it('language_changed_translatesTheLiveRunStatusAndViewTabs', async () => {
+    // GIVEN
+    await render();
+    service.run.value.set(RESPONSE);
+
+    // WHEN
+    await TestBed.inject(I18nPort).setLang('en');
+
+    // THEN
+    expect(component.viewTabs().map(tab => tab.label)).toEqual(['Dynamic builder', 'Export files']);
+    expect(component.runStatus()).toBe('Report generated: 1 row in total.');
+  });
 
   it('exportSection_admin_isOffered', async () => {
     await render(true);

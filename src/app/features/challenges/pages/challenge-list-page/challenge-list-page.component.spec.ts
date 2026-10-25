@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/router';
@@ -1630,6 +1630,56 @@ describe('ChallengeListPageComponent', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('quiz edit action', () => {
+    const theoretical: Challenge = {
+      ...createdChallenge,
+      id: 'quiz-1',
+      type: 'THEORETICAL',
+      incomplete: false,
+    };
+
+    const select = async (challenge: Challenge): Promise<void> => {
+      value.set({ content: [challenge], page: 0, size: 10, totalElements: 1, totalPages: 1 });
+      page.openDrawerDetails(challenge);
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+    };
+
+    it('opens the action for a theoretical draft, whatever its attempts', async () => {
+      await select(theoretical);
+
+      expect(page.selectedQuizEdit()).toBe('available');
+    });
+
+    it('opens it for a published challenge too: its attempts keep their version', async () => {
+      await select({ ...theoretical, status: 'PUBLISHED' });
+
+      expect(page.selectedQuizEdit()).toBe('available');
+    });
+
+    it('closes it with the reason for an archived challenge', async () => {
+      await select({ ...theoretical, status: 'ARCHIVED' });
+
+      expect(page.selectedQuizEdit()).toBe('archived');
+    });
+
+    it('has no action for a practical challenge nor for a challenge of someone else', async () => {
+      await select(createdChallenge);
+      expect(page.selectedQuizEdit()).toBeNull();
+
+      await select({ ...theoretical, authorId: 'someone-else' });
+      expect(page.selectedQuizEdit()).toBeNull();
+    });
+
+    it('opens the composer on the quiz of the challenge and comes back to the catalog', () => {
+      page.openQuestionsEditor(theoretical);
+
+      expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/authoring', 'quiz-1'], {
+        queryParams: { edit: 1, returnUrl: '/challenges' },
+      });
+    });
   });
 });
 

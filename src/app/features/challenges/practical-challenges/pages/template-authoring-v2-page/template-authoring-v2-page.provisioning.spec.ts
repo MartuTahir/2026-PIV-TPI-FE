@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
 import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -130,10 +130,14 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     errorCode?: string;
     hint?: ChallengeProvisioningHint;
     hasDetail?: boolean;
+    type?: string;
+    language?: string;
   }): void => {
     api.challenge.hasValue = (): boolean => options.hasDetail ?? true;
     api.challenge.value = (): unknown => ({
       ...detail,
+      type: options.type ?? detail.type,
+      language: options.language ?? detail.language,
       ...(options.status
         ? { provisioningStatus: options.status, provisioningErrorCode: options.errorCode ?? null }
         : {}),
@@ -204,6 +208,18 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     vi.useRealTimers();
   });
 
+  it('hands a legacy SQL editor link to setup once without starting Git polling', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    render({ type: 'SQL_QUERY', language: 'SQL', status: 'PROVISIONING', files: [] });
+    vi.advanceTimersByTime(10000);
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/setup', 'challenge-1'], {
+      replaceUrl: true,
+    });
+    expect(api.provisioningStatus).not.toHaveBeenCalled();
+  });
   it('tolerates a backend that reports no provisioning fields: no banner, no polling, save enabled', () => {
     render({});
     fixture.componentInstance.editContent('class Main { int a; }', MAIN);

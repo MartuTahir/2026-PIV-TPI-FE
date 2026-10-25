@@ -1,5 +1,15 @@
+import { englishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { PARAMETER_VALUE_DISPLAY } from './parameter-value-labels';
-import { buildParameterValueView, orderKeys, ParameterValueView } from './parameter-value-view';
+import {
+  buildParameterValueView as buildWith,
+  orderKeys,
+  ParameterValueView,
+} from './parameter-value-view';
+
+/** The view in Spanish, which is what most of these cases assert. */
+function buildParameterValueView(parameterKey: string | null, value: unknown): ParameterValueView {
+  return buildWith(parameterKey, value, spanishI18n());
+}
 
 /** Texts of an `entries` view as "label text", in display order. */
 function entryTexts(view: ParameterValueView): string[] {
@@ -273,5 +283,29 @@ describe('orderKeys', () => {
     const ordered = orderKeys(['extra', 'hard', 'easy'], PARAMETER_VALUE_DISPLAY['PAR-01']);
 
     expect(ordered).toEqual(['easy', 'hard', 'extra']);
+  });
+});
+
+describe('buildParameterValueView in English', () => {
+  const english = (key: string, value: unknown): ParameterValueView =>
+    buildWith(key, value, englishI18n());
+
+  it('translates the labels and the unit of the defaults', () => {
+    expect(entryTexts(english('PAR-03', { mandatory: 100, optional: 50 }))).toEqual([
+      'Mandatory 100 coins',
+      'Optional 50 coins',
+    ]);
+  });
+
+  it('shows an option a user added with the name they typed, not translated', () => {
+    expect(entryTexts(english('PAR-01', { easy: 100, muy_fácil: 50 }))).toEqual([
+      'Muy fácil 50 XP',
+      'Easy 100 XP',
+    ]);
+  });
+
+  it('writes the numbers and the booleans of the language', () => {
+    expect(english('PAR-08', 10000)).toEqual({ kind: 'scalar', text: '10,000', unit: 'XP' });
+    expect(english('PAR-99', true)).toEqual({ kind: 'scalar', text: 'Yes' });
   });
 });

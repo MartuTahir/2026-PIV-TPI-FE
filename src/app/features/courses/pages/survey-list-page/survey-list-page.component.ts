@@ -11,7 +11,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PendingSurvey } from '../../data-access/survey.models';
 import { SurveysService } from '../../data-access/surveys.service';
 
@@ -94,6 +94,7 @@ import { SurveysService } from '../../data-access/surveys.service';
 export class SurveyListPageComponent implements OnInit {
   private readonly surveysService = inject(SurveysService);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -117,7 +118,7 @@ export class SurveyListPageComponent implements OnInit {
         }
       },
       error: () => {
-        this.error.set('No se pudieron cargar las encuestas pendientes.');
+        this.error.set(this.i18n.t('surveys.list.loadError'));
         this.loading.set(false);
       },
     });
