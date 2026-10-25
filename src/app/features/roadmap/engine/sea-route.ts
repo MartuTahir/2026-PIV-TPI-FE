@@ -34,6 +34,8 @@ export interface SeaRouteOptions {
  * @param to where it heads (off the target pier)
  * @param obstacles the islands' colliders
  * @param options clearance and the sea's bounds
+ * @returns the route, ends included; just `[from, to]` when the line is clear, when a pier has
+ *   no free water near it or when no free cell links them (no way around the islands)
  */
 export function seaRoute(
   from: SeaPoint,
