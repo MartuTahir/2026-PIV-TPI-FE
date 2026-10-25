@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, type ResourceRef } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
@@ -40,6 +40,18 @@ function isApiResponse(value: unknown): value is ApiResponse<unknown> {
 @Injectable()
 export class HttpInventoryAdapter extends InventoryDataPort {
   private readonly http = inject(HttpGenericService);
+
+  override inventoryResource(
+    courseId: () => string | undefined,
+  ): ResourceRef<InventoryView | undefined> {
+    return this.http.resource<InventoryView>(
+      () => {
+        const id = courseId();
+        return id ? `/api/roadmap/courses/${encodeURIComponent(id)}/inventory` : undefined;
+      },
+      { parse: body => mapToInventoryView(body, courseId() ?? '') },
+    );
+  }
 
   getInventory(courseId: string): Observable<InventoryView> {
     const url = `/api/roadmap/courses/${encodeURIComponent(courseId)}/inventory`;
