@@ -387,6 +387,36 @@ describe('CatalogManageService · wire format through caseConverterInterceptor',
     expect(offer?.icon).toEqual({ shape: 3, variant: 'emerald' });
   });
 
+  it('clamps out-of-range icon_shape and falls back to default for unknown icon_variant over HTTP', () => {
+    let offer: CourseCatalogManageOffer | undefined;
+
+    service
+      .publish('C1', {
+        templateId: 'tpl-life-potion',
+        itemType: 'LIFE',
+        customName: 'Vida',
+        coinPrice: 100,
+        configuration: { itemType: 'LIFE', livesGranted: 2 },
+      })
+      .subscribe(created => (offer = created));
+    http.expectOne(CATALOG_URL).flush({
+      id: 9,
+      course_id: 'C1',
+      template_id: 'tpl-life-potion',
+      item_type: 'LIFE',
+      name: 'Vida',
+      coin_price: 100,
+      units_sold: 0,
+      limited_stock: false,
+      active: true,
+      configuration: { lives_granted: 2 },
+      icon_shape: 99,
+      icon_variant: 'unknown-backend-enum',
+    });
+
+    expect(offer?.icon).toEqual({ shape: 3, variant: 'default' });
+  });
+
   it('sends snake_case keys and maps the snake_case response back to the FE model', () => {
     let offer: CourseCatalogManageOffer | undefined;
 
