@@ -25,7 +25,7 @@ Out of scope: student access to `/stats` (403, decision pending), S3 credentials
 - [x] T1 Coerce `posts` and `questionsUnanswered` to 0 in the about stats store and fix the `CohortStats` model type (`community-side.store.ts`, `community.models.ts`, `community-about.component.ts`). Test first.
 - [x] T2 Hide native number spinners on the forum order input via CSS, keep the purple buttons (`community-forum-form.component.*`). Test or structural check.
 - [x] T3 Distinct icon for the answers counter in the thread footer (`thread-page.component.html`). Test or structural check. (Superseded: the answers counter was removed, see evidence.)
-- [x] T4 The About card reads `GET /cohorts/{id}/summary` instead of `/stats` so students can see it (`/stats` needs staff `VIEW_AUDIT` and returns 403 to students). Back counterpart: branch `feature/cohort-summary-card-fields` of tpi-community, which adds `questions_unanswered`, `median_first_response_seconds` and `active_participants_7d` to `/summary`. Touches `community.service.ts`, `community.models.ts`, `community-side.store.ts` and the specs that pin them. Test first.
+- [x] T4 The About card reads `GET /cohorts/{id}/summary` instead of `/stats` so students can see it (`/stats` needs staff `VIEW_AUDIT` and returns 403 to students). Back counterpart: branch `feature/cohort-summary-card-fields` of tpi-community, which adds `questions_unanswered`, `median_first_response_seconds` and `active_participants_7d` to `/summary`. Touches `community.service.ts`, `community.models.ts`, `community-side.store.ts` and the specs that pin them. Test first. Evidence: RED (service+store specs expected `/summary`, 6 failed), GREEN community suite 1282 passed; commit 1fa26da98.
 
 ## Route declaration
 
