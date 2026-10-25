@@ -54,6 +54,7 @@ import { StudentCoursesComponent } from '../../ui/student-courses/student-course
 import { PendingSurvey } from '../../data-access/survey.models';
 import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyModalComponent } from '../../ui/survey-modal/survey-modal.component';
+import { compareText } from '../../../../core/format';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -692,7 +693,7 @@ export class CourseListPageComponent {
       return [...list].sort((a, b) => {
         const nameA = cohortDisplayName(a);
         const nameB = cohortDisplayName(b);
-        return nameA.localeCompare(nameB);
+        return compareText(nameA, nameB, this.i18n.locale());
       });
     }
     if (this.sort() === 'recent') {
