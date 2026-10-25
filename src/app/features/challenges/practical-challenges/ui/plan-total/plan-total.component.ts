@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /** Weight the plan must add up to. */
 const PLAN_TOTAL = 100;
@@ -19,7 +19,9 @@ const PLAN_TOTAL = 100;
       <span>{{ 'rubricAuthoring.plan.assigned' | t }}</span>
       <span class="total-value">
         <generic-icon [name]="balanced() ? 'check' : 'alert'" [size]="14" />
-        <strong>{{ 'rubricAuthoring.plan.assignedValue' | t: { total: total() } }}</strong>
+        <strong>
+          {{ 'rubricAuthoring.plan.assignedValue' | t: { total: format()(total()) } }}
+        </strong>
       </span>
     </div>
     <div class="fix" role="status">
@@ -27,7 +29,7 @@ const PLAN_TOTAL = 100;
         <span class="fix-text">
           {{
             (difference() > 0 ? 'rubricAuthoring.plan.over' : 'rubricAuthoring.plan.under')
-              | t: { n: amount() }
+              | t: { n: format()(amount()) }
           }}
         </span>
         @if (adjustable() && total() > 0) {
@@ -42,6 +44,13 @@ const PLAN_TOTAL = 100;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlanTotalComponent {
+  private readonly i18n = inject(I18nPort);
+  /** Writes a percentage with the separators of the active language ("63,64" in Spanish). */
+  readonly format = computed(() => {
+    const numbers = new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 });
+    return (value: number): string => numbers.format(value);
+  });
+
   /** Sum of the weights assigned so far. */
   readonly total = input.required<number>();
   /** Whether the weights can be scaled to 100 from here. */

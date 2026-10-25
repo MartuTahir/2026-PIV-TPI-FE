@@ -41,7 +41,14 @@ describe('PlanTotalComponent', () => {
   });
 
   it('says how much is over when the total passes 100', () => {
-    expect(create(105.5).status()).toContain('Sobran 5.5 %');
+    expect(create(105.5).status()).toContain('Sobran 5,5 %');
+  });
+
+  it('writes the amounts with the separators of the active language', () => {
+    const view = create(63.64);
+
+    expect(view.root.textContent).toContain('63,64 % de 100 %');
+    expect(view.status()).toContain('Faltan 36,36 %');
   });
 
   it('emits adjust when the button is pressed', () => {

@@ -11,7 +11,7 @@ import {
 
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PlanItem } from '../../data-access/plan-items';
 import { MATCH_MEDIA } from '../../data-access/viewport.service';
 
@@ -64,7 +64,7 @@ const NARROW_QUERY = '(width <= 1000px)';
       }
       <div class="body" [hidden]="shut()">
         <ng-content select="[planNavTop]" />
-        <h3 class="group">{{ groupLabel() }} · {{ weighted() }} · {{ sum() }} %</h3>
+        <h3 class="group">{{ groupLabel() }} · {{ weighted() }} · {{ format()(sum()) }} %</h3>
         <ul class="list">
           @for (item of items(); track item.key) {
             <li>
@@ -88,7 +88,7 @@ const NARROW_QUERY = '(width <= 1000px)';
                     }
                   </span>
                   @if (item.share !== null) {
-                    <span class="share">{{ item.share }} %</span>
+                    <span class="share">{{ format()(item.share) }} %</span>
                   }
                 </span>
                 @if (item.share !== null) {
@@ -130,6 +130,12 @@ export class PlanNavComponent {
   /** Emits the key of the row the person chose. */
   readonly selectItem = output<string>();
 
+  private readonly i18n = inject(I18nPort);
+  /** Writes a percentage with the separators of the active language ("63,64" in Spanish). */
+  readonly format = computed(() => {
+    const numbers = new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 });
+    return (value: number): string => numbers.format(value);
+  });
   readonly collapsed = signal(false);
   /** Narrow screens have no toggle, so the list is always open there whatever `collapsed` says. */
   private readonly narrow = signal(false);

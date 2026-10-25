@@ -57,6 +57,13 @@ describe('PlanNavComponent', () => {
     );
   });
 
+  it('writes shares with the separators of the active language', () => {
+    const { rows, root } = create([item('a', 63.64), item('b', 36.36)]);
+
+    expect(rows()[0].textContent).toContain('63,64 %');
+    expect(root.querySelector('.group')?.textContent).toContain('100 %');
+  });
+
   it('names an untitled AI criterion so the row is never empty', () => {
     const { rows } = create([item('a', 100, { label: '' })]);
 
