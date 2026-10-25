@@ -5,7 +5,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { COHORT_ROSTER_ENDPOINT, RosterStudent } from '../../courses/data-access/roster.models';
@@ -50,12 +50,16 @@ export class SubmissionTrackingService {
     });
   }
 
+  /**
+   * The page explains a load failure in its own callout, so the challenge, cohort and attempts
+   * reads stay out of the global toast.
+   */
   load(context: TrackingContext): Observable<TrackingSnapshot> {
     const challengePath = this.challenges + '/' + encodeURIComponent(context.challengeId);
     const cohortPath = '/course/course-cohorts/' + encodeURIComponent(context.cohortId);
     return forkJoin({
       challenge: this.challengeHeader(challengePath),
-      cohort: this.http.get<CourseCohortDetail>(cohortPath),
+      cohort: this.http.get<CourseCohortDetail>(cohortPath, { context: skipErrorToast() }),
       // Names are a nicety: a failing roster degrades to "name unavailable" instead of no screen.
       roster: paginateAll<RosterStudent>(
         this.http,
@@ -88,7 +92,7 @@ export class SubmissionTrackingService {
    */
   private challengeHeader(challengePath: string): Observable<TrackingChallenge> {
     return forkJoin({
-      catalog: this.http.get<ChallengeCatalog>(challengePath),
+      catalog: this.http.get<ChallengeCatalog>(challengePath, { context: skipErrorToast() }),
       versions: this.http
         .get<ChallengeVersion[]>(challengePath + '/versiones', {
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -120,7 +124,7 @@ export class SubmissionTrackingService {
     if (!students.size) {
       return of([]);
     }
-    return this.http.get<CourseAttemptItem[]>(endpoint).pipe(
+    return this.http.get<CourseAttemptItem[]>(endpoint, { context: skipErrorToast() }).pipe(
       map(items =>
         items
           .filter(item => students.has(item.studentId))

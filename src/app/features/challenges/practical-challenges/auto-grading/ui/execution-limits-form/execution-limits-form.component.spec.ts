@@ -52,6 +52,10 @@ describe('ExecutionLimitsFormComponent', () => {
           'autoGrading.timeoutUnit': '{{ n }} s',
           'autoGrading.memory': 'Límite de memoria',
           'autoGrading.memoryUnit': '{{ n }} MB',
+          'autoGrading.limitOther': 'Otro',
+          'autoGrading.limitMaxTimeout': 'El máximo del perfil es {{ n }} s.',
+          'autoGrading.limitMaxMemory': 'El máximo del perfil es {{ n }} MB.',
+          'autoGrading.limitWholeNumber': 'Escribí un número entero de 1 o más.',
           'autoGrading.validation.profileRequired': 'Debe seleccionar un perfil',
           'autoGrading.target.label': 'Destino de ejecución',
           'autoGrading.target.lockedLabel': 'Destino bloqueado',
@@ -528,6 +532,137 @@ describe('ExecutionLimitsFormComponent', () => {
 
       expect(root.querySelector('[data-testid="target-error"]')).not.toBeNull();
       expect(root.querySelector('[data-testid="target-locked"]')).toBeNull();
+    });
+  });
+  describe('custom limits ("Otro")', () => {
+    function setup(): HTMLElement {
+      fixture.componentRef.setInput('timeoutOptions', [30, 60, 120]);
+      fixture.componentRef.setInput('memoryOptions', [256, 512, 1024]);
+      fixture.componentRef.setInput('timeoutMax', 120);
+      fixture.componentRef.setInput('memoryMax', 1024);
+      fixture.componentRef.setInput('timeoutSec', 60);
+      fixture.componentRef.setInput('memoryMb', 512);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function type(host: HTMLElement, testId: string, text: string): void {
+      const input = host.querySelector<HTMLInputElement>(`[data-testid="${testId}"] input`);
+      expect(input).not.toBeNull();
+      input!.value = text;
+      input!.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+    }
+
+    it('letsTheTeacherTypeAValueWhosePrefixMatchesAPreset', () => {
+      fixture.componentRef.setInput('timeoutOptions', [10, 30, 60]);
+      fixture.componentRef.setInput('memoryOptions', [256, 512, 1024]);
+      fixture.componentRef.setInput('timeoutMax', 300);
+      fixture.componentRef.setInput('memoryMax', 4096);
+      fixture.componentRef.setInput('timeoutSec', 60);
+      fixture.componentRef.setInput('memoryMb', 512);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const typed: number[] = [];
+      component.timeoutChange.subscribe((sec: number) => {
+        typed.push(sec);
+        fixture.componentRef.setInput('timeoutSec', sec);
+      });
+      const input = (): HTMLInputElement =>
+        host.querySelector<HTMLInputElement>('[data-testid="timeout-custom"] input')!;
+
+      for (const text of ['1', '10', '100']) {
+        input().value = text;
+        input().dispatchEvent(new Event('input', { bubbles: true }));
+        fixture.detectChanges();
+        expect(input().value).toBe(text);
+      }
+
+      expect(typed).toEqual([1, 10, 100]);
+      expect(host.querySelector('[data-testid="timeout-custom-error"]')).toBeNull();
+    });
+
+    it('emits a custom timeout inside the profile maximum', () => {
+      const host = setup();
+      const emitted: number[] = [];
+      component.timeoutChange.subscribe((sec: number) => emitted.push(sec));
+
+      type(host, 'timeout-custom', '45');
+
+      expect(emitted).toEqual([45]);
+      expect(host.querySelector('[data-testid="timeout-custom-error"]')).toBeNull();
+    });
+
+    it('emits a custom memory inside the profile maximum', () => {
+      const host = setup();
+      const emitted: number[] = [];
+      component.memoryChange.subscribe((mb: number) => emitted.push(mb));
+
+      type(host, 'memory-custom', '700');
+
+      expect(emitted).toEqual([700]);
+    });
+
+    it('does not emit and explains the maximum when the value is above it', () => {
+      const host = setup();
+      const emitted: number[] = [];
+      component.timeoutChange.subscribe((sec: number) => emitted.push(sec));
+
+      type(host, 'timeout-custom', '999');
+
+      expect(emitted).toEqual([]);
+      expect(host.querySelector('[data-testid="timeout-custom-error"]')?.textContent?.trim()).toBe(
+        'El máximo del perfil es 120 s.',
+      );
+    });
+
+    it('does not emit and asks for a whole number of 1 or more for 0, decimals and text', () => {
+      const host = setup();
+      const emitted: number[] = [];
+      component.memoryChange.subscribe((mb: number) => emitted.push(mb));
+
+      for (const bad of ['0', '-5', '12.5', 'abc']) {
+        type(host, 'memory-custom', bad);
+        expect(host.querySelector('[data-testid="memory-custom-error"]')?.textContent?.trim()).toBe(
+          'Escribí un número entero de 1 o más.',
+        );
+      }
+      expect(emitted).toEqual([]);
+    });
+
+    it('clears the error and emits nothing while the field is empty', () => {
+      const host = setup();
+      const emitted: number[] = [];
+      component.timeoutChange.subscribe((sec: number) => emitted.push(sec));
+      type(host, 'timeout-custom', '999');
+
+      type(host, 'timeout-custom', '');
+
+      expect(emitted).toEqual([]);
+      expect(host.querySelector('[data-testid="timeout-custom-error"]')).toBeNull();
+    });
+
+    it('shows a value that is not a preset in the custom field and selects no preset', () => {
+      fixture.componentRef.setInput('timeoutOptions', [30, 60, 120]);
+      fixture.componentRef.setInput('timeoutMax', 120);
+      fixture.componentRef.setInput('timeoutSec', 45);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      const input = host.querySelector<HTMLInputElement>('[data-testid="timeout-custom"] input');
+
+      expect(input?.value).toBe('45');
+      expect(
+        host.querySelectorAll('[data-testid="timeout-segmented"] [aria-checked="true"]').length,
+      ).toBe(0);
+    });
+
+    it('keeps the custom field empty when the value is one of the presets', () => {
+      const host = setup();
+
+      const input = host.querySelector<HTMLInputElement>('[data-testid="timeout-custom"] input');
+
+      expect(input?.value).toBe('');
     });
   });
 });

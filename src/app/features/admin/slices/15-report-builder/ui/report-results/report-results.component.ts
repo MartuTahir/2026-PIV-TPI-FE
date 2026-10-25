@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
   GenericCallout,
@@ -9,23 +9,21 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+
 import {
   ReportDimension,
   ReportRunResponse,
   RiskLevel,
 } from '../../../../data-access/reports.models';
-import { TPipe } from '../../../../../../core/i18n';
 
 import { FreshnessNotice, buildFreshnessNotice } from '../../data-access/freshness';
-import { DIMENSION_LABELS, METRIC_LABELS } from '../../data-access/report-builder.models';
-import { RISK_LEVEL_LABELS } from '../../../../data-access/risk-labels';
+import { dimensionLabel, metricLabel } from '../../data-access/report-builder.models';
+import { RISK_LEVEL_LABELS, riskLevelLabel } from '../../../../data-access/risk-labels';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
 /** Shown in a cell when the backend has no value for that metric and group. */
 export const MISSING_VALUE = '—';
-
-/** Said of a course whose name nobody could read, instead of showing a piece of its id. */
-const UNNAMED_COURSE = 'Curso sin nombre';
 
 /**
  * Presentational result of a report run (15-T8): one page of rows, the data
@@ -47,6 +45,7 @@ const UNNAMED_COURSE = 'Curso sin nombre';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReportResultsComponent {
+  private readonly i18n = inject(I18nPort);
   /** One page of the run, as the backend returned it. */
   readonly response = input.required<ReportRunResponse>();
 
@@ -60,25 +59,34 @@ export class ReportResultsComponent {
   readonly pageRequested = output<number>();
 
   /** Dimension columns first, then one column per metric, in the order requested. */
-  readonly columns = computed<GenericTableColumn[]>(() => [
-    ...this.response().groupBy.map(dimension => ({
-      key: dimension,
-      header: DIMENSION_LABELS[dimension],
-    })),
-    ...this.response().metrics.map(metric => ({
-      key: metric,
-      header: METRIC_LABELS[metric],
-      align: 'right' as const,
-    })),
-  ]);
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      ...this.response().groupBy.map(dimension => ({
+        key: dimension,
+        header: dimensionLabel(dimension, this.i18n),
+      })),
+      ...this.response().metrics.map(metric => ({
+        key: metric,
+        header: metricLabel(metric, this.i18n),
+        align: 'right' as const,
+      })),
+    ];
+  });
 
   readonly rows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
     const { groupBy, metrics, rows } = this.response();
     const courseNames = this.courseNames();
     return rows.map(row => {
       const cells: GenericTableRow = {};
       for (const dimension of groupBy) {
-        cells[dimension] = dimensionCell(dimension, row.dimensions[dimension], courseNames);
+        cells[dimension] = dimensionCell(
+          dimension,
+          row.dimensions[dimension],
+          courseNames,
+          this.i18n,
+        );
       }
       for (const metric of metrics) {
         cells[metric] = row.values[metric] ?? MISSING_VALUE;
@@ -87,18 +95,20 @@ export class ReportResultsComponent {
     });
   });
 
-  readonly unavailableLabels = computed(() =>
-    this.response().unavailableMetrics.map(metric => METRIC_LABELS[metric]),
-  );
+  readonly unavailableLabels = computed(() => {
+    this.i18n.lang();
+    return this.response().unavailableMetrics.map(metric => metricLabel(metric, this.i18n));
+  });
 
   /**
    * The one freshness notice of the run: the cut-off and the late sources when the data is
    * stale, plus the metrics the engine cannot compute yet. It is null when everything is fresh
    * and complete, so nothing is rendered.
    */
-  readonly freshnessNotice = computed<FreshnessNotice | null>(() =>
-    buildFreshnessNotice(this.response().freshness, this.unavailableLabels()),
-  );
+  readonly freshnessNotice = computed<FreshnessNotice | null>(() => {
+    this.i18n.lang();
+    return buildFreshnessNotice(this.response().freshness, this.unavailableLabels(), this.i18n);
+  });
 
   readonly totalPages = computed(() =>
     Math.max(1, Math.ceil(this.response().totalElements / this.response().size)),
@@ -121,26 +131,27 @@ export class ReportResultsComponent {
 
 /**
  * Text of a dimension cell: a risk level shows the same words as the teacher
- * panel ("Riesgo alto"), a course shows its resolved name (or short id until
- * resolved), and any other dimension its raw value (week, challenge).
+ * panel, a course shows its resolved name or a translated placeholder, and any
+ * other dimension its raw value (week, challenge).
  */
 function dimensionCell(
   dimension: ReportDimension,
   value: string | null | undefined,
   courseNames: ReadonlyMap<string, string>,
+  i18n: I18nPort,
 ): string {
   if (value == null || value.trim() === '') {
     return MISSING_VALUE;
   }
   const trimmed = value.trim();
-  if (dimension === 'RISK_LEVEL' && trimmed in RISK_LEVEL_LABELS) {
-    return RISK_LEVEL_LABELS[trimmed as RiskLevel];
+  if (dimension === 'RISK_LEVEL' && Object.hasOwn(RISK_LEVEL_LABELS, trimmed)) {
+    return riskLevelLabel(trimmed as RiskLevel, i18n);
   }
   if (dimension === 'COURSE') {
     if (trimmed.toUpperCase() === 'ALL') {
-      return 'Todos los cursos';
+      return i18n.t('admin.reportBuilder.results.allCourses');
     }
-    return courseNames.get(trimmed) ?? UNNAMED_COURSE;
+    return courseNames.get(trimmed) ?? i18n.t('admin.reportBuilder.results.unnamedCourse');
   }
   return trimmed;
 }

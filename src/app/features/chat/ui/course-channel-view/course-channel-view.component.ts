@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -19,12 +20,15 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
+import { lastSeenOwnId, noteRead, noteTyping, othersTyping } from '../../data-access/chat-receipt';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { agentReasonKey } from '../../../../shared/agent/agent.models';
 import {
@@ -87,6 +91,8 @@ let nextMentionListId = 0;
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
+    GenericIconButton,
     GenericInput,
     ChatEmojiComposerDirective,
     ChatEmojiPickerComponent,
@@ -102,12 +108,31 @@ let nextMentionListId = 0;
     <section class="channel">
       <header class="channel__header">
         <div class="channel__heading">
-          <h2 class="channel__title">{{ channelName() }}</h2>
+          <h2 class="channel__title" [class.tpi-sr-only]="compact">{{ channelName() }}</h2>
+          @if (peerTyping()) {
+            <span class="channel__typing" role="status">{{ 'chat.receipt.typing' | t }}</span>
+          }
           <app-presence-online-count [count]="onlineCount()" />
         </div>
-        <generic-badge [tone]="statusTone()" appearance="soft" size="sm">
-          {{ statusKey() | t }}
-        </generic-badge>
+        @if (status() !== 'ACTIVE') {
+          <generic-badge [tone]="statusTone()" appearance="soft" size="sm">
+            {{ statusKey() | t }}
+          </generic-badge>
+        }
+        @if (!readOnly()) {
+          <button
+            genericIconButton
+            size="sm"
+            type="button"
+            class="channel__clear"
+            [attr.aria-label]="'chat.clear.action' | t"
+            [attr.title]="'chat.clear.action' | t"
+            [disabled]="clearBusy()"
+            (click)="clearRequested.emit()"
+          >
+            <generic-icon name="trash" [size]="18" />
+          </button>
+        }
         <app-chat-mute-toggle
           class="channel__mute"
           [muted]="muted()"
@@ -137,6 +162,7 @@ let nextMentionListId = 0;
               <app-channel-message-item
                 [attr.data-message-id]="message.id"
                 [message]="message"
+                [seen]="message.id === seenId()"
                 (reply)="reply.emit(message)"
                 (report)="report.emit(message)"
               />
@@ -213,6 +239,8 @@ let nextMentionListId = 0;
           </p>
           <generic-input
             [label]="'chat.courseChannel.inputLabel' | t"
+            [labelHidden]="true"
+            [ariaLabel]="'chat.courseChannel.inputLabel' | t"
             [placeholder]="'chat.courseChannel.placeholder' | t"
             [disabled]="readOnly() || sending()"
             [maxlength]="messageMaxLength"
@@ -249,6 +277,7 @@ let nextMentionListId = 0;
       min-width: 0;
       min-height: 100%;
       padding: 0.75rem 1rem 1rem;
+      font-family: var(--font-ui);
     }
 
     .channel {
@@ -275,9 +304,21 @@ let nextMentionListId = 0;
       min-width: 0;
     }
 
-    /* The mute control sits at the end of the header, after the title and the state. */
+    /* The clear and mute controls sit at the end of the header, after the title and the state. The
+       clear control is hidden in a read-only room, so the mute control keeps the push on its own. */
+    .channel__clear,
     .channel__mute {
       margin-inline-start: auto;
+    }
+
+    .channel__clear + .channel__mute {
+      margin-inline-start: 0;
+    }
+
+    .channel__typing {
+      color: var(--tpi-success);
+      font-size: var(--fs-small);
+      font-style: italic;
     }
 
     .channel__title {
@@ -355,8 +396,15 @@ let nextMentionListId = 0;
     }
 
     :host(.conversation-compact) .channel__title {
-      font-family: var(--font-ui);
-      font-size: var(--fs-title-3);
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     :host(.conversation-compact) .channel__feed {
@@ -376,6 +424,9 @@ export class CourseChannelViewComponent {
   /** True when the full-page views are hosted in the chat panel (see `CHAT_COMPACT_LAYOUT`). */
   protected readonly compact = inject(CHAT_COMPACT_LAYOUT);
   readonly channelName = input.required<string>();
+  readonly channelId = input<string | null>(null);
+  readonly selfId = input<string | null>(null);
+  readonly memberIds = input<readonly string[]>([]);
   readonly status = input.required<CourseChannelStatus>();
   /**
    * How many people are online in the channel (HU3/18 T07). Unavailable by
@@ -393,6 +444,8 @@ export class CourseChannelViewComponent {
   readonly muted = input(false);
   /** True while a mute change is in flight. */
   readonly muteBusy = input(false);
+  /** True while clearing the channel. */
+  readonly clearBusy = input(false);
   /** Members the composer may mention; empty where mentions do not apply (HU3/16). */
   readonly mentionCandidates = input<readonly MentionCandidate[]>([]);
   /** Who the next message answers (HU3/22); null when it answers nothing. */
@@ -440,6 +493,8 @@ export class CourseChannelViewComponent {
   readonly report = output<CourseChannelMessage>();
   /** Mute state the person asked for. */
   readonly mutedChange = output<boolean>();
+  /** The person asked to clear the channel. */
+  readonly clearRequested = output<void>();
   /** Asks the container for the newest messages again, leaving the older window. */
   readonly jumpToLatest = output<void>();
 
@@ -451,6 +506,7 @@ export class CourseChannelViewComponent {
   private revealedId: string | null = null;
 
   readonly draft = signal('');
+  private readonly receiptTick = signal(0);
 
   /** `id` of the suggestion list, unique per view. */
   readonly mentionListId = `channel-mentions-${nextMentionListId++}`;
@@ -496,7 +552,42 @@ export class CourseChannelViewComponent {
   private readonly injector = inject(Injector);
   private hasAutoFocused = false;
 
+  readonly peerTyping = computed(() => {
+    this.receiptTick();
+    const channelId = this.channelId();
+    return channelId
+      ? othersTyping(channelId, this.selfId()) || this.agentThinking()
+      : this.agentThinking();
+  });
+
+  /** Newest message of mine that everyone already saw. A later one stays unmarked. */
+  readonly seenId = computed(() => {
+    this.receiptTick();
+    const channelId = this.channelId();
+    if (!channelId) return null;
+    return lastSeenOwnId(channelId, this.selfId(), this.memberIds(), this.messages());
+  });
+
   constructor() {
+    const destroyRef = inject(DestroyRef);
+    const onStorage = (): void => this.receiptTick.update(tick => tick + 1);
+    window.addEventListener('storage', onStorage);
+    const timer = window.setInterval(onStorage, 1000);
+    destroyRef.onDestroy(() => {
+      window.removeEventListener('storage', onStorage);
+      window.clearInterval(timer);
+    });
+    effect(() => {
+      this.receiptTick();
+      const channelId = this.channelId();
+      const selfId = this.selfId();
+      if (channelId && selfId) noteRead(channelId, selfId);
+    });
+    effect(() => {
+      const channelId = this.channelId();
+      const selfId = this.selfId();
+      if (channelId && selfId && this.draft().trim()) noteTyping(channelId, selfId);
+    });
     // A reply starts from the menu of a message: the text field takes the focus, so it can be written.
     effect(() => {
       if (this.replyingTo() !== null) {

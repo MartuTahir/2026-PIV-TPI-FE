@@ -53,6 +53,7 @@ import {
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 import { IntegrityFlagsBadgeComponent } from '../../ui/integrity-flags-badge.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { errorStatus } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /** The two decimals the service keeps for every score (CI-69). */
@@ -772,7 +773,8 @@ export class ManualCorrectionPageComponent {
           });
           return;
         }
-        if (STALE_STATUSES.has(response.status)) {
+        // `errorStatus`, not `response.status`: a problem answer arrives as an `ApiError`.
+        if (STALE_STATUSES.has(errorStatus(error))) {
           this.stale.set(this.i18n.t('manualCorrection.staleBody'));
           this.service.reload();
           return;

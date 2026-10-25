@@ -102,7 +102,8 @@
   user-select: none;
 }
 
-.locked-node .section-summary {
+.locked-node .section-summary,
+.section-summary.not-collapsible {
   cursor: default;
 }
 
@@ -166,13 +167,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-}
-
-/* An open section has room to spare: the stats go on top and the biome under them. */
-.section-disclosure[open] .section-side-top {
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-2);
 }
 
 .section-unit-settings {

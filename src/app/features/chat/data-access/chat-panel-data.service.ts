@@ -16,7 +16,9 @@ import { ChatMuteService } from './chat-mute.service';
 import { ChatPeopleDirectory } from './chat-people-directory';
 import type { GroupRowsArgs, IndividualRowsArgs, PanelCourse, PanelRow } from './chat-panel.logic';
 import {
+  courseTag,
   courseUnread,
+  friendGroupRows,
   groupRows,
   individualRows,
   listPanelPeople,
@@ -143,6 +145,14 @@ export class ChatPanelDataService {
   readonly conversationsFailed = computed(() => this.chat.conversations.error() !== undefined);
   /** Whether the conversations resource is still fetching, so the list does not flash empty. */
   readonly conversationsLoading = computed(() => this.chat.conversations.isLoading());
+  /**
+   * Room name per channel id, from `GET /channels`. The conversation answer carries no name, and
+   * a friend group (HU-06) is listed by the one its members gave it. A failed read names nothing.
+   */
+  readonly roomNames = computed<ReadonlyMap<string, string>>(() => {
+    const rooms = this.chat.rooms.error() ? [] : (this.chat.rooms.value() ?? []);
+    return new Map(rooms.map(room => [room.id, room.name]));
+  });
   /** Courses of the caller, with their unread count. */
   readonly courses = computed<readonly PanelCourse[]>(() => {
     const conversations = this.conversations();
@@ -217,9 +227,9 @@ export class ChatPanelDataService {
    */
   markTargetRead(target: ChatPanelTarget): void {
     const channelId =
-      target.kind === 'direct'
-        ? target.conversationId
-        : this.groupChannelsState().get(target.courseId)?.id;
+      target.kind === 'course'
+        ? this.groupChannelsState().get(target.courseId)?.id
+        : target.conversationId;
     if (!channelId) {
       return;
     }
@@ -255,7 +265,15 @@ export class ChatPanelDataService {
         unread: this.unreadState(),
         muted: this.mute.muted(),
       };
-      return groupRows(args);
+      return [
+        ...groupRows(args),
+        ...friendGroupRows({
+          conversations: this.conversations(),
+          names: this.roomNames(),
+          unread: this.unreadState(),
+          muted: this.mute.muted(),
+        }),
+      ];
     }
     const args: IndividualRowsArgs = {
       courseId,
@@ -356,6 +374,82 @@ export class ChatPanelDataService {
     });
   }
 
+  /**
+   * Everyone the caller may write to across all their courses, each tagged with the course it was
+   * listed under, since the panel has no course picker. A person who shares two courses appears once
+   * per course: each course has its own room. An admin, who belongs to no course, appears once.
+   * Admins themselves keep their staff list.
+   */
+  allPeople(): readonly PanelPersonRow[] {
+    if (this.actorRole() === 'ADMIN') {
+      return this.peopleFor(null);
+    }
+    return withCourses(this.courses(), course => this.peopleFor(course.id));
+  }
+
+  /** People of every course that match the query, tagged like {@link allPeople}. */
+  searchAll(query: string): readonly PanelSearchResult[] {
+    if (this.actorRole() === 'ADMIN') {
+      return this.searchPeople(null, query);
+    }
+    return withCourses(this.courses(), course => this.searchPeople(course.id, query));
+  }
+
+  /** Whether the offers of any course are still being resolved. */
+  searchingAny(): boolean {
+    return this.offersPendingState().size > 0;
+  }
+
+  /**
+   * Direct rooms the caller can already write in. A request that is still waiting, or one that
+   * was declined, stays out: the room is not `OPEN` until somebody accepts it.
+   */
+  allIndividualRows(): readonly PanelRow[] {
+    const shared = {
+      selfId: this.selfId(),
+      conversations: this.conversations(),
+      unread: this.unreadState(),
+      muted: this.mute.muted(),
+      nameOf: (userId: string) => this.directory.nameOf(userId),
+      roleOf: (userId: string) => this.directory.roleOf(userId),
+      locale: this.i18n.locale(),
+    };
+    const courseRows = this.courses().flatMap(course =>
+      individualRows({ ...shared, courseId: course.id }).map(row => ({
+        ...row,
+        courseTag: courseTag(course.name),
+      })),
+    );
+    const unbound = individualRows({ ...shared, courseId: null });
+    return [...courseRows, ...unbound];
+  }
+
+  /**
+   * Group rows of every course, named and tagged by their course, followed by the friend groups
+   * (HU-06), which belong to no course.
+   */
+  allGroupRows(): readonly PanelRow[] {
+    const unread = this.unreadState();
+    const muted = this.mute.muted();
+    const courseRows = this.courses().flatMap(course =>
+      groupRows({
+        courseId: course.id,
+        channel: this.groupChannelsState().get(course.id) ?? null,
+        unread,
+        muted,
+      }).map(row => ({ ...row, title: course.name, courseTag: courseTag(course.name) })),
+    );
+    return [
+      ...courseRows,
+      ...friendGroupRows({
+        conversations: this.conversations(),
+        names: this.roomNames(),
+        unread,
+        muted,
+      }),
+    ];
+  }
+
   /** Role of the signed-in person, as the chat directory understands it. */
   actorRole(): ParticipantRole {
     return chatRole(this.tokenStore.roles()[0] ?? null);
@@ -381,6 +475,11 @@ export class ChatPanelDataService {
       reason: person.role === 'ADMIN' || actor.role === 'ADMIN' ? 'Consulta de la cursada' : null,
     };
     return this.chat.openConversation(request);
+  }
+
+  /** Cohort phase the chat stored. Unknown courses count as active. */
+  coursePhase(courseId: string): string {
+    return this.phaseOf(courseId);
   }
 
   /** The category phase of a course, defaulting to `'ACTIVE'` when it is unknown. */
@@ -550,4 +649,29 @@ export class ChatPanelDataService {
   private loadUnread(): void {
     this.unread$().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
+}
+
+/**
+ * Rows of every course, each tagged with its course. A person who belongs to no course (an admin
+ * offered to every course) is kept once, with no tag.
+ */
+function withCourses<T extends PanelDirectoryPerson>(
+  courses: readonly PanelCourse[],
+  rowsOf: (course: PanelCourse) => readonly T[],
+): readonly T[] {
+  const rows: T[] = [];
+  const outsideCourses = new Set<string>();
+  for (const course of courses) {
+    for (const row of rowsOf(course)) {
+      if (row.role === 'ADMIN') {
+        if (!outsideCourses.has(row.userId)) {
+          outsideCourses.add(row.userId);
+          rows.push({ ...row, courseId: null, courseTag: null });
+        }
+        continue;
+      }
+      rows.push({ ...row, courseId: course.id, courseTag: courseTag(course.name) });
+    }
+  }
+  return rows;
 }

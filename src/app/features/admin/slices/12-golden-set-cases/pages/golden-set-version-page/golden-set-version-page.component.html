@@ -160,14 +160,17 @@
 
     <div class="actions">
       @if (editable()) {
-        @if (canAdd()) {
-          <a genericButton variant="ghost" [routerLink]="casesBase() + '/new'">
-            {{ 'courses.calibration.goldenSetEditor.addCase' | t }}
-          </a>
-        } @else {
-          <span class="limit">
-            {{ 'courses.calibration.goldenSetEditor.limit' | t: { max: maxCases } }}
-          </span>
+        <!-- The empty state already offers the first case: the bar repeats it only once there are cases. -->
+        @if (cases().length > 0) {
+          @if (canAdd()) {
+            <a genericButton variant="ghost" [routerLink]="casesBase() + '/new'">
+              {{ 'courses.calibration.goldenSetEditor.addCase' | t }}
+            </a>
+          } @else {
+            <span class="limit">
+              {{ 'courses.calibration.goldenSetEditor.limit' | t: { max: maxCases } }}
+            </span>
+          }
         }
         <generic-button variant="primary" [disabled]="busy()" (click)="requestPublish()">
           {{

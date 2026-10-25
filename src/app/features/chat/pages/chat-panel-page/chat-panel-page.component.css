@@ -28,6 +28,936 @@
   gap: var(--space-2);
 }
 
+/* The search takes the row; teachers get the broadcast megaphone at its end. */
+.panel-search-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .panel-search {
   display: block;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+/* Individuales, Grupales and Solicitudes on the left; "Nuevo grupo" (+) at the far right. */
+.panel-tabs-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.panel-tabs {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Unselected tabs and the tool buttons keep a border, as in the team mock. */
+.panel-outlined[aria-pressed='false'],
+.panel-outlined:not([aria-pressed]) {
+  border: var(--border-width) solid var(--border-subtle);
+}
+
+/*
+ * Compact, so the three tabs and the + fit on one line. The tabs share the row, so they end where
+ * the search ends and the + sits right under the megaphone.
+ */
+.panel-tab,
+.panel-new-group-button {
+  height: 2rem;
+  min-height: 2rem;
+}
+
+.panel-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.panel-tab ::ng-deep .tpi-btn {
+  width: 100%;
+  height: 2rem;
+  min-height: 2rem;
+  justify-content: center;
+  padding-inline: var(--space-2);
+}
+
+.panel-new-group-button,
+.panel-tool {
+  width: 2rem;
+  flex: 0 0 2rem;
+  padding: 0;
+}
+
+.expanded-back-icon {
+  transform: rotate(180deg);
+}
+
+.expanded-difusion-plain ::ng-deep .tpi-control,
+.expanded-difusion-plain ::ng-deep .tpi-combobox-trigger,
+.expanded-difusion-plain ::ng-deep textarea,
+.expanded-difusion-send,
+.expanded-difusion-send ::ng-deep .tpi-icon-btn {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.panel-unread {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  text-align: center;
+}
+
+/* ── Expanded full-screen overlay ── */
+
+dialog.chat-expanded-overlay {
+  display: none;
+}
+
+dialog.chat-expanded-overlay[open] {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  width: 100vw;
+  height: 100vh;
+  max-width: 100vw;
+  max-height: 100vh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  background: var(--tpi-bg);
+  overflow: hidden;
+  font-family: var(--font-ui);
+}
+
+dialog.chat-expanded-overlay[open]::backdrop {
+  background: transparent;
+}
+
+dialog.chat-expanded-overlay[open].chat-expanded-overlay-difusion {
+  grid-template-columns: minmax(320px, 380px) minmax(0, 1fr) minmax(320px, 380px);
+}
+
+/* Sidebar */
+.chat-expanded-sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  border-right: 1px solid var(--tpi-border);
+  background: var(--tpi-surface);
+}
+
+.expanded-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  gap: var(--space-2);
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+dialog.chat-expanded-overlay.chat-expanded-overlay-difusion .expanded-header {
+  border-bottom: 0;
+}
+
+.expanded-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.expanded-eyebrow {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--tpi-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.expanded-title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.expanded-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  flex-shrink: 0;
+}
+
+.expanded-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Same side inset as the tabs above, so Recibidas and SPAM share their edges. */
+.expanded-list app-chat-panel-requests {
+  display: block;
+  padding-inline: var(--space-4);
+}
+
+.expanded-list app-chat-panel-requests ::ng-deep .requests {
+  padding-inline: 0;
+}
+
+/* Right panel */
+.chat-expanded-main {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.expanded-conversation {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.expanded-conversation > app-direct-conversation-page,
+.expanded-conversation > app-course-channel-page {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.expanded-empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 2rem;
+}
+
+/* Difusión history sidebar */
+.expanded-difusion-list {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) 0;
+}
+
+.expanded-difusion-history-header {
+  padding: var(--space-2) var(--space-4) var(--space-1);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.expanded-difusion-history-empty-sidebar {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-ui);
+  color: var(--tpi-text-secondary);
+}
+
+.expanded-difusion-history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.expanded-difusion-history-item:hover {
+  background: var(--tpi-border);
+}
+
+.expanded-difusion-history-item-active {
+  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+}
+
+.expanded-difusion-history-item-name {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--tpi-text);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.expanded-difusion-history-item-text {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.expanded-difusion-history-item-meta {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  opacity: 0.7;
+}
+
+/* Difusión compose panel (right side) */
+.expanded-difusion-compose {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.expanded-difusion-compose-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--tpi-border);
+  flex-shrink: 0;
+}
+
+.expanded-difusion-broadcast-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tpi-primary) 15%, transparent);
+  color: var(--tpi-primary);
+}
+
+.expanded-difusion-compose-title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.expanded-difusion-compose-subtitle {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+/* Recipients panel: fills the space between header and compose area */
+.expanded-difusion-recipients-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.expanded-difusion-filter-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--tpi-border);
+  flex-shrink: 0;
+}
+
+.expanded-difusion-filter-label {
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--tpi-text-secondary);
+}
+
+.expanded-difusion-filter-select {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--fs-ui);
+  font-family: inherit;
+  color: var(--tpi-text);
+  background: var(--tpi-bg);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  outline: none;
+  cursor: pointer;
+  transition: border-color 120ms ease;
+}
+
+.expanded-difusion-filter-select:focus {
+  border-color: var(--tpi-primary);
+}
+
+.expanded-difusion-select-all,
+.expanded-difusion-clear-all {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: none;
+  cursor: pointer;
+  transition: background 120ms ease;
+  white-space: nowrap;
+}
+
+.expanded-difusion-select-all {
+  color: var(--tpi-primary);
+  border-color: var(--tpi-primary);
+}
+
+.expanded-difusion-select-all:hover {
+  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+}
+
+.expanded-difusion-clear-all {
+  color: var(--tpi-text-secondary);
+}
+
+.expanded-difusion-clear-all:hover {
+  background: var(--tpi-border);
+}
+
+.expanded-difusion-recipient-list {
+  flex: 1 1 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--space-2) 0;
+  list-style: none;
+}
+
+.expanded-difusion-recipient-empty {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-ui);
+  color: var(--tpi-text-secondary);
+}
+
+.expanded-difusion-recipient-item {
+  padding: 0;
+}
+
+.expanded-difusion-recipient-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.expanded-difusion-recipient-label:hover {
+  background: var(--tpi-border);
+}
+
+/* The kit checkbox carries the name as its label: it takes the row, the course stays on the right. */
+.expanded-difusion-recipient-checkbox {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.expanded-difusion-recipient-course {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  flex-shrink: 0;
+}
+
+/* Wraps the name input + textarea row together */
+.expanded-difusion-compose-area {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  border-top: 1px solid var(--tpi-border);
+}
+
+.expanded-difusion-name-input {
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  font-family: inherit;
+  color: var(--tpi-text);
+  background: var(--tpi-surface);
+  border: none;
+  border-bottom: 1px solid var(--tpi-border);
+  outline: none;
+  transition: border-color 120ms ease;
+}
+
+.expanded-difusion-name-input::placeholder {
+  color: var(--tpi-text-secondary);
+  font-weight: 400;
+}
+
+.expanded-difusion-name-input:focus {
+  border-bottom-color: var(--tpi-primary);
+}
+
+.expanded-difusion-input-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  flex-shrink: 0;
+}
+
+.expanded-difusion-textarea {
+  flex: 1 1 0;
+  resize: none;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-ui);
+  font-family: inherit;
+  color: var(--tpi-text);
+  background: var(--tpi-bg);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  outline: none;
+  transition: border-color 120ms ease;
+}
+
+.expanded-difusion-textarea:focus {
+  border-color: var(--tpi-primary);
+}
+
+.difusion-board {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.difusion-people {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: var(--space-2);
+  overflow: auto;
+  list-style: none;
+}
+
+.difusion-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card, 1rem);
+  background: var(--tpi-surface);
+  overflow: hidden;
+}
+
+.difusion-board > .difusion-card {
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 100%;
+  height: auto;
+  border: 0;
+  border-bottom: 1px solid var(--tpi-border);
+  border-radius: 0;
+}
+
+.difusion-name-bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: var(--space-4) var(--space-4) var(--space-3);
+}
+
+.difusion-name-title {
+  margin: 0;
+  padding: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  text-align: center;
+}
+
+.difusion-name-field {
+  display: block;
+  width: 100%;
+}
+
+.difusion-name-field ::ng-deep .tpi-field,
+.difusion-name-field ::ng-deep .control-slot,
+.difusion-name-field ::ng-deep .tpi-control {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.difusion-name-field ::ng-deep .tpi-control {
+  color: var(--tpi-text);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  text-align: center;
+}
+
+.difusion-compose-title {
+  padding: var(--space-4) var(--space-4) 0;
+}
+
+.difusion-message-history {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-4);
+}
+
+.difusion-message-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.difusion-message {
+  padding: var(--space-3) var(--space-4);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.difusion-message-when,
+.difusion-message-body {
+  margin: 0;
+}
+
+.difusion-message-when {
+  margin-bottom: var(--space-1);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.difusion-message-body {
+  color: var(--tpi-text);
+}
+
+.difusion-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.difusion-pager-next {
+  transform: rotate(180deg);
+}
+
+.difusion-rail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--tpi-border);
+  background: var(--tpi-surface);
+}
+
+.difusion-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+}
+
+.difusion-rail-title {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.difusion-rail-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  overflow: auto;
+  list-style: none;
+}
+
+.difusion-rail-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.difusion-rail-open.tpi-btn {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.difusion-rail-open.tpi-btn.difusion-rail-open-active {
+  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+}
+
+button.difusion-rail-delete.tpi-icon-btn {
+  flex: 0 0 auto;
+  color: var(--tpi-danger);
+}
+
+.difusion-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  min-height: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.difusion-side .difusion-people {
+  flex: 1 1 auto;
+}
+
+.difusion-history {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  max-height: 40%;
+}
+
+.difusion-history-list {
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.difusion-history-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.difusion-history-delete {
+  flex: 0 0 auto;
+}
+
+.difusion-history-row .difusion-history-item.tpi-btn {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: var(--space-2) var(--space-3);
+  white-space: normal;
+  text-align: left;
+}
+
+.difusion-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.difusion-people-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.difusion-people-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.difusion-select-all {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.difusion-select-all ::ng-deep .tpi-check {
+  white-space: nowrap;
+}
+
+.difusion-card-title {
+  margin: 0;
+  font-size: var(--fs-title-3);
+}
+
+.difusion-people-line .difusion-card-title {
+  white-space: nowrap;
+}
+
+.difusion-card-meta,
+.difusion-count {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.difusion-person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+}
+
+.difusion-person:hover {
+  background: color-mix(in srgb, var(--tpi-text) 6%, transparent);
+}
+
+.difusion-check {
+  flex: 0 0 auto;
+}
+
+.difusion-check ::ng-deep .tpi-check-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.difusion-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tpi-primary) 22%, transparent);
+  color: var(--tpi-primary);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.difusion-person-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.difusion-person-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.difusion-person-role {
+  overflow: hidden;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.difusion-tag {
+  flex: 0 0 auto;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tpi-primary) 18%, transparent);
+  color: var(--tpi-primary);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+}
+
+.difusion-empty {
+  padding: var(--space-4);
+  color: var(--tpi-text-secondary);
+}
+
+.difusion-compose {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 0;
+  padding: var(--space-4);
+  overflow: hidden;
+}
+
+.difusion-compose generic-input {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.difusion-compose generic-textarea {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
+.difusion-compose generic-textarea ::ng-deep .tpi-field {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
+.difusion-compose ::ng-deep textarea.tpi-control {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  resize: none;
+}
+
+.difusion-sendbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.difusion-count strong {
+  display: block;
+  color: var(--tpi-primary);
+  font-size: var(--fs-title-1);
+  line-height: 1;
+}
+
+.expanded-difusion-send {
+  flex-shrink: 0;
 }

@@ -5,6 +5,11 @@ import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import {
+  ApiError,
+  ProblemDetails,
+  problemSlug,
+} from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
   FakeResource,
@@ -70,6 +75,21 @@ const group = (
     max_individual_error: 6,
   })),
 });
+/** The `ApiError` the auth interceptor hands over for a problem without a calibration code. */
+const SERVER_DETAIL = 'Raw backend detail for run 7aa28d82';
+const problem = (status: number, type = 'about:blank'): ApiError => {
+  const body: ProblemDetails = {
+    type,
+    title: 'Problem',
+    status,
+    detail: SERVER_DETAIL,
+    instance: '/api/llm/courses/c1',
+    requestId: 'request-1',
+  };
+  return new ApiError(body, problemSlug(body));
+};
+const FORBIDDEN_TYPE = 'https://tpi.utn.frc/errors/access-denied';
+const AGREED_FORBIDDEN = 'No tenés permisos para realizar esta acción.';
 const conflict = (code: string): HttpErrorResponse =>
   new HttpErrorResponse({ status: 409, error: { code, detail: 'detalle del servidor' } });
 
@@ -211,6 +231,25 @@ describe('CalibrationRunsTabComponent', () => {
 
     expect(component.startError()).toBe('courses.calibration.errors.modelNotSelected');
     expect(component.starting()).toBe(false);
+  });
+
+  it('aStartFailureWithoutACodeSaysTheStartFailedNeverTheServerText', () => {
+    render();
+    runs['start'].mockReturnValue(throwError(() => problem(500)));
+
+    component.start();
+
+    expect(component.startError()).toBe('courses.calibration.errors.startFailed');
+    expect(component.startError()).not.toContain(SERVER_DETAIL);
+  });
+
+  it('aStartTheTeacherMayNotDoShowsTheAgreedTextOfItsType', () => {
+    render();
+    runs['start'].mockReturnValue(throwError(() => problem(403, FORBIDDEN_TYPE)));
+
+    component.start();
+
+    expect(component.startError()).toBe(AGREED_FORBIDDEN);
   });
 
   it('aStartWhoseAnswerWasLostIsRetriedWithTheSameKeyAndShowsTheGroups', () => {
@@ -388,6 +427,71 @@ describe('CalibrationRunsTabComponent', () => {
     expect(component.activation()).toBeNull();
     expect(toast.success).toHaveBeenCalledWith('courses.calibration.activation.success');
     expect(active.reload).toHaveBeenCalled();
+  });
+
+  it('aFailedActivationWithoutACodeSaysTheActivationFailedNeverTheServerText', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    component.startActivation(component.sortedGroups()[0]);
+    runs['activate'].mockReturnValueOnce(throwError(() => problem(500)));
+
+    component.confirmActivation();
+
+    expect(component.activation()?.message).toBe('courses.calibration.errors.activationFailed');
+    expect(component.activation()?.message).not.toContain(SERVER_DETAIL);
+    expect(component.activation()?.phase).toBe('review');
+  });
+
+  it('anActivationTheTeacherMayNotDoShowsTheAgreedTextOfItsType', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    component.startActivation(component.sortedGroups()[0]);
+    runs['activate'].mockReturnValueOnce(throwError(() => problem(403, FORBIDDEN_TYPE)));
+
+    component.confirmActivation();
+
+    expect(component.activation()?.message).toBe(AGREED_FORBIDDEN);
+  });
+
+  it('aRejectedActivationIsExplainedByItsCode', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    component.startActivation(component.sortedGroups()[0]);
+    runs['activate'].mockReturnValueOnce(throwError(() => conflict('CALIBRATION_RUN_NOT_PASSED')));
+
+    component.confirmActivation();
+
+    expect(component.activation()?.message).toBe('courses.calibration.errors.runNotPassed');
+  });
+
+  it('aFailedPreviewWithoutACodeSaysTheActivationCouldNotBePreparedNeverTheServerText', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    runs['preview'].mockReturnValueOnce(throwError(() => problem(500)));
+
+    component.startActivation(component.sortedGroups()[0]);
+
+    expect(component.activation()?.message).toBe('courses.calibration.errors.previewFailed');
+    expect(component.activation()?.message).not.toContain(SERVER_DETAIL);
+    expect(component.activation()?.preview).toBeNull();
+  });
+
+  it('aPreviewTheTeacherMayNotAskForShowsTheAgreedTextOfItsType', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    runs['preview'].mockReturnValueOnce(throwError(() => problem(403, FORBIDDEN_TYPE)));
+
+    component.startActivation(component.sortedGroups()[0]);
+
+    expect(component.activation()?.message).toBe(AGREED_FORBIDDEN);
+  });
+
+  it('aRejectedPreviewIsExplainedByItsCode', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    runs['preview'].mockReturnValueOnce(
+      throwError(() => conflict('CALIBRATION_RECALIBRATION_REQUIRED')),
+    );
+
+    component.startActivation(component.sortedGroups()[0]);
+
+    expect(component.activation()?.message).toBe(
+      'courses.calibration.errors.recalibrationRequired',
+    );
   });
 
   it('anInvalidPreviewAsksForANewOneAndNeverReusesTheToken', () => {

@@ -1,4 +1,4 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import {
@@ -31,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { API } from '../../../../core/config/api.config';
+import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -84,21 +85,26 @@ interface StatusMeta {
 
 /** Only the states that need attention carry warm colour; the normal state is green. */
 const STATUS_META: Record<string, StatusMeta> = {
-  ACTIVE: { label: 'Activo', tone: 'success', appearance: 'soft' },
-  PENDING_EMAIL: { label: 'Pendiente de email', tone: 'gold', appearance: 'soft' },
-  PENDING_COURSE: { label: 'Pendiente de curso', tone: 'gold', appearance: 'soft' },
-  DEACTIVATED: { label: 'Desactivado', tone: 'neutral', appearance: 'outline' },
+  ACTIVE: { label: 'admin.usersList.status.ACTIVE', tone: 'success', appearance: 'soft' },
+  PENDING_EMAIL: {
+    label: 'admin.usersList.status.PENDING_EMAIL',
+    tone: 'gold',
+    appearance: 'soft',
+  },
+  PENDING_COURSE: {
+    label: 'admin.usersList.status.PENDING_COURSE',
+    tone: 'gold',
+    appearance: 'soft',
+  },
+  DEACTIVATED: {
+    label: 'admin.usersList.status.DEACTIVATED',
+    tone: 'neutral',
+    appearance: 'outline',
+  },
 };
 
-const PROFILE_ITEM: GenericMenuItem = { id: 'profile', label: 'Ver perfil' };
-
-/** Constant arrays: a new one per change detection pass would re-render the dropdown every time. */
-const VIEW_MENU: GenericMenuItem[] = [PROFILE_ITEM];
-const EDIT_MENU: GenericMenuItem[] = [
-  PROFILE_ITEM,
-  { id: 'role', label: 'Cambiar rol' },
-  { id: 'delete', label: 'Eliminar', danger: true },
-];
+/** Ids of the row menu; the labels come from the dictionary, see `menus`. */
+type RowAction = 'profile' | 'role' | 'delete';
 
 /** Query params that `updateParams` may write; `null` removes the param from the URL. */
 type ParamsPatch = Partial<
@@ -131,7 +137,7 @@ function statusValues(raw: string | undefined): string[] {
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
-    DatePipe,
+    LocalDayPipe,
     NgTemplateOutlet,
     RoleLabelPipe,
     RouterLink,
@@ -177,13 +183,10 @@ export class UsersListPageComponent {
     const error: unknown = this.users.error();
     if (!error) return '';
     const status = httpStatusOf(error) ?? 0;
-    if (status === 0) {
-      return 'No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo.';
-    }
-    if (status >= 500) {
-      return 'El servidor no pudo procesar la solicitud. Por favor, reintentá en unos momentos.';
-    }
-    return 'No pudimos cargar los usuarios. Si tu conexión a internet funciona correctamente, reintentá en unos instantes.';
+    this.i18n.lang();
+    if (status === 0) return this.i18n.t('admin.usersList.errors.network');
+    if (status >= 500) return this.i18n.t('admin.usersList.errors.server');
+    return this.i18n.t('admin.usersList.errors.generic');
   });
   /** User whose role is being changed in the side panel; `null` hides the panel. */
   protected readonly roleUser = signal<AdminUser | null>(null);
@@ -194,10 +197,37 @@ export class UsersListPageComponent {
 
   protected readonly skeletonRows = SKELETON_ROWS;
   protected readonly pageSize = DEFAULT_PAGE_SIZE;
-  protected readonly statusOptions = STATUS_ORDER.map(status => ({
-    value: status,
-    label: STATUS_META[status].label,
-  }));
+  protected readonly statusOptions = computed(() => {
+    this.i18n.lang();
+    return STATUS_ORDER.map(status => ({
+      value: status,
+      label: this.i18n.t(STATUS_META[status].label),
+    }));
+  });
+
+  /**
+   * Constant arrays per language: a new one per change detection pass would re-render the
+   * dropdown every time.
+   */
+  private readonly menus = computed(() => {
+    this.i18n.lang();
+    const profile: GenericMenuItem = {
+      id: 'profile' satisfies RowAction,
+      label: this.i18n.t('admin.usersList.menu.profile'),
+    };
+    return {
+      view: [profile],
+      edit: [
+        profile,
+        { id: 'role' satisfies RowAction, label: this.i18n.t('admin.usersList.menu.role') },
+        {
+          id: 'delete' satisfies RowAction,
+          label: this.i18n.t('admin.usersList.menu.delete'),
+          danger: true,
+        },
+      ],
+    };
+  });
 
   protected readonly roleOptions = computed(() => {
     this.i18n.lang();
@@ -327,12 +357,16 @@ export class UsersListPageComponent {
   }
 
   protected statusMeta(status: AccountStatus): StatusMeta {
-    return STATUS_META[status] ?? { label: status, tone: 'neutral', appearance: 'outline' };
+    const meta = STATUS_META[status] as StatusMeta | undefined;
+    // An unknown status the backend adds later shows as typed instead of a missing key.
+    return meta
+      ? { ...meta, label: this.i18n.t(meta.label) }
+      : { label: status, tone: 'neutral', appearance: 'outline' };
   }
 
   /** Everyone can open a profile; changing a role or deleting needs the right over that account. */
   protected menuFor(user: AdminUser): GenericMenuItem[] {
-    return this.perms.canEditUser(user) ? EDIT_MENU : VIEW_MENU;
+    return this.perms.canEditUser(user) ? this.menus().edit : this.menus().view;
   }
 
   protected ariaSort(key: SortKey): 'ascending' | 'descending' | null {
