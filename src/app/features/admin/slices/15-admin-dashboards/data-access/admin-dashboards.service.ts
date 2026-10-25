@@ -30,9 +30,9 @@ export class AdminDashboardsService {
       plannedCourses: planned,
       finishedCourses: finished,
       statusDistribution: [
-        { label: 'Activos', value: active },
-        { label: 'Borrador', value: planned },
-        { label: 'Archivados', value: finished },
+        { label: 'ACTIVE', value: active },
+        { label: 'DRAFT', value: planned },
+        { label: 'ARCHIVED', value: finished },
       ],
     });
   }

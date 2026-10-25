@@ -80,26 +80,29 @@ export class AdminDashboardsPageComponent {
     { id: 'accounting', label: this.i18n.t('admin.dashboards.tabs.accounting') },
   ]);
 
-  readonly courseChartPoints = computed<GenericChartPoint[]>(() =>
-    this.courseMetrics().statusDistribution.map(item => ({
-      label: item.label,
+  readonly courseChartPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    return this.courseMetrics().statusDistribution.map(item => ({
+      label: this.translateCourseStatus(item.label),
       value: item.value,
-    })),
-  );
+    }));
+  });
 
-  readonly userRoleChartPoints = computed<GenericChartPoint[]>(() =>
-    this.userMetrics().roleDistribution.map(item => ({
-      label: item.label,
+  readonly userRoleChartPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    return this.userMetrics().roleDistribution.map(item => ({
+      label: this.translateRole(item.label),
       value: item.value,
-    })),
-  );
+    }));
+  });
 
-  readonly userStatusChartPoints = computed<GenericChartPoint[]>(() =>
-    this.userMetrics().statusDistribution.map(item => ({
-      label: item.label,
+  readonly userStatusChartPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    return this.userMetrics().statusDistribution.map(item => ({
+      label: this.translateAccountStatus(item.label),
       value: item.value,
-    })),
-  );
+    }));
+  });
 
   readonly accountingChartPoints = computed<GenericChartPoint[]>(() =>
     this.accountingMetrics().courseBalances.map(item => ({
@@ -110,5 +113,48 @@ export class AdminDashboardsPageComponent {
 
   onTabSelected(tabId: string): void {
     this.selectedTab.set(tabId as DashboardTab);
+  }
+
+  private translateCourseStatus(status: string): string {
+    const normalized = this.normalizeCourseStatus(status);
+    const key = `admin.dashboards.courseStatuses.${normalized}`;
+    const translated = this.i18n.t(key);
+    return translated !== key ? translated : status;
+  }
+
+  private normalizeCourseStatus(status: string): string {
+    const upper = (status ?? '').trim().toUpperCase();
+    if (upper === 'ACTIVE' || upper === 'ACTIVOS' || upper === 'ACTIVO') {
+      return 'ACTIVE';
+    }
+    if (
+      upper === 'DRAFT' ||
+      upper === 'BORRADOR' ||
+      upper === 'PLANIFICADOS' ||
+      upper === 'PLANIFICADO'
+    ) {
+      return 'DRAFT';
+    }
+    if (
+      upper === 'ARCHIVED' ||
+      upper === 'ARCHIVADOS' ||
+      upper === 'FINALIZADOS' ||
+      upper === 'FINALIZADO'
+    ) {
+      return 'ARCHIVED';
+    }
+    return upper;
+  }
+
+  private translateRole(role: string): string {
+    const key = `admin.dashboards.roles.${role}`;
+    const translated = this.i18n.t(key);
+    return translated !== key ? translated : role;
+  }
+
+  private translateAccountStatus(status: string): string {
+    const key = `admin.dashboards.userStatuses.${status}`;
+    const translated = this.i18n.t(key);
+    return translated !== key ? translated : status;
   }
 }

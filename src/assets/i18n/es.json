@@ -10879,9 +10879,28 @@
         "activeCourses": "Cursos activos",
         "plannedCourses": "Cursos planificados",
         "finishedCourses": "Cursos finalizados",
-        "statusChart": "Distribución por estado de cohorte",
+        "statusChart": "Distribución por estado de cursos",
         "statusCol": "Estado",
         "countCol": "Cantidad de cursos"
+      },
+      "userStatuses": {
+        "ACTIVE": "Activo",
+        "PENDING_COURSE": "Pendiente de curso",
+        "PENDING_EMAIL": "Pendiente de email",
+        "DEACTIVATED": "Desactivado",
+        "UNKNOWN": "Desconocido"
+      },
+      "roles": {
+        "STUDENT": "Estudiante",
+        "PROFESSOR": "Profesor",
+        "GESTOR": "Gestor",
+        "ADMIN": "Administrador",
+        "OTHER": "Otro"
+      },
+      "courseStatuses": {
+        "ACTIVE": "Activo",
+        "DRAFT": "Planificado",
+        "ARCHIVED": "Finalizado"
       },
       "users": {
         "title": "Métricas de Usuarios",
@@ -23571,6 +23590,13 @@
       "chartSummary": "{{ count }} valores, máximo {{ max }}",
       "labelColumn": "Categoría",
       "valueColumn": "Valor",
+      "views": {
+        "donut": "Torta",
+        "barVertical": "Barras",
+        "barHorizontal": "Horizontal",
+        "line": "Línea",
+        "table": "Tabla accesible"
+      },
       "actions": {
         "exportCsv": "Descargar CSV",
         "refresh": "Actualizar datos",

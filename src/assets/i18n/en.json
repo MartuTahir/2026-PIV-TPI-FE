@@ -10879,9 +10879,28 @@
         "activeCourses": "Active courses",
         "plannedCourses": "Planned courses",
         "finishedCourses": "Finished courses",
-        "statusChart": "Distribution by cohort status",
+        "statusChart": "Distribution by course status",
         "statusCol": "Status",
         "countCol": "Number of courses"
+      },
+      "userStatuses": {
+        "ACTIVE": "Active",
+        "PENDING_COURSE": "Pending course",
+        "PENDING_EMAIL": "Pending email",
+        "DEACTIVATED": "Deactivated",
+        "UNKNOWN": "Unknown"
+      },
+      "roles": {
+        "STUDENT": "Student",
+        "PROFESSOR": "Professor",
+        "GESTOR": "Manager",
+        "ADMIN": "Administrator",
+        "OTHER": "Other"
+      },
+      "courseStatuses": {
+        "ACTIVE": "Active",
+        "DRAFT": "Planned",
+        "ARCHIVED": "Finished"
       },
       "users": {
         "title": "User Metrics",
@@ -23571,6 +23590,13 @@
       "chartSummary": "{{ count }} values, maximum {{ max }}",
       "labelColumn": "Category",
       "valueColumn": "Value",
+      "views": {
+        "donut": "Pie",
+        "barVertical": "Vertical",
+        "barHorizontal": "Horizontal",
+        "line": "Line",
+        "table": "Accessible table"
+      },
       "actions": {
         "exportCsv": "Download CSV",
         "refresh": "Refresh data",
