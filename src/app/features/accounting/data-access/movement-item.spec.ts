@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, signal } from '@angular/core';
+import { ApplicationRef, ResourceRef, signal } from '@angular/core';
 import { describe, expect, it } from 'vitest';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -9,7 +9,8 @@ import type { BackendCoinsMovement } from './accounting-http/backend-accounting.
 import { toWalletMovements } from './accounting-movements';
 import { translateEs } from './accounting.fixtures';
 import { MovementItemService, matchPurchaseOrders, toMovementItem } from './movement-item';
-import type { BackendMarketOrder } from './movement-item';
+import { MAX_PAGES_PER_READ } from './read-all-pages';
+import type { BackendMarketOrder, BackendMarketOrdersPage } from './movement-item';
 
 const purchase = (
   id: string,
@@ -161,5 +162,113 @@ describe('MovementItemService', () => {
 
     expect(orders.value()?.content).toHaveLength(1);
     http.verify();
+  });
+
+  describe('over several pages', () => {
+    const setup = (): {
+      http: HttpTestingController;
+      orders: ResourceRef<BackendMarketOrdersPage | undefined>;
+    } => {
+      TestBed.configureTestingModule({
+        providers: [provideHttpClient(), provideHttpClientTesting()],
+      });
+      const http = TestBed.inject(HttpTestingController);
+      const orders = TestBed.runInInjectionContext(() =>
+        TestBed.inject(MovementItemService).ordersResource(() => 'c-1'),
+      );
+      TestBed.tick();
+      return { http, orders };
+    };
+    const isOrders = (r: { url: string }): boolean => r.url.endsWith('/market/orders');
+    const pageOf = (id: number, totalPages: number): BackendMarketOrdersPage => ({
+      content: [order(id, 350, '2026-10-19T20:53:17')],
+      totalPages,
+    });
+
+    it('reads the later pages and merges every order, newest first', async () => {
+      const { http, orders } = setup();
+
+      http.expectOne(isOrders).flush(pageOf(30, 3));
+      const later = http.match(isOrders);
+      expect(later.map(r => r.request.params.get('page'))).toEqual(['1', '2']);
+      later[1].flush(pageOf(10, 3));
+      later[0].flush(pageOf(20, 3));
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(orders.value()?.content.map(o => o.orderId)).toEqual([30, 20, 10]);
+      http.verify();
+    });
+
+    it('stops at the cap of pages', async () => {
+      const { http, orders } = setup();
+
+      http.expectOne(isOrders).flush(pageOf(100, 25));
+      const later = http.match(isOrders);
+      expect(later).toHaveLength(MAX_PAGES_PER_READ - 1);
+      later.forEach((r, i) => r.flush(pageOf(99 - i, 25)));
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(orders.value()?.content).toHaveLength(MAX_PAGES_PER_READ);
+      http.verify();
+    });
+
+    it('fails as a whole when a later page fails', async () => {
+      const { http, orders } = setup();
+
+      http.expectOne(isOrders).flush(pageOf(2, 2));
+      http.expectOne(isOrders).flush({}, { status: 500, statusText: 'Server Error' });
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(orders.error()).toBeTruthy();
+      expect(orders.hasValue()).toBe(false);
+      http.verify();
+    });
+
+    it('drops an order that moved to the next page because a new one was created meanwhile', async () => {
+      const { http, orders } = setup();
+
+      http.expectOne(isOrders).flush({
+        content: [order(3, 1, '2026-10-19T20:00:03Z'), order(2, 1, '2026-10-19T20:00:02Z')],
+        totalPages: 2,
+      });
+      http.expectOne(isOrders).flush({
+        content: [order(2, 1, '2026-10-19T20:00:02Z'), order(1, 1, '2026-10-19T20:00:01Z')],
+        totalPages: 2,
+      });
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(orders.value()?.content.map(o => o.orderId)).toEqual([3, 2, 1]);
+      http.verify();
+    });
+
+    it('reads every page again on reload', async () => {
+      const { http, orders } = setup();
+      http.expectOne(isOrders).flush(pageOf(2, 2));
+      http.expectOne(isOrders).flush(pageOf(1, 2));
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      orders.reload();
+      TestBed.tick();
+
+      expect(http.expectOne(isOrders).request.params.get('page')).toBe('0');
+      http.verify();
+    });
+
+    it('still pairs a purchase with an order that came in a later page', async () => {
+      const { http, orders } = setup();
+      const old = { ...order(1, 350, '2026-10-19T20:00:00Z'), orderRef: 'uuid-a' };
+      const recent = { ...order(2, 90, '2026-10-20T20:00:00Z'), orderRef: 'uuid-b' };
+
+      http.expectOne(isOrders).flush({ content: [recent], totalPages: 2 });
+      http.expectOne(isOrders).flush({ content: [old], totalPages: 2 });
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      const coins = [
+        purchase('a', -350, '2026-10-19T20:00:05Z'),
+        purchase('b', -90, '2026-10-20T20:00:05Z'),
+      ];
+      expect(pairsOf(coins, orders.value()!.content)).toBe('coins-a:1 coins-b:2');
+      http.verify();
+    });
   });
 });
