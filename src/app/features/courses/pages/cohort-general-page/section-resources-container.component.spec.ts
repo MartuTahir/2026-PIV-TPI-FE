@@ -623,15 +623,18 @@ describe('SectionResourcesContainerComponent', () => {
       contentType: 'text/html',
     };
 
-    it('lists them among the reading resources, marked so their code can be edited', () => {
+    it('lists HTML pages with their editable source format', () => {
       service.contentsValue.set([FILE_CONTENT, PAGE]);
 
-      const resources = fixture.componentInstance.resources();
-      expect(resources.map(resource => [resource.id, !!resource.htmlPage])).toEqual([
-        [FILE_CONTENT.id, false],
-        ['page-1', true],
+      expect(
+        fixture.componentInstance
+          .resources()
+          .map(resource => [resource.id, resource.richContentFormat]),
+      ).toEqual([
+        [FILE_CONTENT.id, undefined],
+        ['page-1', 'html'],
       ]);
-      expect(resources[1].detail).toBe('Página HTML');
+      expect(fixture.componentInstance.resources()[1].detail).toBe('Página HTML');
     });
 
     it('opens a page in its sandboxed viewer, never as a raw file', () => {

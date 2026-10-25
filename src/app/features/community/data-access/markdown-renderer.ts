@@ -40,11 +40,8 @@ export type MarkdownSegment = MarkdownHtmlSegment | MarkdownCodeSegment | Markdo
 export interface MarkdownRenderOptions {
   /** Level of a Markdown `#`. Deeper headings follow it and stop at `h6`. Defaults to 2. */
   readonly topHeadingLevel?: MarkdownHeadingLevel;
-  /**
-   * A line break inside a paragraph reads as a space, as in a README. Off, it stays a line break,
-   * as in a chat post where Enter ends the line. A blank line still starts a new paragraph.
-   */
-  readonly softLineBreaks?: boolean;
+  /** Whether a single source newline becomes a visible `<br>`; defaults to true for community posts. */
+  readonly hardLineBreaks?: boolean;
   /** Browsing context and localized warning supplied by the consuming view. */
   readonly links?: MarkdownLinkContext;
 }
@@ -81,7 +78,7 @@ const LIST_MARKER = /[-*+]|\d{1,9}[.)]/g;
 const markdown = new Marked({
   async: false,
   gfm: true,
-  // A line break typed in the textarea stays a line break, as in GitHub comments.
+  // Callers choose whether single newlines are visible breaks or Markdown soft breaks.
   breaks: true,
   tokenizer: {
     // Raw HTML is never read as HTML: it stays text and the reader sees what the author typed.
@@ -95,8 +92,8 @@ const markdown = new Marked({
     table: (): undefined => undefined,
   },
   renderer: {
-    // A task list item keeps its box as text instead of a native checkbox.
-    checkbox: ({ checked }): string => (checked ? '[x]' : '[ ]'),
+    // A task remains read-only but is recognizable without inserting a native control in sanitized HTML.
+    checkbox: ({ checked }): string => (checked ? '☑' : '☐'),
     // An image becomes a link to it: loading it would tell its server who reads the post and when.
     // marked already escapes the description; the URL is used only when there is none.
     image({ href, title, text }): string {
@@ -182,7 +179,10 @@ export function renderMarkdown(
 }
 
 function toSegments(source: string, options: MarkdownRenderOptions): MarkdownSegment[] {
-  const tokens = markdown.lexer(source, options.softLineBreaks ? { breaks: false } : undefined);
+  const tokens = markdown.lexer(source, {
+    ...markdown.defaults,
+    breaks: options.hardLineBreaks ?? true,
+  });
   prepareTokens(tokens, options.topHeadingLevel ?? DEFAULT_TOP_HEADING_LEVEL);
 
   const segments: MarkdownSegment[] = [];

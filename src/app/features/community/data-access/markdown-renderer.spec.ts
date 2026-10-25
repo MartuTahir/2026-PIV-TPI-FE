@@ -83,10 +83,26 @@ describe('renderMarkdown', () => {
     expect(doc.querySelectorAll('p br')).toHaveLength(1);
   });
 
-  it('reads a line break inside a paragraph as a space when the body is a document', () => {
+  it('uses soft line breaks when a Markdown document asks for them', () => {
+    const doc = renderHtml('primera línea\nsegunda línea', { hardLineBreaks: false });
+
+    expect(doc.querySelectorAll('p br')).toHaveLength(0);
+    expect(doc.querySelector('p')?.textContent).toBe('primera línea\nsegunda línea');
+  });
+
+  it('flows a hand-wrapped document: paragraphs and list items read as one line each', () => {
     const doc = renderHtml(
-      'Proyecto de ejemplo en Java 21 para probar el\ncircuito completo.\n\nOtro párrafo.\n\n- un ítem\n  que sigue\n- otro',
-      { softLineBreaks: true },
+      [
+        'Proyecto de ejemplo en Java 21 para probar el',
+        'circuito completo.',
+        '',
+        'Otro párrafo.',
+        '',
+        '- un ítem',
+        '  que sigue',
+        '- otro',
+      ].join('\n'),
+      { hardLineBreaks: false },
     );
 
     expect(doc.querySelectorAll('br')).toHaveLength(0);
@@ -97,18 +113,13 @@ describe('renderMarkdown', () => {
     expect(doc.querySelector('li')?.textContent).toBe('un ítem\nque sigue');
   });
 
-  it('still starts a new paragraph at a blank line, and keeps the default for chat posts', () => {
-    expect(renderHtml('a\n\nb', { softLineBreaks: true }).querySelectorAll('p')).toHaveLength(2);
-    expect(renderHtml('a\nb', { softLineBreaks: false }).querySelectorAll('p br')).toHaveLength(1);
-  });
-
-  it('shows a task list box as text, not as a native checkbox', () => {
+  it('shows a task list as a read-only visual checkbox, not as a native control', () => {
     const doc = renderHtml('- [x] hecho\n- [ ] pendiente');
 
     expect(doc.querySelector('input')).toBeNull();
     expect(Array.from(doc.querySelectorAll('li')).map(li => li.textContent)).toEqual([
-      '[x] hecho',
-      '[ ] pendiente',
+      '☑ hecho',
+      '☐ pendiente',
     ]);
   });
 

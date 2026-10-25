@@ -57,7 +57,7 @@ export class CommunityMarkdownComponent {
   protected readonly segments = computed(() =>
     renderMarkdown(this.source(), {
       topHeadingLevel: this.topHeadingLevel(),
-      softLineBreaks: this.asDocument(),
+      hardLineBreaks: !this.asDocument(),
       links: { baseUrl: this.document.baseURI, newTabLabel: this.newTabLabel() },
     }),
   );
