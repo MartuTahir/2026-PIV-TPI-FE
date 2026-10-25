@@ -78,12 +78,4 @@ describe('RubricTemplatesService (wire contract)', () => {
     publish.flush(null);
     next.flush({});
   });
-
-  it('deletes a draft with DELETE', () => {
-    service.remove('t1').subscribe();
-
-    const request = http.expectOne('/api/llm/admin/rubric-templates/t1');
-    expect(request.request.method).toBe('DELETE');
-    request.flush(null);
-  });
 });

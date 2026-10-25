@@ -123,13 +123,4 @@ export class RubricTemplatesService {
       WIRE,
     );
   }
-
-  /**
-   * @param id a draft no calibration used @returns completes when deleted
-   *
-   * llm-service only deletes a draft that no calibration used; anything else answers 409.
-   */
-  remove(id: string): Observable<void> {
-    return this.http.delete<void>(`${RUBRIC_TEMPLATES_ENDPOINT}/${encodeURIComponent(id)}`, WIRE);
-  }
 }

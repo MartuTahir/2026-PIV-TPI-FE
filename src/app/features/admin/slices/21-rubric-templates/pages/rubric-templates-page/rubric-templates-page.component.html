@@ -119,16 +119,4 @@
       </div>
     }
   }
-
-  <!-- Deleting a draft is irreversible: the dialog names it and starts on cancel. -->
-  <generic-confirm-modal
-    [open]="deleteOpen()"
-    [title]="'admin.rubricTemplates.deleteTitle' | t: { name: deleting()?.name ?? '' }"
-    [message]="'admin.rubricTemplates.deleteBody' | t"
-    [confirmLabel]="'admin.rubricTemplates.deleteConfirm' | t"
-    [cancelLabel]="'admin.rubricTemplates.deleteCancel' | t"
-    destructive
-    (confirmed)="confirmDelete()"
-    (cancelled)="cancelDelete()"
-  />
 </section>

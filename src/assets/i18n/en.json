@@ -10174,11 +10174,6 @@
       "version": "Version {{ version }}",
       "nextVersion": "New version",
       "edit": "Edit",
-      "delete": "Delete",
-      "deleteTitle": "Delete the draft “{{ name }}”?",
-      "deleteBody": "Only a draft no calibration used can be deleted; it cannot be undone.",
-      "deleteConfirm": "Delete",
-      "deleteCancel": "Cancel",
       "noun": "templates",
       "noDelete": "Published versions are kept for audit: to change one, create a new version.",
       "loading": "Loading the templates…",
@@ -10213,8 +10208,6 @@
         "generic": "It could not be completed. Try again in a moment.",
         "forbidden": "Only an administrator can manage the templates.",
         "nextConflict": "Only a published template can start a new version. Reload the page.",
-        "deleteConflict": "It cannot be deleted: it was already published or a calibration used it.",
-        "deleteMissing": "That draft no longer exists; we refreshed the list.",
         "network": "Could not connect to the server. Check your internet connection and try again."
       },
       "editor": {

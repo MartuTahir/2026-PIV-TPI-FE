@@ -15,7 +15,6 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericConfirmModal,
   GenericContentCard,
   GenericDisclosure,
   GenericEmptyState,
@@ -48,7 +47,6 @@ export const TEMPLATE_NAME_MAX = 160;
 
 const NEXT_VERSION = 'next-version';
 const EDIT = 'edit';
-const DELETE_DRAFT = 'delete-draft';
 
 function savedView(): ViewMode {
   try {
@@ -73,7 +71,6 @@ function savedView(): ViewMode {
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericConfirmModal,
     GenericContentCard,
     GenericDisclosure,
     GenericEmptyState,
@@ -124,9 +121,6 @@ export class RubricTemplatesPageComponent {
   readonly createOpen = signal(false);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
-  /** The draft the admin was asked to confirm deleting; null closes the dialog. */
-  readonly deleting = signal<RubricVersion | null>(null);
-  readonly deleteOpen = computed(() => this.deleting() !== null);
 
   /** @param mode cards or list, remembered for this screen */
   setMode(mode: ViewMode): void {
@@ -158,11 +152,9 @@ export class RubricTemplatesPageComponent {
     if (template.state === 'PUBLISHED') {
       return [{ id: NEXT_VERSION, label: this.i18n.t('admin.rubricTemplates.nextVersion') }];
     }
+    // llm-service has no DELETE for templates: a draft is edited, never removed from here.
     if (template.state === 'DRAFT') {
-      return [
-        { id: EDIT, label: this.i18n.t('admin.rubricTemplates.edit') },
-        { id: DELETE_DRAFT, label: this.i18n.t('admin.rubricTemplates.delete'), danger: true },
-      ];
+      return [{ id: EDIT, label: this.i18n.t('admin.rubricTemplates.edit') }];
     }
     return [];
   }
@@ -190,11 +182,6 @@ export class RubricTemplatesPageComponent {
       void this.router.navigateByUrl(this.hrefOf(template));
       return;
     }
-    if (item.id === DELETE_DRAFT) {
-      this.error.set(null);
-      this.deleting.set(template);
-      return;
-    }
     if (item.id === NEXT_VERSION) {
       // The service does not stop two drafts of the same family: open the one that already
       // exists instead of asking for another.
@@ -207,39 +194,6 @@ export class RubricTemplatesPageComponent {
         message: 'admin.rubricTemplates.errors.nextConflict',
       });
     }
-  }
-
-  cancelDelete(): void {
-    this.deleting.set(null);
-  }
-
-  /** Deletes the draft the dialog asked about; the list refreshes without it. */
-  confirmDelete(): void {
-    const target = this.deleting();
-    if (!target || this.busy()) {
-      return;
-    }
-    this.busy.set(true);
-    this.service
-      .remove(target.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.busy.set(false);
-          this.deleting.set(null);
-          this.templates.reload();
-        },
-        error: (failure: unknown) => {
-          this.busy.set(false);
-          this.deleting.set(null);
-          const status = failureAnswer(failure)?.status;
-          this.error.set(this.i18n.t(this.deleteFailureKey(status)));
-          // The draft was already deleted from another tab: the list must stop showing it.
-          if (status === 404) {
-            this.templates.reload();
-          }
-        },
-      });
   }
 
   /** Creates a draft and opens it to be written: the five dimensions start empty in the editor. */
@@ -319,21 +273,5 @@ export class RubricTemplatesPageComponent {
     return this.items().find(
       item => item.family_id === template.family_id && item.state === 'DRAFT',
     );
-  }
-
-  /**
-   * @param status HTTP status of the failed delete, when it had one
-   * @returns the i18n key that says why the draft could not be deleted
-   */
-  private deleteFailureKey(status: number | undefined): string {
-    if (status === 409) {
-      return 'admin.rubricTemplates.errors.deleteConflict';
-    }
-    if (status === 404) {
-      return 'admin.rubricTemplates.errors.deleteMissing';
-    }
-    return status === 403
-      ? 'admin.rubricTemplates.errors.forbidden'
-      : 'admin.rubricTemplates.errors.generic';
   }
 }

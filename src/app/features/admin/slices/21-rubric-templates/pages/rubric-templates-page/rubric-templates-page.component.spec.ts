@@ -27,7 +27,7 @@ describe('RubricTemplatesPageComponent', () => {
   let fixture: ComponentFixture<RubricTemplatesPageComponent>;
   let page: RubricTemplatesPageComponent;
   let templates: FakeResource<Page<RubricVersion> | undefined>;
-  let api: { templatesResource: Mock; create: Mock; nextVersion: Mock; remove: Mock };
+  let api: { templatesResource: Mock; create: Mock; nextVersion: Mock };
   let navigate: Mock;
 
   function render(items: RubricVersion[] = [template('t1', 'PUBLISHED')]): HTMLElement {
@@ -36,7 +36,6 @@ describe('RubricTemplatesPageComponent', () => {
       templatesResource: vi.fn(() => templates),
       create: vi.fn(() => of(template('t9', 'DRAFT'))),
       nextVersion: vi.fn(() => of(template('t2', 'DRAFT', 2))),
-      remove: vi.fn(() => of(undefined)),
     };
     TestBed.configureTestingModule({
       imports: [RubricTemplatesPageComponent],
@@ -73,7 +72,7 @@ describe('RubricTemplatesPageComponent', () => {
     expect(page.items().map(item => item.id)).toEqual(['b1', 'a2', 'a1']);
   });
 
-  it('links each card to its editor and offers new version or edit + delete by state', () => {
+  it('links each card to its editor and offers new version or edit by state, never delete', () => {
     const host = render([template('t1', 'PUBLISHED'), template('t3', 'DRAFT', 2)]);
 
     expect(
@@ -82,10 +81,8 @@ describe('RubricTemplatesPageComponent', () => {
     expect(page.actionsOf(template('t1', 'PUBLISHED')).map(item => item.id)).toEqual([
       'next-version',
     ]);
-    expect(page.actionsOf(template('t3', 'DRAFT', 2)).map(item => item.id)).toEqual([
-      'edit',
-      'delete-draft',
-    ]);
+    // llm-service has no DELETE for templates, so a draft only offers its editor.
+    expect(page.actionsOf(template('t3', 'DRAFT', 2)).map(item => item.id)).toEqual(['edit']);
     expect(page.actionsOf(template('t5', 'SUPERSEDED', 1))).toEqual([]);
   });
 
@@ -95,36 +92,6 @@ describe('RubricTemplatesPageComponent', () => {
     page.onAction(template('t3', 'DRAFT', 2), { id: 'edit', label: '' });
 
     expect(navigate).toHaveBeenCalledWith('/admin/llm/golden-set/rubric-templates/t3');
-  });
-
-  it('deleting a draft is confirmed first, then the list refreshes', () => {
-    render([template('t3', 'DRAFT', 2)]);
-
-    page.onAction(template('t3', 'DRAFT', 2), { id: 'delete-draft', label: '' });
-    expect(page.deleteOpen()).toBe(true);
-    expect(api.remove).not.toHaveBeenCalled();
-
-    page.confirmDelete();
-
-    expect(api.remove).toHaveBeenCalledWith('t3');
-    expect(page.deleteOpen()).toBe(false);
-    expect(templates.reload).toHaveBeenCalled();
-  });
-
-  it('explains why a draft cannot be deleted, or that it was already gone', () => {
-    render([template('t3', 'DRAFT', 2)]);
-    api.remove.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
-    page.onAction(template('t3', 'DRAFT', 2), { id: 'delete-draft', label: '' });
-    page.confirmDelete();
-    expect(page.error()).toBe('admin.rubricTemplates.errors.deleteConflict');
-    expect(templates.reload).not.toHaveBeenCalled();
-
-    api.remove.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
-    page.onAction(template('t3', 'DRAFT', 2), { id: 'delete-draft', label: '' });
-    page.confirmDelete();
-    expect(page.error()).toBe('admin.rubricTemplates.errors.deleteMissing');
-    // It was deleted from another tab: the list drops the stale row.
-    expect(templates.reload).toHaveBeenCalled();
   });
 
   it('creates a draft with the name and opens it', () => {

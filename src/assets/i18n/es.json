@@ -10174,11 +10174,6 @@
       "version": "Versión {{ version }}",
       "nextVersion": "Nueva versión",
       "edit": "Editar",
-      "delete": "Eliminar",
-      "deleteTitle": "¿Eliminar el borrador «{{ name }}»?",
-      "deleteBody": "Solo se puede eliminar un borrador que ninguna calibración usó; no se puede deshacer.",
-      "deleteConfirm": "Eliminar",
-      "deleteCancel": "Cancelar",
       "noun": "plantillas",
       "noDelete": "Las versiones publicadas se conservan para auditoría: para cambiar una, sacá una nueva versión.",
       "loading": "Cargando las plantillas…",
@@ -10213,8 +10208,6 @@
         "generic": "No se pudo completar. Probá de nuevo en un rato.",
         "forbidden": "Solo un administrador puede gestionar las plantillas.",
         "nextConflict": "Solo una plantilla publicada puede sacar una nueva versión. Recargá la página.",
-        "deleteConflict": "No se puede eliminar: ya se publicó o alguna calibración lo usó.",
-        "deleteMissing": "Ese borrador ya no existe; actualizamos la lista.",
         "network": "No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo."
       },
       "editor": {
