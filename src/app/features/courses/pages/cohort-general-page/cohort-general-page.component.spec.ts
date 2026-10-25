@@ -1,13 +1,16 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { OverlayContainer } from '@angular/cdk/overlay';
+import type { ResourceRef } from '@angular/core';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 
 import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import type { ExternalGroupView } from '../../../notifications/data-access/external-groups.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -33,7 +36,7 @@ import { SectionRestrictionsService } from '../../data-access/section-restrictio
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
-import { PermissionsService } from '../../../../core/services/permissions.service';
+import { GeneralSectionCardComponent } from './general-section-card.component';
 
 /** Every capability granted: the embedded roadmap editor reads the gates of the session. */
 const permissionsStub = { can: (): boolean => true };
@@ -147,6 +150,18 @@ class CourseContentServiceStub {
     (_courseCohortId: () => string | undefined, _courseSectionId: () => string | undefined) =>
       this.contentsResource,
   );
+  readonly contentsBySection = signal<Record<string, CourseContent[]> | undefined>({
+    [this.content.courseSectionId ?? '']: [this.content],
+  });
+  listContentsBySection = vi.fn(
+    (_courseCohortId: () => string | undefined, _courseSectionIds: () => readonly string[]) =>
+      ({
+        value: this.contentsBySection,
+        isLoading: () => false,
+        error: () => undefined,
+        reload: vi.fn<() => void>(),
+      }) as unknown as ResourceRef<Record<string, CourseContent[]> | undefined>,
+  );
   getDownloadUrl = vi.fn<
     (_contentId: string, _inline: boolean) => Observable<CourseContentDownload>
   >(() =>
@@ -244,6 +259,71 @@ describe('CohortGeneralPageComponent', () => {
 
     fixture = TestBed.createComponent(CohortGeneralPageComponent);
     fixture.detectChanges();
+  });
+
+  describe('expand and collapse all sections', () => {
+    it('toggles expandAll signal and flips button label', () => {
+      const component = fixture.componentInstance;
+      expect(component.allExpanded()).toBeNull();
+
+      component.toggleExpandAll();
+      expect(component.allExpanded()).toBe(true);
+
+      component.toggleExpandAll();
+      expect(component.allExpanded()).toBe(false);
+    });
+  });
+
+  describe('published resources of the sections', () => {
+    const sectionId = '11111111-1111-4111-8111-111111111111';
+
+    it('reads the contents of every section once', () => {
+      expect(contentService.listContentsBySection).toHaveBeenCalledTimes(1);
+      const [cohortId, sectionIds] = contentService.listContentsBySection.mock.calls[0];
+      expect(cohortId()).toBe('cohort-200');
+      expect(sectionIds()).toContain(sectionId);
+    });
+
+    it('hands the published resources of each section to its card', () => {
+      const card = fixture.debugElement.query(By.directive(GeneralSectionCardComponent));
+      const counts = (card.componentInstance as GeneralSectionCardComponent).resourceCounts();
+
+      expect(counts?.get(sectionId)).toBe(1);
+    });
+
+    it('adds the published resources to the activities of the summary', () => {
+      const ready = (id: string): CourseContent => ({ ...contentService.content, id });
+      contentService.contentsBySection.set({
+        [sectionId]: [ready('a'), ready('b'), ready('c'), { ...ready('d'), status: 'PENDING' }],
+      });
+      fixture.detectChanges();
+
+      const nodes = TestBed.inject(RoadmapStore)
+        .sections()
+        .flatMap(section => section.activities);
+      const otherNodes = nodes.filter(node => node.type !== 'theory').length;
+      const component = fixture.componentInstance;
+      expect(component.contentSummary()).toBe(
+        `${component.sections().length} unidades · ${3 + otherNodes} actividades`,
+      );
+    });
+
+    it('counts the reading nodes instead while the resources load', () => {
+      contentService.contentsBySection.set(undefined);
+      fixture.detectChanges();
+
+      const nodes = TestBed.inject(RoadmapStore)
+        .sections()
+        .flatMap(section => section.activities);
+      const component = fixture.componentInstance;
+      expect(component.resourceCounts()).toBeNull();
+      const activities = nodes.length;
+      expect(component.contentSummary()).toBe(
+        activities === 0 && component.sections().length === 0
+          ? ''
+          : `${component.sections().length} unidades · ${activities} actividades`,
+      );
+    });
   });
 
   it('renders the content header with the primary create action', () => {

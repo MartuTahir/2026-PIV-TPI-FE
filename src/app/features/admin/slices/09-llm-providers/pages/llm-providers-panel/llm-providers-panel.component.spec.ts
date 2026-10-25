@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Event as RouterEvent, NavigationStart, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { it, vi } from 'vitest';
 
@@ -44,6 +45,7 @@ const NEW_GROQ: NewProvider = {
 describe('LlmProvidersPanelComponent', () => {
   let fixture: ComponentFixture<LlmProvidersPanelComponent>;
   let panel: LlmProvidersPanelComponent;
+  let navigation: Subject<RouterEvent>;
   let cards: FakeResource<readonly ProviderCard[]>;
   let protocols: FakeResource<readonly ProviderProtocol[]>;
   let status: FakeResource<SecretStoreStatus | undefined>;
@@ -58,6 +60,7 @@ describe('LlmProvidersPanelComponent', () => {
     capabilities: readonly string[] = ['manageAiProviders', 'manageAiFunds'],
   ): HTMLElement {
     granted = new Set(capabilities);
+    navigation = new Subject<RouterEvent>();
     cards = fakeResource<readonly ProviderCard[]>(list);
     status = fakeResource<SecretStoreStatus | undefined>({ store: 'VAULT', reachable: true });
     protocols = fakeResource<readonly ProviderProtocol[]>([
@@ -81,6 +84,7 @@ describe('LlmProvidersPanelComponent', () => {
       providers: [
         language === 'en' ? provideEnglishI18n() : provideSpanishI18n(),
         provideSystemSettingsTesting(),
+        { provide: Router, useValue: { events: navigation } },
         { provide: LlmProvidersService, useValue: service },
         { provide: ToastService, useValue: toast },
         { provide: PermissionsService, useValue: { can: (code: string) => granted.has(code) } },
@@ -696,5 +700,127 @@ describe('LlmProvidersPanelComponent', () => {
       expect(wrapper).not.toBeNull();
       expect(getComputedStyle(wrapper!).display).toBe('block');
     });
+  });
+  it.each(['detail', 'edit', 'rotate', 'remove'] as const)(
+    'navigationClosesTheProviderOverlay: %s',
+    action => {
+      const host = render();
+      panel.onAction(GROQ_CARD, action);
+      fixture.detectChanges();
+      expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+      navigation.next(new NavigationStart(2, '/admin/llm/models'));
+      fixture.detectChanges();
+      expect(panel.overlay()).toBeNull();
+      expect(host.querySelector('[role="dialog"]')).toBeNull();
+    },
+  );
+
+  it('navigationClosesTheAddDrawerAndClearsTransientValidation', () => {
+    render();
+    panel.openAdd();
+    panel.fieldErrors.set({ displayName: 'invalid' });
+    panel.drawerTest.set({ status: 'error', message: 'failed' });
+    navigation.next(new NavigationStart(2, '/admin/llm/calibration'));
+    fixture.detectChanges();
+    expect(panel.overlay()).toBeNull();
+    expect(panel.fieldErrors()).toEqual({});
+    expect(panel.drawerTest()).toBeNull();
+  });
+
+  it('navigationClosesTheKeyFundsDrawerAndReleasesItsOverlay', () => {
+    const host = render();
+    panel.onAction(GROQ_CARD, 'topUp');
+    fixture.detectChanges();
+    const drawer = fixture.debugElement.query(By.directive(KeyFundsDrawerComponent))
+      .componentInstance as KeyFundsDrawerComponent;
+    expect(drawer.open()).toBe(true);
+    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+    navigation.next(new NavigationStart(2, '/admin/llm/models'));
+    fixture.detectChanges();
+    expect(drawer.open()).toBe(false);
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('changingCourseClearsThePreviousCoursesOverlayAndTestState', () => {
+    render({ kind: 'course', courseId: 'a' });
+    panel.onAction(GROQ_CARD, 'detail');
+    panel.tests.set({ p1: { status: 'ok', latencyMs: 10 } });
+    fixture.componentRef.setInput('scope', { kind: 'course', courseId: 'b' });
+    fixture.detectChanges();
+    expect(panel.overlay()).toBeNull();
+    expect(panel.tests()).toEqual({});
+  });
+
+  it('switchingCardsAndRowsClosesStaleOverlaysWithoutChangingNavigation', () => {
+    const host = render();
+    panel.onAction(GROQ_CARD, 'detail');
+    fixture.detectChanges();
+    panel.setMode('list');
+    fixture.detectChanges();
+    expect(panel.mode()).toBe('list');
+    expect(panel.overlay()).toBeNull();
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    panel.setMode('cards');
+    fixture.detectChanges();
+    expect(panel.mode()).toBe('cards');
+    expect(panel.overlay()).toBeNull();
+  });
+
+  it('navigationSubscriptionsAreDisposedWithThePanel', () => {
+    render();
+    fixture.destroy();
+    expect(() => navigation.next(new NavigationStart(2, '/admin/llm/models'))).not.toThrow();
+    expect(navigation.observed).toBe(false);
+  });
+  it.each(['view', 'route'] as const)(
+    'closesTheActualActionsMenuAndBackdropOnChange: %s',
+    change => {
+      const host = render();
+      host.querySelector<HTMLButtonElement>('generic-dropdown button')!.click();
+      fixture.detectChanges();
+      expect(document.querySelector('[role="menu"]')).not.toBeNull();
+      if (change === 'view') {
+        panel.setMode(panel.mode() === 'cards' ? 'list' : 'cards');
+      } else {
+        navigation.next(new NavigationStart(2, '/admin/llm/calibration'));
+      }
+      fixture.detectChanges();
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+      expect(document.querySelector('.cdk-overlay-backdrop-showing')).toBeNull();
+      panel.setMode('cards');
+    },
+  );
+
+  it('anInvalidStoredViewCannotOpenAnOverlayOrBlockNavigation', () => {
+    const key = 'tpi.view.admin.llmProviders';
+    const previous = localStorage.getItem(key);
+    localStorage.setItem(key, 'invalid');
+    try {
+      const host = render();
+      expect(panel.mode()).toBe('cards');
+      expect(panel.overlay()).toBeNull();
+      expect(host.querySelector('[role="dialog"]')).toBeNull();
+      expect(() => navigation.next(new NavigationStart(2, '/admin/llm/models'))).not.toThrow();
+    } finally {
+      if (previous === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, previous);
+    }
+  });
+
+  it('aViewPreferenceWriteFailureDoesNotKeepAnOverlayOpen', () => {
+    render();
+    panel.onAction(GROQ_CARD, 'detail');
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage blocked');
+    });
+    try {
+      expect(() => panel.setMode('list')).not.toThrow();
+      fixture.detectChanges();
+      expect(panel.mode()).toBe('list');
+      expect(panel.overlay()).toBeNull();
+    } finally {
+      write.mockRestore();
+      panel.setMode('cards');
+    }
   });
 });

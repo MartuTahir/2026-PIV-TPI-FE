@@ -180,6 +180,7 @@ export class ContentPreviewComponent {
     const preview = this.preview();
     if (preview.kind !== 'markdown') return [];
     return renderMarkdown(preview.text, {
+      hardLineBreaks: false,
       links: { baseUrl: this.document.baseURI, newTabLabel: this.newTabLabel() },
     });
   });

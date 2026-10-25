@@ -10,11 +10,11 @@ import {
   signal,
   TemplateRef,
   untracked,
-  viewChild,
+  viewChildren,
 } from '@angular/core';
-import { formatDate, NgTemplateOutlet } from '@angular/common';
+import { formatDate } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { map, Observable, of, switchMap } from 'rxjs';
+import { finalize, map, Observable, of, switchMap } from 'rxjs';
 
 import { type GenericSelectOption } from '@2026-p4-fe/ui';
 
@@ -34,25 +34,26 @@ import {
   PersonalKeyUse,
 } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
+import {
+  admitsPersonalModel,
+  FUNCTION_OF_USE,
+  noPersonalModelsKey,
+  PERSONAL_KEY_USES,
+  tutorFallbackOf,
+} from '../../../admin/slices/10-llm-models/data-access/personal-key-uses';
 import { PersonalKeyRow } from '../../data-access/personal-key-row.models';
 import { CourseAiModelsComponent } from '../../ui/course-ai-models/course-ai-models.component';
 import { PersonalKeyUseComponent } from '../../ui/personal-key-use/personal-key-use.component';
 
-/** The uses that already show their key controls; the rest of the uses arrive with F2. */
-type ShownUse = 'generator' | 'tutor';
-const USES: readonly ShownUse[] = ['generator', 'tutor'];
+/** Every use has its key controls in the drawer of the card of its function. */
+const USES = PERSONAL_KEY_USES;
 
-/** The course function each personal-key use runs, to look up the models recommended for it. */
-const FUNCTION_OF_USE: Readonly<Record<PersonalKeyUse, LlmFunction>> = {
-  generator: 'GENERATOR',
-  tutor: 'TUTOR',
-  moderator: 'MODERATOR',
-  authoring: 'AUTHORING',
-  practical_grader: 'PRACTICAL_GRADER',
-  open_answer_grader: 'OPEN_ANSWER_GRADER',
-  agent: 'AGENT',
-  evaluator: 'EVALUATOR',
+/** Message when my key failed in a use; the uses not listed say the platform answered. */
+const FAILURE_KEY: Partial<Record<PersonalKeyUse, string>> = {
+  tutor: 'courses.aiSettings.personal.failedTutor',
+  generator: 'courses.aiSettings.personal.failedGenerator',
 };
+const FAILURE_KEY_DEFAULT = 'courses.aiSettings.personal.failedPlatform';
 
 /** Provider key of the embeddings that run inside llm-service. */
 const LOCAL_EMBEDDINGS = 'onnx-local';
@@ -65,7 +66,7 @@ const LOCAL_EMBEDDINGS = 'onnx-local';
  */
 @Component({
   selector: 'app-course-ai-panel',
-  imports: [CourseAiModelsComponent, NgTemplateOutlet, PersonalKeyUseComponent],
+  imports: [CourseAiModelsComponent, PersonalKeyUseComponent],
   templateUrl: './course-ai-panel.component.html',
   styleUrl: './course-ai-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -92,6 +93,8 @@ export class CourseAiPanelComponent {
   /** Picked model per use, before turning it on. */
   readonly picked = signal<Partial<Record<PersonalKeyUse, string>>>({});
   readonly busy = signal<Partial<Record<PersonalKeyUse, boolean>>>({});
+  /** Keys whose connection test is in flight: until it answers their recommendations are unknown. */
+  private readonly discovering = signal<ReadonlySet<string>>(new Set());
   private readonly asked = new Set<string>();
 
   /** My keys that can answer chat: the local ONNX one only runs embeddings. */
@@ -110,35 +113,38 @@ export class CourseAiPanelComponent {
       label: `${choice.providerName} · ${choice.modelId}`,
     })),
   );
-  /** Same models for both uses, the ones recommended for that use first and badged. */
-  readonly optionsByUse = computed<Record<ShownUse, GenericSelectOption[]>>(() => {
-    const recommended = this.i18n.t('admin.llm.functions.recommended');
-    const optionsFor = (use: PersonalKeyUse): GenericSelectOption[] => {
-      const fits = (choice: ModelChoice): boolean =>
-        choice.recommendedFor.includes(FUNCTION_OF_USE[use]);
-      const picked = this.pickedOf(use);
-      return [...this.choices()]
-        .sort((a, b) => Number(fits(b)) - Number(fits(a)))
-        .map(choice => ({
-          value: choice.ref,
-          label: `${choice.providerName} · ${choice.modelId}`,
-          // A text badge with its own accessible name, not only a color or the star.
-          // The picked row already carries the listbox check: its badge would sit out of line.
-          ...(fits(choice) && choice.ref !== picked
-            ? {
-                badge: {
-                  label: `☆ ${recommended}`,
-                  tone: 'primary' as const,
-                  ariaLabel: recommended,
-                },
-              }
-            : {}),
-        }));
-    };
-    return Object.fromEntries(USES.map(use => [use, optionsFor(use)])) as Record<
-      ShownUse,
-      GenericSelectOption[]
-    >;
+  /**
+   * Models each use can turn on: only the recommended ones where llm-service recommends one, the
+   * model the administration already calibrated for the evaluator (the server checks the rest),
+   * and any chat model elsewhere.
+   */
+  readonly optionsByUse = computed<Record<PersonalKeyUse, GenericSelectOption[]>>(() => {
+    const evaluatorModel = this.evaluatorModelId();
+    return Object.fromEntries(
+      USES.map(use => [
+        use,
+        this.choices()
+          .filter(choice => admitsPersonalModel(use, choice, evaluatorModel))
+          .map(choice => ({
+            value: choice.ref,
+            label: `${choice.providerName} · ${choice.modelId}`,
+          })),
+      ]),
+    ) as Record<PersonalKeyUse, GenericSelectOption[]>;
+  });
+  /** A resource in error throws on value(): the key controls must survive the course models failing. */
+  private readonly courseModelsLoaded = computed(
+    () => !this.assignments.error() && !this.deployments.error(),
+  );
+  /** Model the course evaluator runs, the only one a personal key may use there. */
+  private readonly evaluatorModelId = computed<string | null>(() => {
+    if (!this.courseModelsLoaded()) {
+      return null;
+    }
+    const id = this.assignments
+      .value()
+      .find(item => item.function === 'EVALUATOR')?.principalModelDeploymentId;
+    return this.deployments.value().find(item => item.id === id)?.modelId ?? null;
   });
   readonly hasKeys = computed(() => !this.cards.error() && this.cards.value().length > 0);
   /** The cards wait for the assignments; the key controls only need the activations to be there. */
@@ -150,17 +156,34 @@ export class CourseAiPanelComponent {
   readonly deploymentsFailed = computed(() => !!this.deployments.error());
   readonly keysFailed = computed(() => !!this.cards.error());
 
+  /** What the course runs for the tutor when the personal key fails: principal, then backups. */
+  readonly tutorFallback = computed(() =>
+    this.courseModelsLoaded()
+      ? tutorFallbackOf(this.assignments.value(), this.deployments.value())
+      : [],
+  );
+
+  /** The chain only matters while my key is the one answering: it is where the key falls back to. */
+  fallbackOf(use: PersonalKeyUse): string[] {
+    const row = this.rowFor(use);
+    const live = row.state === 'mine' && row.activation?.status === 'ACTIVE';
+    return use === 'tutor' && live ? this.tutorFallback() : [];
+  }
+
   readonly rows = computed<PersonalKeyRow[]>(() =>
     USES.map(use => this.rowOf(use, this.activations.value())),
   );
 
-  private readonly tutorKey = viewChild.required<TemplateRef<unknown>>('tutorKey');
-  private readonly generatorKey = viewChild.required<TemplateRef<unknown>>('generatorKey');
+  /** One drawer content per use, in the order of `USES` (the order they are declared in). */
+  private readonly slots = viewChildren('slot', { read: TemplateRef });
   /** Where each use of a key lives: in the drawer of the card of its function. */
-  readonly extras = computed<Partial<Record<LlmFunction, TemplateRef<unknown>>>>(() => ({
-    [FUNCTION_OF_USE.tutor]: this.tutorKey(),
-    [FUNCTION_OF_USE.generator]: this.generatorKey(),
-  }));
+  readonly extras = computed<Partial<Record<LlmFunction, TemplateRef<unknown>>>>(() => {
+    const slots = this.slots();
+    // Until every slot is rendered the index would pair a template with the wrong use.
+    return slots.length === USES.length
+      ? Object.fromEntries(slots.map((slot, index) => [FUNCTION_OF_USE[USES[index]], slot]))
+      : {};
+  });
 
   constructor() {
     effect(() => {
@@ -172,32 +195,36 @@ export class CourseAiPanelComponent {
   }
 
   /**
-   * @param use generator or tutor
-   * @returns the models its select offers
+   * The recommendations only arrive with the connection test of each key, and the evaluator only
+   * knows its model once the assignments and the deployments are here.
+   *
+   * @param use a use of the personal key
+   * @returns whether its models are still being worked out
    */
-  optionsOf(use: ShownUse): GenericSelectOption[] {
-    return this.optionsByUse()[use];
+  modelsPendingOf(use: PersonalKeyUse): boolean {
+    const evaluatorPending =
+      use === 'evaluator' && (this.assignments.isLoading() || this.deployments.isLoading());
+    return this.discovering().size > 0 || evaluatorPending;
+  }
+
+  /**
+   * @param use a use of the personal key
+   * @returns what to say when no model of the teacher's keys can be turned on for it
+   */
+  noModelsKey(use: PersonalKeyUse): string {
+    return noPersonalModelsKey(use);
   }
 
   /**
    * @param use generator or tutor
-   * @returns whether turning it on or off is in flight
-   */
-  busyOf(use: PersonalKeyUse): boolean {
-    return this.busy()[use] ?? false;
-  }
-
-  /**
-   * @param use generator or tutor
-   * @returns the model picked for it, or the one it already runs with
+   * @returns the model picked for it, or the one it already runs with; only one its select offers,
+   *   so a model the use no longer admits is never turned on again
    */
   pickedOf(use: PersonalKeyUse): string {
-    const picked = this.picked()[use];
-    if (picked !== undefined) {
-      return picked;
-    }
+    const offered = new Set(this.optionsByUse()[use].map(option => option.value));
     const current = this.rows().find(row => row.use === use)?.activation?.model?.modelDeploymentId;
-    return this.choices().find(choice => choice.deploymentId === current)?.ref ?? '';
+    const running = this.choices().find(choice => choice.deploymentId === current)?.ref;
+    return [this.picked()[use], running].find(ref => ref !== undefined && offered.has(ref)) ?? '';
   }
 
   /**
@@ -266,6 +293,30 @@ export class CourseAiPanelComponent {
       });
   }
 
+  /**
+   * "Probar": a real call with my key that reopens it if the platform had suspended it.
+   *
+   * @param use the use of the key
+   */
+  probe(use: PersonalKeyUse): void {
+    this.setBusy(use, true);
+    this.models
+      .probePersonalKey(this.courseId(), use)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.setBusy(use, false);
+          this.toast.success(
+            this.i18n.t('courses.aiSettings.personal.reopened'),
+            this.i18n.t(`courses.aiSettings.personal.uses.${use}.title`),
+          );
+          this.activations.reload();
+          this.changed.emit();
+        },
+        error: (failure: unknown) => this.fail(use, failure),
+      });
+  }
+
   /** "Mis keys" changed on the same page: a new key offers its models, a removed one stops. */
   refreshKeys(): void {
     this.asked.clear();
@@ -312,26 +363,60 @@ export class CourseAiPanelComponent {
         use,
         state: 'other',
         activation,
-        summary: this.i18n.t('courses.aiSettings.personal.otherActive'),
+        summary: this.i18n.t(
+          activation.status === 'SUSPENDED'
+            ? 'courses.aiSettings.personal.otherSuspended'
+            : 'courses.aiSettings.personal.otherActive',
+        ),
         failure: '',
       };
     }
-    const summary =
-      activation.status === 'UNAVAILABLE' || !activation.model
-        ? this.i18n.t('courses.aiSettings.personal.unavailable')
-        : this.i18n.t('courses.aiSettings.personal.mineActive', {
-            key: activation.model.credentialName,
-            model: activation.model.modelId,
-          });
+    const summary = this.summaryOfMine(activation);
     const failure = activation.lastFailureAt
-      ? this.i18n.t(
-          use === 'tutor'
-            ? 'courses.aiSettings.personal.failedTutor'
-            : 'courses.aiSettings.personal.failedGenerator',
-          { date: formatDate(activation.lastFailureAt, 'dd/MM/yyyy HH:mm', this.i18n.locale()) },
-        )
+      ? this.i18n.t(FAILURE_KEY[use] ?? FAILURE_KEY_DEFAULT, {
+          date: this.formatAt(activation.lastFailureAt),
+        })
       : '';
     return { use, state: 'mine', activation, summary, failure };
+  }
+
+  private summaryOfMine(activation: PersonalKeyActivation): string {
+    if (activation.status === 'SUSPENDED') {
+      return this.suspendedSummary(activation);
+    }
+    if (activation.status === 'UNAVAILABLE' || !activation.model) {
+      return this.i18n.t('courses.aiSettings.personal.unavailable');
+    }
+    return this.i18n.t('courses.aiSettings.personal.mineActive', {
+      key: activation.model.credentialName,
+      model: activation.model.modelId,
+    });
+  }
+
+  /** Why the platform cut the key and when it can come back, in words. */
+  private suspendedSummary(activation: PersonalKeyActivation): string {
+    const sinceDate = this.formatAt(activation.suspendedAt);
+    const since = sinceDate
+      ? this.i18n.t('courses.aiSettings.personal.sinceDate', { date: sinceDate })
+      : '';
+    const until = this.formatAt(activation.suspendedUntil);
+    if (activation.suspendedReason === 'REPEATED_FAILURES') {
+      return this.i18n.t(
+        until
+          ? 'courses.aiSettings.personal.suspendedFailuresUntil'
+          : 'courses.aiSettings.personal.suspendedFailures',
+        { since, until },
+      );
+    }
+    return this.i18n.t('courses.aiSettings.personal.suspendedQuota', { since });
+  }
+
+  /** A date for the screen, or empty when the backend sent none or an unreadable one. */
+  private formatAt(iso: string | null | undefined): string {
+    if (!iso || Number.isNaN(Date.parse(iso))) {
+      return '';
+    }
+    return formatDate(iso, 'dd/MM/yyyy HH:mm', this.i18n.locale());
   }
 
   /** Deployment id of the picked model, registering it when it is only discovered. */
@@ -349,9 +434,19 @@ export class CourseAiPanelComponent {
       return;
     }
     this.asked.add(credentialId);
+    this.discovering.update(current => new Set(current).add(credentialId));
     this.providers
       .testExisting(MINE_SCOPE, credentialId, { quiet: true })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        finalize(() =>
+          this.discovering.update(current => {
+            const next = new Set(current);
+            next.delete(credentialId);
+            return next;
+          }),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: result =>
           this.discovered.update(current => ({ ...current, [credentialId]: result.models })),

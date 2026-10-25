@@ -33,6 +33,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { describeCalibrationError } from '../../../../data-access/calibration-facade';
 import {
   CalibrationRun,
@@ -66,6 +67,15 @@ const SCORE_FORMAT = '1.0-2';
  * did judge the model: it is "Desaprobado", not "Con error".
  */
 export const NOT_PASSED_CODE = 'PAR14_NOT_MET';
+
+/** Time between refreshes of the runs list while a run has not finished yet. */
+export const RUNS_REFRESH_MS = 5000;
+
+/** Refreshes to wait for a started run to be listed before giving up on it (one minute). */
+export const STARTED_RUN_MAX_WAITS = 12;
+
+/** States llm-service gives a run that has not finished: QUEUED until a worker takes it, then RUNNING. */
+const UNFINISHED_STATES: ReadonlySet<string> = new Set(['QUEUED', 'RUNNING']);
 
 /** Promotion states with their own text; any other one is shown as it came, never as a key. */
 const PROMOTION_STATES: ReadonlySet<string> = new Set(['PROMOTED', 'ACTIVATED', 'FAILED', 'NONE']);
@@ -228,6 +238,61 @@ export class GoldenSetRunsPageComponent {
   /** Whether a start request is in flight. */
   readonly isStarting = signal(false);
 
+  /** Id of the last run started from this page, as the start answer reported it. */
+  private readonly startedRunId = signal<string | null>(null);
+
+  /**
+   * Whether the list is still behind llm-service: a run is queued or running, or the run just
+   * started is not listed yet. The start answers 202 and the run advances in the background, so
+   * one reload after it left the table frozen in QUEUED while the detail showed the progress.
+   */
+  readonly hasUnfinishedRuns = computed<boolean>(() => {
+    const rows = this.runRows();
+    const started = this.startedRunId();
+    return (
+      rows.some(run => UNFINISHED_STATES.has(readRunVerdict(run) ?? '')) ||
+      (started !== null && !rows.some(run => readRunId(run) === started))
+    );
+  });
+
+  /** Refreshes that found the started run still missing from the list. */
+  private startedRunWaits = 0;
+
+  constructor() {
+    // Refreshes the list until every run finished. pollEvery skips the ticks while the tab is
+    // hidden or a load is in flight, and stops when the page is destroyed.
+    // ponytail: fixed interval; switch to backoff or server push if many admins watch long runs.
+    pollEvery(() => this.refreshUnfinishedRuns(), {
+      intervalMs: RUNS_REFRESH_MS,
+      isBusy: () => this.runs.isLoading(),
+    });
+  }
+
+  /**
+   * One tick of the refresh: reads the list again while it is behind llm-service. A failed load
+   * stops it (the retry callout takes over). The started run is forgotten once it is listed, or
+   * after {@link STARTED_RUN_MAX_WAITS} refreshes without it, so a run the list never shows does
+   * not keep the page asking forever.
+   */
+  private refreshUnfinishedRuns(): void {
+    // `error()` first: `value()` throws while the query is in error.
+    if (this.runs.error()) {
+      return;
+    }
+    const started = this.startedRunId();
+    if (started !== null) {
+      const listed = this.runRows().some(run => readRunId(run) === started);
+      if (listed || this.startedRunWaits >= STARTED_RUN_MAX_WAITS) {
+        this.startedRunId.set(null);
+      } else {
+        this.startedRunWaits++;
+      }
+    }
+    if (this.hasUnfinishedRuns()) {
+      this.runs.reload();
+    }
+  }
+
   /** Per-dimension errors of the selected run. */
   readonly selectedDimensionErrors = computed<DimensionError[]>(() => {
     const run = this.selectedRun();
@@ -292,8 +357,10 @@ export class GoldenSetRunsPageComponent {
       .startRun()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        next: started => {
           this.isStarting.set(false);
+          this.startedRunWaits = 0;
+          this.startedRunId.set(started ? (readRunId(started) ?? null) : null);
           this.runs.reload();
           this.successMessage.set(this.i18n.t('admin.calibration.runs.started'));
         },

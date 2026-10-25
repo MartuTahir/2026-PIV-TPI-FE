@@ -38,6 +38,7 @@ import {
 } from '../../ui/section-resource-list/section-resource-list.component';
 import {
   RoadmapSectionNodesComponent,
+  nodeRequirementsOf,
   type ResourceTarget,
   type SectionResource,
 } from '../../../roadmap/embeds';
@@ -373,11 +374,41 @@ export class SectionResourcesContainerComponent {
     return node.type === 'practical-challenge' ? 'swords' : 'quiz';
   }
 
-  /** Line under the challenge name: only its kind of challenge, never its difficulty or XP. */
+  /** Line under the challenge name: kind of challenge, obligatoriedad, and prerequisites (#581). */
   challengeDetails(node: Activity): string {
     this.i18n.lang();
-    return node.type ? this.i18n.t(NODE_TYPE_LABEL[node.type]) : '';
+    const parts: string[] = [];
+    if (node.type) {
+      parts.push(this.i18n.t(NODE_TYPE_LABEL[node.type]));
+    }
+    if (this.store) {
+      const summary = nodeRequirementsOf(node, this.store, this.i18n);
+      parts.push(summary.mandatoryLabel);
+      parts.push(summary.ruleText);
+    }
+    return parts.join(' · ');
   }
+
+  /** Map of course content id to formatted obligatoriedad and requirements for reading nodes (#581). */
+  readonly resourceRequirements = computed<ReadonlyMap<string, string>>(() => {
+    const store = this.store;
+    const unit = this.unit();
+    if (!store || !unit) return new Map();
+    const map = new Map<string, string>();
+    const theoryNodes = unit.activities.filter(a => a.type === 'theory');
+    for (const content of this.contents()) {
+      const node = theoryNodes.find(n =>
+        content.type === 'FILE'
+          ? n.contentId === content.id
+          : !!content.externalUrl && n.resourceUrl === content.externalUrl,
+      );
+      if (node) {
+        const summary = nodeRequirementsOf(node, store, this.i18n);
+        map.set(content.id, summary.formatted);
+      }
+    }
+    return map;
+  });
   readonly contentsResource = this.contentService.listSectionContents(
     () => this.courseCohortId(),
     () => this.courseSectionId(),

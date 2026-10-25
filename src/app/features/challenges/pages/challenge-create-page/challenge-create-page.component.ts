@@ -54,7 +54,7 @@ import {
   creatablePracticalTypes,
   isCreatablePracticalType,
 } from '../../practical-challenges/data-access/practical-challenges.models';
-import { isInlineType } from '../../practical-challenges/data-access/inline-attempt.models';
+import { isKeyAuthoredType } from '../../practical-challenges/data-access/inline-attempt.models';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
 import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
@@ -1027,9 +1027,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    * context in the query string so it can offer the way back.
    */
   private openAuthoring(createdChallenge: Challenge): Promise<boolean> {
-    // An inline challenge (bug hunting, code completion) is authored with its answer key editor,
+    // Inline and SQL challenges are authored with their answer key editor,
     // which lives on the setup page; the template editor would only redirect it there.
-    const practicalScreen = isInlineType(this.practicalType()) ? 'setup' : 'edit';
+    const practicalScreen = isKeyAuthoredType(this.practicalType()) ? 'setup' : 'edit';
     const path =
       createdChallenge.type === 'PRACTICAL'
         ? ['/challenges', 'practical', practicalScreen, createdChallenge.id]

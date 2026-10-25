@@ -38,8 +38,10 @@
           placement="bottom"
           alignment="end"
           [width]="384"
+          [closeOnOutsideClick]="!chatExpanded()"
+          [closeOnFocusOut]="!chatExpanded()"
           [open]="chatPanel.isOpen()"
-          (openChange)="$event ? chatPanel.open() : chatPanel.close()"
+          (openChange)="onChatOpenChange($event)"
         >
           <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon chat-trigger">
             <generic-icon name="chat" [size]="18" />
@@ -50,11 +52,11 @@
             }
           </span>
           <div class="chat-panel-host">
-            <app-chat-panel-page />
+            <app-chat-panel-page (expandedChange)="chatExpanded.set($event)" />
           </div>
         </generic-popover>
       }
-      <app-notification-bell />
+      <app-notification-bell [routePrefix]="routePrefix()" />
     }
 
     <div class="account" #account>
@@ -126,7 +128,7 @@
             </li>
             @if (managesAiKeys()) {
               <li>
-                <a class="menu-item" routerLink="/profile/ai-keys" (click)="closeMenu()">
+                <a class="menu-item" [routerLink]="scopePath('/profile/ai-keys')" (click)="closeMenu()">
                   <generic-icon name="key" [size]="18" />
                   {{ 'navbar.account.aiKeys' | t }}
                 </a>

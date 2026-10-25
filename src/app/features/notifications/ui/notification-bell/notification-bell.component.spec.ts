@@ -12,7 +12,9 @@ import {
 import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n, provideSwitchableI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
+import { ExternalInvitationsService } from '../../data-access/services/external-invitations.service';
 import type {
   NotificationCategoriesResponse,
   UnreadCountResponse,
@@ -158,6 +160,18 @@ describe('NotificationBellComponent', () => {
           },
         },
         { provide: ToastService, useValue: toastSpy },
+        { provide: TokenStoreService, useValue: { roles: (): string[] => [] } },
+        {
+          provide: ExternalInvitationsService,
+          useValue: {
+            pending: (): Record<string, unknown> => ({
+              value: (): unknown[] => [],
+              isLoading: (): boolean => false,
+              error: (): undefined => undefined,
+              reload: (): void => undefined,
+            }),
+          },
+        },
         provideSpanishI18n(),
       ],
     }).compileComponents();
@@ -235,7 +249,8 @@ describe('NotificationBellComponent', () => {
     await create();
     await clickTrigger();
 
-    expect(panel().querySelector('.bell-eyebrow')?.textContent).toContain('Centro de actividad');
+    expect(panel().querySelector('.bell-eyebrow')).toBeNull();
+    expect(panel().querySelector('.bell-title')?.textContent).toContain('Notificaciones');
     expect(panel().querySelector('.bell-new')?.textContent).toContain('3 nuevas');
   });
 
@@ -451,11 +466,9 @@ describe('NotificationBellComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(panel().textContent).toContain('Ninguna notificación coincide');
-    const clear = [...panel().querySelectorAll('generic-empty-state generic-button[action]')].find(
-      element => element.textContent?.includes('Limpiar filtros'),
-    );
-    (clear as HTMLElement).click();
+    expect(panel().textContent).toContain('No tienen notificaciones sin leer');
+    expect(panel().textContent).not.toContain('Limpiar filtros');
+    fixture.componentInstance.clearFilters();
     fixture.detectChanges();
 
     expect(http.params.at(-1)).toEqual({ page: 0, size: 10 });
@@ -553,6 +566,19 @@ describe('NotificationBellComponent', () => {
       extras: { queryParams: { tab: 'channels' } },
     });
     expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
+  });
+
+  it('keeps invitation navigation within the active organization namespace', async () => {
+    await create();
+    fixture.componentRef.setInput('routePrefix', '/o/utn');
+    fixture.detectChanges();
+
+    fixture.componentInstance.openInvitations();
+
+    expect(navigatedCommands[0]).toEqual({
+      commands: ['/o/utn/notifications'],
+      extras: { queryParams: { tab: 'invitations' } },
+    });
   });
 
   it('renders no direct action for a legacy actionable notification', async () => {

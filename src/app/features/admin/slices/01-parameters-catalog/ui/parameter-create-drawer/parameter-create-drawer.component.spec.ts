@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ParameterCreateDrawerComponent } from './parameter-create-drawer.component';
+import type { ParameterCapability } from '../../data-access/parameter-definition-creation.models';
 
 describe('ParameterCreateDrawerComponent', () => {
   let fixture: ComponentFixture<ParameterCreateDrawerComponent>;
@@ -624,9 +625,11 @@ describe('ParameterCreateDrawerComponent', () => {
 
   it('resets form fields and touched state when reopened', () => {
     // GIVEN
+    const manualCapabilityKey = component.capabilityOptions()[0].value;
     component.paramKey.set('PAR-99');
     component.name.set('Nuevo');
     component.defaultValue.set('5');
+    component.selectedCapabilityKey.set('custom.key');
     component.touched.set(true);
     fixture.detectChanges();
 
@@ -640,6 +643,103 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(component.paramKey()).toBe('');
     expect(component.name()).toBe('');
     expect(component.defaultValue()).toBe('');
+    expect(component.selectedCapabilityKey()).toBe(manualCapabilityKey);
     expect(component.touched()).toBe(false);
+  });
+
+  it('shows empty capabilities hint when microservice has no capabilities', () => {
+    fixture.componentRef.setInput('capabilities', []);
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('no tiene capacidades declaradas');
+  });
+
+  it('shows a recoverable error instead of the empty state when capabilities fail to load', () => {
+    fixture.componentRef.setInput('capabilities', []);
+    fixture.componentRef.setInput('capabilitiesFailed', true);
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('No se pudieron cargar las capacidades');
+    expect(element.textContent).not.toContain('no tiene capacidades declaradas');
+  });
+
+  it('retries a failed capabilities lookup when requested', () => {
+    fixture.componentRef.setInput('capabilitiesFailed', true);
+    fixture.detectChanges();
+    const retry = vi.fn();
+    component.retryCapabilities.subscribe(retry);
+
+    element.querySelector<HTMLButtonElement>('generic-button button')?.click();
+
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('renders rejected callout when microservice has rejected capabilities', () => {
+    fixture.componentRef.setInput('rejectedCapabilities', [
+      { param_key: 't10.bad_key', code: 'INVALID_KEY' },
+    ]);
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('t10.bad_key');
+    expect(element.textContent).not.toContain('INVALID_KEY');
+    expect(element.textContent).toContain('No se pudo cargar esta definición');
+  });
+
+  it('locks fields and pre-fills values when a READY capability is selected', () => {
+    fixture.componentRef.setInput('capabilities', [
+      {
+        param_key: 't10.unit.characters_limit',
+        name: 'Límite de personajes',
+        description: 'Cantidad máxima de personajes',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 6,
+        validation_rules: { min: 1, max: 12 },
+        readiness: 'READY',
+        status: 'OFFERED',
+        drift: false,
+      } satisfies ParameterCapability,
+    ]);
+    fixture.detectChanges();
+
+    component.onCapabilityChange('t10.unit.characters_limit');
+    fixture.detectChanges();
+
+    expect(component.paramKey()).toBe('t10.unit.characters_limit');
+    expect(component.name()).toBe('Límite de personajes');
+    expect(component.defaultValue()).toBe('6');
+    expect(component.minVal()).toBe('1');
+    expect(component.maxVal()).toBe('12');
+    expect(component.isCapabilityLocked()).toBe(true);
+  });
+
+  it('shows planned callout when a PLANNED capability is selected', () => {
+    fixture.componentRef.setInput('capabilities', [
+      {
+        param_key: 't10.unit.characters_limit',
+        name: 'Límite de personajes',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 6,
+        readiness: 'PLANNED',
+        status: 'OFFERED',
+        drift: false,
+      } satisfies ParameterCapability,
+    ]);
+    fixture.detectChanges();
+
+    component.onCapabilityChange('t10.unit.characters_limit');
+    fixture.detectChanges();
+
+    expect(component.isCapabilityLocked()).toBe(true);
+    expect(element.textContent).toContain('Capacidad planificada');
+  });
+
+  it('does not describe a missing microservice as a successful empty catalog', () => {
+    component.ownerMicroservice.set('');
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('Seleccioná un microservicio');
+    expect(element.textContent).not.toContain('no tiene capacidades declaradas');
   });
 });

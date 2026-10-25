@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { routes } from './app.routes';
+import { provideSpanishI18n } from './core/i18n/i18n-testing';
 import { TokenStoreService } from './core/services/token-store.service';
 
 /**
@@ -22,6 +24,8 @@ async function navigateAs(
       provideRouter(routes),
       provideHttpClient(),
       provideHttpClientTesting(),
+      // The section routes title the tab from the sidebar names, read through I18nPort.
+      provideSpanishI18n(),
       {
         provide: TokenStoreService,
         useValue: {
@@ -114,6 +118,13 @@ describe('app routes', () => {
     it('stays on the not-found page for an unknown path', async () => {
       expect(await navigateAs(true, '/does-not-exist')).toBe('/does-not-exist');
     });
+
+    for (const url of ['/accounting', '/accounting/movements', '/accounting/inventory']) {
+      it(`titles the tab of ${url} after its sidebar entry, as the other sections do`, async () => {
+        expect(await navigateAs(true, url)).toBe(url);
+        expect(TestBed.inject(Title).getTitle()).toBe('Inventario');
+      });
+    }
 
     for (const url of PUBLIC_SCREENS) {
       it(`still reaches the public screen ${url} with its URL intact`, async () => {

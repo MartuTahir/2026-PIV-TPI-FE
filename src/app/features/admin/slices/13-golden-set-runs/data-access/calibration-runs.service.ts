@@ -6,7 +6,7 @@ import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 import { GOLDEN_SET_API_BASE } from '../../../data-access/calibration-facade';
-import { toRunDetail } from './calibration-run.models';
+import { CalibrationRun, toRunDetail } from './calibration-run.models';
 
 /** Endpoint of the institutional calibration runs of llm-service (T07). */
 export const CALIBRATION_RUNS_ENDPOINT = `${GOLDEN_SET_API_BASE}/runs`;
@@ -49,13 +49,17 @@ export class CalibrationRunsService {
    * the evaluator candidate with the institutional profile. A fresh `Idempotency-Key`
    * per click: llm-service requires it so a retried request does not queue twice.
    *
-   * @returns the started run, as T07 reports it.
+   * @returns the started run, as T07 reports it; null when the answer has no body.
    */
-  startRun(): Observable<unknown> {
-    return this.httpService.post<unknown, void>(CALIBRATION_RUNS_ENDPOINT, undefined, {
-      context: this.requestContext(),
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
-    });
+  startRun(): Observable<CalibrationRun | null> {
+    return this.httpService.post<CalibrationRun | null, void>(
+      CALIBRATION_RUNS_ENDPOINT,
+      undefined,
+      {
+        context: this.requestContext(),
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+      },
+    );
   }
 
   /**

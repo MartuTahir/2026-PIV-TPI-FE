@@ -26,7 +26,7 @@
     }
 
     <section class="band" [attr.aria-label]="'admin.backoffice.home.stats.label' | t">
-      <a class="stat" routerLink="/admin/alerts">
+      <a class="stat" [routerLink]="scopePath('/admin/alerts')">
         <generic-stat
           icon="alert"
           [label]="'admin.backoffice.home.stats.alerts.label' | t"
@@ -57,7 +57,7 @@
           "
         />
       </a>
-      <a class="stat" routerLink="/admin/reports/kpis">
+      <a class="stat" [routerLink]="scopePath('/admin/reports/kpis')">
         <generic-stat
           icon="star"
           [label]="'admin.backoffice.home.stats.csat.label' | t"
@@ -67,7 +67,7 @@
         />
       </a>
       @if (canReadSourcesFreshness) {
-        <a class="stat" routerLink="/admin/ingestion">
+        <a class="stat" [routerLink]="scopePath('/admin/ingestion')">
           <generic-stat
             icon="clock"
             [label]="'admin.backoffice.home.stats.data.label' | t"
@@ -91,7 +91,10 @@
           [attr.aria-busy]="attentionState() === 'loading'"
         >
           <div class="panel-head">
-            <h3 id="attention-title">{{ 'admin.backoffice.home.attention.title' | t }}</h3>
+            <div class="title-row">
+              <h3 id="attention-title">{{ 'admin.backoffice.home.attention.title' | t }}</h3>
+              <app-help-hint [topic]="help.attentionQueue" />
+            </div>
             <span class="meta">{{ 'admin.backoffice.home.attention.sub' | t }}</span>
           </div>
           @switch (attentionState()) {
@@ -112,8 +115,11 @@
         @if (canReadPlatformAudit) {
           <section class="changes" aria-labelledby="changes-title">
             <div class="panel-head">
-              <h3 id="changes-title">{{ 'admin.backoffice.home.changes.title' | t }}</h3>
-              <a class="panel-link" routerLink="/platform/audit">
+              <div class="title-row">
+                <h3 id="changes-title">{{ 'admin.backoffice.home.changes.title' | t }}</h3>
+                <app-help-hint [topic]="help.recentChanges" />
+              </div>
+              <a genericButton variant="secondary" size="sm" routerLink="/platform/audit">
                 {{ 'admin.backoffice.home.changes.link' | t }}
               </a>
             </div>
@@ -151,8 +157,11 @@
         <generic-card padding="md">
           <section aria-labelledby="risk-title" [attr.aria-busy]="riskState() === 'loading'">
             <div class="panel-head">
-              <h3 id="risk-title">{{ 'admin.backoffice.home.riskChart.title' | t }}</h3>
-              <a class="panel-link" [routerLink]="riskRoute()">
+              <div class="title-row">
+                <h3 id="risk-title">{{ 'admin.backoffice.home.riskChart.title' | t }}</h3>
+                <app-help-hint [topic]="help.academicRisk" />
+              </div>
+              <a genericButton variant="secondary" size="sm" [routerLink]="riskRoute()">
                 {{ 'admin.backoffice.home.riskChart.link' | t }}
               </a>
               @if (selectedCourse() && riskState() === 'ready') {
@@ -280,8 +289,11 @@
               [attr.aria-busy]="satisfactionState() === 'loading'"
             >
               <div class="panel-head">
-                <h3 id="csat-title">{{ 'admin.backoffice.home.csatChart.title' | t }}</h3>
-                <a class="panel-link" routerLink="/admin/reports/kpis">
+                <div class="title-row">
+                  <h3 id="csat-title">{{ 'admin.backoffice.home.csatChart.title' | t }}</h3>
+                  <app-help-hint [topic]="help.courseSatisfaction" />
+                </div>
+                <a genericButton variant="secondary" size="sm" [routerLink]="scopePath('/admin/reports/kpis')">
                   {{ 'admin.backoffice.home.csatChart.link' | t }}
                 </a>
                 <span class="meta sub">{{ 'admin.backoffice.home.csatChart.caption' | t }}</span>
@@ -329,7 +341,10 @@
                 [attr.aria-busy]="sourcesState() === 'loading'"
               >
                 <div class="panel-head">
-                  <h3 id="fresh-title">{{ 'admin.backoffice.home.freshness.title' | t }}</h3>
+                  <div class="title-row">
+                    <h3 id="fresh-title">{{ 'admin.backoffice.home.freshness.title' | t }}</h3>
+                    <app-help-hint [topic]="help.dataFreshness" />
+                  </div>
                   <span class="meta">{{ 'admin.backoffice.home.freshness.sub' | t }}</span>
                 </div>
                 @switch (sourcesState()) {
@@ -371,7 +386,7 @@
                               @if (row.stale) {
                                 <span class="late">
                                   <generic-icon name="clock" [size]="14" />
-                                  <span class="visually-hidden">
+                                  <span class="tpi-sr-only">
                                     {{ 'admin.backoffice.home.freshness.late' | t }}
                                   </span>
                                 </span>
@@ -401,12 +416,12 @@
         <ul class="quick-links">
           @if (canManageUsers) {
             <li>
-              <a routerLink="/admin/users">{{ 'admin.backoffice.sections.users' | t }}</a>
+              <a [routerLink]="scopePath('/admin/users')">{{ 'admin.backoffice.sections.users' | t }}</a>
             </li>
           }
           @if (canManageWhitelist) {
             <li>
-              <a routerLink="/admin/whitelist">{{ 'admin.backoffice.sections.whitelist' | t }}</a>
+              <a [routerLink]="scopePath('/admin/whitelist')">{{ 'admin.backoffice.sections.whitelist' | t }}</a>
             </li>
           }
         </ul>
@@ -418,7 +433,7 @@
 }
 
 <ng-template #loadingBlock let-lines="lines">
-  <span class="visually-hidden">{{ 'admin.backoffice.home.state.loading' | t }}</span>
+  <span class="tpi-sr-only">{{ 'admin.backoffice.home.state.loading' | t }}</span>
   <generic-skeleton variant="text" [lines]="lines" />
 </ng-template>
 

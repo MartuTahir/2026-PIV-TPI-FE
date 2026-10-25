@@ -47,6 +47,7 @@
         />
       } @else {
         <app-report-config-form
+          [reportLimits]="reportLimits()"
           [metrics]="metrics()"
           [courseNames]="courses.names()"
           [requiresCourse]="requiresCourse"

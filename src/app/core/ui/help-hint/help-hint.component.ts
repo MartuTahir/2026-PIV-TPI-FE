@@ -25,7 +25,7 @@ import {
   PopoverPlacement,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../i18n';
+import { I18nPort, TPipe, type I18nParams } from '../../i18n';
 import { HELP_MASCOT_SOURCE, HelpMascot, HelpTopic } from './help-hint.models';
 import { HelpMascotStage } from './mascot/help-mascot-stage.service';
 import { petSpec } from './mascot/help-mascot.catalog';
@@ -75,6 +75,9 @@ export class HelpHintComponent {
 
   /** What to explain, as translation keys. Leave it unset to pass `title` and `steps` instead. */
   readonly topic = input<HelpTopic | null>(null);
+
+  /** Values for the placeholders of the topic's title and steps, e.g. `{ max: 3 }`. */
+  readonly params = input<I18nParams>({});
 
   /** Already translated title, used when there is no `topic` (e.g. a field help built in code). */
   readonly title = input('');
@@ -132,13 +135,13 @@ export class HelpHintComponent {
   protected readonly titleText = computed(() => {
     this.i18n.lang();
     const topic = this.topic();
-    return topic ? this.i18n.t(topic.titleKey) : this.title();
+    return topic ? this.i18n.t(topic.titleKey, this.params()) : this.title();
   });
   /** Text of every step, from the topic keys or the given texts. */
   protected readonly stepTexts = computed<readonly string[]>(() => {
     this.i18n.lang();
     const topic = this.topic();
-    return topic ? topic.stepKeys.map(key => this.i18n.t(key)) : this.steps();
+    return topic ? topic.stepKeys.map(key => this.i18n.t(key, this.params())) : this.steps();
   });
   protected readonly triggerText = computed(() => {
     this.i18n.lang();

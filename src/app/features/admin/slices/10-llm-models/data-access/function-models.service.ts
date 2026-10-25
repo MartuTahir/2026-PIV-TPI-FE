@@ -392,6 +392,22 @@ export class FunctionModelsService {
   }
 
   /**
+   * "Probar": a real inference with my personal key that reopens it if it was suspended. If the
+   * provider fails its error comes back and the key stays as it was.
+   *
+   * @param courseId the course
+   * @param use the use of the key
+   * @returns the activation as it stays
+   */
+  probePersonalKey(courseId: string, use: PersonalKeyUse): Observable<PersonalKeyActivation> {
+    return this.http.post<PersonalKeyActivation>(
+      `${coursePath(courseId)}/personal-keys/${use}/probe`,
+      {},
+      { context: quiet() },
+    );
+  }
+
+  /**
    * "Volver a la configuración global".
    *
    * @param courseId the course

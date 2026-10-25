@@ -130,6 +130,8 @@ interface Editing extends Pick<
   iconKey?: IconKey;
   contentId?: string;
   difficulty?: Difficulty;
+  /** Opens the rich-content workspace immediately for a saved HTML or Markdown resource. */
+  richContentFormat?: 'html' | 'markdown';
   availableFrom?: string;
   availableUntil?: string;
   allowedRetries?: number;
@@ -277,6 +279,8 @@ export class RoadmapSectionNodesComponent {
   readonly resources = input<readonly SectionResource[]>([]);
   /** A file was clicked: the page opens it through Courses. Carries the resource id. */
   readonly openResource = output<string>();
+  /** A resource was published from the inline node editor; the host refreshes its resource list. */
+  readonly resourceUploaded = output<void>();
 
   /** Files and links of a unit, read from Courses: a reading node links to one of them. */
   readonly materialsOf = (sectionId: string): ReturnType<RoadmapStore['materialChoicesOf']> =>
@@ -284,9 +288,6 @@ export class RoadmapSectionNodesComponent {
 
   /** A material of the section that is not a node yet is removed from Courses (not the roadmap). */
   readonly removeResource = output<string>();
-  /** The code of an HTML page of the section is edited in its own page: emits its content id. */
-  readonly editHtmlPage = output<string>();
-
   /** Roadmap unit of the section; undefined until the sync brings it, or if the name is ambiguous. */
   readonly unit = computed(() => this.store.unitOfCourseSection(this.sectionTitle()));
 
@@ -1118,8 +1119,14 @@ export class RoadmapSectionNodesComponent {
       nodeType: 'theory',
       url: resource.url ?? '',
       isMandatory: true,
-      contentId: resource.kind === 'FILE' ? resource.id : undefined,
+      contentId: resource.id,
     });
+  }
+
+  /** Opens a saved HTML or Markdown resource straight in the inline source workspace. */
+  editRichContent(row: NodeRow, format: 'html' | 'markdown'): void {
+    this.edit(row);
+    this.editing.update(editing => (editing ? { ...editing, richContentFormat: format } : null));
   }
 
   /** Rules of the node of the row; a resource without node becomes its reading node first. */
@@ -1245,14 +1252,12 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * «Añadir contenido → Actividad o recurso» of the section: the node dialog for a new reading of
-   * the unit. False until the section is a unit of the roadmap, so the page can do what it did
-   * before (its resources page).
+   * «Añadir contenido → Actividad o recurso» opens the node dialog in this section or subsection.
+   * A missing roadmap zone is created or synchronized first, so the page never falls back to the
+   * separate resources screen.
    */
   addContent(): boolean {
-    const unit = this.unit();
-    if (!unit) return false;
-    this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading');
+    this.ensureUnit(unit => this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading'));
     return true;
   }
 
@@ -1286,6 +1291,12 @@ export class RoadmapSectionNodesComponent {
   /** The resource uploaded meanwhile got linked: a short floating confirmation, like the errors. */
   confirmMaterialLinked(): void {
     this.toast.show('success', this.i18n.t('entityEditor.linkedResourceToast'), undefined, 3000);
+  }
+
+  /** Refreshes the unit's resource cache after an inline upload in the node drawer. */
+  onResourceUploaded(): void {
+    this.store.loadMaterials();
+    this.resourceUploaded.emit();
   }
 
   /**
@@ -1633,7 +1644,7 @@ function readingNodeOf(resource: SectionResource): NewActivity {
     type: 'theory',
     isMandatory: true,
     resourceUrl: resource.kind === 'FILE' ? undefined : (resource.url ?? undefined),
-    contentId: resource.kind === 'FILE' ? resource.id : undefined,
+    contentId: resource.id,
   };
 }
 

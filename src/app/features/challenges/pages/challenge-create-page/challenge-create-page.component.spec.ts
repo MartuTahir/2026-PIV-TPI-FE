@@ -1583,6 +1583,13 @@ describe('ChallengeCreatePageComponent', () => {
       DESTINATION_COHORT_ID,
       'JAVASCRIPT',
     ]);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate.mock.calls[0]?.[0]).toEqual([
+      '/challenges',
+      'practical',
+      'edit',
+      mockCreatedChallenge.id,
+    ]);
     // The authoring screen and the setup hand-off learn the language from the query string.
     expect(navigate.mock.calls.at(-1)?.[1]?.queryParams).toEqual({
       courseCohortId: DESTINATION_COHORT_ID,
@@ -1635,6 +1642,11 @@ describe('ChallengeCreatePageComponent', () => {
       'SQL',
     ]);
 
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate.mock.calls[0]).toEqual([
+      ['/challenges', 'practical', 'setup', mockCreatedChallenge.id],
+      { queryParams: { courseCohortId: DESTINATION_COHORT_ID, language: 'SQL' } },
+    ]);
     component.programmingLanguage.set('JAVA');
     fixture.detectChanges();
     expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);

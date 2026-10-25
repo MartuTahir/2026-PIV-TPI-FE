@@ -1,18 +1,21 @@
 import {
   Component,
+  ChangeDetectionStrategy,
   ElementRef,
   Injector,
   afterNextRender,
   computed,
+  effect,
+  untracked,
   inject,
   linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { type Observable, defer, distinctUntilChanged, skip } from 'rxjs';
+import { type Observable, defer } from 'rxjs';
 
 import {
   GenericBadge,
@@ -106,6 +109,7 @@ function createErrorKey(err: unknown, editing = false): string {
  */
 @Component({
   selector: 'app-badges-catalog-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     PixelIconComponent,
     StudentBadgesComponent,
@@ -150,54 +154,30 @@ export class BadgesCatalogPageComponent {
     return this.paramMap()?.get('id') ?? '';
   });
 
-  private readonly _badges = signal<BadgeCatalog[]>([]);
-  protected readonly loading = signal(true);
-  protected readonly loadError = signal(false);
-  /** The catalog failed to load because the session is gone, so the message says to sign in. */
-  protected readonly loadSessionFailed = signal(false);
-  protected readonly badges = this._badges.asReadonly();
+  private readonly catalog = this.data.catalogResource(() => {
+    const cohortId = this.courseCohortId();
+    return !this.isStudent() && this.permissions.can('manageBadges') ? cohortId : undefined;
+  });
+  protected readonly badges = computed(() => (this.catalog.hasValue() ? this.catalog.value() : []));
+  protected readonly loading = computed(() => !this.isStudent() && this.catalog.isLoading());
+  protected readonly loadError = computed(
+    () =>
+      !this.isStudent() &&
+      (!this.courseCohortId() || !this.permissions.can('manageBadges') || !!this.catalog.error()),
+  );
+  protected readonly loadSessionFailed = computed(() => isSessionFailure(this.catalog.error()));
 
   constructor() {
-    this.load();
-    if (this.route.paramMap) {
-      toObservable(this.courseCohortId)
-        .pipe(skip(1), distinctUntilChanged())
-        .subscribe(() => this.load());
-    }
+    effect(() => {
+      const id = this.courseCohortId();
+      if (id && !this.isStudent() && this.permissions.can('manageBadges')) {
+        untracked(() => this.store.open(id));
+      }
+    });
   }
 
   load(): void {
-    // The student does not read the catalog (it is the professor's): «Mis insignias» loads itself
-    if (this.isStudent()) {
-      this.loading.set(false);
-      return;
-    }
-    const id = this.courseCohortId();
-    // Without `roadmap.badge.read` (the GESTOR pack) Roadmap answers 403: no request is sent.
-    if (!id || !this.permissions.can('manageBadges')) {
-      this._badges.set([]);
-      this.loading.set(false);
-      this.loadError.set(true);
-      return;
-    }
-    this.loadError.set(false);
-    this.loadSessionFailed.set(false);
-    this.loading.set(true);
-    this.store.open(id);
-    this.data.getCatalog(id).subscribe({
-      next: list => {
-        this._badges.set(list);
-        this.loading.set(false);
-        this.loadError.set(false);
-        this.loadSessionFailed.set(false);
-      },
-      error: (error: unknown) => {
-        this.loadSessionFailed.set(isSessionFailure(error));
-        this._badges.set([]);
-        this.loading.set(false);
-        this.loadError.set(true);
-      },
-    });
+    this.catalog.reload();
   }
 
   protected retry(): void {

@@ -23,10 +23,12 @@ import type { MyCohortSummary } from '../../../courses/data-access/course-cohort
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import type {
   ChannelMuteState,
+  ChatRoom,
   ChatUnreadBreakdown,
   Conversation,
   ConversationOffer,
   CourseChannel,
+  GroupInvitation,
   OpenConversationRequest,
 } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
@@ -121,6 +123,21 @@ class ChatServiceStub {
     isLoading: signal(false).asReadonly(),
     reload: (): void => undefined,
   };
+
+  readonly rooms = {
+    value: signal<readonly ChatRoom[]>([]).asReadonly(),
+    error: signal<Error | undefined>(undefined).asReadonly(),
+    isLoading: signal(false).asReadonly(),
+    reload: (): void => undefined,
+  };
+
+  groupInvitations(): Observable<GroupInvitation[]> {
+    return of([]);
+  }
+
+  messageRequests(): Observable<{ content: never[]; totalElements: number }> {
+    return of({ content: [], totalElements: 0 });
+  }
 
   fetchCourseChannel(courseId: string): Observable<CourseChannel> {
     return of({
@@ -282,7 +299,10 @@ describe('Chat panel (student, end to end)', () => {
   it('loads the course, lists the conversation with its unread count and badges the total', async () => {
     await openAndLoad();
 
-    expect(element.textContent).toContain('Matemática');
+    // No course picker: each row carries its course as a chip.
+    expect(
+      rows().every(row => row.querySelector('.conv-course')?.textContent?.trim() === 'MAT'),
+    ).toBe(true);
     expect(rows()).toHaveLength(2);
     const ana = rows().find(row => row.textContent?.includes('Ana'));
     expect(ana?.textContent).toContain('3');
@@ -567,19 +587,12 @@ describe('Chat panel (student, end to end)', () => {
       expect(unnamedControls()).toEqual([]);
     });
 
-    it('exposes the tabs as a tablist with one selected tab and its panel', async () => {
+    it('exposes the three tabs as toggle buttons with exactly one pressed', async () => {
       await openAndLoad();
 
-      const tablist = element.querySelector('[role="tablist"]');
-      const tabs = Array.from(element.querySelectorAll('[role="tab"]'));
-      expect(tablist).not.toBeNull();
-      expect(tabs).toHaveLength(2);
-      expect(tabs.filter(tab => tab.getAttribute('aria-selected') === 'true')).toHaveLength(1);
-
-      const selected = tabs.find(tab => tab.getAttribute('aria-selected') === 'true')!;
-      const panel = element.querySelector(`#${selected.getAttribute('aria-controls')}`);
-      expect(panel?.getAttribute('role')).toBe('tabpanel');
-      expect(panel?.getAttribute('aria-labelledby')).toBe(selected.id);
+      const tabs = Array.from(element.querySelectorAll<HTMLButtonElement>('.panel-tabs button'));
+      expect(tabs).toHaveLength(3);
+      expect(tabs.filter(tab => tab.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
     });
 
     it('never forces a custom tab order', async () => {

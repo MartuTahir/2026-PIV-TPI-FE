@@ -24,6 +24,7 @@ import { API } from '../config/api.config';
 import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth-context.tokens';
 import { BOOT_SESSION_CHECK, httpStatusOf } from '../interceptors/auth.interceptor';
 import { clearDevGatewayIdentity, publishDevGatewayIdentity } from './dev-gateway-identity';
+import { resetSessionState } from './session-reset';
 import { SessionNoticeService } from './session-notice.service';
 import {
   ActivateAccountRequest,
@@ -266,6 +267,7 @@ export class AuthService {
     this.userCapabilities.clearSession();
     this.tokenStore.clear(options);
     this.currentUser.set(null);
+    resetSessionState();
     this.launchHandoff.bindSession(null);
     clearDevGatewayIdentity();
   }

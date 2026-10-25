@@ -214,6 +214,49 @@ describe('ChannelMessageItemComponent', () => {
     expect(icon?.textContent?.trim()).toBe('🕒');
   });
 
+  it('renders blocked notice when status is BLOCKED for own message', () => {
+    const element = render({
+      id: '6',
+      text: 'Mensaje indebido',
+      from: 'me',
+      authorRole: 'STUDENT',
+      status: 'BLOCKED',
+    });
+
+    const article = element.querySelector('article');
+    expect(article?.classList.contains('message--blocked')).toBe(true);
+    expect(element.textContent).toContain('Tu mensaje no fue enviado porque incumple las normas.');
+    expect(element.textContent).not.toContain('Mensaje indebido');
+  });
+
+  it('renders neutral moderation notice when status is BLOCKED for third-party message', () => {
+    const element = render({
+      id: '6',
+      text: 'Mensaje indebido de otro',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'BLOCKED',
+    });
+
+    const article = element.querySelector('article');
+    expect(article?.classList.contains('message--blocked')).toBe(true);
+    expect(element.textContent).toContain('Este mensaje fue eliminado por moderación.');
+    expect(element.textContent).not.toContain('Mensaje indebido de otro');
+  });
+
+  it('renders custom displayMessage when present on BLOCKED message', () => {
+    const element = render({
+      id: '6',
+      text: 'Mensaje indebido',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'BLOCKED',
+      displayMessage: 'Contenido censurado por el moderador.',
+    });
+
+    expect(element.textContent).toContain('Contenido censurado por el moderador.');
+  });
+
   describe('profile card of the author', () => {
     const base: CourseChannelMessage = {
       id: '1',
@@ -394,6 +437,8 @@ describe('ChannelMessageItemComponent', () => {
         expect(trigger()).toBeNull();
       }
       render(delivered({ status: 'BLOCKED', from: 'me' }));
+      expect(trigger()).toBeNull();
+      render(delivered({ status: 'BLOCKED', from: 'them' }));
       expect(trigger()).toBeNull();
     });
 

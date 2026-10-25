@@ -49,11 +49,12 @@
 
 .bell-title {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: baseline;
   gap: var(--space-2);
   margin: 0;
   font-size: var(--fs-h3);
+  white-space: nowrap;
 }
 
 .bell-new {
@@ -62,11 +63,27 @@
   font-weight: 600;
 }
 
+.bell-header-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .bell-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-3);
+}
+
+.check-end ::ng-deep .tpi-check {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+
+.check-end ::ng-deep .tpi-check input {
+  inset-inline: auto 0;
 }
 
 .bell-list {
@@ -82,7 +99,8 @@
 }
 
 /* Every notice reads as a card; unread ones add the primary tint and the dot. */
-.bell-item {
+.bell-item.tpi-btn {
+  position: relative;
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
@@ -90,16 +108,32 @@
   width: 100%;
   height: auto;
   padding: var(--space-3);
-  border: 1px solid var(--border-subtle);
+  padding-inline-start: calc(var(--space-3) + 4px);
+  border: 2px solid var(--notice-accent, var(--border-subtle));
   border-radius: var(--radius-control);
   background: var(--bg-surface-alt);
+  box-shadow: none;
   color: inherit;
   text-align: left;
+  white-space: normal;
   cursor: pointer;
 }
 
-.bell-item:hover {
-  border-color: var(--tpi-border);
+.bell-item::before,
+.bell-peek::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 0;
+  width: 4px;
+  background: var(--notice-accent, var(--tpi-primary));
+  border-start-start-radius: inherit;
+  border-end-start-radius: inherit;
+  pointer-events: none;
+}
+
+.bell-item.tpi-btn:hover {
+  border-color: var(--notice-accent, var(--tpi-border));
 }
 
 .bell-item:focus-visible {
@@ -107,8 +141,12 @@
   outline-offset: 2px;
 }
 
-.bell-item-unread {
-  background: color-mix(in srgb, var(--tpi-primary) 8%, var(--bg-surface-alt));
+.bell-item-unread.tpi-btn {
+  background: color-mix(
+    in srgb,
+    var(--notice-accent, var(--tpi-primary)) 8%,
+    var(--bg-surface-alt)
+  );
 }
 
 .bell-dot {
@@ -118,7 +156,7 @@
   margin-top: var(--space-2);
   margin-inline-start: auto;
   border-radius: 50%;
-  background: var(--tpi-primary);
+  background: var(--notice-accent, var(--tpi-primary));
 }
 
 .bell-item-text,
@@ -173,6 +211,18 @@
   font-size: var(--fs-micro);
 }
 
+.bell-unread-empty {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.bell-see-all.tpi-btn,
+.bell-see-all.tpi-btn:hover {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
 /* Full card of a clamped notice, over the list while the pointer or the keyboard focus is on it.
    It lets the pointer through, so hovering it keeps the notice underneath hovered. */
 .bell-peek {
@@ -184,7 +234,8 @@
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--tpi-primary);
+  border: 2px solid var(--notice-accent, var(--tpi-primary));
+  border-inline-start-width: 3px;
   border-radius: var(--radius-control);
   background: var(--tpi-surface);
   box-shadow: var(--shadow-card);

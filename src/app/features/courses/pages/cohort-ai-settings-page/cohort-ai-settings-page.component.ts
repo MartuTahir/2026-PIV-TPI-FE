@@ -21,15 +21,16 @@ import {
 import { LlmProvidersPanelComponent } from '../../../admin/slices/09-llm-providers/pages/llm-providers-panel/llm-providers-panel.component';
 import { LlmFunctionsPanelComponent } from '../../../admin/slices/10-llm-models/pages/llm-functions-panel/llm-functions-panel.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { MyKeysConsumptionComponent } from '../my-keys-consumption/my-keys-consumption.component';
 import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.component';
 
 /** The two tabs of a teacher's course AI, in the order of the Backoffice (providers, then models). */
 export type CourseAiTab = 'providers' | 'models';
 
 /**
- * Curso → Configuración → IA del curso. Since 2026-10-21 a teacher turns on their personal key
- * ("Tu key en este curso") only for what they generate and for the students' tutor, and sees the
- * rest of the course AI read only, on the same cards the platform screen uses. The keys live in
+ * Curso → Configuración → IA del curso. A teacher sees the course AI read only, on the same cards
+ * the platform screen uses, and turns on their personal key ("Tu key en este curso") in the card of
+ * any function. The keys live in
  * their account ("Mis keys") and are managed here with the same providers panel as there. The page
  * has two tabs like the Backoffice (providers, models). Only an ADMIN changes the platform models of
  * the course.
@@ -42,6 +43,7 @@ export type CourseAiTab = 'providers' | 'models';
     GenericTabs,
     LlmFunctionsPanelComponent,
     LlmProvidersPanelComponent,
+    MyKeysConsumptionComponent,
     TPipe,
   ],
   templateUrl: './cohort-ai-settings-page.component.html',

@@ -108,6 +108,8 @@ export class TopbarComponent {
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
   protected readonly chatPanel = inject(ChatPanelStateService);
+  /** Full-screen chat is portaled to the page, so the popover must not dismiss under it. */
+  protected readonly chatExpanded = signal(false);
   private readonly injector = inject(Injector);
   private readonly tokenStore = inject(TokenStoreService);
   private chatPolling: ChatUnreadPollingService | null = null;
@@ -136,6 +138,15 @@ export class TopbarComponent {
     const role = this.user()?.role;
     return this.hasOrganizationContext() && role !== undefined && ROLES_WITH_CHAT.includes(role);
   });
+
+  protected onChatOpenChange(open: boolean): void {
+    if (open) {
+      this.chatPanel.open();
+      return;
+    }
+    this.chatPanel.close();
+    this.chatExpanded.set(false);
+  }
 
   constructor() {
     // The unread badge needs fresh counts only for the roles that have the chat, and only

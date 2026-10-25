@@ -73,7 +73,7 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
               [title]="'accounting.stats.xpRecentEmptyTitle' | t"
               [description]="'accounting.stats.xpRecentUnavailable' | t"
             >
-              <generic-icon icon name="folder" [size]="28" />
+              <generic-icon icon name="inbox" [size]="28" />
             </generic-empty-state>
           </div>
         </div>

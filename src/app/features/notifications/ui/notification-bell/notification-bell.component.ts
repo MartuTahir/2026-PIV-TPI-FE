@@ -6,6 +6,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
   untracked,
 } from '@angular/core';
@@ -16,6 +17,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCheckbox,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
@@ -24,6 +26,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { scopeOrganizationPath } from '../../../../core/organization/organization-route.util';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
@@ -35,13 +39,15 @@ import {
   visibleNoticeBody,
 } from '../../data-access/chat-bell-title';
 import { type UserNotification } from '../../data-access/models/notification.model';
-import { categoryLabel } from '../../data-access/notification-category-label';
+import { filterTabLabel } from '../../data-access/notification-category-label';
+import { categoryAccent } from '../../data-access/notification-filter-tabs';
 import {
   EMPTY_NOTIFICATION_FILTERS,
   hasActiveFilters,
   type NotificationFilters,
 } from '../../data-access/notification-filters';
 import { relativeTime } from '../../data-access/notification-time';
+import { ExternalInvitationsService } from '../../data-access/services/external-invitations.service';
 import { NotificationsService } from '../../data-access/services/notifications.service';
 import { NotificationFiltersComponent } from '../notification-filters/notification-filters.component';
 import { NotificationIconComponent } from '../notification-icon/notification-icon.component';
@@ -51,6 +57,8 @@ export const PANEL_PAGE_SIZE = 10;
 const HISTORY_ROUTE = '/notifications';
 /** Query parameter of the history page that opens its channel settings tab. */
 const CHANNELS_TAB_QUERY = { tab: 'channels' } as const;
+/** Query parameter of the history page that opens the invitation centre. */
+const INVITATIONS_TAB_QUERY = { tab: 'invitations' } as const;
 
 /** Item texts the panel clamps to two lines. */
 const CLAMPED_TEXT = '.bell-clamp';
@@ -101,6 +109,7 @@ interface PeekState {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCheckbox,
     GenericEmptyState,
     GenericPopover,
     GenericSpinner,
@@ -121,6 +130,16 @@ export class NotificationBellComponent {
   private readonly names = inject(UserLookupService);
   private readonly router = inject(Router);
   private readonly chatPanel = inject(ChatPanelStateService);
+  private readonly tokens = inject(TokenStoreService);
+  private readonly invitationsApi = inject(ExternalInvitationsService);
+  readonly routePrefix = input('');
+
+  private readonly isStudent = computed(() => this.tokens.roles().includes('STUDENT'));
+  private readonly pendingInvitations = this.invitationsApi.pending(this.isStudent);
+  /** Pending course-group invites, shown on the invitations shortcut. */
+  protected readonly invitationCount = computed(() =>
+    this.isStudent() ? (this.pendingInvitations.value()?.length ?? 0) : 0,
+  );
 
   /**
    * Chat notices stay in the list only for a role that has the panel. Anyone else
@@ -149,19 +168,6 @@ export class NotificationBellComponent {
       ? this.i18n.t('notifications.bell.trigger')
       : this.i18n.t('notifications.bell.triggerWithUnread', { count: this.service.badgeLabel() });
   });
-
-  /** Category name per code, in the active language. */
-  private readonly categoryNames = computed(
-    () =>
-      new Map(
-        this.service
-          .categories()
-          .map(category => [
-            category.code,
-            categoryLabel(this.i18n, category.code, category.defaultLabel),
-          ]),
-      ),
-  );
 
   constructor() {
     effect(() => {
@@ -221,6 +227,10 @@ export class NotificationBellComponent {
     this.service.setFilters(filters, PANEL_PAGE_SIZE);
   }
 
+  setUnreadOnly(unreadOnly: boolean): void {
+    this.applyFilters({ ...this.service.filters(), unreadOnly });
+  }
+
   clearFilters(): void {
     this.applyFilters(EMPTY_NOTIFICATION_FILTERS);
   }
@@ -244,9 +254,14 @@ export class NotificationBellComponent {
     return isPlaceholderPersonName(title) ? this.i18n.t('notifications.untitled') : title;
   }
 
-  /** Category name of an item, or null while the categories are not loaded. */
+  /** Colour of the category, the same one as its filter and the preference dot. */
+  itemAccent(item: UserNotification): string {
+    return categoryAccent(item.category);
+  }
+
+  /** Category name of an item, one of the six short labels. */
   itemCategory(item: UserNotification): string | null {
-    return this.categoryNames().get(item.category ?? 'OTHER') ?? null;
+    return item.category ? filterTabLabel(this.i18n, item.category) : null;
   }
 
   /** Shows the full card of an item whose title or body is cut. */
@@ -280,13 +295,23 @@ export class NotificationBellComponent {
       this.chatPanel.open();
       return;
     }
-    void this.router.navigateByUrl(item.targetUrl);
+    void this.router.navigateByUrl(scopeOrganizationPath(this.routePrefix(), item.targetUrl));
   }
 
   /** Leaves the panel for the channel settings tab of the history page. */
   openChannels(): void {
     this.service.closePanel();
-    void this.router.navigate([HISTORY_ROUTE], { queryParams: CHANNELS_TAB_QUERY });
+    void this.router.navigate([scopeOrganizationPath(this.routePrefix(), HISTORY_ROUTE)], {
+      queryParams: CHANNELS_TAB_QUERY,
+    });
+  }
+
+  /** Leaves the panel for the invitation centre. */
+  openInvitations(): void {
+    this.service.closePanel();
+    void this.router.navigate([scopeOrganizationPath(this.routePrefix(), HISTORY_ROUTE)], {
+      queryParams: INVITATIONS_TAB_QUERY,
+    });
   }
 
   /** How long ago the notice arrived, abbreviated: "Hace 4 min". */

@@ -180,7 +180,7 @@ export class CoursePickerComponent {
         return { value: course.id, label: labels[index] };
       }
       if (course.entry) {
-        const dates = cohortStatusAndDates(course.entry, this.locale);
+        const dates = cohortStatusAndDates(course.entry, this.locale, this.i18n);
         return { value: course.id, label: `${labels[index]} · ${dates}` };
       }
       const place = (places.get(key) ?? 0) + 1;
