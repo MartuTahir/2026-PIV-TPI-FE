@@ -1,4 +1,5 @@
-import { exceedsXpDecimals } from '../types/challenge-settings';
+import { ChallengeXpSemantics, isXpInRange } from '../types/challenge-settings';
+import { baseXpFor, xpRangeFor } from './challenge-authoring.util';
 import { DESCRIPTION_HTML_MAX_LENGTH, normalizeDescription } from './challenge-html.util';
 
 /** Values held by the challenge creation form and transferred by import/export. */
@@ -18,7 +19,10 @@ export interface ChallengeCreateFormValues {
   itemsAllowed: boolean;
   scoreRounding: 'HALF_UP' | 'DOWN' | 'NONE';
   coins: number | null;
-  xpMultiplier: number;
+  /** Experience points; null keeps the base of the difficulty. */
+  xp: number | null;
+  /** How the engine awards the imported XP value. */
+  xpSemantics: ChallengeXpSemantics;
   tutorEnabled: boolean;
   evaluatorEnabled: boolean;
 }
@@ -56,17 +60,14 @@ interface ChallengeFileV1 {
     scoreRounding: 'HALF_UP' | 'DOWN' | 'NONE';
     coins: number | null;
     xpPoints: number | null;
+    /** Missing in exports made before XP semantics were included. */
+    xpSemantics?: ChallengeXpSemantics;
+    /** Written by older exports instead of `xpPoints`: a multiple of the difficulty base. */
     xpMultiplier?: number;
     tutorEnabled?: boolean;
     evaluatorEnabled?: boolean;
   };
 }
-
-const difficultyXpKey: Record<ChallengeCreateFormValues['difficulty'], string> = {
-  BASIC: 'easy',
-  MEDIUM: 'medium',
-  ADVANCED: 'hard',
-};
 
 /** Builds the portable v1 document and an ASCII-safe filename slug from form values. */
 export function exportChallenge(formValue: ChallengeCreateFormValues): {
@@ -96,8 +97,8 @@ export function exportChallenge(formValue: ChallengeCreateFormValues): {
       itemsAllowed: formValue.itemsAllowed,
       scoreRounding: formValue.scoreRounding,
       coins: formValue.coins,
-      xpPoints: null,
-      xpMultiplier: Number(formValue.xpMultiplier.toFixed(2)),
+      xpPoints: formValue.xp,
+      xpSemantics: formValue.xpSemantics,
       tutorEnabled: formValue.tutorEnabled,
       evaluatorEnabled: formValue.evaluatorEnabled,
     },
@@ -208,19 +209,60 @@ export function parseImport(
   for (const flag of [s.tutorEnabled, s.evaluatorEnabled])
     if (flag !== undefined && typeof flag !== 'boolean')
       errors.push('challengeCreate.io.errors.items');
-  let xpMultiplier = typeof s.xpMultiplier === 'number' ? s.xpMultiplier : 0;
-  if (s.xpPoints !== null && typeof s.xpPoints === 'number' && difficulty) {
-    const base = catalogs.xpByDifficulty[difficultyXpKey[difficulty]];
-    if (!base || s.xpPoints < 0) errors.push('challengeCreate.io.errors.xpConversion');
-    else xpMultiplier = s.xpPoints / base;
+  let xp: number | null = null;
+  let xpSemantics: ChallengeXpSemantics =
+    s.xpSemantics ?? (typeof s.xpPoints === 'number' ? 'MAX_PROPORTIONAL' : 'FLAT');
+  if (
+    s.xpSemantics !== undefined &&
+    s.xpSemantics !== 'FLAT' &&
+    s.xpSemantics !== 'MAX_PROPORTIONAL'
+  )
+    errors.push('challengeCreate.io.errors.xpPoints');
+  const isLegacyXp =
+    (s.xpPoints === null || s.xpPoints === undefined) && s.xpMultiplier !== undefined;
+  if (typeof s.xpPoints === 'number') {
+    xp = s.xpPoints;
+  } else if (s.xpPoints !== null && s.xpPoints !== undefined) {
+    errors.push('challengeCreate.io.errors.xpPoints');
+  } else if (isLegacyXp) {
+    // Old exports represented XP as a fixed reward, so retain that engine behavior.
+    xpSemantics = 'FLAT';
+    const multiplier = s.xpMultiplier;
+    const base = difficulty ? baseXpFor(catalogs.xpByDifficulty, difficulty) : null;
+    const hasValidPrecision =
+      typeof multiplier === 'number' &&
+      Math.abs(multiplier * 100 - Math.round(multiplier * 100)) <= 1e-9;
+    if (
+      typeof multiplier !== 'number' ||
+      !Number.isFinite(multiplier) ||
+      multiplier < 0 ||
+      multiplier > 10 ||
+      !hasValidPrecision ||
+      base === null ||
+      !difficulty
+    ) {
+      errors.push('challengeCreate.io.errors.xpConversion');
+    } else if (multiplier !== 1) {
+      const convertedXp = Math.round(multiplier * base);
+      const range = xpRangeFor(catalogs.xpByDifficulty, difficulty);
+      if (range === null) errors.push('challengeCreate.io.errors.xpConversion');
+      else if (!isXpInRange(convertedXp, range)) {
+        xp = Math.min(range.max, Math.max(range.min, convertedXp));
+        warnings.push(
+          multiplier === 0
+            ? 'challengeCreate.io.warnings.xpZeroAdjusted'
+            : 'challengeCreate.io.warnings.xpAdjusted',
+        );
+      } else xp = convertedXp;
+    }
   }
   if (
-    !Number.isFinite(xpMultiplier) ||
-    xpMultiplier < 0 ||
-    xpMultiplier > 10 ||
-    exceedsXpDecimals(xpMultiplier)
+    !isLegacyXp &&
+    xp !== null &&
+    difficulty &&
+    !isXpInRange(xp, xpRangeFor(catalogs.xpByDifficulty, difficulty))
   )
-    errors.push('challengeCreate.io.errors.xpMultiplier');
+    errors.push('challengeCreate.io.errors.xpPoints');
   if (errors.length || !type || !difficulty) return { ok: false, values: null, warnings, errors };
   const availableFrontendKinds = catalogs.frontendKindsByLanguage?.[language ?? ''] ?? ['none'];
   const validatedFrontendKind =
@@ -260,7 +302,8 @@ export function parseImport(
       itemsAllowed: s.itemsAllowed,
       scoreRounding: s.scoreRounding,
       coins,
-      xpMultiplier: Number(xpMultiplier.toFixed(2)),
+      xp,
+      xpSemantics,
       tutorEnabled: s.tutorEnabled === true,
       evaluatorEnabled: s.evaluatorEnabled === true,
     },

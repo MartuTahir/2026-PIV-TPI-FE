@@ -633,6 +633,7 @@ describe('GoldenSetRunsPageComponent', () => {
     it('tells what happened to the evaluator when a passed run carries its promotion', () => {
       const { component } = setup();
 
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
       component.selectedRun.set({
         id: 'run-1',
         state: 'PASSED',
@@ -650,6 +651,7 @@ describe('GoldenSetRunsPageComponent', () => {
     it('tells an evaluator activated without being assigned (promotion turned off)', () => {
       const { component } = setup();
 
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
       component.selectedRun.set({
         id: 'run-1',
         state: 'PASSED',
@@ -674,6 +676,7 @@ describe('GoldenSetRunsPageComponent', () => {
     it('names a promotion state it has no text for instead of showing a dictionary key', () => {
       const { component } = setup();
 
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
       component.selectedRun.set({
         id: 'run-1',
         state: 'PASSED',
@@ -689,6 +692,7 @@ describe('GoldenSetRunsPageComponent', () => {
       const { fixture, component, candidatesResource } = setup();
 
       candidatesResource.isLoading = (): boolean => true;
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
       component.selectedRun.set(null);
       fixture.componentRef.changeDetectorRef.markForCheck();
       fixture.detectChanges();

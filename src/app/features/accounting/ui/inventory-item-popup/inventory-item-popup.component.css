@@ -92,10 +92,12 @@
   color: var(--text-muted);
 }
 
-/* Why a unit of a slot is greyed out in the backpack. */
-.spare {
-  color: var(--tpi-text-secondary);
-  font-style: italic;
+/* The item's kind of challenge as its badge, then where its units are. */
+.scope-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* Centered at the bottom of the popup, it runs into its bottom padding so the border cuts the

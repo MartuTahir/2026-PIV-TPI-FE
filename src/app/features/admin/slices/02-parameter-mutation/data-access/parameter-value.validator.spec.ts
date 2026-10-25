@@ -1,10 +1,37 @@
 import { englishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { validateParameterValue as validateWith } from './parameter-value.validator';
+import {
+  validateDynamicParameterValue,
+  validateParameterValue as validateWith,
+} from './parameter-value.validator';
 
 /** The message in Spanish, which is what most of these cases assert. */
 function validateParameterValue(key: string, value: unknown): string {
   return validateWith(key, value, spanishI18n());
 }
+
+describe('validateDynamicParameterValue', () => {
+  it('rejects a string that only partially matches a declared pattern', () => {
+    expect(validateDynamicParameterValue('STRING', 'xxABxx', { pattern: '[A-Z]{2}' })).toBe(
+      'courses.parameters.dynamicValue.errors.stringPattern',
+    );
+  });
+
+  it('matches the whole text even when the pattern contains alternatives', () => {
+    const rules = { pattern: 'a|bc' };
+
+    expect(validateDynamicParameterValue('STRING', 'a', rules)).toBe('');
+    expect(validateDynamicParameterValue('STRING', 'bc', rules)).toBe('');
+    expect(validateDynamicParameterValue('STRING', 'abc', rules)).toBe(
+      'courses.parameters.dynamicValue.errors.stringPattern',
+    );
+  });
+
+  it('rejects an invalid declared pattern rather than silently accepting a value', () => {
+    expect(validateDynamicParameterValue('STRING', 'AB', { pattern: '[' })).toBe(
+      'courses.parameters.dynamicValue.errors.stringPattern',
+    );
+  });
+});
 
 describe('validateParameterValue', () => {
   it('rejects a null value for any key', () => {

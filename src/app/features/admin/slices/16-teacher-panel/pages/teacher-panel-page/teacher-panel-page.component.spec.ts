@@ -3312,6 +3312,8 @@ describe('TeacherPanelPageComponent', () => {
       dict['admin.teacherPanel.passedPlural'] = '{{ count }} passed';
       dict['admin.teacherPanel.failedSingle'] = '1 failed';
       dict['admin.teacherPanel.failedPlural'] = '{{ count }} failed';
+      dict['admin.teacherPanel.page.statusLoaded'] =
+        'Panel loaded. Showing {{ shown }} of {{ total }} students.';
       await i18n.setLang('en');
 
       openCourse();
@@ -3343,6 +3345,7 @@ describe('TeacherPanelPageComponent', () => {
       const progress = fixture.debugElement.query(By.directive(GenericProgress))
         .componentInstance as GenericProgress;
       expect(progress.label()).toBe('2 of 3 attempts passed');
+      expect(fixture.componentInstance.status()).toBe('Panel loaded. Showing 1 of 1 students.');
       expect(fixture.componentInstance.tableRows()[0]['challenges']).toBe(
         '2/3 · 2 passed · 1 failed',
       );
