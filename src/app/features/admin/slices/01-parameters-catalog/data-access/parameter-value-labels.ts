@@ -11,6 +11,8 @@ export interface ParameterValueDisplay {
   readonly unit?: string;
   /** Sign shown before every number, e.g. "±" for a tolerance. */
   readonly prefix?: string;
+  /** List the entries from the lowest value to the highest (difficulties go by the XP they grant). */
+  readonly sortByValue?: boolean;
 }
 
 /** Presentation of the global parameters, by key. */
@@ -18,10 +20,12 @@ export const PARAMETER_VALUE_DISPLAY: Readonly<Record<string, ParameterValueDisp
   'PAR-01': {
     entryLabels: { easy: 'Fácil', medium: 'Medio', hard: 'Difícil' },
     unit: 'XP',
+    sortByValue: true,
   },
   'PAR-02': {
     entryLabels: { low: 'Baja', medium: 'Media', high: 'Alta' },
     unit: 'XP',
+    sortByValue: true,
   },
   'PAR-03': {
     entryLabels: { mandatory: 'Obligatorio', optional: 'Opcional' },

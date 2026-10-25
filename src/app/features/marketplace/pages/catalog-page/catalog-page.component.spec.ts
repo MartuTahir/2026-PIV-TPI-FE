@@ -294,19 +294,16 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('generic-pagination')).toBeNull();
     });
 
-    it('links each showcase offer to its detail page as well', () => {
+    it('opens the purchase straight from a click on a showcase offer', () => {
       mockValue.set(manyOffers(2));
       fixture.componentRef.setInput('showcase', true);
       fixture.detectChanges();
 
-      expect(
-        Array.from(cards()).map(card =>
-          card.querySelector('.tpi-offer-name a')?.getAttribute('href'),
-        ),
-      ).toEqual([
-        '/marketplace/course/COURSE_PROG4_2026/offers/1',
-        '/marketplace/course/COURSE_PROG4_2026/offers/2',
-      ]);
+      cards()[1].querySelector<HTMLButtonElement>('.tpi-offer-name button.open-buy')?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.isConfirmOpen()).toBe(true);
+      expect(fixture.componentInstance.selectedOffer()?.id).toBe(2);
     });
 
     it('shows the course in the heading under the market', () => {
@@ -603,21 +600,19 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(labels).toEqual(['Comprar Escudo protector', 'Comprar Vida épica']);
     });
 
-    it('links every offer to its detail page, named after the offer', () => {
-      mockValue.set([OFFER, { ...OFFER, id: 2, name: 'Vida épica', itemType: 'LIFE' }]);
+    it('opens the purchase from the name of a buyable offer and links a sold-out one to its detail', () => {
+      mockValue.set([OFFER, { ...OFFER, id: 2, name: 'Vida épica', availableStock: 0 }]);
       fixture.detectChanges();
 
-      const links = Array.from(cards()).map(card => card.querySelector('.tpi-offer-name a'));
-      expect(links.map(link => link?.getAttribute('href'))).toEqual([
-        '/marketplace/course/COURSE_PROG4_2026/offers/1',
-        '/marketplace/course/COURSE_PROG4_2026/offers/2',
-      ]);
-      // The visible offer name is the link's accessible name.
-      expect(links.map(link => link?.textContent?.trim())).toEqual([
-        'Escudo protector',
-        'Vida épica',
-      ]);
-      expect(links.some(link => link?.hasAttribute('aria-label'))).toBe(false);
+      const [buyable, soldOut] = Array.from(cards());
+      const name = buyable.querySelector<HTMLButtonElement>('.tpi-offer-name button.open-buy');
+      expect(name?.textContent?.trim()).toBe('Escudo protector');
+      expect(buyable.querySelector('.tpi-offer-name a')).toBeNull();
+      // Sold out: the name still leads to the detail page, named by the visible offer name.
+      const link = soldOut.querySelector('.tpi-offer-name a');
+      expect(link?.getAttribute('href')).toBe('/marketplace/course/COURSE_PROG4_2026/offers/2');
+      expect(link?.textContent?.trim()).toBe('Vida épica');
+      expect(link?.hasAttribute('aria-label')).toBe(false);
     });
 
     it('offers a disabled "Agotada" for a sold-out offer', () => {

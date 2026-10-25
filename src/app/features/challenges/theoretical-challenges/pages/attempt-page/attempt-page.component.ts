@@ -46,6 +46,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import {
@@ -190,7 +191,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 @Component({
   selector: 'app-attempt-page',
   imports: [
+    OverlayFocusDirective,
     ArcadeWalkwayComponent,
+    OverlayFocusDirective,
     AttemptResultComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
@@ -202,6 +205,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericConfirmModal,
     GenericIcon,
     GenericModal,
+    OverlayFocusDirective,
     GenericSegmented,
     GenericPageLoading,
     GenericTooltip,
@@ -564,6 +568,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       <!-- HU97: the student picks the view in a modal over the page, which shows behind it what they
            get with the option that is marked. It does not close by itself: the pick is the way on. -->
       <generic-modal
+        [closeLabel]="'common.actions.close' | t"
         class="mode-modal"
         size="xl"
         [open]="true"

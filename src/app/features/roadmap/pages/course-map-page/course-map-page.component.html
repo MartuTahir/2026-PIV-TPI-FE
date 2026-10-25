@@ -636,13 +636,7 @@
               </generic-button>
             }
             @if (hasMaterial()) {
-              <generic-button
-                variant="secondary"
-                size="sm"
-                class="wide"
-                [attr.title]="'courseMap.materialHint' | t"
-                (click)="openMaterial()"
-              >
+              <generic-button variant="secondary" size="sm" class="wide" (click)="openMaterial()">
                 {{ 'courseMap.viewMaterial' | t }}
               </generic-button>
             }

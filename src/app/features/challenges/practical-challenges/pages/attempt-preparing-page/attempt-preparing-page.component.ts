@@ -14,9 +14,10 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericPageLoading, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { isInlineType } from '../../data-access/inline-attempt.models';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
@@ -34,6 +35,9 @@ import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component'
  * sees what does not need an attempt: the challenge, what to prepare and what comes next. When the
  * attempt exists the starter replaces this screen with the real attempt page; if it is refused,
  * the reason and a retry or a way back are shown here. Leaving the page does not drop the request: the starter keeps it and announces the attempt if it arrives later.
+ * An inline challenge (bug hunting, code completion) is solved in the browser, so it never shows
+ * the desktop launch: until its type is known, and while its attempt is created, it shows a loading
+ * state, and the attempt page then opens the challenge itself.
  *
  * The state lives in {@link PracticalLaunchHandoff}; a page opened directly (a reload, a copied
  * link) has no request behind it and says so.
@@ -45,6 +49,7 @@ import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component'
     DesktopOnlyNoticeComponent,
     GenericButton,
     GenericCallout,
+    GenericPageLoading,
     GenericSkeleton,
     LaunchFlowComponent,
     TPipe,
@@ -60,7 +65,9 @@ import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component'
             {{ title() }}
           }
         </h1>
-        <p class="preparing-intro">{{ 'attemptLaunch.guideIntro' | t }}</p>
+        @if (!opening() && !inlineChallenge()) {
+          <p class="preparing-intro">{{ 'attemptLaunch.guideIntro' | t }}</p>
+        }
       </header>
 
       @if (roadmapLink) {
@@ -69,7 +76,13 @@ import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component'
         </generic-button>
       }
 
-      @if (!isDesktop()) {
+      @if (opening()) {
+        <generic-page-loading
+          [title]="'attemptPreparing.opening' | t"
+          [loading]="true"
+          data-testid="preparing-inline"
+        />
+      } @else if (!isDesktop() && !inlineChallenge()) {
         <app-desktop-only-notice />
       } @else if (progress(); as current) {
         <app-attempt-launch-brief
@@ -140,8 +153,10 @@ export class AttemptPreparingPageComponent {
     return current !== null && current.challengeId === this.desafioId() ? current : null;
   });
 
-  private readonly challengeResource = this.challenges.challengeContextResource(() =>
-    this.progress() === null || !this.isDesktop() ? undefined : this.progress()?.challengeId,
+  // Read on a phone too: an inline challenge is solved in the browser, so only its type tells
+  // whether the desktop-only notice applies.
+  private readonly challengeResource = this.challenges.challengeContextResource(
+    () => this.progress()?.challengeId,
   );
   private readonly challengeDetail = computed(() =>
     this.challengeResource.hasValue() ? this.challengeResource.value() : undefined,
@@ -153,7 +168,17 @@ export class AttemptPreparingPageComponent {
       this.challengeDetail() === undefined,
   );
   readonly detailFailed = computed(() => this.challengeResource.error() !== undefined);
-  readonly titleLoading = computed(() => this.isDesktop() && this.detailLoading());
+  readonly titleLoading = computed(() => this.detailLoading());
+  /** Whether the challenge is solved in the browser, with no desktop app to launch. */
+  readonly inlineChallenge = computed(() => isInlineType(this.challengeDetail()?.type));
+  /**
+   * Whether the attempt is being created and the screen must not show the desktop launch yet:
+   * the challenge type is still unknown, or the challenge is an inline one.
+   */
+  readonly opening = computed(
+    () =>
+      this.progress()?.phase === 'preparing' && (this.detailLoading() || this.inlineChallenge()),
+  );
   readonly title = computed(() => {
     this.i18n.lang();
     const title = this.challengeDetail()?.title?.trim();

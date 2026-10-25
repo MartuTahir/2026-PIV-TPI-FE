@@ -311,6 +311,16 @@ describe('GeneralSectionCardComponent', () => {
     ).toBe('Mostrar');
   });
 
+  it('applies bulk expansion changes while preserving individual disclosure behavior', () => {
+    fixture.componentRef.setInput('bulkExpanded', true);
+    fixture.detectChanges();
+    expect(host().querySelector<HTMLDetailsElement>('details')?.open).toBe(true);
+
+    fixture.componentRef.setInput('bulkExpanded', false);
+    fixture.detectChanges();
+    expect(host().querySelector<HTMLDetailsElement>('details')?.open).toBe(false);
+  });
+
   it('disables the menu entries only of the section that is being modified', () => {
     fixture.componentRef.setInput('mutatingId', SECTION.id);
     const component = fixture.componentInstance;
@@ -484,6 +494,22 @@ describe('GeneralSectionCardComponent', () => {
     );
 
     fixture.componentInstance.onSummaryClick(event);
+    expect(preventDefaultSpy).toHaveBeenCalled();
+  });
+
+  it('clears the pointer hold after release while retaining drag suppression through click', () => {
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.onSummaryPointerDown(
+      new PointerEvent('pointerdown', { clientX: 100, clientY: 100, button: 0 }),
+    );
+    component.onSummaryPointerMove(new PointerEvent('pointermove', { clientX: 110, clientY: 110 }));
+    component.onSummaryPointerUp();
+
+    const event = new MouseEvent('click', { cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+    component.onSummaryClick(event);
+
     expect(preventDefaultSpy).toHaveBeenCalled();
   });
 

@@ -15,12 +15,18 @@ describe('CohortGradesToolbarComponent', () => {
       providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortGradesToolbarComponent);
+    fixture.componentRef.setInput('groupOptions', [{ value: '', label: 'Todos los grupos' }]);
+    fixture.componentRef.setInput('challengeOptions', [{ value: '', label: 'Todos los desafíos' }]);
   });
 
   it('offers search, export and view on top, and the group filter in a labelled group', () => {
     fixture.componentRef.setInput('groupOptions', [
       { value: '', label: 'Todos los grupos' },
       { value: 'g1', label: 'Grupo A' },
+    ]);
+    fixture.componentRef.setInput('challengeOptions', [
+      { value: '', label: 'Todos los desafíos' },
+      { value: 'c1', label: 'Desafío 1' },
     ]);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
@@ -38,20 +44,22 @@ describe('CohortGradesToolbarComponent', () => {
     expect(host.querySelector('generic-view-toggle')).not.toBeNull();
   });
 
-  it('no longer offers challenge-level filters', () => {
+  it('offers group and challenge filters when there are choices', () => {
     fixture.componentRef.setInput('groupOptions', [
       { value: '', label: 'Todos los grupos' },
       { value: 'g1', label: 'Grupo A' },
+    ]);
+    fixture.componentRef.setInput('challengeOptions', [
+      { value: '', label: 'Todos los desafíos' },
+      { value: 'c1', label: 'Desafío 1' },
     ]);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const filters = host.querySelector('.filters');
 
-    expect(filters?.querySelectorAll('generic-select')).toHaveLength(1);
+    expect(filters?.querySelectorAll('generic-select')).toHaveLength(2);
     expect(filters?.textContent).toContain('Grupo');
-    expect(filters?.textContent).not.toContain('Estado');
-    expect(filters?.textContent).not.toContain('Tipo de desafío');
-    expect(filters?.textContent).not.toContain('Sección');
+    expect(filters?.textContent).toContain('Desafío');
   });
 
   it('offers the correction shortcuts only when the page passes them', () => {
