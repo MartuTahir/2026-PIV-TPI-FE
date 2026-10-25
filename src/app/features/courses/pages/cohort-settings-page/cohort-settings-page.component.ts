@@ -971,14 +971,14 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     };
 
     const bases$ = this.service
-      .getInstitutionByName(DEFAULT_INSTITUTION_NAME)
+      .getInstitutionByName(DEFAULT_INSTITUTION_NAME, { quiet: true })
       .pipe(
         switchMap((institution: { id: string }) =>
-          this.service.getCourseBasesByInstitution(institution.id),
+          this.service.getCourseBasesByInstitution(institution.id, { quiet: true }),
         ),
       );
 
-    const profs$ = this.service.getProfessors();
+    const profs$ = this.service.getProfessors({ quiet: true });
 
     forkJoin({ bases: bases$, profs: profs$ }).subscribe({
       next: ({ bases, profs }) => {
@@ -987,7 +987,9 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
         this.isCloneModalOpen.set(true);
       },
       error: (error: unknown) => {
-        this.cloneError.set(configurationErrorMessage(error, this.i18n));
+        this.cloneError.set(
+          courseCodeMessage(error, this.i18n) ?? this.i18n.t('courses.settings.cloneOptionsError'),
+        );
       },
     });
   }

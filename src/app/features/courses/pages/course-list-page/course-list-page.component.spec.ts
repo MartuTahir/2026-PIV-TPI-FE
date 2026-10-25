@@ -174,6 +174,14 @@ class CoursesServiceStub {
     return this.professorsResponse;
   }
 
+  getProfessors(_options?: {
+    quiet?: boolean;
+  }): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
+    return this.professorsResponse;
+  }
+    return this.professorsResponse;
+  }
+
   deactivateCourseCohort(_id: string): Observable<void> {
     return of(undefined);
   }

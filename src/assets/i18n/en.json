@@ -6660,10 +6660,6 @@
       "typing": "typing…",
       "seen": "seen"
     },
-    "desk": {
-      "adminsLoadErrorTitle": "We couldn't load Administration",
-      "adminsLoadErrorBody": "We couldn't read the directory. Try again to look for administrators."
-    },
     "notes": {
       "title": "Notes",
       "people": "People's notes",
@@ -7101,7 +7097,8 @@
       "noCourses": "You have no active courses to chat in.",
       "pickCourse": "Choose a course to see who you can talk to.",
       "administration": "Administration",
-      "adminsError": "The list of administrators could not be loaded.",
+      "adminsLoadErrorTitle": "We couldn't load Administration",
+      "adminsLoadErrorBody": "We couldn't read the directory. Try again to look for administrators.",
       "noAdmins": "There are no administrators to open a chat with.",
       "coursesError": "The chat courses could not be read.",
       "notEnabled": "That conversation is not enabled yet.",

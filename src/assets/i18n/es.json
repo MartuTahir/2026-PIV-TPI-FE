@@ -6660,10 +6660,6 @@
       "typing": "escribiendo…",
       "seen": "visto"
     },
-    "desk": {
-      "adminsLoadErrorTitle": "No pudimos cargar Administración",
-      "adminsLoadErrorBody": "No se pudo consultar el directorio. Reintentá para volver a buscar administradores."
-    },
     "notes": {
       "title": "Notas",
       "people": "Notas de personas",
@@ -7101,7 +7097,8 @@
       "noCourses": "No tenés cursos activos para chatear.",
       "pickCourse": "Elegí un curso para ver con quién podés hablar.",
       "administration": "Administración",
-      "adminsError": "No se pudo cargar la lista de administradores.",
+      "adminsLoadErrorTitle": "No pudimos cargar Administración",
+      "adminsLoadErrorBody": "No se pudo consultar el directorio. Reintentá para volver a buscar administradores.",
       "noAdmins": "No hay administradores para abrir un chat.",
       "coursesError": "No se pudieron leer los cursos del chat.",
       "notEnabled": "Esa conversación todavía no está habilitada.",

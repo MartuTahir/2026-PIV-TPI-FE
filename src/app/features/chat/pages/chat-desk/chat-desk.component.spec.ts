@@ -78,7 +78,7 @@ describe('ChatDeskComponent', () => {
     fixture.detectChanges();
 
     const content = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(content).toContain('No se pudo cargar la lista de administradores.');
+    expect(content).toContain('No pudimos cargar Administración');
     expect(content).not.toContain('Ada Admin · Admin');
     expect(listUsers).toHaveBeenCalledTimes(2);
   });
