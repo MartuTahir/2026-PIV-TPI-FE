@@ -484,4 +484,26 @@ describe('CommunityPostCardComponent', () => {
       expect((icon.componentInstance as GenericIcon).name()).toBe('pdf');
     });
   });
+
+  describe('forum badge', () => {
+    it('shows the forum name badge when showForumName is true and card has forumTitle', () => {
+      fixture.componentRef.setInput('showForumName', true);
+      const host = render(card({ forumTitle: 'Consultas Generales' }));
+      const badge = host.querySelector('.forum-badge');
+      expect(badge).not.toBeNull();
+      expect(badge?.textContent?.trim()).toBe('Consultas Generales');
+    });
+
+    it('does not show forum name badge when showForumName is false', () => {
+      fixture.componentRef.setInput('showForumName', false);
+      const host = render(card({ forumTitle: 'Consultas Generales' }));
+      expect(host.querySelector('.forum-badge')).toBeNull();
+    });
+
+    it('does not show forum name badge when forumTitle is missing even if showForumName is true', () => {
+      fixture.componentRef.setInput('showForumName', true);
+      const host = render(card({ forumTitle: undefined }));
+      expect(host.querySelector('.forum-badge')).toBeNull();
+    });
+  });
 });

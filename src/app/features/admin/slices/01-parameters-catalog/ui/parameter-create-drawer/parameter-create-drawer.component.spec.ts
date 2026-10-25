@@ -218,7 +218,7 @@ describe('ParameterCreateDrawerComponent', () => {
       'T03_CHALLENGES',
       'T05_PRACTICES',
       'T07_LLM',
-      'T08_BANK',
+      'T08_ACCOUNTING',
       'T09_MARKET',
       'T10_ROADMAP',
       'T12_BACKOFFICE',

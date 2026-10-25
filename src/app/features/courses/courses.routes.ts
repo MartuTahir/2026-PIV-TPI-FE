@@ -54,10 +54,6 @@ export const COURSES_ROUTES: Routes = [
     children: [],
   },
   {
-    path: ':cohortId/community',
-    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
-  },
-  {
     path: 'surveys',
     loadComponent: () =>
       import('./pages/survey-list-page/survey-list-page.component').then(
@@ -85,6 +81,10 @@ export const COURSES_ROUTES: Routes = [
     canActivateChild: [pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
+      {
+        path: 'community',
+        loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+      },
       {
         path: 'general/resources/new',
         title: titleOf('courses.resourcesEditor.addTitle'),

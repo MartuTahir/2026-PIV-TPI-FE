@@ -3626,6 +3626,9 @@
       "reLogin": "Sign in again",
       "checking": "Checking…",
       "check": "Check status",
+      "checkErrorTitle": "We couldn't check the status",
+      "checkErrorDescription": "Please try again in a few seconds.",
+      "retry": "Try again",
       "logout": "Sign out",
       "logoutConfirm": {
         "title": "Sign out?",
@@ -18569,6 +18572,9 @@
     "htmlLoading": "Loading the page…",
     "htmlFailed": "We could not show the page. Try again in a moment."
   },
+  "inventoryLink": {
+    "label": "Inventory"
+  },
   "missingRule": {
     "requires": "Requires:",
     "done": "done",
@@ -23448,6 +23454,13 @@
         "tags": "Tags",
         "filterByTag": "Filter by the tag {{ tag }}",
         "moreTags": "{{ count }} more tags",
+        "votes": "votes",
+        "answers": "answers",
+        "noAnswers": "no answers",
+        "oneAnswer": "1 answer",
+        "multipleAnswers": "{{ count }} answers",
+        "oneVote": "1 vote",
+        "multipleVotes": "{{ count }} votes",
         "answersCount": "{{ count }} answers",
         "answersCountOne": "1 answer",
         "feature": "Feature",
@@ -24052,8 +24065,13 @@
         "edit": "Edit",
         "archive": "Archive",
         "restore": "Restore",
-        "readOnlyHint": "This community is archived, so forums cannot be created or changed."
+        "readOnlyHint": "This community is archived, so forums cannot be created or changed.",
+        "createShort": "+ New forum",
+        "editShort": "Edit forum",
+        "archiveShort": "Archive"
       },
+      "allForums": "All forums",
+      "sectionLabel": "Community forums",
       "listTitle": "Forums",
       "archivedBadge": "Archived",
       "archivedNotice": "This forum is archived: you can read what is there, but no new questions can be asked.",
@@ -24076,7 +24094,8 @@
         "message": "\"{{ title }}\" will stay visible and readable, but nobody will be able to ask new questions. You can restore it whenever you want.",
         "confirm": "Archive",
         "cancel": "Cancel"
-      }
+      },
+      "selectLabel": "Forum"
     },
     "thread": {
       "answersCount": "Answers ({{ count }})",
@@ -24271,7 +24290,7 @@
     "postEditor": {
       "titleQuestion": "Ask a Question",
       "titleResolution": "Publish Challenge Resolution",
-      "subtitle": "Share your question or challenge resolution with your cohort",
+      "subtitle": "Questions and answers from your cohort · {{ course }}",
       "typeLabel": "Post type",
       "typeQuestion": "Question",
       "typeResolution": "Challenge Resolution",

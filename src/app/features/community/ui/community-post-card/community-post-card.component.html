@@ -28,6 +28,11 @@
         <span class="separator" aria-hidden="true">·</span>
         <time [attr.datetime]="card().createdAt">{{ card().createdAgo }}</time>
         <div class="detail">
+          @if (showForumName() && card().forumTitle) {
+            <generic-badge class="forum-badge" tone="neutral" size="sm">
+              {{ card().forumTitle }}
+            </generic-badge>
+          }
           <generic-badge [tone]="statusTone()" size="sm">{{ statusKey() | t }}</generic-badge>
           @if (card().isFeatured) {
             <generic-badge class="featured" tone="gold" size="sm">

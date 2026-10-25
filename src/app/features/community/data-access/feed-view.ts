@@ -51,6 +51,8 @@ export interface FeedCard {
   createdAgo: string;
   score: number;
   answersCount: number;
+  /** Name of the forum when displayed across all forums. */
+  forumTitle?: string;
   /** The viewer's vote; 0 while the backend does not send it. */
   myVote: UserVote;
   /** Plain-text start of the body, or null to show none. */
@@ -153,7 +155,12 @@ export function capExcerpt(text: string, max = MAX_CARD_EXCERPT): string {
  * @param locale the active locale, e.g. `es-AR`
  * @returns the parts the card shows
  */
-export function toFeedCard(post: FeedPost, now: Date, locale: string): FeedCard {
+export function toFeedCard(
+  post: FeedPost,
+  now: Date,
+  locale: string,
+  forumTitle?: string,
+): FeedCard {
   return {
     id: post.id,
     title: post.title,
@@ -168,6 +175,7 @@ export function toFeedCard(post: FeedPost, now: Date, locale: string): FeedCard 
     createdAgo: relativeTime(post.createdAt, now, locale),
     score: post.score,
     answersCount: post.answersCount,
+    forumTitle,
     myVote: post.myVote ?? 0,
     excerpt: post.excerpt?.trim() ? capExcerpt(post.excerpt) : null,
     authorUserId: post.author.userId,

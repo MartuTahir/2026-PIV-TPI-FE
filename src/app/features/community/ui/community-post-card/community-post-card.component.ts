@@ -91,6 +91,9 @@ export class CommunityPostCardComponent {
   /** Color of the cohort for the top strip, or null for the neutral border. */
   readonly accentColor = input<string | null>(null);
 
+  /** Whether to show the forum name badge (e.g. in "All Forums" view). */
+  readonly showForumName = input(false);
+
   /** The viewer may vote in this community (permission and not read only). */
   readonly canVote = input(false);
 
