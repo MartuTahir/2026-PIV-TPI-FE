@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanMatchFn, Routes, UrlMatcher, UrlSegment } from '@angular/router';
+import { CanMatchFn, Router, Routes, UrlMatcher, UrlSegment, UrlTree } from '@angular/router';
 import { I18nPort } from '../../core/i18n';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
@@ -44,8 +44,8 @@ const canPickCatalogCohort: CanMatchFn = () =>
   inject(PermissionsService).can('manageCourseCatalog');
 
 /**
- * The routes of one course's market management, under `manage/:courseId` and also embedded in
- * the course shell (`/courses/:cohortId/market`), which supplies `courseId` as route data.
+ * The routes of one course's market management, embedded in the course shell
+ * (`/courses/:cohortId/market`), which supplies `courseId` as route data.
  */
 export const MANAGE_COURSE_ROUTES: Routes = [
   { path: '', pathMatch: 'full', component: CatalogManagePageComponent },
@@ -205,13 +205,13 @@ export const MARKETPLACE_ROUTES: Routes = [
       },
       {
         matcher: manageCourseRedirectMatcher,
-        redirectTo: ({ url }): string => {
+        redirectTo: ({ url, queryParams, fragment }): UrlTree => {
           const courseId = url[0]?.path;
-          const rest = url
-            .slice(1)
-            .map(s => s.path)
-            .join('/');
-          return rest ? `/courses/${courseId}/market/${rest}` : `/courses/${courseId}/market`;
+          const rest = url.slice(1).map(s => s.path);
+          return inject(Router).createUrlTree(['/courses', courseId, 'market', ...rest], {
+            queryParams,
+            fragment: fragment ?? undefined,
+          });
         },
       },
     ],

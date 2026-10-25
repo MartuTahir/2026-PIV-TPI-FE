@@ -18,7 +18,6 @@ import { pendingCorrectionsGuard } from '../course-calibration/data-access/pendi
 import { provideRoadmapEditor } from '../roadmap/embeds';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
-import { MANAGE_MARKET_BASE } from '../marketplace/data-access/manage-market-link';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
 /**
@@ -393,13 +392,6 @@ export const COURSES_ROUTES: Routes = [
         path: 'market',
         title: titleOf('courses.nav.market'),
         canActivate: [cohortProfessorGuard],
-        // Every link of the market pages stays under this route instead of /marketplace/manage.
-        providers: [
-          {
-            provide: MANAGE_MARKET_BASE,
-            useValue: (courseId: string) => ['/courses', courseId, 'market'],
-          },
-        ],
         resolve: {
           courseId: (route: ActivatedRouteSnapshot) =>
             route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string,
