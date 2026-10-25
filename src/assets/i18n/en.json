@@ -6659,6 +6659,86 @@
     }
   },
   "theoretical": {
+    "rubric": {
+      "presetLabel": "Start from a predefined rubric",
+      "presetPlaceholder": "Choose a rubric...",
+      "defaultOption": "{{ title }} (recommended)",
+      "fieldLabel": "Grading criterion (optional)",
+      "fieldHint": "Whoever grades reads it and the AI applies it when it suggests a grade. The student never sees it.",
+      "fieldPlaceholder": "What a good answer has to say and how the grade is split",
+      "improve": "Improve with AI",
+      "suggesting": "Asking the assistant for a proposal...",
+      "suggestingWait": "It can take around 15 seconds.",
+      "cancel": "Cancel",
+      "errorTitle": "We could not build the proposal",
+      "proposalTitle": "Assistant proposal",
+      "current": "Your current criterion",
+      "currentEmpty": "You have not written one yet.",
+      "proposed": "Proposal",
+      "rationale": "Why:",
+      "useProposal": "Use this one",
+      "discardProposal": "Discard",
+      "replaceTitle": "Replace your criterion?",
+      "replaceMessage": "What you wrote is replaced by the rubric \"{{ title }}\". You can edit it afterwards.",
+      "replaceConfirm": "Replace",
+      "hints": {
+        "courseWithoutAi": "This course does not use AI, so the assistant is not available.",
+        "noCourse": "Open the question from a course to use the assistant.",
+        "noStatement": "Write the statement so the assistant can propose a criterion."
+      },
+      "errors": {
+        "unexpected": "Something went wrong. Try again.",
+        "offline": "There is no connection to the assistant. Check your connection and try again.",
+        "validation": "The assistant rejected the request. Check the marked texts.",
+        "session": "Your session expired. Sign in again to use the assistant.",
+        "forbidden": "You are not a professor of this course, so you cannot ask the assistant for a proposal.",
+        "notFound": "The request does not exist.",
+        "reused": "This request was already used with other data. Try again.",
+        "aiDisabled": "The assistant is not available: the course does not use AI or the corrector AI is off. Write the criterion or pick a predefined rubric.",
+        "budget": "The assistant has no budget available now. Try later.",
+        "limit": "You reached today's limit of requests in this course.",
+        "limitWait": "You reached today's limit of requests in this course. You can ask again in {{ wait }}.",
+        "unavailable": "The assistant is not available now. Try again or write the criterion.",
+        "timeout": "The assistant took too long to answer. Try again or write the criterion.",
+        "generic": "The assistant could not answer. Try again in a few minutes."
+      }
+    },
+    "appeal": {
+      "open": "Appeal this grade",
+      "send": "Send appeal",
+      "sending": "Sending...",
+      "cancel": "Cancel",
+      "errorTitle": "The appeal could not be sent",
+      "reasonLabel": "Why you disagree with the grade",
+      "reasonHint": "You can appeal each question once. A teacher will review it.",
+      "validation": {
+        "reasonRequired": "Write the reason for the appeal.",
+        "reasonTooLong": "The reason can have up to {{ max }} characters."
+      },
+      "pending": {
+        "title": "Appeal sent",
+        "text": "A teacher will review your grade. When they answer, you will see it here. Your reason:"
+      },
+      "upheld": {
+        "title": "Your grade was kept",
+        "text": "A teacher reviewed the appeal and the grade stays at {{ points }}. Their answer:"
+      },
+      "modified": {
+        "title": "Your grade was changed",
+        "text": "A teacher reviewed the appeal: the grade went from {{ before }} to {{ after }}. Their answer:"
+      },
+      "unknown": {
+        "title": "Appeal under review",
+        "text": "We cannot show you the state of your appeal yet. Come back later."
+      },
+      "errors": {
+        "notGraded": "You cannot appeal yet: the submission has no final grade.",
+        "deadlinePassedOn": "The deadline to appeal ended on {{ date }}.",
+        "deadlinePassed": "The deadline to appeal has ended.",
+        "alreadyExists": "You already appealed this question. We show you the state of your appeal.",
+        "generic": "We could not send the appeal. Try again in a few seconds."
+      }
+    },
     "attempt": {
       "monitoring": {
         "title": "Monitoring is active",
@@ -6751,6 +6831,8 @@
         "blank": "Blank {{ number }}",
         "pendingNote": "A professor grades this question; you will see the score when they do.",
         "noKeyNote": "The correct answer is not shown for now.",
+        "aiAssisted": "Graded with the help of AI and confirmed by your teacher",
+        "feedback": "Your teacher's feedback",
         "outcome": {
           "correct": "Correct",
           "partial": "Partially correct",
