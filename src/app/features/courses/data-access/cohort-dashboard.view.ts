@@ -77,6 +77,19 @@ function attendanceAverage(
 }
 
 /**
+ * @param instant moment a service read its numbers, as ISO-8601
+ * @param locale BCP 47 tag of the active language
+ * @returns the moment written for the language, or an empty text when it is missing or invalid
+ */
+export function formatGeneratedAt(instant: string | undefined, locale: string): string {
+  const date = instant ? new Date(instant) : null;
+  if (!date || Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}
+
+/**
  * @param percent value from 0 to 100, as the backend sends it: it is divided here only because
  *   `Intl` multiplies by 100 again in the percent style
  * @param locale BCP 47 tag of the active language

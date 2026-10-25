@@ -13265,7 +13265,7 @@
       },
       "dashboard": {
         "title": "Summary",
-        "description": "Enrollment and attendance of the whole cohort."
+        "description": "Enrollment, attendance, progress and XP of the whole cohort."
       },
       "participants": {
         "title": "Participants",
@@ -24596,6 +24596,61 @@
       "summary": {
         "loading": "Loading the cohort summary…",
         "updatedAt": "Courses data as of {{ date }}",
+        "progress": {
+          "title": "Progress and activity",
+          "loading": "Loading the cohort progress…",
+          "updatedAt": "Roadmap data as of {{ date }}",
+          "averageProgress": "Average progress",
+          "averageXp": "Average XP",
+          "active": "Active in the last 7 days",
+          "activeHint": "Out of {{ total }} students of the roadmap. It counts learning activity, not logins.",
+          "notAvailable": "Not available",
+          "reason": {
+            "noData": "This cohort has no activity or completed nodes yet.",
+            "insufficientSample": "Statistics not available because of the minimum sample rule.",
+            "unavailable": "The service did not report this figure."
+          },
+          "error": {
+            "title": "We couldn't load the progress",
+            "description": "The progress service didn't respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You don't have access to this progress",
+            "description": "It's available to whoever manages the course and to the teacher who owns the cohort."
+          }
+        },
+        "xp": {
+          "title": "XP generated per week",
+          "loading": "Loading the weekly XP…",
+          "updatedAt": "Roadmap data as of {{ date }}",
+          "period": "Last {{ weeks }} weeks, up to {{ to }}. It doesn't change the cards above.",
+          "caption": "XP generated per week in the last {{ weeks }} weeks, up to {{ to }}",
+          "weekColumn": "Week",
+          "xpColumn": "XP generated",
+          "activeColumn": "Active students",
+          "weekLabel": "Week {{ week }} ({{ range }})",
+          "notAvailable": "Not available",
+          "noData": {
+            "title": "There is no XP in these weeks yet",
+            "description": "Once students start earning XP, you will see it here week by week."
+          },
+          "insufficientSample": {
+            "title": "Series not available because of the minimum sample rule",
+            "description": "With few students the weekly XP is not shown, as it would be one person's."
+          },
+          "unavailable": {
+            "title": "We couldn't read the series",
+            "description": "The progress service sent weeks that can't be shown."
+          },
+          "error": {
+            "title": "We couldn't load the weekly XP",
+            "description": "The progress service didn't respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You don't have access to the weekly XP",
+            "description": "It's available to whoever manages the course and to the teacher who owns the cohort."
+          }
+        },
         "error": {
           "title": "We couldn't load the summary",
           "description": "The courses service didn't respond. Try again in a few minutes."

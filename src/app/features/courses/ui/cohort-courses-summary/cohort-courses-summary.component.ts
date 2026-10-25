@@ -9,6 +9,7 @@ import { CohortSummary } from '../../data-access/cohort-dashboard.models';
 import {
   CohortAttendanceView,
   CohortEnrollmentView,
+  formatGeneratedAt,
   formatPercent,
   toAttendanceView,
   toEnrollmentView,
@@ -65,17 +66,9 @@ export class CohortCoursesSummaryComponent {
     };
   });
 
-  protected readonly generatedAt = computed<string>(() => {
-    const generatedAt = this.summary()?.generatedAt;
-    const date = generatedAt ? new Date(generatedAt) : null;
-    if (!date || Number.isNaN(date.getTime())) {
-      return '';
-    }
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(date);
-  });
+  protected readonly generatedAt = computed<string>(() =>
+    formatGeneratedAt(this.summary()?.generatedAt, this.i18n.locale()),
+  );
 
   protected readonly unfinishedHint = computed<string>(() => {
     // `t()` alone does not follow the language; reading it here makes the hint follow it.

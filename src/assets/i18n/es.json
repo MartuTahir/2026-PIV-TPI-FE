@@ -13265,7 +13265,7 @@
       },
       "dashboard": {
         "title": "Resumen",
-        "description": "Matrícula y asistencia de la cohorte completa."
+        "description": "Matrícula, asistencia, avance y XP de la cohorte completa."
       },
       "participants": {
         "title": "Participantes",
@@ -24596,6 +24596,61 @@
       "summary": {
         "loading": "Cargando el resumen de la cohorte…",
         "updatedAt": "Datos de Cursos al {{ date }}",
+        "progress": {
+          "title": "Avance y actividad",
+          "loading": "Cargando el avance de la cohorte…",
+          "updatedAt": "Datos de Roadmap al {{ date }}",
+          "averageProgress": "Avance promedio",
+          "averageXp": "XP promedio",
+          "active": "Activos en los últimos 7 días",
+          "activeHint": "De {{ total }} alumnos del roadmap. Cuenta actividad de aprendizaje, no conexión.",
+          "notAvailable": "No disponible",
+          "reason": {
+            "noData": "Todavía no hay actividad ni nodos completados en esta cohorte.",
+            "insufficientSample": "Estadísticas no disponibles por la regla de muestra mínima.",
+            "unavailable": "El servicio no informó este dato."
+          },
+          "error": {
+            "title": "No pudimos cargar el avance",
+            "description": "El servicio de progreso no respondió. Probá de nuevo en unos minutos."
+          },
+          "forbidden": {
+            "title": "No tenés acceso a este avance",
+            "description": "Lo ven quienes administran el curso y quien lo dicta, si es dueño de la cohorte."
+          }
+        },
+        "xp": {
+          "title": "XP generada por semana",
+          "loading": "Cargando la XP semanal…",
+          "updatedAt": "Datos de Roadmap al {{ date }}",
+          "period": "Últimas {{ weeks }} semanas, hasta el {{ to }}. No cambia las tarjetas de arriba.",
+          "caption": "XP generada por semana en las últimas {{ weeks }} semanas, hasta el {{ to }}",
+          "weekColumn": "Semana",
+          "xpColumn": "XP generada",
+          "activeColumn": "Alumnos activos",
+          "weekLabel": "Semana {{ week }} ({{ range }})",
+          "notAvailable": "No disponible",
+          "noData": {
+            "title": "Todavía no hay XP en estas semanas",
+            "description": "Cuando los alumnos empiecen a sumar XP, la vas a ver acá semana a semana."
+          },
+          "insufficientSample": {
+            "title": "Serie no disponible por la regla de muestra mínima",
+            "description": "Con pocos alumnos no se muestra la XP por semana, porque sería la de una sola persona."
+          },
+          "unavailable": {
+            "title": "No pudimos leer la serie",
+            "description": "El servicio de progreso envió semanas que no se pueden mostrar."
+          },
+          "error": {
+            "title": "No pudimos cargar la XP semanal",
+            "description": "El servicio de progreso no respondió. Probá de nuevo en unos minutos."
+          },
+          "forbidden": {
+            "title": "No tenés acceso a la XP semanal",
+            "description": "La ven quienes administran el curso y quien lo dicta, si es dueño de la cohorte."
+          }
+        },
         "error": {
           "title": "No pudimos cargar el resumen",
           "description": "El servicio de cursos no respondió. Probá de nuevo en unos minutos."

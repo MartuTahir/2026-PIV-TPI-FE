@@ -1,0 +1,128 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+
+import {
+  GenericCard,
+  GenericChartPoint,
+  GenericEmptyState,
+  GenericSkeleton,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { BlockState } from '../../../../core/utils/block-state';
+import {
+  DashboardAccessibleChartComponent,
+  DashboardAccessibleChartTableData,
+} from '../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
+import { formatGeneratedAt } from '../../data-access/cohort-dashboard.view';
+import { RoadmapXpTimeline } from '../../data-access/cohort-progress.models';
+import { XpTimelineView, toXpTimelineView } from '../../data-access/cohort-progress.view';
+import { formatDayText } from '../../data-access/cohort-xp-weeks';
+
+/** Prefix of the texts of this block in the dictionaries. */
+const KEYS = 'dashboards.course.summary.xp';
+
+/** Height of the chart in pixels: enough to read twelve weeks without crowding a phone. */
+const CHART_HEIGHT = 280;
+
+/**
+ * The weekly XP of the cohort, as a chart that always comes with the same data in a table. It is
+ * presentational: the page decides when to read and in what state the request is. The series is a
+ * flow per ISO week, not accumulated XP, and it does not filter the cards around it. When Roadmap
+ * hides the weeks (no data, or a sample too small) the block says so; it never draws zeros that
+ * Roadmap did not send.
+ */
+@Component({
+  selector: 'app-cohort-xp-timeline',
+  imports: [
+    DashboardAccessibleChartComponent,
+    ErrorStateComponent,
+    GenericCard,
+    GenericEmptyState,
+    GenericSkeleton,
+    TPipe,
+  ],
+  templateUrl: './cohort-xp-timeline.component.html',
+  styleUrl: './cohort-xp-timeline.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CohortXpTimelineComponent {
+  private readonly i18n = inject(I18nPort);
+
+  /** How the request of the series is doing. */
+  readonly state = input.required<BlockState>();
+  /** The series; only read while `state` is `ready`. */
+  readonly timeline = input<RoadmapXpTimeline>();
+  /** The request was refused (403): there is nothing to retry. */
+  readonly forbidden = input(false);
+  readonly retry = output<void>();
+
+  protected readonly chartHeight = CHART_HEIGHT;
+
+  protected readonly view = computed<XpTimelineView | null>(() => {
+    const timeline = this.timeline();
+    return timeline ? toXpTimelineView(timeline, this.i18n.locale()) : null;
+  });
+
+  /** Reason the series is empty, as the key of the empty state; `null` while it is drawn. */
+  protected readonly emptyKey = computed<string | null>(() => {
+    const view = this.view();
+    return view && view.kind !== 'ready' ? view.kind : null;
+  });
+
+  protected readonly chartData = computed<GenericChartPoint[]>(() => {
+    const view = this.view();
+    return view?.kind === 'ready'
+      ? view.rows.map(row => ({ label: row.label, value: row.xp }))
+      : [];
+  });
+
+  /** The same weeks as the chart, with the week range and the active students beside the XP. */
+  protected readonly tableData = computed<DashboardAccessibleChartTableData | null>(() => {
+    const view = this.view();
+    if (view?.kind !== 'ready') {
+      return null;
+    }
+    const whole = new Intl.NumberFormat(this.i18n.locale());
+    const columns: GenericTableColumn[] = [
+      { key: 'week', header: this.i18n.t(`${KEYS}.weekColumn`) },
+      { key: 'xp', header: this.i18n.t(`${KEYS}.xpColumn`), align: 'right' },
+      { key: 'active', header: this.i18n.t(`${KEYS}.activeColumn`), align: 'right' },
+    ];
+    const rows: GenericTableRow[] = view.rows.map(row => ({
+      week: this.i18n.t(`${KEYS}.weekLabel`, { week: row.week, range: row.rangeText }),
+      xp: whole.format(row.xp),
+      active:
+        row.activeStudents === null
+          ? this.i18n.t(`${KEYS}.notAvailable`)
+          : whole.format(row.activeStudents),
+    }));
+    return { columns, rows };
+  });
+
+  protected readonly valueFormat = computed<(value: number) => string>(() => {
+    const whole = new Intl.NumberFormat(this.i18n.locale());
+    return (value: number): string => whole.format(value);
+  });
+
+  /** The period the series covers, written so nobody takes it for a filter of the whole tab. */
+  protected readonly periodParams = computed<{ weeks: number; to: string } | null>(() => {
+    const timeline = this.timeline();
+    const view = this.view();
+    if (!timeline || view?.kind !== 'ready') {
+      return null;
+    }
+    return { weeks: view.rows.length, to: formatDayText(timeline.to, this.i18n.locale()) };
+  });
+
+  protected readonly caption = computed<string>(() => {
+    const params = this.periodParams();
+    return params ? this.i18n.t(`${KEYS}.caption`, params) : '';
+  });
+
+  protected readonly generatedAt = computed<string>(() =>
+    formatGeneratedAt(this.timeline()?.generatedAt, this.i18n.locale()),
+  );
+}

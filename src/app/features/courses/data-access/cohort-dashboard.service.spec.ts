@@ -5,7 +5,12 @@ import { TestBed } from '@angular/core/testing';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
-import { CohortDashboardService, cohortSummaryEndpoint } from './cohort-dashboard.service';
+import {
+  CohortDashboardService,
+  cohortProgressEndpoint,
+  cohortSummaryEndpoint,
+  cohortXpTimelineEndpoint,
+} from './cohort-dashboard.service';
 
 const settle = async (): Promise<void> => {
   await new Promise(resolve => setTimeout(resolve));
@@ -149,5 +154,275 @@ describe('CohortDashboardService', () => {
     const error = summary.error();
     expect(error).toBeTruthy();
     expect((error as HttpErrorResponse).status).toBe(403);
+  });
+});
+
+/** The answer of Roadmap as it travels: snake_case, inside the platform envelope. */
+const roadmapEnvelope = (data: unknown): Record<string, unknown> => ({
+  data,
+  success: true,
+  timestamp: '2026-10-25T18:00:00Z',
+});
+
+const WIRE_PROGRESS = {
+  course_id: 'cohort-1',
+  roadmap_id: 'roadmap-1',
+  generated_at: '2026-10-25T18:00:00Z',
+  status: 'AVAILABLE',
+  total_enrolled: 38,
+  active_last_7_days: 29,
+  xp: { total: 31160, average: 820.5, median: 790, p10: 200, p90: 1500 },
+  nodes: {
+    completed_pct_average: 46.3,
+    by_status: { completed: 120, enabled: null, blocked: null },
+  },
+  streak: { average_current: 2.1, max: 14 },
+  students_without_lives: 1,
+  blocked_reasons: null,
+  by_node: [{ node_id: 'node-1', completed: 30, blocked: null }],
+};
+
+const WIRE_TIMELINE = {
+  course_id: 'cohort-1',
+  generated_at: '2026-10-25T18:00:00Z',
+  granularity: 'week',
+  from: '2026-08-03',
+  to: '2026-10-25',
+  status: 'AVAILABLE',
+  points: [
+    { period: '2026-W42', xp_total: 900, active_students: 25 },
+    { period: '2026-W43', xp_total: 1200, active_students: 29 },
+  ],
+};
+
+describe('Roadmap endpoints of the cohort summary', () => {
+  it('cohortProgressEndpoint_cohortId_usesTheCohortAsTheCourseOfRoadmap', () => {
+    // GIVEN / WHEN / THEN
+    expect(cohortProgressEndpoint('c-1')).toBe('/roadmap/courses/c-1/progress/summary');
+  });
+
+  it('cohortXpTimelineEndpoint_cohortId_isEncoded', () => {
+    // GIVEN / WHEN / THEN
+    expect(cohortXpTimelineEndpoint('c/1')).toBe('/roadmap/courses/c%2F1/xp-timeline');
+  });
+});
+
+describe('CohortDashboardService (Roadmap)', () => {
+  let service: CohortDashboardService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(CohortDashboardService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('progressResource_noCohortYet_sendsNoRequest', () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>(undefined);
+
+    // WHEN
+    TestBed.runInInjectionContext(() => service.progressResource(cohortId));
+    TestBed.tick();
+
+    // THEN
+    http.expectNone(() => true);
+  });
+
+  it('progressResource_cohortKnown_readsTheProgressWithoutTheGlobalToast', () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    TestBed.runInInjectionContext(() => service.progressResource(cohortId));
+
+    // WHEN
+    TestBed.tick();
+
+    // THEN
+    const request = http.expectOne('/api/roadmap/courses/cohort-1/progress/summary');
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(roadmapEnvelope(WIRE_PROGRESS));
+  });
+
+  it('progressResource_envelopedWireBody_isUnwrappedAndReadAsCamelCase', async () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    const progress = TestBed.runInInjectionContext(() => service.progressResource(cohortId));
+    TestBed.tick();
+
+    // WHEN
+    http
+      .expectOne('/api/roadmap/courses/cohort-1/progress/summary')
+      .flush(roadmapEnvelope(WIRE_PROGRESS));
+    await settle();
+
+    // THEN
+    const value = progress.value();
+    expect(value?.courseId).toBe('cohort-1');
+    expect(value?.status).toBe('AVAILABLE');
+    expect(value?.totalEnrolled).toBe(38);
+    expect(value?.xp?.average).toBe(820.5);
+    expect(value?.nodes?.completedPctAverage).toBe(46.3);
+  });
+
+  it('progressResource_snakeCaseActiveLast7Days_isSettledIntoActiveLast7Days', async () => {
+    // GIVEN: the case interceptor only turns an underscore followed by a letter into a capital,
+    // so `active_last_7_days` reaches the service as `activeLast_7Days`
+    const cohortId = signal<string | undefined>('cohort-1');
+    const progress = TestBed.runInInjectionContext(() => service.progressResource(cohortId));
+    TestBed.tick();
+
+    // WHEN
+    http
+      .expectOne('/api/roadmap/courses/cohort-1/progress/summary')
+      .flush(roadmapEnvelope(WIRE_PROGRESS));
+    await settle();
+
+    // THEN
+    expect(progress.value()?.activeLast7Days).toBe(29);
+    expect(
+      (progress.value() as unknown as Record<string, unknown>)['activeLast_7Days'],
+    ).toBeUndefined();
+  });
+
+  it('progressResource_keyAlreadyInCamelCase_givesTheSameActiveLast7Days', async () => {
+    // GIVEN: a body that already comes as `activeLast7Days`, as it would if the converter (or a
+    // camelCase mock) handled digits: the card must not go empty because of the spelling
+    const cohortId = signal<string | undefined>('cohort-1');
+    const progress = TestBed.runInInjectionContext(() => service.progressResource(cohortId));
+    TestBed.tick();
+    const { active_last_7_days: _removed, ...withoutKey } = WIRE_PROGRESS;
+
+    // WHEN
+    http
+      .expectOne('/api/roadmap/courses/cohort-1/progress/summary')
+      .flush(roadmapEnvelope({ ...withoutKey, activeLast7Days: 29 }));
+    await settle();
+
+    // THEN
+    expect(progress.value()?.activeLast7Days).toBe(29);
+  });
+
+  it('progressResource_keyMissing_isNullNeverZero', async () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    const progress = TestBed.runInInjectionContext(() => service.progressResource(cohortId));
+    TestBed.tick();
+    const { active_last_7_days: _removed, ...withoutKey } = WIRE_PROGRESS;
+
+    // WHEN
+    http
+      .expectOne('/api/roadmap/courses/cohort-1/progress/summary')
+      .flush(roadmapEnvelope(withoutKey));
+    await settle();
+
+    // THEN
+    expect(progress.value()?.activeLast7Days).toBeNull();
+  });
+
+  it('progressResource_hiddenStatistics_keepTheNullsAsNulls', async () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    const progress = TestBed.runInInjectionContext(() => service.progressResource(cohortId));
+    TestBed.tick();
+
+    // WHEN
+    http.expectOne('/api/roadmap/courses/cohort-1/progress/summary').flush(
+      roadmapEnvelope({
+        ...WIRE_PROGRESS,
+        status: 'INSUFFICIENT_SAMPLE',
+        active_last_7_days: null,
+        xp: null,
+        nodes: {
+          completed_pct_average: null,
+          by_status: { completed: 7, enabled: null, blocked: null },
+        },
+      }),
+    );
+    await settle();
+
+    // THEN
+    expect(progress.value()?.status).toBe('INSUFFICIENT_SAMPLE');
+    expect(progress.value()?.activeLast7Days).toBeNull();
+    expect(progress.value()?.xp).toBeNull();
+    expect(progress.value()?.nodes?.completedPctAverage).toBeNull();
+  });
+
+  it('xpTimelineResource_noCohortYet_sendsNoRequest', () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>(undefined);
+
+    // WHEN
+    TestBed.runInInjectionContext(() =>
+      service.xpTimelineResource(cohortId, () => ({ from: '2026-08-03', to: '2026-10-25' })),
+    );
+    TestBed.tick();
+
+    // THEN
+    http.expectNone(() => true);
+  });
+
+  it('xpTimelineResource_cohortKnown_asksTheWeeklyRangeInFull', () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    TestBed.runInInjectionContext(() =>
+      service.xpTimelineResource(cohortId, () => ({ from: '2026-08-03', to: '2026-10-25' })),
+    );
+
+    // WHEN
+    TestBed.tick();
+
+    // THEN: from, to and the granularity are sent, never left to Roadmap's own default
+    const request = http.expectOne(req => req.url === '/api/roadmap/courses/cohort-1/xp-timeline');
+    expect(request.request.params.get('granularity')).toBe('week');
+    expect(request.request.params.get('from')).toBe('2026-08-03');
+    expect(request.request.params.get('to')).toBe('2026-10-25');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(roadmapEnvelope(WIRE_TIMELINE));
+  });
+
+  it('xpTimelineResource_envelopedWireBody_isReadAsCamelCase', async () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    const timeline = TestBed.runInInjectionContext(() =>
+      service.xpTimelineResource(cohortId, () => ({ from: '2026-08-03', to: '2026-10-25' })),
+    );
+    TestBed.tick();
+
+    // WHEN
+    http
+      .expectOne(req => req.url === '/api/roadmap/courses/cohort-1/xp-timeline')
+      .flush(roadmapEnvelope(WIRE_TIMELINE));
+    await settle();
+
+    // THEN
+    const value = timeline.value();
+    expect(value?.courseId).toBe('cohort-1');
+    expect(value?.points[1]).toEqual({ period: '2026-W43', xpTotal: 1200, activeStudents: 29 });
+  });
+
+  it('xpTimelineResource_forbiddenForAProfessorWhoDoesNotOwnTheCohort_reportsThe403', async () => {
+    // GIVEN
+    const cohortId = signal<string | undefined>('cohort-1');
+    const timeline = TestBed.runInInjectionContext(() =>
+      service.xpTimelineResource(cohortId, () => ({ from: '2026-08-03', to: '2026-10-25' })),
+    );
+    TestBed.tick();
+
+    // WHEN
+    http
+      .expectOne(req => req.url === '/api/roadmap/courses/cohort-1/xp-timeline')
+      .flush({ title: 'course.not-owner' }, { status: 403, statusText: 'Forbidden' });
+    await settle();
+
+    // THEN
+    expect((timeline.error() as HttpErrorResponse).status).toBe(403);
   });
 });

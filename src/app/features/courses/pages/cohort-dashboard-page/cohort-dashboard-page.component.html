@@ -5,9 +5,21 @@
     [description]="'courses.routes.dashboard.description' | t"
   />
   <app-cohort-courses-summary
-    [state]="summaryState()"
-    [summary]="summaryData()"
-    [forbidden]="summaryForbidden()"
-    (retry)="reloadSummary()"
+    [state]="courses.state()"
+    [summary]="courses.data()"
+    [forbidden]="courses.forbidden()"
+    (retry)="courses.reload()"
+  />
+  <app-cohort-progress-summary
+    [state]="progress.state()"
+    [progress]="progress.data()"
+    [forbidden]="progress.forbidden()"
+    (retry)="progress.reload()"
+  />
+  <app-cohort-xp-timeline
+    [state]="xpTimeline.state()"
+    [timeline]="xpTimeline.data()"
+    [forbidden]="xpTimeline.forbidden()"
+    (retry)="xpTimeline.reload()"
   />
 </section>
