@@ -99,7 +99,12 @@ export class BreadcrumbService {
   readonly parent = computed<PageCrumb | null>(() => {
     const trail = this.trail();
     // The nearest ancestor that links somewhere: an unlinked group label is skipped, not a dead end.
-    return trail.slice(0, -1).filter(crumb => !!crumb.path).at(-1) ?? null;
+    return (
+      trail
+        .slice(0, -1)
+        .filter(crumb => !!crumb.path)
+        .at(-1) ?? null
+    );
   });
 
   /**

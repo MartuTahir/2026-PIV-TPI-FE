@@ -62,7 +62,7 @@ export class RouteTabsComponent {
   );
 
   /** Tab destinations; renders nothing with fewer than two tabs. */
-  readonly items = input<readonly GenericNavTabItem[]>([]);
+  readonly items = input<GenericNavTabItem[]>([]);
   /** Accessible name for this navigation landmark. */
   readonly navLabel = input.required<string>();
   /** Horizontal alignment forwarded to generic-nav-tabs. */
@@ -72,7 +72,7 @@ export class RouteTabsComponent {
   /** Query params forwarded to each link. */
   readonly queryParams = input<Params | null>(null);
 
-    protected readonly effectiveActiveId = computed(() => {
+  protected readonly effectiveActiveId = computed(() => {
     const explicit = this.activeId();
     if (explicit !== undefined) return explicit;
     const url = this.url().split(/[?#]/)[0] ?? '';
