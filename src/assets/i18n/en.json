@@ -13096,7 +13096,8 @@
       },
       "chosenSlot": "Chosen {{ scope }} slot",
       "targetHint": "{{ scope }} slot chosen: double-click an item to equip it there. Tap it again to release it.",
-      "doesNotFitTarget": "{{ item }} does not fit the {{ scope }} row you chose."
+      "doesNotFitTarget": "{{ item }} does not fit the {{ scope }} row you chose.",
+      "equippedTitle": "Equipped items"
     },
     "slot": {
       "units": "units",
@@ -13242,9 +13243,10 @@
         "step3": "To take it out, double-click it, drag it back to the item list or use Remove."
       },
       "itemUse": {
-        "title": "Which ones a challenge uses",
-        "step1": "Each challenge sets how many of your equipped items it can use: the professor allows up to {{ max }}, or none.",
-        "step2": "One item of each effect is used, starting with the one you have had the longest."
+        "title": "Which items does a challenge use?",
+        "step1": "Only equipped items go into your challenges. Equipping or removing is free while they are not in use.",
+        "step2": "Each challenge sets how many of your equipped items you can use: the professor decides the maximum per challenge.",
+        "step3": "One item of each effect is used, starting with the one you have had the longest."
       }
     },
     "carousel": {}

@@ -47,9 +47,8 @@ export const ACCOUNTING_HELP_SOURCES: Readonly<
   ],
   equip: [EQUIP_FLOW, 'defined by Melina Abril (Equipamiento screen), 2026-10-23'],
   itemUse: [
-    '2026-PIV-TPI-FE:src/app/features/accounting/data-access/equip-layout.ts (EQUIPPABLE_EFFECTS: the count the text shows)',
     'tpi-engine-challenge@fee87f9a:src/main/java/ar/edu/utn/frc/tup/p4/challenges/model/SettingsValidation.java (MAX_ITEMS = 3, maxItemsPerAttempt from 0 to 3, absent means no cap)',
     'tpi-accounting@22fd3740:src/main/java/ar/edu/utn/frc/tup/p4/services/impl/inventory/ChallengeItemSelector.java (L26-29 order, L39-52 one per effect then the cap)',
-    'approved by Ismael Ceballos (Accounting), 2026-10-24',
+    'defined by Flor Colombetti (412289-COLOMBETTI, Accounting), 2026-10-25',
   ],
 };

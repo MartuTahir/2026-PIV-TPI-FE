@@ -13096,7 +13096,8 @@
       },
       "chosenSlot": "Ranura elegida de {{ scope }}",
       "targetHint": "Ranura de {{ scope }} elegida: hacé doble clic en un ítem para equiparlo ahí. Tocala de nuevo para soltarla.",
-      "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste."
+      "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste.",
+      "equippedTitle": "Ítems equipados"
     },
     "slot": {
       "units": "unidades",
@@ -13242,9 +13243,10 @@
         "step3": "Para sacarlo, hacé doble clic en él, arrastralo de vuelta a la lista de ítems o usá Quitar."
       },
       "itemUse": {
-        "title": "Cuáles se usan en un desafío",
-        "step1": "Cada desafío define cuántos de tus ítems equipados puede usar: el profesor permite hasta {{ max }}, o ninguno.",
-        "step2": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo."
+        "title": "¿Qué ítems se usan en un desafío?",
+        "step1": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
+        "step2": "Cada desafío define cuántos de tus ítems equipados podés usar: el profesor decide el máximo por desafío.",
+        "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo."
       }
     },
     "carousel": {}

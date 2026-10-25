@@ -125,9 +125,9 @@ describe('EconomyInventoryComponent', () => {
     expect(mood()).toBe('oops');
   });
 
-  it('shows the backpack in 3D with no robot and no visible title, named after the course', () => {
+  it('shows the backpack in 3D with no robot, under the "Ítems equipados" title, named after the course', () => {
     expect(host.querySelector('.suitcase app-mascot')).toBeNull();
-    expect(host.querySelector('.suitcase h2')).toBeNull();
+    expect(host.querySelector('.suitcase h2')?.textContent?.trim()).toBe('Ítems equipados');
     expect(host.querySelector('.suitcase app-item-viewer-3d')).not.toBeNull();
     expect(host.querySelector('.suitcase')?.getAttribute('aria-label')).toBe(
       'Maleta de Angular Avanzado',
