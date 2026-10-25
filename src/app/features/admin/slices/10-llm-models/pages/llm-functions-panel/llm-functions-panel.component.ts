@@ -177,7 +177,10 @@ export class LlmFunctionsPanelComponent {
     () => !this.agent.error() && !!this.agent.value() && !this.agentInheritedFrom(),
   );
   readonly activeEvaluator = this.models.activeEvaluatorResource(this.isGlobal);
-  readonly evaluatorCandidate = this.models.evaluatorCandidateResource(this.isGlobal);
+  /** The calibration target asks `llm.calibrations.read`; without it the card shows no candidate. */
+  readonly evaluatorCandidate = this.models.evaluatorCandidateResource(
+    () => this.isGlobal() && this.permissions.can('viewAiCalibration'),
+  );
   readonly overrides = this.models.overridesResource(this.isGlobal);
   /** The classifiers assigned to the chat moderation; none until an admin picks them. */
   readonly chatModerationChain = this.models.chatModerationChainResource(this.isGlobal);

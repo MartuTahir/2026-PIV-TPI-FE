@@ -44,6 +44,7 @@ describe('LlmFunctionsPanelComponent', () => {
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let resources: Record<string, FakeResource<unknown>>;
   let canWriteCatalog = true;
+  let canReadCalibration = true;
 
   function render(
     scope: LlmScope = GLOBAL_SCOPE,
@@ -109,7 +110,13 @@ describe('LlmFunctionsPanelComponent', () => {
         { provide: FunctionModelsService, useValue: models },
         { provide: ToastService, useValue: toast },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },
-        { provide: PermissionsService, useValue: { can: () => canWriteCatalog } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (flag: string) =>
+              flag === 'viewAiCalibration' ? canReadCalibration : canWriteCatalog,
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(LlmFunctionsPanelComponent);
@@ -127,6 +134,16 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.editable('EVALUATOR')).toBe(false);
     expect(panel.editable('TUTOR')).toBe(true);
     canWriteCatalog = true;
+  });
+
+  it('readsTheCalibrationTargetOnlyWithTheCalibrationReadCode', () => {
+    render();
+    const when = (models['evaluatorCandidateResource'].mock.calls[0] as [() => boolean])[0];
+    expect(when()).toBe(true);
+
+    canReadCalibration = false;
+    expect(when()).toBe(false);
+    canReadCalibration = true;
   });
 
   it('aCourseEvaluatorStaysEditableWithoutTheCatalogWriteCode', () => {
