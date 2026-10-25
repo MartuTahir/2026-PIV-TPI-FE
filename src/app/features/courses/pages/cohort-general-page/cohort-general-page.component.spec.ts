@@ -162,16 +162,20 @@ class CourseContentServiceStub {
 }
 
 class CohortGroupsServiceStub {
+  cohortIdSignal: () => string | undefined = () => undefined;
   readonly groupsValue = signal<CohortGroup[] | undefined>([
     { id: 'group-1', courseCohortId: 'cohort-200', name: 'Comisión 2W2' },
   ]);
   readonly groupsResource = {
-    value: this.groupsValue,
+    value: () => (this.cohortIdSignal() ? this.groupsValue() : undefined),
     isLoading: () => false,
     error: () => undefined,
   } as unknown as HttpResourceRef<CohortGroup[] | undefined>;
 
-  listGroups = vi.fn(() => this.groupsResource);
+  listGroups = vi.fn((cohortIdSignal: () => string | undefined) => {
+    this.cohortIdSignal = cohortIdSignal;
+    return this.groupsResource;
+  });
 }
 
 class ExternalGroupsServiceStub {
@@ -1413,6 +1417,33 @@ describe('CohortGeneralPageComponent', () => {
   });
 
   describe('commission-filtered roadmaps (F7)', () => {
+    it('keeps the commission selector available when only a non-primary roadmap is visible', () => {
+      groupsService.groupsValue.set([
+        { id: 'group-1', courseCohortId: 'cohort-200', name: 'Comisión 2W1' },
+        { id: 'group-2', courseCohortId: 'cohort-200', name: 'Comisión 2W2' },
+      ]);
+      roadmapsList.set([
+        { ...PRIMARY_ROADMAP, visibleToAll: false, groupIds: ['group-2'] },
+        { ...PRACTICE_ROADMAP, visibleToAll: false, groupIds: ['group-1'] },
+      ]);
+      queryParamsSubject.next(convertToParamMap({ group: 'group-1' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ group: 'group-1' });
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      const commissionSelect = root.querySelector<HTMLSelectElement>('.commission-select select');
+
+      expect(fixture.componentInstance.visibleRoadmaps().map(roadmap => roadmap.roadmapId)).toEqual(
+        ['r-2'],
+      );
+      expect(fixture.componentInstance.canViewRestrictions()).toBe(false);
+      expect(groupsService.cohortIdSignal()).toBe('cohort-200');
+      expect(commissionSelect).toBeTruthy();
+      expect(commissionSelect?.value).toBe('group-1');
+      expect(commissionSelect?.textContent).toContain('Comisión 2W1');
+      expect(commissionSelect?.textContent).toContain('Comisión 2W2');
+    });
+
     it('keeps every roadmap in the default all-commissions view', () => {
       roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
       fixture.detectChanges();

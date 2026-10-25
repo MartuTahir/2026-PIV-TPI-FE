@@ -155,9 +155,12 @@ function errorCode(error: unknown): string | undefined {
             }
           </span>
           <div class="content-toolbar">
-            @if (canWrite() && (commissionOptions().length > 1 || hasMultipleRoadmaps())) {
+            @if (
+              canWrite() &&
+              (commissionOptions().length > 1 || hasMultipleRoadmaps() || selectedGroupId())
+            ) {
               <div class="content-toolbar-filters">
-                @if (commissionOptions().length > 1) {
+                @if (commissionOptions().length > 1 || selectedGroupId()) {
                   <generic-select
                     class="commission-select"
                     [ariaLabel]="'courseEditor.commissionSelect.label' | t"
@@ -596,8 +599,12 @@ export class CohortGeneralPageComponent {
   readonly cohortId = computed(() => this.cohort()?.id);
 
   /** Restriction summaries are visible only to the teaching staff. */
-  readonly canViewRestrictions = computed(() => {
-    if (this.isNonPrimaryRoadmap()) return false;
+  readonly canViewRestrictions = computed(
+    () => !this.isNonPrimaryRoadmap() && this.canListGroups(),
+  );
+
+  /** Group choices are needed to navigate commissions, even on a non-primary roadmap. */
+  readonly canListGroups = computed(() => {
     const role = this.facade.membership()?.role ?? this.cohort()?.professorRole;
     return role === 'GESTOR' || role === 'PROFESSOR' || role === 'PROFESSOR_READ_ONLY';
   });
@@ -737,7 +744,7 @@ export class CohortGeneralPageComponent {
   });
   readonly hasSubsections = computed(() => this.subsectionsByParent().size > 0);
   readonly groupsResource = this.cohortGroupsService.listGroups(() =>
-    this.canViewRestrictions() ? this.cohortId() : undefined,
+    this.canListGroups() ? this.cohortId() : undefined,
   );
   private readonly selectedGroupFallback = effect(() => {
     const groups = this.groupsResource.error() ? undefined : this.groupsResource.value();
