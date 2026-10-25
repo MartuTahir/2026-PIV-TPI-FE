@@ -113,25 +113,27 @@
         <defs>
           <marker
             id="map-edge-arrow"
-            markerWidth="10"
-            markerHeight="10"
-            refX="9"
-            refY="5"
+            markerWidth="14"
+            markerHeight="14"
+            refX="14"
+            refY="7"
+            markerUnits="userSpaceOnUse"
             orient="auto"
           >
-            <path d="M0 0 L10 5 L0 10 Z" class="edge-marker-head" />
+            <path d="M0 0 L14 7 L0 14 Z" class="edge-marker-head" />
           </marker>
           <!-- A relation the student does not see gets its own arrow, so its direction is not read
                from the colour of the line alone. -->
           <marker
             id="map-edge-arrow-muted"
-            markerWidth="10"
-            markerHeight="10"
-            refX="9"
-            refY="5"
+            markerWidth="14"
+            markerHeight="14"
+            refX="14"
+            refY="7"
+            markerUnits="userSpaceOnUse"
             orient="auto"
           >
-            <path d="M0 0 L10 5 L0 10 Z" class="edge-marker-head edge-marker-muted" />
+            <path d="M0 0 L14 7 L0 14 Z" class="edge-marker-head edge-marker-muted" />
           </marker>
         </defs>
 
@@ -142,8 +144,10 @@
               class="map-group-box"
               [class.group-collapsed]="g.collapsed"
               [class.group-hidden]="g.hidden"
+              [class.group-dragging]="draggingUnitId() === g.id"
               [class.group-drop-target]="isDropUnit(g.id)"
-              (click)="select(g.id); $event.stopPropagation()"
+              (pointerdown)="startUnitDrag(g, $event)"
+              (click)="onUnitClick(g.id, $event)"
             >
               <title>{{ g.hidden ? g.name + ' · ' + ('courseMap.hiddenUnit' | t) : g.name }}</title>
               <circle
@@ -317,7 +321,6 @@
                 [class.node-passed]="n.passed"
                 [class.node-boundary]="!!n.boundary"
                 [class.node-dragging]="draggingNodeId() === n.id"
-                [class.node-bouncing]="bounceNodeId() === n.id"
                 [class.node-drop-target]="isDropSibling(n)"
               >
                 <title>{{ nodeAriaLabel(n) }}</title>
@@ -614,6 +617,36 @@
             <p>{{ 'courseMap.nodesCount' | t: { n: countsFor(s.id).nodes } }}</p>
             <p>{{ 'courseMap.visitedCount' | t: { n: countsFor(s.id).done } }}</p>
           </div>
+
+          <section class="side-node-list" [attr.aria-label]="'courseMap.unitNodes' | t">
+            <p class="side-node-list-title">{{ 'courseMap.unitNodes' | t }}</p>
+            <ul class="node-list">
+              @for (n of nodesOf(s.id); track n.id) {
+                <li>
+                  <button
+                    type="button"
+                    genericButton
+                    variant="ghost"
+                    size="sm"
+                    class="node-item"
+                    [attr.data-node-id]="n.id"
+                    [attr.aria-current]="selected()?.id === n.id ? 'true' : null"
+                    (click)="select(n.id)"
+                  >
+                    <span class="node-item-glyph" aria-hidden="true">{{ emojiFor(n) }}</span>
+                    <span class="node-item-name">{{ n.label }}</span>
+                    @if (n.passed) {
+                      <generic-icon name="check" [size]="14" aria-hidden="true" />
+                    } @else if (n.available === false) {
+                      <generic-icon name="lock" [size]="14" aria-hidden="true" />
+                    }
+                  </button>
+                </li>
+              } @empty {
+                <li class="side-text">{{ 'courseMap.emptyUnitNotice' | t }}</li>
+              }
+            </ul>
+          </section>
         }
 
         @if (s.kind === 'node' && s.url) {
@@ -621,7 +654,7 @@
         }
 
         @if (s.kind === 'node' && !s.boundary) {
-          <!-- One primary action, one secondary and a menu for the rest; the details fold away (M-11). -->
+          <!-- The map actions stay visible — edit, connect and delete — and the rest folds away. -->
           <div class="side-primary">
             @if (challengeIdOf(s.id)) {
               <generic-button variant="primary" size="sm" (click)="openChallengePreview(s.id)">
@@ -635,11 +668,19 @@
                 {{ 'courseMap.edit' | t }}
               </generic-button>
             }
-            <generic-dropdown
-              [label]="'courseMap.moreActions' | t"
-              [items]="nodeMenuItems()"
-              (itemSelect)="onNodeMenuSelect($event)"
-            />
+            <generic-button variant="secondary" size="sm" (click)="startConnectMode()">
+              {{ 'courseMap.connect' | t }} (C)
+            </generic-button>
+            <generic-button variant="danger" size="sm" (click)="requestRemoveSelected()">
+              {{ 'courseMap.delete' | t }}
+            </generic-button>
+            @if (nodeMenuItems().length > 0) {
+              <generic-dropdown
+                [label]="'courseMap.moreActions' | t"
+                [items]="nodeMenuItems()"
+                (itemSelect)="onNodeMenuSelect($event)"
+              />
+            }
           </div>
 
           <generic-disclosure
@@ -769,23 +810,40 @@
 
         <div class="unit-list">
           @for (u of sections(); track u.id) {
-            <button
-              genericButton
-              variant="ghost"
-              size="sm"
-              (click)="select(u.id)"
-              class="unit-item"
+            <generic-disclosure
+              flush
+              [title]="u.name"
+              [count]="countsFor(u.id).nodes"
+              [open]="!isCollapsed(u.id)"
+              (openChange)="onUnitDisclosure(u.id, $event)"
             >
-              <span class="unit-dot" [style.background]="unitColorFor(u.id)"></span>
-              <span class="unit-name">{{ u.name }}</span>
-              <span class="unit-count">
-                {{
-                  countsFor(u.id).nodes > 0
-                    ? ('courseMap.nodesBadgeLabel' | t: { n: countsFor(u.id).nodes })
-                    : ('courseMap.emptyUnitNotice' | t)
-                }}
-              </span>
-            </button>
+              <ul class="node-list" [attr.aria-label]="u.name">
+                @for (n of nodesOf(u.id); track n.id) {
+                  <li>
+                    <button
+                      type="button"
+                      genericButton
+                      variant="ghost"
+                      size="sm"
+                      class="node-item"
+                      [attr.data-node-id]="n.id"
+                      [attr.aria-current]="selected()?.id === n.id ? 'true' : null"
+                      (click)="select(n.id)"
+                    >
+                      <span class="node-item-glyph" aria-hidden="true">{{ emojiFor(n) }}</span>
+                      <span class="node-item-name">{{ n.label }}</span>
+                      @if (n.passed) {
+                        <generic-icon name="check" [size]="14" aria-hidden="true" />
+                      } @else if (n.available === false) {
+                        <generic-icon name="lock" [size]="14" aria-hidden="true" />
+                      }
+                    </button>
+                  </li>
+                } @empty {
+                  <li class="side-text">{{ 'courseMap.emptyUnitNotice' | t }}</li>
+                }
+              </ul>
+            </generic-disclosure>
           }
         </div>
       }

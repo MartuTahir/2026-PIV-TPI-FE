@@ -11,12 +11,12 @@
 import type { RuleGroup } from '../../data-access/roadmap/roadmap.models';
 import { formatRule, isRuleGroup, type RuleWords } from '../../domain/rule-tree';
 
-/** Radius of the small circle that carries the type glyph. */
-export const NODE_RADIUS = 24;
+/** Radius of the circle that carries the type glyph. */
+export const NODE_RADIUS = 46;
 /** Width of the slot a node occupies: the circle plus the two title lines under it. */
-export const NODE_SLOT_WIDTH = 104;
+export const NODE_SLOT_WIDTH = 156;
 /** Height of the slot: the badges above the circle and the title below it. */
-export const NODE_SLOT_HEIGHT = 108;
+export const NODE_SLOT_HEIGHT = 152;
 /** Empty space the separation pass keeps between two slots of the same unit. */
 export const NODE_MIN_GAP = 12;
 /** Distance the edge keeps from the circle it leaves or reaches, so the arrow head stays clear. */
@@ -254,16 +254,14 @@ function separateSlots(ids: readonly string[], points: Map<string, Point>): void
 }
 
 /**
- * Radius of a unit circle: it grows with how many nodes the unit holds and with how far its
- * layout spread them, so a wide unit never clips its own children.
+ * Radius of a unit circle: it wraps the spread of its node slots, so a wide unit never clips its
+ * children. The node count alone never inflates the circle: a tight layout keeps its empty ring
+ * small, which leaves the nodes readable when the course has many units.
  *
- * @param nodeCount nodes the unit draws.
  * @param spread greatest distance from the centre of the layout to a node.
  */
-export function unitRadiusOf(nodeCount: number, spread: number): number {
-  const byCount = Math.sqrt(Math.max(nodeCount, 1)) * 54;
-  const bySpread = spread + NODE_SLOT_WIDTH / 2 + 16;
-  return Math.max(MIN_UNIT_RADIUS, byCount, bySpread);
+export function unitRadiusOf(spread: number): number {
+  return Math.max(MIN_UNIT_RADIUS, spread + NODE_SLOT_WIDTH / 2 + 16);
 }
 
 /** Circle a unit is placed with, before its nodes are laid out. */
@@ -279,6 +277,35 @@ export interface UnitPlacementOptions {
   /** Fixed seed, so a reload never moves a unit. */
   seed?: number;
   iterations?: number;
+}
+
+/**
+ * Places the collapsed units in one ordered ring, evenly spaced in roadmap order. It is used only
+ * while every unit is collapsed, so expanding them can return to the normal layout unchanged.
+ *
+ * @param ids units in roadmap order.
+ * @param radius radius of each collapsed circle.
+ * @param gap empty space kept between two circles.
+ * @returns the centre of every collapsed unit.
+ */
+export function layoutCollapsedRing(
+  ids: readonly string[],
+  radius = COLLAPSED_UNIT_RADIUS,
+  gap = UNIT_GAP,
+): Map<string, Point> {
+  const centers = new Map<string, Point>();
+  if (ids.length === 0) return centers;
+  if (ids.length === 1) {
+    centers.set(ids[0], { x: 0, y: 0 });
+    return centers;
+  }
+  const perimeter = ids.length * (2 * radius + gap);
+  const ring = Math.max(MIN_UNIT_RADIUS, perimeter / (2 * Math.PI));
+  ids.forEach((id, index) => {
+    const angle = -Math.PI / 2 + (index / ids.length) * Math.PI * 2;
+    centers.set(id, { x: Math.cos(angle) * ring, y: Math.sin(angle) * ring });
+  });
+  return centers;
 }
 
 /**

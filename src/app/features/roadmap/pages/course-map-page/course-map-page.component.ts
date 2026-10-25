@@ -5,8 +5,10 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -50,7 +52,7 @@ import {
 } from '../../../marketplace/data-access/catalog-manage.service';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
-import { combinedRuleOf, flatRule, needsRuleTree } from '../../domain/rule-tree';
+import { combinedRuleOf, flatRule, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import { draftFromRule, requirementSummary } from '../../domain/requirement-picker';
 import {
   nodeRuleCandidates,
@@ -78,9 +80,9 @@ import { RoadmapRoleService } from '../../data-access/session/roadmap-role.servi
 import {
   COLLAPSED_UNIT_RADIUS,
   edgeGeometry,
+  layoutCollapsedRing,
   layoutForceNodes,
   layoutUnitCircles,
-  MIN_UNIT_RADIUS,
   NODE_RADIUS,
   NODE_SLOT_HEIGHT,
   NODE_SLOT_WIDTH,
@@ -139,6 +141,11 @@ import {
   type GenericMenuItem,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
+
+/** Positions the teacher placed by hand, kept per roadmap on this browser. */
+const MAP_LAYOUT_STORAGE_PREFIX = 'roadmap-map-layout:v1:';
+/** Nodes moved to another unit in this browser: their old saved position no longer applies. */
+const MAP_RELOCATED_STORAGE_SUFFIX = ':relocated';
 
 export type { CatalogRelationType };
 
@@ -294,6 +301,13 @@ function unitColorOf(index: number): string {
   return UNIT_COLORS[index % UNIT_COLORS.length];
 }
 
+/**
+ * Saved editor positions are used as a local arrangement, never as absolute canvas coordinates:
+ * a set spread wider than this comes from the old grid and would turn the unit into a huge empty
+ * circle around a few clustered nodes.
+ */
+const MAX_SAVED_SPREAD = 320;
+
 const NODE_COLOR: Record<NodeType, string> = {
   theory: 'var(--accent-gold-fill)',
   'theoretical-challenge': 'var(--accent-success-fill)',
@@ -428,7 +442,7 @@ export class CourseMapPageComponent {
   readonly zoom = signal(1);
   readonly pan = signal({ x: 0, y: 0 });
   private static readonly MIN_ZOOM = 1.0;
-  private static readonly MAX_ZOOM = 4;
+  private static readonly MAX_ZOOM = 14;
   private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('svg');
   readonly selId = signal('');
   readonly selectedEdgeId = signal<string | null>(null);
@@ -437,6 +451,8 @@ export class CourseMapPageComponent {
   readonly collapsed = signal<string[]>([]);
   readonly showMinimap = signal(true);
   readonly connectSourceId = signal<string | null>(null);
+  /** Units that were open before connect mode expanded every one of them. */
+  private collapsedBeforeConnect: string[] | null = null;
   /** Type selector of the connect banner, focused when the mode opens. */
   private readonly connectTypeSelect = viewChild<ElementRef<HTMLElement>>('connectType');
   /** Catalog type the next connection gets; `requires` by default (HU-65). */
@@ -444,6 +460,34 @@ export class CourseMapPageComponent {
   readonly liveAnnouncement = signal('');
   /** Edge the keyboard focused: its label shows even when the density hid it. */
   readonly focusedEdgeId = signal<string | null>(null);
+
+  /**
+   * Many units open at once shrink every node to fit the canvas. Start with one open and collapse
+   * the rest; the side disclosures and the map share the same state.
+   */
+  private collapseInitializedFor = '';
+  /** Storage slot already read, so later signal changes never overwrite the live arrangement. */
+  private layoutLoadedFor = '';
+  constructor() {
+    effect(() => {
+      const units = this.store.sections();
+      const signature = units.map(unit => unit.id).join('|');
+      if (!signature || signature === this.collapseInitializedFor) return;
+      this.collapseInitializedFor = signature;
+      // Every unit starts open: the map is a canvas to arrange, not an accordion by default.
+      untracked(() => this.collapsed.set([]));
+    });
+    // Each roadmap has its own saved arrangement; switching roadmaps reloads it.
+    effect(() => {
+      const key = this.layoutStorageKey();
+      if (!key || key === this.layoutLoadedFor) return;
+      this.layoutLoadedFor = key;
+      untracked(() => {
+        this.freePoints.set(this.readLayout(key));
+        this.relocatedNodes.set(this.readRelocated(key));
+      });
+    });
+  }
 
   /** Roadmap picked in the header; empty hides the selector when the course has only one. */
   readonly roadmapOptions = computed<GenericSelectOption[]>(() =>
@@ -453,9 +497,16 @@ export class CourseMapPageComponent {
     })),
   );
   readonly showRoadmapPicker = computed(() => this.roadmapOptions().length > 1);
-  readonly activeRoadmapId = computed(
-    () => this.store.roadmapId() ?? this.selectedRoadmapIdFromRoute() ?? '',
-  );
+  /** Primary roadmap of the course: what opens when the address carries no `?roadmap=`. */
+  readonly primaryRoadmapId = computed(() => {
+    const roadmaps = this.roadmapList.error() ? [] : (this.roadmapList.value() ?? []);
+    return roadmaps.find(roadmap => roadmap.isPrimary)?.roadmapId ?? roadmaps[0]?.roadmapId ?? '';
+  });
+  readonly activeRoadmapId = computed(() => {
+    const fromStore = this.store.roadmapId();
+    if (fromStore) return fromStore;
+    return this.selectedRoadmapIdFromRoute() || this.primaryRoadmapId();
+  });
   readonly activeRoadmapName = computed(() => {
     const options = this.roadmapOptions();
     const active = options.find(option => option.value === this.activeRoadmapId());
@@ -488,7 +539,8 @@ export class CourseMapPageComponent {
     if (!roadmapId || roadmapId === this.activeRoadmapId()) return;
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { roadmap: roadmapId },
+      // The primary roadmap is the default, so it is represented by the absence of the param.
+      queryParams: { roadmap: roadmapId === this.primaryRoadmapId() ? null : roadmapId },
       queryParamsHandling: 'merge',
     });
   }
@@ -696,35 +748,76 @@ export class CourseMapPageComponent {
         .sort((a, b) => a.order - b.order)
         .map(entry => entry.draft);
 
+    const relocated = this.relocatedNodes();
     const savedOf = (members: readonly NodeDraft[]): Map<string, Point> => {
       const saved = new Map<string, Point>();
       for (const member of members) {
-        if (member.x !== null && member.y !== null) {
+        // A node moved to another unit keeps its old absolute position until the backend learns
+        // the move; using it here would inflate the new unit around a point far from its peers.
+        if (relocated.has(member.id)) continue;
+        // `0,0` is the backend's "no position" value: honouring it drags the whole unit to the
+        // origin and leaves a huge empty circle around nodes laid out somewhere else.
+        if (member.x !== null && member.y !== null && (member.x !== 0 || member.y !== 0)) {
           saved.set(member.id, { x: member.x, y: member.y });
         }
       }
-      return saved;
+      // A lone saved point is the teacher's own choice: the unit wraps it without growing. Only an
+      // arrangement of two or more can be an old grid so wide that the circle would balloon.
+      if (saved.size <= 1) return saved;
+      const points = [...saved.values()];
+      const median = (values: readonly number[]): number => {
+        const sorted = [...values].sort((a, b) => a - b);
+        return sorted[Math.floor(sorted.length / 2)] ?? 0;
+      };
+      // Median centre resists the one node that kept the position of its old unit.
+      const centerX = median(points.map(point => point.x));
+      const centerY = median(points.map(point => point.y));
+      const relative = new Map<string, Point>(
+        [...saved].map(([id, point]) => [id, { x: point.x - centerX, y: point.y - centerY }]),
+      );
+      const distances = [...relative.values()].map(point => Math.hypot(point.x, point.y));
+      const medianDistance = median(distances);
+      // Keep the compact cluster and drop an isolated point; with fewer than two points left the
+      // automatic layout is better than a circle around one node.
+      const limit = Math.max(90, medianDistance * 2);
+      const kept = new Map(
+        [...relative].filter(([, point]) => Math.hypot(point.x, point.y) <= limit),
+      );
+      if (kept.size < 2) return new Map<string, Point>();
+      const spread = Math.max(0, ...[...kept.values()].map(point => Math.hypot(point.x, point.y)));
+      return spread > MAX_SAVED_SPREAD ? new Map<string, Point>() : kept;
     };
 
     // Size of every circle first: how many nodes it holds and how far its own force layout spread
-    // them. The units are then settled around the centre by repulsion, never in a grid.
+    // them. The expanded centres are always computed so collapsing everything and opening it again
+    // returns to exactly the same arrangement.
     const seeds: UnitSeed[] = units.map(unit => {
-      if (hide.has(unit.id)) return { id: unit.id, radius: COLLAPSED_UNIT_RADIUS };
       const members = membersOf(unit.id);
       const saved = savedOf(members);
-      const moving = members.filter(member => !saved.has(member.id)).map(member => member.id);
-      const local = layoutForceNodes(moving, prerequisites, { seed: seedOf(unit.id) });
+      const local = layoutForceNodes(
+        members.map(member => member.id),
+        prerequisites,
+        { seed: seedOf(unit.id), saved },
+      );
       const spread = Math.max(0, ...[...local.values()].map(point => Math.hypot(point.x, point.y)));
-      return { id: unit.id, radius: unitRadiusOf(members.length, spread) };
+      return { id: unit.id, radius: unitRadiusOf(spread) };
     });
-    const centers = layoutUnitCircles(seeds, { seed: 13 });
+    const allCollapsed = this.allCollapsed();
+    const centers = allCollapsed
+      ? layoutCollapsedRing(units.map(unit => unit.id))
+      : layoutUnitCircles(seeds, { seed: 13 });
+    const free = this.freePoints();
+    const offsetOf = (id: string): Point => free.get(id) ?? { x: 0, y: 0 };
 
     const ns: N[] = [];
     const boxes: SectionGroupBounds[] = [];
     let activityIndex = 0;
 
     units.forEach((unit, unitIndex) => {
-      const center = centers.get(unit.id) ?? { x: 0, y: 0 };
+      const base = centers.get(unit.id) ?? { x: 0, y: 0 };
+      // The collapsed ring is a clean ordered view; hand offsets return when the units open again.
+      const shift = allCollapsed ? { x: 0, y: 0 } : offsetOf(unit.id);
+      const center = { x: base.x + shift.x, y: base.y + shift.y };
       const members = membersOf(unit.id);
       const color = unitColorOf(unitIndex);
 
@@ -764,13 +857,18 @@ export class CourseMapPageComponent {
         return;
       }
 
+      // Saved positions are canvas coordinates: `layoutForceNodes` honours them as they are.
       const saved = savedOf(members);
       const placed = layoutForceNodes(
         members.map(member => member.id),
         prerequisites,
         { seed: seedOf(unit.id), center, saved },
       );
-      const points = members.map(member => placed.get(member.id) ?? center);
+      const points = members.map(member => {
+        const point = placed.get(member.id) ?? center;
+        const offset = free.get(member.id);
+        return offset ? { x: point.x + offset.x, y: point.y + offset.y } : point;
+      });
       const cx = points.length
         ? points.reduce((sum, point) => sum + point.x, 0) / points.length
         : center.x;
@@ -782,7 +880,7 @@ export class CourseMapPageComponent {
         0,
       );
       // The circle wraps the slots of its nodes: a node moved far away widens the unit, never clips it.
-      const radius = Math.max(unitRadiusOf(members.length, spread + 12), MIN_UNIT_RADIUS);
+      const radius = unitRadiusOf(spread + 12);
 
       ns.push({
         id: unit.id,
@@ -1013,6 +1111,31 @@ export class CourseMapPageComponent {
       }
     }
 
+    // A unit that requires another unit is an arrow between both circles: its nodes never move
+    // inside the circle of the unit it depends on.
+    for (const section of withSubsections(this.store.sections())) {
+      const prerequisites = new Set(section.prerequisiteSectionIds ?? []);
+      if (section.rule) for (const id of ruleLeaves(section.rule)) prerequisites.add(id);
+      for (const prerequisiteId of prerequisites) {
+        if (prerequisiteId === section.id) continue;
+        const source = byId.get(prerequisiteId);
+        const target = byId.get(section.id);
+        if (!source || !target || source.kind !== 'section' || target.kind !== 'section') continue;
+        link({
+          id: `unit-requires-${prerequisiteId}-${section.id}`,
+          source: prerequisiteId,
+          target: section.id,
+          kind: 'prereq',
+          relationType: 'REQUIRES',
+          typeLabel: this.i18n.t('courseMap.edgeTypes.REQUIRES'),
+          lineStyle: 'solid',
+          directed: true,
+          variant: 'default',
+          removable: false,
+        });
+      }
+    }
+
     // Parallel edges of the same pair are separated, so two arrows never draw on top of each other.
     const lanes = parallelLanes(es.filter(edge => edge.kind !== 'tree'));
     const bowed = es.map(edge => {
@@ -1048,8 +1171,20 @@ export class CourseMapPageComponent {
   readonly dragPoint = signal<Point | null>(null);
   /** Where the pointer really is: the drop is decided here, not on the eased drawing. */
   private readonly dragAim = signal<Point | null>(null);
-  /** Node that is bouncing back after a drop outside every unit. */
-  readonly bounceNodeId = signal<string | null>(null);
+  /**
+   * Positions the teacher moved by hand in this visit, keyed by node or unit id. The graph endpoint
+   * has no position to save yet, so this keeps the free arrangement while the map is open.
+   */
+  private readonly freePoints = signal<ReadonlyMap<string, Point>>(new Map());
+  /** Nodes whose old saved position belongs to another unit, so it must not shape this one. */
+  private readonly relocatedNodes = signal<ReadonlySet<string>>(new Set());
+  /** Unit bubble the pointer is moving, if any. */
+  readonly draggingUnitId = signal<string | null>(null);
+  private unitDragStart: Point | null = null;
+  private unitDragOrigin: Point = { x: 0, y: 0 };
+  private unitDragMoved = false;
+  /** Swallows the click the browser fires at the end of a bubble drag. */
+  private suppressUnitClick = false;
 
   /** What dropping the node right now would do; drives the highlight of the drop target. */
   private readonly dragPlan = computed<DropPlan | null>(() => {
@@ -1112,10 +1247,44 @@ export class CourseMapPageComponent {
     if (this.connectSourceId() || node.kind !== 'node' || node.boundary) return;
     if (event.button !== 0) return;
     event.stopPropagation();
+    (event.currentTarget as Element | null)?.setPointerCapture?.(event.pointerId);
+    this.draggingUnitId.set(null);
     this.draggingNodeId.set(node.id);
     this.dragPoint.set({ x: node.x, y: node.y });
     this.dragAim.set({ x: node.x, y: node.y });
     this.liveAnnouncement.set(this.i18n.t('courseMap.draggingNode', { name: node.label }));
+  }
+
+  /**
+   * Starts moving a unit bubble. The circle and its nodes travel together; the arrangement stays
+   * local to this visit until the graph endpoint accepts a unit position.
+   */
+  startUnitDrag(unit: SectionGroupBounds, event: PointerEvent): void {
+    if (this.connectSourceId() || event.button !== 0) return;
+    const point = this.canvasPoint(event);
+    if (!point) return;
+    event.stopPropagation();
+    (event.currentTarget as Element | null)?.setPointerCapture?.(event.pointerId);
+    this.draggingNodeId.set(null);
+    this.draggingUnitId.set(unit.id);
+    this.unitDragStart = point;
+    this.unitDragOrigin = this.freePoints().get(unit.id) ?? { x: 0, y: 0 };
+    this.unitDragMoved = false;
+    this.suppressUnitClick = false;
+    this.liveAnnouncement.set(this.i18n.t('courseMap.draggingUnit', { name: unit.name }));
+  }
+
+  /**
+   * Click on a unit circle. A drag ends with a click too, and selecting the unit would expand it
+   * and collapse the rest; the click that closes a drag is therefore ignored.
+   */
+  onUnitClick(sectionId: string, event: Event): void {
+    event.stopPropagation();
+    if (this.suppressUnitClick) {
+      this.suppressUnitClick = false;
+      return;
+    }
+    this.select(sectionId);
   }
 
   /** Whether the drop under a unit would move the dragged node there. */
@@ -1151,30 +1320,150 @@ export class CourseMapPageComponent {
   }
 
   /**
-   * Ends the drag: a sibling swaps places and rules, another unit receives the node, and a drop
-   * outside every unit is refused with a notice and a short bounce. Nothing is saved on a refused
-   * drop, so the node is already back where it was.
+   * Ends the drag: a sibling swaps places and rules, another unit receives the node, and any other
+   * point keeps the node where it was dropped. Only the last case is local to this visit.
    */
   private finishNodeDrag(): void {
     const id = this.draggingNodeId();
     const plan = this.dragPlan();
+    const aim = this.dragAim();
     this.draggingNodeId.set(null);
     this.dragPoint.set(null);
     this.dragAim.set(null);
     if (!id || !plan) return;
 
-    if (plan.kind === 'reject') {
-      this.bounceNodeId.set(id);
-      window.setTimeout(() => this.bounceNodeId.set(null), 450);
-      this.liveAnnouncement.set(this.i18n.t('courseMap.dropInsideUnit'));
-      return;
-    }
-    if (plan.kind === 'none') return;
-
     const node = this.nodes().find(candidate => candidate.id === id && candidate.kind === 'node');
     if (!node) return;
-    if (plan.kind === 'swap') this.swapWithSibling(node, plan.targetNodeId);
-    else this.moveNodeToUnit(node, plan.targetSectionId);
+    if (plan.kind === 'swap') {
+      this.clearFreePoints([node.id, plan.targetNodeId]);
+      this.swapWithSibling(node, plan.targetNodeId);
+      return;
+    }
+    if (plan.kind === 'move') {
+      this.clearFreePoints([node.id]);
+      this.moveNodeToUnit(node, plan.targetSectionId);
+      return;
+    }
+    if (aim) this.moveNodeFreely(node, aim);
+  }
+
+  /** Keeps the node where the pointer left it, without changing its unit. */
+  private moveNodeFreely(node: N, point: Point): void {
+    const offset = this.freePoints().get(node.id) ?? { x: 0, y: 0 };
+    this.setFreePoint(node.id, {
+      x: offset.x + point.x - node.x,
+      y: offset.y + point.y - node.y,
+    });
+    this.liveAnnouncement.set(this.i18n.t('courseMap.nodePlaced', { name: node.label }));
+  }
+
+  /** Ends the bubble drag; the arrangement is kept for the rest of the visit. */
+  private finishUnitDrag(): void {
+    const id = this.draggingUnitId();
+    this.draggingUnitId.set(null);
+    this.unitDragStart = null;
+    if (!id) return;
+    if (this.unitDragMoved) {
+      const name = this.groupBounds().find(unit => unit.id === id)?.name ?? '';
+      this.liveAnnouncement.set(this.i18n.t('courseMap.unitPlaced', { name }));
+      this.persistLayout();
+    }
+    this.unitDragMoved = false;
+  }
+
+  private setFreePoint(id: string, point: Point, persist = true): void {
+    const next = new Map(this.freePoints());
+    next.set(id, point);
+    this.freePoints.set(next);
+    // A live drag updates the signal many times; it saves once when the pointer is released.
+    if (persist) this.persistLayout();
+  }
+
+  private clearFreePoints(ids: readonly string[]): void {
+    if (!ids.some(id => this.freePoints().has(id))) return;
+    const next = new Map(this.freePoints());
+    for (const id of ids) next.delete(id);
+    this.freePoints.set(next);
+    this.persistLayout();
+  }
+
+  /** Storage slot of the open roadmap; a course without an id keeps the arrangement in memory. */
+  private layoutStorageKey(): string {
+    const course = this.store.roadmap()?.courseCohortId ?? this.store.courseCohortId() ?? '';
+    if (!course) return '';
+    const roadmap = this.store.roadmapId() ?? this.activeRoadmapId() ?? '';
+    return `${MAP_LAYOUT_STORAGE_PREFIX}${course}:${roadmap}`;
+  }
+
+  private readLayout(key: string): ReadonlyMap<string, Point> {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return new Map();
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return new Map();
+      const points = new Map<string, Point>();
+      for (const [id, value] of Object.entries(parsed)) {
+        if (!value || typeof value !== 'object') continue;
+        const point = value as { x?: unknown; y?: unknown };
+        if (
+          typeof point.x === 'number' &&
+          Number.isFinite(point.x) &&
+          typeof point.y === 'number' &&
+          Number.isFinite(point.y)
+        ) {
+          points.set(id, { x: point.x, y: point.y });
+        }
+      }
+      return points;
+    } catch {
+      // Unreadable or blocked storage: the map keeps its automatic layout.
+      return new Map();
+    }
+  }
+
+  private persistLayout(): void {
+    const key = this.layoutStorageKey();
+    if (!key) return;
+    try {
+      if (this.freePoints().size === 0) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(Object.fromEntries(this.freePoints())));
+    } catch {
+      // Without storage the arrangement still lasts while the map is open.
+    }
+  }
+
+  private readRelocated(key: string): ReadonlySet<string> {
+    try {
+      const raw = localStorage.getItem(key + MAP_RELOCATED_STORAGE_SUFFIX);
+      if (!raw) return new Set();
+      const parsed: unknown = JSON.parse(raw);
+      return new Set(
+        Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [],
+      );
+    } catch {
+      return new Set();
+    }
+  }
+
+  private persistRelocated(): void {
+    const key = this.layoutStorageKey();
+    if (!key) return;
+    try {
+      const storageKey = key + MAP_RELOCATED_STORAGE_SUFFIX;
+      if (this.relocatedNodes().size === 0) localStorage.removeItem(storageKey);
+      else localStorage.setItem(storageKey, JSON.stringify([...this.relocatedNodes()]));
+    } catch {
+      // Without storage the old position is ignored only while the map is open.
+    }
+  }
+
+  /** Forgets the saved position of a node moved to another unit. */
+  private relocateNode(id: string): void {
+    if (this.relocatedNodes().has(id)) return;
+    const next = new Set(this.relocatedNodes());
+    next.add(id);
+    this.relocatedNodes.set(next);
+    this.persistRelocated();
   }
 
   /** Drops a node on a sibling: they exchange their place and their unlock rules. */
@@ -1204,6 +1493,9 @@ export class CourseMapPageComponent {
       node.id,
       targetSectionId,
       () => {
+        // The node keeps the position it had in the old unit; that point is meaningless in the
+        // new circle, so the map lays it out with its new peers from now on.
+        this.relocateNode(node.id);
         this.selId.set(node.id);
         this.liveAnnouncement.set(this.i18n.t('courseMap.moveSaved'));
       },
@@ -1301,7 +1593,9 @@ export class CourseMapPageComponent {
   editRequiresRule(): void {
     const edge = this.selectedEdge();
     if (!edge) return;
-    this.openRules(edge.target);
+    // A unit requirement edits the target unit's rules; a node requirement edits the node's.
+    if (this.store.sectionById(edge.target)) this.zoneRulesId.set(edge.target);
+    else this.openRules(edge.target);
     this.liveAnnouncement.set(
       `${this.i18n.t('courseMap.prerequisites')}: ${this.nodeNameOf(edge.target)}`,
     );
@@ -1318,8 +1612,8 @@ export class CourseMapPageComponent {
   readonly locationSectionOpen = signal(false);
 
   /**
-   * The less frequent actions of the selected node, behind one menu so the panel keeps a single
-   * primary action. The destructive one goes last (M-11).
+   * The less frequent action of the selected node, behind one menu. The map actions themselves
+   * (edit, connect, delete) stay visible in the panel, so the menu only holds the material.
    */
   readonly nodeMenuItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
@@ -1327,23 +1621,11 @@ export class CourseMapPageComponent {
     if (this.hasMaterial()) {
       items.push({ id: 'material', label: this.i18n.t('courseMap.viewMaterial') });
     }
-    items.push({ id: 'connect', label: `${this.i18n.t('courseMap.connect')} (C)` });
-    items.push({ id: 'delete', label: this.i18n.t('courseMap.delete'), danger: true });
     return items;
   });
 
   onNodeMenuSelect(item: GenericMenuItem): void {
-    switch (item.id) {
-      case 'material':
-        this.openMaterial();
-        break;
-      case 'connect':
-        this.startConnectMode();
-        break;
-      case 'delete':
-        this.requestRemoveSelected();
-        break;
-    }
+    if (item.id === 'material') this.openMaterial();
   }
 
   /** Name of the unit the selected node lives in, shown while the location section is folded. */
@@ -1416,7 +1698,7 @@ export class CourseMapPageComponent {
   readonly rulesNodeId = signal<string | null>(null);
   readonly allCollapsed = computed(() => {
     const sections = this.store.sections();
-    return !!sections.length && sections.every(u => this.collapsed().includes(u.id));
+    return !!sections.length && sections.every(u => this.isCollapsed(u.id));
   });
 
   readonly frame = computed(() => {
@@ -1518,14 +1800,67 @@ export class CourseMapPageComponent {
   }
 
   toggleCollapse(sectionId: string): void {
-    this.collapsed.update(c =>
-      c.includes(sectionId) ? c.filter(x => x !== sectionId) : [...c, sectionId],
-    );
+    const unitId = this.rootUnitIdOf(sectionId);
+    if (this.isCollapsed(unitId)) this.expandOnly(unitId);
+    else this.collapseAll();
   }
 
   toggleAll(): void {
     if (this.allCollapsed()) this.collapsed.set([]);
-    else this.collapsed.set(this.store.sections().map(u => u.id));
+    else this.collapseAll();
+  }
+
+  /** Opens one unit and collapses the rest: the map never grows in every direction at once. */
+  private expandOnly(unitId: string): void {
+    const keep = new Set(this.unitIdsOf(unitId));
+    const next = this.allUnitIds().filter(id => !keep.has(id));
+    const current = this.collapsed();
+    if (next.length === current.length && next.every((id, index) => id === current[index])) return;
+    this.collapsed.set(next);
+  }
+
+  private collapseAll(): void {
+    this.collapsed.set(this.allUnitIds());
+  }
+
+  /** Opens a unit without closing the others; used when a node is selected. */
+  private expandUnit(unitId: string): void {
+    const expand = new Set(this.unitIdsOf(unitId));
+    const current = this.collapsed();
+    const next = current.filter(id => !expand.has(id));
+    if (next.length !== current.length) this.collapsed.set(next);
+  }
+
+  /** Ids of a unit and every zone inside it. */
+  private unitIdsOf(sectionId: string): string[] {
+    const section = this.store.sectionById(sectionId);
+    return section ? withSubsections([section]).map(candidate => candidate.id) : [sectionId];
+  }
+
+  private allUnitIds(): string[] {
+    return this.store.sections().flatMap(section => this.unitIdsOf(section.id));
+  }
+
+  private rootUnitIdOf(sectionId: string): string {
+    let section = this.store.sectionById(sectionId);
+    while (section?.parentSectionId) section = this.store.sectionById(section.parentSectionId);
+    return section?.id ?? sectionId;
+  }
+
+  /** Nodes of a unit and its zones, in the order the map draws them. */
+  nodesOf(unitId: string): N[] {
+    const section = this.store.sectionById(unitId);
+    if (!section) return [];
+    const ids = new Set(withSubsections([section]).map(candidate => candidate.id));
+    return this.nodes().filter(
+      node => node.kind === 'node' && !!node.sectionId && ids.has(node.sectionId),
+    );
+  }
+
+  /** Keeps the side list and the map circles in sync when a unit is opened or closed there. */
+  onUnitDisclosure(unitId: string, open: boolean): void {
+    if (open) this.expandOnly(unitId);
+    else this.collapseAll();
   }
 
   toggleMinimap(): void {
@@ -1568,6 +1903,21 @@ export class CourseMapPageComponent {
   }
 
   select(id: string): void {
+    if (id) {
+      const section = this.store.sectionById(id);
+      if (section) {
+        // Selecting a unit opens it without closing the others; the accordion is explicit, from
+        // its own control, not a side effect of selecting it on the map.
+        this.expandUnit(this.rootUnitIdOf(id));
+      } else {
+        // A node only opens its own unit: another unit may stay open so a cross-unit connection
+        // or drag still finds both ends on the map.
+        const owner = withSubsections(this.store.sections()).find(candidate =>
+          candidate.activities.some(activity => activity.id === id),
+        );
+        if (owner) this.expandUnit(this.rootUnitIdOf(owner.id));
+      }
+    }
     this.selId.set(id);
     this.selectedEdgeId.set(null);
     if (id) {
@@ -1602,7 +1952,11 @@ export class CourseMapPageComponent {
   }
 
   nodeNameOf(nodeId: string): string {
-    return this.allActivities().find(node => node.id === nodeId)?.name ?? '';
+    return (
+      this.allActivities().find(node => node.id === nodeId)?.name ??
+      withSubsections(this.sections()).find(section => section.id === nodeId)?.name ??
+      ''
+    );
   }
 
   /** Unit a drawn node belongs to; an empty id tells the edge it has nothing to separate. */
@@ -1705,6 +2059,18 @@ export class CourseMapPageComponent {
   reset(): void {
     this.zoom.set(1);
     this.pan.set({ x: 0, y: 0 });
+    // Hand-placed nodes and units return to the automatic layout, now and on the next visit.
+    const key = this.layoutStorageKey();
+    if (key) {
+      try {
+        localStorage.removeItem(key);
+        localStorage.removeItem(key + MAP_RELOCATED_STORAGE_SUFFIX);
+      } catch {
+        // The in-memory reset below still works.
+      }
+    }
+    this.freePoints.set(new Map());
+    this.relocatedNodes.set(new Set());
   }
 
   /** Same limits as the backend's section name (GraphValidation). */
@@ -2020,6 +2386,9 @@ export class CourseMapPageComponent {
   startConnectMode(): void {
     const cur = this.selected();
     if (cur?.kind !== 'node' || cur.boundary) return;
+    // The target may be in any unit: show every node while the connection is being drawn.
+    this.collapsedBeforeConnect = this.collapsed();
+    this.collapsed.set([]);
     this.connectSourceId.set(cur.id);
     // Every connection starts as `requires`, the only type that blocks the target.
     this.connectRelationType.set(DEFAULT_RELATION_TYPE);
@@ -2037,6 +2406,12 @@ export class CourseMapPageComponent {
 
   cancelConnectMode(): void {
     this.connectSourceId.set(null);
+    this.restoreCollapseAfterConnect();
+  }
+
+  private restoreCollapseAfterConnect(): void {
+    if (this.collapsedBeforeConnect) this.collapsed.set(this.collapsedBeforeConnect);
+    this.collapsedBeforeConnect = null;
   }
 
   /** Type picked in the connect banner. A value outside the catalog is ignored (DEC-018). */
@@ -2061,9 +2436,12 @@ export class CourseMapPageComponent {
         this.i18n.t(cycle ? 'courseMap.cycleError' : 'courseMap.cannotConnect'),
       );
       this.connectSourceId.set(null);
+      this.restoreCollapseAfterConnect();
       return;
     }
     this.connectSourceId.set(null);
+    // A successful connection keeps every unit open so the new edge is visible where it lands.
+    this.collapsedBeforeConnect = null;
     const onOk = (): void => {
       this.liveAnnouncement.set(this.i18n.t('courseMap.connected'));
       this.graphTick.update(tick => tick + 1);
@@ -2193,14 +2571,14 @@ export class CourseMapPageComponent {
   }
 
   startPan(e: PointerEvent): void {
-    // Dragging a node is its own gesture: the canvas does not pan under it.
-    if (this.draggingNodeId()) return;
+    // Dragging a node or a unit is its own gesture: the canvas does not pan under it.
+    if (this.draggingNodeId() || this.draggingUnitId()) return;
     this.dragging = true;
     this.last = { x: e.clientX, y: e.clientY };
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
   }
 
-  /** Pointer moved over the canvas: it either drags the node or pans the map. */
+  /** Pointer moved over the canvas: it drags a node, moves a unit, or pans the map. */
   onCanvasPointerMove(e: PointerEvent): void {
     if (this.draggingNodeId()) {
       const point = this.canvasPoint(e);
@@ -2213,6 +2591,26 @@ export class CourseMapPageComponent {
         x: current.x + (point.x - current.x) * ease,
         y: current.y + (point.y - current.y) * ease,
       });
+      return;
+    }
+    const unitId = this.draggingUnitId();
+    if (unitId) {
+      const point = this.canvasPoint(e);
+      if (!point || !this.unitDragStart) return;
+      const dx = point.x - this.unitDragStart.x;
+      const dy = point.y - this.unitDragStart.y;
+      if (Math.abs(dx) + Math.abs(dy) > 1) {
+        this.unitDragMoved = true;
+        this.suppressUnitClick = true;
+      }
+      this.setFreePoint(
+        unitId,
+        {
+          x: this.unitDragOrigin.x + dx,
+          y: this.unitDragOrigin.y + dy,
+        },
+        false,
+      );
       return;
     }
     this.doPan(e);
@@ -2234,12 +2632,17 @@ export class CourseMapPageComponent {
       this.finishNodeDrag();
       return;
     }
+    if (this.draggingUnitId()) {
+      this.finishUnitDrag();
+      return;
+    }
     this.endPan();
   }
 
   endPan(): void {
-    // Leaving the canvas while dragging a node refuses the drop instead of saving a guess.
+    // Leaving the canvas keeps whatever the pointer last reached, never a stale gesture.
     if (this.draggingNodeId()) this.finishNodeDrag();
+    if (this.draggingUnitId()) this.finishUnitDrag();
     this.dragging = false;
   }
 
@@ -2282,7 +2685,7 @@ export class CourseMapPageComponent {
       return;
     }
     const svg = this.svgRef()?.nativeElement;
-    const ctm = svg?.getScreenCTM();
+    const ctm = svg?.getScreenCTM?.();
     if (svg && ctm) {
       const rect = svg.getBoundingClientRect();
       const point = svg.createSVGPoint();
