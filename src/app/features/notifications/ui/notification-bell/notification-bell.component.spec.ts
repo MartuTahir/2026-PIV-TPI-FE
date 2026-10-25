@@ -1,3 +1,4 @@
+import { untracked } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
@@ -8,7 +9,8 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../core/i18n';
+import { provideSpanishI18n, provideSwitchableI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
@@ -188,6 +190,22 @@ describe('NotificationBellComponent', () => {
 
     const badge = host().querySelector('generic-badge');
     expect(badge?.textContent).toContain('3');
+  });
+
+  it('renames the bell when the language changes', async () => {
+    // Like Transloco, `t()` answers for the current language without subscribing to it.
+    const switchable = (provideSwitchableI18n() as { useValue: I18nPort }).useValue;
+    const port = Object.create(switchable) as I18nPort;
+    port.t = (key, params): string => untracked(() => switchable.t(key, params));
+    TestBed.overrideProvider(I18nPort, { useValue: port });
+    await create();
+    expect(host().querySelector('[aria-label^="Centro de notificaciones"]')).not.toBeNull();
+
+    await port.setLang('en');
+    fixture.detectChanges();
+
+    expect(host().querySelector('[aria-label^="Notification center"]')).not.toBeNull();
+    expect(host().querySelector('[aria-label^="Centro de notificaciones"]')).toBeNull();
   });
 
   it('hides the badge when nothing is unread', async () => {

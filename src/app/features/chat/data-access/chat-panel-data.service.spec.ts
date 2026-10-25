@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import type { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 import type { AdminUser } from '../../admin/data-access/admin-users.model';
@@ -173,6 +174,7 @@ describe('ChatPanelDataService', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         { provide: CoursesService, useValue: coursesStub },
         { provide: HttpGenericService, useValue: httpStub },
         { provide: ChatService, useValue: chatStub },

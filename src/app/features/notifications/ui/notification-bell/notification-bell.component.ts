@@ -168,11 +168,12 @@ export class NotificationBellComponent {
   /** The panel shows a list narrowed by the user, so "empty" means "nothing matches". */
   protected readonly isFiltered = computed(() => hasActiveFilters(this.service.filters()));
 
-  protected readonly triggerLabel = computed(() =>
-    this.service.unreadCount() === 0
+  protected readonly triggerLabel = computed(() => {
+    this.i18n.lang();
+    return this.service.unreadCount() === 0
       ? this.i18n.t('notifications.bell.trigger')
-      : this.i18n.t('notifications.bell.triggerWithUnread', { count: this.service.badgeLabel() }),
-  );
+      : this.i18n.t('notifications.bell.triggerWithUnread', { count: this.service.badgeLabel() });
+  });
 
   constructor() {
     effect(() => {

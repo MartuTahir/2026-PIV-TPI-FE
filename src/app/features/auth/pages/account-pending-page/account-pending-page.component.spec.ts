@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import { Observable, of } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AccountPendingPageComponent } from './account-pending-page.component';
 
@@ -79,5 +79,40 @@ describe('AccountPendingPageComponent logout confirmation', () => {
     fixture.detectChanges();
 
     expect(logoutCalls).toBe(1);
+  });
+});
+
+describe('AccountPendingPageComponent language', () => {
+  function render(status: string, english: boolean): string {
+    TestBed.configureTestingModule({
+      imports: [AccountPendingPageComponent],
+      providers: [
+        provideRouter([]),
+        english ? provideEnglishI18n() : provideSpanishI18n(),
+        { provide: TokenStoreService, useValue: { accountStatus: (): string => status } },
+        { provide: AuthService, useValue: {} },
+      ],
+    });
+    const fixture = TestBed.createComponent(AccountPendingPageComponent);
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('writes the pending email copy in English and in Spanish', () => {
+    const en = render('PENDING_EMAIL', true);
+    expect(en).toContain('Verify your email');
+    expect(en).toContain('Check status');
+    expect(en).not.toContain('Verificá');
+
+    TestBed.resetTestingModule();
+    const es = render('PENDING_EMAIL', false);
+    expect(es).toContain('Verificá tu email');
+    expect(es).toContain('Verificar estado');
+  });
+
+  it('writes the validation copy in English', () => {
+    const en = render('PENDING_COURSES', true);
+    expect(en).toContain('Account under validation');
+    expect(en).not.toContain('Cuenta en validación');
   });
 });

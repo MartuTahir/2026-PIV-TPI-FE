@@ -21,4 +21,5 @@ export type {
 export { LocalDateTimePipe, LocalDayPipe } from './local-date.pipes';
 export { formatInstantDay, formatIsoDay } from './day-format';
 export { RegionalFormatService } from './regional-format.service';
+export { DEFAULT_COMPARE_LOCALE, compareText, textCollator } from './text-compare';
 export { AppDatePipe, AppDateTimePipe, AppNumberPipe, AppTimePipe } from './regional-format.pipes';

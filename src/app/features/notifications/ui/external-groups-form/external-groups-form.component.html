@@ -114,7 +114,7 @@
   <div class="groups-actions">
     <generic-button type="submit" variant="primary" size="sm" [disabled]="disabled() || saving()">
       @if (saving()) {
-        <generic-spinner size="sm" />
+        <generic-spinner [label]="'kit.loading' | t" size="sm" />
       }
       {{ 'notifications.externalGroups.save' | t }}
     </generic-button>

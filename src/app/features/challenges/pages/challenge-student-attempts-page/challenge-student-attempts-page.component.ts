@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -406,7 +407,8 @@ export class ChallengeStudentAttemptsPageComponent {
       this.courseError.set(null);
       const assigned = this.assignedCourses().find(c => c.courseId === cId);
       const fallbackCourseName =
-        assigned?.courseName?.trim() ?? this.i18n.t('studentAttempts.unnamedCourse');
+        assigned?.courseName?.trim() ??
+        untracked(() => this.i18n.t('studentAttempts.unnamedCourse'));
 
       if (assigned?.courseName?.trim()) {
         this.courseName.set(assigned.courseName.trim());

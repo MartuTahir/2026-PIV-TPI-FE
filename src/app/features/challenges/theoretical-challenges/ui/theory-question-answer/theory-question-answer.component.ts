@@ -133,6 +133,8 @@ import {
             } @else {
               <!-- The statement names the radio group; the card header already shows it. -->
               <generic-multiple-choice
+                [correctLabel]="'kit.choice.correct' | t"
+                [incorrectLabel]="'kit.choice.incorrect' | t"
                 class="named-choice"
                 [question]="statement() | statementText"
                 [options]="choiceOptions()"
@@ -205,6 +207,8 @@ import {
           @case ('CALCULATED_MULTIPLE_CHOICE') {
             <!-- Las opciones llegan ya sorteadas, como numeros: se muestran con dos decimales. -->
             <generic-multiple-choice
+              [correctLabel]="'kit.choice.correct' | t"
+              [incorrectLabel]="'kit.choice.incorrect' | t"
               class="named-choice"
               [question]="statement() | statementText"
               [options]="calculatedChoices()"

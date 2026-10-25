@@ -38,6 +38,7 @@
       <div class="toolbar-filters">
         @if (staff()) {
           <generic-search-field
+            [clearLabel]="'kit.search.clear' | t"
             class="filter-search"
             [label]="'ranking.page.filter.searchLabel' | t"
             [showLabel]="true"

@@ -1,3 +1,4 @@
+import { compareText } from '../../../core/format';
 import type { ChatPanelTarget, PanelPersonRow, PanelSearchResult } from './chat-panel.models';
 import type {
   ChatUnreadBreakdown,
@@ -62,6 +63,8 @@ export interface IndividualRowsArgs {
   readonly nameOf: (userId: string) => string | null;
   /** Directory lookup for a person role. */
   readonly roleOf: (userId: string) => string | null;
+  /** Locale that orders the names; the default language when omitted. */
+  readonly locale?: string;
 }
 
 /** Everything the group tab needs to build its row. */
@@ -146,7 +149,7 @@ export function individualRows(args: IndividualRowsArgs): readonly PanelRow[] {
       muted: args.muted.get(conversation.id) ?? conversation.muted,
     });
   }
-  return rows.sort(compareRows);
+  return rows.sort((a, b) => compareRows(a, b, args.locale));
 }
 
 /** Rows of the group tab: always exactly one row for the course. */
@@ -252,7 +255,7 @@ function counterpartOf(conversation: Conversation, selfId: string | null): strin
 }
 
 /** Unread first, then the counterpart name, and null names last. */
-function compareRows(a: PanelRow, b: PanelRow): number {
+function compareRows(a: PanelRow, b: PanelRow, locale?: string): number {
   if (a.unread !== b.unread) {
     return b.unread - a.unread;
   }
@@ -265,7 +268,7 @@ function compareRows(a: PanelRow, b: PanelRow): number {
   if (b.title === null) {
     return -1;
   }
-  const byTitle = a.title.localeCompare(b.title, 'es');
+  const byTitle = compareText(a.title, b.title, locale);
   return byTitle !== 0 ? byTitle : a.key.localeCompare(b.key);
 }
 
@@ -283,6 +286,8 @@ export interface SearchPeopleArgs {
   readonly conversations: readonly Conversation[];
   /** Raw search text; a blank query returns no result. */
   readonly query: string;
+  /** Locale that orders the names; the default language when omitted. */
+  readonly locale?: string;
 }
 
 /**
@@ -314,7 +319,7 @@ export function searchPeople(args: SearchPeopleArgs): readonly PanelSearchResult
         person.userId,
       ),
     }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    .sort((a, b) => compareText(a.name, b.name, args.locale));
 }
 
 /**
@@ -351,7 +356,7 @@ export function listPanelPeople(
         muted: conversationId ? (args.muted.get(conversationId) ?? false) : false,
       };
     })
-    .sort((a, b) => a.name.localeCompare(b.name, 'es') || a.userId.localeCompare(b.userId));
+    .sort((a, b) => compareText(a.name, b.name, args.locale) || a.userId.localeCompare(b.userId));
 }
 
 /** Counterparts that already share a direct room with the actor. */

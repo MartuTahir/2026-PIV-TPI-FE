@@ -88,7 +88,11 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                         <app-accounting-item-slot [item]="item" />
                       </div>
                     } @else {
-                      <generic-item-slot state="empty" [label]="row.freeLabel" />
+                      <generic-item-slot
+                        [removeLabel]="'kit.slotRemove' | t"
+                        state="empty"
+                        [label]="row.freeLabel"
+                      />
                     }
                   }
                 </div>

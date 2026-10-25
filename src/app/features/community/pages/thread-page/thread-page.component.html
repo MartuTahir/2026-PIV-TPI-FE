@@ -70,7 +70,7 @@
 
                   <span class="meta-dot" aria-hidden="true">·</span>
 
-                  <generic-tooltip [text]="(p.createdAt | date: 'medium') ?? ''">
+                  <generic-tooltip [text]="p.createdAt | appDateTime">
                     <time [attr.datetime]="p.createdAt" class="post-time">
                       {{ p.createdAt | relativeTime }}
                     </time>
@@ -229,7 +229,7 @@
                     (click)="submitEditPost()"
                   >
                     @if (isUpdatingPost()) {
-                      <generic-spinner size="sm" />
+                      <generic-spinner [label]="'kit.loading' | t" size="sm" />
                       <span>{{ 'community.thread.edit.saving' | t }}</span>
                     } @else {
                       <span>{{ 'community.thread.edit.save' | t }}</span>
@@ -432,7 +432,7 @@
               (click)="onSubmitAnswer()"
             >
               @if (isSubmitting()) {
-                <generic-spinner size="sm" />
+                <generic-spinner [label]="'kit.loading' | t" size="sm" />
                 <span>{{ 'community.thread.submitting' | t }}</span>
               } @else {
                 <span>{{ 'community.thread.submitAnswer' | t }}</span>
@@ -492,7 +492,7 @@
 
                       <span class="meta-dot" aria-hidden="true">·</span>
 
-                      <generic-tooltip [text]="(answer.createdAt | date: 'medium') ?? ''">
+                      <generic-tooltip [text]="answer.createdAt | appDateTime">
                         <time [attr.datetime]="answer.createdAt" class="post-time">
                           {{ answer.createdAt | relativeTime }}
                         </time>
@@ -580,7 +580,7 @@
                             (click)="submitEditAnswer()"
                           >
                             @if (isUpdatingAnswer()) {
-                              <generic-spinner size="sm" />
+                              <generic-spinner [label]="'kit.loading' | t" size="sm" />
                               <span>{{ 'community.thread.edit.saving' | t }}</span>
                             } @else {
                               <span>{{ 'community.thread.edit.save' | t }}</span>
@@ -702,7 +702,7 @@
               (click)="onLoadMoreAnswers()"
             >
               @if (isLoadingMore()) {
-                <generic-spinner size="sm" />
+                <generic-spinner [label]="'kit.loading' | t" size="sm" />
                 <span>{{ 'community.thread.loadingMore' | t }}</span>
               } @else {
                 <span>{{ 'community.thread.loadMore' | t }}</span>
