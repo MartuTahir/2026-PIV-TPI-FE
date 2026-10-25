@@ -340,6 +340,15 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     expect(failureFixture.componentInstance.courseName()).toBe('Curso sin nombre');
   });
 
+  it('does not fetch the cohort again when the language changes', async () => {
+    const getCohortSpy = vi.spyOn(mockCoursesService, 'getCohortById');
+    await component.i18n.setLang('en');
+    fixture.detectChanges();
+
+    expect(getCohortSpy).not.toHaveBeenCalled();
+    getCohortSpy.mockRestore();
+  });
+
   it('uses the cohort display name when the base name is missing', () => {
     cohortResponse$ = of({
       id: 'course-1',

@@ -131,11 +131,8 @@ export class GitLinkCallbackPageComponent {
           return;
         }
         if (error instanceof ApiError) {
-          this.fail(
-            error.slug && this.copy()[error.slug]
-              ? this.copy()[error.slug]
-              : this.i18n.t('onboarding.gitLink.errors.generic'),
-          );
+          const message = error.slug ? this.copy()[error.slug] : undefined;
+          this.fail(message ?? this.i18n.t('onboarding.gitLink.errors.generic'));
         } else {
           this.fail(this.i18n.t('onboarding.gitLink.errors.generic'));
         }

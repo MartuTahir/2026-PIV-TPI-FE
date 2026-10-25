@@ -43,14 +43,13 @@ export function githubEmailMismatchOf(
 /**
  * "El GitHub @usuario tiene el mail X, pero tu cuenta usa Y. Cambiá el mail
  * principal verificado de tu GitHub (o usá otra cuenta de GitHub) y reintentá".
- * The same copy serves Bitbucket and GitLab through `providerLabel`.
+ * The same copy serves Bitbucket and GitLab through `provider`.
  */
 export function githubEmailMismatchMessage(
   i18n: I18nPort,
   details: GithubEmailMismatch,
-  providerLabel = 'GitHub',
+  provider = 'GitHub',
 ): string {
-  const provider = providerLabel;
   const advice = i18n.t('onboarding.gitLink.errors.emailMismatchAdvice', { provider });
   if (!details.providerUsername || !details.providerEmail || !details.accountEmail) {
     return `${i18n.t('onboarding.gitLink.errors.emailMismatch', { provider })} ${advice}`;

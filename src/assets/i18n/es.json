@@ -21089,12 +21089,6 @@
       "discordThreadTitle": "Hilos y Canales Foro de Discord",
       "discordThreadStep1": "El Thread ID permite que el Webhook publique directamente dentro de un hilo o canal foro en lugar de en la raíz.",
       "discordThreadStep2": "Copiá el ID del hilo haciendo clic derecho sobre el canal o hilo con el Modo Desarrollador activado en Discord."
-    },
-    "externalLinks": {
-      "label": "Grupos externos del curso",
-      "title": "Grupos del curso",
-      "joinTelegram": "Unirme a Telegram",
-      "joinDiscord": "Unirme a Discord"
     }
   },
   "challenges": {

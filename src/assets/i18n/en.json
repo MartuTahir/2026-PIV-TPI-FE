@@ -21089,12 +21089,6 @@
       "discordThreadTitle": "Discord Threads & Forum Channels",
       "discordThreadStep1": "The Thread ID allows the Webhook to post directly inside a thread or forum channel rather than the root.",
       "discordThreadStep2": "Copy the thread ID by right-clicking the channel or thread with Developer Mode enabled in Discord."
-    },
-    "externalLinks": {
-      "label": "External groups of the course",
-      "title": "Course groups",
-      "joinTelegram": "Join Telegram",
-      "joinDiscord": "Join Discord"
     }
   },
   "challenges": {

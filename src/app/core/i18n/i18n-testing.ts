@@ -31,6 +31,7 @@ export class FakeI18nPort extends I18nPort {
   }
 
   t(key: string, params?: I18nParams): string {
+    this.lang();
     const template = this.dictionary[key] ?? key;
     return Object.entries(params ?? {}).reduce(
       (text, [name, value]) => text.replaceAll(`{{ ${name} }}`, String(value)),
