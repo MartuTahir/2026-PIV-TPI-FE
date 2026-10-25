@@ -48,6 +48,8 @@ const EXPECTED: Record<Role, Capability[]> = {
   STUDENT: [
     'readCourseContent',
     'viewOwnInventory',
+    'viewOwnWallet',
+    'respondSurveys',
     'viewOwnAttempts',
     'listOwnCohorts',
     'pickTeacherPanelCourse',
@@ -534,6 +536,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['correctAttempts', 'engine-challenge.attempt.grade'],
     ['readChallengePool', 'roadmap.challenge.read'],
     ['viewOwnInventory', 'accounting.inventory.read'],
+    ['viewOwnWallet', 'course.enrollment.self'],
+    ['respondSurveys', 'course.surveys.respond'],
     ['viewOwnAttempts', 'engine-challenge.my-attempt.read'],
     ['viewAttemptEvidence', 'practical-challenge.assessment-evidence.read'],
     ['configureAutoGrading', 'sandbox.grading-profile.read'],

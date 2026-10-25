@@ -71,6 +71,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'accounting',
           title: sectionTitle('wallet'),
+          canMatch: [permissionGuard('viewOwnWallet')],
           loadChildren: () =>
             import('../../features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),
         },
@@ -102,10 +103,12 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
               m => m.NOTIFICATIONS_ROUTES,
             ),
         },
+        // The pending surveys live under the courses; the old top-level path only forwards there.
         {
           path: 'surveys',
-          loadChildren: () =>
-            import('../../features/surveys/surveys.routes').then(m => m.SURVEYS_ROUTES),
+          pathMatch: 'full',
+          canMatch: [permissionGuard('respondSurveys')],
+          redirectTo: 'courses/surveys',
         },
         {
           path: 'admin/ia-governance',

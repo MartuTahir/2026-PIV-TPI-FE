@@ -1548,8 +1548,9 @@ describe('TeacherPanelPageComponent', () => {
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
     });
 
-    it('knownCourseIds_catalogUnavailable_offersTheCoursesOfTheOverviewAlertsAndKpis', () => {
-      // GIVEN
+    it('knownCourseIds_catalogUnavailableForAnAdmin_offersTheCoursesOfTheOverviewAlertsAndKpis', () => {
+      // GIVEN: only an ADMIN reads the platform KPIs
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
       dashboardAlerts.set([dashboardAlert('COURSE-FROM-ALERT'), dashboardAlert('ALL')]);
       dashboardKpis.set([dashboardKpi('COURSE-FROM-KPI'), dashboardKpi(null)]);
       fixture.detectChanges();
@@ -1564,6 +1565,24 @@ describe('TeacherPanelPageComponent', () => {
       const picker = fixture.debugElement.query(By.directive(CoursePickerComponent))
         .componentInstance as CoursePickerComponent;
       expect(picker.extraIds()).toEqual(['COURSE-FROM-ALERT', 'COURSE-FROM-KPI']);
+    });
+
+    it('knownCourseIds_catalogUnavailableForAProfessor_ignoresTheKpisItCannotRead', () => {
+      // GIVEN: the platform KPIs answer 403 to a PROFESSOR, so their courses are never offered
+      dashboardAlerts.set([dashboardAlert('COURSE-FROM-ALERT')]);
+      dashboardKpis.set([dashboardKpi('COURSE-FROM-KPI')]);
+      fixture.detectChanges();
+
+      // WHEN
+      http
+        .expectOne(req => req.url.startsWith(MY_COURSES_URL))
+        .flush({ message: 'down' }, { status: 503, statusText: 'x' });
+      fixture.detectChanges();
+
+      // THEN
+      const picker = fixture.debugElement.query(By.directive(CoursePickerComponent))
+        .componentInstance as CoursePickerComponent;
+      expect(picker.extraIds()).toEqual(['COURSE-FROM-ALERT']);
     });
 
     it('knownCourseIds_catalogAnswered_keepsTheListOfTheCatalog', () => {

@@ -130,6 +130,13 @@ const RULES = {
   readGoalContributors: ['PROFESSOR', 'ADMIN'],
   /** The own item inventory of a course (Accounting `/me/items` answers STUDENT only). */
   viewOwnInventory: ['STUDENT'],
+  /**
+   * The wallet of Economía (`/accounting`): it lists the student's own enrollments
+   * (`course.enrollment.self`) and balances, so no staff role can open it.
+   */
+  viewOwnWallet: ['STUDENT'],
+  /** The surveys a student answers after a course closes (`course.surveys.respond`). */
+  respondSurveys: ['STUDENT'],
   /** Own attempt history, matching the engine's student-only endpoint. */
   viewOwnAttempts: ['STUDENT'],
   /**
@@ -290,6 +297,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageCourseCatalog: ['market.catalog-management.read'],
   editCourseCatalog: ['market.offer.write', 'market.goal.write'],
   viewOwnInventory: ['accounting.inventory.read'],
+  viewOwnWallet: ['course.enrollment.self'],
+  respondSurveys: ['course.surveys.respond'],
   viewOwnAttempts: ['engine-challenge.my-attempt.read'],
   viewAttemptEvidence: ['practical-challenge.assessment-evidence.read'],
   configureAutoGrading: ['sandbox.grading-profile.read'],
