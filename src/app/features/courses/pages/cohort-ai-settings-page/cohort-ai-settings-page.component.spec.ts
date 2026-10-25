@@ -16,6 +16,7 @@ import { PersonalKeyActivation } from '../../../admin/slices/10-llm-models/data-
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.component';
+import { AiConsumptionService } from '../../../admin/slices/17-ai-consumption/data-access/ai-consumption.service';
 import { CohortAiSettingsPageComponent } from './cohort-ai-settings-page.component';
 
 describe('CohortAiSettingsPageComponent', () => {
@@ -63,6 +64,10 @@ describe('CohortAiSettingsPageComponent', () => {
           },
         },
         { provide: ToastService, useValue: {} },
+        {
+          provide: AiConsumptionService,
+          useValue: { myCredentialsResource: () => fakeResource({ items: [] }) },
+        },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me', role }) } },
       ],
     });

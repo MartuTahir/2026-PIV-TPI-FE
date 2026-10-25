@@ -239,6 +239,12 @@ export class CohortProfessorNavComponent {
       path: 'community',
       icon: 'chat',
     },
+    {
+      id: 'wellbeing',
+      label: 'courses.nav.wellbeing',
+      path: 'wellbeing',
+      icon: 'heart',
+    },
   ];
 
   readonly navTabs = computed(() => {

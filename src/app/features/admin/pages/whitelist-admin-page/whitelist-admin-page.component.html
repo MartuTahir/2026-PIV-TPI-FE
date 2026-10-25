@@ -1,18 +1,18 @@
 <div class="page">
   <div class="visually-hidden">
-    <generic-title [level]="1">Solicitudes de acceso</generic-title>
+    <generic-title [level]="1">{{ 'admin.whitelist.title' | t }}</generic-title>
   </div>
 
   <div class="command">
     <generic-search-field
-      label="Buscar o habilitar un email"
-      placeholder="Buscar o habilitar un email…"
-      clearLabel="Borrar búsqueda"
+      [label]="'admin.whitelist.search.label' | t"
+      [placeholder]="'admin.whitelist.search.placeholder' | t"
+      [clearLabel]="'admin.whitelist.search.clear' | t"
       [value]="query()"
       (valueChange)="onQueryChange($event)"
     />
     <generic-segmented
-      label="Vista"
+      [label]="'admin.whitelist.view' | t"
       [options]="viewOptions()"
       [value]="view()"
       (valueChange)="setView($event)"
@@ -20,10 +20,10 @@
   </div>
 
   @if (proposedEmail(); as email) {
-    <div class="propose" role="group" aria-label="Habilitar email">
+    <div class="propose" role="group" [attr.aria-label]="'admin.whitelist.proposeGroup' | t">
       <p class="propose-text">
         <b class="break">{{ email }}</b>
-        <span>no está en la lista</span>
+        <span>{{ 'admin.whitelist.notInList' | t }}</span>
       </p>
       <div class="propose-actions">
         <generic-button
@@ -32,7 +32,12 @@
           [disabled]="adding() !== null"
           (click)="addDirect(email, 'PROFESSOR')"
         >
-          {{ adding() === 'PROFESSOR' ? 'Habilitando…' : 'Habilitar como Profesor' }}
+          {{
+            (adding() === 'PROFESSOR'
+              ? 'admin.whitelist.enabling'
+              : 'admin.whitelist.enableAsProfessor'
+            ) | t
+          }}
         </generic-button>
         <generic-button
           variant="secondary"
@@ -40,14 +45,17 @@
           [disabled]="adding() !== null"
           (click)="addDirect(email, 'GESTOR')"
         >
-          {{ adding() === 'GESTOR' ? 'Habilitando…' : 'Habilitar como Gestor' }}
+          {{
+            (adding() === 'GESTOR' ? 'admin.whitelist.enabling' : 'admin.whitelist.enableAsManager')
+              | t
+          }}
         </generic-button>
       </div>
     </div>
   }
 
   @switch (view()) {
-    <!-- ───────── Habilitados ───────── -->
+    <!-- ───────── Enabled ───────── -->
     @case ('enabled') {
       <div class="results">
         @switch (enabledState()) {
@@ -62,10 +70,10 @@
                 </colgroup>
                 <thead>
                   <tr>
-                    <th scope="col">Email</th>
-                    <th scope="col">Rol</th>
-                    <th scope="col">Agregado</th>
-                    <th scope="col" class="end">Acciones</th>
+                    <th scope="col">{{ 'admin.whitelist.columns.email' | t }}</th>
+                    <th scope="col">{{ 'admin.whitelist.columns.role' | t }}</th>
+                    <th scope="col">{{ 'admin.whitelist.columns.added' | t }}</th>
+                    <th scope="col" class="end">{{ 'admin.whitelist.columns.actions' | t }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -86,13 +94,13 @@
               tone="danger"
               [title]="
                 searching()
-                  ? 'No pudimos buscar en la lista.'
-                  : 'No pudimos cargar la lista blanca.'
+                  ? ('admin.whitelist.loadError.search' | t)
+                  : ('admin.whitelist.loadError.list' | t)
               "
             >
               {{ entriesError() }}
               <generic-button action variant="ghost" size="sm" (click)="retryEntries()">
-                Reintentar
+                {{ 'common.actions.retry' | t }}
               </generic-button>
             </generic-callout>
           }
@@ -108,10 +116,10 @@
                   </colgroup>
                   <thead>
                     <tr>
-                      <th scope="col">Email</th>
-                      <th scope="col">Rol</th>
-                      <th scope="col">Agregado</th>
-                      <th scope="col" class="end">Acciones</th>
+                      <th scope="col">{{ 'admin.whitelist.columns.email' | t }}</th>
+                      <th scope="col">{{ 'admin.whitelist.columns.role' | t }}</th>
+                      <th scope="col">{{ 'admin.whitelist.columns.added' | t }}</th>
+                      <th scope="col" class="end">{{ 'admin.whitelist.columns.actions' | t }}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -119,8 +127,8 @@
                       <tr>
                         <td [title]="entry.email">{{ entry.email }}</td>
                         <td>{{ entry.role | roleLabel }}</td>
-                        <td class="date" [title]="entry.createdAt | date: 'dd/MM/yyyy HH:mm'">
-                          {{ entry.createdAt | date: 'dd/MM/yyyy' }}
+                        <td class="date" [title]="entry.createdAt | localDateTime">
+                          {{ entry.createdAt | localDay }}
                         </td>
                         <td class="end">
                           <generic-button
@@ -128,10 +136,10 @@
                             size="sm"
                             [destructive]="true"
                             [disabled]="removingId() !== null"
-                            [ariaLabel]="'Quitar ' + entry.email"
+                            [ariaLabel]="'admin.whitelist.removeAria' | t: { email: entry.email }"
                             (click)="askRemove(entry, $event)"
                           >
-                            Quitar
+                            {{ 'admin.whitelist.remove' | t }}
                           </generic-button>
                         </td>
                       </tr>
@@ -142,20 +150,27 @@
             } @else if (searching()) {
               @if (!proposedEmail()) {
                 <generic-empty-state
-                  [title]="'Ningún email habilitado coincide.'"
-                  description="Escribí el email completo para habilitarlo."
+                  [title]="'admin.whitelist.noMatchEnabled.title' | t"
+                  [description]="'admin.whitelist.noMatchEnabled.description' | t"
                 />
               }
             } @else {
-              <generic-empty-state [title]="'Todavía no hay emails habilitados.'" />
+              <generic-empty-state [title]="'admin.whitelist.emptyEnabled' | t" />
             }
           }
         }
 
         <p class="visually-hidden page-status" role="status" aria-live="polite" aria-atomic="true">
           @if (!entriesLoading() && entries() !== null && entries() !== undefined) {
-            Página {{ totalPages() === 0 ? 0 : page() + 1 }} de {{ totalPages() }} ·
-            {{ totalElements() }} emails
+            {{
+              'admin.whitelist.pageStatus'
+                | t
+                  : {
+                      page: totalPages() === 0 ? 0 : page() + 1,
+                      pages: totalPages(),
+                      count: totalElements(),
+                    }
+            }}
           }
         </p>
 
@@ -165,7 +180,7 @@
           <div class="pager-row">
             <generic-pagination
               appAnnouncePagination
-              noun="emails"
+              [noun]="'admin.whitelist.noun' | t"
               [page]="page()"
               [pageSize]="pageSize"
               [pageSizeOptions]="[]"
@@ -177,7 +192,7 @@
       </div>
     }
 
-    <!-- ───────── Pendientes ───────── -->
+    <!-- ───────── Pending ───────── -->
     @case ('pending') {
       @if (requests() === undefined) {
         <div class="list tpi-table-wrap" aria-busy="true">
@@ -192,16 +207,16 @@
           </table>
         </div>
       } @else if (requests() === null) {
-        <generic-callout tone="danger" [title]="'No pudimos cargar las solicitudes.'">
-          Revisá que el servicio esté activo.
+        <generic-callout tone="danger" [title]="'admin.whitelist.loadError.requests' | t">
+          {{ 'admin.whitelist.serviceHint' | t }}
           <generic-button action variant="ghost" size="sm" (click)="retryRequests()">
-            Reintentar
+            {{ 'common.actions.retry' | t }}
           </generic-button>
         </generic-callout>
       } @else if (visiblePending().length) {
         <p class="note">
-          Al aprobar, el email queda habilitado como
-          <b>Profesor</b>
+          {{ 'admin.whitelist.approveNote' | t }}
+          <b>{{ 'navbar.roles.PROFESSOR' | t }}</b>
           .
         </p>
         <div class="list tpi-table-wrap">
@@ -215,11 +230,11 @@
             </colgroup>
             <thead>
               <tr>
-                <th scope="col">Email</th>
-                <th scope="col">Motivo</th>
-                <th scope="col">Pedida</th>
-                <th scope="col">Vence</th>
-                <th scope="col" class="end">Acciones</th>
+                <th scope="col">{{ 'admin.whitelist.columns.email' | t }}</th>
+                <th scope="col">{{ 'admin.whitelist.columns.reason' | t }}</th>
+                <th scope="col">{{ 'admin.whitelist.columns.requested' | t }}</th>
+                <th scope="col">{{ 'admin.whitelist.columns.expires' | t }}</th>
+                <th scope="col" class="end">{{ 'admin.whitelist.columns.actions' | t }}</th>
               </tr>
             </thead>
             <tbody>
@@ -227,11 +242,11 @@
                 <tr>
                   <td [title]="request.email">{{ request.email }}</td>
                   <td class="wrap muted">{{ request.reason || '—' }}</td>
-                  <td class="date">{{ request.createdAt | date: 'dd/MM HH:mm' }}</td>
+                  <td class="date">{{ request.createdAt | localDateTime }}</td>
                   <td class="date">
                     @if (request.expiresAt) {
                       <generic-badge tone="gold" size="sm">
-                        {{ request.expiresAt | date: 'dd/MM' }}
+                        {{ request.expiresAt | localDay }}
                       </generic-badge>
                     }
                   </td>
@@ -244,7 +259,7 @@
                         [disabled]="processingId() !== null"
                         (click)="askReject(request, $event)"
                       >
-                        Rechazar
+                        {{ 'admin.whitelist.reject' | t }}
                       </generic-button>
                       <generic-button
                         class="pair"
@@ -253,7 +268,7 @@
                         [disabled]="processingId() !== null"
                         (click)="approve(request)"
                       >
-                        Aprobar
+                        {{ 'admin.whitelist.approve' | t }}
                       </generic-button>
                     </div>
                   </td>
@@ -264,12 +279,14 @@
         </div>
       } @else {
         <generic-empty-state
-          [title]="searching() ? 'Ninguna solicitud coincide.' : 'No hay solicitudes pendientes.'"
+          [title]="
+            (searching() ? 'admin.whitelist.noMatchRequests' : 'admin.whitelist.nonePending') | t
+          "
         />
       }
     }
 
-    <!-- ───────── Finalizadas ───────── -->
+    <!-- ───────── Done ───────── -->
     @case ('done') {
       @if (requests() === undefined) {
         <div class="list tpi-table-wrap" aria-busy="true">
@@ -284,10 +301,10 @@
           </table>
         </div>
       } @else if (requests() === null) {
-        <generic-callout tone="danger" [title]="'No pudimos cargar las solicitudes.'">
-          Revisá que el servicio esté activo.
+        <generic-callout tone="danger" [title]="'admin.whitelist.loadError.requests' | t">
+          {{ 'admin.whitelist.serviceHint' | t }}
           <generic-button action variant="ghost" size="sm" (click)="retryRequests()">
-            Reintentar
+            {{ 'common.actions.retry' | t }}
           </generic-button>
         </generic-callout>
       } @else if (visibleResolved().length) {
@@ -301,10 +318,10 @@
             </colgroup>
             <thead>
               <tr>
-                <th scope="col">Email</th>
-                <th scope="col">Resultado</th>
-                <th scope="col">Detalle</th>
-                <th scope="col">Fecha</th>
+                <th scope="col">{{ 'admin.whitelist.columns.email' | t }}</th>
+                <th scope="col">{{ 'admin.whitelist.columns.result' | t }}</th>
+                <th scope="col">{{ 'admin.whitelist.columns.detail' | t }}</th>
+                <th scope="col">{{ 'admin.whitelist.columns.date' | t }}</th>
               </tr>
             </thead>
             <tbody>
@@ -328,16 +345,15 @@
                   </td>
                   <td class="wrap muted">
                     @if (request.status === 'EXPIRED' && request.expiresAt) {
-                      Venció: {{ request.expiresAt | date: 'dd/MM/yyyy HH:mm' }}
+                      {{
+                        'admin.whitelist.expiredOn' | t: { at: request.expiresAt | localDateTime }
+                      }}
                     } @else {
                       {{ request.rejectionReason || '—' }}
                     }
                   </td>
                   <td class="date">
-                    {{
-                      request.reviewedAt ?? request.expiresAt ?? request.createdAt
-                        | date: 'dd/MM/yyyy'
-                    }}
+                    {{ request.reviewedAt ?? request.expiresAt ?? request.createdAt | localDay }}
                   </td>
                 </tr>
               }
@@ -347,7 +363,7 @@
       } @else {
         <generic-empty-state
           [title]="
-            searching() ? 'Ninguna solicitud coincide.' : 'Todavía no hay solicitudes finalizadas.'
+            (searching() ? 'admin.whitelist.noMatchRequests' : 'admin.whitelist.noneDone') | t
           "
         />
       }
@@ -356,21 +372,23 @@
 
   <generic-modal
     size="sm"
-    [title]="'Rechazar solicitud'"
+    [title]="'admin.whitelist.rejectModal.title' | t"
     [subtitle]="rejectTarget()?.email ?? ''"
     [open]="rejectTarget() !== null"
     (closed)="closeReject()"
   >
     <generic-textarea
-      label="Motivo (obligatorio)"
-      placeholder="ej. el email no corresponde a la cátedra"
+      [label]="'admin.whitelist.rejectModal.reasonLabel' | t"
+      [placeholder]="'admin.whitelist.rejectModal.reasonPlaceholder' | t"
       [rows]="3"
       [value]="rejectReason()"
       [error]="rejectError()"
       (valueChange)="onRejectReason($event)"
     />
     <div footer class="modal-actions">
-      <generic-button variant="ghost" (click)="closeReject()">Cancelar</generic-button>
+      <generic-button variant="ghost" (click)="closeReject()">
+        {{ 'common.actions.cancel' | t }}
+      </generic-button>
       <generic-button
         variant="danger"
         [disabled]="processingId() !== null"
@@ -379,7 +397,7 @@
         @if (processingId() !== null) {
           {{ 'admin.whitelist.rejecting' | t }}
         } @else {
-          Rechazar
+          {{ 'admin.whitelist.reject' | t }}
         }
       </generic-button>
     </div>
@@ -387,17 +405,16 @@
 
   <generic-confirm-modal
     destructive
-    [title]="'¿Quitar de la whitelist?'"
-    confirmLabel="Quitar"
-    cancelLabel="Cancelar"
+    [title]="'admin.whitelist.removeModal.title' | t"
+    [confirmLabel]="'admin.whitelist.remove' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
     [open]="removeTarget() !== null"
     (confirmed)="confirmRemove()"
     (cancelled)="cancelRemove()"
   >
     <p class="dialog-text">
       <b class="break">{{ removeTarget()?.email }}</b>
-      ya no va a poder registrarse. Si ya tiene una cuenta creada, sigue activa: para desactivarla,
-      hacelo desde Usuarios.
+      {{ 'admin.whitelist.removeModal.body' | t }}
     </p>
   </generic-confirm-modal>
 </div>

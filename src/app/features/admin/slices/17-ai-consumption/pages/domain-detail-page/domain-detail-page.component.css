@@ -2,26 +2,6 @@
   display: block;
 }
 
-.domain-detail-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--page-gap);
-}
-
-.back-nav {
-  margin-bottom: var(--space-2);
-}
-
-.page-header {
-  margin-bottom: var(--space-2);
-}
-
-.page-subtitle {
-  font-size: var(--fs-ui);
-  color: var(--tpi-text-secondary);
-  margin: 0;
-}
-
 .kpi-section {
   margin-bottom: var(--space-5);
 }

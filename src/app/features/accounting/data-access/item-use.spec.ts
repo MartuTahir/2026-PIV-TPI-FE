@@ -57,6 +57,15 @@ describe('spareUnits', () => {
     expect([...spareUnits(bag({ PRACTICAL_ONLY: ['worn', 'fresh'] }), items)]).toEqual(['fresh']);
   });
 
+  it('breaks a tie on the date and the uses left with the id', () => {
+    const items = new Map([
+      unit('b', 'ABSORB_FAILURE', 'PRACTICAL_ONLY', MONDAY, 2),
+      unit('a', 'ABSORB_FAILURE', 'PRACTICAL_ONLY', MONDAY, 2),
+    ]);
+
+    expect([...spareUnits(bag({ PRACTICAL_ONLY: ['b', 'a'] }), items)]).toEqual(['b']);
+  });
+
   it('marks no shield as a spare when one of them came without a purchase date', () => {
     const items = new Map([
       unit('dated', 'ABSORB_FAILURE', 'PRACTICAL_ONLY', MONDAY),

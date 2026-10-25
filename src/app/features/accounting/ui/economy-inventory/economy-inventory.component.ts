@@ -308,6 +308,14 @@ export class EconomyInventoryComponent {
       const units = unitIds(item);
       if (entry) {
         entry.units.push(...units);
+        // Each group knows only the purchase dates of its own units: keep them all, or the spare
+        // rule reads the equipped units of an item that also has free ones as undated.
+        if (item.instanceCreated) {
+          entry.item = {
+            ...entry.item,
+            instanceCreated: { ...entry.item.instanceCreated, ...item.instanceCreated },
+          };
+        }
       } else {
         entries.set(item.id, { item, units: [...units], free: [] });
       }

@@ -60,8 +60,7 @@ describe('GeneralSectionCardComponent', () => {
         {
           provide: CourseContentService,
           useValue: {
-            listSectionContents: (): HttpResourceRef<CourseContent[] | undefined> =>
-              contentsResource,
+            listContents: (): HttpResourceRef<CourseContent[] | undefined> => contentsResource,
           },
         },
       ],
@@ -486,11 +485,11 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.sectionExpanded()).toBe(false);
 
-    fixture.componentRef.setInput('expandAll', true);
+    fixture.componentRef.setInput('bulkExpanded', true);
     fixture.detectChanges();
     expect(fixture.componentInstance.sectionExpanded()).toBe(true);
 
-    fixture.componentRef.setInput('expandAll', false);
+    fixture.componentRef.setInput('bulkExpanded', false);
     fixture.detectChanges();
     expect(fixture.componentInstance.sectionExpanded()).toBe(false);
   });
@@ -608,11 +607,19 @@ describe('GeneralSectionCardComponent', () => {
 
   it('displays descriptive stats for subsections and fallback activities', () => {
     fixture.componentRef.setInput('subsections', [SUBSECTION]);
+    fixture.componentRef.setInput('resourceCounts', new Map([[SECTION.id, 2]]));
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...SECTION.settings,
+        presentation: { ...SECTION.settings.presentation, showActivityCount: true },
+      },
+    });
     fixture.detectChanges();
 
     const stats = text('.section-stats');
     expect(stats).toContain('1 subsección');
-    expect(stats).toContain('2 actividades');
+    expect(stats).toContain('2 recursos');
   });
 
   it('displays multiple subsections plural correctly', () => {
@@ -624,5 +631,64 @@ describe('GeneralSectionCardComponent', () => {
 
     const stats = text('.section-stats');
     expect(stats).toContain('2 subsecciones');
+  });
+
+  describe('roadmapOnly mode', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('roadmapOnly', true);
+      fixture.componentRef.setInput('canWrite', true);
+    });
+
+    it('shows the visibility badge and keeps drag handle for writers', () => {
+      fixture.detectChanges();
+
+      const badge = host().querySelector('.section-heading generic-badge');
+      expect(badge).not.toBeNull();
+      expect(badge?.textContent?.trim()).toBe('Visible');
+      expect(host().querySelector('.drag-handle')).not.toBeNull();
+      expect(host().querySelector('.section-summary')?.classList.contains('can-drag')).toBe(true);
+    });
+
+    it('shows Oculta badge when section is hidden in roadmapOnly mode', () => {
+      fixture.componentRef.setInput('section', { ...SECTION, isVisible: false });
+      fixture.detectChanges();
+
+      const badge = host().querySelector('.section-heading generic-badge');
+      expect(badge).not.toBeNull();
+      expect(badge?.textContent?.trim()).toBe('Oculta');
+    });
+
+    it('offers roadmap-owned actions without Courses-only view or settings controls', () => {
+      const items = fixture.componentInstance.sectionActionItems(SECTION);
+      expect(items.map(item => item.id)).toEqual(['edit', 'unit-rules', 'visibility', 'delete']);
+    });
+
+    it('offers resource, challenge, and subsection in roadmapOnly mode', () => {
+      const items = fixture.componentInstance.contentActionItems(true);
+      expect(items.map(item => item.id)).toEqual([
+        'add-resource',
+        'add-challenge',
+        'add-subsection',
+      ]);
+      expect(items.map(item => item.label)).toEqual([
+        'Actividad o recurso',
+        'Desafío',
+        'Subsección',
+      ]);
+      for (const item of items) {
+        expect(item.label.startsWith('courses.')).toBe(false);
+      }
+    });
+
+    it('disables student completion toggle in roadmapOnly mode', () => {
+      fixture.componentRef.setInput('studentView', true);
+      fixture.componentRef.setInput('completionEligibleSectionIds', new Set([SECTION.id]));
+      expect(
+        fixture.componentInstance.canToggleCompletion({
+          ...SECTION,
+          isCompletionPrerequisite: true,
+        }),
+      ).toBe(false);
+    });
   });
 });

@@ -15,6 +15,12 @@ import {
   LlmGradingRubricRequest,
 } from './llm-grading-rubric.models';
 import {
+  LlmGradingPrompt,
+  LlmGradingPromptApprovalRequest,
+  PROMPT_APPROVAL_REQUIRED_CODE,
+  PROMPT_APPROVAL_REQUIRED_SLUG,
+} from './llm-grading-prompt.models';
+import {
   WriteHttpError,
   WriteHttpErrorDetails,
   WriteHttpResponseError,
@@ -27,6 +33,14 @@ export const LLM_RUBRIC_TEMPLATE_ENDPOINT = `${PRACTICAL_CHALLENGE_API_PATH}/llm
 /** @returns the creator-owned rubric of a challenge */
 export const llmRubricEndpoint = (challengeId: string): string =>
   `${challengeEndpoint(challengeId)}/llm-grading-rubric`;
+
+/** @returns the private preview of the saved grading prompt, and the place to approve it */
+export const llmPromptEndpoint = (challengeId: string): string =>
+  `${llmRubricEndpoint(challengeId)}/prompt`;
+
+/** @returns the approval of the exact prompt the creator previewed */
+export const llmPromptApprovalEndpoint = (challengeId: string): string =>
+  `${llmPromptEndpoint(challengeId)}/approval`;
 
 /** @returns the evaluator new attempts of the challenge pin */
 export const llmEvaluatorEndpoint = (challengeId: string): string =>
@@ -111,6 +125,39 @@ export class LlmGradingRubricService {
   }
 
   /**
+   * Reads the private preview of the saved grading prompt now. The preview is never cached: it
+   * names the exact version and fingerprint the creator is about to acknowledge.
+   * @param challengeId owning challenge
+   * @returns the preview, or `null` when no rubric was saved yet (a 204)
+   */
+  readPrompt(challengeId: string): Observable<LlmGradingPrompt | null> {
+    const path = llmPromptEndpoint(challengeId);
+    const operation = `GET ${path}`;
+    return this.http.get<LlmGradingPrompt | null>(path, { context: silent() }).pipe(
+      catchError(error => throwError(() => this.toWriteError(error, operation))),
+      map(value => value ?? null),
+    );
+  }
+
+  /**
+   * Acknowledges exactly the prompt that was previewed. The backend answers `409` when the preview
+   * is outdated (the rubric changed meanwhile), and the caller then reads the preview again.
+   * @param challengeId owning challenge
+   * @param approval version and fingerprint returned by the preview, unchanged
+   * @returns the same preview, now approved
+   */
+  approvePrompt(
+    challengeId: string,
+    approval: LlmGradingPromptApprovalRequest,
+  ): Observable<LlmGradingPrompt> {
+    const path = llmPromptApprovalEndpoint(challengeId);
+    const operation = `PUT ${path}`;
+    return this.http
+      .put<LlmGradingPrompt>(path, approval, { context: silent() })
+      .pipe(this.required(operation));
+  }
+
+  /**
    * Replaces the rubric of the challenge. The version is immutable: earlier attempts keep the
    * criteria they pinned.
    * @param challengeId owning challenge
@@ -167,6 +214,18 @@ export class LlmGradingRubricService {
       (status, message, details) => new LlmRubricWriteError(status, message, details),
     );
   }
+}
+
+/**
+ * Whether a failure is the `409` that asks the creator to approve the current grading prompt, which
+ * the evaluator switch answers while the saved prompt is still pending.
+ */
+export function isPromptApprovalRequired(failure: unknown): boolean {
+  if (!(failure instanceof WriteHttpError) || failure.status !== 409) return false;
+  return (
+    failure.code === PROMPT_APPROVAL_REQUIRED_CODE ||
+    (failure.type?.endsWith(PROMPT_APPROVAL_REQUIRED_SLUG) ?? false)
+  );
 }
 
 /** Failure of a rubric or evaluator request; carries the HTTP status the screen branches on. */

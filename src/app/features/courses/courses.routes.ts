@@ -86,6 +86,15 @@ export const COURSES_ROUTES: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       {
+        path: 'general/resources/new',
+        title: titleOf('courses.resourcesEditor.addTitle'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-material-create-page/cohort-material-create-page.component').then(
+            m => m.CohortMaterialCreatePageComponent,
+          ),
+      },
+      {
         path: 'general/sections/:sectionId/settings',
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
@@ -320,6 +329,15 @@ export const COURSES_ROUTES: Routes = [
               ),
           },
         ],
+      },
+      {
+        path: 'wellbeing',
+        title: () => inject(I18nPort).t('wellbeing.title'),
+        canActivate: [cohortStudentGuard],
+        loadComponent: () =>
+          import('../notifications/wellbeing/pages/wellbeing-page/wellbeing-page.component').then(
+            m => m.WellbeingPageComponent,
+          ),
       },
       {
         path: 'grades',

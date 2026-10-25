@@ -507,7 +507,10 @@ export class CohortSectionDetailPageComponent {
     const sec = this.section();
     const cohortId = this.facade.cohort()?.id ?? sec?.courseCohortId;
     if (cohortId && sec) {
-      void this.router.navigate(['/roadmap/play', cohortId, sec.id]);
+      const rawRoadmap: unknown = this.router.parseUrl(this.router.url).queryParams['roadmap'];
+      const roadmapId = typeof rawRoadmap === 'string' && rawRoadmap ? rawRoadmap : undefined;
+      const queryParams = roadmapId ? { roadmap: roadmapId } : undefined;
+      void this.router.navigate(['/roadmap/play', cohortId, sec.id], { queryParams });
     }
   }
 

@@ -9,8 +9,8 @@
     <div class="param-filters">
       <generic-search-field
         class="search"
-        label="Buscar parámetro"
-        placeholder="Buscar por clave, nombre o descripción"
+        [label]="'admin.backoffice.parameters.catalog.search.label' | t"
+        [placeholder]="'admin.backoffice.parameters.catalog.search.placeholder' | t"
         [(value)]="searchQuery"
       />
     </div>
@@ -57,7 +57,7 @@
         [rows]="rows()"
         [searchable]="false"
         [pageSize]="pageSize"
-        emptyMessage="Ningún parámetro coincide con la búsqueda."
+        [emptyMessage]="'admin.backoffice.parameters.catalog.noMatch' | t"
       >
         <ng-template genericTableCell="key" let-row>
           <span class="param-key" [class.is-editing]="row.key === editingKey()">
@@ -108,7 +108,9 @@
             [attr.data-row-key]="row.key"
             [label]="'admin.backoffice.parameters.catalog.rowActionsAria' | t: { key: row.key }"
             [items]="rowMenuItems()"
-            [attr.title]="isReadOnly() ? 'Solo ADMIN puede editar parámetros' : null"
+            [attr.title]="
+              isReadOnly() ? ('admin.backoffice.parameters.catalog.readOnlyHint' | t) : null
+            "
             (itemSelect)="runRowAction(row.key, $event.id)"
           />
         </ng-template>

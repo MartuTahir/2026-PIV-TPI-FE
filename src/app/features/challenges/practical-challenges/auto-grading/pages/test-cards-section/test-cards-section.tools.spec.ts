@@ -244,6 +244,33 @@ describe('TestCardsSectionComponent list tools', () => {
       expect(store.cards()[0].points).toBe(55);
     });
 
+    it('stopsOfferingToUndoOnceTheTestsWereSaved', () => {
+      seed(3);
+      component.onRemove(store.cards()[0].uid);
+      fixture.detectChanges();
+      expect(text()).toContain('eliminada.');
+
+      store.markSaved(store.cards().map(card => card.id));
+      fixture.detectChanges();
+
+      expect(text()).not.toContain('eliminada.');
+      component.undo();
+      expect(names()).toEqual(['Resta', 'Cola']);
+    });
+
+    it('stopsOfferingToUndoWhenAnotherChallengeLoadsWithNoTests', () => {
+      seed(1);
+      component.onRemove(store.cards()[0].uid);
+      fixture.detectChanges();
+      expect(text()).toContain('eliminada.');
+
+      store.reset();
+      fixture.detectChanges();
+
+      component.undo();
+      expect(names()).toEqual([]);
+    });
+
     it('stopsOfferingToUndoWhenTheFileIsReloaded', () => {
       seed(2);
       component.onRemove(store.cards()[0].uid);
