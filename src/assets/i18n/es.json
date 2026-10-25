@@ -19494,7 +19494,17 @@
         "wholeRow": "Toda la fila",
         "unknownReason": "La fila no se pudo importar.",
         "another": "Importar otro archivo",
-        "backToBank": "Volver al banco"
+        "backToBank": "Volver al banco",
+        "moodle": {
+          "row": "N.º en el archivo",
+          "name": "Nombre en Moodle",
+          "partialTitle": "Importación terminada, con preguntas para revisar",
+          "duplicatesBody": "Estas preguntas del archivo no crearon una nueva: ya estaban en tu banco.",
+          "duplicatesCaption": "Preguntas del archivo que ya estaban en el banco, con su número en el archivo y un botón para verlas",
+          "errorsBody": "Corregí estas preguntas en Moodle, exportalas de nuevo y subí el archivo: las que ya se importaron no se repiten.",
+          "errorsCaption": "Preguntas que no se importaron, con su número y su nombre en el archivo y el motivo de cada error",
+          "unknownReason": "La pregunta no se pudo importar."
+        }
       }
     }
   },

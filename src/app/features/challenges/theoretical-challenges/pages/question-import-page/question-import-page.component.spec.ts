@@ -45,6 +45,40 @@ describe('QuestionImportPageComponent (HU108)', () => {
   const EXTENSION_TEXT =
     'Tiene que ser una planilla .xlsx o .csv, o una exportación de Moodle .xml, .gift o .txt.';
 
+  /** HU109: a GIFT where one question has two correct answers, as the backend reports it. */
+  const moodleResult = (): QuestionImportResult =>
+    result({
+      processedCount: 10,
+      addedCount: 8,
+      duplicateCount: 1,
+      rejectedCount: 1,
+      added: [],
+      duplicates: [{ rowNumber: 3, itemId: 40 }],
+      errors: [
+        {
+          rowNumber: 7,
+          field: 'criterion.correct_index',
+          code: 'VALIDATION_INVALID_VALUE',
+          rule: 'item_import.moodle.multiple_correct',
+          questionName: 'Pila LIFO',
+        },
+        {
+          rowNumber: 9,
+          field: 'row',
+          code: 'VALIDATION_INVALID_VALUE',
+          rule: 'item_import.moodle.unheard_of',
+          questionName: '¿Qué devuelve pop() en una pila vacía?',
+        },
+      ],
+    });
+
+  /** Imports a file and leaves the result on screen. */
+  const importOn = (page: QuestionImportPageComponent, file: File): void => {
+    page.onFilesSelected([file]);
+    page.submit();
+    refresh();
+  };
+
   const result = (overrides: Partial<QuestionImportResult> = {}): QuestionImportResult => ({
     processedCount: 4,
     addedCount: 2,
@@ -189,6 +223,70 @@ describe('QuestionImportPageComponent (HU108)', () => {
 
     expect(pageText()).toContain('¿Tus preguntas están en Moodle? No necesitás la plantilla');
     expect(pageText()).toContain('o una exportación de Moodle .xml o .gift (.txt)');
+  });
+
+  it('HU109 CA7 - shows each error of a Moodle export with its number and its name in the file', () => {
+    importFile.mockReturnValue(of(moodleResult()));
+    const page = render();
+
+    importOn(page, csv('banco.gift'));
+
+    expect(page.source()).toBe('moodle');
+    expect(page.errorColumns().map(column => column.header)).toEqual([
+      'N.º en el archivo',
+      'Nombre en Moodle',
+      'Motivo',
+    ]);
+    expect(page.errorRows()).toEqual([
+      {
+        key: '7-0',
+        row: 7,
+        name: 'Pila LIFO',
+        reason:
+          'Tiene más de una respuesta correcta: en el banco una opción múltiple tiene una sola',
+      },
+      {
+        key: '9-1',
+        row: 9,
+        name: '¿Qué devuelve pop() en una pila vacía?',
+        reason: 'La pregunta no se pudo importar.',
+      },
+    ]);
+    const text = pageText();
+    expect(text).toContain('Importación terminada, con preguntas para revisar');
+    expect(text).toContain('Corregí estas preguntas en Moodle, exportalas de nuevo');
+    expect(text).toContain('Estas preguntas del archivo no crearon una nueva');
+    // The field of the question says nothing to the professor: the name points to it.
+    expect(text).not.toContain('criterion.correct_index');
+  });
+
+  it('HU109 - names the tables of a Moodle export by its questions, not by rows', () => {
+    importFile.mockReturnValue(of(moodleResult()));
+    const page = render();
+
+    importOn(page, csv('banco.xml'));
+
+    const host = fixture.nativeElement as HTMLElement;
+    const captions = Array.from(host.querySelectorAll('generic-table caption')).map(caption =>
+      caption.textContent?.trim(),
+    );
+    expect(captions).toEqual([
+      'Preguntas del archivo que ya estaban en el banco, con su número en el archivo y un botón para verlas',
+      'Preguntas que no se importaron, con su número y su nombre en el archivo y el motivo de cada error',
+    ]);
+    expect(page.duplicateColumns()[0].header).toBe('N.º en el archivo');
+  });
+
+  it('HU109 - goes back to rows and columns when a spreadsheet follows a Moodle export', () => {
+    importFile.mockReturnValueOnce(of(moodleResult())).mockReturnValueOnce(of(result()));
+    const page = render();
+    importOn(page, csv('banco.gift'));
+
+    importOn(page, csv('preguntas.csv'));
+
+    expect(page.source()).toBe('sheet');
+    expect(page.errorColumns().map(column => column.header)).toEqual(['Fila', 'Columna', 'Motivo']);
+    expect(pageText()).toContain('Importación terminada, con filas para revisar');
   });
 
   it('rejects a file that is neither Excel nor CSV before sending it, and says why', () => {

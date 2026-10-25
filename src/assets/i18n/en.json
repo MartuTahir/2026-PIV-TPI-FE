@@ -19494,7 +19494,17 @@
         "wholeRow": "Whole row",
         "unknownReason": "The row could not be imported.",
         "another": "Import another file",
-        "backToBank": "Back to the bank"
+        "backToBank": "Back to the bank",
+        "moodle": {
+          "row": "No. in the file",
+          "name": "Name in Moodle",
+          "partialTitle": "Import finished, with questions to review",
+          "duplicatesBody": "These questions of the file did not create a new one: they were already in your bank.",
+          "duplicatesCaption": "Questions of the file that were already in the bank, with their number in the file and a button to view them",
+          "errorsBody": "Fix these questions in Moodle, export them again and upload the file: the ones already imported are not repeated.",
+          "errorsCaption": "Questions that were not imported, with their number and name in the file and the reason of each error",
+          "unknownReason": "The question could not be imported."
+        }
       }
     }
   },

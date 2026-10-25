@@ -317,6 +317,9 @@ export function importFailureOf(error: unknown): ImportFailure {
   });
 }
 
+/** The reason of a row whose rule has no text. */
+export const UNKNOWN_ROW_REASON = 'theoryBankUi.import.result.unknownReason';
+
 /**
  * The i18n key that explains a rejected row. The rules of the manual creation share the texts
  * of the question editor (`theoryBank.errors`), so a row says the same as the form would.
@@ -326,5 +329,5 @@ export function importFailureOf(error: unknown): ImportFailure {
  */
 export function rowReasonKey(rule: string, has: (key: string) => boolean): string {
   const key = `theoryBank.errors.${rule}`;
-  return rule && has(key) ? key : 'theoryBankUi.import.result.unknownReason';
+  return rule && has(key) ? key : UNKNOWN_ROW_REASON;
 }
