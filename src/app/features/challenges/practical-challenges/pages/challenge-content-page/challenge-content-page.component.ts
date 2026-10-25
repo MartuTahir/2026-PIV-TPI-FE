@@ -442,14 +442,14 @@ const writeEditorHeight = (key: string, height: number): void => {
         </generic-callout>
       } @else if (sqlWizard()) {
         <app-sql-setup-wizard
-          [title]="sqlTitle()"
+          [exerciseName]="sqlTitle()"
           [statement]="statement()"
           [keyDraft]="sqlKey()"
           [starter]="sqlStarter()"
           [saving]="savingContent()"
           [saveError]="contentError() ?? ''"
           [reference]="sqlReference()"
-          (titleChange)="onSqlTitle($event)"
+          (exerciseNameChange)="onSqlTitle($event)"
           (statementChange)="onStatementChange($event)"
           (keyChange)="onSqlKey($event)"
           (starterChange)="onSqlStarter($event)"

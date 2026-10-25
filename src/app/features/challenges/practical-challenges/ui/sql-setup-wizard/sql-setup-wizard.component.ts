@@ -101,7 +101,7 @@ const NARROW_QUERY = '(max-width: 40rem)';
 })
 export class SqlSetupWizardComponent {
   /** Name of the challenge. */
-  readonly title = input.required<string>();
+  readonly exerciseName = input.required<string>();
 
   /** Statement the student reads. */
   readonly statement = input.required<string>();
@@ -121,7 +121,7 @@ export class SqlSetupWizardComponent {
   /** State of the run of the reference solution on the server. */
   readonly reference = input<SqlReferenceCheck>({ status: 'unsaved' });
 
-  readonly titleChange = output<string>();
+  readonly exerciseNameChange = output<string>();
   readonly statementChange = output<string>();
   readonly keyChange = output<SqlAnswerKeyDraft>();
   readonly starterChange = output<string>();
@@ -214,7 +214,7 @@ export class SqlSetupWizardComponent {
   );
 
   protected readonly problems = computed<SqlSetupProblem[]>(() =>
-    sqlSetupProblems(this.title(), this.statement(), this.keyDraft()),
+    sqlSetupProblems(this.exerciseName(), this.statement(), this.keyDraft()),
   );
 
   /** The problems the professor has to see: all of them once a save was asked. */
@@ -222,7 +222,7 @@ export class SqlSetupWizardComponent {
 
   protected readonly previewTitle = computed(() => {
     this.i18n.lang();
-    return this.title().trim() || this.i18n.t('sqlSetup.preview.untitled');
+    return this.exerciseName().trim() || this.i18n.t('sqlSetup.preview.untitled');
   });
 
   /** Label of the main button of the footer: the next step, or the save on the last one. */

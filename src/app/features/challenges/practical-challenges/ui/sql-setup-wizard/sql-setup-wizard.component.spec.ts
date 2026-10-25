@@ -69,7 +69,7 @@ describe('SqlSetupWizardComponent', () => {
   });
 
   const setUp = (title: string, statement: string, key: SqlAnswerKeyDraft): void => {
-    fixture.componentRef.setInput('title', title);
+    fixture.componentRef.setInput('exerciseName', title);
     fixture.componentRef.setInput('statement', statement);
     fixture.componentRef.setInput('keyDraft', key);
   };

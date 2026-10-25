@@ -68,9 +68,9 @@
                   [hint]="'sqlSetup.fields.titleHint' | t"
                   [required]="true"
                   [maxlength]="titleMaxLength"
-                  [value]="title()"
+                  [value]="exerciseName()"
                   [error]="errorOf('title')"
-                  (valueChange)="titleChange.emit($event)"
+                  (valueChange)="exerciseNameChange.emit($event)"
                 />
               </div>
 
@@ -377,6 +377,7 @@
   </div>
 </div>
 
+<!-- ui-review: read-only preview of the student view, a modal as in the mock; its code blocks need the lg width. -->
 <generic-modal
   size="lg"
   [(open)]="previewOpen"
