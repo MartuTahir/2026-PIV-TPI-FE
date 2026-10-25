@@ -83,6 +83,13 @@
   position: relative;
 }
 
+.catalog-insignia-option {
+  display: block;
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: contain;
+}
+
 .icon-option-flag {
   position: absolute;
   top: -0.5rem;
@@ -119,6 +126,14 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
+}
+
+.catalog-insignia {
+  display: block;
+  flex: 0 0 4.5rem;
+  width: 4.5rem;
+  height: 4.5rem;
+  object-fit: contain;
 }
 
 .catalog-tags {
