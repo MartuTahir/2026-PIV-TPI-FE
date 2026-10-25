@@ -8,11 +8,10 @@ import { isEditableActivity, withSubsections } from '../data-access/roadmap/road
 import { isRuleGroup, isValidMinXp, parseMinXp } from './rule-tree';
 
 /**
- * What the requirements picker edits: the prerequisites of a node (the nodes above it in its own
- * unit) or of a unit (the units before it in the course). The order is strict — only an element
- * with a lower index can be a prerequisite — and the backend does not enforce it, so the screen
- * does: {@link requirementCanvasOf} offers nothing that comes later, and {@link RequirementItem}
- * says whether it can be picked.
+ * What the requirements picker edits: the prerequisites of a node (any other mandatory node of the
+ * roadmap, regardless of unit or order) or of a unit (the units before it in the course). A node
+ * rule no longer depends on order; the backend enforces cycles, boundaries and optional nodes, and
+ * the screen mirrors those limits.
  */
 export type RequirementOwner = 'node' | 'section';
 
@@ -20,11 +19,11 @@ export type RequirementOwner = 'node' | 'section';
 export interface RequirementItem {
   readonly id: string;
   readonly name: string;
-  /** It comes before the owner, so it can be a prerequisite. */
+  /** It can be a prerequisite: any mandatory node but the owner. */
   readonly eligible: boolean;
   /** The owner itself: shown to place it, never selectable. */
   readonly self: boolean;
-  /** 0-based position among the items of its unit, used to keep the rule in course order. */
+  /** 0-based position in the whole course, used to keep the rule in a stable order. */
   readonly index: number;
 }
 
@@ -45,14 +44,14 @@ export interface RequirementUnit {
 export interface RequirementCanvas {
   readonly ownerName: string;
   readonly units: readonly RequirementUnit[];
-  /** Owner unit, when the owner is a node: the only unit with selectable nodes. */
+  /** Unit that owns the node, when the owner is a node. */
   readonly ownerUnitId?: string;
 }
 
 /**
- * Builds the canvas of a node or a unit. A node sees its own unit, with every node marked as
- * eligible or not; a unit sees the whole course, with the units before it eligible. Nothing after
- * the owner and the owner itself are ever offered as a prerequisite.
+ * Builds the canvas of a node or a unit. A node sees every unit of the course and can require any
+ * other mandatory node, wherever it is; the owner itself is never offered. A unit sees the whole
+ * course, with the units before it eligible.
  */
 export function requirementCanvasOf(
   sections: readonly Section[],
@@ -75,32 +74,32 @@ export function requirementCanvasOf(
       })),
     };
   }
-  for (const section of sections) {
+  const ownerSection = sections.find(section =>
+    section.activities.some(node => node.id === ownerId && isEditableActivity(node)),
+  );
+  const ownerNode = ownerSection?.activities.find(node => node.id === ownerId);
+  if (!ownerSection || !ownerNode) return null;
+  let globalIndex = 0;
+  const units: RequirementUnit[] = sections.map((section, order) => {
     const nodes = section.activities.filter(isEditableActivity);
-    const index = nodes.findIndex(node => node.id === ownerId);
-    if (index < 0) continue;
     return {
-      ownerName: nodes[index].name,
-      ownerUnitId: section.id,
-      units: [
-        {
-          id: section.id,
-          name: section.name,
-          order: 0,
-          eligible: false,
-          nodeNames: nodes.map(node => node.name),
-          items: nodes.map((node, position) => ({
-            id: node.id,
-            name: node.name,
-            eligible: position < index,
-            self: position === index,
-            index: position,
-          })),
-        },
-      ],
+      id: section.id,
+      name: section.name,
+      order,
+      eligible: false,
+      nodeNames: nodes.map(node => node.name),
+      items: nodes
+        .filter(node => node.isMandatory)
+        .map(node => ({
+          id: node.id,
+          name: node.name,
+          eligible: node.id !== ownerId,
+          self: node.id === ownerId,
+          index: globalIndex++,
+        })),
     };
-  }
-  return null;
+  });
+  return { ownerName: ownerNode.name, ownerUnitId: ownerSection.id, units };
 }
 
 /** The items of a canvas in course order, the owner included: used to look names and positions up. */

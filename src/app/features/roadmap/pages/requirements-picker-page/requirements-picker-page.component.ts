@@ -198,7 +198,7 @@ export class RequirementsPickerPageComponent {
     };
   });
 
-  /** Elements the owner may require: only the ones that come before it, never itself. */
+  /** Elements the owner may require: any mandatory node but itself, or the previous units. */
   private readonly selectableIds = computed(() => {
     const canvas = this.canvas();
     if (!canvas) return new Set<string>();
@@ -238,8 +238,9 @@ export class RequirementsPickerPageComponent {
     if (this.owner() === 'section') {
       canvas.units.forEach(unit => map.set(unit.id, { name: unit.name, unitName: '' }));
     } else {
-      const unit = canvas.units[0];
-      unit?.items.forEach(item => map.set(item.id, { name: item.name, unitName: unit.name }));
+      canvas.units.forEach(unit =>
+        unit.items.forEach(item => map.set(item.id, { name: item.name, unitName: unit.name })),
+      );
     }
     return map;
   });
