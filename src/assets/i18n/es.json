@@ -11550,9 +11550,11 @@
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
       "emptySlot": "Sin ítems equipados en {{ scope }}",
-      "slotsUsed": "{{ count }} de {{ total }} ranuras ocupadas · 3 por fila",
-      "rowHint": "{{ scope }} o de todos los desafíos",
+      "slotsUsed": "{{ count }} de {{ total }} ranuras ocupadas · {{ perRow }} por fila",
+      "rowHint": "Ítems de {{ scope }} o generales",
       "slotWith": "{{ item }} en {{ scope }}",
+      "spareSlot": "{{ slot }}, de repuesto",
+      "spareNote": "De repuesto: en los desafíos se usa antes otro ítem con el mismo efecto, el que compraste antes.",
       "remove": "Quitar",
       "equip": "Equipar",
       "freeUnits": "{{ count }} libres",
@@ -11751,7 +11753,7 @@
       "available": {
         "title": "Ítems disponibles",
         "step1": "El color del borde indica el tipo de desafío del ítem: rojo para prácticos, azul para teóricos y amarillo para accesorios o todos los desafíos.",
-        "step2": "Cada ítem va en la fila de su tipo. Los de todos los desafíos entran en cualquier fila.",
+        "step2": "Cada ítem va en la fila de su tipo. Los generales, que sirven en todos los desafíos, entran en cualquier fila.",
         "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
       },
       "equip": {
@@ -11759,6 +11761,11 @@
         "step1": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar.",
         "step2": "También podés elegir una ranura libre y hacer doble clic en un ítem para equiparlo ahí.",
         "step3": "Para sacarlo, hacé doble clic en él, arrastralo de vuelta a la lista de ítems o usá Quitar."
+      },
+      "itemUse": {
+        "title": "Cuáles se usan en un desafío",
+        "step1": "Cada desafío define cuántos de tus ítems equipados puede usar: el profesor permite hasta {{ max }}, o ninguno.",
+        "step2": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo. Los que quedan en gris son de repuesto."
       }
     },
     "carousel": {}

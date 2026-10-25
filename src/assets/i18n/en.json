@@ -11550,9 +11550,11 @@
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
-      "slotsUsed": "{{ count }} of {{ total }} slots used · 3 per row",
-      "rowHint": "{{ scope }} or any-challenge items",
+      "slotsUsed": "{{ count }} of {{ total }} slots used · {{ perRow }} per row",
+      "rowHint": "{{ scope }} items or general items",
       "slotWith": "{{ item }} in {{ scope }}",
+      "spareSlot": "{{ slot }}, spare",
+      "spareNote": "Spare: challenges use another item with the same effect first, the one you bought earlier.",
       "remove": "Remove",
       "equip": "Equip",
       "freeUnits": "{{ count }} free",
@@ -11751,7 +11753,7 @@
       "available": {
         "title": "Available items",
         "step1": "The border colour shows the challenge type of the item: red for practical, blue for theoretical and yellow for accessories or all challenges.",
-        "step2": "Each item goes in the row of its type. Items for all challenges fit in any row.",
+        "step2": "Each item goes in the row of its type. General items, which work in every challenge, fit in any row.",
         "step3": "Uses are how many times an item can be spent. When they run out, it leaves your inventory."
       },
       "equip": {
@@ -11759,6 +11761,11 @@
         "step1": "Drag an item to a free slot of its row, or tap it and use Equip.",
         "step2": "You can also pick a free slot and double-click an item to equip it there.",
         "step3": "To take it out, double-click it, drag it back to the item list or use Remove."
+      },
+      "itemUse": {
+        "title": "Which ones a challenge uses",
+        "step1": "Each challenge sets how many of your equipped items it can use: the professor allows up to {{ max }}, or none.",
+        "step2": "One item of each effect is used, starting with the one you have had the longest. The greyed-out ones are spares."
       }
     },
     "carousel": {}
