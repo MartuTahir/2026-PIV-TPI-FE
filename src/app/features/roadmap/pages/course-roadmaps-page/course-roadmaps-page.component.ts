@@ -1,3 +1,4 @@
+import { type HttpResourceRef } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -7,6 +8,8 @@ import {
   ElementRef,
   inject,
   Injector,
+  runInInjectionContext,
+  untracked,
   linkedSignal,
   signal,
   viewChild,
@@ -40,6 +43,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import type { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
+import { isSessionFailure } from '../../data-access/load-failure';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import {
@@ -235,12 +240,25 @@ export class CourseRoadmapsPageComponent {
   readonly cloneNameError = signal('');
   /** Failure that is not about a field (not the owner, archived course...), shown in the dialog. */
   readonly cloneError = signal('');
-  readonly cloneCoursesState = signal<'loading' | 'ready' | 'error'>('loading');
-  /** The courses failed to load because the session is gone, so the message says to sign in. */
-  readonly cloneSessionFailed = signal(false);
-  /** Filled when something of the copy lost its anchor to Courses: replaces the form. */
+  private readonly cloneCoursesResource = signal<
+    HttpResourceRef<CourseCohortPageResponse | undefined> | undefined
+  >(undefined);
+  readonly cloneCoursesState = computed(() => {
+    const query = this.cloneCoursesResource();
+    return !query || query.isLoading() ? 'loading' : query.error() ? 'error' : 'ready';
+  });
+  readonly cloneSessionFailed = computed(() =>
+    isSessionFailure(this.cloneCoursesResource()?.error()),
+  );
   readonly cloneResult = signal<ClonedRoadmap | null>(null);
-  private readonly cloneCourses = signal<readonly { id: string; label: string }[]>([]);
+  private readonly cloneCourses = computed(() => {
+    const query = this.cloneCoursesResource();
+    return query?.hasValue()
+      ? (query.value()?.content ?? [])
+          .filter(cohort => cohort.status !== 'ARCHIVED')
+          .map(cohort => ({ id: cohort.id, label: cohortDisplayName(cohort) }))
+      : [];
+  });
 
   /** Courses of the teacher that can receive the copy; the current one is marked. */
   readonly cloneTargetOptions = computed<GenericSelectOption[]>(() =>
@@ -279,6 +297,17 @@ export class CourseRoadmapsPageComponent {
 
   constructor() {
     effect(() => storeRoadmapsView(this.viewMode()));
+    effect(() => {
+      const error = this.cloneCoursesResource()?.error();
+      if (error) untracked(() => this.diagnose(error, 'courses'));
+    });
+    effect(() => {
+      if (!this.cloneOpen())
+        untracked(() => {
+          this.cloneCoursesResource()?.destroy();
+          this.cloneCoursesResource.set(undefined);
+        });
+    });
   }
 
   // ── Settings ───────────────────────────────────────────────────────────────
@@ -512,28 +541,25 @@ export class CourseRoadmapsPageComponent {
   }
 
   closeClone(): void {
+    this.cloneCoursesResource()?.destroy();
+    this.cloneCoursesResource.set(undefined);
     this.cloneOpen.set(false);
   }
 
   /** Courses of the teacher that are not archived (an archived course cannot receive a copy). */
   loadCloneCourses(): void {
-    this.cloneSessionFailed.set(false);
-    this.cloneCoursesState.set('loading');
-    this.courses.getMyCohorts().subscribe({
-      next: cohorts => {
-        this.cloneCourses.set(
-          cohorts
-            .filter(cohort => cohort.status !== 'ARCHIVED')
-            .map(cohort => ({ id: cohort.id, label: cohortDisplayName(cohort) })),
-        );
-        this.cloneCoursesState.set('ready');
-      },
-      error: (error: unknown) => {
-        const failure = this.diagnose(error, 'courses');
-        this.cloneSessionFailed.set(failure.status === 401 || failure.status === 403);
-        this.cloneCoursesState.set('error');
-      },
-    });
+    const query = this.cloneCoursesResource();
+    if (query) query.reload();
+    else
+      this.cloneCoursesResource.set(
+        runInInjectionContext(this.injector, () =>
+          this.courses.getMyCohortsResource(
+            undefined,
+            () => 0,
+            () => 100,
+          ),
+        ),
+      );
   }
 
   submitClone(event: Event): void {

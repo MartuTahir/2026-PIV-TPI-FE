@@ -313,7 +313,7 @@ export class SurveyRespondPageComponent implements OnInit {
   loadForm(): void {
     const id = this.cohortId();
     if (!id) {
-      this.loadError.set('Identificador de cohorte no especificado.');
+      this.loadError.set(this.i18n.t('surveys.respond.noCohort'));
       this.loading.set(false);
       return;
     }

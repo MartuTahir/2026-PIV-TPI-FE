@@ -93,6 +93,18 @@
               <section class="panel" aria-labelledby="profile-access-title">
                 <h2 id="profile-access-title">{{ 'profile.admin.title' | t }}</h2>
                 <p class="lead">{{ 'profile.admin.lead' | t }}</p>
+                @if (pendingRequestsFailed()) {
+                  <generic-callout tone="danger" [title]="'profile.admin.pendingError' | t">
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="retryPendingRequests()"
+                    >
+                      {{ 'profile.admin.pendingRetry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
                 <div class="row">
                   <span class="who">
                     @if (pendingRequests(); as pending) {

@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -9,15 +10,21 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, type UrlTree } from '@angular/router';
 
-import { catchError, distinctUntilChanged, of, startWith, switchMap } from 'rxjs';
+import { catchError, distinctUntilChanged, finalize, of, startWith, switchMap } from 'rxjs';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { contentErrorMessage } from '../../../courses/data-access/course-content-error';
+import type {
+  CourseContent,
+  SectionContentPublishRequest,
+} from '../../../courses/data-access/course-content.models';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { MaterialChoices, Section } from '../../data-access/roadmap/roadmap.models';
@@ -86,14 +93,7 @@ import {
   type Point,
   type UnitSeed,
 } from './map-layout';
-import {
-  planNodeDrop,
-  swapRuleChoices,
-  type DropNode,
-  type DropPlan,
-  type DropUnit,
-  type NodeRuleState,
-} from './map-drag';
+import { planNodeDrop, type DropNode, type DropPlan, type DropUnit } from './map-drag';
 import {
   EntityEditorDialogComponent,
   type EditorResult,
@@ -378,6 +378,8 @@ export class CourseMapPageComponent {
   protected readonly kindLabel = ENTITY_KIND_LABEL;
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly courseContentService = inject(CourseContentService);
   readonly store = inject(RoadmapStore);
 
   readonly materialsOf = (sectionId: string): MaterialChoices =>
@@ -1168,7 +1170,7 @@ export class CourseMapPageComponent {
     else this.moveNodeToUnit(node, plan.targetSectionId);
   }
 
-  /** Drops a node on a sibling: they exchange their place and their unlock rules. */
+  /** Drops a node on a sibling: they exchange their place and keep their own rules. */
   private swapWithSibling(node: N, targetNodeId: string): void {
     const sectionId = node.sectionId;
     if (!sectionId) return;
@@ -1176,13 +1178,10 @@ export class CourseMapPageComponent {
     const first = activities.find(activity => activity.id === node.id);
     const second = activities.find(activity => activity.id === targetNodeId);
     if (!first || !second) return;
-    const choices = swapRuleChoices(this.ruleStateOf(first), this.ruleStateOf(second));
     this.store.swapSiblings(
       sectionId,
       first.id,
       second.id,
-      choices.first,
-      choices.second,
       () => this.liveAnnouncement.set(this.i18n.t('courseMap.swapSaved')),
       () => this.liveAnnouncement.set(this.i18n.t('courseMap.swapFailed')),
     );
@@ -1200,16 +1199,6 @@ export class CourseMapPageComponent {
       },
       () => this.liveAnnouncement.set(this.i18n.t('courseMap.moveFailed')),
     );
-  }
-
-  /** Rules of a node as the swap reads them: the tree when it has one, else mode plus edges. */
-  private ruleStateOf(activity: Activity): NodeRuleState {
-    return {
-      id: activity.id,
-      rule: combinedRuleOf(activity),
-      mode: prerequisiteModeOf(activity),
-      prerequisiteIds: prerequisitesOf(this.store.connections(), activity.id),
-    };
   }
 
   /** Id of the roadmap connection behind a `requires` edge, so the map can remove it. */
@@ -1775,14 +1764,49 @@ export class CourseMapPageComponent {
 
   readonly assistantOpen = signal(false);
   readonly assistantSaving = signal(false);
+  readonly contentUploadPending = signal(false);
+  readonly contentUploadError = signal<string | null>(null);
+  readonly uploadedContent = signal<CourseContent | null>(null);
 
   openAssistant(): void {
+    this.contentUploadError.set(null);
+    this.uploadedContent.set(null);
     this.assistantOpen.set(true);
   }
 
   closeAssistant(): void {
     this.assistantOpen.set(false);
     this.assistantSaving.set(false);
+    this.contentUploadError.set(null);
+    this.uploadedContent.set(null);
+  }
+
+  onAssistantContentUpload(request: SectionContentPublishRequest): void {
+    if (this.contentUploadPending()) return;
+    const courseCohortId = this.store.courseCohortId();
+    if (!courseCohortId) {
+      this.contentUploadError.set(this.i18n.t('courses.sectionSettings.errors.contentGeneric'));
+      return;
+    }
+
+    this.contentUploadPending.set(true);
+    this.contentUploadError.set(null);
+    this.courseContentService
+      .publish(courseCohortId, request.draft, request.courseSectionId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.contentUploadPending.set(false)),
+      )
+      .subscribe({
+        next: content => {
+          this.uploadedContent.set(content);
+          this.contentUploadError.set(null);
+          this.store.loadMaterials();
+        },
+        error: (error: unknown) => {
+          this.contentUploadError.set(contentErrorMessage(error, this.i18n));
+        },
+      });
   }
 
   onAssistantSave(result: NodeWizardResult): void {

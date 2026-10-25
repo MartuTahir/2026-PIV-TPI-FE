@@ -24,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import {
   CreateNotificationTriggerRequest,
   NotificationChannel,
@@ -32,7 +33,7 @@ import {
   UpdateNotificationTriggerRequest,
 } from '../../data-access/notification-trigger.models';
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
-import { userErrorMessage } from '../../utils/user-error-message.util';
+import { codedErrorMessage } from '../../utils/user-error-message.util';
 
 /** Pattern for uppercase snake_case trigger identifiers */
 const UPPER_SNAKE_CASE_REGEX = /^[A-Z][A-Z0-9_]*$/;
@@ -387,8 +388,9 @@ export class TriggerFormModalComponent implements AfterViewInit {
         error: (err: unknown) => {
           this.isSubmitting.set(false);
           this.errorMessage.set(
-            userErrorMessage(err, 'Ocurrió un error al intentar dar de alta el disparador.', {
-              409: 'El identificador de disparador ya existe.',
+            codedErrorMessage(err, 'Ocurrió un error al intentar dar de alta el disparador.', {
+              // Same text as NOTIFICATIONS_TRIGGER_ALREADY_EXISTS, for a service that sends no code.
+              409: 'Ya existe un disparador con ese identificador. Usá otro identificador o editá el existente.',
             }),
           );
         },
@@ -398,7 +400,8 @@ export class TriggerFormModalComponent implements AfterViewInit {
       if (current?.systemRequired && this.form.controls.status.value === 'INACTIVO') {
         this.isSubmitting.set(false);
         this.errorMessage.set(
-          'Este disparador es obligatorio por política del sistema y no puede desactivarse.',
+          // Same text as NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED, so both paths read alike.
+          'Este disparador es obligatorio para el funcionamiento de la plataforma y no se puede desactivar.',
         );
         return;
       }
@@ -419,23 +422,16 @@ export class TriggerFormModalComponent implements AfterViewInit {
         },
         error: (err: unknown) => {
           this.isSubmitting.set(false);
-          const errorPayload = err as { error?: { code?: string } } | undefined;
-          const serverCode = errorPayload?.error?.code;
-          const serverMsg =
-            serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED'
-              ? 'El disparador es obligatorio para el sistema y no puede ser desactivado.'
-              : serverCode === 'TEMPLATE_NOT_FOUND'
-                ? 'La plantilla especificada no existe en el catálogo.'
-                : serverCode === 'TEMPLATE_NOT_APPROVED'
-                  ? 'La plantilla asociada debe estar en estado APROBADA.'
-                  : serverCode === 'TEMPLATE_NOT_ACTIVE'
-                    ? 'La plantilla asociada no se encuentra activa.'
-                    : userErrorMessage(
-                        err,
-                        'Ocurrió un error al intentar actualizar el disparador.',
-                      );
+          const serverCode = err instanceof ApiError ? err.code : null;
+          const serverMsg = codedErrorMessage(
+            err,
+            'Ocurrió un error al intentar actualizar el disparador.',
+          );
 
-          if (serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED' || current?.systemRequired) {
+          if (
+            serverCode === 'NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED' ||
+            current?.systemRequired
+          ) {
             this.form.controls.status.setValue('ACTIVO');
           }
           this.errorMessage.set(serverMsg);

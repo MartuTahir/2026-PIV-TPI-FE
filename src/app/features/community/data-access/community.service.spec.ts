@@ -752,6 +752,62 @@ describe('CommunityService', () => {
     });
   });
 
+  it('validates a post with POST /community/posts/{postId}/validation', () => {
+    httpMock.post.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.validatePost('p-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.post).toHaveBeenCalledWith('/community/posts/p-1/validation', null);
+    expect(completed).toBe(true);
+  });
+
+  it('invalidates a post with DELETE /community/posts/{postId}/validation', () => {
+    httpMock.delete.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.invalidatePost('p-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/posts/p-1/validation');
+    expect(completed).toBe(true);
+  });
+
+  it('validates an answer with POST /community/answers/{answerId}/validation', () => {
+    httpMock.post.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.validateAnswer('a-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.post).toHaveBeenCalledWith('/community/answers/a-1/validation', null);
+    expect(completed).toBe(true);
+  });
+
+  it('invalidates an answer with DELETE /community/answers/{answerId}/validation', () => {
+    httpMock.delete.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.invalidateAnswer('a-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/answers/a-1/validation');
+    expect(completed).toBe(true);
+  });
+
   describe('side column resources', () => {
     type Request = { url: string; params: HttpParams; context: HttpContext } | undefined;
 

@@ -11,9 +11,11 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { switchMap } from 'rxjs';
+import { filter, switchMap } from 'rxjs';
+import { NavigationStart, Router } from '@angular/router';
 
 import {
   GenericButton,
@@ -152,6 +154,8 @@ export class LlmProvidersPanelComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router, { optional: true });
+  private scopePath: string | undefined;
 
   readonly scope = input.required<LlmScope>();
   /** "Ir a Modelos LLM" from the remove confirmation. */
@@ -161,6 +165,7 @@ export class LlmProvidersPanelComponent {
 
   readonly cards = this.service.cardsResource(() => this.scope());
   private readonly keyFunds = viewChild.required(KeyFundsDrawerComponent);
+  private readonly providerCards = viewChildren(LlmProviderCardComponent);
   readonly protocols = this.service.protocolsResource(() => this.scope());
   readonly status = this.service.statusResource(() => this.scope());
 
@@ -252,6 +257,38 @@ export class LlmProvidersPanelComponent {
     return overlay?.kind === 'remove' ? overlay.usages : [];
   });
 
+  constructor() {
+    this.router?.events
+      ?.pipe(
+        filter(event => event instanceof NavigationStart),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.closePanels());
+
+    effect(() => {
+      const path = LlmProvidersService.basePath(this.scope());
+      if (this.scopePath !== undefined && this.scopePath !== path) {
+        untracked(() => {
+          this.closePanels();
+          this.tests.set({});
+        });
+      }
+      this.scopePath = path;
+    });
+  }
+
+  /** Remove route-local overlays before navigation, including a reused course panel. */
+  private closePanels(): void {
+    for (const card of this.providerCards()) {
+      card.closeMenu();
+    }
+    this.overlay.set(null);
+    this.drawerTest.set(null);
+    this.drawerError.set(null);
+    this.fieldErrors.set({});
+    this.keyFunds().close();
+  }
+
   /**
    * @param key protocol key
    * @returns the installed protocol, if known
@@ -283,6 +320,7 @@ export class LlmProvidersPanelComponent {
 
   /** @param mode cards or list, remembered for this screen */
   setMode(mode: ViewMode): void {
+    this.closePanels();
     this.mode.set(mode);
     try {
       localStorage.setItem(VIEW_KEY, mode);

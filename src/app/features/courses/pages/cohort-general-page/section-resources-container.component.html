@@ -15,9 +15,9 @@
     [aiEnabled]="aiEnabled()"
     (addResource)="openSectionResources($event)"
     (openResource)="openFileById($event)"
+    (resourceUploaded)="contentsResource.reload()"
     (openChallenge)="viewChallenge($event)"
     (removeResource)="askRemoveResource($event)"
-    (editHtmlPage)="editHtmlPage($event)"
   />
 } @else {
   @if (challengeNodes().length) {
@@ -112,6 +112,7 @@
     [completionDescription]="completionDescription()"
     [completionChecked]="completionChecked()"
     [completionDisabled]="completionDisabled()"
+    [extraDetails]="resourceRequirements()"
     (openFileRequested)="openFile($event)"
     (prerequisiteChosen)="goToPrerequisite($event)"
     (completionRequested)="completionRequested.emit()"
