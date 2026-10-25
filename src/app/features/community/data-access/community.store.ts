@@ -75,8 +75,8 @@ export class CommunityStore {
   readonly selectedForum = computed(() => {
     const forums = this.forums();
     const selectedId = this.selectedForumId();
-    const match = selectedId ? forums.find(f => f.id === selectedId) : undefined;
-    return match ?? this.fallbackForum(forums);
+    if (!selectedId) return null;
+    return forums.find(f => f.id === selectedId) ?? null;
   });
 
   setCohortId(cohortId: string): void {
@@ -144,7 +144,7 @@ export class CommunityStore {
 
   private resolveSelectedId(forums: Forum[], candidateId: string | null): string | null {
     if (candidateId && forums.some(f => f.id === candidateId)) return candidateId;
-    return this.fallbackForum(forums)?.id ?? null;
+    return null;
   }
 
   private fallbackForum(forums: Forum[]): Forum | null {

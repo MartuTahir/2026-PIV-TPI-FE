@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AppearanceService } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +16,12 @@ import { SessionNoticeService } from './session-notice.service';
 
 const APPEARANCE_KEY = 'generic-ui-appearance';
 
+@Component({ standalone: true, template: '' })
+class MeResourceConsumer {
+  readonly enabled = signal(false);
+  readonly resource = inject(AuthService).meResource(() => this.enabled());
+}
+
 function meFor(role: Role): MeResponse {
   return {
     id: '1',
@@ -24,6 +31,33 @@ function meFor(role: Role): MeResponse {
     role,
   } as MeResponse;
 }
+
+describe('AuthService.meResource', () => {
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [MeResourceConsumer],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('does not read account claims until enabled and suppresses duplicate error toasts', () => {
+    const fixture = TestBed.createComponent(MeResourceConsumer);
+    TestBed.tick();
+    httpMock.expectNone(API.me);
+
+    fixture.componentInstance.enabled.set(true);
+    TestBed.tick();
+    const request = httpMock.expectOne(API.me);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(meFor('STUDENT'));
+    fixture.destroy();
+  });
+});
 
 describe('AuthService role appearance', () => {
   let httpMock: HttpTestingController;

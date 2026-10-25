@@ -3626,6 +3626,9 @@
       "reLogin": "Sign in again",
       "checking": "Checking…",
       "check": "Check status",
+      "checkErrorTitle": "We couldn't check the status",
+      "checkErrorDescription": "Please try again in a few seconds.",
+      "retry": "Try again",
       "logout": "Sign out",
       "logoutConfirm": {
         "title": "Sign out?",
@@ -5551,7 +5554,21 @@
       "raise": "Raise bid",
       "withdraw": "Withdraw bid",
       "notEnough": "Insufficient balance (available: {{ n }})",
-      "raiseHint": "Minimum {{ n }} coins (already held: {{ held }})",
+      "raiseHint": "Your bid: {{ held }} · Min. total: {{ n }} (+{{ diff }} from balance)",
+      "raiseActive": "New total: {{ total }} (+{{ extra }} from balance)",
+      "bidActive": "Total to bid: {{ total }} coins",
+      "details": {
+        "open": "View auction details",
+        "lotDescriptionTitle": "Item description",
+        "auctionInfoTitle": "Auction information",
+        "bestBidLabel": "Best bid",
+        "baseAmountLabel": "Starting price",
+        "minIncrementLabel": "Minimum increment",
+        "closesLabel": "Closes in",
+        "rulesTitle": "Bidding rules",
+        "mySituationTitle": "Your participation",
+        "myBidAmount": "{{ n }} coins"
+      },
       "minHint": "Minimum {{ n }} coins",
       "errorMin": "Minimum bid allowed is {{ n }}",
       "errorMax": "Maximum bid allowed with your balance is {{ n }}",
@@ -13449,6 +13466,7 @@
       "myProgress": "My progress",
       "myAttempts": "My attempts",
       "general": "General",
+      "dashboard": "Summary",
       "chat": "Chat",
       "participants": "Participants",
       "attendance": "Attendance",
@@ -13485,6 +13503,10 @@
       "calibrationWizard": {
         "title": "Calibrate with a draft",
         "description": "Pick the resources, add skills and start a calibration"
+      },
+      "dashboard": {
+        "title": "Summary",
+        "description": "Enrollment, attendance, progress and XP of the whole cohort."
       },
       "participants": {
         "title": "Participants",
@@ -17042,7 +17064,8 @@
         "subtitle": "Its code replaces what is in the editor.",
         "dropzoneLabel": "Drag the .html file",
         "dropzoneHint": "or click to choose it",
-        "maxSize": "Up to {{ mb }} MB"
+        "maxSize": "Up to {{ mb }} MB",
+        "rejectionMessage": "File {{ name }} exceeds the {{ mb }} MB limit. Select a smaller file or compress it before continuing."
       }
     }
   },
@@ -18568,6 +18591,9 @@
     "downloadNamed": "Download material: {{ title }}",
     "htmlLoading": "Loading the page…",
     "htmlFailed": "We could not show the page. Try again in a moment."
+  },
+  "inventoryLink": {
+    "label": "Inventory"
   },
   "missingRule": {
     "requires": "Requires:",
@@ -23298,7 +23324,8 @@
         "conflict": "{{ filename }}: the post or community does not accept attachments.",
         "serverRejected": "{{ filename }}: the server rejected this file."
       },
-      "success": "Attachments uploaded."
+      "success": "Attachments uploaded.",
+      "rejectionMessage": "File {{ name }} exceeds the {{ maxSizeMb }} MB limit. Select a smaller file or compress it before continuing."
     },
     "moderators": {
       "status": {
@@ -23331,12 +23358,9 @@
         "subtitle": "The student will be able to moderate this cohort's community.",
         "closeLabel": "Close assign moderator panel",
         "requiredText": "Fields marked as required must be completed.",
-        "searchLabel": "Search student",
-        "searchHint": "Type a name to narrow the list. Only the first 20 matches are shown.",
-        "searchPlaceholder": "Student name",
-        "studentLabel": "Student (required)",
-        "studentHint": "Only students who are not already active moderators are listed.",
-        "studentPlaceholder": "Select a student",
+        "studentLabel": "Student",
+        "studentPlaceholder": "Search a student by name",
+        "studentNumber": "Student ID {{ number }}",
         "reasonLabel": "Reason (optional)",
         "reasonHint": "Why this student is being assigned. Up to 1000 characters.",
         "reasonPlaceholder": "For example: active and helpful in the forums",
@@ -23388,8 +23412,7 @@
           "assigned": "Moderator assigned.",
           "revoked": "Assignment revoked."
         },
-        "entryLink": "Manage moderators",
-        "back": "Back to moderation"
+        "entryLink": "Manage moderators"
       }
     },
     "markdown": {
@@ -23448,6 +23471,13 @@
         "tags": "Tags",
         "filterByTag": "Filter by the tag {{ tag }}",
         "moreTags": "{{ count }} more tags",
+        "votes": "votes",
+        "answers": "answers",
+        "noAnswers": "no answers",
+        "oneAnswer": "1 answer",
+        "multipleAnswers": "{{ count }} answers",
+        "oneVote": "1 vote",
+        "multipleVotes": "{{ count }} votes",
         "answersCount": "{{ count }} answers",
         "answersCountOne": "1 answer",
         "feature": "Feature",
@@ -24050,8 +24080,13 @@
         "edit": "Edit",
         "archive": "Archive",
         "restore": "Restore",
-        "readOnlyHint": "This community is archived, so forums cannot be created or changed."
+        "readOnlyHint": "This community is archived, so forums cannot be created or changed.",
+        "createShort": "+ New forum",
+        "editShort": "Edit forum",
+        "archiveShort": "Archive"
       },
+      "allForums": "All forums",
+      "sectionLabel": "Community forums",
       "listTitle": "Forums",
       "archivedBadge": "Archived",
       "archivedNotice": "This forum is archived: you can read what is there, but no new questions can be asked.",
@@ -24074,7 +24109,8 @@
         "message": "\"{{ title }}\" will stay visible and readable, but nobody will be able to ask new questions. You can restore it whenever you want.",
         "confirm": "Archive",
         "cancel": "Cancel"
-      }
+      },
+      "selectLabel": "Forum"
     },
     "thread": {
       "answersCount": "Answers ({{ count }})",
@@ -24258,7 +24294,7 @@
     "postEditor": {
       "titleQuestion": "Ask a Question",
       "titleResolution": "Publish Challenge Resolution",
-      "subtitle": "Share your question or challenge resolution with your cohort",
+      "subtitle": "Questions and answers from your cohort · {{ course }}",
       "typeLabel": "Post type",
       "typeQuestion": "Question",
       "typeResolution": "Challenge Resolution",
@@ -24444,8 +24480,7 @@
     "management": {
       "title": "Management",
       "moderation": "Moderation",
-      "moderators": "Moderators",
-      "back": "Back to the community"
+      "moderators": "Moderators"
     },
     "tagExplorer": {
       "viewAll": "View all ({{ count }})",
@@ -25026,6 +25061,101 @@
       "title": "Course Dashboard",
       "subtitle": "Academic metrics, performance, and overall cohort activity",
       "cohortSelector": "Selected Cohort",
+      "summary": {
+        "loading": "Loading the cohort summary…",
+        "updatedAt": "Courses data as of {{ date }}",
+        "progress": {
+          "title": "Progress and activity",
+          "loading": "Loading the cohort progress…",
+          "updatedAt": "Roadmap data as of {{ date }}",
+          "averageProgress": "Average progress",
+          "averageXp": "Average XP",
+          "active": "Active in the last 7 days",
+          "activeHint": "Out of {{ total }} students of the roadmap. It counts learning activity, not logins.",
+          "notAvailable": "Not available",
+          "reason": {
+            "noData": "This cohort has no activity or completed nodes yet.",
+            "insufficientSample": "Statistics not available because of the minimum sample rule.",
+            "unavailable": "The service did not report this figure."
+          },
+          "error": {
+            "title": "We couldn't load the progress",
+            "description": "The progress service didn't respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You don't have access to this progress",
+            "description": "It's available to whoever manages the course and to the teacher who owns the cohort."
+          }
+        },
+        "xp": {
+          "title": "XP generated per week",
+          "loading": "Loading the weekly XP…",
+          "updatedAt": "Roadmap data as of {{ date }}",
+          "period": "Last {{ weeks }} weeks, up to {{ to }}. It doesn't change the cards above.",
+          "caption": "XP generated per week in the last {{ weeks }} weeks, up to {{ to }}",
+          "weekColumn": "Week",
+          "xpColumn": "XP generated",
+          "activeColumn": "Active students",
+          "weekLabel": "Week {{ week }} ({{ range }})",
+          "notAvailable": "Not available",
+          "noData": {
+            "title": "There is no XP in these weeks yet",
+            "description": "Once students start earning XP, you will see it here week by week."
+          },
+          "insufficientSample": {
+            "title": "Series not available because of the minimum sample rule",
+            "description": "With few students the weekly XP is not shown, as it would be one person's."
+          },
+          "unavailable": {
+            "title": "We couldn't read the series",
+            "description": "The progress service sent weeks that can't be shown."
+          },
+          "error": {
+            "title": "We couldn't load the weekly XP",
+            "description": "The progress service didn't respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You don't have access to the weekly XP",
+            "description": "It's available to whoever manages the course and to the teacher who owns the cohort."
+          }
+        },
+        "error": {
+          "title": "We couldn't load the summary",
+          "description": "The courses service didn't respond. Try again in a few minutes."
+        },
+        "forbidden": {
+          "title": "You don't have access to this summary",
+          "description": "It's available to whoever manages the course and to teaching staff with edit permission."
+        },
+        "enrollment": {
+          "title": "Enrollment",
+          "validated": "Validated enrollments",
+          "pending": "Pending",
+          "rejected": "Rejected",
+          "withdrawn": "Withdrawals",
+          "withdrawnHint": "Counted apart: they are not part of the enrollments.",
+          "empty": "This cohort has no enrollments, withdrawals or invitations yet.",
+          "unfinished": "Invitations not completed past the deadline",
+          "unfinishedHint": "The cohort has no alert period configured.",
+          "unfinishedHintDays": "Cohort alert days: {{ days }}. They have not finished enrolling.",
+          "groups": "Groups",
+          "team": "Assigned team members",
+          "teamHint": "Includes whoever manages the course."
+        },
+        "attendance": {
+          "title": "Attendance",
+          "average": "Average attendance",
+          "classes": "Classes given",
+          "flagged": "Students flagged for attendance",
+          "flaggedHint": "They reached the cohort's absence threshold.",
+          "notAvailable": "Not available",
+          "reason": {
+            "noData": "No classes have been given yet.",
+            "insufficientSample": "Average not available because of the minimum sample rule.",
+            "unavailable": "The service did not report the average."
+          }
+        }
+      },
       "kpis": {
         "enrollment": "Total Enrollment",
         "activeStudents": "Active Students",
