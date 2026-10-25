@@ -21,7 +21,7 @@ interface EquippedUnit {
   id: string;
   effect: string;
   scope: ItemScope;
-  /** Purchase time in ms; `Infinity` when unknown, as Accounting sorts a missing date last. */
+  /** Purchase time in ms; `Infinity` when this screen was not told it. */
   bought: number;
   usesLeft: number;
 }
@@ -60,7 +60,8 @@ function boughtAt(item: AccountingItem, id: string): number {
  * Units of the backpack that no challenge would use: a challenge reserves one unit of each effect,
  * the one it picks first, so another unit of the same effect waits as a spare in every challenge
  * where both apply. A unit counts as spare only when it waits in all of them; units with no effect
- * or a scope this screen does not know never compete, so they are never spare.
+ * or a scope this screen does not know never compete, so they are never spare. When a unit of an
+ * effect has no purchase date here, which of them goes first is unknown, so none of them is spare.
  * @param layout the backpack as the student arranged it, saved or not
  * @param itemOf the item of each unit
  * @returns the ids of the spare units
@@ -83,8 +84,14 @@ export function spareUnits(
   }
   const used = new Set<string>();
   for (const context of CONTEXTS) {
+    const competing = units.filter(u => appliesTo(u.scope, context));
+    const undated = new Set(competing.filter(u => u.bought === Infinity).map(u => u.effect));
     const taken = new Set<string>();
-    for (const unit of units.filter(u => appliesTo(u.scope, context)).sort(pickedFirst)) {
+    for (const unit of competing.sort(pickedFirst)) {
+      if (undated.has(unit.effect)) {
+        used.add(unit.id);
+        continue;
+      }
       if (taken.has(unit.effect)) continue;
       taken.add(unit.effect);
       used.add(unit.id);

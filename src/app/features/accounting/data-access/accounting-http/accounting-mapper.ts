@@ -59,8 +59,11 @@ export function backendItemsToAccountingItems(items: OwnedInstance[]): Accountin
     if (existing) {
       existing.quantity += 1;
       existing.instanceIds?.push(instance.itemInstanceId);
-      if (instance.createdDatetime && existing.instanceCreated) {
-        existing.instanceCreated[instance.itemInstanceId] = instance.createdDatetime;
+      if (instance.createdDatetime) {
+        existing.instanceCreated = {
+          ...existing.instanceCreated,
+          [instance.itemInstanceId]: instance.createdDatetime,
+        };
       }
       continue;
     }

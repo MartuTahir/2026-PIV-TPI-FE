@@ -73,6 +73,16 @@ describe('backendItemsToAccountingItems', () => {
     });
   });
 
+  it('keeps the dates of the later units when the first one of the group came without one', () => {
+    const { createdDatetime: _undated, ...first } = instance('i-1');
+    const [item] = backendItemsToAccountingItems([
+      first,
+      instance('i-2', { createdDatetime: '2026-10-19T10:00:00Z' }),
+    ]);
+
+    expect(item.instanceCreated).toEqual({ 'i-2': '2026-10-19T10:00:00Z' });
+  });
+
   it('keeps apart units of the same item with different charges left', () => {
     const items = backendItemsToAccountingItems([
       instance('i-1'),
