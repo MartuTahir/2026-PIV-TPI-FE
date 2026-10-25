@@ -108,18 +108,35 @@ export function prerequisitePolicy(
       }
     }
   }
-  const reaches = (start: string, target: string): boolean => {
-    const visited = new Set<string>();
-    const pending = [start];
-    while (pending.length > 0) {
-      const current = pending.pop()!;
-      if (current === target) return true;
-      if (visited.has(current)) continue;
-      visited.add(current);
-      pending.push(...(dependencies.get(current) ?? []));
+  // A picker validates every candidate against one owner: walking the reversed graph once per
+  // owner makes each cycle check O(1) instead of one depth-first search per candidate.
+  const dependents = new Map<string, string[]>();
+  for (const [owner, targets] of dependencies) {
+    for (const target of targets) {
+      const list = dependents.get(target) ?? [];
+      list.push(owner);
+      dependents.set(target, list);
     }
-    return false;
+  }
+  const reachers = new Map<string, Set<string>>();
+  const reachersOf = (target: string): Set<string> => {
+    const cached = reachers.get(target);
+    if (cached) return cached;
+    const found = new Set<string>([target]);
+    const pending = [target];
+    while (pending.length > 0) {
+      for (const owner of dependents.get(pending.pop()!) ?? []) {
+        if (!found.has(owner)) {
+          found.add(owner);
+          pending.push(owner);
+        }
+      }
+    }
+    reachers.set(target, found);
+    return found;
   };
+  /** Whether `start` already depends on `target`, directly or transitively. */
+  const reaches = (start: string, target: string): boolean => reachersOf(target).has(start);
   const exists = (ref: PrerequisiteRef): boolean =>
     ref.kind === 'node' ? nodes.has(ref.id) : units.has(ref.id);
   const contains = (sectionId: string, ref: PrerequisiteRef): boolean => {
