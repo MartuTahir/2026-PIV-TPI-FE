@@ -23,6 +23,7 @@ import {
   GroupSelection,
   ItemEffect,
   MaterialChoices,
+  MaterialSection,
   NewActivity,
   NewSection,
   PrerequisiteMode,
@@ -597,7 +598,14 @@ export class RoadmapStore {
   loadMaterials(): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
-    const sections = this.sections().map(section => ({ id: section.id, name: section.name }));
+    const sections = withSubsections(this.sections()).map(
+      ({ id, name, courseSectionId, parentSectionId }): MaterialSection => ({
+        id,
+        name,
+        courseSectionId,
+        parentSectionId,
+      }),
+    );
     this._materialsStatus.set('loading');
     this.port.listSectionMaterials(courseCohortId, sections).subscribe({
       next: materials => {

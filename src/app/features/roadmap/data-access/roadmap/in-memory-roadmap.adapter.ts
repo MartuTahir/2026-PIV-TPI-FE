@@ -10,6 +10,7 @@ import {
   Connection,
   CourseMaterials,
   CourseSummary,
+  MaterialSection,
   NewActivity,
   NewSection,
   NodeDetail,
@@ -367,7 +368,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
    */
   override listSectionMaterials(
     _courseCohortId: string,
-    sections: Pick<Section, 'id' | 'name'>[],
+    sections: MaterialSection[],
   ): Observable<Record<string, SectionMaterials>> {
     const bySection: Record<string, SectionMaterials> = {};
     for (const section of sections) {

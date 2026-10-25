@@ -1575,6 +1575,40 @@ describe('RoadmapStore', () => {
       expect(store.materialChoicesOf(sectionId).status).toBe('unmatched');
     });
 
+    it('also reads the materials of the subsections, with their Courses id (HU-58)', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const unit = current.sections[0];
+      const zone = {
+        id: 'zone-1',
+        name: 'Bosque',
+        xpThreshold: 0,
+        order: 1,
+        activities: [],
+        parentSectionId: unit.id,
+        courseSectionId: 'courses-zone',
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: [{ ...unit, subsections: [zone] }, ...current.sections.slice(1)],
+        }),
+      );
+      store.syncSections();
+      const list = vi.spyOn(port, 'listSectionMaterials');
+
+      store.loadMaterials();
+
+      expect(list.mock.calls[0][1]).toContainEqual({
+        id: 'zone-1',
+        name: 'Bosque',
+        courseSectionId: 'courses-zone',
+        parentSectionId: unit.id,
+      });
+      expect(store.materialChoicesOf('zone-1').status).toBe('ready');
+    });
+
     it('reports a Courses failure as an error and recovers on retry', () => {
       store.open(COURSE_SEED_ID);
       const sectionId = store.sections()[0].id;

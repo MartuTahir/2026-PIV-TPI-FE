@@ -228,6 +228,12 @@ export interface SectionMaterials {
 }
 
 /**
+ * A unit or subsection whose materials are read (HU-58): its Courses id when the backend links
+ * it, and its parent, since only a unit may be paired by name.
+ */
+export type MaterialSection = Pick<Section, 'id' | 'name' | 'courseSectionId' | 'parentSectionId'>;
+
+/**
  * What the editor can offer to link to the content nodes of one unit (HU-04, T-04.3):
  * `loading` and `error` while Courses is being read or did not answer, `unmatched` when the unit
  * has no Courses section, and `ready` with the files of the unit (possibly none).

@@ -691,6 +691,30 @@ describe('HttpRoadmapAdapter', () => {
     });
   });
 
+  it('lists the Courses files of a subsection by its Courses id, never a zone by name (HU-58)', () => {
+    httpService.getHandler = (endpoint: string): Observable<unknown> =>
+      endpoint.includes('/sections')
+        ? of({ content: [{ id: 'cs-1', title: 'Unit' }] })
+        : of([{ id: 'm-1', type: 'FILE', title: 'Guía' }]);
+
+    let materials: unknown;
+    adapter
+      .listSectionMaterials('c-1', [
+        { id: 'z-1', name: 'Bosque', parentSectionId: 's-1', courseSectionId: 'cs-sub' },
+        { id: 'z-2', name: 'Unit', parentSectionId: 's-1' },
+      ])
+      .subscribe(result => (materials = result));
+
+    expect(httpService.getEndpoints).toEqual([
+      '/course/course-cohorts/c-1/sections?page=0&size=50',
+      '/course/course-cohorts/c-1/contents?course_section_id=cs-sub',
+    ]);
+    expect(materials).toEqual({
+      'z-1': { matched: true, materials: [{ contentId: 'm-1', title: 'Guía' }] },
+      'z-2': { matched: false, materials: [] },
+    });
+  });
+
   it('reports a Courses failure while listing materials as a RoadmapApiError', () => {
     httpService.getHandler = (): Observable<unknown> =>
       throwError(() => new HttpErrorResponse({ status: 503 }));

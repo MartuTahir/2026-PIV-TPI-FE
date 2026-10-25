@@ -7,6 +7,7 @@ import {
   CourseMaterials,
   CourseSummary,
   ItemEffect,
+  MaterialSection,
   NewActivity,
   NewSection,
   NodeDetail,
@@ -190,13 +191,13 @@ export abstract class RoadmapDataPort {
   ): Observable<Activity>;
 
   /**
-   * Materials of Courses each unit can link to its content nodes (HU-04, T-04.3), keyed by the
-   * roadmap section id. Courses owns the material: Roadmap only reads it. A unit that is not
-   * synced with a Courses section comes back with `matched: false`.
+   * Materials of Courses each unit or subsection can link to its content nodes (HU-04, T-04.3,
+   * HU-58), keyed by the roadmap section id. Courses owns the material: Roadmap only reads it. A
+   * section that is not synced with a Courses section comes back with `matched: false`.
    */
   abstract listSectionMaterials(
     courseCohortId: string,
-    sections: Pick<Section, 'id' | 'name'>[],
+    sections: MaterialSection[],
   ): Observable<Record<string, SectionMaterials>>;
 
   /** Relocates a node in the graphic editor (posicion_x/posicion_y, 05 §5/§6). */

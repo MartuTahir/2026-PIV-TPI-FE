@@ -18,6 +18,7 @@ import {
   CourseSummary,
   GroupOption,
   type ItemEffect,
+  MaterialSection,
   NewActivity,
   NewSection,
   NodeDetail,
@@ -842,13 +843,14 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
-   * HU-04, T-04.3: reads from Courses the files each unit can link to its content nodes. One call
-   * lists the sections of the cohort, to pair each unit with its Courses section; then one call
-   * per paired unit lists its content. Answers are bare Courses payloads, not `ApiResponse`.
+   * HU-04, T-04.3: reads from Courses the files each unit or subsection can link to its content
+   * nodes. A section the backend links to Courses (`courseSectionId`, HU-58) is paired by that id;
+   * else a unit is paired by name with the sections of the cohort. Then one call per paired
+   * section lists its content. Answers are bare Courses payloads, not `ApiResponse`.
    */
   override listSectionMaterials(
     courseCohortId: string,
-    sections: Pick<Section, 'id' | 'name'>[],
+    sections: MaterialSection[],
   ): Observable<Record<string, SectionMaterials>> {
     const cohortUrl = `${COURSES_API_PREFIX}/course-cohorts/${courseCohortId}`;
     return this.http
@@ -856,8 +858,14 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .pipe(
         switchMap((page: CoursesSectionPage) => {
           const reads = sections.map(
-            (section: Pick<Section, 'id' | 'name'>): Observable<[string, SectionMaterials]> => {
-              const courseSectionId = matchCourseSection(section.name, page.content ?? []);
+            (section: MaterialSection): Observable<[string, SectionMaterials]> => {
+              // Only a unit falls back to its name: a zone without a Courses id is the roadmap's
+              // own, and could share the name of a Courses section it does not mirror
+              const courseSectionId =
+                section.courseSectionId ??
+                (section.parentSectionId
+                  ? undefined
+                  : matchCourseSection(section.name, page.content ?? []));
               if (!courseSectionId) {
                 return of([section.id, { matched: false, materials: [] }]);
               }
