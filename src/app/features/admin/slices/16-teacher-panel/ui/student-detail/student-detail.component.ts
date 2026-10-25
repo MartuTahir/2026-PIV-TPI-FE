@@ -57,6 +57,12 @@ export class TeacherPanelStudentDetailComponent {
   /** Student to show; the dialog is open while there is one. */
   readonly row = input<StudentRowView | null>(null);
 
+  /** Whether the full progress of the student can be opened (it needs the course to be known). */
+  readonly canOpenProgress = input<boolean>(false);
+
+  /** Emitted when the teacher asks to open the full progress of the student. */
+  readonly openProgress = output<void>();
+
   /** Emits when the user closes the dialog. */
   readonly closed = output<void>();
 

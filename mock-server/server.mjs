@@ -42,6 +42,7 @@ import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
+import { registerPracticalRubricMock } from './practical-rubric-api.mjs';
 import { registerTheoryCorrectionsMock } from './theory-corrections-api.mjs';
 import { registerSqlAttemptMock } from './sql-attempt-api.mjs';
 import { resolveMockPort } from './mock-port.mjs';
@@ -172,8 +173,11 @@ const deepKeys = (value, rename) =>
 // snake_case too: the runs page reads them raw and the models page lets the front convert them.
 const CALIBRATION_WIRE =
   /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
+// The prompts of the grading plan carry free JSON (input and schema) that the front reads raw.
+const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
 app.use((req, res, next) => {
   if (CALIBRATION_WIRE.test(req.path)) return next();
+  if (PLAN_PROMPTS_WIRE.test(req.path)) return next();
   if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);
   const json = res.json.bind(res);
   res.json = body => json(deepKeys(body, toCamel));
@@ -856,15 +860,17 @@ app.patch('/api/users/whitelist/requests/:id', (req, res) => {
 await loadDb();
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
+registerCommunityMock(app, { requireSession });
 registerAiConsumptionMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
-registerCommunityMock(app);
 registerMarketAuctionsMock(app);
 // Opt-in: PRACTICAL_AUTHORING_MOCK=1 (see mock-server/practical-authoring-api.md).
 if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {
   registerPracticalAuthoringMock(app, { requireSession });
 }
+// Always on (routes only): rubric tab preview, see mock-server/practical-rubric-api.mjs and PROXY.md.
+registerPracticalRubricMock(app, { requireSession });
 
 // Opt-in: THEORY_CORRECTIONS_MOCK=1 (see mock-server/theory-corrections-api.mjs).
 if (process.env.THEORY_CORRECTIONS_MOCK === '1') {

@@ -11,7 +11,7 @@ import {
 import { loadRowPreferences } from '../../data-access/bag-row-preferences';
 import { countUnits } from '../../data-access/accounting-stock';
 import { BAG_ROWS, buildLayout, unitIds } from '../../data-access/equip-layout';
-import { spareUnits } from '../../data-access/item-use';
+import { tileScope } from '../../data-access/item-art';
 import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
 import type {
   AccountingItem,
@@ -84,9 +84,13 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                 <div class="bag-slots">
                   @for (cell of row.cells; track $index) {
                     @if (cell.item; as item) {
-                      <div class="tpi-slot tpi-filled" role="img" [attr.aria-label]="cell.label">
+                      <div
+                        class="tpi-slot tpi-filled glow"
+                        role="img"
+                        [attr.data-glow]="cell.glow"
+                        [attr.aria-label]="cell.label"
+                      >
                         <generic-item-icon
-                          [class.spare]="cell.spare"
                           [kind]="item.art.kind"
                           [tier]="item.art.tier"
                           [size]="36"
@@ -145,8 +149,8 @@ export class WalletInventoryPanelComponent {
 
   /**
    * Rows of the backpack with their slots, laid out like the inventory does (same row
-   * preferences), so a free slot shows as free and every equipped unit as its item, greyed out
-   * when it is a spare, as the inventory marks it.
+   * preferences), so a free slot shows as free and every equipped unit as its item, glowing in
+   * the colour of its scope, as the inventory marks them.
    */
   protected readonly bagRows = computed(() => {
     const { equippedItems } = this.course();
@@ -155,7 +159,6 @@ export class WalletInventoryPanelComponent {
     for (const item of equippedItems) {
       for (const id of unitIds(item)) byUnit.set(id, item);
     }
-    const spare = spareUnits(layout, byUnit);
     this.i18n.lang();
     return BAG_ROWS.map(row => {
       const section = this.sectionOfScope(row);
@@ -167,12 +170,7 @@ export class WalletInventoryPanelComponent {
         }),
         cells: layout[row].map(id => {
           const item = id === null ? null : (byUnit.get(id) ?? null);
-          const isSpare = id !== null && spare.has(id);
-          const name = item?.name ?? '';
-          const label = isSpare
-            ? this.i18n.t('accounting.inventory.spareSlot', { slot: name })
-            : name;
-          return { item, spare: isSpare, label };
+          return { item, label: item?.name ?? '', glow: item ? tileScope(item.scope) : null };
         }),
       };
     });
