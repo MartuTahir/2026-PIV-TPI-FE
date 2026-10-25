@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { I18nPort } from '../../../../core/i18n';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ApiError, errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 
 /**
  * Problem details returned by the practical-challenge API.
@@ -162,6 +162,9 @@ export function describeWriteHttpError(
 
   const language_message = languageFailureKey(error.code ?? error.type);
   if (language_message) return i18n.t(language_message);
+
+  const codeKey = error.code ? errorCodeMessageKey(error.code) : undefined;
+  if (codeKey && i18n.has(codeKey)) return i18n.t(codeKey);
 
   // UUID-012: only status and the stable problem type shape the copy; the backend's
   // free-form title/detail never reach the user (they may arrive in another language).

@@ -20,21 +20,6 @@
             <span>{{ statusInfo().label | t }}</span>
           </span>
         </generic-badge>
-
-        <generic-badge
-          [tone]="isStudent() ? 'primary' : canWrite() ? 'cyan' : 'neutral'"
-          appearance="outline"
-          size="sm"
-          [attr.aria-label]="
-            (isStudent() ? 'courses.header.roleAria' : 'courses.header.permissionAria')
-              | t: { role: roleLabel() | t }
-          "
-        >
-          <span class="badge-content">
-            <generic-icon name="user" [size]="14" />
-            <span>{{ roleLabel() | t }}</span>
-          </span>
-        </generic-badge>
       </div>
     </div>
 

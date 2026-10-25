@@ -5,6 +5,8 @@ import {
   DestroyRef,
   computed,
   inject,
+  input,
+  output,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -20,10 +22,7 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { ToastService } from '../../../../core/services/toast.service';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
-import {
-  describeCommunityFailure,
-  handleCommunityMutationError,
-} from '../../data-access/community.errors';
+import { describeCommunityFailure } from '../../data-access/community.errors';
 import {
   classifyAttachmentUploadError,
   communityAttachmentContentType,
@@ -76,6 +75,13 @@ export class PostEditorPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly editorService = inject(QuestionEditorService);
+
+  /** Hosted in the feed drawer: the drawer owns the heading, the back way and the close. */
+  readonly embedded = input(false);
+  /** Embedded only: the person asked to close (cancel). The host decides, asking with canLeave(). */
+  readonly closeRequested = output<void>();
+  /** The post was published; the page still opens it as usual. */
+  readonly published = output<void>();
   readonly fieldErrors = signal<QuestionErrors>({});
   readonly formDirty = signal(false);
   readonly dirty = computed(() => this.formDirty() || this.attachmentUploads().length > 0);
@@ -267,7 +273,6 @@ export class PostEditorPageComponent {
         },
         error: (err: unknown) => {
           this.loading.set(false);
-          handleCommunityMutationError(err, this.store);
           this.fieldErrors.set(questionServerErrors(err));
           const errorKey = describeCommunityFailure(err, 'publish');
           this.serverError.set(this.i18n.t(errorKey));
@@ -354,7 +359,6 @@ export class PostEditorPageComponent {
           this.uploadNextAttachment(postId, pending, index + 1, forumId, postType);
         },
         error: (err: unknown) => {
-          handleCommunityMutationError(err, this.store);
           const failure = classifyAttachmentUploadError(err);
           this.updateAttachmentItem(item.id, {
             status: 'failed',
@@ -387,6 +391,7 @@ export class PostEditorPageComponent {
     this.publicationCompleted = true;
     this.formDirty.set(false);
     this.toast.success(title, detail);
+    this.published.emit();
 
     const cohort = this.cohortId();
     if (cohort) {
@@ -438,6 +443,10 @@ export class PostEditorPageComponent {
   }
 
   onCancel(): void {
+    if (this.embedded()) {
+      this.closeRequested.emit();
+      return;
+    }
     const cohort = this.cohortId();
     if (cohort) {
       void this.router.navigate(['/courses', cohort, 'community'], {

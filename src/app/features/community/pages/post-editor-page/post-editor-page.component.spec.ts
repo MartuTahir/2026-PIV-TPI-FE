@@ -526,30 +526,59 @@ describe('PostEditorPageComponent', () => {
 
     expect(component.loading()).toBe(false);
     expect(component.serverError()).toContain('La comunidad está archivada');
-    expect(store.isReadOnly()).toBe(true);
-  });
-
-  it('does not flip the community to read-only on another 409', () => {
-    communityServiceMock.createPost.mockReturnValue(
-      throwError(() => createApiError(409, 'conflict')),
-    );
-
-    component.onSubmit({
-      forumId: 'f-1',
-      postType: 'QUESTION',
-      challengeId: null,
-      title: 'Pregunta con conflicto',
-      contentMarkdown: 'Texto...',
-      tags: ['duda'],
-    });
-
-    expect(store.isReadOnly()).toBe(false);
   });
 
   it('navigates back to community feed upon cancellation', () => {
     component.onCancel();
     expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community'], {
       queryParams: { foro: 'f-1', tab: null },
+    });
+  });
+
+  describe('embedded in a drawer', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('embedded', true);
+      fixture.detectChanges();
+    });
+
+    it('has no back link and no heading of its own: the drawer has them', () => {
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('app-back-link')).toBeNull();
+      expect(host.querySelector('app-post-editor .form-header')).toBeNull();
+    });
+
+    it('asks the host to close on cancel instead of navigating', () => {
+      const closeRequested = vi.fn();
+      component.closeRequested.subscribe(closeRequested);
+
+      component.onCancel();
+
+      expect(closeRequested).toHaveBeenCalledTimes(1);
+      expect(routerMock.navigate).not.toHaveBeenCalled();
+    });
+
+    it('tells the host when the post is published, then opens it as on the page', () => {
+      const published = vi.fn();
+      component.published.subscribe(published);
+
+      component.onSubmit({
+        forumId: 'f-1',
+        postType: 'QUESTION',
+        challengeId: null,
+        title: '¿Cómo implementar DFS en Java?',
+        contentMarkdown: 'Tengo una duda con el algoritmo...',
+        tags: ['java'],
+      });
+
+      expect(published).toHaveBeenCalledTimes(1);
+      expect(routerMock.navigate).toHaveBeenCalledWith([
+        '/courses',
+        'cohort-100',
+        'community',
+        'posts',
+        'post-1',
+      ]);
     });
   });
 

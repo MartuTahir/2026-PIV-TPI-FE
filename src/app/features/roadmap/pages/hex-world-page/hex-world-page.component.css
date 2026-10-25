@@ -56,7 +56,6 @@
 .hud-actions {
   grid-column: 3;
   margin-left: auto;
-  min-height: var(--space-6);
 }
 
 /* Student status of the second row: reading progress, level and streak. */
@@ -66,6 +65,12 @@
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
+}
+
+.camera-btn-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 /* Compact HUD pill: reading progress of the unit, next to the level bar. */

@@ -286,6 +286,7 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
                     [pageSize]="pageSize"
                     [page]="page()"
                     (pageChange)="onPageChange($event)"
+                    [pageSizeLabel]="'common.pagination.pageSize' | t"
                   />
                 </div>
               } @else {

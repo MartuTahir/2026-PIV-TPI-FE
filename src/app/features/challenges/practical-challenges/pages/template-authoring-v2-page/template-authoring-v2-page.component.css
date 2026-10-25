@@ -97,6 +97,16 @@
   overflow-wrap: anywhere;
 }
 
+.refactoring-validation {
+  display: block;
+  flex: none;
+}
+
+.refactoring-validation-body {
+  max-height: 40dvh;
+  overflow: auto;
+}
+
 .action-group-save {
   flex-wrap: wrap;
   flex-shrink: 1;
@@ -346,4 +356,14 @@ app-authoring-worktree {
   color: var(--tpi-warning);
   font-size: var(--fs-small);
   max-width: 30rem;
+}
+
+.statement-preview {
+  overflow: auto;
+  padding: var(--space-4);
+}
+
+.statement-preview-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
 }

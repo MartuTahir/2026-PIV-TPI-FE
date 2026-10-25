@@ -5,22 +5,14 @@ export const UNLOCK_PULSE_SECONDS = 2.6;
 /** How long the camera takes to reach the target of an unlock. */
 export const UNLOCK_TRAVEL_SECONDS = 0.9;
 
-/** Green of the unlock ring: the same in both worlds, never the only signal (there is a sign). */
-const RING_COLOR = 0x22c55e;
+/** Warm gold of the unlock ring: the same in both worlds, never the only signal (there is a sign). */
+const RING_COLOR = 0xffd54a;
 
-/** Blue of the selection ring: an element that stays selected keeps it, in both worlds. */
-const SELECTION_RING_COLOR = 0x38bdf8;
-
-/** Green ring on the base of an unlocked target, pulsing while the sign is on screen. */
+/** Yellow ring on the base of an unlocked target, pulsing while the sign is on screen. */
 export interface UnlockRing {
   readonly mesh: THREE.Mesh;
   /** Seconds it has been pulsing. */
   life: number;
-}
-
-/** Blue ring on the base of the selected element; it stays while the selection does. */
-export interface SelectionRing {
-  readonly mesh: THREE.Mesh;
 }
 
 /**
@@ -38,33 +30,12 @@ export function unlockRingPulse(progress: number): { scale: number; opacity: num
 
 /** Creates the ring lying on the ground at `point`; it must be added to the scene by the caller. */
 export function createUnlockRing(point: THREE.Vector3, radius: number): UnlockRing {
-  const mesh = groundRing(point, radius, RING_COLOR, 0.9);
-  return { mesh, life: 0 };
-}
-
-/**
- * Creates the persistent selection ring at `point`; it must be added to the scene by the caller and
- * disposed with `disposeSelectionRing`. It does not pulse: the selection stays until it changes.
- */
-export function createSelectionRing(point: THREE.Vector3, radius: number): SelectionRing {
-  const mesh = groundRing(point, radius, SELECTION_RING_COLOR, 0.85);
-  mesh.scale.set(1.05, 1.05, 1.05);
-  return { mesh };
-}
-
-/** Thin ring lying on the ground, centred at `point`. */
-function groundRing(
-  point: THREE.Vector3,
-  radius: number,
-  color: number,
-  opacity: number,
-): THREE.Mesh {
   const geometry = new THREE.RingGeometry(radius * 0.86, radius, 48);
   geometry.rotateX(-Math.PI / 2);
   const material = new THREE.MeshBasicMaterial({
-    color,
+    color: RING_COLOR,
     transparent: true,
-    opacity,
+    opacity: 0.9,
     side: THREE.DoubleSide,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -72,7 +43,7 @@ function groundRing(
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(point.x, point.y + 0.07, point.z);
   mesh.renderOrder = 26;
-  return mesh;
+  return { mesh, life: 0 };
 }
 
 /** Advances the pulse; returns true once the ring finished its time. */
@@ -86,19 +57,9 @@ export function advanceUnlockRing(ring: UnlockRing, dt: number): boolean {
 
 /** Releases the ring and takes it out of its scene. */
 export function disposeUnlockRing(ring: UnlockRing): void {
-  disposeGroundRing(ring.mesh);
-}
-
-/** Releases the selection ring and takes it out of its scene. */
-export function disposeSelectionRing(ring: SelectionRing): void {
-  disposeGroundRing(ring.mesh);
-}
-
-/** Releases a ring mesh built by this module. */
-function disposeGroundRing(mesh: THREE.Mesh): void {
-  mesh.removeFromParent();
-  mesh.geometry.dispose();
-  (mesh.material as THREE.Material).dispose();
+  ring.mesh.removeFromParent();
+  ring.mesh.geometry.dispose();
+  (ring.mesh.material as THREE.Material).dispose();
 }
 
 /**

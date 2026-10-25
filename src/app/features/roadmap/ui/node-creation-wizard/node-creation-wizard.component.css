@@ -69,23 +69,6 @@
   color: var(--tpi-text-secondary);
 }
 
-/* The policy control keeps its width; the help button sits beside it, never inside its label. */
-.lives-policy {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.lives-policy generic-segmented {
-  flex: 1;
-  min-width: 0;
-}
-
-.lives-policy app-help-hint {
-  flex-shrink: 0;
-}
-
 .review {
   display: grid;
   gap: calc(var(--space-1) * 1.5);
@@ -106,58 +89,5 @@
 .review dd {
   margin: 0;
   font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-/* A help button that carries an explanation the panel used to print inline. */
-.field-help-row {
-  display: flex;
-  justify-content: flex-end;
-  margin: calc(var(--space-1) * -1) 0 0;
-}
-
-.rules-lead {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.rule-options {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.rule-options > * {
-  min-width: 0;
-}
-
-/*
- * Lives policy takes the width of the panel (E-06). The kit control is an inline group of pressed
- * buttons whose inner row does not grow, so the host and that row are stretched and both buttons
- * share the width; they wrap into their own line before overflowing at 200% zoom.
- * TODO(ui-kit#223): drop the ::ng-deep rules once GenericSegmented has a `fill` input.
- */
-.lives-wide {
-  display: block;
-  width: 100%;
-  min-width: 0;
-}
-
-.lives-wide ::ng-deep .tpi-seg {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-}
-
-.lives-wide ::ng-deep .tpi-seg button {
-  flex: 1 1 0;
-  min-width: 0;
-  height: auto;
-  min-height: 2rem;
-  padding-block: var(--space-1);
-  white-space: normal;
   overflow-wrap: anywhere;
 }

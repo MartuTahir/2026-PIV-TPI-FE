@@ -377,7 +377,7 @@ export class TheoryQuestionViewComponent {
   /** The points in the scale of the content, or null when there are none to show. */
   protected readonly pointsLabel = computed(() => {
     const points = this.points();
-    return points ? formatInScale(points, this.gradeScale()) : null;
+    return points ? formatInScale(points, this.gradeScale(), this.i18n.locale()) : null;
   });
 
   /** User-facing label of {@link type}. */

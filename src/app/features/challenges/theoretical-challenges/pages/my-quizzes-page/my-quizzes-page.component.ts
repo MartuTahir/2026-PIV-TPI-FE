@@ -126,6 +126,9 @@ const PAGE_SIZE = 20;
               [previousLabel]="'teacherCatalog.previous' | t"
               [nextLabel]="'teacherCatalog.next' | t"
               [pageLabel]="'teacherCatalog.page' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
             />
           }
         </div>

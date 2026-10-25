@@ -1,0 +1,95 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { expect } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { QuizScoreFooterComponent, scoreTone } from './quiz-score-footer.component';
+
+describe('QuizScoreFooterComponent', () => {
+  let fixture: ComponentFixture<QuizScoreFooterComponent>;
+  let element: HTMLElement;
+
+  const set = (name: string, value: unknown): void => {
+    fixture.componentRef.setInput(name, value);
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [QuizScoreFooterComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(QuizScoreFooterComponent);
+    element = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('totalCents', 5000);
+    fixture.componentRef.setInput('fullScore', 10000);
+    fixture.componentRef.setInput('totalLabel', '50');
+    fixture.componentRef.setInput('fullScoreLabel', '100');
+    fixture.componentRef.setInput('navigationOptions', [
+      { value: 'FREE', label: 'Libre' },
+      { value: 'FORWARD_ONLY', label: 'Solo hacia adelante' },
+    ]);
+    fixture.componentRef.setInput('navigation', 'FREE');
+    fixture.componentRef.setInput('randomOrderHint', 'Cada intento ve su propio orden');
+    fixture.detectChanges();
+  });
+
+  const cases: [number, string][] = [
+    [0, 'danger'],
+    [49, 'danger'],
+    [50, 'gold'],
+    [99, 'gold'],
+    [100, 'success'],
+    [101, 'danger'],
+  ];
+  for (const [percent, tone] of cases) {
+    it(`colours the bar at ${percent} % of the full score as ${tone}`, () => {
+      set('totalCents', percent * 100);
+
+      expect(fixture.componentInstance.tone()).toBe(tone);
+      expect(scoreTone(percent * 100, 10000)).toBe(tone);
+    });
+  }
+
+  it('lays the controls out in one row: navigation, random order, score, split, save', () => {
+    const row = element.querySelector('.footer-row')!;
+    const order = [...row.children].map(child =>
+      child.tagName === 'GENERIC-SEGMENTED'
+        ? 'navigation'
+        : child.className.split(' ').find(name => name !== 'ng-star-inserted'),
+    );
+
+    expect(order).toEqual([
+      'navigation',
+      'random-order-field',
+      'score-meter',
+      'split-tool',
+      'save-button',
+    ]);
+    expect(element.querySelector('generic-badge')).toBeNull();
+    expect(element.querySelector('.random-order-field')?.getAttribute('title')).toBe(
+      'Cada intento ve su propio orden',
+    );
+  });
+
+  it('keeps the reserved message line, empty or not', () => {
+    expect(element.querySelector('.footer-message')).not.toBeNull();
+    expect(element.querySelector('.blocked-reason')).toBeNull();
+
+    set('blockedReason', 'Falta una pregunta');
+
+    expect(element.querySelector('.footer-message .blocked-reason')?.textContent).toContain(
+      'Falta una pregunta',
+    );
+  });
+
+  it('names the random order switch by its hint, read aloud and not shown', () => {
+    const toggle = element.querySelector<HTMLInputElement>(
+      '.random-order-field input[role="switch"]',
+    );
+    const hintId = toggle?.getAttribute('aria-describedby');
+    const hint = hintId ? element.querySelector(`[id="${hintId}"]`) : null;
+
+    expect(hint?.textContent?.trim()).toBe('Cada intento ve su propio orden');
+    expect(hint?.classList.contains('tpi-sr-only')).toBe(true);
+  });
+});

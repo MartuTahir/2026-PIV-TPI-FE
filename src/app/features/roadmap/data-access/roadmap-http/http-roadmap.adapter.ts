@@ -548,63 +548,39 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           );
         }
         previousContentId = current.contentId;
-        // A PATCH leaves untouched anything it does not send, so clearing the window, the limit or
-        // the retries needs the full PUT contract.
-        const availabilityChanged =
-          (dto.availableFrom ?? undefined) !== (current.availableFrom ?? undefined) ||
-          (dto.availableUntil ?? undefined) !== (current.availableUntil ?? undefined);
-        const timeLimitChanged =
-          (dto.timeLimitMinutes ?? undefined) !== (current.timeLimitMinutes ?? undefined);
-        // A null in `NodePatch` leaves the field untouched, so clearing the retries needs the PUT.
-        const retriesCleared = dto.allowedRetries === null && current.allowedRetries !== undefined;
-        if (availabilityChanged || timeLimitChanged || retriesCleared) {
-          // NodeRequest is a full replacement. Keep every field the dialog does not edit from
-          // the current node, while letting blank availability/limit fields clear their values.
-          const merged: NewActivity = {
-            name: dto.name,
-            type: dto.type,
-            isMandatory: dto.isMandatory,
-            challengeId: dto.challengeId ?? current.challengeId,
-            livesPolicy: dto.livesPolicy ?? current.livesPolicy,
-            iconKey: dto.iconKey ?? current.iconKey,
-            description: dto.description ?? current.description,
-            difficulty: dto.difficulty ?? current.difficulty,
-            resourceUrl: dto.resourceUrl ?? current.resourceUrl,
-            resourceType: dto.resourceType ?? current.resourceType,
-            positionX: dto.positionX ?? current.positionX,
-            positionY: dto.positionY ?? current.positionY,
-            biome: dto.biome ?? current.biome,
-            allowedRetries:
-              dto.allowedRetries !== undefined ? dto.allowedRetries : current.allowedRetries,
-            availableFrom: dto.availableFrom,
-            availableUntil: dto.availableUntil,
-            timeLimitMinutes: dto.timeLimitMinutes,
-          };
-          return this.http.put<ApiResponse<BackendNodeResponse>>(
-            `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
-            toBackendNodeBody(merged, sortOrderOf(current, index)),
-          );
-        }
-        // T-41.1: PATCH parcial — solo campos editables. livesPolicy se preserva
-        // desde current/dto para que un RECOVERY no caiga a STANDARD.
+        // Window and challenge limits are only writable through the full PUT contract.
+        // Keep the node's order, position and lives policy while replacing the editor fields.
         const mergedLivesPolicy = dto.livesPolicy ?? current.livesPolicy;
-        return this.http.patch<ApiResponse<BackendNodeResponse>>(
+        return this.http.put<ApiResponse<BackendNodeResponse>>(
           `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
-          toBackendNodePatchBody({
-            type: dto.type,
-            name: dto.name,
-            mandatory: dto.isMandatory,
-            challengeId: dto.challengeId ?? current.challengeId,
-            livesPolicy: mergedLivesPolicy,
-            iconKey: dto.iconKey ?? current.iconKey,
-            difficulty: dto.difficulty ?? current.difficulty,
-            resourceUrl: dto.resourceUrl,
-            resourceType: dto.resourceType,
-            allowedRetries: dto.allowedRetries,
-          }),
+          toBackendNodeBody(
+            {
+              ...dto,
+              challengeId: dto.challengeId ?? current.challengeId,
+              livesPolicy: mergedLivesPolicy,
+              iconKey: dto.iconKey ?? current.iconKey,
+              difficulty: dto.difficulty ?? current.difficulty,
+              positionX: dto.positionX ?? current.positionX,
+              positionY: dto.positionY ?? current.positionY,
+              biome: dto.biome ?? current.biome,
+              availableFrom: Object.hasOwn(dto, 'availableFrom')
+                ? dto.availableFrom
+                : current.availableFrom,
+              availableUntil: Object.hasOwn(dto, 'availableUntil')
+                ? dto.availableUntil
+                : current.availableUntil,
+              allowedRetries:
+                dto.allowedRetries !== undefined ? dto.allowedRetries : current.allowedRetries,
+              timeLimitMinutes:
+                dto.timeLimitMinutes !== undefined
+                  ? dto.timeLimitMinutes
+                  : current.timeLimitMinutes,
+            },
+            sortOrderOf(current, index),
+          ),
         );
       }),
-      // PATCH /nodes/{id} and PUT /nodes/{id} return the updated node itself, not the whole roadmap.
+      // PUT /nodes/{id} returns the updated node itself, not the whole roadmap.
       map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
       switchMap((saved: Activity) => {
         const contentId = dto.contentId;
@@ -1302,6 +1278,9 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     return this.http
       .get<ApiResponse<SectionReadingProgress>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections/${sectionId}/reading-progress`,
+        // The page absorbs 403/404 (not enrolled, section not theirs) as «no reading data» and
+        // shows its own retry for the rest, so the interceptor must not add a global toast.
+        groupRequestOptions(undefined, true),
       )
       .pipe(
         map((response: ApiResponse<SectionReadingProgress>) => response.data),

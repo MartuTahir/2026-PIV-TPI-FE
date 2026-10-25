@@ -251,7 +251,7 @@ export class CatalogOfferComponent {
   /** Shop mode: the student wants to buy the offer. */
   readonly buy = output<number>();
 
-  protected readonly artSize = computed(() => (this.view() === 'list' ? 56 : 76));
+  protected readonly artSize = computed(() => (this.view() === 'list' ? 36 : 76));
   protected readonly toneClass = computed(() => `tone-${this.offer().tone}`);
   /** Starts with the visible label, then names the offer so every card's button is distinct. */
   protected readonly toggleLabel = computed(() => {
