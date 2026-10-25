@@ -1,13 +1,19 @@
 import { provideSpanishI18n } from '../../core/i18n/i18n-testing';
-import { Component, inject, signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, Routes, provideRouter, withComponentInputBinding } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  Route,
+  Router,
+  Routes,
+  provideRouter,
+  withComponentInputBinding,
+} from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
-import { I18nPort } from '../../core/i18n';
 import { BreadcrumbService } from '../../core/layout/breadcrumb/breadcrumb.service';
 import { Role } from '../../core/models/auth.model';
 import { TokenStoreService } from '../../core/services/token-store.service';
@@ -16,6 +22,7 @@ import { CohortMembershipService } from '../courses/data-access/cohort-membershi
 import { cohortProfessorGuard } from '../courses/data-access/cohort-professor.guard';
 import { MembershipRole } from '../courses/data-access/course-cohort.models';
 import { CoursesService } from '../courses/data-access/courses.service';
+import { COURSES_ROUTES } from '../courses/courses.routes';
 import { CatalogSummaryService } from './data-access/catalog-summary.service';
 import { DEFAULT_HEADING } from './pages/catalog-manage-list-page/catalog-manage-list-page.component';
 import { MANAGE_COURSE_ROUTES, MARKETPLACE_ROUTES } from './marketplace.routes';
@@ -58,26 +65,82 @@ function screenPath(router: Router): string {
   return parts.join('/');
 }
 
-function setup(roles: Role[]): Router {
+/** The real `market` route of the course shell, exactly as COURSES_ROUTES declares it. */
+function courseMarketRoute(): Route {
+  const cohortShell = COURSES_ROUTES.find(route => route.path === ':cohortId');
+  const market = cohortShell?.children?.find(route => route.path === 'market');
+  if (!market) throw new Error('COURSES_ROUTES no longer declares :cohortId/market');
+  return market;
+}
+
+/**
+ * The course shell slice the legacy redirect lands on: the real `market` route (title, guard and
+ * `courseId` resolver) with its lazy MANAGE_COURSE_ROUTES loaded eagerly as blank screens.
+ */
+function courseMarketRoutes(): Routes {
+  return [
+    { path: 'courses/:cohortId/general', component: Blank },
+    {
+      path: 'courses/:cohortId',
+      children: [
+        {
+          ...courseMarketRoute(),
+          loadChildren: undefined,
+          children: blankRoutes(MANAGE_COURSE_ROUTES),
+        },
+      ],
+    },
+  ];
+}
+
+/** The professor's cohort membership the real cohortProfessorGuard reads. */
+interface MembershipStub {
+  role: string;
+}
+
+function setup(
+  roles: Role[],
+  membership: MembershipStub = { role: MembershipRole.Professor },
+): Router {
   TestBed.configureTestingModule({
     providers: [
       provideSpanishI18n(),
       provideRouter([
         { path: 'dashboard', component: Blank },
-        {
-          path: 'courses/:courseId/market',
-          title: (): string => inject(I18nPort).t('courses.nav.market'),
-          children: blankRoutes(MANAGE_COURSE_ROUTES),
-        },
+        ...courseMarketRoutes(),
         {
           path: 'marketplace',
           children: blankRoutes(MARKETPLACE_ROUTES),
         },
       ]),
       { provide: TokenStoreService, useValue: stubStore(roles) },
+      {
+        provide: CohortMembershipService,
+        useValue: {
+          getMembership: (
+            cohortId: string,
+          ): Observable<{ courseCohortId: string; role: string; canRead: boolean }> =>
+            of({ courseCohortId: cohortId, role: membership.role, canRead: true }),
+        },
+      },
+      {
+        provide: CohortContextFacade,
+        useValue: {
+          membership: (): null => null,
+          setMembership: (): void => undefined,
+          loadCohort: (): void => undefined,
+        },
+      },
     ],
   });
   return TestBed.inject(Router);
+}
+
+/** The snapshot of the course market route on display. */
+function marketSnapshot(router: Router): ActivatedRouteSnapshot | null {
+  let node: ActivatedRouteSnapshot | null = router.routerState.snapshot.root;
+  while (node && node.routeConfig?.path !== 'market') node = node.firstChild;
+  return node;
 }
 
 describe('MARKETPLACE_ROUTES · /marketplace entry point', () => {
@@ -187,50 +250,36 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
     expect(leaf.routeConfig?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
 
-  it('enforces cohortProfessorGuard on the redirected /courses/:cohortId/market destination', async () => {
-    let cohortRole: string = MembershipRole.Student;
-    TestBed.configureTestingModule({
-      providers: [
-        provideSpanishI18n(),
-        provideRouter([
-          { path: 'courses/:cohortId/general', component: Blank },
-          {
-            path: 'courses/:cohortId/market',
-            canActivate: [cohortProfessorGuard],
-            children: blankRoutes(MANAGE_COURSE_ROUTES),
-          },
-          { path: 'marketplace', children: blankRoutes(MARKETPLACE_ROUTES) },
-        ]),
-        { provide: TokenStoreService, useValue: stubStore(['STUDENT']) },
-        {
-          provide: CohortMembershipService,
-          useValue: {
-            getMembership: (
-              cohortId: string,
-            ): Observable<{ courseCohortId: string; role: string; canRead: boolean }> =>
-              of({ courseCohortId: cohortId, role: cohortRole, canRead: true }),
-          },
-        },
-        {
-          provide: CohortContextFacade,
-          useValue: {
-            membership: (): null => null,
-            setMembership: (): void => undefined,
-            loadCohort: (): void => undefined,
-          },
-        },
-      ],
-    });
-    const router = TestBed.inject(Router);
-    const harness = await RouterTestingHarness.create();
-
-    await harness.navigateByUrl('/marketplace/manage/c-1/publish');
-    expect(router.url).toBe('/courses/c-1/general');
-
-    cohortRole = MembershipRole.Professor;
-    await harness.navigateByUrl('/marketplace/manage/c-1/publish');
-    expect(router.url).toBe('/courses/c-1/market/publish');
+  it('keeps cohortProfessorGuard on the real course market route', () => {
+    expect(courseMarketRoute().canActivate).toContain(cohortProfessorGuard);
   });
+
+  it.each<[string, string]>([
+    [MembershipRole.Student, '/courses/c-1/general'],
+    [MembershipRole.Professor, '/courses/c-1/market/publish'],
+    [MembershipRole.Manager, '/courses/c-1/market/publish'],
+    [MembershipRole.ReadOnlyProfessor, '/courses/c-1/market/publish'],
+  ])(
+    'lets the real cohortProfessorGuard decide where a cohort %s lands after the redirect',
+    async (cohortRole, expectedUrl) => {
+      const router = setup(['PROFESSOR'], { role: cohortRole });
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/marketplace/manage/c-1/publish');
+
+      expect(router.url).toBe(expectedUrl);
+    },
+  );
+
+  it.each(['/marketplace/manage/c-1', '/marketplace/manage/c-1/goals/g-1/edit'])(
+    'hands the cohort id to the market pages as courseId through the real resolver (%s)',
+    async legacyUrl => {
+      const router = setup(['PROFESSOR']);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(legacyUrl);
+
+      expect(marketSnapshot(router)?.data['courseId']).toBe('c-1');
+    },
+  );
 });
 
 describe('MARKETPLACE_ROUTES · picker heading through the real router input binding', () => {
@@ -409,26 +458,23 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
   });
 
   it.each([
-    ['/marketplace/manage/c-1', ['Mis Cursos', 'Mercado']],
-    ['/marketplace/manage/c-1/publish', ['Mis Cursos', 'Mercado', 'Publicar ítem']],
-    ['/marketplace/manage/c-1/goals', ['Mis Cursos', 'Mercado', 'Metas colectivas']],
+    ['/marketplace/manage/c-1', ['Cursos', 'Mercado']],
+    ['/marketplace/manage/c-1/publish', ['Cursos', 'Mercado', 'Publicar ítem']],
+    ['/marketplace/manage/c-1/goals', ['Cursos', 'Mercado', 'Metas colectivas']],
     [
       '/marketplace/manage/c-1/goals/g-1',
-      ['Mis Cursos', 'Mercado', 'Metas colectivas', 'Detalle de la meta'],
+      ['Cursos', 'Mercado', 'Metas colectivas', 'Detalle de la meta'],
     ],
     [
       '/marketplace/manage/c-1/goals/g-1/edit',
-      ['Mis Cursos', 'Mercado', 'Metas colectivas', 'Detalle de la meta', 'Editar meta colectiva'],
+      ['Cursos', 'Mercado', 'Metas colectivas', 'Detalle de la meta', 'Editar meta colectiva'],
     ],
-    ['/marketplace/manage/c-1/sales', ['Mis Cursos', 'Mercado', 'Análisis']],
-    ['/marketplace/manage/c-1/auctions', ['Mis Cursos', 'Mercado', 'Subastas']],
-    [
-      '/marketplace/manage/c-1/auctions/new',
-      ['Mis Cursos', 'Mercado', 'Subastas', 'Nueva subasta'],
-    ],
+    ['/marketplace/manage/c-1/sales', ['Cursos', 'Mercado', 'Análisis']],
+    ['/marketplace/manage/c-1/auctions', ['Cursos', 'Mercado', 'Subastas']],
+    ['/marketplace/manage/c-1/auctions/new', ['Cursos', 'Mercado', 'Subastas', 'Nueva subasta']],
     [
       '/marketplace/manage/c-1/auctions/a-1/edit',
-      ['Mis Cursos', 'Mercado', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
+      ['Cursos', 'Mercado', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
     ],
   ])('shows every level it hangs from after redirecting %s', async (url, expected) => {
     expect(await trailAt(url)).toEqual(expected);
