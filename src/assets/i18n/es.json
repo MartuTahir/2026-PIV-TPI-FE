@@ -2692,6 +2692,7 @@
     "challenge": "Desafío",
     "breadcrumb": "Seguimiento",
     "back": "Volver al desafío",
+    "backToCourse": "Volver al curso",
     "navigation": "Migas de navegación",
     "cohort": "Curso",
     "missingContextTitle": "Falta el contexto de la cursada",
@@ -2710,6 +2711,10 @@
     "finished": "Finalizados",
     "finishedHint": "Incluye anulados, vencidos y abandonados",
     "notStarted": "Sin empezar",
+    "appealedQuestions": "Preguntas apeladas",
+    "appealsTooltip": "Apelaciones de alumnos pendientes de revisar en este cuestionario",
+    "appealsError": "No se pudieron consultar las apelaciones",
+    "appealsNoContent": "Sin cuestionario asociado",
     "summaryNote": "El resumen cuenta alumnos únicos según su último intento; la tabla muestra una fila por intento. Incluye matriculados activos e históricos con intentos. El puntaje es el valor que informa el corrector, sin una escala fija.",
     "otherCount": "Otros estados: {{ count }}.",
     "empty": "No hay alumnos ni entregas",
@@ -24765,8 +24770,6 @@
       "actions": "Acciones",
       "empty": "Sin resultados"
     }
-  }
-}
   },
   "rectifyAnswers": {
     "filters": {
@@ -24851,3 +24854,5 @@
       "batchNetworkError": "Error de comunicación con el servidor al procesar la tanda.",
       "partialApplied": "Se aplicaron {{ count }} respuestas antes del corte por error."
     }
+  }
+}

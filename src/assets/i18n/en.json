@@ -2692,6 +2692,7 @@
     "challenge": "Challenge",
     "breadcrumb": "Tracking",
     "back": "Back to challenge",
+    "backToCourse": "Back to course",
     "navigation": "Breadcrumb",
     "cohort": "Cohort",
     "missingContextTitle": "Course context is missing",
@@ -2710,6 +2711,10 @@
     "finished": "Finished",
     "finishedHint": "Includes cancelled, expired and abandoned",
     "notStarted": "Not started",
+    "appealedQuestions": "Appealed questions",
+    "appealsTooltip": "Student appeals pending review for this questionnaire",
+    "appealsError": "Could not check appeals",
+    "appealsNoContent": "No questionnaire associated",
     "summaryNote": "The summary counts unique students by their latest attempt; the table shows one row per attempt. Includes active enrollments and former students with attempts. The score is the raw value reported by the grader, with no fixed scale.",
     "otherCount": "Other states: {{ count }}.",
     "empty": "No students or submissions",
@@ -24765,8 +24770,6 @@
       "actions": "Actions",
       "empty": "No results"
     }
-  }
-}
   },
   "rectifyAnswers": {
     "filters": {
@@ -24851,3 +24854,5 @@
       "batchNetworkError": "Server communication error while processing batch.",
       "partialApplied": "{{ count }} answers applied before failure."
     }
+  }
+}
