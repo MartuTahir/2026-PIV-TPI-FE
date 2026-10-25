@@ -450,11 +450,11 @@ export class ArcadeWalkwayComponent {
    */
   readonly awaitingReview = input(false);
 
-  /** Whether the sign offers the way back to the roadmap, when the attempt came from there. */
-  readonly canGoBack = input(false);
+  /** Whether the attempt came from a roadmap unit: the sign then leads back there, else it leads home. */
+  readonly hasRoadmap = input(false);
 
-  /** The student asked to go back to the roadmap, from the sign at the end of the tour. */
-  readonly backToRoadmap = output<void>();
+  /** The student asked to leave the delivered attempt, from the sign at the end of the tour. */
+  readonly leave = output<void>();
 
   /** The student asked to see the detail of the attempt, from the sign at the end of the tour. */
   readonly detail = output<void>();
@@ -899,17 +899,23 @@ export class ArcadeWalkwayComponent {
     return gapOfSpot(near && this.stations()[near.question]?.spots[near.spot]);
   });
 
-  /** The station whose spots the player is among, from 0, or -1 when they are away from all. */
+  /**
+   * The station whose spots the player is among, from 0, or -1 when they are away from all. A
+   * station with no spots (a machine for the whole question) reaches only up to its character.
+   */
   private readonly stationInReach = computed(() => {
     const x = this.playerX();
-    return this.stations().findIndex(
-      (station, i) =>
-        station !== null &&
-        x >= this.npcX(i) - TALK_RANGE &&
-        x <=
-          this.spotX(i, station.spots.length - 1) +
-            (this.spotGap() * spanOfSpot(station.spots[station.spots.length - 1])) / 2,
-    );
+    return this.stations().findIndex((station, i) => {
+      if (station === null || x < this.npcX(i) - TALK_RANGE) {
+        return false;
+      }
+      const last = station.spots.length - 1;
+      const reachEnd =
+        last < 0
+          ? this.npcX(i) + TALK_RANGE
+          : this.spotX(i, last) + (this.spotGap() * spanOfSpot(station.spots[last])) / 2;
+      return x <= reachEnd;
+    });
   });
 
   /**
@@ -1549,10 +1555,16 @@ export class ArcadeWalkwayComponent {
     }
     if (LEFT_KEYS.has(event.key) || RIGHT_KEYS.has(event.key)) {
       event.preventDefault();
+      if (this.submitted()) {
+        return;
+      }
       this.direction.set(LEFT_KEYS.has(event.key) ? -1 : 1);
       this.startWalking();
     } else if (UP_KEYS.has(event.key) || DOWN_KEYS.has(event.key)) {
       event.preventDefault();
+      if (this.submitted()) {
+        return;
+      }
       this.climb.set(UP_KEYS.has(event.key) ? 1 : -1);
       this.startWalking();
     } else if (TALK_KEYS.has(event.key)) {
@@ -1574,12 +1586,18 @@ export class ArcadeWalkwayComponent {
 
   /** Applies one touch-control direction and starts the existing movement frame loop. */
   setTouchDirection(direction: number): void {
+    if (this.submitted()) {
+      return;
+    }
     this.direction.set(direction);
     this.startWalking();
   }
 
   /** Applies one touch-control climb direction and starts the existing movement frame loop. */
   setTouchClimb(direction: -1 | 0 | 1): void {
+    if (this.submitted()) {
+      return;
+    }
     this.climb.set(direction);
     this.startWalking();
   }
@@ -2568,8 +2586,11 @@ export class ArcadeWalkwayComponent {
     );
   }
 
-  /** Starts the walking loop, if it is not running yet. */
+  /** Starts the walking loop, if it is not running yet. Once submitted the player stays put. */
   startWalking(): void {
+    if (this.submitted()) {
+      return;
+    }
     this.tourHold.set(false);
     if (this.frame !== null || typeof requestAnimationFrame === 'undefined') {
       return;
@@ -2580,7 +2601,7 @@ export class ArcadeWalkwayComponent {
 
   private step(time: number): void {
     const moving = this.direction() !== 0 || this.climb() !== 0 || this.playerMode() !== 'walk';
-    if (!moving || this.busy()) {
+    if (!moving || this.busy() || this.submitted()) {
       this.frame = null;
       return;
     }

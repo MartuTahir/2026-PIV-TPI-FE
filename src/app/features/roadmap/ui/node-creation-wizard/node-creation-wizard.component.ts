@@ -30,6 +30,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import type { NodeWizardDraft } from '../../data-access/node-draft/node-draft.storage';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   countIsInvalid,
@@ -443,54 +444,87 @@ const NODE_NAME_MIN = 2;
               [(checked)]="isMandatory"
             />
           } @else {
-            @switch (challengePoolChoices().status) {
-              @case ('loading') {
-                <div aria-live="polite" role="status">
-                  <generic-spinner size="sm" [label]="'challengePool.loading' | t" />
-                </div>
-              }
-              @case ('error') {
-                <generic-callout
-                  tone="danger"
-                  [live]="false"
-                  [title]="'challengePool.errorTitle' | t"
-                >
-                  {{ 'challengePool.errorRetry' | t }}
+            <generic-segmented
+              [label]="'entityEditor.challengeSource' | t"
+              [options]="challengeTabOptions()"
+              [value]="challengeTab()"
+              (valueChange)="setChallengeTab($event)"
+            />
+            @if (challengeTab() === 'new') {
+              <generic-callout
+                tone="info"
+                [live]="false"
+                [title]="'entityEditor.newChallengeTitle' | t"
+              >
+                {{ 'entityEditor.newChallengeBody' | t }}
+                @if (canCreateChallenge()) {
                   <generic-button
                     action
-                    variant="ghost"
-                    size="sm"
-                    (click)="retryChallengePool.emit()"
+                    variant="secondary"
+                    [disabled]="challengeAuthoring()"
+                    (click)="requestNewChallenge()"
                   >
-                    {{ 'challengePool.retry' | t }}
+                    {{
+                      (challengeAuthoring()
+                        ? 'entityEditor.challengeOpening'
+                        : 'entityEditor.createChallenge'
+                      ) | t
+                    }}
                   </generic-button>
-                </generic-callout>
-              }
-              @case ('empty') {
-                <generic-callout
-                  tone="warning"
-                  [live]="false"
-                  [title]="'challengePool.emptyTitle' | t"
-                >
-                  {{ 'challengePool.emptyBody' | t }}
-                  <generic-button
-                    action
-                    variant="ghost"
-                    size="sm"
-                    (click)="retryChallengePool.emit()"
+                } @else {
+                  <p>{{ 'entityEditor.challengeAuthoringUnavailable' | t }}</p>
+                }
+              </generic-callout>
+            } @else {
+              @switch (challengePoolChoices().status) {
+                @case ('loading') {
+                  <div aria-live="polite" role="status">
+                    <generic-spinner size="sm" [label]="'challengePool.loading' | t" />
+                  </div>
+                }
+                @case ('error') {
+                  <generic-callout
+                    tone="danger"
+                    [live]="false"
+                    [title]="'challengePool.errorTitle' | t"
                   >
-                    {{ 'challengePool.reload' | t }}
-                  </generic-button>
-                </generic-callout>
-              }
-              @default {
-                <generic-select
-                  [label]="'challengePool.label' | t"
-                  [placeholder]="'challengePool.placeholder' | t"
-                  [options]="challengeOptions()"
-                  [(value)]="challengeId"
-                  [error]="challengeError()"
-                />
+                    {{ 'challengePool.errorRetry' | t }}
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="retryChallengePool.emit()"
+                    >
+                      {{ 'challengePool.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+                @case ('empty') {
+                  <generic-callout
+                    tone="warning"
+                    [live]="false"
+                    [title]="'challengePool.emptyTitle' | t"
+                  >
+                    {{ 'challengePool.emptyBody' | t }}
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="retryChallengePool.emit()"
+                    >
+                      {{ 'challengePool.reload' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+                @default {
+                  <generic-select
+                    [label]="'challengePool.label' | t"
+                    [placeholder]="'challengePool.placeholder' | t"
+                    [options]="challengeOptions()"
+                    [(value)]="challengeId"
+                    [error]="challengeError()"
+                  />
+                }
               }
             }
             <generic-select
@@ -676,6 +710,86 @@ export class NodeCreationWizardComponent implements OnInit {
 
   /** Preselected unit (the one that opened the assistant). */
   readonly initialSectionId = input<string>('');
+  readonly initialDraft = input<NodeWizardDraft | null>(null);
+  readonly canCreateChallenge = input(false);
+  readonly challengeAuthoring = input(false);
+  readonly createChallenge = output<NodeWizardDraft>();
+  readonly challengeTab = signal<'existing' | 'new'>('existing');
+  readonly available = signal(true);
+  readonly challengeTabOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'existing', label: this.i18n.t('entityEditor.challengeTabs.existing') },
+      { value: 'new', label: this.i18n.t('entityEditor.challengeTabs.new') },
+    ];
+  });
+
+  setChallengeTab(value: string): void {
+    if (value === 'existing' || value === 'new') this.challengeTab.set(value);
+  }
+
+  constructor() {
+    effect(() => {
+      const draft = this.initialDraft();
+      if (draft) untracked(() => this.restoreDraft(draft));
+    });
+  }
+
+  /** Authoring is a separate action: changing the source never creates or saves a node. */
+  requestNewChallenge(): void {
+    if (
+      !this.isChallenge() ||
+      !this.canCreateChallenge() ||
+      this.challengeAuthoring() ||
+      this.saving() ||
+      !this.sectionId()
+    )
+      return;
+    this.createChallenge.emit({
+      sectionId: this.sectionId(),
+      nodeType: this.nodeType(),
+      position: this.position(),
+      name: this.name(),
+      description: this.description(),
+      contentId: this.contentId(),
+      challengeId: this.challengeId(),
+      difficulty: this.difficulty(),
+      isMandatory: this.isMandatory(),
+      livesPolicy: this.livesPolicy(),
+      usesAi: this.usesAi(),
+      available: this.available(),
+      availableFromField: this.availableFromField(),
+      availableUntilField: this.availableUntilField(),
+      allowedRetriesField: this.allowedRetriesField(),
+      timeLimitField: this.timeLimitField(),
+      ruleIds: [...this.ruleIds()],
+      ruleMode: this.ruleMode(),
+    });
+  }
+
+  private restoreDraft(draft: NodeWizardDraft): void {
+    this.kind.set('node');
+    this.sectionId.set(draft.sectionId);
+    this.nodeType.set(draft.nodeType);
+    this.position.set(draft.position);
+    this.name.set(draft.name);
+    this.description.set(draft.description);
+    this.contentId.set(draft.contentId);
+    this.challengeId.set(draft.challengeId);
+    this.difficulty.set(draft.difficulty);
+    this.isMandatory.set(draft.isMandatory);
+    this.livesPolicy.set(draft.livesPolicy);
+    this.usesAi.set(draft.usesAi);
+    this.available.set(draft.available);
+    this.availableFromField.set(draft.availableFromField);
+    this.availableUntilField.set(draft.availableUntilField);
+    this.allowedRetriesField.set(draft.allowedRetriesField);
+    this.timeLimitField.set(draft.timeLimitField);
+    this.ruleIds.set([...draft.ruleIds]);
+    this.ruleMode.set(draft.ruleMode);
+    this.challengeTab.set('existing');
+    this.activeStep.set('detail');
+  }
 
   /** Motor challenges of both modalities a challenge node can link to (HU-47). */
   readonly challengePool = input<ChallengePoolCatalog>(emptyChallengePoolCatalog());
@@ -1203,13 +1317,18 @@ export class NodeCreationWizardComponent implements OnInit {
       !this.windowError() &&
       !this.retriesError() &&
       !this.timeLimitError() &&
-      (this.isChallenge() ? this.challengeId().trim() !== '' : this.hasMaterial()),
+      (this.isChallenge()
+        ? this.challengeTab() === 'existing' && this.challengeId().trim() !== ''
+        : this.hasMaterial()),
   );
 
-  readonly canCreate = computed(() => this.canLeaveSection() && this.canLeaveDetail());
+  readonly canCreate = computed(
+    () => !this.challengeAuthoring() && this.canLeaveSection() && this.canLeaveDetail(),
+  );
 
   ngOnInit(): void {
-    if (this.initialSectionId()) this.sectionId.set(this.initialSectionId());
+    if (!this.initialDraft() && this.initialSectionId())
+      this.sectionId.set(this.initialSectionId());
   }
 
   /** Click on a stepper step: only backwards or to unlocked steps. */
@@ -1263,6 +1382,7 @@ export class NodeCreationWizardComponent implements OnInit {
     const node: NewActivity = {
       name,
       type,
+      available: this.available(),
       isMandatory: this.isMandatory(),
       description,
       difficulty: theory ? undefined : this.difficulty(),

@@ -617,6 +617,14 @@
     "relogin": "Iniciar sesión"
   },
   "practicalReview": {
+    "sql": {
+      "loading": "Cargando la consulta entregada…",
+      "failed": "No se pudo cargar la consulta",
+      "failedBody": "La consulta no se pudo recuperar. Reintentá para volver a cargarla.",
+      "filename": "Consulta entregada.sql",
+      "absent": "Sin consulta entregada",
+      "absentBody": "Este intento no tiene una consulta SQL guardada al entregar."
+    },
     "tabs": {
       "summary": {
         "title": "Resumen",
@@ -924,6 +932,8 @@
     },
     "delivery": {
       "title": "Tu entrega",
+      "metadataFailed": "No se pudieron cargar los detalles del desafío",
+      "metadataFailedBody": "La entrega se recupera por separado. Reintentá para cargar los detalles del desafío y mostrar el visor correspondiente.",
       "submittedAt": "Entregado el",
       "elapsed": "Tiempo entre creación del intento y entrega",
       "version": "Versión entregada"
@@ -1714,6 +1724,105 @@
         "counts": "Señales: {{ count }} · Eventos: {{ events }}",
         "chainReason": "En estos registros, el enlace de continuidad no coincide con el esperado. Es un problema de integridad de la secuencia, no una conclusión sobre el contenido ni sobre la conducta del alumno.",
         "notice": "Resumen de todo el intento, no solo del período elegido. Estas señales pueden orientar una revisión de posible copia o uso no permitido; no prueban plagio ni trampa. Un evento puede aparecer en varios tipos de señal.",
+        "sections": {
+          "integrity": {
+            "title": "Confiabilidad de la evidencia",
+            "count": "Avisos: {{ count }}",
+            "description": "Avisos sobre qué tan completos o confiables son los registros de este intento. No dicen nada sobre la conducta del alumno."
+          },
+          "technical": {
+            "title": "Notas técnicas",
+            "count": "Notas: {{ count }}",
+            "description": "Contexto de conexión, reloj y equipo que explica huecos en la línea de tiempo. No son señales de copia."
+          }
+        },
+        "explainLabels": {
+          "what": "Qué pasó",
+          "why": "Por qué se marcó",
+          "limit": "Qué no prueba"
+        },
+        "explain": {
+          "pasteBurstVsAi": {
+            "what": "Se pegó un bloque grande de texto poco después de recibir una respuesta del tutor de IA, y ese texto se parece mucho a la respuesta.",
+            "why": "Es la señal más directa de que parte del código pudo venir de la IA y no escribirse en el editor.",
+            "limit": "No prueba una mala conducta: el tutor de IA puede estar permitido y el alumno pudo pegar una sugerencia que decidió usar."
+          },
+          "externalPaste": {
+            "what": "Se pegó un bloque grande de texto que no se había copiado antes dentro del editor, así que vino de afuera de la aplicación.",
+            "why": "El código que llega desde otro lugar (un sitio, otro programa u otro archivo) merece una mirada, sobre todo si resuelve gran parte del desafío.",
+            "limit": "Por sí sola no indica copia: puede ser material propio, apuntes permitidos o un ejemplo de la consigna."
+          },
+          "pasteAfterFocusLoss": {
+            "what": "El alumno salió de la aplicación y, al volver, pegó un bloque grande de texto que no había copiado en el editor.",
+            "why": "Combina dos hechos: estuvo en otro lugar y trajo texto de ahí. Es el patrón más claro de ayuda externa.",
+            "limit": "Puede haber consultado sus propios apuntes o documentación permitida."
+          },
+          "suddenCompletion": {
+            "what": "Una sola edición agregó mucho código de golpe, sin un pegado registrado que la explique.",
+            "why": "Escribir tanto código en un instante no es normal: puede venir de una herramienta externa o de un pegado que el editor no registró.",
+            "limit": "El autocompletado, un formateo automático o una plantilla propia también generan cambios grandes."
+          },
+          "typingPaceExceeded": {
+            "what": "En un lapso corto se escribió más código por minuto del que una persona puede tipear de forma sostenida.",
+            "why": "Un ritmo sostenido tan alto sugiere que el texto no se está tipeando sino insertando.",
+            "limit": "Un alumno muy rápido o el autocompletado pueden acercarse a ese ritmo. Mirá el contenido antes de concluir."
+          },
+          "unexplainedDiffLines": {
+            "what": "Una entrega trajo líneas de código que ninguna edición registrada en el editor explica.",
+            "why": "El código pudo escribirse fuera de la aplicación y subirse sin pasar por el editor.",
+            "limit": "Puede tratarse de un archivo generado, de un formateo o de una edición que no llegó a registrarse."
+          },
+          "pushWithoutTelemetry": {
+            "what": "Se aceptó una entrega sin actividad de edición registrada en los minutos previos.",
+            "why": "Si no hubo escritura ni uso de la terminal antes de entregar, el código pudo prepararse fuera de la aplicación.",
+            "limit": "Un corte de conexión de la aplicación puede dejar sin registrar la actividad previa."
+          },
+          "chainBreak": {
+            "what": "La secuencia de registros de la sesión no encadena como debería en este punto.",
+            "why": "Los registros de ese tramo pueden estar incompletos o alterados, así que conviene tomarlos con cautela.",
+            "limit": "Es un problema de integridad de los datos, no una conclusión sobre el contenido ni sobre la conducta del alumno."
+          },
+          "imageDigestMismatch": {
+            "what": "El entorno de ejecución que reportó la aplicación no coincide con el configurado para el desafío.",
+            "why": "Los resultados de las corridas de ese tramo pueden no ser comparables con los de otros alumnos.",
+            "limit": "No dice nada de la conducta del alumno: suele deberse a una instalación desactualizada."
+          },
+          "unexplainedGap": {
+            "what": "Hay un tramo en el que la aplicación dejó de enviar registros.",
+            "why": "Explica por qué la línea de tiempo tiene un hueco en ese momento.",
+            "limit": "Normalmente es un corte de conexión o la computadora en suspensión. No es una señal de copia."
+          },
+          "clockSkew": {
+            "what": "La hora de envío declarada y la hora de registro difieren.",
+            "why": "Puede correr levemente los tiempos que se ven en la línea de tiempo.",
+            "limit": "Suele deberse a la red, a la espera o a reintentos. No es una señal de copia ni demuestra un cambio del reloj."
+          },
+          "deviceChanged": {
+            "what": "El intento continuó desde otra instalación de la aplicación.",
+            "why": "Sirve para saber que parte de los registros viene de otro equipo.",
+            "limit": "Reinstalar o cambiar de computadora es normal. No es una señal de copia."
+          },
+          "egressBlocked": {
+            "what": "El entorno bloqueó un intento de conexión a un sitio no permitido.",
+            "why": "Es contexto sobre lo que intentó hacer el programa durante una corrida.",
+            "limit": "Muchos programas intentan conectarse solos. No indica que el alumno buscara ayuda."
+          },
+          "unknown": {
+            "what": "El sistema registró una señal que esta pantalla todavía no sabe describir.",
+            "why": "Se muestra para que no pase inadvertida.",
+            "limit": "Una señal automática no prueba plagio ni trampa."
+          }
+        },
+        "facts": {
+          "pasteBurstVsAi": "Pegó {{ chars }} caracteres, con {{ similarity }}% de similitud con la respuesta de la IA, dentro de los {{ window }} s posteriores.",
+          "externalPaste": "Pegó {{ chars }} caracteres en {{ file }}.",
+          "pasteAfterFocusLoss": "Estuvo {{ absence }} s fuera de la aplicación y pegó {{ chars }} caracteres {{ after }} s después de volver.",
+          "suddenCompletion": "Se agregaron {{ chars }} caracteres de una vez en {{ file }}.",
+          "typingPaceExceeded": "{{ chars }} caracteres en {{ edits }} ediciones: {{ rate }} por minuto (el límite considerado es {{ max }}).",
+          "unexplainedDiffLines": "{{ added }} líneas agregadas y {{ removed }} eliminadas sin una edición que las explique.",
+          "pushWithoutTelemetry": "No hubo actividad registrada en los {{ minutes }} min previos a la entrega.",
+          "egressBlocked": "{{ count }} intentos de conexión a {{ host }}."
+        },
         "types": {
           "chainBreak": "Inconsistencia en la secuencia de eventos",
           "unexplainedGap": "Tramo sin registros explicativos",
@@ -1724,6 +1833,10 @@
           "imageDigestMismatch": "Entorno distinto del configurado",
           "deviceChanged": "Cambio de equipo",
           "egressBlocked": "Conexión no permitida bloqueada",
+          "externalPaste": "Pegado grande desde afuera del editor",
+          "pasteAfterFocusLoss": "Pegado grande al volver de otra aplicación",
+          "suddenCompletion": "Código agregado de golpe",
+          "typingPaceExceeded": "Ritmo de escritura no humano",
           "unknown": "Otra señal para revisar"
         }
       },
@@ -2173,7 +2286,11 @@
         "unexplainedDiffLines": "El push trae líneas que no explican los eventos de edición.",
         "imageDigestMismatch": "Una imagen reportada no está en la configuración del desafío.",
         "deviceChanged": "El intento siguió en otro equipo (cambió la instalación).",
-        "egressBlocked": "Se bloquearon intentos de conexión a un host no permitido."
+        "egressBlocked": "Se bloquearon intentos de conexión a un host no permitido.",
+        "externalPaste": "Se pegó un bloque grande que no venía del editor.",
+        "pasteAfterFocusLoss": "Se pegó un bloque grande al volver de otra aplicación.",
+        "suddenCompletion": "Se agregó mucho código de golpe sin un pegado que lo explique.",
+        "typingPaceExceeded": "Se escribió más rápido de lo que una persona puede tipear."
       }
     },
     "gaps": {
@@ -3519,6 +3636,9 @@
       "reLogin": "Iniciar sesión de nuevo",
       "checking": "Verificando…",
       "check": "Verificar estado",
+      "checkErrorTitle": "No pudimos consultar el estado",
+      "checkErrorDescription": "Probá de nuevo en unos segundos.",
+      "retry": "Reintentar",
       "logout": "Cerrar sesión",
       "logoutConfirm": {
         "title": "¿Cerrar sesión?",
@@ -5444,7 +5564,21 @@
       "raise": "Mejorar oferta",
       "withdraw": "Retirar oferta",
       "notEnough": "Saldo insuficiente (disponibles: {{ n }})",
-      "raiseHint": "Mínimo {{ n }} monedas (ya retenidas: {{ held }})",
+      "raiseHint": "Tu oferta: {{ held }} · Total mín.: {{ n }} (+{{ diff }} de tu saldo)",
+      "raiseActive": "Nuevo total: {{ total }} (+{{ extra }} de tu saldo)",
+      "bidActive": "Total a ofertar: {{ total }} monedas",
+      "details": {
+        "open": "Ver detalle de la subasta",
+        "lotDescriptionTitle": "Descripción del ítem",
+        "auctionInfoTitle": "Información de la subasta",
+        "bestBidLabel": "Mejor oferta",
+        "baseAmountLabel": "Precio base",
+        "minIncrementLabel": "Incremento mínimo",
+        "closesLabel": "Cierre",
+        "rulesTitle": "Reglas de puja",
+        "mySituationTitle": "Tu participación",
+        "myBidAmount": "{{ n }} monedas"
+      },
       "minHint": "Mínimo {{ n }} monedas",
       "errorMin": "La oferta mínima permitida es {{ n }}",
       "errorMax": "El monto máximo con tu saldo es {{ n }}",
@@ -7647,6 +7781,16 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
+    "teamNames": {
+      "T01": "Usuarios",
+      "T02": "Cursos",
+      "T03": "Desafíos",
+      "T05": "Prácticos",
+      "T07": "Evaluación con IA",
+      "T08": "Banco",
+      "T10": "Roadmap",
+      "T12": "Backoffice"
+    },
     "placeholder": {
       "title": "Sección en construcción",
       "description": "Esta sección está en construcción. El equipo la va a completar próximamente."
@@ -8305,6 +8449,9 @@
       }
     },
     "parameterEditor": {
+      "reasonTooLong": "El motivo no puede superar los {{ max }} caracteres.",
+      "lowXpLine": "“{{ name }}” otorga {{ xp }}, menos que {{ bases }}.",
+      "discardMessage": "Si salís ahora, se perderán los cambios. Para guardarlos, volvé al formulario y presioná “Guardar cambio”.",
       "removeAria": "Eliminar {{ name }}",
       "newOption": "la opción nueva",
       "frequencyLabel": "Frecuencia de actualización",
@@ -9341,6 +9488,187 @@
     },
     "backoffice": {
       "ingestion": {
+        "freshnessBadge": {
+          "notUpdated": "Sin actualizar",
+          "refreshFailed": "No se pudo actualizar la frescura. Último estado conocido: {{ status }}.",
+          "noData": "Sin datos de frescura",
+          "noSources": "Todavía no hay fuentes de ingesta registradas.",
+          "synced": "✓ Datos sincronizados",
+          "syncedDetail": "Todas las fuentes recibieron eventos en los últimos {{ minutes }} min.",
+          "stale": "⚠ Datos desactualizados: hace {{ minutes }} min",
+          "staleNoEvents": "⚠ Datos desactualizados: sin eventos recibidos",
+          "staleDetail": "Sin datos recientes de {{ sources }}. Umbral: {{ minutes }} min.",
+          "more": "{{ listed }} y {{ remaining }} más",
+          "delay": "{{ name }} (hace {{ minutes }} min)",
+          "delayNoEvents": "{{ name }} (sin eventos)"
+        },
+        "eventTypes": {
+          "ROSTER_UPDATED": "Listado de alumnos actualizado",
+          "STUDENT_ENROLLED": "Alumno inscripto",
+          "STUDENT_UNENROLLED": "Alumno dado de baja",
+          "STUDENT_ASSIGNED": "Alumno asignado",
+          "STUDENT_REMOVED": "Alumno removido",
+          "ENROLLMENT_REQUESTED": "Inscripción solicitada",
+          "ENROLLMENT_ACCEPTED": "Inscripción aceptada",
+          "ENROLLMENT_REJECTED": "Inscripción rechazada",
+          "SURVEY_SUBMITTED": "Encuesta respondida",
+          "COURSE_CREATED": "Curso creado",
+          "COURSE_ACTIVATED": "Curso activado",
+          "COURSE_ARCHIVED": "Curso archivado",
+          "COURSE_UPDATED": "Curso actualizado",
+          "COURSE_DELETED": "Curso eliminado",
+          "COURSE_BASE_CREATED": "Curso base creado",
+          "COURSE_BASE_UPDATED": "Curso base actualizado",
+          "COURSE_MATERIAL_PUBLISHED": "Material de curso publicado",
+          "COURSE_MATERIAL_RETIRED": "Material de curso retirado",
+          "COURSE_MATERIAL_UPDATED": "Material de curso actualizado",
+          "COURSE_MATERIAL_INGESTION_FAILED": "Fallo de ingesta de material",
+          "COHORT_INVITATIONS_REQUESTED": "Invitaciones a cohorte solicitadas",
+          "COHORT_INVITATIONS_SENT": "Invitaciones a cohorte enviadas",
+          "COHORT_CREATED": "Cohorte creada",
+          "COHORT_ACTIVATED": "Cohorte activada",
+          "COHORT_ARCHIVED": "Cohorte archivada",
+          "COHORT_UPDATED": "Cohorte actualizada",
+          "PROFESSOR_ASSIGNED": "Profesor asignado",
+          "PROFESSOR_UNASSIGNED": "Profesor desasignado",
+          "PROFESSOR_REMOVED": "Profesor removido",
+          "TEACHER_ASSIGNED": "Profesor asignado",
+          "TEACHER_UNASSIGNED": "Profesor desasignado",
+          "TEACHER_REMOVED": "Profesor removido",
+          "CHALLENGE_CREATED": "Desafío creado",
+          "CHALLENGE_UPDATED": "Desafío actualizado",
+          "CHALLENGE_PUBLISHED": "Desafío publicado",
+          "CHALLENGE_ARCHIVED": "Desafío archivado",
+          "CHALLENGE_COMPLETED": "Desafío completado",
+          "CHALLENGE_ABORTED": "Desafío interrumpido",
+          "ATTEMPT_STARTED": "Intento iniciado",
+          "ATTEMPT_SUBMITTED": "Entrega enviada",
+          "ATTEMPT_EVALUATED": "Intento evaluado",
+          "ATTEMPT_CLOSED": "Intento cerrado",
+          "ATTEMPT_EXPIRED": "Intento expirado",
+          "ATTEMPT_CANCELED": "Intento cancelado",
+          "ATTEMPT_CANCELLED": "Intento cancelado",
+          "ATTEMPT_ABANDONED": "Intento abandonado",
+          "SUBMISSION_RECEIVED": "Entrega recibida",
+          "SUBMISSION_EVALUATED": "Entrega evaluada",
+          "SCORE_CALCULATED": "Puntaje calculado",
+          "SCORE_DEFERRED": "Puntaje postergado",
+          "SCORE_DEFERRED_RETRY_EXHAUSTED": "Reintentos de puntaje agotados",
+          "EVALUATOR_UNAVAILABLE": "Evaluador no disponible",
+          "EVALUATOR_RECOVERED": "Evaluador recuperado",
+          "MESSAGE_UNBLOCKED": "Mensaje desbloqueado",
+          "MODERATION_DECISION_RESOLVED": "Moderación resuelta",
+          "CALIBRATION_APPROVED": "Calibración aprobada",
+          "CALIBRATION_OUT_OF_TOLERANCE": "Calibración fuera de tolerancia",
+          "JAILBREAK_INCIDENT_DETECTED": "Incidente de jailbreak detectado",
+          "BALANCE_CREDITED": "Saldo acreditado",
+          "BALANCE_DEBITED": "Saldo debitado",
+          "MOVEMENT_REVERSED": "Movimiento revertido",
+          "LIFE_CREDITED": "Vida acreditada",
+          "LIFE_DEBITED": "Vida descontada",
+          "NODE_COMPLETED": "Nodo completado",
+          "NODE_UNLOCKED": "Nodo desbloqueado",
+          "ROADMAP_CREATED": "Roadmap creado",
+          "ROADMAP_UPDATED": "Roadmap actualizado",
+          "MANUAL_STUDENT_NOTICE_REQUESTED": "Aviso manual solicitado",
+          "STUDENT_NOTICE_SENT": "Aviso a alumno enviado",
+          "NOTIFICATION_SENT": "Notificación enviada",
+          "GLOBAL_CONFIGURATION_CHANGED": "Configuración global modificada",
+          "MODEL_CHANGED": "Modelo de IA modificado",
+          "STUDENT_AT_HIGH_RISK": "Alumno en riesgo alto",
+          "EXPORT_READY": "Exportación lista"
+        },
+        "vocabulary": {
+          "ABANDONED": "abandonado",
+          "ABORTED": "interrumpido",
+          "ACCEPTED": "aceptada",
+          "ACTIVATED": "activada",
+          "APPROVED": "aprobado",
+          "ARCHIVED": "archivado",
+          "ASSIGNED": "asignado",
+          "ATTEMPT": "intento",
+          "BALANCE": "saldo",
+          "BASE": "base",
+          "CALCULATED": "calculado",
+          "CALIBRATION": "calibración",
+          "CANCELED": "cancelado",
+          "CANCELLED": "cancelado",
+          "CHANGED": "modificado",
+          "CHALLENGE": "desafío",
+          "CLOSED": "cerrado",
+          "COHORT": "cohorte",
+          "COMPLETED": "completado",
+          "CONFIGURATION": "configuración",
+          "COURSE": "curso",
+          "CREATED": "creado",
+          "CREDITED": "acreditado",
+          "DEBITED": "debitado",
+          "DECISION": "decisión",
+          "DEFERRED": "postergado",
+          "DELETED": "eliminado",
+          "DETECTED": "detectado",
+          "ENROLLED": "inscripto",
+          "ENROLLMENT": "inscripción",
+          "EVALUATED": "evaluado",
+          "EVALUATOR": "evaluador",
+          "EVENT": "evento",
+          "EXHAUSTED": "agotado",
+          "EXPIRED": "expirado",
+          "EXPORT": "exportación",
+          "FAILED": "fallido",
+          "GLOBAL": "global",
+          "HIGH": "alto",
+          "INCIDENT": "incidente",
+          "INGESTION": "ingesta",
+          "INVITATIONS": "invitaciones",
+          "JAILBREAK": "jailbreak",
+          "LIFE": "vida",
+          "LIVES": "vidas",
+          "MANUAL": "manual",
+          "MATERIAL": "material",
+          "MESSAGE": "mensaje",
+          "MODEL": "modelo",
+          "MODERATION": "moderación",
+          "MOVEMENT": "movimiento",
+          "NEW": "nuevo",
+          "NODE": "nodo",
+          "NOTICE": "aviso",
+          "NOTIFICATION": "notificación",
+          "OUT": "fuera",
+          "OF": "de",
+          "PROFESSOR": "profesor",
+          "PUBLISHED": "publicado",
+          "READY": "listo",
+          "RECEIVED": "recibido",
+          "RECOVERED": "recuperado",
+          "REJECTED": "rechazada",
+          "REMOVED": "removido",
+          "REQUESTED": "solicitado",
+          "RESOLVED": "resuelto",
+          "RETIRED": "retirado",
+          "RETRY": "reintento",
+          "REVERSED": "revertido",
+          "RISK": "riesgo",
+          "ROADMAP": "roadmap",
+          "ROSTER": "listado",
+          "SCORE": "puntaje",
+          "SENT": "enviado",
+          "STARTED": "iniciado",
+          "STUDENT": "alumno",
+          "SUBMISSION": "entrega",
+          "SUBMITTED": "entregado",
+          "SURVEY": "encuesta",
+          "TEACHER": "profesor",
+          "TOLERANCE": "tolerancia",
+          "UNAVAILABLE": "no disponible",
+          "UNBLOCKED": "desbloqueado",
+          "UNENROLLED": "dado de baja",
+          "UNKNOWN": "desconocido",
+          "UNLOCKED": "desbloqueado",
+          "UNASSIGNED": "desasignado",
+          "UPDATED": "actualizado",
+          "USER": "usuario"
+        },
         "eventsCaption": "Últimos eventos de ingesta del tema",
         "noEventsTitle": "Sin eventos de ingesta",
         "noEventsDescription": "Todavía no se registró ningún evento para esta selección.",
@@ -9924,6 +10252,15 @@
         "updatedAt": "Actualizado {{ time }}"
       },
       "audit": {
+        "errors": {
+          "invalidFilter": "Algún filtro de la búsqueda no es válido. Revisá las fechas y los demás filtros, y volvé a buscar.",
+          "invalidSession": "Tu sesión no es válida. Volvé a iniciar sesión.",
+          "forbidden": "No tenés permisos para ver la auditoría administrativa.",
+          "network": "No pudimos conectarnos con el Backoffice. Revisá tu conexión a internet y reintentá.",
+          "unavailable": "El Backoffice no está disponible. Reintentá en unos minutos.",
+          "timeout": "El Backoffice no pudo devolver el historial de auditoría a tiempo. Reintentá en unos instantes.",
+          "generic": "No se pudo cargar la auditoría administrativa. Reintentá en unos instantes; si sigue pasando, avisá al equipo de Backoffice."
+        },
         "events": {
           "parameterChanged": "Cambio de parámetro",
           "parameterConfirmed": "Parámetro confirmado",
@@ -9980,6 +10317,7 @@
           "navLabel": "Paginación de la auditoría"
         },
         "export": {
+          "truncated": "Se exportaron los primeros {{ max }} registros. Acotá los filtros para exportar el resto.",
           "label": "Exportar",
           "exporting": "Exportando…",
           "groupLabel": "Exportar la auditoría filtrada; JSON y CSV hasta {{ max }} registros",
@@ -9989,6 +10327,8 @@
         "table": {
           "caption": "Historial de auditoría administrativa",
           "loading": "Cargando el historial de auditoría…",
+          "range": "Mostrando {{ from }}–{{ to }} de {{ total }}",
+          "rangeOpen": "Mostrando {{ from }}–{{ to }}",
           "columns": {
             "occurredAt": "Cuándo",
             "user": "Usuario",
@@ -10808,6 +11148,7 @@
         "lastAttemptPrefix": "Último: ",
         "noticeSection": "Recordatorio pedagógico",
         "composeNotice": "Redactar recordatorio",
+        "openProgress": "Ver el progreso completo",
         "noticeHelp": "Envía un aviso pedagógico o recordatorio directo al alumno sin salir de este panel.",
         "noticeReasonLabel": "Motivo del recordatorio",
         "cancel": "Cancelar",
@@ -12507,6 +12848,7 @@
         "classes": "Clases dadas",
         "absences": "Faltas",
         "flagged": "Alcanzaste el umbral de faltas del curso.",
+        "flaggedStaff": "Alcanzó el umbral de faltas del curso.",
         "empty": "Todavía no hay asistencias registradas.",
         "open": "Ver mi asistencia"
       },
@@ -12523,6 +12865,62 @@
       "agenda": {
         "title": "Próximos desafíos",
         "soon": "Muy pronto vas a poder ver acá tus fechas límite y entregas."
+      },
+      "staff": {
+        "routeTitle": "Progreso del alumno",
+        "practical": {
+          "title": "Entregas prácticas",
+          "empty": "Todavía no hay entregas prácticas de este alumno.",
+          "noAccess": "Solo el profesor del curso puede abrir la entrega y la evidencia de cada intento."
+        },
+        "attendanceClasses": {
+          "title": "Asistencia por clase",
+          "empty": "No hay asistencia para mostrar de este alumno.",
+          "cellAria": "Estado del alumno en la clase del {{ date }}: {{ status }}"
+        },
+        "title": "Progreso del alumno",
+        "titleNamed": "Progreso de {{ name }}",
+        "subtitle": "Avance, economía y resultados del alumno en este curso.",
+        "group": {
+          "title": "Elegí un grupo",
+          "hint": "Este alumno está en más de un grupo. Elegí uno para ver su avance en el mapa.",
+          "label": "Grupo",
+          "placeholder": "Elegí un grupo",
+          "waiting": "Elegí un grupo para ver el avance en el mapa."
+        },
+        "notInCourse": {
+          "title": "Este alumno no está en el curso",
+          "body": "No lo encontramos entre los alumnos de este curso, así que no hay un avance para mostrar."
+        },
+        "risk": {
+          "title": "Riesgo académico",
+          "empty": "Todavía no hay un riesgo calculado para este alumno.",
+          "level": {
+            "high": "Riesgo alto",
+            "medium": "Riesgo medio",
+            "low": "Riesgo bajo",
+            "none": "Sin calcular"
+          },
+          "trend": {
+            "worsened": "Empeoró desde la medición anterior",
+            "improved": "Mejoró desde la medición anterior",
+            "same": "Igual que en la medición anterior",
+            "unknown": "Primera medición"
+          },
+          "factorsLabel": "Motivos del nivel de riesgo",
+          "noFactors": "No hay motivos registrados.",
+          "computedAt": "Calculado el {{ date }}",
+          "factors": {
+            "inactivityOver10Days": "Más de 10 días sin actividad",
+            "inactivity5To10Days": "Entre 5 y 10 días sin actividad",
+            "failureRateOver60": "Más del 60 % de desafíos reprobados",
+            "failureRate40To60": "Entre 40 % y 60 % de desafíos reprobados",
+            "approvalRate70Plus": "Aprobación del 70 % o más",
+            "insufficientSample": "Menos de 3 desafíos evaluados",
+            "livesExhausted": "Se quedó sin vidas",
+            "moderatePerformanceGap": "Rendimiento algo por debajo del esperado"
+          }
+        }
       }
     }
   },
@@ -13284,6 +13682,7 @@
       "myProgress": "Mi progreso",
       "myAttempts": "Mis intentos",
       "general": "General",
+      "dashboard": "Resumen",
       "chat": "Chat",
       "participants": "Participantes",
       "attendance": "Asistencias",
@@ -13320,6 +13719,10 @@
       "calibrationWizard": {
         "title": "Calibrar con borrador",
         "description": "Elegir los recursos, sumar skills y lanzar una calibración"
+      },
+      "dashboard": {
+        "title": "Resumen",
+        "description": "Matrícula, asistencia, avance y XP de la cohorte completa."
       },
       "participants": {
         "title": "Participantes",
@@ -14309,6 +14712,7 @@
       "cohortGroups": "Grupos del curso",
       "noGroups": "No hay grupos creados en este curso.",
       "withdrawn": "Participante dado de baja",
+      "progress": "Ver progreso",
       "editAria": "Editar {{ name }}",
       "closeEdit": "Cerrar edición",
       "editParticipant": "Editar participante",
@@ -16876,7 +17280,8 @@
         "subtitle": "Su código reemplaza lo que hay en el editor.",
         "dropzoneLabel": "Arrastrá el archivo .html",
         "dropzoneHint": "o hacé clic para elegirlo",
-        "maxSize": "Hasta {{ mb }} MB"
+        "maxSize": "Hasta {{ mb }} MB",
+        "rejectionMessage": "El archivo {{ name }} supera el límite de {{ mb }} MB. Seleccioná un archivo más liviano o comprimilo antes de continuar."
       }
     }
   },
@@ -17660,6 +18065,7 @@
     "finishReviewOne": "Falta corregir 1 respuesta abierta: la corrige tu docente.",
     "finishReviewMany": "Faltan corregir {{ count }} respuestas abiertas: las corrige tu docente.",
     "seeDetail": "Ver detalle",
+    "finishHome": "Ir al inicio",
     "tourDone": "¡Cuestionario completado! {{ correct }} de {{ total }} correctas.",
     "tourLook": "Mirá cómo te fue con cada personaje",
     "prompt": {
@@ -18403,6 +18809,9 @@
     "htmlLoading": "Cargando la página…",
     "htmlFailed": "No pudimos mostrar la página. Probá de nuevo en un momento."
   },
+  "inventoryLink": {
+    "label": "Inventario"
+  },
   "missingRule": {
     "requires": "Requiere:",
     "done": "cumplido",
@@ -18716,6 +19125,14 @@
     "shortcutZoom": "Zoom y restablecer"
   },
   "entityEditor": {
+    "challengeSource": "Origen del desafío",
+    "challengeTabs": { "existing": "Desafío existente", "new": "Desafío nuevo" },
+    "newChallengeTitle": "El desafío nuevo se crea en el Motor",
+    "newChallengeBody": "El formulario de autoría pertenece al Motor: desde acá te llevamos a él con lo que ya elegiste y, al guardarlo, vuelve asignado a este nodo. Este panel no edita el desafío.",
+    "challengeOpening": "Abriendo el editor de desafíos…",
+    "challengeAuthoringUnavailable": "No podés crear desafíos con tu rol actual. Podés elegir uno existente.",
+    "scopeTitle": "Alcance de estos cambios",
+    "scopeBody": "Estos cambios se aplican solo a este nodo en este curso. No modifican la configuración general del desafío en el catálogo.",
     "challengeList": {
       "difficulty": "Dificultad",
       "allDifficulties": "Todas",
@@ -18729,7 +19146,7 @@
       "type": "Tipo de desafío",
       "selected": "Desafío elegido: {{ title }}",
       "untitled": "Desafío sin título",
-      "emptyBody": "Todavía no tenés desafíos. Creá uno con «Crear un desafío nuevo».",
+      "emptyBody": "No hay desafíos publicados disponibles para elegir. Los borradores no aparecen en este catálogo.",
       "types": {
         "ALL": "Todos",
         "THEORETICAL": "Teórico",
@@ -19146,6 +19563,8 @@
     "editNodeHeading": "Editar nodo"
   },
   "roadmapNodes": {
+    "challengeDraftNotSaved": "No pudimos conservar los datos del nodo. Habilitá el almacenamiento del sitio antes de abrir el editor de desafíos.",
+    "challengeAuthoringFailed": "No pudimos abrir el editor de desafíos. Conservamos los datos del nodo: intentá de nuevo o elegí un desafío existente.",
     "unitMissing": "Esta sección no es una unidad del roadmap del curso, así que todavía no puede tener desafíos.",
     "createdChallengeMissing": "No se encontró el desafío creado para asignarlo al nodo. Asignalo desde la lista cuando esté listo.",
     "removeResourceConfirmTitle": "¿Eliminar este material?",
@@ -19903,6 +20322,19 @@
         },
         "cell": {
           "error": "La celda tiene un error de Excel (#N/A, #DIV/0!, #REF!…): corregila o escribí el valor"
+        },
+        "moodle": {
+          "multiple_correct": "Tiene más de una respuesta correcta: en el banco una opción múltiple tiene una sola",
+          "multiple_answer_mode": "Está configurada para elegir varias respuestas: en el banco el alumno elige una sola. En Moodle, cambiala a «Solo una respuesta»",
+          "partial_credit": "Una respuesta vale una parte del puntaje o resta puntos: el banco solo corrige con respuestas que valen todo o nada",
+          "multiple_numeric": "Tiene más de una respuesta numérica que da puntos: el banco admite una sola, con su tolerancia",
+          "embedded_file": "Tiene una imagen, un video o un archivo de Moodle: el banco todavía no los importa",
+          "case_sensitive": "Distingue mayúsculas de minúsculas: el banco corrige sin distinguirlas, así que la pregunta corregiría distinto",
+          "wildcard": "Usa el comodín *: el banco corrige sin comodines, así que la pregunta corregiría distinto",
+          "malformed": "La pregunta no se pudo leer del archivo de Moodle XML"
+        },
+        "gift": {
+          "malformed": "La pregunta no tiene el formato GIFT: revisá las llaves { } y los símbolos = y ~ de sus respuestas"
         }
       }
     },
@@ -20217,7 +20649,7 @@
     "import": {
       "open": "Importar desde archivo",
       "title": "Importar preguntas desde un archivo",
-      "intro": "Cargá varias preguntas de una vez en el banco de este curso desde una planilla de Excel o un CSV. Las filas con errores se informan y las demás se importan; una pregunta que ya importaste antes no se repite.",
+      "intro": "Cargá varias preguntas de una vez en el banco de este curso desde una planilla de Excel, un CSV o una exportación de Moodle (Moodle XML o GIFT). Las preguntas con errores se informan y las demás se importan; una pregunta que ya importaste antes no se repite.",
       "template": {
         "title": "Descargá la plantilla",
         "body": "Tiene una columna por dato y un ejemplo de cada tipo: opción múltiple, verdadero/falso, respuesta corta, numérica y abierta.",
@@ -20228,12 +20660,13 @@
         "excel": "Completala en Excel y subila tal cual. Si preferís el CSV, guardalo como «CSV UTF-8 (delimitado por comas)»: el CSV común rompe las tildes y el archivo se rechaza.",
         "downloading": "Descargando…",
         "failedTitle": "No se descargó la plantilla",
-        "failed": "No pudimos descargar la plantilla. Volvé a intentar en unos minutos."
+        "failed": "No pudimos descargar la plantilla. Volvé a intentar en unos minutos.",
+        "moodle": "¿Tus preguntas están en Moodle? No necesitás la plantilla: exportalas desde el banco de preguntas de Moodle en formato «Moodle XML» o «GIFT» y subí ese archivo."
       },
       "file": {
         "title": "Elegí el archivo completado",
         "choose": "Elegir archivo",
-        "hint": "Un archivo .xlsx o .csv de hasta {{ maxSize }} y {{ maxQuestions }} preguntas.",
+        "hint": "Una planilla .xlsx o .csv, o una exportación de Moodle .xml o .gift (.txt), de hasta {{ maxSize }} y {{ maxQuestions }} preguntas.",
         "selected": "Archivo elegido:",
         "remove": "Quitar",
         "send": "Importar",
@@ -20241,7 +20674,7 @@
       },
       "invalidFile": {
         "title": "No se puede importar ese archivo",
-        "extension": "Tiene que ser un archivo .xlsx o .csv.",
+        "extension": "Tiene que ser una planilla .xlsx o .csv, o una exportación de Moodle .xml, .gift o .txt.",
         "empty": "El archivo está vacío.",
         "size": "El archivo pasa el máximo de {{ maxSize }}."
       },
@@ -20250,8 +20683,8 @@
         "empty": "El archivo está vacío.",
         "format": "Ese formato no se puede importar. Formatos admitidos: {{ allowed }}.",
         "tooLarge": "El archivo pasa el máximo de {{ max }}.",
-        "encoding": "El archivo no está en UTF-8. En Excel, guardalo como «CSV UTF-8 (delimitado por comas)» y volvé a subirlo.",
-        "malformed": "No se puede leer el archivo. Si es un CSV, revisá que no haya comillas sin cerrar ni columnas repetidas; si es de Excel, que esté guardado como .xlsx (el .xls de Excel 97-2003 no se admite).",
+        "encoding": "El archivo no está en UTF-8. Si es un CSV, en Excel guardalo como «CSV UTF-8 (delimitado por comas)»; si es un GIFT, guardalo con la codificación UTF-8. Después volvé a subirlo.",
+        "malformed": "No se puede leer el archivo. Si es un CSV, revisá que no haya comillas sin cerrar ni columnas repetidas; si es de Excel, que esté guardado como .xlsx (el .xls de Excel 97-2003 no se admite); si es de Moodle, que sea la exportación en Moodle XML o GIFT, sin cambios.",
         "headerMissing": "Faltan columnas obligatorias: {{ columns }}.",
         "headerUnknown": "El archivo tiene columnas que no reconocemos: {{ columns }}. Usá los nombres de la plantilla.",
         "tooManyRows": "El archivo tiene más de {{ max }} preguntas. Dividilo en varios archivos.",
@@ -20285,7 +20718,17 @@
         "wholeRow": "Toda la fila",
         "unknownReason": "La fila no se pudo importar.",
         "another": "Importar otro archivo",
-        "backToBank": "Volver al banco"
+        "backToBank": "Volver al banco",
+        "moodle": {
+          "row": "N.º en el archivo",
+          "name": "Nombre en Moodle",
+          "partialTitle": "Importación terminada, con preguntas para revisar",
+          "duplicatesBody": "Estas preguntas del archivo no crearon una nueva: ya estaban en tu banco.",
+          "duplicatesCaption": "Preguntas del archivo que ya estaban en el banco, con su número en el archivo y un botón para verlas",
+          "errorsBody": "Corregí estas preguntas en Moodle, exportalas de nuevo y subí el archivo: las que ya se importaron no se repiten.",
+          "errorsCaption": "Preguntas que no se importaron, con su número y su nombre en el archivo y el motivo de cada error",
+          "unknownReason": "La pregunta no se pudo importar."
+        }
       }
     }
   },
@@ -23098,7 +23541,8 @@
         "conflict": "{{ filename }}: la publicación o comunidad no permite adjuntar archivos.",
         "serverRejected": "{{ filename }}: el servidor rechazó el archivo."
       },
-      "success": "Archivos adjuntos cargados."
+      "success": "Archivos adjuntos cargados.",
+      "rejectionMessage": "El archivo {{ name }} supera el límite de {{ maxSizeMb }} MB. Seleccioná un archivo más liviano o comprimilo antes de continuar."
     },
     "moderators": {
       "status": {
@@ -23131,12 +23575,9 @@
         "subtitle": "El estudiante va a poder moderar la comunidad de esta cohorte.",
         "closeLabel": "Cerrar el panel de asignar moderador",
         "requiredText": "Completá los campos marcados como obligatorios.",
-        "searchLabel": "Buscar estudiante",
-        "searchHint": "Escribí un nombre para acotar la lista. Solo se muestran las primeras 20 coincidencias.",
-        "searchPlaceholder": "Nombre del estudiante",
-        "studentLabel": "Estudiante (obligatorio)",
-        "studentHint": "Solo aparecen los estudiantes que todavía no son moderadores activos.",
-        "studentPlaceholder": "Elegí un estudiante",
+        "studentLabel": "Estudiante",
+        "studentPlaceholder": "Buscá un estudiante por nombre",
+        "studentNumber": "Legajo {{ number }}",
         "reasonLabel": "Motivo (opcional)",
         "reasonHint": "Por qué asignás a este estudiante. Hasta 1000 caracteres.",
         "reasonPlaceholder": "Por ejemplo: participa mucho y ayuda en los foros",
@@ -23188,8 +23629,7 @@
           "assigned": "Moderador asignado.",
           "revoked": "Designación revocada."
         },
-        "entryLink": "Gestionar moderadores",
-        "back": "Volver a moderación"
+        "entryLink": "Gestionar moderadores"
       }
     },
     "markdown": {
@@ -23248,6 +23688,13 @@
         "tags": "Etiquetas",
         "filterByTag": "Filtrar por la etiqueta {{ tag }}",
         "moreTags": "{{ count }} etiquetas más",
+        "votes": "votos",
+        "answers": "respuestas",
+        "noAnswers": "sin respuestas",
+        "oneAnswer": "1 respuesta",
+        "multipleAnswers": "{{ count }} respuestas",
+        "oneVote": "1 voto",
+        "multipleVotes": "{{ count }} votos",
         "answersCount": "{{ count }} respuestas",
         "answersCountOne": "1 respuesta",
         "feature": "Destacar",
@@ -23850,8 +24297,13 @@
         "edit": "Editar",
         "archive": "Archivar",
         "restore": "Restaurar",
-        "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros."
+        "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros.",
+        "createShort": "+ Nuevo foro",
+        "editShort": "Editar foro",
+        "archiveShort": "Archivar"
       },
+      "allForums": "Todos los foros",
+      "sectionLabel": "Foros de la comunidad",
       "listTitle": "Foros",
       "archivedBadge": "Archivado",
       "archivedNotice": "Este foro está archivado: podés leer lo que hay, pero no se pueden hacer preguntas nuevas.",
@@ -23874,7 +24326,8 @@
         "message": "«{{ title }}» seguirá visible y se podrá leer, pero nadie va a poder hacer preguntas nuevas. Podés restaurarlo cuando quieras.",
         "confirm": "Archivar",
         "cancel": "Cancelar"
-      }
+      },
+      "selectLabel": "Foro"
     },
     "thread": {
       "answersCount": "Respuestas ({{ count }})",
@@ -24058,7 +24511,7 @@
     "postEditor": {
       "titleQuestion": "Hacer una pregunta",
       "titleResolution": "Publicar resolución de desafío",
-      "subtitle": "Compartí tu consulta o la solución a un desafío con tu cohorte",
+      "subtitle": "Preguntas y respuestas de tu cohorte · {{ course }}",
       "typeLabel": "Tipo de publicación",
       "typeQuestion": "Pregunta",
       "typeResolution": "Resolución de desafío",
@@ -24244,8 +24697,7 @@
     "management": {
       "title": "Gestión",
       "moderation": "Moderación",
-      "moderators": "Moderadores",
-      "back": "Volver a la comunidad"
+      "moderators": "Moderadores"
     },
     "tagExplorer": {
       "viewAll": "Ver todos ({{ count }})",
@@ -24826,6 +25278,101 @@
       "title": "Dashboard del Curso",
       "subtitle": "Métricas académicas, rendimiento y actividad general de la cohorte",
       "cohortSelector": "Cohorte seleccionada",
+      "summary": {
+        "loading": "Cargando el resumen de la cohorte…",
+        "updatedAt": "Datos de Cursos al {{ date }}",
+        "progress": {
+          "title": "Avance y actividad",
+          "loading": "Cargando el avance de la cohorte…",
+          "updatedAt": "Datos de Roadmap al {{ date }}",
+          "averageProgress": "Avance promedio",
+          "averageXp": "XP promedio",
+          "active": "Activos en los últimos 7 días",
+          "activeHint": "De {{ total }} alumnos del roadmap. Cuenta actividad de aprendizaje, no conexión.",
+          "notAvailable": "No disponible",
+          "reason": {
+            "noData": "Todavía no hay actividad ni nodos completados en esta cohorte.",
+            "insufficientSample": "Estadísticas no disponibles por la regla de muestra mínima.",
+            "unavailable": "El servicio no informó este dato."
+          },
+          "error": {
+            "title": "No pudimos cargar el avance",
+            "description": "El servicio de progreso no respondió. Probá de nuevo en unos minutos."
+          },
+          "forbidden": {
+            "title": "No tenés acceso a este avance",
+            "description": "Lo ven quienes administran el curso y quien lo dicta, si es dueño de la cohorte."
+          }
+        },
+        "xp": {
+          "title": "XP generada por semana",
+          "loading": "Cargando la XP semanal…",
+          "updatedAt": "Datos de Roadmap al {{ date }}",
+          "period": "Últimas {{ weeks }} semanas, hasta el {{ to }}. No cambia las tarjetas de arriba.",
+          "caption": "XP generada por semana en las últimas {{ weeks }} semanas, hasta el {{ to }}",
+          "weekColumn": "Semana",
+          "xpColumn": "XP generada",
+          "activeColumn": "Alumnos activos",
+          "weekLabel": "Semana {{ week }} ({{ range }})",
+          "notAvailable": "No disponible",
+          "noData": {
+            "title": "Todavía no hay XP en estas semanas",
+            "description": "Cuando los alumnos empiecen a sumar XP, la vas a ver acá semana a semana."
+          },
+          "insufficientSample": {
+            "title": "Serie no disponible por la regla de muestra mínima",
+            "description": "Con pocos alumnos no se muestra la XP por semana, porque sería la de una sola persona."
+          },
+          "unavailable": {
+            "title": "No pudimos leer la serie",
+            "description": "El servicio de progreso envió semanas que no se pueden mostrar."
+          },
+          "error": {
+            "title": "No pudimos cargar la XP semanal",
+            "description": "El servicio de progreso no respondió. Probá de nuevo en unos minutos."
+          },
+          "forbidden": {
+            "title": "No tenés acceso a la XP semanal",
+            "description": "La ven quienes administran el curso y quien lo dicta, si es dueño de la cohorte."
+          }
+        },
+        "error": {
+          "title": "No pudimos cargar el resumen",
+          "description": "El servicio de cursos no respondió. Probá de nuevo en unos minutos."
+        },
+        "forbidden": {
+          "title": "No tenés acceso a este resumen",
+          "description": "Lo ven quienes administran el curso y el equipo docente con permiso de edición."
+        },
+        "enrollment": {
+          "title": "Matrícula",
+          "validated": "Inscripciones validadas",
+          "pending": "Pendientes",
+          "rejected": "Rechazadas",
+          "withdrawn": "Bajas",
+          "withdrawnHint": "Se cuentan aparte: no suman a las inscripciones.",
+          "empty": "Todavía no hay inscripciones, bajas ni invitaciones en esta cohorte.",
+          "unfinished": "Invitaciones sin completar fuera de plazo",
+          "unfinishedHint": "La cohorte no tiene un plazo de aviso configurado.",
+          "unfinishedHintDays": "Días de aviso de la cohorte: {{ days }}. Todavía no terminaron de inscribirse.",
+          "groups": "Grupos",
+          "team": "Personas del equipo asignadas",
+          "teamHint": "Incluye a quienes gestionan el curso."
+        },
+        "attendance": {
+          "title": "Asistencia",
+          "average": "Asistencia promedio",
+          "classes": "Clases dadas",
+          "flagged": "Alumnos marcados por asistencia",
+          "flaggedHint": "Llegaron al umbral de ausencias de la cohorte.",
+          "notAvailable": "No disponible",
+          "reason": {
+            "noData": "Todavía no se dieron clases.",
+            "insufficientSample": "Promedio no disponible por la regla de muestra mínima.",
+            "unavailable": "El servicio no informó el promedio."
+          }
+        }
+      },
       "kpis": {
         "enrollment": "Matrícula total",
         "activeStudents": "Alumnos activos",

@@ -76,9 +76,13 @@ export class CommunityHeroSearchComponent {
 
   protected readonly topTags = computed(() => this.suggestedTags().slice(0, MAX_SUGGESTED_TAGS));
 
-  protected readonly forumOptions = computed<GenericSelectOption[]>(() =>
-    this.forums().map(forum => ({ value: forum.id, label: forum.title })),
-  );
+  protected readonly forumOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('community.forums.allForums') },
+      ...this.forums().map(forum => ({ value: forum.id, label: forum.title })),
+    ];
+  });
 
   protected readonly statusOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -108,7 +112,7 @@ export class CommunityHeroSearchComponent {
   }
 
   protected onForum(id: string): void {
-    if (id && id !== this.forumId()) this.forumSelected.emit(id);
+    if (id !== (this.forumId() ?? '')) this.forumSelected.emit(id);
   }
 
   protected onStatus(value: string): void {

@@ -55,9 +55,9 @@ h3 {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 3.5rem;
+  min-height: 3.25rem;
   height: auto;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-3);
   border-bottom: var(--border-width) solid var(--border-subtle);
   background: color-mix(in srgb, var(--offer) 12%, var(--bg-surface-alt));
   box-sizing: border-box;
@@ -79,8 +79,33 @@ h3 {
   gap: var(--space-2);
 }
 
+.badge-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
 .mode {
   flex-shrink: 0;
+}
+
+.title-link {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-btn {
+  color: var(--text-secondary);
+}
+
+.detail-btn:hover {
+  color: var(--accent-gold);
 }
 
 h3 {
@@ -99,9 +124,13 @@ h3 {
 }
 
 .effect {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.25;
 }
 
 /* 2. Card body */
@@ -109,8 +138,8 @@ h3 {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
   box-sizing: border-box;
 }
 
@@ -125,8 +154,7 @@ h3 {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: 3.75rem;
-  height: auto;
+  min-height: 3.25rem;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-control);
   background: var(--bg-surface-alt);
@@ -175,9 +203,8 @@ h3 {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-2);
-  min-height: 2.25rem;
-  height: auto;
-  padding: var(--space-1) var(--space-2);
+  min-height: 2rem;
+  padding: 0 var(--space-2);
   border-left: 3px solid var(--state);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--state) 12%, var(--bg-surface-alt));
@@ -230,7 +257,7 @@ h3 {
   flex-direction: column;
   justify-content: center;
   gap: var(--space-1);
-  min-height: 3.5rem;
+  min-height: 2.75rem;
   height: auto;
   padding: var(--space-1) var(--space-2);
   border: var(--border-width) solid var(--border-subtle);
@@ -265,8 +292,8 @@ h3 {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: var(--space-2);
-  min-height: 6.5rem;
+  gap: var(--space-1);
+  min-height: 5.25rem;
   margin-top: auto;
   box-sizing: border-box;
 }
@@ -300,7 +327,7 @@ h3 {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 1.25rem;
+  min-height: 1rem;
   height: auto;
   box-sizing: border-box;
 }
@@ -335,6 +362,123 @@ h3 {
 }
 
 /* ==========================================================================
+   2.5 Detail Modal Presentation
+   ========================================================================== */
+.auction-detail-modal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  color: var(--text-primary);
+}
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--offer) 12%, var(--bg-surface-alt));
+  border: var(--border-width) solid var(--border-subtle);
+}
+
+.detail-titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.detail-titles h3.detail-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.detail-section h4 {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.detail-desc {
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
+  border: var(--border-width) solid var(--border-subtle);
+  font-size: var(--fs-body);
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.detail-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background: var(--bg-surface-alt);
+  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--border-subtle);
+}
+
+.detail-cell dt {
+  color: var(--text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.detail-cell dd {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.detail-rule {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.detail-mine {
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--state) 12%, var(--bg-surface-alt));
+  border-left: 3px solid var(--state);
+}
+
+.detail-mine p {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.3;
+}
+
+.detail-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* ==========================================================================
    3. List View Row Presentation (.is-row)
    ========================================================================== */
 .auction.is-row {
@@ -344,9 +488,9 @@ h3 {
     minmax(10rem, 1.4fr) minmax(12.5rem, 1.35fr);
   align-items: stretch;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-3);
   height: auto;
-  min-height: 6.75rem;
+  min-height: 5.25rem;
   box-sizing: border-box;
 }
 
@@ -378,8 +522,8 @@ h3 {
   flex-direction: column;
   justify-content: center;
   height: 100%;
-  min-height: 6rem;
-  padding: var(--space-2);
+  min-height: 4.75rem;
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-control);
   background: var(--bg-surface-alt);
   border: var(--border-width) solid var(--border-subtle);
@@ -418,8 +562,8 @@ h3 {
   align-items: flex-start;
   gap: var(--space-1);
   height: 100%;
-  min-height: 6rem;
-  padding: var(--space-2);
+  min-height: 4.75rem;
+  padding: var(--space-1) var(--space-2);
   border-left: 3px solid var(--state);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--state) 12%, var(--bg-surface-alt));
@@ -432,8 +576,8 @@ h3 {
   justify-content: center;
   gap: var(--space-1);
   height: 100%;
-  min-height: 6rem;
-  padding: var(--space-2);
+  min-height: 4.75rem;
+  padding: var(--space-1) var(--space-2);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--bg-surface-alt) 70%, transparent);
@@ -445,7 +589,7 @@ h3 {
   flex-direction: column;
   justify-content: center;
   height: 100%;
-  min-height: 6rem;
+  min-height: 4.75rem;
   margin-top: 0;
   gap: var(--space-1);
   box-sizing: border-box;
@@ -473,8 +617,8 @@ h3 {
   align-items: center;
   justify-content: center;
   height: 100%;
-  min-height: 6rem;
-  padding: var(--space-2);
+  min-height: 4.75rem;
+  padding: var(--space-1) var(--space-2);
   box-sizing: border-box;
 }
 

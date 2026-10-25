@@ -524,6 +524,14 @@ describe('CommunityPageComponent', () => {
       );
     });
 
+    it('has a decorative icon in its heading, like the other blocks of the column', () => {
+      grant({ canManageReports: true, canAssignModerators: true });
+      const icon = root().querySelector('nav.management-nav h2 generic-icon');
+
+      expect(icon?.getAttribute('name')).toBe('sliders');
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    });
+
     it('links the moderation tray with canManageReports and the moderators with canAssignModerators', () => {
       grant({ canManageReports: true, canAssignModerators: true });
 
