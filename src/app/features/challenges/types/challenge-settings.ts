@@ -176,7 +176,13 @@ export const EMPTY_SETTINGS_CONTEXT: SettingsContext = {
  * back to the flat PAR-01 base (the engine refuses MAX_PROPORTIONAL without an `xp`).
  */
 export function withXp(settings: ChallengeSettings, xp: number | null): ChallengeSettings {
-  return { ...settings, xp, xpSemantics: xp === null ? 'FLAT' : 'MAX_PROPORTIONAL' };
+  const xpSemantics =
+    xp === null
+      ? 'FLAT'
+      : xp === settings.xp
+        ? (settings.xpSemantics ?? 'FLAT')
+        : 'MAX_PROPORTIONAL';
+  return { ...settings, xp, xpSemantics };
 }
 
 /** Whether `xp` is a whole number inside `range`, or inside the engine range when there is none. */

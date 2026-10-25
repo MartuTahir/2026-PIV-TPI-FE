@@ -20,7 +20,10 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { FieldHelpComponent } from '../field-help/field-help.component';
-import { xpRangeOrEngineDefault } from '../../utils/challenge-authoring.util';
+import {
+  xpRangeOrEngineDefault,
+  xpRangeOrProductDefault,
+} from '../../utils/challenge-authoring.util';
 import {
   CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
@@ -87,7 +90,7 @@ export class ChallengeSettingsFormComponent {
   /** Experience Backoffice gives for the chosen difficulty; without it the field stays disabled. */
   readonly baseXp = computed(() => this.context().baseXp);
   /** Experience the chosen difficulty allows, or the whole engine range while it is not known. */
-  readonly xpRange = computed<XpRange>(() => xpRangeOrEngineDefault(this.context().xpRange));
+  readonly xpRange = computed<XpRange>(() => xpRangeOrProductDefault(this.context().xpRange));
 
   constructor() {
     // Remembers the difficulty window an XP arrived with (a load or an import), so changing the

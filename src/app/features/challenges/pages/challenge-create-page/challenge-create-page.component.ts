@@ -417,6 +417,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     scoreRounding: this.settings().scoreRounding,
     coins: this.settings().coins,
     xp: this.settings().xp,
+    xpSemantics: this.settings().xpSemantics ?? 'FLAT',
     tutorEnabled: false,
     evaluatorEnabled: false,
   }));
@@ -724,6 +725,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     if (values.language) this.programmingLanguage.set(values.language);
     this.settings.update(current => ({
       ...withXp(current, values.xp),
+      xpSemantics: values.xpSemantics,
       timeLimitMinutes: values.timeLimitMinutes,
       onTimeLimit: values.onTimeLimit,
       gradingMode: values.gradingMode,

@@ -174,7 +174,12 @@ export function baseXpFor(
 /** Product limit at the top of the hardest difficulty window; the engine ceiling applies to every difficulty. */
 export const MAX_XP_FOR_HARDEST_DIFFICULTY = 50000;
 
-/** Use the engine bounds when Backoffice has not provided enough data to determine a range. */
+/** Use the product ceiling when Backoffice has not provided enough data to determine a range. */
+export function xpRangeOrProductDefault(range: XpRange | null | undefined): XpRange {
+  return range ?? { min: 0, max: MAX_XP_FOR_HARDEST_DIFFICULTY };
+}
+
+/** Preserve the engine ceiling for an unchanged loaded value when the difficulty window is unknown. */
 export function xpRangeOrEngineDefault(range: XpRange | null | undefined): XpRange {
   return range ?? { min: 0, max: ENGINE_MAX_XP };
 }
@@ -191,15 +196,16 @@ export function xpRangeFor(
 ): XpRange | null {
   const medium = baseXpFor(xpByDifficulty, 'MEDIUM');
   const hard = baseXpFor(xpByDifficulty, 'ADVANCED');
+  if (medium !== null && medium > MAX_XP_FOR_HARDEST_DIFFICULTY) return null;
+  if (medium !== null && hard !== null && (medium > hard || hard > MAX_XP_FOR_HARDEST_DIFFICULTY))
+    return null;
   switch (difficulty) {
     case 'BASIC':
       return medium === null ? null : { min: 0, max: medium };
     case 'MEDIUM':
-      if (medium === null || hard === null || medium > hard) return null;
+      if (medium === null || hard === null) return null;
       return { min: medium, max: hard };
     case 'ADVANCED':
-      return hard === null || hard > MAX_XP_FOR_HARDEST_DIFFICULTY
-        ? null
-        : { min: hard, max: MAX_XP_FOR_HARDEST_DIFFICULTY };
+      return hard === null ? null : { min: hard, max: MAX_XP_FOR_HARDEST_DIFFICULTY };
   }
 }

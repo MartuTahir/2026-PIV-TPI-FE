@@ -1,4 +1,4 @@
-import { isXpInRange } from '../types/challenge-settings';
+import { ChallengeXpSemantics, isXpInRange } from '../types/challenge-settings';
 import { baseXpFor, xpRangeFor } from './challenge-authoring.util';
 import { DESCRIPTION_HTML_MAX_LENGTH, normalizeDescription } from './challenge-html.util';
 
@@ -20,6 +20,8 @@ export interface ChallengeCreateFormValues {
   coins: number | null;
   /** Experience points; null keeps the base of the difficulty. */
   xp: number | null;
+  /** How the engine awards the imported XP value. */
+  xpSemantics: ChallengeXpSemantics;
   tutorEnabled: boolean;
   evaluatorEnabled: boolean;
 }
@@ -56,6 +58,8 @@ interface ChallengeFileV1 {
     scoreRounding: 'HALF_UP' | 'DOWN' | 'NONE';
     coins: number | null;
     xpPoints: number | null;
+    /** Missing in exports made before XP semantics were included. */
+    xpSemantics?: ChallengeXpSemantics;
     /** Written by older exports instead of `xpPoints`: a multiple of the difficulty base. */
     xpMultiplier?: number;
     tutorEnabled?: boolean;
@@ -88,6 +92,7 @@ export function exportChallenge(formValue: ChallengeCreateFormValues): {
       scoreRounding: formValue.scoreRounding,
       coins: formValue.coins,
       xpPoints: formValue.xp,
+      xpSemantics: formValue.xpSemantics,
       tutorEnabled: formValue.tutorEnabled,
       evaluatorEnabled: formValue.evaluatorEnabled,
     },
@@ -195,12 +200,23 @@ export function parseImport(
     if (flag !== undefined && typeof flag !== 'boolean')
       errors.push('challengeCreate.io.errors.items');
   let xp: number | null = null;
-  const isLegacyXp = s.xpPoints === null && s.xpMultiplier !== undefined;
+  let xpSemantics: ChallengeXpSemantics =
+    s.xpSemantics ?? (typeof s.xpPoints === 'number' ? 'MAX_PROPORTIONAL' : 'FLAT');
+  if (
+    s.xpSemantics !== undefined &&
+    s.xpSemantics !== 'FLAT' &&
+    s.xpSemantics !== 'MAX_PROPORTIONAL'
+  )
+    errors.push('challengeCreate.io.errors.xpPoints');
+  const isLegacyXp =
+    (s.xpPoints === null || s.xpPoints === undefined) && s.xpMultiplier !== undefined;
   if (typeof s.xpPoints === 'number') {
     xp = s.xpPoints;
   } else if (s.xpPoints !== null && s.xpPoints !== undefined) {
     errors.push('challengeCreate.io.errors.xpPoints');
   } else if (isLegacyXp) {
+    // Old exports represented XP as a fixed reward, so retain that engine behavior.
+    xpSemantics = 'FLAT';
     const multiplier = s.xpMultiplier;
     const base = difficulty ? baseXpFor(catalogs.xpByDifficulty, difficulty) : null;
     const hasValidPrecision =
@@ -268,6 +284,7 @@ export function parseImport(
       scoreRounding: s.scoreRounding,
       coins,
       xp,
+      xpSemantics,
       tutorEnabled: s.tutorEnabled === true,
       evaluatorEnabled: s.evaluatorEnabled === true,
     },

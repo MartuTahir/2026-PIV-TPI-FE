@@ -24,6 +24,8 @@ import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/ch
 export class ChallengeDefinitionCardComponent {
   private readonly i18n = inject(I18nPort);
   readonly title = model('');
+  /** The typed title, shown as the card heading; empty keeps the generic heading. */
+  readonly headerTitle = computed(() => this.title().trim());
   readonly description = model('');
   readonly type = model<'PRACTICAL' | 'THEORETICAL'>('PRACTICAL');
   readonly difficulty = model<'BASIC' | 'MEDIUM' | 'ADVANCED'>('MEDIUM');

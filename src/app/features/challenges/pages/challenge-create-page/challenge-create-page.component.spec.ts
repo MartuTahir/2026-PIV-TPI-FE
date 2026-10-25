@@ -229,6 +229,7 @@ describe('ChallengeCreatePageComponent', () => {
       scoreRounding: 'DOWN',
       coins: 200,
       xp: 1500,
+      xpSemantics: 'MAX_PROPORTIONAL',
       tutorEnabled: false,
       evaluatorEnabled: false,
     });
@@ -1941,6 +1942,7 @@ describe('ChallengeCreatePageComponent', () => {
         scoreRounding: 'HALF_UP',
         coins: 50,
         xp: null,
+        xpSemantics: 'FLAT',
         tutorEnabled: true,
         evaluatorEnabled: true,
       });

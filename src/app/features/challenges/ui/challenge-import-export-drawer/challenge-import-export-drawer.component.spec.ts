@@ -21,6 +21,7 @@ const initial: ChallengeCreateFormValues = {
   scoreRounding: 'HALF_UP',
   coins: 20,
   xp: null,
+  xpSemantics: 'FLAT',
   tutorEnabled: false,
   evaluatorEnabled: false,
 };

@@ -23961,7 +23961,8 @@
       },
       "validation": {
         "titleRequired": "Escribí un título.",
-        "reviewTitle": "Revisá: título",
+        "reviewTitle": "Falta el título del desafío",
+        "reviewTitleDetail": "Escribí un título en «El desafío» para continuar.",
         "descriptionHtmlTooLong": "La descripción HTML no puede superar los 20.000 caracteres."
       }
     },

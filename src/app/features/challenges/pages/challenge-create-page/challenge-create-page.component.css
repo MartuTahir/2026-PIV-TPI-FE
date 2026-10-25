@@ -2292,3 +2292,16 @@
   justify-content: center;
   height: 100%;
 }
+
+/* a little more air between the rows of each card, kept together at the top */
+.create-page .board .card > .grid2 {
+  row-gap: 18px;
+}
+
+/* the definition card heading follows the typed title; a long one is cut, never wrapped */
+.create-page .board .cardh .card-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

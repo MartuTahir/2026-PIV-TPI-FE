@@ -48,6 +48,7 @@ const formValues: ChallengeCreateFormValues = {
   scoreRounding: 'HALF_UP',
   coins: 50,
   xp: null,
+  xpSemantics: 'FLAT',
   tutorEnabled: false,
   evaluatorEnabled: false,
 };
@@ -106,6 +107,33 @@ describe('challenge import/export', () => {
     }
     expect(refused).toEqual([]);
     expect(parseImport(exportChallenge(formValues).json, catalogs).values?.xp).toBeNull();
+  });
+
+  it('preserves flat XP semantics on export and import', () => {
+    const flatValues = { ...formValues, xp: 300, xpSemantics: 'FLAT' as const };
+    const imported = parseImport(exportChallenge(flatValues).json, catalogs);
+
+    expect(imported.values).toMatchObject({ xp: 300, xpSemantics: 'FLAT' });
+  });
+
+  it('imports legacy multiplier rewards as flat XP', () => {
+    const legacyFile = {
+      ...file,
+      settings: { ...file.settings, xpPoints: null, xpMultiplier: 1.5 },
+    };
+    const imported = parseImport(JSON.stringify(legacyFile), catalogs);
+
+    expect(imported.values).toMatchObject({ xp: 375, xpSemantics: 'FLAT' });
+  });
+
+  it('recognizes a legacy multiplier when xpPoints is omitted', () => {
+    const legacyFile = {
+      ...file,
+      settings: { ...file.settings, xpPoints: undefined, xpMultiplier: 1.5 },
+    };
+    const imported = parseImport(JSON.stringify(legacyFile), catalogs);
+
+    expect(imported.values).toMatchObject({ xp: 375, xpSemantics: 'FLAT' });
   });
 
   it('refuses XP outside the range of the difficulty', () => {

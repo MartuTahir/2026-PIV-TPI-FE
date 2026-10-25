@@ -23961,7 +23961,8 @@
       },
       "validation": {
         "titleRequired": "Enter a title.",
-        "reviewTitle": "Review: title",
+        "reviewTitle": "The challenge title is missing",
+        "reviewTitleDetail": "Write a title in “The challenge” to continue.",
         "descriptionHtmlTooLong": "The HTML description cannot exceed 20,000 characters."
       }
     },

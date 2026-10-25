@@ -110,6 +110,13 @@ describe('withXp', () => {
     expect(cleared.xp).toBeNull();
     expect(cleared.xpSemantics).toBe('FLAT');
   });
+
+  it('keeps loaded flat semantics when the XP value is unchanged', () => {
+    const flat = { ...CHALLENGE_SETTINGS_DEFAULTS, xp: 300, xpSemantics: 'FLAT' as const };
+
+    expect(withXp(flat, 300).xpSemantics).toBe('FLAT');
+    expect(withXp(flat, 301).xpSemantics).toBe('MAX_PROPORTIONAL');
+  });
 });
 
 describe('options that need a second attempt', () => {

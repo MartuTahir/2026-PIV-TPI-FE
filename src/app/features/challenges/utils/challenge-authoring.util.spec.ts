@@ -9,6 +9,7 @@ import {
   wholeNumberOrNull,
   xpRangeFor,
   xpRangeOrEngineDefault,
+  xpRangeOrProductDefault,
 } from './challenge-authoring.util';
 
 describe('canManageChallenge', () => {
@@ -148,7 +149,16 @@ describe('xpRangeFor', () => {
   });
 
   it('is null when the medium base is above the advanced base', () => {
-    expect(xpRangeFor({ medium: 500, hard: 202 }, 'MEDIUM')).toBeNull();
+    const inverted = { medium: 500, hard: 202 };
+    expect(xpRangeFor(inverted, 'BASIC')).toBeNull();
+    expect(xpRangeFor(inverted, 'MEDIUM')).toBeNull();
+    expect(xpRangeFor(inverted, 'ADVANCED')).toBeNull();
+  });
+
+  it('is null when the hardest difficulty base exceeds the product ceiling', () => {
+    expect(xpRangeFor({ medium: 202, hard: 50001 }, 'BASIC')).toBeNull();
+    expect(xpRangeFor({ medium: 202, hard: 50001 }, 'MEDIUM')).toBeNull();
+    expect(xpRangeFor({ medium: 202, hard: 50001 }, 'ADVANCED')).toBeNull();
   });
 });
 
@@ -172,8 +182,14 @@ describe('settingsContext', () => {
   });
 });
 
+describe('xpRangeOrProductDefault', () => {
+  it('uses the product ceiling when Backoffice has no range', () => {
+    expect(xpRangeOrProductDefault(null)).toEqual({ min: 0, max: 50000 });
+  });
+});
+
 describe('xpRangeOrEngineDefault', () => {
-  it('uses the engine range when Backoffice has no range', () => {
+  it('uses the engine ceiling for an unchanged loaded value without a known difficulty range', () => {
     expect(xpRangeOrEngineDefault(null)).toEqual({ min: 0, max: 100000 });
   });
 });

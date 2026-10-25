@@ -22,7 +22,10 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseAiPermission } from '../../utils/course-ai-permission';
-import { xpRangeOrEngineDefault } from '../../utils/challenge-authoring.util';
+import {
+  xpRangeOrEngineDefault,
+  xpRangeOrProductDefault,
+} from '../../utils/challenge-authoring.util';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
   CHALLENGE_SETTINGS_DEFAULTS,
@@ -125,7 +128,7 @@ export class ChallengeRulesCardComponent {
   readonly gradingLocked = computed(() => this.type() === 'THEORETICAL');
   readonly approvalMax = computed(() => this.settings().maxScore);
   /** Experience the chosen difficulty allows, or the whole engine range while it is not known. */
-  readonly xpRange = computed<XpRange>(() => xpRangeOrEngineDefault(this.context().xpRange));
+  readonly xpRange = computed<XpRange>(() => xpRangeOrProductDefault(this.context().xpRange));
   readonly attempts = computed(() => {
     const retries = Number(this.retries());
     return Number.isFinite(retries) ? Math.max(1, retries + 1) : 1;
