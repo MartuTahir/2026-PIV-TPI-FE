@@ -30,7 +30,6 @@ const ROWS: SuitcaseRow[] = [
         state: 'empty',
         chosen: false,
         picked: false,
-        spare: false,
       },
       {
         id: null,
@@ -39,7 +38,6 @@ const ROWS: SuitcaseRow[] = [
         state: 'ready',
         chosen: true,
         picked: false,
-        spare: false,
       },
     ],
   },

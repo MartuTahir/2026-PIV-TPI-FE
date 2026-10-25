@@ -1,4 +1,5 @@
 import { computed, inject, Injectable } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 
 import { Observable, throwError } from 'rxjs';
 
@@ -11,9 +12,7 @@ import {
   ParticipantRole,
 } from './chat.models';
 import { DirectoryUser } from './admin-support.models';
-
-/** Platform directory of users-service, routed by the Gateway under `/api/users`. */
-const DIRECTORY_ENDPOINT = '/users';
+import { PlatformDirectoryService } from './platform-directory.service';
 
 /** Chat conversations endpoint (get-or-create). */
 const CONVERSATIONS_ENDPOINT = '/notifications/chat/conversations';
@@ -39,8 +38,16 @@ export class AdminSupportService {
   private readonly http = inject(HttpGenericService);
   private readonly auth = inject(AuthService);
 
-  /** The full platform directory; the console filters it in the client. */
-  readonly directory = this.http.resource<DirectoryUser[]>(() => ({ url: DIRECTORY_ENDPOINT }));
+  private readonly platformDirectory = inject(PlatformDirectoryService);
+  private directoryReads = 0;
+
+  /**
+   * The full platform directory, shared with the chat panel; the console filters it in the
+   * client. The first read reuses the shared one, and `reload()` always reads again.
+   */
+  readonly directory = rxResource({
+    stream: () => this.platformDirectory.users({ refresh: this.directoryReads++ > 0 }),
+  });
 
   readonly adminId = computed(() => this.auth.currentUser()?.id ?? null);
 

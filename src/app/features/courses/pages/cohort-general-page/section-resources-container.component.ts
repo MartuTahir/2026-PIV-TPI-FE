@@ -98,6 +98,9 @@ export class SectionResourcesContainerComponent {
 
   readonly courseCohortId = input.required<string>();
   readonly courseSectionId = input.required<string>();
+  readonly roadmapOnly = input(false);
+  /** Set only for a top-level card that represents an OWN roadmap unit. */
+  readonly roadmapUnitId = input<string | null>(null);
   readonly showCompletion = input(false);
   readonly completionLabel = input('');
   readonly completionDescription = input('');
@@ -116,8 +119,17 @@ export class SectionResourcesContainerComponent {
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
 
-  /** Roadmap unit the section maps to, matched by name (same rule as the editor's node list). */
-  readonly unit = computed(() => this.store?.unitOfCourseSection(this.sectionTitle()));
+  /**
+   * Own-roadmap cards map by id; primary/Courses sections pair by `courseSectionId`, and by name
+   * only when the id is missing (same rule as the editor's node list).
+   */
+  readonly unit = computed(() => {
+    if (this.roadmapOnly()) {
+      const unitId = this.roadmapUnitId();
+      return unitId ? this.store?.sectionById(unitId) : undefined;
+    }
+    return this.store?.unitOfCourseSection(this.sectionTitle(), this.courseSectionId());
+  });
 
   /** Challenge nodes of the unit, in order: the student's direct entry to each one. */
   readonly challengeNodes = computed<readonly Activity[]>(() =>
@@ -388,7 +400,6 @@ export class SectionResourcesContainerComponent {
     }
     return parts.join(' · ');
   }
-
   /** Map of course content id to formatted obligatoriedad and requirements for reading nodes (#581). */
   readonly resourceRequirements = computed<ReadonlyMap<string, string>>(() => {
     const store = this.store;
@@ -409,9 +420,10 @@ export class SectionResourcesContainerComponent {
     }
     return map;
   });
-  readonly contentsResource = this.contentService.listSectionContents(
+  readonly contentsResource = this.contentService.listContents(
     () => this.courseCohortId(),
-    () => this.courseSectionId(),
+    () => (this.roadmapOnly() ? undefined : this.courseSectionId()),
+    () => this.roadmapOnly(),
   );
   readonly contents = computed<readonly CourseContent[]>(() => {
     const contents = this.contentsResource.error() ? [] : (this.contentsResource.value() ?? []);
@@ -484,7 +496,15 @@ export class SectionResourcesContainerComponent {
    */
   openSectionResources(target: ResourceTarget = 'file'): void {
     if (target === 'html') {
+      if (this.roadmapOnly()) return;
       this.openHtmlPageEditor();
+      return;
+    }
+    if (this.roadmapOnly()) {
+      void this.router.navigate(
+        ['/courses', this.courseCohortId(), 'general', 'resources', 'new'],
+        { queryParams: { returnUrl: this.router.url } },
+      );
       return;
     }
     void this.router.navigate(

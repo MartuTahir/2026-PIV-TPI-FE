@@ -41,6 +41,9 @@ export abstract class RankingDataPort {
    */
   abstract getRanking(courseCohortId: string, groupId?: string | null): Observable<RankingView>;
 
+  /** Standings scoped to an individual roadmap, optionally filtered to one group. */
+  abstract getRoadmapRanking(roadmapId: string, groupId?: string | null): Observable<RankingView>;
+
   /**
    * Current lives of one identified student (the own row, or any row for staff). The ranking
    * endpoint does not bring lives, so the detail asks for them when it opens. Null when the

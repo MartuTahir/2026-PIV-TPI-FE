@@ -129,7 +129,6 @@ describe('badges-mapper', () => {
       expect(mapped.badgeId).toBe('cat-01');
       expect(mapped.origin).toBe('TEACHER');
       expect(mapped.code).toBe('generic_star');
-      expect(mapped.pendingIcon).toBe(true);
     });
   });
 });

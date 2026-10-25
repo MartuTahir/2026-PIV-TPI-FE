@@ -4,36 +4,48 @@ How a screen tells the user where they are and how to get out of it. Applies to 
 
 ## One job each
 
-| Element                  | Job                                                                                                    | Where it comes from                                 |
-| ------------------------ | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| **Breadcrumb** (top bar) | Where am I, and go up the hierarchy. Always present.                                                   | `BreadcrumbService` (`core/layout/breadcrumb/`)     |
-| **Tabs**                 | Move between siblings of one section. Hidden on a screen that hangs from a section (a record, a form). | `generic-nav-tabs` / `generic-tabs`                 |
-| **Back link**            | Return to where the user came from, with its context. Only when the breadcrumb cannot.                 | `generic-back-link` or a quiet `genericButton` link |
+| Element                  | Job                                                             | Where it comes from                             |
+| ------------------------ | --------------------------------------------------------------- | ----------------------------------------------- |
+| **Breadcrumb** (top bar) | Where am I, and go up the hierarchy. Always present.            | `BreadcrumbService` (`core/layout/breadcrumb/`) |
+| **Page header**          | Where am I, back link, title (`h1`) and actions in one header.  | `<app-page>` (`core/layout/page/`)              |
+| **Tabs**                 | Move between siblings of one section. Hidden on detail screens. | `<app-route-tabs>` / `generic-tabs`             |
 
 ## When a back link exists
 
 Classify every back link before adding or keeping it:
 
-- **P, the parent.** The destination is the parent in the hierarchy. **Remove it**: the breadcrumb already goes there. Complete the breadcrumb first, or the screen is left with no way up.
-- **S, state or origin.** The destination needs something the breadcrumb link drops: a tab (`?tab=`), filters, or "where I came from". **Keep it**, as an in-app link.
+- **P, the parent.** The destination is the parent in the hierarchy. Handled **automatically** by `<app-page>` using the parent crumb (`BreadcrumbService.parent()`).
+- **S, state or origin.** The destination needs something the breadcrumb link drops: a tab (`?tab=`), filters, or "where I came from". Pass `[backLink]` and `[backQueryParams]` to `<app-page>`.
 - **F, leave a flow.** Cancel a form, leave an exercise, previous step of a wizard. **Keep it**, worded as the action ("Cancelar", "Salir", the step name), not as "Volver".
 
 ## How to write the ones that stay
 
-One component draws every back link, so they look the same and sit in the same place: `<app-back-link>` (`shared/ui/back-link`). A quiet button with the kit arrow, at the start of the page, **before the title**.
+Every screen starts with `<app-page>` (`core/layout/page/`): the back link, the `h1`, optional subtitle and actions in one header that stays in view under the top bar while the page scrolls (WCAG 1.4.10: sticky only when viewport height > 40rem).
+
+The back link is **automatic**: with no `backLink` input it goes to the parent crumb (`BreadcrumbService.parent()`), naming its destination (`‹ Funcionalidades`). Its accessible name is `Volver a {name}` (`common.actions.backTo`). A section home (no parent crumb) shows no back link.
 
 ```html
-<app-back-link [to]="backHref()" [label]="'some.back' | t" />
+<!-- Automatic back to parent crumb -->
+<app-page [title]="'features.userList.title' | t">
+  <div actions><generic-button>{{ 'common.actions.create' | t }}</generic-button></div>
+  <!-- page content -->
+</app-page>
 
-<!-- keeping a tab or filters: pass the query, or a ready UrlTree as `to` -->
-<app-back-link
-  [to]="['/courses', id, 'settings', 'calibration']"
-  [queryParams]="{ tab: 'rubric' }"
-  [label]="..."
-/>
+<!-- Keeping a tab, filters or custom origin: pass backLink and backQueryParams -->
+<app-page
+  [title]="'admin.aiConsumption.domains.title' | t"
+  [backLink]="['/admin/ai-consumption']"
+  [backQueryParams]="{ period: '7d' }"
+>
+  <!-- page content -->
+</app-page>
 ```
 
-Do not write a back link by hand (a button, `generic-back-link`, or an arrow drawn in SVG): `scripts/check-back-links.mjs` rejects the kit `<generic-back-link>` and hand-drawn arrows. The kit one takes no `queryParams`, and `[href]` on it is a native link that reloads the whole app. When the kit accepts the query, `<app-back-link>` becomes a thin wrapper of it.
+Pass `backLink` (+ `backQueryParams`) only when the way back needs state the crumb drops (class S: a tab, filters, origin). The destination name still comes from the parent crumb, so `backLabel` is only needed when the destination is not the parent.
+
+`<app-back-link>` (`shared/ui/back-link`) is used exclusively inside `<app-page>`: do not use `<app-back-link>` directly in screens (`scripts/check-back-links.mjs` enforces this). Do not write a back link by hand (a button, `generic-back-link`, or an arrow drawn in SVG): `scripts/check-back-links.mjs` rejects the kit `<generic-back-link>` and hand-drawn arrows.
+
+Tabs that change the URL use `<app-route-tabs>` (`core/layout/route-tabs/`). It renders `<generic-nav-tabs>` with in-app `routerLink` tabs and renders nothing when there are fewer than two tabs. Detail screens have no tabs: they have the back link.
 
 Leaving a flow (cancel, exit, previous step) is **not** a back link: it is an action button, worded as the action ("Cancelar", "Salir", the step name).
 

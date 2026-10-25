@@ -39,6 +39,7 @@ import {
 import { VisionService } from '../../../../core/a11y/vision.service';
 import { AccentService } from '../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
@@ -63,6 +64,7 @@ import type { BadgeIcon } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import type { GenericIcon } from '../../ui/badge-icons/generic-icons';
 import { insignia3dImageOf } from '../../ui/badge-icons/insignia-3d';
+import { BADGES_CATALOG_HELP_TOPICS } from './help-topics';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
@@ -125,6 +127,7 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericCard,
     GenericConfirmModal,
     GenericEmptyState,
+    HelpHintComponent,
     GenericInput,
     GenericSelect,
     GenericSpinner,
@@ -138,6 +141,7 @@ function createErrorKey(err: unknown, editing = false): string {
   styleUrl: './badges-catalog-page.component.css',
 })
 export class BadgesCatalogPageComponent {
+  protected readonly help = BADGES_CATALOG_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly uiTheme = inject(UiThemeService);
   private readonly accent = inject(AccentService);
@@ -167,7 +171,9 @@ export class BadgesCatalogPageComponent {
   protected readonly badges = computed(() => (this.catalog.hasValue() ? this.catalog.value() : []));
   protected readonly loading = computed(() => !this.isStudent() && this.catalog.isLoading());
   protected readonly loadError = computed(
-    () => !this.isStudent() && (!this.courseCohortId() || !!this.catalog.error()),
+    () =>
+      !this.isStudent() &&
+      (!this.courseCohortId() || (!this.catalog.isLoading() && !!this.catalog.error())),
   );
   protected readonly loadSessionFailed = computed(() => isSessionFailure(this.catalog.error()));
 
@@ -182,8 +188,9 @@ export class BadgesCatalogPageComponent {
   }
 
   protected retry(): void {
-    this.openRoadmap();
-    this.load();
+    if (!this.courseCohortId() || this.isStudent()) return;
+    if (this.store.roadmapStatus() === 'error') this.openRoadmap();
+    if (this.catalog.error() && !this.catalog.isLoading()) this.load();
   }
 
   private openRoadmap(): void {

@@ -22,7 +22,14 @@
     [title]="'hexWorld.unitLockedTitle' | t"
     [description]="unitLockDescription() || lockText"
   >
-    <a genericButton action variant="primary" size="sm" [routerLink]="['/roadmap/play', aid()]">
+    <a
+      genericButton
+      action
+      variant="primary"
+      size="sm"
+      [routerLink]="['/roadmap/play', aid()]"
+      [queryParams]="unitQuery()"
+    >
       {{ 'hexWorld.backToArchipelago' | t }}
     </a>
   </generic-empty-state>
@@ -39,7 +46,13 @@
     <div class="hex-hud">
       <div class="hud-where">
         @if (aid()) {
-          <a genericButton variant="success" size="sm" [routerLink]="['/roadmap/play', aid()]">
+          <a
+            genericButton
+            variant="success"
+            size="sm"
+            [routerLink]="['/roadmap/play', aid()]"
+            [queryParams]="unitQuery()"
+          >
             {{ 'hexWorld.backToWorlds' | t }}
           </a>
         } @else {
@@ -334,6 +347,7 @@
                 size="sm"
                 class="hud-btn"
                 [routerLink]="['/roadmap/play', aid()]"
+                [queryParams]="unitQuery()"
               >
                 {{ 'hexWorld.castleBackWorlds' | t }}
               </a>
@@ -362,6 +376,7 @@
                 size="sm"
                 class="hud-btn"
                 [routerLink]="['/roadmap/play', aid()]"
+                [queryParams]="unitQuery()"
               >
                 {{ 'hexWorld.castleBackWorlds' | t }}
               </a>
@@ -835,7 +850,7 @@
       </div>
     }
 
-    <!-- Unlock celebration: the readable sign of the camera trip and the gold ring. -->
+    <!-- Unlock celebration: the readable sign of the camera trip and the green ring. -->
     @if (celebrationBanner(); as banner) {
       <app-unlock-banner
         [kind]="banner.kind"

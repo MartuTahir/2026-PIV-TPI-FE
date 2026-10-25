@@ -26,6 +26,7 @@ import {
 } from '../../../core/time-of-day/atmosphere-cycle';
 import { TabletopBuilder } from './tabletop-props';
 import {
+  SELECTION_RING_COLOR,
   UNLOCK_PULSE_SECONDS,
   UNLOCK_TRAVEL_SECONDS,
   advanceUnlockRing,
@@ -35,11 +36,18 @@ import {
   type UnlockRing,
 } from './unlock-ring';
 import { ZONE_ISLAND_RADIUS, buildZoneIsland, zoneDock, zoneIslandSpots } from './zone-island';
+import { seaRoute } from './sea-route';
 import { gerstnerWave, waveHeight } from './archipelago-3d.waves';
 import { ArchipelagoWildlife } from './archipelago-3d.wildlife';
 
 const AUTOPILOT_STALL_SECONDS = 1.2;
-const AUTOPILOT_MAX_SECONDS = 12;
+/**
+ * Longest trip to an island: past it the boat docks right away so the island always opens. A
+ * route around the islands is longer than the straight line, so it has room for it.
+ */
+const AUTOPILOT_MAX_SECONDS = 18;
+/** Water the autopilot keeps from the land: the boat's collider (1.25) plus a margin. */
+const AUTOPILOT_CLEARANCE = 1.9;
 const UNLOCK_UNIT_RING_RADIUS = 5.4;
 
 export type {
@@ -109,6 +117,7 @@ export class Archipelago3dService {
 
   // Physical island colliders (prevent the boat from crossing land)
   private islandColliders: IslandCollider[] = [];
+  private selectedSectionId: string | null = null;
   /** Swirling cores of the zones' portals (HU-58), turned every frame. */
   private zonePortalCores: THREE.Mesh[] = [];
 
@@ -191,7 +200,7 @@ export class Archipelago3dService {
   private questBeaconLight?: THREE.PointLight;
 
   /**
-   * Unlock animation playing now: camera trip to the island, gold ring around its base and the sign
+   * Unlock animation playing now: camera trip to the island, green ring around its base and the sign
    * the page draws when the camera arrives. Null when nothing is celebrating.
    */
   private unlockCelebration: {
@@ -385,7 +394,7 @@ export class Archipelago3dService {
   }
 
   /**
-   * Unlock animation of a unit of the archipelago: the camera moves to its island, a gold ring
+   * Unlock animation of a unit of the archipelago: the camera moves to its island, a green ring
    * pulses around its base for a couple of seconds and the page shows the sign. The page decides
    * when, from the progress diff and the active roadmap/commission; a unit that is not drawn (the
    * roadmap changed under it) returns false and is simply skipped.
@@ -637,6 +646,7 @@ export class Archipelago3dService {
 
     // 3. Rebuild the mini-islands with the new list of sections
     this.buildHexClusterIslands(newSections);
+    this.updateQuestBeaconPosition();
 
     // A running unlock celebration follows its island; if the unit is gone, the celebration ends
     // (the page takes its sign down and moves on to the next one).
@@ -1795,7 +1805,7 @@ export class Archipelago3dService {
       index,
     );
     const ribbonMat = new THREE.MeshBasicMaterial({
-      color: 0xf59e0b,
+      color: SELECTION_RING_COLOR,
       transparent: true,
       opacity: 0.95,
       side: THREE.DoubleSide,
@@ -1813,7 +1823,7 @@ export class Archipelago3dService {
       index,
     );
     const glowMat = new THREE.MeshBasicMaterial({
-      color: 0xfde047,
+      color: SELECTION_RING_COLOR,
       transparent: true,
       opacity: 0.42,
       side: THREE.DoubleSide,
@@ -2255,7 +2265,7 @@ export class Archipelago3dService {
 
   // -------------------------------------------------------------
   // -------------------------------------------------------------
-  // Golden Selection Aura Halo Encircling Active Island
+  // Sky-blue Selection Aura Halo Encircling Active Island
   // -------------------------------------------------------------
   private setupQuestBeacon(): void {
     if (this.questBeaconLight) {
@@ -2263,8 +2273,8 @@ export class Archipelago3dService {
       this.questBeaconLight = undefined;
     }
 
-    // Subtle warm golden beacon light at water level
-    const auraLight = new THREE.PointLight(0xf59e0b, 1.2, 12, 1.8);
+    // Subtle sky-blue beacon light at water level
+    const auraLight = new THREE.PointLight(SELECTION_RING_COLOR, 1.2, 12, 1.8);
     auraLight.position.set(0, 0.6, 0);
     this.scene.add(auraLight);
     this.questBeaconLight = auraLight;
@@ -2272,8 +2282,14 @@ export class Archipelago3dService {
     this.updateQuestBeaconPosition();
   }
 
+  /** Selection follows the UI independently of docking and unlock celebrations. */
+  setSelectedSection(sectionId: string | null): void {
+    this.selectedSectionId = sectionId;
+    this.updateQuestBeaconPosition();
+  }
+
   private updateQuestBeaconPosition(): void {
-    const active = this.islands.find(isl => isl.id === this.currentDockedId) ?? this.islands[0];
+    const active = this.islands.find(isl => isl.id === this.selectedSectionId);
     for (const isl of this.islands) {
       if (isl.selectionGroup) {
         isl.selectionGroup.visible = isl.id === active?.id;
@@ -3443,14 +3459,6 @@ export class Archipelago3dService {
           0.4 + Math.sin(t * 1.8 + foam.phase) * 0.15;
       }
 
-      // 4.6 Warm golden organic aura pulse on active island
-      for (const isl of this.islands) {
-        if (isl.selectionGroup?.visible) {
-          const pulse = 1.0 + Math.sin(t * 2.2) * 0.035;
-          isl.selectionGroup.scale.set(pulse, 1.0, pulse);
-        }
-      }
-
       // 4.8 Space Orbiting mini planets
       for (const orb of this.spaceOrbiters) {
         orb.angle += orb.speed * animDt;
@@ -3978,17 +3986,31 @@ export class Archipelago3dService {
       end.z + Math.cos(target.dockHeading - Math.PI) * 4.2,
     );
 
-    // Central sea channel clear of islands (X around the center)
-    const midZ = (startExit.z + endApproach.z) * 0.5;
-    const canalWaypoint = new THREE.Vector3((startExit.x + endApproach.x) * 0.18, 0.44, midZ);
-
-    const waypoints = [start, startExit, canalWaypoint, endApproach, end];
-    const curve = new THREE.CatmullRomCurve3(waypoints, false, 'catmullrom', 0.25);
-    // Keep every point inside the sea the boat can reach (updateBoatNavigation clamps it there):
-    // a pier near the edge used to put the exit point out of reach.
-    this.autoPilotPath = curve
-      .getPoints(32)
-      .map(p => p.set(Math.max(-47, Math.min(47, p.x)), p.y, Math.max(-32, Math.min(32, p.z))));
+    // Between leaving the origin pier and approaching the target one, a route that goes around
+    // the islands (HU-58): a zone's islet sits behind its unit, so the straight line, or a fixed
+    // channel through the middle, ran the boat into land. The search keeps it inside the sea the
+    // boat can reach (updateBoatNavigation clamps it there).
+    const clampToSea = (p: THREE.Vector3): THREE.Vector3 =>
+      p.set(Math.max(-47, Math.min(47, p.x)), p.y, Math.max(-32, Math.min(32, p.z)));
+    clampToSea(startExit);
+    clampToSea(endApproach);
+    const route = seaRoute(
+      { x: startExit.x, z: startExit.z },
+      { x: endApproach.x, z: endApproach.z },
+      this.islandColliders,
+      { clearance: AUTOPILOT_CLEARANCE, halfX: 47, halfZ: 32 },
+    );
+    const waypoints = [start, ...route.map(p => new THREE.Vector3(p.x, 0.44, p.z)), end];
+    // Straight stretches split every couple of units: the boat eases its heading toward the next
+    // point, so the corners round off by themselves without a curve that could cut into land.
+    this.autoPilotPath = waypoints.flatMap((point, i) => {
+      if (i === 0) return [point];
+      const previous = waypoints[i - 1];
+      const pieces = Math.max(1, Math.ceil(previous.distanceTo(point) / 2));
+      return Array.from({ length: pieces }, (_, k) =>
+        previous.clone().lerp(point, (k + 1) / pieces),
+      );
+    });
     this.autoPilotIndex = 1;
   }
 
@@ -4159,6 +4181,7 @@ export class Archipelago3dService {
 
   destroy(): void {
     this.running = false;
+    this.selectedSectionId = null;
     this.sceneGen++;
     cancelAnimationFrame(this.animId);
 

@@ -86,6 +86,7 @@ import {
   UNLOCK_TRAVEL_SECONDS,
   advanceUnlockRing,
   createUnlockRing,
+  createSelectionRing,
   disposeUnlockRing,
   projectToCanvas,
   type UnlockRing,
@@ -426,7 +427,7 @@ const MOON_DUST_LIFE = 0.9;
 const NPC_HIGHLIGHT_SECONDS = 8;
 /** How far from a character the node list leaves the student (characters have no collider). */
 const NPC_STAND_RING = 1.3;
-/** Radius of the gold ring at the base of an unlocked node. */
+/** Radius of the green ring at the base of an unlocked node. */
 const UNLOCK_NODE_RING_RADIUS = 1.5;
 
 /**
@@ -729,7 +730,7 @@ export class World3dService {
   private partyT = 0;
 
   /**
-   * Unlock animation playing now: camera trip to the node, gold ring at its base and the sign the
+   * Unlock animation playing now: camera trip to the node, green ring at its base and the sign the
    * page draws when the camera arrives. Null when nothing is celebrating.
    */
   private unlockCelebration: {
@@ -741,6 +742,8 @@ export class World3dService {
   } | null = null;
 
   private layout: WorldLayout | null = null;
+  private selectedNodeId: string | null = null;
+  private selectionRing: UnlockRing | null = null;
   private callbacks: WorldCallbacks | null = null;
 
   // Track last dispatched proximity states to avoid redundant NgZone.run invocations
@@ -2781,6 +2784,19 @@ export class World3dService {
     return true;
   }
 
+  /** A steady marker independent of the temporary unlock ring and hover guide. */
+  setSelectedNode(nodeId: string | null): void {
+    if (nodeId === this.selectedNodeId && this.selectionRing) return;
+    if (this.selectionRing) disposeUnlockRing(this.selectionRing);
+    this.selectionRing = null;
+    this.selectedNodeId = nodeId;
+    const point = nodeId ? this.nodeRingPoint(nodeId) : null;
+    if (!point || this.isDestroyed) return;
+    // Outside the unlock pulse, so both states remain visible without coplanar overlap.
+    this.selectionRing = createSelectionRing(point, 1.8);
+    this.scene.add(this.selectionRing.mesh);
+  }
+
   /**
    * Walks the character to any node of the unit's list (HU-05, T-05.4), along the road: a content
    * node to its chest (or, on the moon, to the character holding it); a challenge to its tower (or,
@@ -2801,7 +2817,7 @@ export class World3dService {
 
   /**
    * Unlock animation of a node of the open unit (HU-14 / the node list): a camera trip to its
-   * chest or tower, then a gold ring pulsing for a couple of seconds while the page shows the
+   * chest or tower, then a green ring pulsing for a couple of seconds while the page shows the
    * sign. It only plays for a node that has a place in this world; the page decides when, from the
    * progress diff and the screen context.
    *
@@ -2857,7 +2873,7 @@ export class World3dService {
     this.finishUnlockCelebration();
   }
 
-  /** Where the gold ring sits: the chest, the tower or the character that holds the node. */
+  /** Where the green ring sits: the chest, the tower or the character that holds the node. */
   private nodeRingPoint(nodeId: string): THREE.Vector3 | null {
     const layout = this.layout;
     if (!layout) return null;
@@ -5927,6 +5943,7 @@ export class World3dService {
   }
 
   destroy(): void {
+    this.setSelectedNode(null);
     this.isDestroyed = true;
     cancelAnimationFrame(this.raf);
 

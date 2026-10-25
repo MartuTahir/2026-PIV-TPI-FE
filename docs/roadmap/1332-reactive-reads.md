@@ -35,7 +35,7 @@ that commit, not automatically to subsequent corrections.
 
 Review corrections in 2026-P4-FE/2026-PIV-TPI-FE#1490:
 
-- Only explicit badge retry reopens the Roadmap store to recover node options.
+- Only explicit badge retry reopens a failed Roadmap store to recover node options.
   Ordinary catalog reloads after writes or a 404 do not reload the graph.
   Initial loading and retry share the same course/student guard.
 - Cancel, drawer openChange (including X/Escape) and successful cloning call the
@@ -62,18 +62,18 @@ human, not an inferred result from the hook banner.
 
 ## Recovery and lifetime contract
 
-| Trigger                                        | Catalog                         | Roadmap nodes                                   | Destination-course query                         |
-| ---------------------------------------------- | ------------------------------- | ----------------------------------------------- | ------------------------------------------------ |
-| Open badge page as teacher with a course       | Resource loads                  | Store opens                                     | Not created                                      |
-| Change badge course/role                       | Resource follows its parameters | Guarded store opening                           | Not created                                      |
-| Badge create/edit/delete or 404 reconciliation | Catalog reloads                 | No extra store opening                          | Not created                                      |
-| Explicit badge retry                           | Catalog reloads                 | Store opens only for a nonstudent with a course | Not created                                      |
-| Open clone drawer                              | Unchanged                       | Unchanged                                       | Created lazily                                   |
-| Retry destination loading                      | Unchanged                       | Unchanged                                       | Existing resource reloads                        |
-| Cancel, X or Escape                            | Unchanged                       | Unchanged                                       | Destroyed and cleared synchronously              |
-| Successful clone without unlinked items        | Unchanged                       | Unchanged                                       | Same synchronous close path                      |
-| Successful clone with unlinked items           | Unchanged                       | Unchanged                                       | Drawer stays open to show the result             |
-| Close then reopen before rendering             | Unchanged                       | Unchanged                                       | Old request cancelled; a new resource is created |
+| Trigger                                        | Catalog                         | Roadmap nodes                                                                  | Destination-course query                         |
+| ---------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------ |
+| Open badge page as teacher with a course       | Resource loads                  | Store opens                                                                    | Not created                                      |
+| Change badge course/role                       | Resource follows its parameters | Guarded store opening                                                          | Not created                                      |
+| Badge create/edit/delete or 404 reconciliation | Catalog reloads                 | No extra store opening                                                         | Not created                                      |
+| Explicit badge retry                           | Catalog reloads                 | Only the failed resource reloads; store guard excludes students/missing course | Not created                                      |
+| Open clone drawer                              | Unchanged                       | Unchanged                                                                      | Created lazily                                   |
+| Retry destination loading                      | Unchanged                       | Unchanged                                                                      | Existing resource reloads                        |
+| Cancel, X or Escape                            | Unchanged                       | Unchanged                                                                      | Destroyed and cleared synchronously              |
+| Successful clone without unlinked items        | Unchanged                       | Unchanged                                                                      | Same synchronous close path                      |
+| Successful clone with unlinked items           | Unchanged                       | Unchanged                                                                      | Drawer stays open to show the result             |
+| Close then reopen before rendering             | Unchanged                       | Unchanged                                                                      | Old request cancelled; a new resource is created |
 
 The drawer binds open as an input and handles openChange explicitly. Its X and
 Escape actions therefore reach the host's single close method without waiting for
@@ -93,3 +93,52 @@ Prettier and UI kit checks also passed for the additional coverage.
 No production build or complete browser accessibility pass is claimed here.
 The DOM Escape/button regressions do not replace a manual screen-reader or focus
 review. No changes to shared/core, Courses, Challenges or other groups are needed.
+
+## Concurrent retry review and develop integration
+
+Integrated origin/develop 3c0b9d368. The clone conflict preserves develop's OWN scope
+for copies into the same course and this PR's synchronous close/cleanup method.
+No source changes to another group's feature were introduced while resolving it.
+
+Explicit badge retry now checks the two independent reads:
+
+- A healthy or loading catalog is left alone; only a failed catalog is reloaded.
+- The node store is reopened only when roadmapStatus is error. A second retry while
+  that store is loading does not issue another graph read.
+- The existing course and student guards still apply to both recovery actions.
+- Ordinary mutation refreshes continue to reload only the badge catalog.
+
+Request identity is already managed by Angular Resource/httpResource (HTTP adapter)
+and rxResource (in-memory adapter). A course parameter change cancels the obsolete
+subscription/request; an older completion cannot update the current resource.
+RoadmapStore separately uses its existing reloadSeq and cancellation mechanism.
+A second hand-written request-version counter in the page would duplicate those
+owners and is unnecessary for these resource-backed reads.
+
+New regressions cover error -> loading -> success, duplicate retry while pending,
+recovery of only the failed read, late success/error after navigation on the same
+component, and actual HTTP request cancellation during an in-flight retry. Runtime
+results above predate this integration; these focused suites require a new run.
+
+During resource reload Angular retains the previous error until the new response.
+The page now gives loading priority, hiding that obsolete error while retry is in
+flight. The HTTP regression asserts the actual retained-error behavior instead of
+requiring the resource to clear it synchronously. Adapter test teardown still
+reports pending requests, but resets TestBed in finally so a failure cannot cause
+unrelated subsequent tests to fail configuring an already instantiated injector.
+
+Post-integration runtime evidence: the first three-file run passed all 58 clone-page
+cases. After fixing the loading/error presentation and adapter test teardown, the
+two affected files were rerun: 69 tests passed in 11.28 seconds. Together these
+runs cover all 127 cases of the three focused suites on the integrated base;
+they are separate runs, not a claimed single all-green invocation.
+Focused TypeScript and Angular template compilation also passed.
+
+The integration pre-commit ran ESLint, Stylelint, Prettier, UI kit and token checks.
+It was blocked only by Prettier in three incoming Challenges files:
+`evidence-flag-facts.spec.ts`, `evidence-flag-facts.ts` and
+`evidence-review-signals.component.ts`. All three are byte-identical to
+origin/develop (git diff --quiet returned zero). They were left unchanged under
+the Roadmap-only scope. The human's standing authorization for unrelated blockers
+is recorded in the integration commit's Harness-Bypass trailer. Full verify is not
+claimed as passed, and local-verify success must not be inferred for this head.

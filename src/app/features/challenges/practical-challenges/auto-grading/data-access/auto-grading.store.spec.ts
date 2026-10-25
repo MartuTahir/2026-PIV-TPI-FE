@@ -805,6 +805,22 @@ limits:
       expect(store.yamlInvalid()).toBe(false);
     });
 
+    it('keeps the line of the first YAML error, and clears it once the file is valid', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      expect(store.yamlErrorLine()).toBeNull();
+
+      store.applyGradingYaml('schemaVersion: 1\nlimits:\n  timeoutSec: 60\n memoryMb: 512\n');
+      expect(store.yamlErrorLine()).toBe(4);
+
+      store.applyGradingYaml('- list item 1\n- list item 2\n');
+      expect(store.yamlInvalid()).toBe(true);
+      expect(store.yamlErrorLine()).toBeNull();
+
+      store.applyGradingYaml('schemaVersion: 1\nprofile: java21-junit\n');
+      expect(store.yamlErrorLine()).toBeNull();
+    });
+
     it('sets yamlInvalid to true when gradingYaml root is not a mapping', () => {
       fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
       store.loadProfiles();

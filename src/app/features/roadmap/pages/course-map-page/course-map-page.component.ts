@@ -19,6 +19,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { contentErrorMessage } from '../../../courses/data-access/course-content-error';
 import type {
   CourseContent,
@@ -28,7 +29,7 @@ import { CourseContentService } from '../../../courses/data-access/course-conten
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { MaterialChoices, Section } from '../../data-access/roadmap/roadmap.models';
-import { unitWithZoneNodes } from '../../data-access/roadmap/roadmap.models';
+import { sectionPath, unitWithZoneNodes } from '../../data-access/roadmap/roadmap.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
@@ -49,6 +50,7 @@ import {
   mapOffer,
 } from '../../../marketplace/data-access/catalog-manage.service';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
+import { roadmapsVisibleToGroup } from '../../data-access/course-roadmaps/course-roadmaps.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { combinedRuleOf, flatRule, needsRuleTree } from '../../domain/rule-tree';
 import { draftFromRule, requirementSummary } from '../../domain/requirement-picker';
@@ -123,6 +125,7 @@ import {
   GenericDropdown,
   GenericEmptyState,
   GenericInput,
+  GenericListItem,
   GenericIcon,
   GenericModal,
   GenericPageLoading,
@@ -363,6 +366,7 @@ function linesFor(s: string, untitled: string): string[] {
     GenericDropdown,
     GenericEmptyState,
     GenericInput,
+    GenericListItem,
     GenericIcon,
     GenericModal,
     GenericPageLoading,
@@ -405,6 +409,7 @@ export class CourseMapPageComponent {
   private readonly logger = inject(LoggerService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly cohortGroups = inject(CohortGroupsService);
   private readonly roadmapRole = inject(RoadmapRoleService);
   /**
    * Cohort of the course, when the map is opened from it: its AI switch decides whether a node may
@@ -416,6 +421,9 @@ export class CourseMapPageComponent {
   /** Roadmaps of the course, to name the one that is open and offer the others. */
   private readonly roadmapList = this.courseRoadmaps.listResource(
     () => this.store.courseCohortId() ?? '',
+  );
+  private readonly groupsResource = this.cohortGroups.listGroups(
+    () => this.store.courseCohortId() ?? undefined,
   );
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
@@ -439,15 +447,43 @@ export class CourseMapPageComponent {
   readonly focusedEdgeId = signal<string | null>(null);
 
   /** Roadmap picked in the header; empty hides the selector when the course has only one. */
+  protected readonly selectedGroupId = toSignal(
+    this.route.queryParamMap.pipe(
+      distinctUntilChanged((a, b) => a.get('group') === b.get('group')),
+    ),
+    { initialValue: this.route.snapshot.queryParamMap },
+  );
+  readonly commissionOptions = computed<GenericSelectOption[]>(() => [
+    { value: '', label: this.i18n.t('courseEditor.commissionSelect.all') },
+    ...(this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(group => ({
+      value: group.id,
+      label: group.name,
+    })),
+  ]);
+  readonly visibleRoadmaps = computed(() =>
+    roadmapsVisibleToGroup(
+      this.roadmapList.error() ? [] : (this.roadmapList.value() ?? []),
+      this.selectedGroupId().get('group'),
+    ),
+  );
+  readonly hasNoVisibleRoadmaps = computed(
+    () => !!this.selectedGroupId().get('group') && this.visibleRoadmaps().length === 0,
+  );
   readonly roadmapOptions = computed<GenericSelectOption[]>(() =>
-    (this.roadmapList.error() ? [] : (this.roadmapList.value() ?? [])).map(roadmap => ({
+    this.visibleRoadmaps().map(roadmap => ({
       value: roadmap.roadmapId,
       label: roadmap.name,
     })),
   );
   readonly showRoadmapPicker = computed(() => this.roadmapOptions().length > 1);
-  readonly activeRoadmapId = computed(
-    () => this.store.roadmapId() ?? this.selectedRoadmapIdFromRoute() ?? '',
+  readonly activeRoadmapId = computed(() =>
+    this.visibleRoadmaps().some(
+      r => r.roadmapId === (this.store.roadmapId() ?? this.selectedRoadmapIdFromRoute()),
+    )
+      ? (this.store.roadmapId() ?? this.selectedRoadmapIdFromRoute() ?? '')
+      : (this.visibleRoadmaps().find(r => r.isPrimary)?.roadmapId ??
+        this.visibleRoadmaps()[0]?.roadmapId ??
+        ''),
   );
   readonly activeRoadmapName = computed(() => {
     const options = this.roadmapOptions();
@@ -456,9 +492,15 @@ export class CourseMapPageComponent {
   });
   /** Commission the map is drawn for; the teacher sees them all when the backend does not filter. */
   readonly commissionLabel = computed(() => {
-    const id = this.store.selectedGroupId();
+    const id = this.selectedGroupId().get('group') ?? this.store.selectedGroupId();
     if (!id) return this.i18n.t('courseMap.allCommissions');
-    return this.store.availableGroups().find(group => group.id === id)?.name ?? id;
+    return (
+      (!this.groupsResource.error()
+        ? this.groupsResource.value()?.find(group => group.id === id)?.name
+        : undefined) ??
+      this.store.availableGroups().find(group => group.id === id)?.name ??
+      id
+    );
   });
 
   /** Roadmap of the address (`?roadmap=`), which the parent page opens. */
@@ -482,6 +524,18 @@ export class CourseMapPageComponent {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { roadmap: roadmapId },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  onCommissionChange(groupId: string): void {
+    const roads = this.roadmapList.error() ? [] : (this.roadmapList.value() ?? []);
+    const visible = roadmapsVisibleToGroup(roads, groupId || null);
+    const current = visible.find(r => r.roadmapId === this.activeRoadmapId());
+    const fallback = current ?? visible.find(r => r.isPrimary) ?? visible[0];
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { group: groupId || null, roadmap: fallback?.roadmapId ?? null },
       queryParamsHandling: 'merge',
     });
   }
@@ -1747,6 +1801,99 @@ export class CourseMapPageComponent {
   subsectionsOf(sectionId: string): Section[] | null {
     const subsections = this.store.sectionById(sectionId)?.subsections;
     return subsections?.length ? subsections : null;
+  }
+
+  /**
+   * Rows of the "Subsections" list of a unit or a zone (HU-58), in their order: like the node
+   * rows, a row opens that zone's own panel, where it is edited.
+   */
+  subsectionRows(sectionId: string): { id: string; name: string; meta: string }[] {
+    this.i18n.lang();
+    return [...(this.subsectionsOf(sectionId) ?? [])]
+      .sort((left, right) => left.order - right.order)
+      .map(zone => ({
+        id: zone.id,
+        name: zone.name,
+        meta: this.i18n.t('courseMap.subsectionMeta', {
+          nodes: zone.activities.filter(isEditableActivity).length,
+          zones: zone.subsections?.length ?? 0,
+        }),
+      }));
+  }
+
+  /** Section that holds a zone (HU-58); undefined for a unit. */
+  zoneParentOf(sectionId: string): Section | undefined {
+    const parentId = this.store.sectionById(sectionId)?.parentSectionId;
+    return parentId ? this.store.sectionById(parentId) : undefined;
+  }
+
+  /**
+   * Whether a section mirrors one of Courses (HU-36, HU-58): its name and its removal are made in
+   * General, since the next sync would undo them here.
+   */
+  managedInCourses(sectionId: string): boolean {
+    return !!this.store.sectionById(sectionId)?.courseSectionId;
+  }
+
+  /** Levels of zones from the unit down to this section: 0 for a unit, 1 for its zones. */
+  zoneDepthOf(sectionId: string): number {
+    return Math.max(0, sectionPath(this.store.sections(), sectionId).length - 1);
+  }
+
+  /** Zone being renamed and the name typed; null while the form is closed. */
+  readonly zoneRename = signal<{ id: string; draft: string } | null>(null);
+
+  openZoneRename(sectionId: string): void {
+    if (this.managedInCourses(sectionId)) return;
+    this.zoneError.set('');
+    this.zoneRename.set({ id: sectionId, draft: this.store.sectionById(sectionId)?.name ?? '' });
+  }
+
+  cancelZoneRename(): void {
+    this.zoneError.set('');
+    this.zoneRename.set(null);
+  }
+
+  /** Renames the zone, keeping what else it has (the PUT is a full replacement). */
+  saveZoneRename(event: Event): void {
+    event.preventDefault();
+    const rename = this.zoneRename();
+    const zone = rename ? this.store.sectionById(rename.id) : undefined;
+    if (!rename || !zone) return;
+    const name = rename.draft.trim();
+    if (name.length < this.zoneNameMin || name.length > this.zoneNameMax) {
+      this.zoneError.set(
+        this.i18n.t('courseMap.zoneNameHint', { min: this.zoneNameMin, max: this.zoneNameMax }),
+      );
+      return;
+    }
+    this.zoneError.set('');
+    this.store.editSection(
+      zone.id,
+      { name, xpThreshold: zone.xpThreshold, biome: zone.biome },
+      () => this.zoneRename.set(null),
+    );
+  }
+
+  /** Zone waiting for the delete confirmation; null while nothing is asked. */
+  readonly zoneRemoveTarget = signal<{ id: string; label: string; parentId: string } | null>(null);
+
+  /**
+   * Asks to delete a zone. A zone that still holds zones is not offered: the backend refuses it
+   * (S5), so the inner ones go first.
+   */
+  requestRemoveZone(sectionId: string): void {
+    const zone = this.store.sectionById(sectionId);
+    if (!zone?.parentSectionId || zone.courseSectionId || this.subsectionsOf(sectionId)) return;
+    this.zoneRemoveTarget.set({ id: zone.id, label: zone.name, parentId: zone.parentSectionId });
+  }
+
+  /** Deletes the zone with its nodes and goes back to the section that held it. */
+  confirmRemoveZone(): void {
+    const target = this.zoneRemoveTarget();
+    this.zoneRemoveTarget.set(null);
+    if (!target) return;
+    this.store.removeSection(target.id, () => this.select(target.parentId));
   }
 
   openNewNode(sectionId: string): void {
