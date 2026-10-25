@@ -318,15 +318,6 @@
 
           <div
             class="stat-item"
-            [attr.aria-label]="'community.thread.answersCount' | t: { count: p.totalAnswers }"
-          >
-            <generic-icon name="scroll" [size]="16" aria-hidden="true" />
-            <span class="tpi-sr-only">{{ 'community.thread.answersTitle' | t }}:</span>
-            <span>{{ p.totalAnswers }}</span>
-          </div>
-
-          <div
-            class="stat-item"
             [attr.aria-label]="'community.thread.viewsCount' | t: { count: p.viewsCount }"
           >
             <generic-icon name="eye" [size]="16" aria-hidden="true" />

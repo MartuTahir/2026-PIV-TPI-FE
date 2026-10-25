@@ -41,7 +41,8 @@ Delegated direct: one writer for T1-T3 (3 non-trivial areas, reading prepares th
 
 - T1 398f3f63f: RED observed (posts null, questionsUnanswered undefined), GREEN after `?? 0`; store spec 5/5; eslint and tsc clean.
 - T2 f16601b66: CSS via `.order-row ::ng-deep input[type='number']` (input lives inside kit generic-input; ::ng-deep already used in repo). Stylelint and prettier clean. No unit test: jsdom/browser spinner pseudo-elements are not computable, exception to test-first.
-- T3 b1806cd57: RED observed, GREEN with icon `scroll` for the answers counter; thread-page spec added.
+- T3 b1806cd57: first attempt gave the answers counter its own `scroll` icon. SUPERSEDED after user feedback: the intent was a single comments counter (the existing comment button already shows its count), so the answers counter is removed from the post footer (the "Respuestas (N)" heading already shows it). RED observed (spec expected one `app-comment-button` and no answers `.stat-item`), GREEN after removing the block; thread-page spec 155/155, community suite 67 files / 1282 tests, eslint, prettier and tsc clean.
+- Local verification note: the local e2e Postgres (`community-e2e-db`, created 2026-10-23) already held 5 posts, 5 comments and 7 answers, so the empty-community case needs another cohort UUID.
 - Full community suite (ng test --include community): 67 files, 1282 tests passed. tsc -p tsconfig.app.json --noEmit clean. eslint clean on changed files.
 
 ## Next step

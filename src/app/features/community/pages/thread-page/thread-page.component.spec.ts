@@ -418,15 +418,16 @@ describe('ThreadPageComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('gives the answers counter its own icon, distinct from the comments chat icon', async () => {
+  it('shows a single comments counter in the post footer and no separate answers counter', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const answers = compiled.querySelector('.stat-item[aria-label="Respuestas (1)"]');
-    expect(answers).not.toBeNull();
-    expect(answers?.querySelector('generic-icon[name="scroll"]')).not.toBeNull();
-    expect(answers?.querySelector('generic-icon[name="chat"]')).toBeNull();
+    const footer = compiled.querySelector('footer.thread-actions-bar')!;
+    expect(footer.querySelectorAll('app-comment-button')).toHaveLength(1);
+    expect(footer.querySelector('.stat-item[aria-label="Respuestas (1)"]')).toBeNull();
+    expect(footer.querySelector('generic-icon[name="scroll"]')).toBeNull();
+    expect(footer.querySelector('generic-icon[name="eye"]')).not.toBeNull();
   });
 
   it('renders question details, tags, author, and answers count', async () => {
