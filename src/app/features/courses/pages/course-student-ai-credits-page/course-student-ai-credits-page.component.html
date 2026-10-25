@@ -5,6 +5,11 @@
     [heading]="'courseAiCredits.studentTitle' | t"
     [description]="name()"
   >
+    <!--
+      An action, not the shared back link: `app-back-link` may only live inside `<app-page>` outside
+      the migration allow-list (scripts/check-back-links.mjs), and this screen uses the course tab
+      header. It returns to the Credits list the person came from, which the breadcrumb cannot do.
+    -->
     @if (context.cohortId(); as cohort) {
       <a
         actions
