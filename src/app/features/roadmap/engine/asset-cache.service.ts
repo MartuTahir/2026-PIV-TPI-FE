@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { batchDesertBuilding } from './desert-buildings';
 
 @Injectable({
   providedIn: 'root',
@@ -80,22 +81,48 @@ export class AssetCacheService {
     }
   }
 
+  async loadDesertBuilding(url: string): Promise<THREE.Group> {
+    const normUrl = this.normalizeUrl(url);
+    const generation = this.generation;
+    const key = `western:${normUrl}`;
+    const cached = this.cache.get(key);
+    if (cached) return cached.clone(true);
+    const gltf = await this.loadGltf(normUrl);
+    if (generation !== this.generation || this.disposed) return gltf.scene.clone(true);
+    // Recheck after awaiting: concurrent annexes must share one set of merged buffers.
+    let model = this.cache.get(key);
+    if (!model) {
+      model = gltf.scene.clone(true);
+      batchDesertBuilding(model);
+      this.cache.set(key, model);
+    }
+    return model.clone(true);
+  }
+
   dispose(): void {
     this.generation++;
     this.disposed = true;
-    for (const group of this.cache.values()) {
+    const geometries = new Set<THREE.BufferGeometry>();
+    const materials = new Set<THREE.Material>();
+    const groups = [
+      ...this.cache.values(),
+      ...[...this.gltfCache.values()].map(gltf => gltf.scene),
+    ];
+    for (const group of groups) {
       group.traverse(obj => {
         if ((obj as THREE.Mesh).isMesh) {
           const mesh = obj as THREE.Mesh;
-          mesh.geometry?.dispose();
+          geometries.add(mesh.geometry);
           if (Array.isArray(mesh.material)) {
-            mesh.material.forEach(m => m.dispose());
+            mesh.material.forEach(m => materials.add(m));
           } else {
-            mesh.material?.dispose();
+            materials.add(mesh.material);
           }
         }
       });
     }
+    geometries.forEach(geometry => geometry.dispose());
+    materials.forEach(material => material.dispose());
     this.cache.clear();
     this.gltfCache.clear();
     this.clipCache.clear();

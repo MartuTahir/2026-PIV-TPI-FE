@@ -2,6 +2,9 @@ import { Injectable, NgZone, inject } from '@angular/core';
 import * as THREE from 'three';
 import { AssetCacheService } from './asset-cache.service';
 import { WorldTextures } from './world-3d.textures';
+import { buildDesertDuel, type DesertDuel } from './desert-duel';
+import { buildDesertScenery, DESERT_DAY, type DesertScenery } from './desert-scenery';
+import { RAIL_TIME_CAR_ASSET } from './rail-time-car';
 import {
   applyVolcanoMaterial,
   buildProcedural,
@@ -13,6 +16,7 @@ import { CameraController } from './camera-controller';
 import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
 import { fitSpaceAnnex } from './space-annex-fit';
+import { fitDesertBuilding, isDesertBuilding } from './desert-buildings';
 import type { AvatarBuild } from './avatar-modular.service';
 import { yawMovement, type View } from './camera-controller';
 import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
@@ -48,10 +52,6 @@ import {
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
-import {
-  sanitizeModularConfig,
-  type AvatarModularConfig,
-} from '../../harbor/data-access/avatar-config';
 import { buildPortal, portalLabel, type PortalState } from './zone-portal';
 import { fogAnchorsOf, fogNodeOf, fogPuffsOf } from '../domain/world-gen/fog-spots';
 import { worldBackgroundAsset } from './world-background-assets';
@@ -631,27 +631,11 @@ export class World3dService {
   private zombieActors: ZombieActor[] = [];
   private campfires: Campfire[] = [];
   private desertSceneryGroup: THREE.Group | null = null;
+  private desertScenery: DesertScenery | null = null;
+  private desertSceneryGeneration = 0;
   private desertDuelGroup: THREE.Group | null = null;
-  private desertDuelState: {
-    timer: number;
-    duelistA: THREE.Group;
-    duelistB: THREE.Group;
-    gunA: THREE.Object3D;
-    gunB: THREE.Object3D;
-    tipA: THREE.Object3D;
-    tipB: THREE.Object3D;
-    lightA: THREE.PointLight;
-    lightB: THREE.PointLight;
-    flashA: THREE.Mesh;
-    flashB: THREE.Mesh;
-    tracer: THREE.Line;
-    posA: THREE.Vector3;
-    posB: THREE.Vector3;
-    baseZA: number;
-    baseZB: number;
-    baseYA: number;
-    baseYB: number;
-  } | null = null;
+  private desertDuelState: DesertDuel | null = null;
+  private desertDuelGeneration = 0;
   private bombGeo: THREE.BufferGeometry | null = null;
   private bombMat: THREE.Material | null = null;
   private eruptionSparks: THREE.Points | null = null;
@@ -1006,6 +990,7 @@ export class World3dService {
    */
   private async loadModel(model: string): Promise<THREE.Group> {
     if (model === ZOMBIE_CONTAINER_STACK) return this.buildContainerStack();
+    if (isDesertBuilding(model)) return this.assets.loadDesertBuilding(model);
     const g = await this.assets.load(model);
     const fit = zombieFitOf(model);
     return fit ? this.fitToHex(g, model, fit) : g;
@@ -1994,6 +1979,8 @@ export class World3dService {
     this.attachmentFogBounds.clear();
     this.callbacks = callbacks;
     this.isDestroyed = false;
+    this.disposeDesertScenery();
+    this.disposeDesertDuel();
     this.resetJapanState();
     this.stopMeadowClouds();
     this.currentTheme = initialTheme;
@@ -2275,6 +2262,7 @@ export class World3dService {
       m.position.set(x, 0, z);
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
+      fitDesertBuilding(m, model);
       if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
       if (isJapanProp(model)) this.normalizeJapanProp(m, model);
@@ -2319,6 +2307,7 @@ export class World3dService {
       if (m.s) g.scale.setScalar(m.s);
       this.fitCyber(g, m.model);
       this.fitCemetery(g, m.model);
+      fitDesertBuilding(g, m.model);
       shadowed(g);
       this.scene.add(g);
       if (!m.moduleId.startsWith('__flag')) {
@@ -2372,6 +2361,7 @@ export class World3dService {
       g.rotation.y = x.rotY;
       this.fitCyber(g, x.model);
       this.fitCemetery(g, x.model);
+      fitDesertBuilding(g, x.model);
       // Space kit: its models are not the hexagon pack's size and may be off-centre
       if (isSpaceProp(x.model)) {
         fitSpaceAnnex(g, (SPACE_SCALE[x.model] ?? 0.2) * SPACE_ANNEX_BOOST);
@@ -2392,10 +2382,13 @@ export class World3dService {
         }),
       );
       spr.scale.set(0.55, 0.55, 1);
-      spr.position.set(px, 1.6, pz);
+      const iconY = isDesertBuilding(x.model)
+        ? Math.max(1.6, new THREE.Box3().setFromObject(g).max.y + 0.35)
+        : 1.6;
+      spr.position.set(px, iconY, pz);
       this.scene.add(spr);
       this.groupAdd(x.moduleId, spr);
-      this.floaters.push({ s: spr, y: 1.6, p: Math.random() * 6 });
+      this.floaters.push({ s: spr, y: iconY, p: Math.random() * 6 });
     }
 
     /** Flames of the cemetery's lampposts and lanterns (world position), for `startGraveLights`. */
@@ -2759,7 +2752,11 @@ export class World3dService {
         if (theme === 'arcade') this.arcadeBg = texture;
         else this.tabletopBg = texture;
         if (worldBackgroundAsset(this.biome, this.currentTheme) === url) {
-          if (this.biome === 'meadow' && this.currentTheme === 'tabletop' && this.effectsOn) {
+          if (
+            this.effectsOn &&
+            (this.biome === 'desert' ||
+              (this.biome === 'meadow' && this.currentTheme === 'tabletop'))
+          ) {
             return;
           }
           this.scene.background = texture;
@@ -3574,7 +3571,10 @@ export class World3dService {
       this.charController.tickFx(t, dt);
       this.updateZombies(dt, char.position.x, char.position.z);
       this.updateCampfires(t, dt);
-      if (this.biome === 'desert') this.updateDesertDuel(t, dt);
+      if (this.biome === 'desert') {
+        this.updateDesertDuel(t, dt);
+        this.updateDesertScenery(dt);
+      }
       // Storm sky: the clouds drift (still with the effects off or reduced motion)
       if (this.stormSkyTime && this.effectsOn && !this.reducedMotion) this.stormSkyTime.value = t;
 
@@ -5981,6 +5981,10 @@ export class World3dService {
     this.camController?.dispose();
     this.camController = null;
 
+    // Remove independently owned backdrop resources before traversing shared scene assets.
+    this.disposeDesertScenery();
+    this.disposeDesertDuel();
+
     // Dispose of all the Three.js scene resources
     this.scene.traverse(obj => {
       if ((obj as THREE.Mesh).isMesh) {
@@ -6144,33 +6148,29 @@ export class World3dService {
     if (this.environmentGroup) this.environmentGroup.visible = !on;
     if (this.desertSceneryGroup) this.desertSceneryGroup.visible = on;
     if (this.desertDuelGroup) this.desertDuelGroup.visible = on;
+    if (!on || this.reducedMotion) this.desertDuelState?.update(0, false);
 
     if (on) {
       const { radius: islandR } = this.islandBounds();
-      this.scene.background = new THREE.Color(BIOME_STYLE.desert.sky);
+      this.scene.background = this.desertScenery?.sky ?? new THREE.Color(DESERT_DAY.sky);
       this.scene.fog = new THREE.Fog(
-        BIOME_STYLE.desert.sky,
-        Math.max(35, islandR * 1.2),
-        Math.max(120, islandR * 3.5),
+        DESERT_DAY.haze,
+        Math.max(65, islandR * 1.5),
+        Math.max(230, islandR * 4.5),
       );
       if (this.hemiLight) {
-        this.hemiLight.color.setHex(0xffe8ba);
-        this.hemiLight.groundColor.setHex(BIOME_STYLE.desert.hemiGround);
-        this.hemiLight.intensity = 1.3;
+        this.hemiLight.color.setHex(0xddebf1);
+        this.hemiLight.groundColor.setHex(0x9c8b76);
+        this.hemiLight.intensity = 1.6;
       }
       if (this.dirLight) {
-        this.dirLight.color.setHex(0xffdf9e);
-        this.dirLight.intensity = 2.2;
+        this.dirLight.color.setHex(0xffefd3);
+        this.dirLight.intensity = 1.65;
         this.dirLight.position.set(35, 40, 20);
       }
-      if (this.accentLight1) {
-        this.accentLight1.color.setHex(0xff9442);
-        this.accentLight1.intensity = 0.85;
-        this.accentLight1.visible = true;
-      }
-      if (this.accentLight2) {
-        this.accentLight2.visible = false;
-      }
+      if (this.accentLight1) this.accentLight1.intensity = 0;
+      if (this.accentLight2) this.accentLight2.intensity = 0;
+      this.updateDesertScenery(0);
     } else {
       this.scene.background = this.tabletopBg ?? new THREE.Color(0x231610);
       this.scene.fog = new THREE.Fog(0x231610, 50, 130);
@@ -6195,220 +6195,29 @@ export class World3dService {
     }
   }
 
-  /**
-   * Builds an outer canyon perimeter of giant sandstone cliffs and mesas (Monument Valley style).
-   */
+  /** Procedural resources are owned by the backdrop, independently of the shared asset cache. */
   private async initDesertScenery(cx: number, cz: number, islandR: number): Promise<void> {
     this.disposeDesertScenery();
-
-    const group = new THREE.Group();
-
-    // 1. Vast continuous canyon basin floor (consistent desert sand/clay ground)
-    const span = Math.max(380, islandR * 5);
-    const groundGeo = new THREE.PlaneGeometry(span, span, 48, 48);
-    groundGeo.rotateX(-Math.PI / 2);
-    const pos = groundGeo.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const gx = pos.getX(i);
-      const gz = pos.getZ(i);
-      const dist = Math.hypot(gx, gz);
-      if (dist > islandR * 1.15) {
-        const dune =
-          Math.sin(gx * 0.05) * Math.cos(gz * 0.04) * 0.4 + Math.sin((gx + gz) * 0.025) * 0.25;
-        pos.setY(i, dune);
-      } else {
-        pos.setY(i, 0);
-      }
+    const generation = this.desertSceneryGeneration;
+    let timeCar: THREE.Group | null = null;
+    try {
+      timeCar = await this.assets.load(RAIL_TIME_CAR_ASSET);
+    } catch (error) {
+      this.logger.warn('Could not load the railway DeLorean', error);
     }
-    groundGeo.computeVertexNormals();
-    const groundMat = new THREE.MeshLambertMaterial({
-      color: 0xd48842,
-      flatShading: true,
-    });
-    const canyonFloor = new THREE.Mesh(groundGeo, groundMat);
-    canyonFloor.position.set(cx, -0.22, cz);
-    canyonFloor.receiveShadow = true;
-    group.add(canyonFloor);
-
-    // 2. Outer ring of massive sandstone canyon cliffs and mesas
-    const MOUNTAINS = [
-      '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/mountain_A.gltf',
-      '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/mountain_B.gltf',
-      '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/mountain_C.gltf',
-    ];
-
-    const count = 14;
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2 + (i % 2 === 0 ? 0.1 : -0.08);
-      const dist = islandR * (1.6 + (i % 3) * 0.25) + 12;
-      const x = cx + Math.cos(angle) * dist;
-      const z = cz + Math.sin(angle) * dist;
-      const modelPath = MOUNTAINS[i % MOUNTAINS.length];
-
-      try {
-        const m = await this.assets.load(modelPath);
-        if (this.isDestroyed || this.biome !== 'desert') return;
-        const scale = 4.2 + (i % 3) * 1.5;
-        m.scale.set(scale, scale * (0.85 + (i % 2) * 0.4), scale);
-        m.position.set(x, -0.22, z);
-        m.rotation.y = angle + Math.PI + (i % 3) * 0.5;
-        this.sand(m, 0xb85435, false);
-        group.add(m);
-      } catch {
-        // Non-fatal
-      }
-    }
-
-    // 3. Saguaro cacti correctly proportioned to human scale (0.11 - 0.135 scale = ~2.3 - 2.8 units tall)
-    for (let i = 0; i < 6; i++) {
-      const angle = (i / 6) * Math.PI * 2 + 0.3;
-      const dist = islandR * 1.35 + 8;
-      const x = cx + Math.cos(angle) * dist;
-      const z = cz + Math.sin(angle) * dist;
-      try {
-        const c = await this.assets.load(
-          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_1.glb',
-        );
-        if (this.isDestroyed || this.biome !== 'desert') return;
-        const scale = 0.11 + (i % 3) * 0.025;
-        c.scale.setScalar(scale);
-        c.position.set(x, -0.22, z);
-        c.rotation.y = Math.random() * Math.PI * 2;
-        group.add(c);
-      } catch {
-        // Non-fatal
-      }
-    }
-
-    this.desertSceneryGroup = group;
-    this.scene.add(group);
-    group.visible = this.effectsOn;
+    if (this.isDestroyed || generation !== this.desertSceneryGeneration || this.biome !== 'desert')
+      return;
+    this.desertScenery = buildDesertScenery(this.textures, cx, cz, islandR, timeCar);
+    this.desertSceneryGroup = this.desertScenery.group;
+    this.scene.add(this.desertSceneryGroup);
+    this.desertSceneryGroup.visible = this.effectsOn;
+    this.desertScenery.update(0, this.reducedMotion);
+    this.applyDesertEffectsState(this.effectsOn);
   }
 
-  /**
-   * Poses a gunslinger modular character:
-   * - Left arm relaxed naturally down at the side ("un brazo a los costados")
-   * - Right arm raised forward aiming/firing the gun ("con el otro disparar")
-   * - Attaches the weapon to the right hand slot
-   */
-  private randomGunslingerConfig(): AvatarModularConfig {
-    const classes = [
-      'Ranger',
-      'Rogue',
-      'Knight',
-      'Barbarian',
-      'Mage',
-      'Skeleton_Warrior',
-      'Skeleton_Rogue',
-    ];
-    const cls = classes[Math.floor(Math.random() * classes.length)];
-    const hairStyles = ['default', 'short', 'long', 'spiky', 'ponytail', 'none'];
-    const beards = ['none', 'short', 'full', 'mustache'];
-    const hairColors = ['#2b1d0c', '#6a4e23', '#a87333', '#1a1a1a', '#8a2b2b', '#dcdcdc'];
-    return sanitizeModularConfig({
-      characterClass: cls,
-      headStyle: cls,
-      topStyle: cls,
-      pantsStyle: cls,
-      shoesStyle: cls,
-      hairStyle: hairStyles[Math.floor(Math.random() * hairStyles.length)],
-      hairColor: hairColors[Math.floor(Math.random() * hairColors.length)],
-      beardStyle: beards[Math.floor(Math.random() * beards.length)],
-      beardColor: hairColors[Math.floor(Math.random() * hairColors.length)],
-      rightHandItem: 'none',
-      leftHandItem: 'none',
-      pet: 'none',
-      backItem: 'none',
-      headItem: 'none',
-      showCape: false,
-    });
-  }
-
-  /**
-   * Poses a gunslinger modular character:
-   * - Left arm relaxed naturally down at the side ("la mano izquierda la tiene que tener al lado del cuerpo")
-   * - Right arm raised straight forward aiming/firing the gun ("la mano derecha al frente, con el arma en la punta")
-   * - Attaches the weapon to the right hand slot
-   */
-  private poseGunslinger(
-    g: THREE.Group,
-    gun: THREE.Object3D,
-    gunScale: number,
-  ): { tip: THREE.Object3D } {
-    // 1. Left arm relaxed down along the torso
-    const armL = this.findPart(
-      g,
-      n =>
-        (n.includes('upperarm') || n.includes('arm')) &&
-        (n.endsWith('.l') || n.endsWith('_l') || n.endsWith('l')),
-    );
-    if (armL) {
-      const qL_base = new THREE.Quaternion(
-        -0.5141214728355408,
-        -0.485467791557312,
-        -0.4854677617549896,
-        0.5141218900680542,
-      );
-      // Rotate from (+1, 0, 0) in rest pose to down along torso (0.12, -0.98, 0)
-      const rotL = new THREE.Quaternion().setFromUnitVectors(
-        new THREE.Vector3(1, 0, 0),
-        new THREE.Vector3(0.12, -0.98, 0).normalize(),
-      );
-      armL.quaternion.copy(rotL.multiply(qL_base));
-      const lowerL = this.findPart(
-        armL,
-        n =>
-          (n.includes('lowerarm') || n.includes('arm')) &&
-          (n.endsWith('.l') || n.endsWith('_l') || n.endsWith('l')),
-      );
-      if (lowerL) lowerL.rotation.set(0.15, 0, 0);
-    }
-
-    // 2. Right arm raised straight forward aiming/firing
-    const armR = this.findPart(
-      g,
-      n =>
-        (n.includes('upperarm') || n.includes('arm')) &&
-        (n.endsWith('.r') || n.endsWith('_r') || n.endsWith('r')),
-    );
-    if (armR) {
-      const qR_base = new THREE.Quaternion(
-        -0.514121413230896,
-        0.48546773195266724,
-        0.4854677617549896,
-        0.514121949672699,
-      );
-      // Rotate from (-1, 0, 0) in rest pose to straight forward (0, 0, 1) in local character space
-      const rotR = new THREE.Quaternion().setFromUnitVectors(
-        new THREE.Vector3(-1, 0, 0),
-        new THREE.Vector3(0, 0, 1),
-      );
-      armR.quaternion.copy(rotR.multiply(qR_base));
-      const lowerR = this.findPart(
-        armR,
-        n =>
-          (n.includes('lowerarm') || n.includes('arm')) &&
-          (n.endsWith('.r') || n.endsWith('_r') || n.endsWith('r')),
-      );
-      if (lowerR) lowerR.rotation.set(0, 0, 0);
-    }
-
-    // 3. Attach gun into right hand pointing forward
-    const handR = this.findPart(
-      g,
-      n => n.includes('handslot') && (n.endsWith('.r') || n.endsWith('r')),
-    );
-    gun.scale.setScalar(gunScale);
-    gun.rotation.set(Math.PI / 2, 0, 0);
-    (handR ?? g).add(gun);
-
-    // Tip anchor at the barrel muzzle for muzzle flash and tracer line
-    const tip = new THREE.Object3D();
-    tip.position.set(1.05, 0.15, 0); // barrel length along X
-    gun.add(tip);
-
-    g.updateMatrixWorld(true);
-    return { tip };
+  private updateDesertScenery(dt: number): void {
+    if (!this.effectsOn || this.biome !== 'desert') return;
+    this.desertScenery?.update(dt, this.reducedMotion);
   }
 
   /**
@@ -6417,243 +6226,85 @@ export class World3dService {
    */
   private async initDesertDuel(cx: number, cz: number, islandR: number): Promise<void> {
     this.disposeDesertDuel();
-
-    const group = new THREE.Group();
-    const duelCenterX = cx - islandR * 0.55;
-    const duelCenterZ = cz - 7;
-    const offsetZ = 2.4;
-    const duelY = 0.22;
-
-    const rockPath =
-      '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/rock_single_A.gltf';
-    const SHOTGUN = '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/pirate/shotgun.glb';
-    const PISTOL = '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/pirate/pistol.glb';
-
+    const generation = this.desertDuelGeneration;
     try {
-      // Pick random modular character styles and classes each time
-      const duelistAConfig = this.randomGunslingerConfig();
-      let duelistBConfig = this.randomGunslingerConfig();
-      while (duelistBConfig.characterClass === duelistAConfig.characterClass) {
-        duelistBConfig = this.randomGunslingerConfig();
-      }
-
-      // Pick random weapons (pistol or shotgun)
-      const WEAPONS = [
-        { path: PISTOL, scale: 0.65 },
-        { path: SHOTGUN, scale: 0.55 },
+      const classes = [
+        'Ranger',
+        'Rogue',
+        'Knight',
+        'Barbarian',
+        'Mage',
+        'Skeleton_Warrior',
+        'Skeleton_Rogue',
       ];
-      const wepA = WEAPONS[Math.floor(Math.random() * WEAPONS.length)];
-      const wepB = WEAPONS[Math.floor(Math.random() * WEAPONS.length)];
-
-      const [buildA, buildB, gunA, gunB, rock1, rock2] = await Promise.all([
-        this.avatarModular.buildAvatar(duelistAConfig),
-        this.avatarModular.buildAvatar(duelistBConfig),
-        this.assets.load(wepA.path),
-        this.assets.load(wepB.path),
-        this.assets.load(rockPath),
-        this.assets.load(rockPath),
+      const first = Math.floor(Math.random() * classes.length);
+      const second =
+        (first + 1 + Math.floor(Math.random() * (classes.length - 1))) % classes.length;
+      const path = (index: number): string =>
+        '/assets/harbor/character-v2/characters/gltf/' + classes[index] + '.glb';
+      const weapons = [
+        {
+          path: '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/pirate/pistol.glb',
+          scale: 0.65,
+        },
+        {
+          path: '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/pirate/shotgun.glb',
+          scale: 0.55,
+        },
+      ];
+      const a = weapons[Math.floor(Math.random() * weapons.length)];
+      const b = weapons[Math.floor(Math.random() * weapons.length)];
+      const [modelA, modelB, gunA, gunB, walking, general] = await Promise.all([
+        this.assets.load(path(first)),
+        this.assets.load(path(second)),
+        this.assets.load(a.path),
+        this.assets.load(b.path),
+        this.assets.loadClips('/assets/roadmap/world/characters/Rig_Medium_MovementBasic.glb'),
+        this.assets.loadClips('/assets/roadmap/world/characters/Rig_Medium_General.glb'),
       ]);
-
-      if (this.isDestroyed || this.biome !== 'desert') return;
-
-      // Natural sandstone rock pedestals
-      rock1.scale.set(1.5, 0.45, 1.5);
-      rock1.position.set(duelCenterX, 0, duelCenterZ - offsetZ);
-      this.sand(rock1, 0xb85435, false);
-      group.add(rock1);
-
-      rock2.scale.set(1.5, 0.45, 1.5);
-      rock2.position.set(duelCenterX, 0, duelCenterZ + offsetZ);
-      this.sand(rock2, 0xb85435, false);
-      group.add(rock2);
-
-      // Scale both duelists to EXACT student/NPC size: (this.sx / h) * 0.5625
-      const duelistA = buildA.group;
-      duelistA.updateMatrixWorld(true);
-      const hA =
-        buildA.baseHeight > 0
-          ? buildA.baseHeight
-          : new THREE.Box3().setFromObject(duelistA).getSize(new THREE.Vector3()).y || 1;
-      duelistA.scale.setScalar((this.sx / hA) * 0.5625);
-      duelistA.position.set(duelCenterX, duelY, duelCenterZ - offsetZ);
-      duelistA.rotation.y = 0; // facing +Z towards duelist B
-
-      const duelistB = buildB.group;
-      duelistB.updateMatrixWorld(true);
-      const hB =
-        buildB.baseHeight > 0
-          ? buildB.baseHeight
-          : new THREE.Box3().setFromObject(duelistB).getSize(new THREE.Vector3()).y || 1;
-      duelistB.scale.setScalar((this.sx / hB) * 0.5625);
-      duelistB.position.set(duelCenterX, duelY, duelCenterZ + offsetZ);
-      duelistB.rotation.y = Math.PI; // facing -Z towards duelist A
-
-      // Pose arms: right arm aiming forward with weapon, left arm relaxed at side
-      const { tip: tipA } = this.poseGunslinger(duelistA, gunA, wepA.scale);
-      const { tip: tipB } = this.poseGunslinger(duelistB, gunB, wepB.scale);
-
-      // Dynamic muzzle flash positions from barrel tips
-      const posA = new THREE.Vector3();
-      const posB = new THREE.Vector3();
-      tipA.getWorldPosition(posA);
-      tipB.getWorldPosition(posB);
-
-      // Muzzle flash lights
-      const lightA = new THREE.PointLight(0xffaa22, 0, 5);
-      lightA.position.copy(posA);
-      group.add(lightA);
-
-      const lightB = new THREE.PointLight(0xffaa22, 0, 5);
-      lightB.position.copy(posB);
-      group.add(lightB);
-
-      // Flash glow meshes
-      const flashMat = new THREE.MeshBasicMaterial({ color: 0xffea55 });
-      const flashGeo = new THREE.SphereGeometry(0.08, 6, 6);
-
-      const flashMeshA = new THREE.Mesh(flashGeo, flashMat);
-      flashMeshA.position.copy(posA);
-      flashMeshA.visible = false;
-      group.add(flashMeshA);
-
-      const flashMeshB = new THREE.Mesh(flashGeo, flashMat);
-      flashMeshB.position.copy(posB);
-      flashMeshB.visible = false;
-      group.add(flashMeshB);
-
-      // Bullet tracer: glowing yellow segment
-      const tracerGeo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(0, 0, 1.2),
-      ]);
-      const tracerMat = new THREE.LineBasicMaterial({ color: 0xffe044 });
-      const tracer = new THREE.Line(tracerGeo, tracerMat);
-      tracer.visible = false;
-      group.add(tracer);
-
-      group.add(duelistA);
-      group.add(duelistB);
-
-      this.desertDuelState = {
-        timer: 0,
-        duelistA,
-        duelistB,
+      if (this.isDestroyed || this.biome !== 'desert' || generation !== this.desertDuelGeneration)
+        return;
+      this.desertDuelState = buildDesertDuel(
+        modelA,
+        modelB,
         gunA,
         gunB,
-        tipA,
-        tipB,
-        lightA,
-        lightB,
-        flashA: flashMeshA,
-        flashB: flashMeshB,
-        tracer,
-        posA,
-        posB,
-        baseZA: duelCenterZ - offsetZ,
-        baseZB: duelCenterZ + offsetZ,
-        baseYA: duelY,
-        baseYB: duelY,
-      };
-
-      this.desertDuelGroup = group;
-      this.scene.add(group);
-      group.visible = this.effectsOn;
-    } catch {
-      // Non-fatal
+        [a.scale, b.scale],
+        [...walking, ...general],
+        this.textures,
+        this.sx,
+        cx,
+        cz,
+        islandR,
+      );
+      this.desertDuelGroup = this.desertDuelState.group;
+      this.scene.add(this.desertDuelGroup);
+      this.desertDuelGroup.visible = this.effectsOn;
+      this.desertDuelState.update(0, this.effectsOn && !this.reducedMotion);
+    } catch (error) {
+      this.logger.warn('Could not load complete desert gunslingers', error);
     }
   }
 
-  private updateDesertDuel(t: number, dt: number): void {
-    if (!this.effectsOn || this.reducedMotion || !this.desertDuelState?.duelistA) return;
-    const st = this.desertDuelState;
-    st.timer = (st.timer + dt) % 4.5;
-    const time = st.timer;
-
-    // Refresh muzzle world positions
-    st.tipA.getWorldPosition(st.posA);
-    st.tipB.getWorldPosition(st.posB);
-
-    // Shot 1: Duelist A shoots at Duelist B (time: 1.0s to 1.25s)
-    if (time >= 1.0 && time < 1.25) {
-      const shotT = (time - 1.0) / 0.25;
-      st.lightA.intensity = 4.5 * (1 - shotT);
-      st.lightA.position.copy(st.posA);
-      st.flashA.position.copy(st.posA);
-      st.flashA.visible = shotT < 0.6;
-      st.flashA.scale.setScalar(1.0 + Math.sin(shotT * Math.PI) * 1.5);
-      st.gunA.rotation.x = Math.PI / 2 + 0.35 * (1 - shotT);
-      st.tracer.visible = true;
-      st.tracer.position.lerpVectors(st.posA, st.posB, shotT);
-      st.tracer.lookAt(st.posB);
-    } else if (time >= 1.25 && time < 1.6) {
-      // Duelist B flinches/dodges
-      const flinchT = (time - 1.25) / 0.35;
-      st.lightA.intensity = 0;
-      st.flashA.visible = false;
-      st.tracer.visible = false;
-      st.gunA.rotation.x = Math.PI / 2;
-      st.duelistB.position.z = st.baseZB + Math.sin(flinchT * Math.PI) * 0.15;
-      st.duelistB.rotation.x = -Math.sin(flinchT * Math.PI) * 0.25;
-    }
-    // Shot 2: Duelist B shoots back at Duelist A (time: 2.6s to 2.85s)
-    else if (time >= 2.6 && time < 2.85) {
-      const shotT = (time - 2.6) / 0.25;
-      st.lightB.intensity = 4.5 * (1 - shotT);
-      st.lightB.position.copy(st.posB);
-      st.flashB.position.copy(st.posB);
-      st.flashB.visible = shotT < 0.6;
-      st.flashB.scale.setScalar(1.0 + Math.sin(shotT * Math.PI) * 1.5);
-      st.gunB.rotation.x = Math.PI / 2 + 0.35 * (1 - shotT);
-      st.tracer.visible = true;
-      st.tracer.position.lerpVectors(st.posB, st.posA, shotT);
-      st.tracer.lookAt(st.posA);
-    } else if (time >= 2.85 && time < 3.2) {
-      // Duelist A flinches/dodges
-      const flinchT = (time - 2.85) / 0.35;
-      st.lightB.intensity = 0;
-      st.flashB.visible = false;
-      st.tracer.visible = false;
-      st.gunB.rotation.x = Math.PI / 2;
-      st.duelistA.position.z = st.baseZA - Math.sin(flinchT * Math.PI) * 0.15;
-      st.duelistA.rotation.x = Math.sin(flinchT * Math.PI) * 0.25;
-    } else {
-      // Standoff tension: subtle breathing/aim bob
-      st.lightA.intensity = 0;
-      st.lightB.intensity = 0;
-      st.flashA.visible = false;
-      st.flashB.visible = false;
-      st.tracer.visible = false;
-      st.gunA.rotation.x = Math.PI / 2;
-      st.gunB.rotation.x = Math.PI / 2;
-      st.duelistA.rotation.set(0, 0, 0);
-      st.duelistB.rotation.set(0, Math.PI, 0);
-      st.duelistA.position.set(
-        st.duelistA.position.x,
-        st.baseYA + Math.sin(t * 3.0) * 0.012,
-        st.baseZA,
-      );
-      st.duelistB.position.set(
-        st.duelistB.position.x,
-        st.baseYB + Math.cos(t * 3.0) * 0.012,
-        st.baseZB,
-      );
-    }
+  private updateDesertDuel(_t: number, dt: number): void {
+    if (!this.effectsOn) return;
+    this.desertDuelState?.update(dt, !this.reducedMotion);
   }
 
   private disposeDesertScenery(): void {
-    if (this.desertSceneryGroup) {
-      this.scene.remove(this.desertSceneryGroup);
-      this.disposeGroup(this.desertSceneryGroup);
-      this.desertSceneryGroup = null;
+    this.desertSceneryGeneration++;
+    if (this.scene.background === this.desertScenery?.sky) {
+      this.scene.background = null;
     }
+    this.desertScenery?.dispose();
+    this.desertScenery = null;
+    this.desertSceneryGroup = null;
   }
 
   private disposeDesertDuel(): void {
-    if (this.desertDuelGroup) {
-      this.scene.remove(this.desertDuelGroup);
-      this.disposeGroup(this.desertDuelGroup);
-      this.desertDuelGroup = null;
-      this.desertDuelState = null;
-    }
+    this.desertDuelGeneration++;
+    this.desertDuelState?.dispose();
+    this.desertDuelGroup = null;
+    this.desertDuelState = null;
   }
 }

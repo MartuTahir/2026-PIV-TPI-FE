@@ -4,6 +4,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetCacheService } from './asset-cache.service';
 
 describe('AssetCacheService', () => {
+  it('shares batched western geometry between concurrent loads and releases it once', async () => {
+    const scene = new THREE.Group();
+    const geometry = new THREE.BoxGeometry();
+    const material = new THREE.MeshStandardMaterial();
+    scene.add(new THREE.Mesh(geometry, material), new THREE.Mesh(geometry, material));
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue({ scene } as GLTF);
+    const assets = new AssetCacheService();
+    const [a, b] = await Promise.all([
+      assets.loadDesertBuilding('/western.glb'),
+      assets.loadDesertBuilding('/western.glb'),
+    ]);
+    const first = a.children.find(o => o instanceof THREE.Mesh) as THREE.Mesh;
+    const second = b.children.find(o => o instanceof THREE.Mesh) as THREE.Mesh;
+    expect(first.geometry).toBe(second.geometry);
+    expect(first.geometry).not.toBe(geometry);
+    const dispose = vi.spyOn(first.geometry, 'dispose');
+    assets.dispose();
+    expect(dispose).toHaveBeenCalledTimes(1);
+  });
   let previousThreeCacheEnabled: boolean;
 
   beforeEach(() => {

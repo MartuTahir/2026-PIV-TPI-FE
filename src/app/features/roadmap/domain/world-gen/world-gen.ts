@@ -63,6 +63,7 @@ import {
 } from './zombie-assets';
 import { CYBER, cyberDeckY } from './cyberpunk-kit';
 import { JAPAN_KIT } from './japan-kit';
+import { DESERT_KIT } from './desert-kit';
 
 // Space (moon) biome: Quaternius' Ultimate Space Kit (CC0), lowercased into gltf/decoration/space/.
 // The kit is 4-8x bigger than the hexagon pack: world-3d.service.ts normalizes it (SPACE_SCALE).
@@ -151,6 +152,12 @@ export interface BiomeBuildings {
 }
 
 export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
+  desert: {
+    tower: { model: DESERT_KIT.tower },
+    annexes: [DESERT_KIT.annex],
+    castle: DESERT_KIT.castle,
+    castleScale: 1,
+  },
   // Radar tower: stilts + module + roof radar, which the kit makes to stack
   space: {
     tower: {
