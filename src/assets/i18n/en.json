@@ -20819,7 +20819,11 @@
       "filteredDescription": "Try other filters or clear them to see everything."
     },
     "errors": {
-      "load": "Notifications could not be loaded."
+      "load": "Notifications could not be loaded.",
+      "unreadCount": "We could not update the notification counter. Check your connection.",
+      "categories": "We could not load the notification categories. Check your connection and try again.",
+      "markRead": "We could not mark the notification as read. Check your connection and try again.",
+      "markAllRead": "We could not mark the notifications as read. Check your connection and try again."
     },
     "executeAction": "Execute action",
     "actionExecuted": "Action executed",

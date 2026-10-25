@@ -3,7 +3,14 @@ import { By } from '@angular/platform-browser';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  ApiError,
+  ProblemDetails,
+  problemSlug,
+  resolveErrorMessage,
+} from '../../../../core/models/problem-details.model';
 
 import {
   CreateNotificationTriggerRequest,
@@ -13,19 +20,40 @@ import {
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
 import { TriggerFormModalComponent } from './trigger-form-modal.component';
 
+/** A coded failure as the interceptor delivers it: an ApiError with the text of `errors.byCode`. */
+function codedError(code: string): ApiError {
+  const problem: ProblemDetails = {
+    type: 'about:blank',
+    title: 'Bad request',
+    status: 400,
+    detail: 'internal detail',
+    instance: '/',
+    requestId: 'r',
+    code,
+  };
+  return new ApiError(
+    problem,
+    null,
+    resolveErrorMessage(TestBed.inject(I18nPort), problem, problemSlug(problem)),
+  );
+}
+
 class NotificationTriggerServiceStub {
   createPayload: CreateNotificationTriggerRequest | null = null;
   updateId = '';
   updatePayload: UpdateNotificationTriggerRequest | null = null;
   shouldFail = false;
-  failureMessage = 'El identificador de disparador ya existe.';
-  failureCode?: string;
+  failureMessage =
+    'Ya existe un disparador con ese identificador. Usá otro identificador o editá el existente.';
+  /** When set, thrown as is by both calls (instead of the legacy-shaped failure). */
+  failureError: unknown = null;
 
   createTrigger(payload: CreateNotificationTriggerRequest): Observable<NotificationTrigger> {
     this.createPayload = payload;
     if (this.shouldFail) {
+      if (this.failureError) return throwError(() => this.failureError);
       return throwError(() => ({
-        error: { code: this.failureCode, message: this.failureMessage },
+        error: { message: this.failureMessage },
         status: 409,
       }));
     }
@@ -42,8 +70,9 @@ class NotificationTriggerServiceStub {
     this.updateId = triggerId;
     this.updatePayload = payload;
     if (this.shouldFail) {
+      if (this.failureError) return throwError(() => this.failureError);
       return throwError(() => ({
-        error: { code: this.failureCode, message: this.failureMessage },
+        error: { message: this.failureMessage },
         status: 400,
       }));
     }
@@ -180,6 +209,25 @@ describe('TriggerFormModalComponent', () => {
       expect(component.errorMessage()).not.toContain('3fa85f64');
     });
 
+    it('shows the dictionary text of NOTIFICATIONS_TRIGGER_ALREADY_EXISTS when creating', () => {
+      serviceStub.shouldFail = true;
+      serviceStub.failureError = codedError('NOTIFICATIONS_TRIGGER_ALREADY_EXISTS');
+
+      component.form.setValue({
+        triggerId: 'DUPLICATE_TRIGGER',
+        triggerName: 'Trigger Duplicado',
+        templateId: 'TPL_DUP',
+        status: 'ACTIVO',
+        channel: 'IN_APP',
+        modificationReason: 'Motivo prueba',
+      });
+      component.onSubmit();
+
+      expect(component.errorMessage()).toBe(
+        'Ya existe un disparador con ese identificador. Usá otro identificador o editá el existente.',
+      );
+    });
+
     it('handles backend error gracefully without clearing form inputs', () => {
       serviceStub.shouldFail = true;
 
@@ -194,7 +242,9 @@ describe('TriggerFormModalComponent', () => {
 
       component.onSubmit();
 
-      expect(component.errorMessage()).toBe('El identificador de disparador ya existe.');
+      expect(component.errorMessage()).toBe(
+        'Ya existe un disparador con ese identificador. Usá otro identificador o editá el existente.',
+      );
       expect(component.isSubmitting()).toBe(false);
       // Ensure form values are preserved
       expect(component.form.controls.triggerName.value).toBe('Trigger Duplicado');
@@ -284,14 +334,15 @@ describe('TriggerFormModalComponent', () => {
       component.form.controls.modificationReason.setValue('Intento deshabilitar');
       component.onSubmit();
 
-      expect(component.errorMessage()).toContain('obligatorio por política del sistema');
+      expect(component.errorMessage()).toContain(
+        'obligatorio para el funcionamiento de la plataforma',
+      );
       expect(serviceStub.updatePayload).toBeNull();
     });
 
-    it('translates backend error code SYSTEM_TRIGGER_CANNOT_BE_DISABLED and resets status to ACTIVO', () => {
+    it('shows the dictionary text of NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED and resets status to ACTIVO', () => {
       serviceStub.shouldFail = true;
-      serviceStub.failureCode = 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED';
-      serviceStub.failureMessage = 'Trigger cannot be disabled';
+      serviceStub.failureError = codedError('NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED');
 
       fixture.componentRef.setInput('trigger', {
         ...existingTrigger,
@@ -302,8 +353,8 @@ describe('TriggerFormModalComponent', () => {
       component.form.controls.modificationReason.setValue('Motivo auditoría');
       component.onSubmit();
 
-      expect(component.errorMessage()).toContain(
-        'El disparador es obligatorio para el sistema y no puede ser desactivado.',
+      expect(component.errorMessage()).toBe(
+        'Este disparador es obligatorio para el funcionamiento de la plataforma y no se puede desactivar.',
       );
       expect(component.form.controls.status.value).toBe('ACTIVO');
     });
