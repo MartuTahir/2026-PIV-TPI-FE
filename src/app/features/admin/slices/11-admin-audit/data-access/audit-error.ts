@@ -1,8 +1,9 @@
+import { I18nPort } from '../../../../../core/i18n';
 import { backofficeErrorStatus } from '../../08-resilience-error-api';
 
 /** What the audit screen shows for a failed query. */
 export interface AuditErrorView {
-  /** What happened and what to do, in Spanish, for the ADMIN. */
+  /** What happened and what to do, in the language of the ADMIN. */
   message: string;
   /** Whether retrying the same query can succeed. */
   retryable: boolean;
@@ -18,45 +19,42 @@ export interface AuditErrorView {
  * Only the status is read. The text of the answer is never shown: the Backoffice writes it in
  * English for its logs, and it may name internal fields or services.
  */
-export function describeAuditError(error: unknown): AuditErrorView {
+export function describeAuditError(error: unknown, i18n: I18nPort): AuditErrorView {
+  const t = (key: string): string => i18n.t(`admin.backoffice.audit.errors.${key}`);
   switch (backofficeErrorStatus(error)) {
     case 400:
       return {
-        message:
-          'Algún filtro de la búsqueda no es válido. Revisá las fechas y los demás filtros, y volvé a buscar.',
+        message: t('invalidFilter'),
         retryable: false,
       };
     case 401:
       return {
-        message: 'Tu sesión no es válida. Volvé a iniciar sesión.',
+        message: t('invalidSession'),
         retryable: false,
       };
     case 403:
       return {
-        message: 'No tenés permisos para ver la auditoría administrativa.',
+        message: t('forbidden'),
         retryable: false,
       };
     case 0:
       return {
-        message:
-          'No pudimos conectarnos con el Backoffice. Revisá tu conexión a internet y reintentá.',
+        message: t('network'),
         retryable: true,
       };
     case 503:
       return {
-        message: 'El Backoffice no está disponible. Reintentá en unos minutos.',
+        message: t('unavailable'),
         retryable: true,
       };
     case 502:
       return {
-        message:
-          'El Backoffice no pudo devolver el historial de auditoría a tiempo. Reintentá en unos instantes.',
+        message: t('timeout'),
         retryable: true,
       };
     default:
       return {
-        message:
-          'No se pudo cargar la auditoría administrativa. Reintentá en unos instantes; si sigue pasando, avisá al equipo de Backoffice.',
+        message: t('generic'),
         retryable: true,
       };
   }
