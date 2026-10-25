@@ -255,10 +255,26 @@ export class AdminAuditPageComponent {
 
   /** True while the history is being read for an export (FX-02). */
   readonly exporting = signal(false);
-  /** Notice of the last export, e.g. that the cap cut it short. */
-  readonly exportNotice = signal<string | null>(null);
-  /** Why the last export failed, if it did. */
-  readonly exportFailure = signal<AuditErrorView | null>(null);
+  /** Whether the last export was cut short by the cap. */
+  private readonly exportTruncated = signal(false);
+  /** The error the last export failed with, if it did; the words are made when they are read. */
+  private readonly exportError = signal<{ error: unknown; pdf: boolean } | null>(null);
+  /** Notice of the last export, e.g. that the cap cut it short, in the active language. */
+  readonly exportNotice = computed<string | null>(() => {
+    this.i18n.lang();
+    return this.exportTruncated()
+      ? this.i18n.t('admin.backoffice.audit.export.truncated', { max: MAX_EXPORT_ROWS })
+      : null;
+  });
+  /** Why the last export failed, if it did, in the active language. */
+  readonly exportFailure = computed<AuditErrorView | null>(() => {
+    this.i18n.lang();
+    const failed = this.exportError();
+    if (!failed) return null;
+    return failed.pdf
+      ? this.describePdfError(failed.error)
+      : describeAuditError(failed.error, this.i18n);
+  });
 
   /** Nothing to export while the page loads, after a failure or without records. */
   readonly exportDisabled = computed(
@@ -270,8 +286,8 @@ export class AdminAuditPageComponent {
    * the last export, which no longer describe what is on screen.
    */
   applyFilters(filters: AuditFilters): void {
-    this.exportNotice.set(null);
-    this.exportFailure.set(null);
+    this.exportTruncated.set(false);
+    this.exportError.set(null);
     this.closeChange();
     this.appliedFilters.set(filters);
     this.offset.set(0);
@@ -302,8 +318,8 @@ export class AdminAuditPageComponent {
       return;
     }
     this.exporting.set(true);
-    this.exportNotice.set(null);
-    this.exportFailure.set(null);
+    this.exportTruncated.set(false);
+    this.exportError.set(null);
     if (format === 'pdf') {
       this.exportPdf();
       return;
@@ -318,15 +334,11 @@ export class AdminAuditPageComponent {
       .subscribe({
         next: result => {
           this.saveExport(result, format);
-          this.exportNotice.set(
-            result.truncated
-              ? this.i18n.t('admin.backoffice.audit.export.truncated', { max: MAX_EXPORT_ROWS })
-              : null,
-          );
+          this.exportTruncated.set(result.truncated);
           this.exporting.set(false);
         },
         error: (error: unknown) => {
-          this.exportFailure.set(describeAuditError(error, this.i18n));
+          this.exportError.set({ error, pdf: false });
           this.exporting.set(false);
         },
       });
@@ -356,7 +368,7 @@ export class AdminAuditPageComponent {
           this.exporting.set(false);
         },
         error: (error: unknown) => {
-          this.exportFailure.set(this.describePdfError(error));
+          this.exportError.set({ error, pdf: true });
           this.exporting.set(false);
         },
       });

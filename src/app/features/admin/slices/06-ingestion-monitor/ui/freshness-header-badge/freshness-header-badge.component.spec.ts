@@ -14,7 +14,10 @@ import {
 const spanish = spanishI18n();
 
 /** The summary in Spanish, the language the assertions below read. */
-function summarizeFreshness(stats: SourceIngestionStats[], refreshFailed = false) {
+function summarizeFreshness(
+  stats: SourceIngestionStats[],
+  refreshFailed = false,
+): ReturnType<typeof summarize> {
   return summarize(stats, spanish, refreshFailed);
 }
 
