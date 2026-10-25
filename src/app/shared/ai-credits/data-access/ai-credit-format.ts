@@ -1,7 +1,22 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { ApiError } from '../../../core/models/problem-details.model';
-import { CreditDirection } from './ai-credit.models';
+import type { StatusFamily } from '../../../core/ui/status/status-tone';
+import { CreditAvailability, CreditDirection } from './ai-credit.models';
+
+/** Visual status family of an availability: only a real block reads as failed. */
+export function availabilityStatusTone(status: CreditAvailability['status']): StatusFamily {
+  switch (status) {
+    case 'INSUFFICIENT_BUDGET':
+      return 'failed';
+    case 'NOT_ENFORCED':
+      return 'idle';
+    case 'CHECK_ON_REQUEST':
+      return 'running';
+    default:
+      return 'attention';
+  }
+}
 
 /** Presentation only: preserve every reported digit, including fractional and negative zero. */
 export function formatCreditDecimal(

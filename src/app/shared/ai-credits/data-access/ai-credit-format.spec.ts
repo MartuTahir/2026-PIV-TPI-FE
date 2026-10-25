@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import {
+  availabilityStatusTone,
   creditErrorKey,
   creditRangeIsValid,
   creditLabelKey,
@@ -11,6 +12,14 @@ import {
 } from './ai-credit-format';
 
 describe('credit presentation', () => {
+  it('maps availability to a status family where only a real block reads as failed', () => {
+    expect(availabilityStatusTone('INSUFFICIENT_BUDGET')).toBe('failed');
+    expect(availabilityStatusTone('NOT_ENFORCED')).toBe('idle');
+    expect(availabilityStatusTone('CHECK_ON_REQUEST')).toBe('running');
+    expect(availabilityStatusTone('INITIALIZATION_REQUIRED')).toBe('attention');
+    expect(availabilityStatusTone('PENDING_COURSE_POOL')).toBe('attention');
+  });
+
   it('validates calendar dates and 366 inclusive UTC days without inventing year limits', () => {
     expect(creditRangeIsValid('', '')).toBe(true);
     expect(creditRangeIsValid('2024-01-01', '2024-12-31')).toBe(true);

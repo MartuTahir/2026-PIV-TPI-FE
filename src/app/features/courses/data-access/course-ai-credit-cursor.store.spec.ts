@@ -132,7 +132,9 @@ describe('CourseAiCreditCursorStore', () => {
     request('history').flush({}, { status, statusText: 'Denied' });
     await settle();
     expect(store.historyItems()).toEqual([]);
-    expect(store.historyNextCursor()).toBeNull();
+    store.moreHistory();
+    tick();
+    http.expectNone(() => true);
   });
   it('resets an invalid cursor on 422 and requests the first history page again', async () => {
     store.setHistoryQuery(HISTORY);
@@ -207,6 +209,35 @@ describe('CourseAiCreditCursorStore', () => {
     expect(next.request.params.get('cursor')).toBe('fresh-third');
     next.flush(students);
     await settle();
+  });
+  it('publishes nothing when a later page of a background refresh fails', async () => {
+    store.setStudentsQuery(QUERY);
+    tick();
+    request('students').flush({ ...students, next_cursor: 'old-second' });
+    await settle();
+    store.moreStudents();
+    tick();
+    request('students').flush({
+      ...students,
+      items: [{ ...students.items[0], student_id: 'second' }],
+      next_cursor: null,
+    });
+    await settle();
+    const previous = store.studentItems();
+    store.refreshStudentsInBackground();
+    tick();
+    request('students').flush({
+      ...students,
+      items: [{ ...students.items[0], student_id: 'replaced' }],
+      next_cursor: 'fresh-second',
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    request('students').flush({}, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(store.studentItems()).toEqual(previous);
+    expect(store.studentItems().some(item => item.studentId === 'replaced')).toBe(false);
   });
   it('keeps the previous snapshot on a background 503, cancels on context changes and clears denied data', async () => {
     store.setStudentsQuery(QUERY);

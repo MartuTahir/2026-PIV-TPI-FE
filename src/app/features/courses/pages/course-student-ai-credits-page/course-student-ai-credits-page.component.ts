@@ -22,7 +22,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import type { ProfessorCreditStudent } from '../../data-access/course-ai-credit.models';
+import type {
+  CourseCreditStudentQuery,
+  ProfessorCreditStudent,
+} from '../../data-access/course-ai-credit.models';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { creditErrorKey } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import type { CreditHistoryView } from '../../../../shared/ai-credits/data-access/ai-credit.models';
@@ -33,6 +36,7 @@ import {
   canRetryCourseCredits,
   createCourseCreditContext,
   refreshCourseCreditsAutomatically,
+  sameCreditQuery,
 } from '../../data-access/course-ai-credit-context';
 import { CourseAiCreditCursorStore } from '../../data-access/course-ai-credit-cursor.store';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
@@ -135,14 +139,14 @@ export class CourseStudentAiCreditsPageComponent {
       this.names()[this.context.studentId() ?? ''] ??
       this.i18n.t('courseAiCredits.students.unknownName'),
   );
-  private readonly retained = signal<{ key: string; data: ProfessorCreditStudent } | undefined>(
-    undefined,
-  );
+  private readonly retained = signal<
+    { query: CourseCreditStudentQuery; data: ProfessorCreditStudent } | undefined
+  >(undefined);
   readonly displayed = computed(() => {
     const query = this.studentQuery();
     if (!query || !canRetryCourseCredits(this.detail.error())) return undefined;
     const retained = this.retained();
-    return retained?.key === JSON.stringify(query) ? retained.data : undefined;
+    return retained && sameCreditQuery(retained.query, query) ? retained.data : undefined;
   });
   readonly historyQuery = computed(() => {
     const q = this.studentQuery();
@@ -156,9 +160,7 @@ export class CourseStudentAiCreditsPageComponent {
         }
       : undefined;
   });
-  readonly historyCurrent = computed(
-    () => JSON.stringify(this.cursor.historyContext()) === JSON.stringify(this.historyQuery()),
-  );
+  readonly historyCurrent = computed(() => this.cursor.isHistoryQuery(this.historyQuery()));
   constructor() {
     effect(() => {
       const query = this.studentQuery();
@@ -169,7 +171,7 @@ export class CourseStudentAiCreditsPageComponent {
       if (this.detail.status() === 'resolved' && this.detail.hasValue()) {
         const data = this.detail.value();
         if (data?.courseCohortId === query.cohortId && data.studentId === query.studentId)
-          this.retained.set({ key: JSON.stringify(query), data });
+          this.retained.set({ query, data });
       }
     });
     refreshCourseCreditsAutomatically(() => this.refresh());

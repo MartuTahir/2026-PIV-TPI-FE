@@ -31,9 +31,9 @@ describe('CourseCreditFinancialComponent', () => {
     fixture.detectChanges();
     expect(isDisclosureOpen(exactDisclosure)).toBe(true);
     expect(exactDisclosure?.textContent).toContain('42.000,000');
-    expect(text).toContain('0,42000000 USD');
+    expect(text).toContain('US$ 0,42');
     expect(text).toContain('no garantiza');
-    expect(text).not.toContain('0,06010000 USD');
+    expect(text).not.toContain('US$ 0,0601');
     const next = {
       ...data.financial.balance,
       debt: { credits: '1', exactCredits: '0.001', usd: '0.00000001' },
@@ -42,6 +42,6 @@ describe('CourseCreditFinancialComponent', () => {
     fixture.componentRef.setInput('balance', next);
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Deuda');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('0,00000001 USD');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('US$ 0,00000001');
   });
 });

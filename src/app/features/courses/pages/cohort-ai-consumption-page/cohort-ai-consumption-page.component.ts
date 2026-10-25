@@ -13,15 +13,13 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
-  GenericCard,
   GenericConfirmModal,
+  GenericDisclosure,
   GenericDrawer,
   GenericInput,
   GenericPagination,
@@ -38,6 +36,9 @@ import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
+import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
+import { CourseAiActivityComponent } from '../course-ai-activity/course-ai-activity.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import { CourseAiTopUpRunStore } from '../../data-access/course-ai-top-up-run.store';
 import {
@@ -81,12 +82,12 @@ const RANK_TO_AMOUNT = {
   standalone: true,
   imports: [
     CourseTabHeaderComponent,
-    RouterLink,
-    GenericButtonStyle,
+    CourseAiSectionNavComponent,
+    CourseAiActivityComponent,
     GenericButton,
     GenericCallout,
-    GenericCard,
     GenericConfirmModal,
+    GenericDisclosure,
     GenericDrawer,
     GenericInput,
     GenericPagination,
@@ -105,6 +106,8 @@ const RANK_TO_AMOUNT = {
 })
 export class CohortAiConsumptionPageComponent {
   readonly i18n = inject(I18nPort);
+  /** Approved help beside the budget concepts. */
+  protected readonly help = COURSES_HELP_TOPICS;
   private readonly service = inject(CourseAiConsumptionService);
   private readonly facade = inject(CohortContextFacade);
   private readonly destroyRef = inject(DestroyRef);
@@ -236,6 +239,18 @@ export class CohortAiConsumptionPageComponent {
     return rows;
   });
   readonly historicalCount = computed(() => this.allRows().filter(row => row.rosterMissing).length);
+  /** Roster students with a display name, shared with the period activity section. */
+  readonly rosterStudents = computed(() =>
+    this.roster.error()
+      ? []
+      : (this.roster.value()?.content ?? [])
+          .filter(student => Boolean(student.userId))
+          .map(student => ({ id: student.userId, name: getParticipantDisplayName(student) }))
+          .filter(student => student.name !== '—'),
+  );
+  readonly rosterNames = computed<Record<string, string>>(() =>
+    Object.fromEntries(this.rosterStudents().map(student => [student.id, student.name])),
+  );
   readonly activeRows = computed(() => this.allRows().filter(row => row.active));
   readonly filtered = computed(() => {
     const normalize = (value: string): string =>
@@ -418,6 +433,11 @@ export class CohortAiConsumptionPageComponent {
   /** Resolve page copy through the active institutional dictionary. */
   t(key: string, params?: Record<string, string | number>): string {
     return this.i18n.t(`courses.aiConsumption.${key}`, params);
+  }
+  /** A calendar day of the applied range as dd/mm/yyyy, read from its text so it never shifts. */
+  day(value: string): string {
+    const [year, month, date] = value.split('-');
+    return year && month && date ? `${date}/${month}/${year}` : value;
   }
   /** Format known costs while preserving the explicit unknown state. */
   money(value: string | null | undefined): string {

@@ -1,8 +1,9 @@
-import { effect, inject, untracked } from '@angular/core';
+import { computed, effect, inject, untracked } from '@angular/core';
 
 import {
   patchState,
   signalStore,
+  withComputed,
   withHooks,
   withMethods,
   withProps,
@@ -10,6 +11,7 @@ import {
 } from '@ngrx/signals';
 
 import { httpStatusOf } from '../../../core/interceptors/auth.interceptor';
+import { canRetryCourseCredits, sameCreditQuery } from './course-ai-credit-context';
 import type {
   CourseCreditQuery,
   CourseCreditHistoryQuery,
@@ -24,16 +26,24 @@ interface CursorState {
   studentsRefreshRequest:
     { query: CourseCreditQuery; pageCount: number; revision: number } | undefined;
   studentsCursor: string | undefined;
-  studentItems: ProfessorCreditStudent[];
+  loadedStudents: ProfessorCreditStudent[];
   studentsNextCursor: string | null;
   studentsAsOf: string | null;
   unconfirmedCandidates: number;
   historyContext: CourseCreditHistoryQuery | undefined;
   historyCursor: string | undefined;
-  historyItems: ProfessorCreditMovement[];
+  loadedHistory: ProfessorCreditMovement[];
   historyNextCursor: string | null;
   historyAsOf: string | null;
 }
+
+/** Adds a page to the records already loaded, replacing any record with the same key. */
+function mergeByKey<T>(loaded: T[], page: T[], key: (item: T) => string): T[] {
+  const unique = new Map(loaded.map(item => [key(item), item]));
+  for (const item of page) unique.set(key(item), item);
+  return [...unique.values()];
+}
+
 /** Page-local state: changing session, cohort, student, view or dates cancels the old cursor. */
 export const CourseAiCreditCursorStore = signalStore(
   withState<CursorState>({
@@ -41,13 +51,13 @@ export const CourseAiCreditCursorStore = signalStore(
     studentLoadedCursors: [],
     studentsRefreshRequest: undefined,
     studentsCursor: undefined,
-    studentItems: [],
+    loadedStudents: [],
     studentsNextCursor: null,
     studentsAsOf: null,
     unconfirmedCandidates: 0,
     historyContext: undefined,
     historyCursor: undefined,
-    historyItems: [],
+    loadedHistory: [],
     historyNextCursor: null,
     historyAsOf: null,
   }),
@@ -64,9 +74,30 @@ export const CourseAiCreditCursorStore = signalStore(
       return q ? { ...q, cursor: store.historyCursor() } : undefined;
     }),
   })),
+  withComputed(store => {
+    // A 401/403 hides personal records at once; nothing is shown again until the context changes.
+    const studentsDenied = computed(
+      () =>
+        !canRetryCourseCredits(store.studentsPage.error()) ||
+        !canRetryCourseCredits(store.studentsRefresh.error()),
+    );
+    const historyDenied = computed(() => !canRetryCourseCredits(store.historyPage.error()));
+    return {
+      studentItems: computed(() => (studentsDenied() ? [] : store.loadedStudents())),
+      historyItems: computed(() => (historyDenied() ? [] : store.loadedHistory())),
+    };
+  }),
   withMethods(store => ({
+    /** Whether the loaded students belong to this query (stale rows are never shown). */
+    isStudentsQuery(query: CourseCreditQuery | undefined): boolean {
+      return sameCreditQuery(store.studentsContext(), query);
+    },
+    /** Whether the loaded history belongs to this query (stale rows are never shown). */
+    isHistoryQuery(query: CourseCreditHistoryQuery | undefined): boolean {
+      return sameCreditQuery(store.historyContext(), query);
+    },
     setStudentsQuery(query: CourseCreditQuery | undefined): void {
-      if (JSON.stringify(query) === JSON.stringify(store.studentsContext())) return;
+      if (sameCreditQuery(query, store.studentsContext())) return;
       store.studentsRefresh.set(undefined);
       if (!query) store.studentsPage.set(undefined);
       patchState(store, {
@@ -74,19 +105,19 @@ export const CourseAiCreditCursorStore = signalStore(
         studentsRefreshRequest: undefined,
         studentLoadedCursors: [],
         studentsCursor: undefined,
-        studentItems: [],
+        loadedStudents: [],
         studentsNextCursor: null,
         studentsAsOf: null,
         unconfirmedCandidates: 0,
       });
     },
     setHistoryQuery(query: CourseCreditHistoryQuery | undefined): void {
-      if (JSON.stringify(query) === JSON.stringify(store.historyContext())) return;
+      if (sameCreditQuery(query, store.historyContext())) return;
       if (!query) store.historyPage.set(undefined);
       patchState(store, {
         historyContext: query,
         historyCursor: undefined,
-        historyItems: [],
+        loadedHistory: [],
         historyNextCursor: null,
         historyAsOf: null,
       });
@@ -115,7 +146,7 @@ export const CourseAiCreditCursorStore = signalStore(
         !store.studentsAsOf() ||
         store.studentsPage.isLoading() ||
         store.studentsRefresh.isLoading() ||
-        [401, 403].includes(httpStatusOf(store.studentsRefresh.error()) ?? 0) ||
+        !canRetryCourseCredits(store.studentsRefresh.error()) ||
         store.studentsPage.error()
       )
         return;
@@ -132,7 +163,7 @@ export const CourseAiCreditCursorStore = signalStore(
       patchState(store, {
         studentsCursor: undefined,
         studentLoadedCursors: [],
-        studentItems: [],
+        loadedStudents: [],
         studentsNextCursor: null,
         studentsAsOf: null,
         unconfirmedCandidates: 0,
@@ -143,7 +174,7 @@ export const CourseAiCreditCursorStore = signalStore(
       const first = store.historyCursor() === undefined;
       patchState(store, {
         historyCursor: undefined,
-        historyItems: [],
+        loadedHistory: [],
         historyNextCursor: null,
         historyAsOf: null,
       });
@@ -164,61 +195,44 @@ export const CourseAiCreditCursorStore = signalStore(
   })),
   withHooks({
     onInit(store): void {
+      // Effects only accumulate resolved pages; denied access is derived in withComputed.
       effect(() => {
-        if ([401, 403].includes(httpStatusOf(store.studentsRefresh.error()) ?? 0)) {
-          untracked(() =>
-            patchState(store, { studentItems: [], studentsNextCursor: null, studentsAsOf: null }),
-          );
-          return;
-        }
         if (store.studentsRefresh.status() !== 'resolved' || !store.studentsRefresh.hasValue())
           return;
         const pages = store.studentsRefresh.value();
         const last = pages?.at(-1)?.page;
         if (
           !last ||
-          JSON.stringify(store.studentsRefreshRequest()?.query) !==
-            JSON.stringify(store.studentsContext())
+          !sameCreditQuery(store.studentsRefreshRequest()?.query, store.studentsContext())
         )
           return;
-        untracked(() => {
-          const unique = new Map(
-            pages.flatMap(item => item.page.items).map(item => [item.studentId, item]),
-          );
+        untracked(() =>
           patchState(store, {
-            studentItems: [...unique.values()],
+            loadedStudents: mergeByKey(
+              [],
+              pages.flatMap(item => item.page.items),
+              item => item.studentId,
+            ),
             studentLoadedCursors: pages.map(item => item.cursor),
             studentsNextCursor: last.nextCursor,
             studentsAsOf: last.asOf,
             unconfirmedCandidates: last.unconfirmedCandidates,
-          });
-        });
+          }),
+        );
       });
       effect(() => {
-        if ([401, 403].includes(httpStatusOf(store.studentsPage.error()) ?? 0)) {
-          untracked(() =>
-            patchState(store, {
-              studentItems: [],
-              studentsNextCursor: null,
-              studentsAsOf: null,
-              unconfirmedCandidates: 0,
-            }),
-          );
-          return;
-        }
         if (store.studentsPage.status() !== 'resolved' || !store.studentsPage.hasValue()) return;
         const q = store.studentsContext();
         const page = store.studentsPage.value();
+        // Only a page of the current cohort is accepted.
         if (!q) return;
         if (page?.courseCohortId !== q.cohortId) return;
         untracked(() => {
-          const unique = new Map(store.studentItems().map(x => [x.studentId, x]));
-          for (const item of page.items) unique.set(item.studentId, item);
+          const cursor = store.studentsCursor();
+          const cursors = store.studentLoadedCursors();
           patchState(store, {
-            studentLoadedCursors: store.studentLoadedCursors().includes(store.studentsCursor())
-              ? store.studentLoadedCursors()
-              : [...store.studentLoadedCursors(), store.studentsCursor()],
-            studentItems: [...unique.values()],
+            studentLoadedCursors: cursors.includes(cursor) ? cursors : [...cursors, cursor],
+            loadedStudents: mergeByKey(store.loadedStudents(), page.items, item => item.studentId),
             studentsNextCursor: page.nextCursor,
             studentsAsOf: page.asOf,
             unconfirmedCandidates: page.unconfirmedCandidates,
@@ -226,15 +240,10 @@ export const CourseAiCreditCursorStore = signalStore(
         });
       });
       effect(() => {
-        if ([401, 403].includes(httpStatusOf(store.historyPage.error()) ?? 0)) {
-          untracked(() =>
-            patchState(store, { historyItems: [], historyNextCursor: null, historyAsOf: null }),
-          );
-          return;
-        }
         if (store.historyPage.status() !== 'resolved' || !store.historyPage.hasValue()) return;
         const q = store.historyContext();
         const page = store.historyPage.value();
+        // Only a page of the current cohort, student and view is accepted.
         if (!q) return;
         if (
           page?.courseCohortId !== q.cohortId ||
@@ -242,15 +251,17 @@ export const CourseAiCreditCursorStore = signalStore(
           page.view !== q.view
         )
           return;
-        untracked(() => {
-          const unique = new Map(store.historyItems().map(x => [x.studentId + ':' + x.id, x]));
-          for (const item of page.items) unique.set(item.studentId + ':' + item.id, item);
+        untracked(() =>
           patchState(store, {
-            historyItems: [...unique.values()],
+            loadedHistory: mergeByKey(
+              store.loadedHistory(),
+              page.items,
+              item => item.studentId + ':' + item.id,
+            ),
             historyNextCursor: page.nextCursor,
             historyAsOf: page.asOf,
-          });
-        });
+          }),
+        );
       });
     },
   }),

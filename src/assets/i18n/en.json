@@ -11832,6 +11832,27 @@
         "step1": "Under In progress you see the active courses you are currently taking, and under History your archived courses to review materials and grades.",
         "step2": "You can switch the layout between cards, rows, or the 3D harbor view.",
         "step3": "If you turn on “Open courses in Adventure Mode”, opening a course takes you straight to the interactive challenge map instead of the classic panel."
+      },
+      "aiEstimatedConsumption": {
+        "title": "Estimated consumption",
+        "step1": "AI cost recorded for this course since it started.",
+        "step2": "It may include usage that does not deduct student credits, such as moderation, and may be adjusted when final information arrives."
+      },
+      "aiAvailableToAllocate": {
+        "title": "Available to allocate",
+        "step1": "Course budget not yet assigned to any student.",
+        "step2": "It is not the balance students can use."
+      },
+      "aiStudentAvailableCredits": {
+        "title": "Available credits",
+        "step1": "Credits the student can use now.",
+        "step2": "Consumed and reserved credits are already deducted.",
+        "step3": "Seeing 0 does not always mean AI is blocked: it is checked each time it is used."
+      },
+      "aiReservedCredits": {
+        "title": "Reserved credits",
+        "step1": "Credits held while an AI operation is running or awaiting reconciliation.",
+        "step2": "They are not final consumption: they are confirmed or released when it finishes."
       }
     },
     "common": {
@@ -15681,7 +15702,7 @@
       "conflict": "The operation conflicts with the current state. Refresh the data and check the result before retrying.",
       "title": "Artificial intelligence",
       "description": "Manage the course's AI usage and budget.",
-      "overview": "Course budget",
+      "overview": "Course budget (cumulative)",
       "total": "Total budget (USD)",
       "spent": "Estimated usage (USD)",
       "available": "Available to allocate (USD)",
@@ -15756,7 +15777,11 @@
       "requiredLegend": "Fields marked with * are required.",
       "topUpReason": "Uniform allocation increase requested by the cohort teacher.",
       "tooMany": "This operation supports up to 500 active students.",
-      "partial": "Top-up confirmed for {{ success }} student(s); {{ failed }} pending. Retry the same amount to continue without repeating confirmed top-ups."
+      "partial": "Top-up confirmed for {{ success }} student(s); {{ failed }} pending. Retry the same amount to continue without repeating confirmed top-ups.",
+      "periodTitle": "Consumption in the period",
+      "appliedRange": "Applied period: from {{ from }} to {{ to }} (UTC).",
+      "periodCost": "Estimated cost in the period (USD)",
+      "overviewHint": "Totals since the course started; they do not change with the selected period."
     },
     "preview": {
       "routeTitle": "File preview",
@@ -15855,6 +15880,11 @@
         "dropzoneHint": "or click to choose it",
         "maxSize": "Up to {{ mb }} MB"
       }
+    },
+    "aiSections": {
+      "label": "Course AI sections",
+      "consumption": "Consumption",
+      "credits": "Credits"
     }
   },
   "attemptLaunch": {
@@ -23134,7 +23164,7 @@
         "INITIALIZATION_REQUIRED": "Your credit account is not initialized yet. Contact your teaching team.",
         "PENDING_COURSE_POOL": "Allocation is waiting for the course pool. Contact your teaching team.",
         "INSUFFICIENT_BUDGET": "The available budget is insufficient for new paid assistance. Contact your teaching team.",
-        "CHECK_ON_REQUEST": "The server will check balance, pricing and capacity when you request assistance. This status does not guarantee the next request can proceed."
+        "CHECK_ON_REQUEST": "Balance, pricing and capacity are checked when you request assistance. This status does not guarantee the next request can proceed."
       },
       "initialization": {
         "UNINITIALIZED": "Account awaiting initialization.",
@@ -23218,7 +23248,7 @@
     },
     "reservation": {
       "title": "Reservation details",
-      "description": "Server-reported amounts; the reservation is not added to consumption.",
+      "description": "The reservation is not added to consumption.",
       "original": "Original reservation",
       "held": "Currently held",
       "released": "Recorded release",
@@ -23263,7 +23293,7 @@
       "title": "How are my credits calculated?",
       "summary": "Budget, reservations and exact amounts.",
       "models": "Each request may use different models. Processed and generated tokens are physical statistics; models and their fallbacks may deduct different amounts of credits.",
-      "fractions": "The server calculates both integer and exact amounts. You may see zero while retaining a fraction; the displayed integer does not determine whether you can use AI.",
+      "fractions": "You may see zero while keeping a fraction of a credit; the displayed integer does not determine whether you can use AI.",
       "reservations": "A reservation protects balance before final usage is known. Later information may release balance or cause adjustments. Excluded institutional operations do not deduct this budget."
     },
     "errors": {
@@ -23277,10 +23307,9 @@
   },
   "courseAiCredits": {
     "title": "Credits",
-    "description": "Assistance credits and AI usage for this course.",
+    "description": "AI assistance credits of the course's students.",
     "studentTitle": "Student credits",
     "studentDescription": "Current balance, availability and student history in this course.",
-    "backToConsumption": "Back to AI usage and budgets",
     "backToCredits": "Back to course credits",
     "readOnly": "You can view this information, but cannot change it.",
     "financial": {
@@ -23291,7 +23320,7 @@
     },
     "period": {
       "title": "Activity period",
-      "description": "Without dates: tokens for the server-defined month and all history. Dates include both days and use UTC.",
+      "description": "Without dates: tokens for the current month and all history. Dates include both days and use UTC.",
       "granularity": "Group evolution by",
       "day": "Day",
       "week": "Week",
@@ -23305,7 +23334,7 @@
       "group": "Feature / period",
       "attempts": "Recorded attempts",
       "cost": "Cost in USD",
-      "costHint": "Server-reported cost. It may be partial and does not confirm the commercial rate.",
+      "costHint": "Estimated cost of recorded usage. It may be partial and does not confirm the commercial rate.",
       "incomplete": "{{ value }} · incomplete subtotal",
       "quality": "{{ reported }} attempts with reported tokens; {{ estimated }} estimated costs; {{ unknown }} unknown costs.",
       "domains": "Usage by feature",
@@ -23322,23 +23351,23 @@
     "students": {
       "title": "Spend per student",
       "name": "Student",
-      "detail": "View details",
       "unknownName": "Student name unavailable",
       "namesUnavailable": "Names could not be loaded. Amounts are still available.",
-      "empty": "No confirmed students with records",
-      "emptyHint": "Students may have no records. This list does not mean their balances are zero.",
-      "loaded": "{{ count }} students with records loaded.",
-      "cost": "Spent (USD)",
-      "consumed": "Credits consumed",
+      "cost": "Spent in the period (USD)",
+      "consumed": "Consumed",
       "domains": "On what",
       "moreDomains": "+{{ count }}",
-      "alert": "Notice",
-      "search": "Search student",
-      "searchPlaceholder": "Student name",
-      "searchClear": "Clear search",
+      "alert": "Status",
       "noLimit": "In this course credits do not limit AI use.",
       "noMatches": "No student in the list matches the search.",
-      "otherMatches": "Other course students with that name (no usage loaded in the list):"
+      "creditsTitle": "Credits per student",
+      "allocated": "Allocated",
+      "available": "Available",
+      "noRecords": "No AI records",
+      "noRecordsValue": "—",
+      "noStudents": "No students to show",
+      "uninitialized": "Account not initialized",
+      "noUsage": "No AI use in the period"
     },
     "history": {
       "period": "Period movements. Each page has its own observation time."
@@ -23347,21 +23376,6 @@
       "original": "Original amount",
       "currentHeld": "Currently held",
       "releasedAmount": "Recorded release"
-    },
-    "domains": {
-      "tutor": "Tutor",
-      "agent": "Agent",
-      "personalized_challenge": "Personalized challenge",
-      "evaluator": "Evaluation",
-      "rag": "Materials and RAG",
-      "moderation": "Moderation",
-      "generator": "Question generation",
-      "authoring": "Authoring",
-      "open_answer_grader": "Open-answer grading",
-      "practical_grader": "Practical grading",
-      "platform": "Platform",
-      "unattributed": "Unattributed",
-      "unknown": "Unidentified feature"
     },
     "layout": {
       "summary": "Overview",
@@ -23377,7 +23391,6 @@
       "consumedHint": "Consumed since the start, including adjustments.",
       "availableHint": "Available now for AI assistance.",
       "held": "{{ amount }} credits held for pending requests.",
-      "courseSummary": "Course credit balance",
       "accountDetails": "Account and availability details"
     },
     "activity": {
@@ -23393,11 +23406,14 @@
     },
     "autoRefresh": "Data refreshes automatically.",
     "summary": {
-      "title": "Course spend",
-      "cost": "Course spend in the period",
-      "topDomains": "Most spent on",
-      "noUsage": "No AI use in the period.",
       "updated": "Updated: {{ date }}"
+    },
+    "balance": {
+      "title": "Course credits",
+      "hint": "Current balance of every student account.",
+      "refreshFailed": "We could not update the credits. Showing the latest data received.",
+      "reservedTitle": "Reserved credits",
+      "equation": "Available = Allocated − Consumed − Reserved. It is computed with exact amounts, so the whole numbers shown may not add up exactly."
     }
   }
 }

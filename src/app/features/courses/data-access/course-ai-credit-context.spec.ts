@@ -74,12 +74,13 @@ describe('professor credit query context', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
     const i18n = TestBed.inject(I18nPort);
     expect(courseCreditUsd('900719925474099312345.00000001', i18n)).toBe(
-      '900.719.925.474.099.312.345,00000001 USD',
+      'US$ 900.719.925.474.099.312.345,00000001',
     );
     expect(courseCreditUsd(null, i18n)).toBe('Sin datos');
-    expect(courseCreditDomain('authoring', i18n)).toBe('Autoría');
-    expect(courseCreditDomain('practical_grader', i18n)).toBe('Corrección práctica');
-    expect(courseCreditDomain(null, i18n)).toBe(courseCreditDomain('future', i18n));
+    expect(courseCreditDomain('authoring', i18n)).toBe('Copiloto de autoría');
+    expect(courseCreditDomain('practical_grader', i18n)).toBe('Corrector de desafíos prácticos');
+    expect(courseCreditDomain(null, i18n)).toBe('Sin funcionalidad informada');
+    expect(courseCreditDomain('future', i18n)).toBe('future');
     expect(canRetryCourseCredits(new HttpErrorResponse({ status: 403 }))).toBe(false);
     expect(canRetryCourseCredits(new HttpErrorResponse({ status: 503 }))).toBe(true);
   });
@@ -89,6 +90,10 @@ describe('professor credit query context', () => {
     expect(compareCreditDecimal('10.5', '9.99999999')).toBeGreaterThan(0);
     expect(compareCreditDecimal('0.1', '0.10000000')).toBe(0);
     expect(compareCreditDecimal('900719925474099312345.00000001', '900719925474099312345')).toBe(1);
+    // Negative balances (debt) order below zero, and a larger debt is lower.
+    expect(compareCreditDecimal('-1', '0')).toBeLessThan(0);
+    expect(compareCreditDecimal('-10', '-2')).toBeLessThan(0);
+    expect(compareCreditDecimal('-0.000', '0')).toBe(0);
   });
 
   it('lists only used features, most expensive first, with unknown totals at their known cost', () => {
@@ -114,14 +119,21 @@ describe('professor credit query context', () => {
     expect(ordered.map(domain => domain.key)).toEqual(['tutor', 'practical_grader', 'moderation']);
   });
 
-  it('flags only debt or availability that limits the student', () => {
+  it('flags debt, a limiting availability or an uninitialized account, nothing else', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
     const i18n = TestBed.inject(I18nPort);
-    const student = (status: string, debt = '0.000'): ProfessorCreditStudent =>
+    const student = (
+      status: string,
+      debt = '0.000',
+      initializationStatus = 'READY',
+    ): ProfessorCreditStudent =>
       ({
         balance: { debt: { exactCredits: debt } },
-        availability: { status },
+        availability: { status, initializationStatus },
       }) as unknown as ProfessorCreditStudent;
+    expect(courseCreditStudentAlert(student('NOT_ENFORCED', '0.000', 'UNINITIALIZED'), i18n)).toBe(
+      'Cuenta sin inicializar',
+    );
     expect(courseCreditStudentAlert(student('NOT_ENFORCED'), i18n)).toBe('');
     expect(courseCreditStudentAlert(student('CHECK_ON_REQUEST'), i18n)).toBe('');
     expect(courseCreditStudentAlert(student('INSUFFICIENT_BUDGET'), i18n)).toBe(

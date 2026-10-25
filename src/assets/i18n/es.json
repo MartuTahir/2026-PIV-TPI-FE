@@ -11832,6 +11832,27 @@
         "step1": "En En curso ves las materias activas que estás cursando ahora y en Historial las cursadas archivadas para consultar su material y tus notas.",
         "step2": "Podés alternar la vista entre tarjetas, filas o el puerto 3D.",
         "step3": "Si activás «Abrir cursos en Modo Aventura», al entrar a un curso vas directo al mapa interactivo de desafíos en lugar del panel clásico."
+      },
+      "aiEstimatedConsumption": {
+        "title": "Consumido estimado",
+        "step1": "Costo de IA registrado para este curso desde que empezó.",
+        "step2": "Puede incluir usos que no descuentan créditos a los alumnos, como la moderación, y puede ajustarse cuando llegue la información final."
+      },
+      "aiAvailableToAllocate": {
+        "title": "Disponible para asignar",
+        "step1": "Presupuesto del curso que todavía no se asignó a ningún alumno.",
+        "step2": "No es el saldo que los alumnos pueden usar."
+      },
+      "aiStudentAvailableCredits": {
+        "title": "Créditos disponibles",
+        "step1": "Créditos que el alumno puede usar ahora.",
+        "step2": "Ya descuentan lo consumido y lo reservado.",
+        "step3": "Ver 0 no siempre significa que no pueda usar IA: se verifica cada vez que la usa."
+      },
+      "aiReservedCredits": {
+        "title": "Créditos reservados",
+        "step1": "Créditos retenidos mientras una operación de IA está en curso o pendiente de conciliación.",
+        "step2": "No son consumo definitivo: al terminar se confirman o se liberan."
       }
     },
     "common": {
@@ -15681,7 +15702,7 @@
       "conflict": "La operación entró en conflicto con el estado actual. Actualizá los datos y revisá el resultado antes de reintentar.",
       "title": "Inteligencia artificial",
       "description": "Gestioná el consumo y presupuesto de IA del curso.",
-      "overview": "Presupuesto del curso",
+      "overview": "Presupuesto del curso (acumulado)",
       "total": "Presupuesto total (USD)",
       "spent": "Consumido estimado (USD)",
       "available": "Disponible para asignar (USD)",
@@ -15756,7 +15777,11 @@
       "requiredLegend": "Los campos con * son obligatorios.",
       "topUpReason": "Incremento uniforme de asignación solicitado por el docente desde la cohorte.",
       "tooMany": "La operación admite hasta 500 alumnos activos.",
-      "partial": "Recarga confirmada para {{ success }} alumno(s); {{ failed }} pendiente(s). Reintentá el mismo monto para continuar sin repetir las recargas confirmadas."
+      "partial": "Recarga confirmada para {{ success }} alumno(s); {{ failed }} pendiente(s). Reintentá el mismo monto para continuar sin repetir las recargas confirmadas.",
+      "periodTitle": "Consumo del período",
+      "appliedRange": "Período aplicado: del {{ from }} al {{ to }} (UTC).",
+      "periodCost": "Costo estimado del período (USD)",
+      "overviewHint": "Totales desde el inicio del curso; no cambian con el período elegido."
     },
     "preview": {
       "routeTitle": "Vista previa del archivo",
@@ -15855,6 +15880,11 @@
         "dropzoneHint": "o hacé clic para elegirlo",
         "maxSize": "Hasta {{ mb }} MB"
       }
+    },
+    "aiSections": {
+      "label": "Secciones de IA del curso",
+      "consumption": "Consumo",
+      "credits": "Créditos"
     }
   },
   "attemptLaunch": {
@@ -23134,7 +23164,7 @@
         "INITIALIZATION_REQUIRED": "Tu cuenta de créditos todavía no está inicializada. Consultá al equipo docente.",
         "PENDING_COURSE_POOL": "La asignación está pendiente de la bolsa del curso. Consultá al equipo docente.",
         "INSUFFICIENT_BUDGET": "El presupuesto disponible no alcanza para nuevos usos pagos. Consultá al equipo docente.",
-        "CHECK_ON_REQUEST": "El servidor verificará saldo, precio y capacidad al pedir asistencia. Este estado no garantiza que la próxima solicitud pueda realizarse."
+        "CHECK_ON_REQUEST": "Al pedir asistencia se verifican saldo, precio y capacidad. Este estado no garantiza que la próxima solicitud pueda realizarse."
       },
       "initialization": {
         "UNINITIALIZED": "Cuenta pendiente de inicialización.",
@@ -23218,7 +23248,7 @@
     },
     "reservation": {
       "title": "Detalle de la reserva",
-      "description": "Importes informados por el servidor; la reserva no se suma al consumo.",
+      "description": "La reserva no se suma al consumo.",
       "original": "Reserva original",
       "held": "Retenido actualmente",
       "released": "Liberación registrada",
@@ -23263,7 +23293,7 @@
       "title": "¿Cómo se calculan mis créditos?",
       "summary": "Presupuesto, reservas y detalle exacto.",
       "models": "Cada solicitud puede usar distintos modelos. Los tokens procesados y generados son estadísticas físicas; los modelos y sus respaldos pueden descontar distintas cantidades de créditos.",
-      "fractions": "Los enteros y el detalle exacto vienen calculados por el servidor. Podés ver cero y conservar una fracción; el entero visible no decide si podés usar IA.",
+      "fractions": "Podés ver cero y conservar una fracción de crédito; el entero visible no decide si podés usar IA.",
       "reservations": "Una reserva protege saldo antes de conocer el consumo definitivo. La información posterior puede liberar saldo o generar ajustes. Las operaciones institucionales excluidas no descuentan este presupuesto."
     },
     "errors": {
@@ -23277,10 +23307,9 @@
   },
   "courseAiCredits": {
     "title": "Créditos",
-    "description": "Créditos de asistencia y consumo de IA del curso.",
+    "description": "Créditos de asistencia con IA de los alumnos del curso.",
     "studentTitle": "Créditos del alumno",
     "studentDescription": "Saldo actual, disponibilidad e historial del alumno en este curso.",
-    "backToConsumption": "Volver a consumo y presupuesto de IA",
     "backToCredits": "Volver a créditos del curso",
     "readOnly": "Podés consultar estos datos, pero no modificarlos.",
     "financial": {
@@ -23291,7 +23320,7 @@
     },
     "period": {
       "title": "Período de actividad",
-      "description": "Sin fechas: tokens del mes definido por el servidor y todo el historial. Las fechas incluyen ambos días y usan UTC.",
+      "description": "Sin fechas: tokens del mes en curso y todo el historial. Las fechas incluyen ambos días y usan UTC.",
       "granularity": "Agrupar evolución por",
       "day": "Día",
       "week": "Semana",
@@ -23305,7 +23334,7 @@
       "group": "Funcionalidad / período",
       "attempts": "Intentos registrados",
       "cost": "Costo en USD",
-      "costHint": "Costo informado por el servidor. Puede ser parcial y no confirma la tarifa comercial.",
+      "costHint": "Costo estimado del uso registrado. Puede ser parcial y no confirma la tarifa comercial.",
       "incomplete": "{{ value }} · subtotal incompleto",
       "quality": "{{ reported }} intentos con tokens reportados; {{ estimated }} costos estimados; {{ unknown }} costos desconocidos.",
       "domains": "Consumo por funcionalidad",
@@ -23322,23 +23351,23 @@
     "students": {
       "title": "Gasto por alumno",
       "name": "Alumno",
-      "detail": "Ver detalle",
       "unknownName": "Nombre del alumno no disponible",
       "namesUnavailable": "No pudimos cargar los nombres. Los importes siguen disponibles.",
-      "empty": "Sin alumnos confirmados con registros",
-      "emptyHint": "Puede haber alumnos sin registros. Esta lista no indica que sus saldos sean cero.",
-      "loaded": "{{ count }} alumnos con registros cargados.",
-      "cost": "Gastó (USD)",
-      "consumed": "Créditos consumidos",
+      "cost": "Gastó en el período (USD)",
+      "consumed": "Consumidos",
       "domains": "En qué",
       "moreDomains": "+{{ count }}",
-      "alert": "Aviso",
-      "search": "Buscar alumno",
-      "searchPlaceholder": "Nombre del alumno",
-      "searchClear": "Limpiar búsqueda",
+      "alert": "Estado",
       "noLimit": "En este curso los créditos no limitan el uso de IA.",
       "noMatches": "Ningún alumno de la lista coincide con la búsqueda.",
-      "otherMatches": "Otros alumnos del curso con ese nombre (sin consumo cargado en la lista):"
+      "creditsTitle": "Créditos por alumno",
+      "allocated": "Asignados",
+      "available": "Disponibles",
+      "noRecords": "Sin registros en IA",
+      "noRecordsValue": "—",
+      "noStudents": "Sin alumnos para mostrar",
+      "uninitialized": "Cuenta sin inicializar",
+      "noUsage": "Sin uso de IA en el período"
     },
     "history": {
       "period": "Movimientos del período. Cada página tiene su fecha de consulta."
@@ -23347,21 +23376,6 @@
       "original": "Importe original",
       "currentHeld": "Retenido actualmente",
       "releasedAmount": "Liberación acreditada"
-    },
-    "domains": {
-      "tutor": "Tutor",
-      "agent": "Agente",
-      "personalized_challenge": "Desafío personalizado",
-      "evaluator": "Evaluación",
-      "rag": "Material y RAG",
-      "moderation": "Moderación",
-      "generator": "Generación de preguntas",
-      "authoring": "Autoría",
-      "open_answer_grader": "Corrección de respuesta abierta",
-      "practical_grader": "Corrección práctica",
-      "platform": "Plataforma",
-      "unattributed": "Sin atribución",
-      "unknown": "Funcionalidad sin identificar"
     },
     "layout": {
       "summary": "Resumen",
@@ -23377,7 +23391,6 @@
       "consumedHint": "Consumidos desde el inicio, con ajustes aplicados.",
       "availableHint": "Disponibles ahora para asistencia con IA.",
       "held": "{{ amount }} créditos reservados para solicitudes pendientes.",
-      "courseSummary": "Saldo de créditos del curso",
       "accountDetails": "Detalle de la cuenta y disponibilidad"
     },
     "activity": {
@@ -23393,11 +23406,14 @@
     },
     "autoRefresh": "Los datos se actualizan automáticamente.",
     "summary": {
-      "title": "Gasto del curso",
-      "cost": "Gasto del curso en el período",
-      "topDomains": "Lo que más gastó",
-      "noUsage": "Sin uso de IA en el período.",
       "updated": "Actualizado: {{ date }}"
+    },
+    "balance": {
+      "title": "Créditos del curso",
+      "hint": "Saldo actual de todas las cuentas de alumnos.",
+      "refreshFailed": "No pudimos actualizar los créditos. Se muestran los últimos datos obtenidos.",
+      "reservedTitle": "Créditos reservados",
+      "equation": "Disponibles = Asignados − Consumidos − Reservados. Se calcula con importes exactos, por eso los enteros que se muestran pueden no cerrar exactamente."
     }
   }
 }

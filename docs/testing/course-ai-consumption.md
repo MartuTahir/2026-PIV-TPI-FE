@@ -51,3 +51,7 @@ Local integration was also exercised against isolated Courses and LLM services t
 For the previously published head `582ae165`, the author ran `npm run verify`; its `local-verify` status refers to that tree. A later code change requires fresh validation for its own tree. Focused checks while editing are not equivalent to full verify or CI. Production endpoint availability, actual gateway authorization and coverage above 90% must not be inferred from the local regression suite; no coverage measurement was produced by these checks. Before merging, check the current commit's verification and build statuses separately.
 
 The local `.angular/ai-consumption-preview/` is an ignored visual experiment. Its bootstrap, sample names, mock balances and translations are not production deliverables. The approved interface is implemented in `src/app/features/courses/pages/cohort-ai-consumption-page/`.
+
+## Consumption and Credits sections (PR #1442)
+
+This page is now the **Consumption** section of the course AI area, next to **Credits**. Its allocation, top-up, permission and validation logic is unchanged; the template order changed (period filter and cost first, then features, evolution, spend per student, providers in a disclosure, and the cumulative budget with the student budgets). See `course-ai-credits.md`, section _Consumption and Credits sections_, for what each section shows, its endpoints and the pending credit-denominated administration.

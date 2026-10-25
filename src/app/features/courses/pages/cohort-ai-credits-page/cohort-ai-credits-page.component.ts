@@ -2,25 +2,22 @@ import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
   effect,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericDisclosure,
   GenericEmptyState,
   GenericInput,
-  GenericSearchField,
+  GenericPagination,
   GenericSkeleton,
-  GenericStat,
   GenericTable,
   GenericTableCell,
   type GenericTableColumn,
@@ -28,36 +25,35 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import type { ProfessorCreditSummary } from '../../data-access/course-ai-credit.models';
+import type {
+  CourseCreditQuery,
+  ProfessorCreditSummary,
+} from '../../data-access/course-ai-credit.models';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   creditErrorKey,
   formatCreditDecimal,
+  hasCreditValue,
 } from '../../../../shared/ai-credits/data-access/ai-credit-format';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { CreditAmountComponent } from '../../../../shared/ai-credits/ui/credit-amount/credit-amount.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
+  COURSE_CREDIT_TABLE_PAGE_SIZE,
   canRetryCourseCredits,
   compareCreditDecimal,
-  courseCreditCost,
-  courseCreditDomain,
-  courseCreditDomainsByCost,
   courseCreditStudentAlert,
   createCourseCreditContext,
-  knownCourseCreditCost,
+  loadAllCourseCreditStudents,
   refreshCourseCreditsAutomatically,
+  sameCreditQuery,
 } from '../../data-access/course-ai-credit-context';
 import { CourseAiCreditCursorStore } from '../../data-access/course-ai-credit-cursor.store';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
-
-/** Features named in a student row before folding the rest into "+N". */
-const ROW_DOMAINS = 2;
-/** Features named in the course summary. */
-const COURSE_DOMAINS = 3;
-/** Roster matches listed under the table when the student has no loaded row. */
-const ROSTER_MATCHES = 8;
+import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 /** Case- and accent-insensitive text for the name search. */
 function searchable(value: string): string {
@@ -68,9 +64,29 @@ function searchable(value: string): string {
     .trim();
 }
 
+type CreditField = 'allocated' | 'consumed' | 'available';
+/** Sortable credit columns and the exact backend amount each one orders by. */
+const CREDIT_SORT_FIELDS: Readonly<Record<string, CreditField>> = {
+  allocatedRank: 'allocated',
+  consumedRank: 'consumed',
+  availableRank: 'available',
+};
+type CreditSortKey = 'name' | 'allocatedRank' | 'consumedRank' | 'availableRank';
+interface CreditStudent {
+  id: string;
+  name: string;
+  /** Exact amounts for ordering; null when the student has no credit records. */
+  values: Record<CreditField, string> | null;
+  allocated: string;
+  consumed: string;
+  available: string;
+  alert: string;
+}
+
 /**
- * Course credits for professors: what the course spent, on what, and how much each student spent.
- * Movements, reservations and evolution live in each student's detail.
+ * Course credits for professors, read only: the course balance in credits and each student's
+ * assigned, consumed and available credits. Spending in USD lives in the Consumption section;
+ * allocations stay there too until the backend accepts amounts in credits.
  */
 @Component({
   selector: 'app-cohort-ai-credits-page',
@@ -78,20 +94,20 @@ function searchable(value: string): string {
     DatePipe,
     RouterLink,
     TPipe,
-    BackLinkComponent,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericDisclosure,
     GenericEmptyState,
     GenericInput,
-    GenericSearchField,
+    GenericPagination,
     GenericSkeleton,
-    GenericStat,
     GenericTable,
     GenericTableCell,
     ErrorStateComponent,
     CourseTabHeaderComponent,
+    CourseAiSectionNavComponent,
+    CreditAmountComponent,
+    HelpHintComponent,
   ],
   providers: [CourseAiCreditCursorStore],
   templateUrl: './cohort-ai-credits-page.component.html',
@@ -100,11 +116,13 @@ function searchable(value: string): string {
 })
 export class CohortAiCreditsPageComponent {
   readonly i18n = inject(I18nPort);
+  /** Approved help beside the credit concepts. */
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly context = createCourseCreditContext();
   readonly cursor = inject(CourseAiCreditCursorStore);
   private readonly service = inject(CourseAiCreditsService);
-  private readonly router = inject(Router);
   readonly search = signal('');
+  private readonly table = viewChild<GenericTable>('creditsTable');
   readonly roster = inject(CourseAiConsumptionService).studentsRosterResource(
     () => this.context.query()?.cohortId,
   );
@@ -121,93 +139,114 @@ export class CohortAiCreditsPageComponent {
   );
   readonly errorKey = creditErrorKey;
   readonly canRetry = canRetryCourseCredits;
-  private readonly fromControl = viewChild<GenericInput, ElementRef<HTMLElement>>('fromControl', {
-    read: ElementRef,
-  });
-  private readonly toControl = viewChild<GenericInput, ElementRef<HTMLElement>>('toControl', {
-    read: ElementRef,
-  });
-  applyRange(): void {
-    if (!this.context.applyRange())
-      (this.context.from() ? this.toControl() : this.fromControl())?.nativeElement
-        .querySelector('input')
-        ?.focus();
-  }
+  /** Main indicators; reserved credits are secondary detail (held, not consumed). */
+  readonly balanceKeys = ['allocated', 'consumed', 'available'] as const;
   readonly summary = this.service.summaryResource(this.context.query);
-  private readonly retained = signal<{ key: string; data: ProfessorCreditSummary } | undefined>(
-    undefined,
-  );
+  private readonly retained = signal<
+    { query: CourseCreditQuery; data: ProfessorCreditSummary } | undefined
+  >(undefined);
+  /** Last summary of this query: it stays during a refresh or a temporary failure, not a denial. */
   readonly displayed = computed(() => {
     const query = this.context.query();
     if (!query || !canRetryCourseCredits(this.summary.error())) return undefined;
     const retained = this.retained();
-    return retained?.key === JSON.stringify(query) ? retained.data : undefined;
+    return retained && sameCreditQuery(retained.query, query) ? retained.data : undefined;
   });
-  /** Course cost for the period, as reported (an unknown total shows its known subtotal). */
-  readonly courseCost = computed(() => {
-    const data = this.displayed();
-    return data ? courseCreditCost(data.physical.totals.costs, this.i18n) : '';
+  readonly hasDebt = computed(() => {
+    const balance = this.displayed()?.financial.balance;
+    return (
+      !!balance &&
+      (hasCreditValue(balance.debt.exactCredits) ||
+        hasCreditValue(balance.commitmentShortfall.exactCredits))
+    );
   });
-  /** The features that cost the most in the period, most expensive first. */
-  readonly courseTopDomains = computed(() =>
-    courseCreditDomainsByCost(this.displayed()?.physical.domains ?? [])
-      .slice(0, COURSE_DOMAINS)
-      .map(domain => ({
-        key: domain.key ?? 'unknown',
-        label: courseCreditDomain(domain.key, this.i18n),
-        cost: courseCreditCost(domain.totals.costs, this.i18n),
-      })),
-  );
-  readonly studentsCurrent = computed(
-    () => JSON.stringify(this.cursor.studentsContext()) === JSON.stringify(this.context.query()),
+  readonly studentsCurrent = computed(() => this.cursor.isStudentsQuery(this.context.query()));
+  /** Every page is read before the table is shown, so search, order and pages cover everyone. */
+  readonly allLoaded = computed(
+    () =>
+      this.studentsCurrent() &&
+      this.cursor.studentsAsOf() !== null &&
+      this.cursor.studentsNextCursor() === null,
   );
   private readonly loadedStudents = computed(() =>
     this.studentsCurrent() ? this.cursor.studentItems() : [],
   );
-  /** Loaded students, highest spend first by the backend's cost figures. */
-  readonly studentRows = computed<GenericTableRow[]>(() =>
-    [...this.loadedStudents()]
-      .sort((a, b) =>
-        compareCreditDecimal(
-          knownCourseCreditCost(b.physical.totals.costs),
-          knownCourseCreditCost(a.physical.totals.costs),
-        ),
-      )
-      .map(student => {
-        const domains = courseCreditDomainsByCost(student.physical.domains);
-        const named = domains
-          .slice(0, ROW_DOMAINS)
-          .map(domain => courseCreditDomain(domain.key, this.i18n))
-          .join(' · ');
-        const rest = domains.length - ROW_DOMAINS;
-        return {
-          id: student.studentId,
-          name:
-            this.names()[student.studentId] ?? this.i18n.t('courseAiCredits.students.unknownName'),
-          cost: courseCreditCost(student.physical.totals.costs, this.i18n),
-          domains:
-            rest > 0
-              ? `${named} ${this.i18n.t('courseAiCredits.students.moreDomains', { count: rest })}`
-              : named,
-          consumed: formatCreditDecimal(student.balance.consumed.credits, this.i18n.locale()),
-          alert: courseCreditStudentAlert(student, this.i18n),
-        };
-      }),
-  );
-  readonly filteredRows = computed(() => {
-    const term = searchable(this.search());
-    return term
-      ? this.studentRows().filter(row => searchable(String(row['name'])).includes(term))
-      : this.studentRows();
+  readonly pageSize = COURSE_CREDIT_TABLE_PAGE_SIZE;
+  readonly page = signal(0);
+  readonly sort = signal<{ key: CreditSortKey; direction: 'asc' | 'desc' }>({
+    key: 'name',
+    direction: 'asc',
   });
-  /** Course students that match the search but have no loaded row: their detail can still open. */
-  readonly rosterMatches = computed(() => {
+  /**
+   * Students with credit records, plus roster students without any (shown as "no records", never
+   * as zero). Rows are keyed by student id, so nobody is listed twice.
+   */
+  private readonly allRows = computed<CreditStudent[]>(() => {
+    const locale = this.i18n.locale();
+    const rows = this.loadedStudents().map((student): CreditStudent => ({
+      id: student.studentId,
+      name: this.names()[student.studentId] ?? this.i18n.t('courseAiCredits.students.unknownName'),
+      values: {
+        allocated: student.balance.allocated.exactCredits,
+        consumed: student.balance.consumed.exactCredits,
+        available: student.balance.available.exactCredits,
+      },
+      allocated: formatCreditDecimal(student.balance.allocated.credits, locale),
+      consumed: formatCreditDecimal(student.balance.consumed.credits, locale),
+      available: formatCreditDecimal(student.balance.available.credits, locale),
+      alert: courseCreditStudentAlert(student, this.i18n),
+    }));
+    const loaded = new Set(rows.map(row => row.id));
+    const empty = this.i18n.t('courseAiCredits.students.noRecordsValue');
+    for (const student of this.rosterStudents()) {
+      if (loaded.has(student.id)) continue;
+      rows.push({
+        id: student.id,
+        name: student.name,
+        values: null,
+        allocated: empty,
+        consumed: empty,
+        available: empty,
+        alert: this.i18n.t('courseAiCredits.students.noRecords'),
+      });
+    }
+    return rows;
+  });
+  readonly filtered = computed(() => {
     const term = searchable(this.search());
-    if (!term) return [];
-    const loaded = new Set(this.loadedStudents().map(student => student.studentId));
-    return this.rosterStudents()
-      .filter(student => !loaded.has(student.id) && searchable(student.name).includes(term))
-      .slice(0, ROSTER_MATCHES);
+    const rows = this.allRows().filter(row => searchable(row.name).includes(term));
+    const { key, direction } = this.sort();
+    const factor = direction === 'asc' ? 1 : -1;
+    const locale = this.i18n.locale();
+    return rows.sort((a, b) => {
+      if (key === 'name') return a.name.localeCompare(b.name, locale) * factor;
+      const field = CREDIT_SORT_FIELDS[key];
+      // Students without records go last in both directions: no record is not zero.
+      if (!a.values) return b.values ? 1 : a.name.localeCompare(b.name, locale);
+      if (!b.values) return -1;
+      return compareCreditDecimal(a.values[field], b.values[field]) * factor;
+    });
+  });
+  /** One page reaches the kit; the rank keeps its own column sort equal to the page order. */
+  readonly rows = computed<GenericTableRow[]>(() => {
+    const start = this.page() * this.pageSize;
+    const desc = this.sort().direction === 'desc';
+    return this.filtered()
+      .slice(start, start + this.pageSize)
+      .map((row, index, page) => {
+        const rank = desc ? page.length - index : index;
+        return {
+          id: row.id,
+          name: row.name,
+          allocated: row.allocated,
+          consumed: row.consumed,
+          available: row.available,
+          alert: row.alert,
+          allocatedRank: rank,
+          consumedRank: rank,
+          availableRank: rank,
+        };
+      });
   });
   /** One course-level note instead of repeating "no limit" on every row. */
   readonly noLimit = computed(() => {
@@ -218,31 +257,32 @@ export class CohortAiCreditsPageComponent {
     );
   });
   readonly studentColumns = computed<GenericTableColumn[]>(() => [
-    { key: 'name', header: this.i18n.t('courseAiCredits.students.name') },
-    { key: 'cost', header: this.i18n.t('courseAiCredits.students.cost'), align: 'right' },
-    { key: 'domains', header: this.i18n.t('courseAiCredits.students.domains') },
-    {
-      key: 'consumed',
-      header: this.i18n.t('courseAiCredits.students.consumed'),
-      align: 'right',
-      priority: 'secondary',
-    },
-    ...(this.studentRows().some(row => row['alert'])
+    { key: 'name', header: this.i18n.t('courseAiCredits.students.name'), sortable: true },
+    ...(['allocated', 'consumed', 'available'] as const).map(key => ({
+      key: key + 'Rank',
+      header: this.i18n.t('courseAiCredits.students.' + key),
+      align: 'right' as const,
+      sortable: true,
+    })),
+    ...(this.allRows().some(row => row.alert)
       ? [{ key: 'alert', header: this.i18n.t('courseAiCredits.students.alert') }]
       : []),
   ]);
-  studentLink(studentId: string): string[] {
-    return [
-      '/courses',
-      this.context.cohortId() ?? '',
-      'ai-consumption',
-      'credits',
-      'students',
-      studentId,
-    ];
+  /** Names start A to Z; credit columns start with the highest amount. */
+  onSort(event: { key: string; direction: 'asc' | 'desc' }): void {
+    if (event.key !== 'name' && !(event.key in CREDIT_SORT_FIELDS)) return;
+    const key = event.key as CreditSortKey;
+    const current = this.sort();
+    const first = key === 'name' ? 'asc' : 'desc';
+    const direction = current.key === key ? (current.direction === 'asc' ? 'desc' : 'asc') : first;
+    this.sort.set({ key, direction });
+    this.page.set(0);
+    this.table()?.sortKey.set(key);
+    this.table()?.sortDir.set(direction);
   }
-  openStudent(row: GenericTableRow): void {
-    void this.router.navigate(this.studentLink(String(row['id'])));
+  /** Relative to this page's route, so it does not repeat the course path. */
+  studentLink(studentId: string): string[] {
+    return ['students', studentId];
   }
   constructor() {
     effect(() => {
@@ -253,8 +293,7 @@ export class CohortAiCreditsPageComponent {
       }
       if (this.summary.status() === 'resolved' && this.summary.hasValue()) {
         const data = this.summary.value();
-        if (data?.courseCohortId === query.cohortId)
-          this.retained.set({ key: JSON.stringify(query), data });
+        if (data?.courseCohortId === query.cohortId) this.retained.set({ query, data });
       }
     });
     refreshCourseCreditsAutomatically(() => this.refresh());
@@ -266,6 +305,11 @@ export class CohortAiCreditsPageComponent {
       }
     });
     effect(() => this.cursor.setStudentsQuery(this.context.query()));
+    loadAllCourseCreditStudents(this.cursor, () => this.studentsCurrent());
+    effect(() => {
+      this.search();
+      this.page.set(0);
+    });
   }
   refresh(): void {
     if (

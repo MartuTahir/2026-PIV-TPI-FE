@@ -19,7 +19,7 @@ describe('CourseCreditPhysicalComponent', () => {
     fixture.componentRef.setInput('report', data.physical);
     fixture.detectChanges();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('0,06010000 USD');
+    expect(text).toContain('US$ 0,0601');
     expect(text).toContain('incompleto');
     const disclosures = [
       ...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-disclosure'),
@@ -29,8 +29,8 @@ describe('CourseCreditPhysicalComponent', () => {
     disclosureToggle(disclosures[0])!.click();
     fixture.detectChanges();
     expect(isDisclosureOpen(disclosures[0])).toBe(true);
-    expect(text).toContain('Corrección práctica');
-    expect(text).toContain('Moderación');
+    expect(text).toContain('Corrector de desafíos prácticos');
+    expect(text).toContain('Moderador');
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('generic-table')).toHaveLength(
       1,
     );
@@ -49,8 +49,10 @@ describe('CourseCreditPhysicalComponent', () => {
     data.physical.domains[1].key = null;
     fixture.componentRef.setInput('report', { ...data.physical });
     fixture.detectChanges();
+    // Same labels as AI consumption: a new domain stays traceable by its code, none is unattributed.
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('future-domain');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Funcionalidad sin identificar',
+      'Sin funcionalidad informada',
     );
     fixture.componentRef.setInput('report', { ...data.physical, timeseries: [], domains: [] });
     fixture.detectChanges();

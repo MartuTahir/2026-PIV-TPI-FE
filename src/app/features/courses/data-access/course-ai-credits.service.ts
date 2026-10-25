@@ -17,6 +17,12 @@ import type {
 } from './course-ai-credit.models';
 
 /** Four read-only cohort endpoints. Never calls ADMIN or budget mutation APIs. */
+/**
+ * Students per credit page: the contract maximum, so a course of about 150 students loads in two
+ * reads and the pages can search, sort and paginate every student on the client.
+ */
+const STUDENTS_PAGE_LIMIT = '100';
+
 @Injectable({ providedIn: 'root' })
 export class CourseAiCreditsService {
   private readonly http = inject(HttpGenericService);
@@ -32,7 +38,7 @@ export class CourseAiCreditsService {
     return this.readResource(query, '/students', q => ({
       ...this.dates(q),
       granularity: q.granularity,
-      limit: '20',
+      limit: STUDENTS_PAGE_LIMIT,
       ...(q.cursor !== undefined ? { cursor: q.cursor } : {}),
     }));
   }
@@ -53,7 +59,7 @@ export class CourseAiCreditsService {
                 params: {
                   ...this.dates(request.query),
                   granularity: request.query.granularity,
-                  limit: '20',
+                  limit: STUDENTS_PAGE_LIMIT,
                   ...(cursor === undefined ? {} : { cursor }),
                 },
                 context: this.quiet(),

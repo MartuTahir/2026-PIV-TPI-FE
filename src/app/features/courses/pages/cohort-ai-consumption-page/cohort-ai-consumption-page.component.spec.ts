@@ -151,16 +151,27 @@ describe('CohortAiConsumptionPageComponent', () => {
     page.review();
   }
 
-  it('renders the approved summary, fixed provider table and named student rows', () => {
+  it('renders the period first, providers as secondary detail, the cumulative budget and student rows', () => {
     expect(text()).toContain('Inteligencia artificial');
+    expect(text()).toContain('Consumo del período');
+    expect(text()).toContain('Período aplicado: del');
+    expect(text()).toContain('Presupuesto del curso (acumulado)');
     expect(text()).toContain('Presupuesto total');
-    expect(text()).toContain('openai');
     expect(text()).toContain('Ana Pérez');
     expect(text()).toContain('Bruno Díaz');
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('generic-disclosure')).toBeNull();
+    // Provider identifiers are technical detail: they stay behind a disclosure.
+    const providers = host.querySelector('generic-disclosure');
+    expect(providers?.textContent).toContain('openai');
+    const tabs = [...host.querySelectorAll<HTMLAnchorElement>('app-course-ai-section-nav a')];
+    expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Consumo', 'Créditos']);
+    expect(tabs[0].getAttribute('aria-current')).toBe('page');
+    expect(host.querySelector('app-course-ai-activity')).not.toBeNull();
+    const helps = [
+      ...host.querySelectorAll('section[aria-labelledby="overview"] app-help-hint button'),
+    ].map(button => button.getAttribute('aria-label'));
+    expect(helps).toEqual(['Ayuda: Consumido estimado', 'Ayuda: Disponible para asignar']);
     expect(host.querySelector('generic-view-toggle')).toBeNull();
-    expect(text()).not.toContain('Evolución del consumo');
     expect(host.querySelector('generic-checkbox')).toBeNull();
   });
 

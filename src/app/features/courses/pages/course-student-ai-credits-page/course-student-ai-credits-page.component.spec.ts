@@ -105,7 +105,7 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     historyRequest.flush({ ...history, student_id: student.student_id });
     await settle();
     expect(text()).toContain('Ana Pérez');
-    expect(text()).toContain('0,42000000 USD');
+    expect(text()).toContain('US$ 0,42');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-physical'),
     ).not.toBeNull();
@@ -155,7 +155,7 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     http.expectNone(() => true);
     expect(page.context.range().from).toBe('2026-10-01');
     tick();
-    expect(text()).toContain('0,42000000 USD');
+    expect(text()).toContain('US$ 0,42');
   });
   it('cancels late data from the previous student and resets history before querying the next', async () => {
     tick();

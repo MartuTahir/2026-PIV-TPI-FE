@@ -2,8 +2,10 @@ import { DOCUMENT } from '@angular/common';
 import {
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
   type Signal,
   type WritableSignal,
 } from '@angular/core';
@@ -18,10 +20,12 @@ import { TokenStoreService } from '../../../core/services/token-store.service';
 import { pollEvery } from '../../../core/utils/poll-every';
 import {
   creditRangeIsValid,
-  formatCreditDecimal,
   hasCreditValue,
 } from '../../../shared/ai-credits/data-access/ai-credit-format';
+import { domainLabel } from '../../admin/slices/17-ai-consumption/data-access/ai-domain-labels';
+import { formatUsd } from '../../admin/slices/17-ai-consumption/data-access/decimal-usd';
 import { CohortContextFacade } from './cohort-context.facade';
+import type { CourseAiCreditCursorStore } from './course-ai-credit-cursor.store';
 import type {
   CourseCreditGroup,
   CourseCreditQuery,
@@ -55,11 +59,47 @@ export function refreshCourseCreditsAutomatically(refresh: () => void): void {
   inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', onVisible));
 }
 
+type CourseAiCreditCursor = InstanceType<typeof CourseAiCreditCursorStore>;
+
+/** Rows per page of the per-student tables, like the course budget table. */
+export const COURSE_CREDIT_TABLE_PAGE_SIZE = 10;
+
 /**
- * Orders two non-negative decimal strings as the backend sent them, digit by digit, without
- * turning money into a number. Returns a negative, zero or positive value like a comparator.
+ * Keeps reading credit pages until the backend reports no next cursor, so the per-student tables
+ * can search, sort and paginate every student. Call it in an injection context.
+ */
+export function loadAllCourseCreditStudents(
+  cursor: CourseAiCreditCursor,
+  current: () => boolean,
+): void {
+  effect(() => {
+    if (
+      current() &&
+      cursor.studentsAsOf() !== null &&
+      cursor.studentsNextCursor() !== null &&
+      !cursor.studentsPage.isLoading() &&
+      !cursor.studentsRefresh.isLoading() &&
+      !cursor.studentsPage.error()
+    )
+      untracked(() => cursor.moreStudents());
+  });
+}
+
+/**
+ * Orders two decimal strings as the backend sent them, digit by digit, without turning money into
+ * a number. A balance can be negative (debt). Returns a negative, zero or positive value like a
+ * comparator.
  */
 export function compareCreditDecimal(a: string, b: string): number {
+  const aNegative = a.startsWith('-') && /[1-9]/.test(a);
+  const bNegative = b.startsWith('-') && /[1-9]/.test(b);
+  if (aNegative !== bNegative) return aNegative ? -1 : 1;
+  const magnitude = compareDecimalMagnitude(a.replace(/^[-+]/, ''), b.replace(/^[-+]/, ''));
+  return aNegative ? -magnitude : magnitude;
+}
+
+/** Orders two unsigned decimal strings digit by digit. */
+function compareDecimalMagnitude(a: string, b: string): number {
   const [aInt = '', aFrac = ''] = a.split('.');
   const [bInt = '', bFrac = ''] = b.split('.');
   const left = aInt.replace(/^0+(?=\d)/, '');
@@ -173,30 +213,27 @@ export function createCourseCreditContext(): CourseCreditContext {
 export function canRetryCourseCredits(error: unknown): boolean {
   return ![401, 403].includes(httpStatusOf(error) ?? 0);
 }
-/** Formatting preserves the server's decimal string; it never computes a price or balance. */
-export function courseCreditUsd(value: string | null, i18n: I18nPort): string {
-  return value === null
-    ? i18n.t('aiCredits.unknown')
-    : `${formatCreditDecimal(value, i18n.locale())} USD`;
+
+/**
+ * Field-by-field equality of two flat credit queries. Unlike comparing serialized text, it does not
+ * depend on key order, and a missing key equals one set to `undefined`.
+ */
+export function sameCreditQuery<T extends object>(a: T | undefined, b: T | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof T>;
+  return [...keys].every(key => a[key] === b[key]);
 }
-const DOMAINS: ReadonlySet<string> = new Set([
-  'tutor',
-  'agent',
-  'personalized_challenge',
-  'evaluator',
-  'rag',
-  'moderation',
-  'generator',
-  'authoring',
-  'open_answer_grader',
-  'practical_grader',
-  'platform',
-  'unattributed',
-]);
+/**
+ * USD written exactly like the AI consumption screens (`formatUsd`): every significant decimal of
+ * the server's string, never rounded, so a small nonzero cost never reads as zero.
+ */
+export function courseCreditUsd(value: string | null, i18n: I18nPort): string {
+  return value === null ? i18n.t('aiCredits.unknown') : formatUsd(value, i18n.locale());
+}
+/** One name per feature across the AI screens: the AI consumption labels (unknown keys as code). */
 export function courseCreditDomain(domain: string | null, i18n: I18nPort): string {
-  return i18n.t(
-    `courseAiCredits.domains.${domain !== null && DOMAINS.has(domain) ? domain : 'unknown'}`,
-  );
+  return domainLabel(domain ?? '', i18n);
 }
 
 /** A known subtotal must never be presented as the complete model cost. */
@@ -218,10 +255,15 @@ const LIMITING_STATUSES: ReadonlySet<string> = new Set([
   'INSUFFICIENT_BUDGET',
 ]);
 
-/** Only a state the professor should act on: debt or an availability that limits the student. */
+/**
+ * Only a state the professor should know about: debt, an availability that limits the student, or
+ * an account that is not initialized yet (its zero balance is not a real allocation).
+ */
 export function courseCreditStudentAlert(student: ProfessorCreditStudent, i18n: I18nPort): string {
   if (hasCreditValue(student.balance.debt.exactCredits)) return i18n.t('aiCredits.balance.debt');
-  return LIMITING_STATUSES.has(student.availability.status)
-    ? i18n.t('aiCredits.availability.status.' + student.availability.status)
-    : '';
+  if (LIMITING_STATUSES.has(student.availability.status))
+    return i18n.t('aiCredits.availability.status.' + student.availability.status);
+  return student.availability.initializationStatus === 'READY'
+    ? ''
+    : i18n.t('courseAiCredits.students.uninitialized');
 }

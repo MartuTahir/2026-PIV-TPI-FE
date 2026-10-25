@@ -5,7 +5,6 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, type ParamMap } from '@angular/router';
 import { Subject } from 'rxjs';
-import { disclosureToggle } from '../../../../testing/disclosure.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -90,6 +89,12 @@ describe('CohortAiCreditsPageComponent', () => {
     await fixture.whenStable();
     tick();
   }
+  /** Lets responses and effects run while a request is still open (whenStable would wait). */
+  async function pending(): Promise<void> {
+    tick();
+    await Promise.resolve();
+    tick();
+  }
   function request(url: string): ReturnType<HttpTestingController['expectOne']> {
     return http.expectOne(req => req.url === url);
   }
@@ -102,78 +107,126 @@ describe('CohortAiCreditsPageComponent', () => {
     request(BASE + '/students').flush(students);
     await settle();
   }
-  it('leads with course spend and per-student spend, names from Courses and the agreed detail link', async () => {
+  it('shows the course credits with three main indicators, reserved as detail and no USD', async () => {
     await load();
-    expect(text()).not.toContain('no modificarlos');
-    expect(text()).toContain('Gasto del curso en el período');
-    expect(text()).toContain('0,06010000 USD · subtotal incompleto');
-    expect(text()).toContain('Lo que más gastó');
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-physical'),
-    ).toBeNull();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-financial'),
-    ).toBeNull();
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-tabs')).toBeNull();
-    expect(text()).not.toContain('Reservas de créditos');
-    expect(text()).toContain('Ana Pérez');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(text()).toContain('Créditos del curso');
+    for (const label of ['Asignados', 'Consumidos', 'Disponibles']) expect(text()).toContain(label);
+    expect(text()).toContain('Créditos reservados');
+    expect(text()).toContain('Disponibles = Asignados − Consumidos − Reservados');
+    expect(text()).not.toMatch(/USD|US\$/);
     expect(text()).not.toContain('courseAiCredits.');
-    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
-      'a[href$="/students/' + student.student_id + '"]',
+    expect(host.querySelector('app-back-link')).toBeNull();
+    const helps = [...host.querySelectorAll('app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
     );
-    expect(link).not.toBeNull();
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('main')).toHaveLength(0);
+    expect(helps).toEqual(['Ayuda: Créditos disponibles', 'Ayuda: Créditos reservados']);
+    const tabs = [...host.querySelectorAll<HTMLAnchorElement>('app-course-ai-section-nav a')];
+    expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Consumo', 'Créditos']);
+    expect(tabs[1].getAttribute('aria-current')).toBe('page');
+    // The student name is the only control that opens the detail (no row click).
+    const link = [...host.querySelectorAll<HTMLAnchorElement>('a.student-link')].find(anchor =>
+      anchor.textContent?.includes('Ana Pérez'),
+    );
+    expect(link).toBeDefined();
+    expect(fixture.componentInstance.studentLink(student.student_id)).toEqual([
+      'students',
+      student.student_id,
+    ]);
+    expect(host.querySelectorAll('main')).toHaveLength(0);
     http.expectNone(req => req.method !== 'GET');
   });
-  it('keeps Ver más after an empty candidate page and appends confirmed students', async () => {
+  it('lists every course student once all pages are loaded, telling apart states without zeros', async () => {
     tick();
     request(BASE).flush(summary);
-    request(BASE + '/students').flush({
-      ...students,
-      items: [],
-      unconfirmed_candidates: 1,
-      next_cursor: 'opaque',
-    });
-    await settle();
-    expect(text()).not.toContain('sin matrícula confirmada');
-    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
-      node => node.textContent?.includes('Ver más'),
-    );
-    expect(button).toBeDefined();
-    button!.click();
-    tick();
+    request(BASE + '/students').flush({ ...students, items: [], next_cursor: 'opaque' });
+    await pending();
+    // A student may be on a page not loaded yet: the table waits for the last page, read alone.
+    expect(fixture.componentInstance.allLoaded()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).toBeNull();
+    expect(text()).not.toContain('Ver más');
     const next = request(BASE + '/students');
     expect(next.request.params.get('cursor')).toBe('opaque');
     next.flush(students);
     await settle();
-    expect(text()).toContain('Ana Pérez');
+    const rows = fixture.componentInstance.filtered();
+    const byId = new Map(rows.map(row => [row.id, row]));
+    expect(rows).toHaveLength(3);
+    expect(byId.get(student.student_id)).toMatchObject({
+      name: 'Ana Pérez',
+      allocated: '50.000',
+      consumed: '6.000',
+      available: '42.000',
+      alert: '',
+    });
+    expect(byId.get('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')).toMatchObject({
+      allocated: '0',
+      alert: 'Cuenta sin inicializar',
+    });
+    expect(byId.get('student-without-records')).toMatchObject({
+      name: 'Bruno Díaz',
+      allocated: '—',
+      consumed: '—',
+      available: '—',
+      alert: 'Sin registros en IA',
+    });
+    expect(text()).toContain('Estado');
+    // Students without records stay last whatever the credit order.
+    const page = fixture.componentInstance;
+    page.onSort({ key: 'availableRank', direction: 'asc' });
+    expect(page.sort()).toEqual({ key: 'availableRank', direction: 'desc' });
+    expect(page.filtered().map(row => row.id)).toEqual([
+      student.student_id,
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      'student-without-records',
+    ]);
+    page.onSort({ key: 'availableRank', direction: 'desc' });
+    expect(page.filtered().at(-1)?.id).toBe('student-without-records');
   });
-  it('validates dates locally, keeps the current balance distinct from period activity, and sends the applied range', async () => {
+  it('pages the credit table ten students at a time and goes back to the first page on search', async () => {
+    tick();
+    request(BASE).flush(summary);
+    const many = Array.from({ length: 12 }, (_, index) => ({
+      ...students.items[0],
+      student_id: 'student-' + String(index).padStart(2, '0'),
+    }));
+    request(BASE + '/students').flush({ ...students, items: many });
+    await settle();
+    const page = fixture.componentInstance;
+    // Ana and Bruno are roster students without records here.
+    expect(page.filtered()).toHaveLength(14);
+    expect(page.rows()).toHaveLength(10);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-pagination'),
+    ).not.toBeNull();
+    page.page.set(1);
+    tick();
+    expect(page.rows()).toHaveLength(4);
+    page.search.set('bruno');
+    tick();
+    expect(page.page()).toBe(0);
+    expect(page.rows().map(row => row['name'])).toEqual(['Bruno Díaz']);
+  });
+  it('keeps the last balance with a notice on a temporary refresh failure and hides it on denial', async () => {
     await load();
     const page = fixture.componentInstance;
-    const filters = disclosureToggle(
-      (fixture.nativeElement as HTMLElement).querySelector('generic-disclosure'),
-    );
-    filters!.click();
+    page.refresh();
     tick();
-    page.context.from.set('2026-10-23');
-    page.context.to.set('2026-10-01');
-    page.applyRange();
-    tick();
-    expect(page.context.rangeError()).toBe(true);
-    expect(document.activeElement?.tagName).toBe('INPUT');
-    http.expectNone(() => true);
-    page.context.from.set('2026-10-01');
-    page.context.to.set('2026-10-23');
-    page.applyRange();
-    tick();
-    for (const url of [BASE, BASE + '/students']) {
-      const q = request(url);
-      expect(q.request.params.get('from')).toBe('2026-10-01');
-      q.flush(url === BASE ? summary : students);
-    }
+    request(BASE).flush({}, { status: 503, statusText: 'Unavailable' });
+    request(BASE + '/students').flush(students);
     await settle();
-    expect(text()).toContain('Ana Pérez');
+    expect(text()).toContain('No pudimos actualizar los créditos');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-credit-amount'),
+    ).not.toBeNull();
+    page.refresh();
+    tick();
+    request(BASE).flush({}, { status: 403, statusText: 'Denied' });
+    for (const pending of http.match(req => req.url === BASE + '/students'))
+      pending.flush(students);
+    await settle();
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-credit-amount')).toBeNull();
+    expect(text()).toContain('No tenés acceso');
   });
   it.each([403, 503])(
     'handles a summary failure without leaking server detail or reading its value: %s',
@@ -205,34 +258,16 @@ describe('CohortAiCreditsPageComponent', () => {
     tick();
     expect(text()).toContain('Este curso no tiene IA habilitada');
   });
-  it('orders students by spend, names the features they used and flags only states to act on', async () => {
-    await load();
-    const rows = fixture.componentInstance.studentRows();
-    expect(rows.map(row => row['id'])).toEqual(students.items.map(item => item.student_id));
-    expect(rows[0]['domains']).toBe('Tutor · Moderación');
-    expect(rows[0]['alert']).toBe('');
-    expect(rows[1]['alert']).toBe('Cuenta sin inicializar');
-    expect(text()).toContain('En qué');
-    expect(text()).toContain('Aviso');
-    expect(text()).not.toContain('Ver detalle');
-    expect(text()).not.toContain('Se verifica en cada solicitud');
-  });
-
-  it('searches loaded students by name and offers course students without a loaded row', async () => {
+  it('searches students by name ignoring accents and says when nobody matches', async () => {
     await load();
     const page = fixture.componentInstance;
     page.search.set('ana perez');
     tick();
-    expect(page.filteredRows().map(row => row['name'])).toEqual(['Ana Pérez']);
-    expect(page.rosterMatches()).toEqual([]);
-    page.search.set('bruno');
+    expect(page.filtered().map(row => row.name)).toEqual(['Ana Pérez']);
+    page.search.set('zzz');
     tick();
-    expect(page.filteredRows()).toEqual([]);
+    expect(page.filtered()).toEqual([]);
     expect(text()).toContain('Ningún alumno de la lista coincide');
-    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
-      'a[href$="/students/student-without-records"]',
-    );
-    expect(link?.textContent).toContain('Bruno Díaz');
     http.expectNone(() => true);
   });
 });

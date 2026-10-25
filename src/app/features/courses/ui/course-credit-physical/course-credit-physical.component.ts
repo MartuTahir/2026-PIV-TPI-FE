@@ -36,6 +36,11 @@ export class CourseCreditPhysicalComponent {
   readonly report = input.required<CourseCreditPhysicalReport>();
   readonly i18n = inject(I18nPort);
   readonly breakdown = input<'domains' | 'periods'>('domains');
+  /**
+   * Only the breakdown (chart and table), for a page that already shows the period cost and
+   * explains its scope. The default keeps the totals, the explanation and the token detail.
+   */
+  readonly breakdownOnly = input(false);
   readonly columns = computed(() => [
     { key: 'name', header: this.i18n.t('courseAiCredits.physical.group') },
     { key: 'total', header: this.i18n.t('aiCredits.tokens.total') },
