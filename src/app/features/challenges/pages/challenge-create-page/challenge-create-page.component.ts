@@ -32,8 +32,11 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
+import { CourseAiPermission, courseAiPermission } from '../../utils/course-ai-permission';
 
 import {
   languageFailureKey,
@@ -47,6 +50,7 @@ import { ChallengeAuthoringService } from '../../practical-challenges/data-acces
 import {
   ChallengeType as PracticalChallengeType,
   ProgrammingLanguage,
+  CREATABLE_WORKSPACE_TYPES,
   creatablePracticalTypes,
   isCreatablePracticalType,
 } from '../../practical-challenges/data-access/practical-challenges.models';
@@ -89,9 +93,17 @@ import {
 } from '../../utils/challenge-authoring-context.util';
 
 /** Settings a new challenge starts with: the engine standard, but 50 coins for passing it. */
-const CREATE_SETTINGS: ChallengeSettings = { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 };
+const CREATE_SETTINGS: ChallengeSettings = {
+  ...CHALLENGE_SETTINGS_DEFAULTS,
+  coins: 50,
+  llmAllowed: false,
+};
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
+/** Workspace modalities (a repository the student works in): the ones that can use the AI evaluator. */
+const isWorkspaceType = (value: string): boolean =>
+  (CREATABLE_WORKSPACE_TYPES as readonly string[]).includes(value);
+
 @Component({
   selector: 'app-challenge-create-page',
   standalone: true,
@@ -274,6 +286,54 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly authoringContext = computed(() =>
     readChallengeAuthoringContext(this.queryParamMap() ?? null),
   );
+  readonly aiCohortId = computed(() =>
+    this.isEditing() ? null : (this.authoringContext().courseCohortId ?? null),
+  );
+  /** Fresh read of the origin cohort on every visit: the cached teaching list is not trusted for AI. */
+  readonly aiCohortResource = inject(HttpGenericService).resource<CourseCohortDetail>(() => {
+    const id = this.aiCohortId();
+    if (!id) return undefined;
+    return {
+      url: `/course/course-cohorts/${encodeURIComponent(id)}`,
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    };
+  });
+  readonly aiPermission = computed<CourseAiPermission>(() => {
+    const requestedId = this.aiCohortId();
+    const loading = this.aiCohortResource.isLoading();
+    const error = this.aiCohortResource.error();
+    const value =
+      error != null || !this.aiCohortResource.hasValue()
+        ? undefined
+        : this.aiCohortResource.value();
+    return courseAiPermission(requestedId, { loading, error, value });
+  });
+
+  readonly aiEvaluator = signal(false);
+
+  readonly evaluatorAvailable = computed(
+    () =>
+      this.type() === 'PRACTICAL' &&
+      isWorkspaceType(this.practicalType()) &&
+      this.settings().gradingMode !== 'MANUAL',
+  );
+
+  readonly evaluatorReason = computed(() => {
+    if (this.type() !== 'PRACTICAL') {
+      return 'challengeCreate.rules.aiEvaluatorReason.theoretical';
+    }
+    if (!isWorkspaceType(this.practicalType())) {
+      return 'challengeCreate.rules.aiEvaluatorReason.inlinePractical';
+    }
+    if (this.settings().gradingMode === 'MANUAL') {
+      return 'challengeCreate.rules.aiEvaluatorReason.manual';
+    }
+    return '';
+  });
+
+  retryAiPermission(): void {
+    this.aiCohortResource.reload();
+  }
   /** Modality the entry URL fixes, only when it carries a platform value. */
   private readonly requestedType = computed<ChallengeType | null>(() => {
     const raw = this.queryParamMap()?.get('type')?.trim();
@@ -764,6 +824,34 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.loadedSnapshot.set(this.formSnapshot());
     });
 
+    effect(() => {
+      if (this.isEditing()) return;
+      const permission = this.aiPermission();
+      const llmAllowed = this.settings().llmAllowed;
+      const aiEvaluator = this.aiEvaluator();
+      if (permission !== 'allowed') {
+        untracked(() => {
+          if (llmAllowed) {
+            this.settings.update(s => ({ ...s, llmAllowed: false }));
+          }
+          if (aiEvaluator) {
+            this.aiEvaluator.set(false);
+          }
+        });
+      }
+    });
+
+    effect(() => {
+      if (this.isEditing()) return;
+      if (!this.evaluatorAvailable()) {
+        untracked(() => {
+          if (this.aiEvaluator()) {
+            this.aiEvaluator.set(false);
+          }
+        });
+      }
+    });
+
     // Warns before the tab is closed or reloaded with an unsaved draft.
     // In-app navigation is covered by the leave guard; the browser shows its
     // own confirmation text for this event.
@@ -782,7 +870,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   /** The chosen settings; with one attempt, no retry-only options. */
   private settingsToSend(): ChallengeSettings {
-    const settings = this.settings();
+    const raw = this.settings();
+    const llmAllowed = this.isEditing()
+      ? Boolean(raw.llmAllowed)
+      : Boolean(raw.llmAllowed && this.aiPermission() === 'allowed');
+    const settings: ChallengeSettings = {
+      ...raw,
+      llmAllowed,
+    };
     return allowsSingleAttempt(this.settingsContext()) ? withoutRetryOptions(settings) : settings;
   }
 
@@ -899,7 +994,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         ? ['/challenges', 'practical', practicalScreen, createdChallenge.id]
         : ['/challenges', 'theoretical', 'authoring', createdChallenge.id];
     const destination = this.practicalDestination();
-    const queryParams = {
+    const queryParams: Record<string, string> = {
       ...(this.createdContext ?? this.authoringContext()),
       ...(createdChallenge.type === 'PRACTICAL' && destination
         ? { courseCohortId: destination.cohortId }
@@ -908,6 +1003,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       ...(createdChallenge.type === 'PRACTICAL' &&
       this.programmingLanguage() !== String(ProgrammingLanguage.Java)
         ? { language: this.programmingLanguage() }
+        : {}),
+      ...(createdChallenge.type === 'PRACTICAL' &&
+      this.aiEvaluator() &&
+      this.aiPermission() === 'allowed'
+        ? { aiEvaluator: 'LLM' }
         : {}),
     };
     return Object.keys(queryParams).length > 0
@@ -1138,6 +1238,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.retries.set('2');
     this.approvalThreshold.set('60');
     this.settings.set({ ...CREATE_SETTINGS });
+    this.aiEvaluator.set(false);
   }
 }
 

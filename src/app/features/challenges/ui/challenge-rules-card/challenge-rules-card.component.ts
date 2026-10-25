@@ -6,19 +6,21 @@ import {
   inject,
   input,
   model,
-  signal,
+  output,
   untracked,
 } from '@angular/core';
 
 import {
-  GenericFilterChips,
+  GenericButtonStyle,
   GenericFilterChipOption,
+  GenericFilterChips,
   GenericInput,
   GenericSelect,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
+import { CourseAiPermission } from '../../utils/course-ai-permission';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
   CHALLENGE_SETTINGS_DEFAULTS,
@@ -51,6 +53,7 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
   selector: 'app-challenge-rules-card',
   standalone: true,
   imports: [
+    GenericButtonStyle,
     GenericFilterChips,
     GenericInput,
     GenericSelect,
@@ -73,12 +76,12 @@ export class ChallengeRulesCardComponent {
   readonly type = input<ChallengeType>('PRACTICAL');
   readonly disabled = input(false);
   readonly validationErrors = input<Record<string, string>>({});
-  /** Where the AI is used. Placeholder until the course permission is wired in. */
-  protected readonly aiUses = signal<string[]>(['tutor', 'evaluator']);
-  protected readonly aiUseOptions = computed<GenericFilterChipOption[]>(() => [
-    { value: 'tutor', label: this.i18n.t('challengeCreate.rules.aiTutor') },
-    { value: 'evaluator', label: this.i18n.t('challengeCreate.rules.aiEvaluator') },
-  ]);
+  readonly aiPermission = input<CourseAiPermission>('none');
+  readonly aiLocked = input(false);
+  readonly evaluatorAvailable = input(false);
+  readonly evaluatorReason = input('');
+  readonly aiEvaluator = model(false);
+  readonly aiRetry = output<void>();
 
   constructor() {
     let wasSingle: boolean | null = null;
@@ -248,6 +251,84 @@ export class ChallengeRulesCardComponent {
         ? { ...current, itemsAllowed: true }
         : { ...current, itemsAllowed: false, allowedItemEffects: [], maxItemsPerAttempt: null },
     );
+  }
+
+  readonly aiDisabled = computed(
+    () => this.disabled() || this.aiLocked() || this.aiPermission() !== 'allowed',
+  );
+  readonly evaluatorDisabled = computed(() => this.aiDisabled() || !this.evaluatorAvailable());
+
+  /** Visible reason the Evaluator chip is unavailable; the locked/denied notice already explains the rest. */
+  readonly evaluatorReasonText = computed(() => {
+    this.i18n.lang();
+    const reason = this.evaluatorReason();
+    if (!reason || this.aiLocked() || this.aiPermission() !== 'allowed') return undefined;
+    const key = reason.includes('.') ? reason : `challengeCreate.rules.aiEvaluatorReason.${reason}`;
+    return this.i18n.t(key);
+  });
+
+  readonly aiHintKey = computed(() => {
+    if (this.aiLocked()) {
+      return 'challengeCreate.rules.aiEditLocked';
+    }
+    switch (this.aiPermission()) {
+      case 'checking':
+        return 'challengeCreate.rules.aiChecking';
+      case 'allowed':
+        return 'challengeCreate.rules.aiHelp';
+      case 'denied':
+        return 'challengeCreate.rules.aiDenied';
+      case 'unknown':
+        return 'challengeCreate.rules.aiUnknown';
+      case 'none':
+      default:
+        return 'challengeCreate.rules.aiNoCourse';
+    }
+  });
+
+  readonly aiHintText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(this.aiHintKey());
+  });
+
+  /** Where the AI is used: the Tutor follows `llm_allowed`, the Evaluator travels on its own. */
+  readonly aiUses = computed(() => [
+    ...(this.settings().llmAllowed ? ['tutor'] : []),
+    ...(this.aiEvaluator() ? ['evaluator'] : []),
+  ]);
+  readonly aiUseOptions = computed<GenericFilterChipOption[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'tutor',
+        label: this.i18n.t('challengeCreate.rules.aiTutor'),
+        disabled: this.aiDisabled(),
+      },
+      {
+        value: 'evaluator',
+        label: this.i18n.t('challengeCreate.rules.aiEvaluator'),
+        disabled: this.evaluatorDisabled(),
+      },
+    ];
+  });
+
+  setAiUses(uses: string[]): void {
+    const tutor = uses.includes('tutor');
+    const evaluator = uses.includes('evaluator');
+    if (!this.aiDisabled() && tutor !== this.settings().llmAllowed) {
+      this.settings.update(current => ({ ...current, llmAllowed: tutor }));
+    }
+    if (!this.evaluatorDisabled() && evaluator !== this.aiEvaluator()) {
+      this.aiEvaluator.set(evaluator);
+    }
+  }
+
+  readonly canRetryAi = computed(() => this.aiPermission() === 'unknown' && !this.aiLocked());
+
+  retryAiPermission(): void {
+    if (this.canRetryAi()) {
+      this.aiRetry.emit();
+    }
   }
 
   private updateSettings(patch: Partial<ChallengeSettings>): void {

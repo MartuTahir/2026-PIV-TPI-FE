@@ -280,6 +280,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     rubric: vi.fn(() => resource()),
     evaluator: vi.fn(() => resource()),
     attemptCriteria: vi.fn(() => resource()),
+    readRubric: vi.fn(() => of(null)),
     save: vi.fn((): Observable<unknown> => of(undefined)),
     selectEvaluator: vi.fn((): Observable<unknown> => of(undefined)),
   };
@@ -3158,6 +3159,119 @@ describe('TemplateAuthoringV2PageComponent', () => {
       openRubric();
 
       expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
+    });
+
+    describe('evaluator intention from creation query param', () => {
+      /** The rubric tab asks only once it knows the evaluator in force: INTERNAL here. */
+      const internalEvaluator = (): void => {
+        llmRubricApi.evaluator.mockImplementationOnce(() => ({
+          ...resource(),
+          hasValue: (): boolean => true,
+          value: (): unknown => ({ challengeId: 'challenge-1', evaluator: 'INTERNAL' }),
+        }));
+      };
+
+      it('reads aiEvaluator=LLM query param and passes it as intention to the rubric tab', () => {
+        internalEvaluator();
+        params.next(
+          convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, aiEvaluator: 'LLM' }),
+        );
+        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+        expect(fixture.componentInstance.evaluatorIntention()).toBe('LLM');
+
+        fixture.componentInstance.selectTab('rubric');
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
+          .componentInstance as RubricAuthoringTabComponent;
+        expect(tab.evaluatorIntention()).toBe('LLM');
+        // The intention asks for the cost confirmation; nothing is prepared before it.
+        expect(tab.costOpen()).toBe(true);
+        expect(tab.preparingLlm()).toBe(false);
+      });
+
+      it('ignores intention when the course cohort does not allow AI', () => {
+        params.next(
+          convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, aiEvaluator: 'LLM' }),
+        );
+        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: false }));
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+        expect(fixture.componentInstance.evaluatorIntention()).toBe('LLM');
+
+        fixture.componentInstance.selectTab('rubric');
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
+
+        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
+          .componentInstance as RubricAuthoringTabComponent;
+        expect(tab.aiEnabled()).toBe(false);
+        expect(tab.preparingLlm()).toBe(false);
+      });
+
+      it('asks once per load and keeps INTERNAL when the teacher cancels', () => {
+        internalEvaluator();
+        params.next(
+          convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, aiEvaluator: 'LLM' }),
+        );
+        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+        fixture.componentInstance.selectTab('rubric');
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
+          .componentInstance as RubricAuthoringTabComponent;
+        expect(tab.costOpen()).toBe(true);
+
+        tab.cancelLlm();
+        fixture.detectChanges();
+        expect(tab.costOpen()).toBe(false);
+        expect(tab.preparingLlm()).toBe(false);
+        expect(tab.selection()).toBe('INTERNAL');
+
+        // Navigating back and forth between tabs does not ask again
+        fixture.componentInstance.selectTab('content');
+        fixture.detectChanges();
+        fixture.componentInstance.selectTab('rubric');
+        fixture.detectChanges();
+
+        expect(tab.costOpen()).toBe(false);
+        expect(tab.preparingLlm()).toBe(false);
+        expect(tab.selection()).toBe('INTERNAL');
+      });
+
+      it('does not set intention and maintains default behavior without query param', () => {
+        params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
+        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+        expect(fixture.componentInstance.evaluatorIntention()).toBeUndefined();
+
+        fixture.componentInstance.selectTab('rubric');
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
+          .componentInstance as RubricAuthoringTabComponent;
+        expect(tab.evaluatorIntention()).toBeUndefined();
+        expect(tab.preparingLlm()).toBe(false);
+        expect(tab.selection()).toBe('INTERNAL');
+      });
     });
   });
 

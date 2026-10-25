@@ -1,9 +1,11 @@
-import { signal, WritableSignal } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestOptions } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -15,6 +17,7 @@ import {
   LanguageDescriptor,
 } from '../../practical-challenges/data-access/language-registry';
 import { provideFakeLanguageCatalog } from '../../practical-challenges/data-access/language-catalog-testing';
+import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import {
@@ -168,6 +171,8 @@ describe('ChallengeCreatePageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ChallengeCreatePageComponent],
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideFakeLanguageCatalog(),
         provideFakeAuthoringParameters(),
         { provide: ChallengesService, useValue: serviceStub },
@@ -186,13 +191,26 @@ describe('ChallengeCreatePageComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('applies imported fields together and ignores phase-three AI flags', () => {
+  afterEach(() => {
+    let controller: HttpTestingController;
+    try {
+      controller = TestBed.inject(HttpTestingController);
+    } catch (error) {
+      // Only a TestBed without HttpTestingController is tolerated; anything else is a real failure.
+      if (error instanceof Error && error.message.includes('HttpTestingController')) return;
+      throw error;
+    }
+    controller.verify({ ignoreCancelled: true });
+  });
+
+  it('applies imported fields together and ignores the AI flags of the file', () => {
     const hiddenSettings = {
       ...component.settings(),
       latePolicy: 'REJECT' as const,
       allowedItemEffects: ['SHIELD'],
     };
-    component.settings.set(hiddenSettings);
+    component.settings.set({ ...hiddenSettings, llmAllowed: true });
+    component.aiEvaluator.set(true);
     component.applyImportedValues({
       title: 'Imported',
       description: 'Description',
@@ -209,8 +227,8 @@ describe('ChallengeCreatePageComponent', () => {
       scoreRounding: 'DOWN',
       coins: 200,
       xpMultiplier: 1.5,
-      tutorEnabled: true,
-      evaluatorEnabled: true,
+      tutorEnabled: false,
+      evaluatorEnabled: false,
     });
     expect(component.title()).toBe('Imported');
     expect(component.type()).toBe('THEORETICAL');
@@ -222,7 +240,19 @@ describe('ChallengeCreatePageComponent', () => {
       gradingMode: 'MIXED',
       llmAllowed: true,
     });
+    expect(component.aiEvaluator()).toBe(true);
     expect(component.settings().xpMultiplier).toBe(1.5);
+  });
+
+  it('offers the AI evaluator only for repository modalities, SQL query included in the excluded ones', () => {
+    component.practicalType.set('SQL_QUERY');
+    expect(component.evaluatorAvailable()).toBe(false);
+    expect(component.evaluatorReason()).toBe(
+      'challengeCreate.rules.aiEvaluatorReason.inlinePractical',
+    );
+    component.practicalType.set('BUG_FIXING');
+    expect(component.evaluatorAvailable()).toBe(true);
+    expect(component.evaluatorReason()).toBe('');
   });
 
   describe('editing an existing challenge', () => {
@@ -347,6 +377,16 @@ describe('ChallengeCreatePageComponent', () => {
   /** Fills the only field that starts empty: the title. */
   function fillRequired(title = 'Algoritmos'): void {
     component.title.set(title);
+  }
+
+  /** Submits the form and returns the `llmAllowed` the backend received (undefined if nothing was sent). */
+  function submittedLlmAllowed(): boolean | undefined {
+    serviceStub.lastPayload = undefined;
+    component.createdChallenge.set(null);
+    component.submitting.set(false);
+    fillRequired();
+    component.onSubmit();
+    return (serviceStub.lastPayload as CreateChallengeRequest | undefined)?.settings?.llmAllowed;
   }
 
   function createButton(): HTMLButtonElement | undefined {
@@ -955,7 +995,7 @@ describe('ChallengeCreatePageComponent', () => {
       retries: 2,
       approvalThreshold: 70,
       // A new challenge gives 50 coins unless the professor changes it.
-      settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 },
+      settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50, llmAllowed: false },
     });
     expect(navigate).toHaveBeenCalledWith(
       ['/challenges', 'practical', 'edit', mockCreatedChallenge.id],
@@ -1096,6 +1136,8 @@ describe('ChallengeCreatePageComponent', () => {
       await TestBed.configureTestingModule({
         imports: [ChallengeCreatePageComponent],
         providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
           provideFakeLanguageCatalog(),
           provideFakeAuthoringParameters(),
           { provide: ChallengesService, useValue: serviceStub },
@@ -1122,6 +1164,20 @@ describe('ChallengeCreatePageComponent', () => {
       fixture = TestBed.createComponent(ChallengeCreatePageComponent);
       fixture.detectChanges();
       component = fixture.componentInstance;
+      const httpMock = TestBed.inject(HttpTestingController);
+      const pendingCohort = httpMock.match(r => r.url.includes('/course/course-cohorts/'));
+      for (const req of pendingCohort) {
+        const cohortId = req.request.url.split('/').pop() ?? 'cohort';
+        req.flush({
+          id: cohortId,
+          courseBaseId: 'base-1',
+          courseBaseName: 'Programming',
+          status: 'ACTIVE',
+          startDate: '2026-03-01',
+          endDate: '2026-11-30',
+          aiEnabled: true,
+        });
+      }
       return {
         setQuery: (params: Record<string, string>): void => {
           queryParamMap.next(convertToParamMap(params));
@@ -1550,5 +1606,339 @@ describe('ChallengeCreatePageComponent', () => {
     component.programmingLanguage.set('JAVA');
     fixture.detectChanges();
     expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+  });
+
+  describe('course AI permission on challenge creation (F7)', () => {
+    const COHORT_A = '550e8400-e29b-41d4-a716-446655440001';
+    const COHORT_B = '550e8400-e29b-41d4-a716-446655440002';
+    const COHORT_A_URL = `/api/course/course-cohorts/${COHORT_A}`;
+    const COHORT_B_URL = `/api/course/course-cohorts/${COHORT_B}`;
+
+    const cohortDetail = (id: string, aiEnabled?: boolean): CourseCohortDetail => ({
+      id,
+      courseBaseId: 'course-1',
+      courseBaseName: 'Programming',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-11-30',
+      aiEnabled,
+    });
+
+    const settleAi = async (): Promise<void> => {
+      await Promise.resolve();
+      TestBed.flushEffects();
+      await TestBed.inject(ApplicationRef).whenStable();
+      TestBed.flushEffects();
+      fixture.detectChanges();
+    };
+
+    async function setupAiTest(
+      queryParams: Record<string, string> = {},
+      challengeId: string | null = null,
+    ): Promise<{
+      setQuery: (params: Record<string, string>) => void;
+      httpMock: HttpTestingController;
+    }> {
+      TestBed.resetTestingModule();
+      serviceStub = new ChallengesServiceStub();
+      teaching = new TeachingOptionsStub();
+      teaching.options.set({
+        courses: [{ value: 'course-base-1', label: 'Programming' }],
+        cohorts: [
+          { value: DESTINATION_COHORT_ID, courseId: 'course-base-1', label: 'Programming 2026' },
+          { value: COHORT_A, courseId: 'course-base-1', label: 'Programming Cohort A' },
+          { value: COHORT_B, courseId: 'course-base-1', label: 'Programming Cohort B' },
+        ],
+      });
+      ensureFromMotor = vi.fn<EnsureFromMotorStub>(
+        (_challengeId, _courseId, _type, courseCohortId) =>
+          of({ courseCohortId: courseCohortId ?? DESTINATION_COHORT_ID }),
+      );
+      navigate.mockClear();
+      navigateByUrl.mockClear();
+      const queryParamMap = new BehaviorSubject(convertToParamMap(queryParams));
+      await TestBed.configureTestingModule({
+        imports: [ChallengeCreatePageComponent],
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          provideFakeLanguageCatalog(),
+          provideFakeAuthoringParameters(),
+          { provide: ChallengesService, useValue: serviceStub },
+          { provide: TeachingOptionsService, useValue: teaching },
+          { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
+          { provide: Router, useValue: { navigate, navigateByUrl } },
+          provideSpanishI18n({
+            'challengeCreate.ui.validation.descriptionHtmlTooLong':
+              'La descripción HTML no puede superar los 20.000 caracteres.',
+          }),
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                paramMap: convertToParamMap(challengeId ? { challengeId } : {}),
+                queryParamMap: queryParamMap.value,
+                data: {},
+              },
+              queryParamMap: queryParamMap.asObservable(),
+            },
+          },
+        ],
+      }).compileComponents();
+      fixture = TestBed.createComponent(ChallengeCreatePageComponent);
+      fixture.detectChanges();
+      component = fixture.componentInstance;
+      const httpMock = TestBed.inject(HttpTestingController);
+      return {
+        setQuery: (params: Record<string, string>): void => {
+          queryParamMap.next(convertToParamMap(params));
+        },
+        httpMock,
+      };
+    }
+
+    it('1) A: enables AI switch when ai_enabled is true, allowing llm_allowed=true on submit or false when turned off', async () => {
+      const { httpMock } = await setupAiTest({ courseCohortId: COHORT_A });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('allowed');
+      expect(component.settings().llmAllowed).toBe(false);
+
+      // Activating AI setting
+      component.settings.update(s => ({ ...s, llmAllowed: true }));
+      fixture.detectChanges();
+      expect(submittedLlmAllowed()).toBe(true);
+
+      // Turning it off
+      component.settings.update(s => ({ ...s, llmAllowed: false }));
+      fixture.detectChanges();
+      expect(submittedLlmAllowed()).toBe(false);
+    });
+
+    it('2) B: disables switch and chips when ai_enabled is false, keeps Create enabled and submits llm_allowed=false', async () => {
+      const { httpMock } = await setupAiTest({ courseCohortId: COHORT_B });
+      httpMock.expectOne(COHORT_B_URL).flush(cohortDetail(COHORT_B, false));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('denied');
+      expect(createButton()?.disabled).toBe(false);
+
+      component.settings.update(s => ({ ...s, llmAllowed: true }));
+      TestBed.flushEffects();
+      fixture.detectChanges();
+
+      expect(component.settings().llmAllowed).toBe(false);
+      expect(submittedLlmAllowed()).toBe(false);
+    });
+
+    it('3) Error 500 sets unknown state, sends llm_allowed=false, and retry re-requests permission', async () => {
+      const { httpMock } = await setupAiTest({ courseCohortId: COHORT_A });
+      httpMock
+        .expectOne(COHORT_A_URL)
+        .flush('Server Error', { status: 500, statusText: 'Server Error' });
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('unknown');
+      expect(submittedLlmAllowed()).toBe(false);
+
+      // Retry
+      component.retryAiPermission();
+      TestBed.flushEffects();
+      const req = httpMock.expectOne(COHORT_A_URL);
+      req.flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('allowed');
+    });
+
+    it('4) Sin ai_enabled o con otro id sets permission to unknown', async () => {
+      // 4a: without aiEnabled
+      const testA = await setupAiTest({ courseCohortId: COHORT_A });
+      testA.httpMock.expectOne(COHORT_A_URL).flush({ id: COHORT_A });
+      await settleAi();
+      expect(component.aiPermission()).toBe('unknown');
+      expect(submittedLlmAllowed()).toBe(false);
+
+      // 4b: with different id
+      const testB = await setupAiTest({ courseCohortId: COHORT_A });
+      testB.httpMock.expectOne(COHORT_A_URL).flush(cohortDetail('completely-different-id', true));
+      await settleAi();
+      expect(component.aiPermission()).toBe('unknown');
+      expect(submittedLlmAllowed()).toBe(false);
+    });
+
+    it('5) Sin courseCohortId does not query Courses and submits llm_allowed=false', async () => {
+      const { httpMock } = await setupAiTest({});
+      httpMock.expectNone(req => req.url.includes('/course/course-cohorts'));
+
+      expect(component.aiCohortId()).toBeNull();
+      expect(component.aiPermission()).toBe('none');
+      expect(submittedLlmAllowed()).toBe(false);
+    });
+
+    it('6) Cambio A -> B -> A por query param re-queries each time and turns switch off without reactivating', async () => {
+      const { setQuery, httpMock } = await setupAiTest({ courseCohortId: COHORT_A });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('allowed');
+      component.settings.update(s => ({ ...s, llmAllowed: true }));
+      expect(component.settings().llmAllowed).toBe(true);
+
+      // Change to B
+      setQuery({ courseCohortId: COHORT_B });
+      TestBed.flushEffects();
+      fixture.detectChanges();
+
+      expect(component.settings().llmAllowed).toBe(false);
+
+      httpMock.expectOne(COHORT_B_URL).flush(cohortDetail(COHORT_B, false));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('denied');
+      expect(component.settings().llmAllowed).toBe(false);
+
+      // Change back to A
+      setQuery({ courseCohortId: COHORT_A });
+      TestBed.flushEffects();
+      fixture.detectChanges();
+
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('allowed');
+      expect(component.settings().llmAllowed).toBe(false);
+    });
+
+    it('7) Payload y query params never contain aiEnabled or ai_enabled', async () => {
+      const { httpMock } = await setupAiTest({
+        origin: 'course',
+        courseCohortId: COHORT_A,
+        returnUrl: '/courses/c1',
+      });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      component.settings.update(s => ({ ...s, llmAllowed: true }));
+      fillRequired();
+      component.onSubmit();
+
+      expect(serviceStub.callCount).toBe(1);
+      const payload = serviceStub.lastPayload as unknown as Record<string, unknown>;
+      expect('aiEnabled' in payload).toBe(false);
+      expect('ai_enabled' in payload).toBe(false);
+      expect('aiEnabled' in (payload['settings'] as Record<string, unknown>)).toBe(false);
+      expect('ai_enabled' in (payload['settings'] as Record<string, unknown>)).toBe(false);
+
+      for (const call of ensureFromMotor.mock.calls) {
+        for (const arg of call) {
+          expect(arg).not.toBe(true);
+          expect(arg).not.toBe('aiEnabled');
+          expect(arg).not.toBe('ai_enabled');
+        }
+      }
+
+      const lastExtras = navigate.mock.calls.at(-1)?.[1] as
+        { queryParams?: Record<string, unknown> } | undefined;
+      if (lastExtras?.queryParams) {
+        expect('aiEnabled' in lastExtras.queryParams).toBe(false);
+        expect('ai_enabled' in lastExtras.queryParams).toBe(false);
+      }
+    });
+
+    it('8) Edición: does not query Courses, preserves loaded llmAllowed and locks AI block', async () => {
+      const editChallenge: Challenge = {
+        ...mockCreatedChallenge,
+        id: 'challenge-edit-1',
+        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, llmAllowed: true },
+      };
+      const { httpMock } = await setupAiTest({}, 'challenge-edit-1');
+      httpMock.expectNone(req => req.url.includes('/course/course-cohorts'));
+
+      vi.spyOn(component, 'navigationChallenge').mockReturnValue(editChallenge);
+      serviceStub.catalog.value.set(editChallenge);
+      serviceStub.versions.value.set([
+        {
+          ...editChallenge,
+          versionNumber: 1,
+          changedFields: [],
+          createdBy: editChallenge.authorId,
+        },
+      ]);
+      TestBed.flushEffects();
+      fixture.detectChanges();
+
+      expect(component.isEditing()).toBe(true);
+      expect(component.aiCohortId()).toBeNull();
+      expect(component.aiPermission()).toBe('none');
+      expect(component.settings().llmAllowed).toBe(true);
+      component.onSubmit();
+      expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+      const updatePayload = serviceStub.updateChallenge.mock.calls[0][1];
+      expect(updatePayload?.settings?.llmAllowed).toBe(true);
+    });
+
+    it('9) Import does not change llmAllowed', () => {
+      expect(component.settings().llmAllowed).toBe(false);
+      component.applyImportedValues({
+        title: 'Imported Test',
+        description: 'Desc',
+        type: 'PRACTICAL',
+        difficulty: 'BASIC',
+        retries: 1,
+        approvalThreshold: 60,
+        practicalType: null,
+        language: null,
+        timeLimitMinutes: null,
+        onTimeLimit: null,
+        gradingMode: 'AUTOMATIC',
+        itemsAllowed: false,
+        scoreRounding: 'HALF_UP',
+        coins: 50,
+        xpMultiplier: 1,
+        tutorEnabled: true,
+        evaluatorEnabled: true,
+      });
+      expect(component.settings().llmAllowed).toBe(false);
+    });
+
+    it('10) Evaluator intention: adds aiEvaluator=LLM to navigation only when aiEvaluator is true and aiPermission is allowed', async () => {
+      const { httpMock } = await setupAiTest({
+        origin: 'course',
+        courseCohortId: COHORT_A,
+      });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('allowed');
+      expect(component.evaluatorAvailable()).toBe(true);
+      expect(component.evaluatorReason()).toBe('');
+
+      // Set evaluator intention
+      component.aiEvaluator.set(true);
+      fillRequired();
+
+      // Submit and continue to practical authoring
+      component.onSubmit();
+      await fixture.whenStable();
+
+      const lastNav = navigate.mock.calls.at(-1);
+      expect(lastNav?.[0]).toEqual(['/challenges', 'practical', 'edit', mockCreatedChallenge.id]);
+      const lastParams = lastNav?.[1]?.queryParams as Record<string, unknown> | undefined;
+      expect(lastParams?.['aiEvaluator']).toBe('LLM');
+
+      // If aiEvaluator is false, aiEvaluator query param is NOT sent
+      navigate.mockClear();
+      component.aiEvaluator.set(false);
+      component.createdChallenge.set(mockCreatedChallenge);
+      component.onSubmit();
+      await fixture.whenStable();
+
+      const secondNav = navigate.mock.calls.at(-1);
+      expect(secondNav?.[0]).toEqual(['/challenges', 'practical', 'edit', mockCreatedChallenge.id]);
+      const secondParams = secondNav?.[1]?.queryParams as Record<string, unknown> | undefined;
+      expect(secondParams?.['aiEvaluator']).toBeUndefined();
+    });
   });
 });

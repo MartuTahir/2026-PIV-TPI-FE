@@ -23161,9 +23161,20 @@
       "itemsLabel": "Ítems de la tienda",
       "itemsHint": "Pistas, tiempo extra y otros ítems durante el intento.",
       "aiLabel": "Uso de IA",
-      "aiUnavailable": "Esta función todavía no está disponible.",
+      "aiChecking": "Verificando si el curso permite IA…",
+      "aiHelp": "Tutor durante el intento y variante LLM para la consigna.",
+      "aiDenied": "Este curso no tiene habilitado el uso de IA.",
+      "aiUnknown": "No se pudo verificar si el curso permite IA.",
+      "aiRetry": "Reintentar",
+      "aiNoCourse": "El uso de IA se habilita al crear el desafío desde un curso.",
+      "aiEditLocked": "El uso de IA no se puede cambiar al editar.",
       "aiTutor": "Tutor",
       "aiEvaluator": "Evaluador",
+      "aiEvaluatorReason": {
+        "theoretical": "En teóricos la IA solo sugiere la corrección de respuestas abiertas.",
+        "inlinePractical": "La nota con IA solo está disponible en prácticos de repositorio.",
+        "manual": "Con corrección manual no se usa la nota con IA."
+      },
       "roundingOption": {
         "HALF_UP": "Mitad hacia arriba",
         "DOWN": "Hacia abajo",
