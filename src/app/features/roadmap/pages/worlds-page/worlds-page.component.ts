@@ -365,7 +365,6 @@ export class WorldsPageComponent implements OnDestroy {
     return courseId ? ['/courses', courseId] : ['/courses'];
   });
   private readonly visits = inject(VisitService);
-  private readonly router = inject(Router);
   protected readonly archipelago3d = inject(Archipelago3dService);
   private readonly syncChannel = inject(SyncChannelService);
   /** Where the boat was docked: coming back from a unit puts it there, not at the start. */
