@@ -185,17 +185,24 @@ export class SectionResourcesContainerComponent {
   /** The ready resources as the roadmap nodes list shows them. */
   readonly resources = computed<SectionResource[]>(() => {
     this.i18n.lang();
-    return this.contents().map(content => ({
-      id: content.id,
-      title: content.title,
-      kind: content.type === 'FILE' ? 'FILE' : content.type === 'LINK' ? 'LINK' : 'VIDEO',
-      icon: contentIconName(content),
-      detail: isHtmlPage(content)
-        ? this.i18n.t('courses.htmlPage.kind')
-        : contentDetails(this.i18n, content),
-      url: content.type === 'FILE' ? null : content.externalUrl,
-      ...(isHtmlPage(content) ? { htmlPage: true } : {}),
-    }));
+    return this.contents().map(content => {
+      const richContentFormat = isHtmlPage(content)
+        ? 'html'
+        : contentPreviewKindOf(content) === 'markdown'
+          ? 'markdown'
+          : undefined;
+      return {
+        id: content.id,
+        title: content.title,
+        kind: content.type === 'FILE' ? 'FILE' : content.type === 'LINK' ? 'LINK' : 'VIDEO',
+        icon: contentIconName(content),
+        detail: isHtmlPage(content)
+          ? this.i18n.t('courses.htmlPage.kind')
+          : contentDetails(this.i18n, content),
+        url: content.type === 'FILE' ? null : content.externalUrl,
+        ...(richContentFormat ? { richContentFormat } : {}),
+      };
+    });
   });
 
   private readonly nodes = viewChild(RoadmapSectionNodesComponent);
@@ -317,7 +324,12 @@ export class SectionResourcesContainerComponent {
    * and the download.
    */
   openFile(content: CourseContent): void {
-    if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
+    const externalUrl = content.externalUrl;
+    if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') {
+      if (!externalUrl) return;
+      window.open(externalUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {
       void this.router.navigate(
