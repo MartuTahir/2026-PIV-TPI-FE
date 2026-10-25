@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { AttemptReviewFeedback } from './attempt-review.models';
 import { MyAttemptsWirePage } from '../../data-access/my-attempts.models';
 
 import { pollEngineClosure } from './engine-closure';
@@ -22,7 +23,7 @@ export const ATTEMPTS_PATH = '/theoretical-challenge/attempts';
 /**
  * Builds the endpoint of one attempt resource.
  * @param attemptId the attempt the engine opened
- * @param resource  `student-view`, `draft`, `submit` or `result`
+ * @param resource  `student-view`, `draft`, `submit`, `result` or `review`
  * @returns the endpoint
  */
 export const attemptEndpoint = (attemptId: string, resource: string): string =>
@@ -44,6 +45,18 @@ export class StudentAttemptService {
    */
   view(attemptId: string): Observable<StudentContent> {
     return this.httpService.get<StudentContent>(attemptEndpoint(attemptId, 'student-view'));
+  }
+
+  /**
+   * The review of a submitted attempt (HU74). The review screen reads only the feedback of the
+   * professor from it (HU121), and it still opens without it, so a failure here raises no toast.
+   * @param attemptId the attempt
+   * @returns the review as the back sends it
+   */
+  review(attemptId: string): Observable<AttemptReviewFeedback> {
+    return this.httpService.get<AttemptReviewFeedback>(attemptEndpoint(attemptId, 'review'), {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 
   /**

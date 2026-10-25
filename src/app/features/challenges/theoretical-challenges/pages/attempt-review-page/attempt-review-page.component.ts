@@ -1,3 +1,4 @@
+import { errorBody, errorCode, errorStatus } from '../../../../../core/http';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import {
   ChangeDetectionStrategy,
@@ -11,6 +12,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -23,8 +25,11 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
+import { QuestionAppealComponent } from '../../ui/question-appeal/question-appeal.component';
+import { StudentAppeal } from '../../data-access/appeal.models';
+import { StudentAppealService } from '../../data-access/student-appeal.service';
 import { buildAttemptReview } from '../../data-access/attempt-review';
-import { ReviewOutcome } from '../../data-access/attempt-review.models';
+import { ReviewOutcome, ReviewQuestion } from '../../data-access/attempt-review.models';
 import {
   AttemptReviewService,
   AttemptReviewSource,
@@ -69,6 +74,66 @@ export const reviewErrorKey = (error: unknown): ReviewLoadError => {
       : 'theoretical.attempt.review.generic';
 };
 
+/** How a failed appeal reads, and what the screen does next. */
+export interface AppealFailure {
+  /** The i18n key of the message and its params. */
+  readonly key: string;
+  readonly params: Record<string, string>;
+  /** The attempt cannot be appealed any more (not graded, or the deadline passed). */
+  readonly closes: boolean;
+  /** The appeal already exists: the screen reloads the appeals to show it. */
+  readonly reload: boolean;
+}
+
+/**
+ * Maps a failed appeal to what the student reads (HU122). It decides by the `code` of the error
+ * contract, never by its text, and shows the deadline only when the back sent it.
+ * @param error the failed request
+ * @param formatDate formats the deadline in the language of the interface
+ * @returns the message and what to do next
+ */
+export const appealFailureOf = (
+  error: unknown,
+  formatDate: (iso: string) => string,
+): AppealFailure => {
+  const code = errorCode(error);
+  const params = errorBody(error)?.['params'];
+  const deadline =
+    typeof params === 'object' && params !== null
+      ? (params as Record<string, unknown>)['deadline']
+      : undefined;
+  if (code === 'THEORY_APPEAL_NOT_GRADED') {
+    return { key: 'theoretical.appeal.errors.notGraded', params: {}, closes: true, reload: false };
+  }
+  if (code === 'THEORY_APPEAL_DEADLINE_PASSED') {
+    const date = typeof deadline === 'string' ? formatDate(deadline) : '';
+    return date
+      ? {
+          key: 'theoretical.appeal.errors.deadlinePassedOn',
+          params: { date },
+          closes: true,
+          reload: false,
+        }
+      : {
+          key: 'theoretical.appeal.errors.deadlinePassed',
+          params: {},
+          closes: true,
+          reload: false,
+        };
+  }
+  if (code === 'THEORY_APPEAL_ALREADY_EXISTS') {
+    return {
+      key: 'theoretical.appeal.errors.alreadyExists',
+      params: {},
+      closes: false,
+      reload: true,
+    };
+  }
+  return errorStatus(error) === 403
+    ? { key: 'theoretical.attempt.review.forbidden', params: {}, closes: true, reload: false }
+    : { key: 'theoretical.appeal.errors.generic', params: {}, closes: false, reload: false };
+};
+
 /** The notice of a state without a final grade, as the i18n keys of its title and text. */
 const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> = {
   UNDER_REVIEW: {
@@ -110,6 +175,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
     GenericPageLoading,
     GenericSubtitle,
     GenericTitle,
+    QuestionAppealComponent,
     TPipe,
   ],
   template: `
@@ -229,6 +295,28 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                     @if (question.outcome === 'pending') {
                       <p class="muted">{{ 'theoretical.attempt.review.pendingNote' | t }}</p>
                     }
+                    @if (question.aiAssisted) {
+                      <p class="ai-assisted">
+                        <generic-badge tone="neutral" appearance="outline" size="sm">
+                          {{ 'theoretical.attempt.review.aiAssisted' | t }}
+                        </generic-badge>
+                      </p>
+                    }
+                    @if (question.teacherFeedback; as feedback) {
+                      <h3 class="part-title">{{ 'theoretical.attempt.review.feedback' | t }}</h3>
+                      <p class="feedback">{{ feedback }}</p>
+                    }
+                    @if (isAppealable(question)) {
+                      <app-question-appeal
+                        class="appeal"
+                        [appeal]="appealOf(question)"
+                        [canAppeal]="canAppeal(question)"
+                        [scale]="current.scale === 10 ? 10 : 100"
+                        [busy]="appealing() === question.itemVersionId"
+                        [errorMessage]="appealErrors()[question.itemVersionId] ?? null"
+                        (appealed)="appeal(question, $event)"
+                      />
+                    }
                   </article>
                 </generic-card>
               </li>
@@ -321,6 +409,19 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
       .part-label {
         font-weight: 600;
       }
+
+      .ai-assisted {
+        margin: 0.75rem 0 0;
+      }
+
+      .feedback {
+        margin: 0;
+        white-space: pre-wrap;
+      }
+
+      .appeal {
+        margin-top: 1rem;
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -329,6 +430,7 @@ export class AttemptReviewPageComponent {
   private readonly reviews = inject(AttemptReviewService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly appealService = inject(StudentAppealService);
 
   /** The attempt of the route (`attempts/:attemptId/review`). */
   readonly attemptId = input.required<string>();
@@ -343,6 +445,18 @@ export class AttemptReviewPageComponent {
 
   private readonly source = signal<AttemptReviewSource | null>(null);
 
+  /** HU122: the appeals the student made in this attempt, by question. */
+  private readonly appeals = signal<Record<number, StudentAppeal>>({});
+
+  /** HU122: the question whose appeal is being sent. */
+  readonly appealing = signal<number | null>(null);
+
+  /** HU122: why the last appeal of each question failed, already translated. */
+  readonly appealErrors = signal<Record<number, string>>({});
+
+  /** HU122: the back said the attempt cannot be appealed any more (not graded, or the deadline passed). */
+  private readonly appealsClosed = signal(false);
+
   /** The review in the language of the interface; it is built again when the language changes. */
   readonly review = computed(() => {
     const source = this.source();
@@ -350,7 +464,7 @@ export class AttemptReviewPageComponent {
       return null;
     }
     this.i18n.lang();
-    return buildAttemptReview(source.view, source.result, this.i18n);
+    return buildAttemptReview(source.view, source.result, this.i18n, source.feedback);
   });
 
   /** Where "Volver al intento" goes: the attempt page of the same attempt. */
@@ -392,10 +506,106 @@ export class AttemptReviewPageComponent {
     return REVIEW_OUTCOME_ICONS[outcome];
   }
 
+  /**
+   * Whether the question can be appealed: only an open answer that a professor already graded.
+   * @param question the question of the review
+   * @returns true to show the appeal area (the form or the state of the appeal)
+   */
+  isAppealable(question: ReviewQuestion): boolean {
+    return question.type === 'OPEN_ANSWER' && question.pointsObtained !== null;
+  }
+
+  /**
+   * The appeal the student made on a question.
+   * @param question the question of the review
+   * @returns the appeal, or null when there is none
+   */
+  appealOf(question: ReviewQuestion): StudentAppeal | null {
+    return this.appeals()[question.itemVersionId] ?? null;
+  }
+
+  /**
+   * Whether "Appeal" is offered. The back refuses it unless the whole attempt is graded, and once
+   * the deadline passes (it only tells the date in that error) or it is not graded it stops.
+   * @param question the question of the review
+   * @returns true when the student can still appeal it
+   */
+  canAppeal(question: ReviewQuestion): boolean {
+    return (
+      this.review()?.status === 'GRADED' &&
+      !this.appealsClosed() &&
+      this.appealOf(question) === null
+    );
+  }
+
+  /**
+   * Sends the appeal of one question and reads how it ended.
+   * @param question the question being appealed
+   * @param reason why the student disagrees
+   */
+  appeal(question: ReviewQuestion, reason: string): void {
+    const id = question.itemVersionId;
+    this.appealing.set(id);
+    this.setAppealError(id, null);
+    this.appealService
+      .appeal(this.attemptId(), id, reason)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: appeal => {
+          this.appealing.set(null);
+          this.appeals.update(all => ({ ...all, [id]: appeal }));
+        },
+        error: (error: unknown) => {
+          this.appealing.set(null);
+          const failure = appealFailureOf(error, iso => this.formatDate(iso));
+          this.setAppealError(id, this.i18n.t(failure.key, failure.params));
+          if (failure.closes) {
+            this.appealsClosed.set(true);
+          }
+          if (failure.reload) {
+            this.loadAppeals(this.attemptId());
+          }
+        },
+      });
+  }
+
+  private formatDate(iso: string): string {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime())
+      ? ''
+      : date.toLocaleDateString(this.i18n.locale(), {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+        });
+  }
+
+  private setAppealError(itemVersionId: number, message: string | null): void {
+    this.appealErrors.update(({ [itemVersionId]: _old, ...rest }) =>
+      message ? { ...rest, [itemVersionId]: message } : rest,
+    );
+  }
+
+  /** Reads the appeals of the attempt; the review opens without them if this fails. */
+  private loadAppeals(attemptId: string): void {
+    this.appealService
+      .list(attemptId)
+      .pipe(
+        catchError(() => of<StudentAppeal[]>([])),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(appeals =>
+        this.appeals.set(Object.fromEntries(appeals.map(each => [each.itemVersionId, each]))),
+      );
+  }
+
   private load(attemptId: string): void {
     this.loading.set(true);
     this.errorKey.set(null);
     this.source.set(null);
+    this.appeals.set({});
+    this.appealErrors.set({});
+    this.appealsClosed.set(false);
     this.reviews
       .load(attemptId)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -403,6 +613,7 @@ export class AttemptReviewPageComponent {
         next: source => {
           this.source.set(source);
           this.loading.set(false);
+          this.loadAppeals(attemptId);
         },
         error: (error: unknown) => {
           this.errorKey.set(reviewErrorKey(error));

@@ -1,11 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { GenericTextarea } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AttemptReviewService } from '../../data-access/attempt-review.service';
+import { StudentAppealService } from '../../data-access/student-appeal.service';
 import { AttemptResult, StudentContent } from '../../data-access/student-attempt.models';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { AttemptReviewPageComponent, reviewErrorKey } from './attempt-review-page.component';
@@ -71,6 +75,7 @@ describe('AttemptReviewPageComponent', () => {
   });
 
   const service = { load: vi.fn() };
+  const appeals = { list: vi.fn(), appeal: vi.fn() };
   let fixture: ComponentFixture<AttemptReviewPageComponent>;
 
   const text = (): string =>
@@ -88,10 +93,14 @@ describe('AttemptReviewPageComponent', () => {
 
   beforeEach(() => {
     service.load.mockReset();
+    appeals.list.mockReset();
+    appeals.appeal.mockReset();
+    appeals.list.mockReturnValue(of([]));
     service.load.mockReturnValue(of({ view, result: result() }));
     TestBed.configureTestingModule({
       providers: [
         { provide: AttemptReviewService, useValue: service },
+        { provide: StudentAppealService, useValue: appeals },
         provideSpanishI18n(),
         provideRouter([]),
       ],
@@ -278,5 +287,205 @@ describe('AttemptReviewPageComponent', () => {
     expect(back?.querySelector('a')?.getAttribute('href')).toBe(
       `/challenges/theoretical/attempts/${ATTEMPT}`,
     );
+  });
+});
+
+describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () => {
+  const ATTEMPT = 'att-appeal';
+  const view: StudentContent = {
+    contentId: 'c-1',
+    questions: [
+      { itemVersionId: 1, statement: 'Q1', type: 'TRUE_FALSE', points: 50, payload: {} },
+      {
+        itemVersionId: 4,
+        statement: 'Explica la JVM',
+        type: 'OPEN_ANSWER',
+        points: 50,
+        payload: {},
+      },
+    ],
+    draft: {
+      savedAt: 'x',
+      answers: [
+        { itemVersionId: 1, response: { value: true } },
+        { itemVersionId: 4, response: { answer: 'Maquina virtual' } },
+      ],
+    },
+  };
+  const graded: AttemptResult = {
+    attemptId: ATTEMPT,
+    status: 'GRADED',
+    submitted: true,
+    correction: 'DEFERRED',
+    grade: 90,
+    submittedAt: null,
+    items: [
+      { itemVersionId: 1, pointsObtained: 50, pointsPossible: 50 },
+      { itemVersionId: 4, pointsObtained: 40, pointsPossible: 50 },
+    ],
+  };
+  const service = { load: vi.fn() };
+  const appeals = { list: vi.fn(), appeal: vi.fn() };
+  let fixture: ComponentFixture<AttemptReviewPageComponent>;
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (): string => host().textContent?.replace(/\s+/g, ' ') ?? '';
+  const click = (label: string): void => {
+    [...host().querySelectorAll('generic-button')]
+      .find(element => element.textContent?.includes(label))
+      ?.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+  };
+  const render = (feedback: unknown = { questions: [] }, result: AttemptResult = graded): void => {
+    service.load.mockReturnValue(of({ view, result, feedback }));
+    fixture = TestBed.createComponent(AttemptReviewPageComponent);
+    fixture.componentRef.setInput('attemptId', ATTEMPT);
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+  };
+  const sendAppeal = (reason: string): void => {
+    click('Apelar esta nota');
+    (
+      fixture.debugElement.query(By.directive(GenericTextarea)).componentInstance as GenericTextarea
+    ).value.set(reason);
+    fixture.detectChanges();
+    click('Enviar apelación');
+  };
+  const appealWith = (status: string, over: Record<string, unknown> = {}): unknown => ({
+    appealId: 'ap-1',
+    itemVersionId: 4,
+    status,
+    reason: 'Mencioné la JVM',
+    previousPoints: 40,
+    createdAt: 'x',
+    ...over,
+  });
+  const failure = (status: number, code?: string, params?: Record<string, unknown>): unknown =>
+    throwError(() => new HttpErrorResponse({ status, error: { code, status, params } }));
+
+  beforeEach(() => {
+    service.load.mockReset();
+    appeals.list.mockReset();
+    appeals.appeal.mockReset();
+    appeals.list.mockReturnValue(of([]));
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AttemptReviewService, useValue: service },
+        { provide: StudentAppealService, useValue: appeals },
+        provideSpanishI18n(),
+        provideRouter([]),
+      ],
+    });
+  });
+
+  it('shows the feedback the professor wrote and that the AI helped', () => {
+    render({
+      questions: [{ itemVersionId: 4, teacherFeedback: 'Faltó un ejemplo', aiAssisted: true }],
+    });
+
+    expect(text()).toContain('Devolución de tu docente');
+    expect(text()).toContain('Faltó un ejemplo');
+    expect(text()).toContain('Corregida con ayuda de IA y confirmada por tu docente');
+  });
+
+  it('shows the AI help without a feedback section when the professor wrote nothing', () => {
+    render({ questions: [{ itemVersionId: 4, teacherFeedback: null, aiAssisted: true }] });
+
+    expect(text()).toContain('Corregida con ayuda de IA y confirmada por tu docente');
+    expect(text()).not.toContain('Devolución de tu docente');
+  });
+
+  it('shows neither when the review could not be read for the feedback', () => {
+    render(null);
+
+    expect(text()).not.toContain('Devolución de tu docente');
+    expect(text()).not.toContain('Corregida con ayuda de IA');
+    expect(text()).toContain('Explica la JVM');
+  });
+
+  it('offers to appeal only the open questions already graded', () => {
+    render();
+
+    expect((text().match(/Apelar esta nota/g) ?? []).length).toBe(1);
+  });
+
+  it('does not offer to appeal while the attempt is still under review', () => {
+    render(null, { ...graded, status: 'UNDER_REVIEW', grade: null });
+
+    expect(text()).not.toContain('Apelar esta nota');
+  });
+
+  it('sends the appeal and then shows it as pending', () => {
+    appeals.appeal.mockReturnValue(of(appealWith('PENDING')));
+    render();
+
+    sendAppeal('Mencioné la JVM');
+
+    expect(appeals.appeal).toHaveBeenCalledWith(ATTEMPT, 4, 'Mencioné la JVM');
+    expect(text()).toContain('Apelación enviada');
+    expect(text()).not.toContain('Apelar esta nota');
+  });
+
+  it('shows an appeal that was already made, with the answer of the teacher', () => {
+    appeals.list.mockReturnValue(
+      of([appealWith('MODIFIED', { newPoints: 50, teacherResponse: 'Tenías razón' })]),
+    );
+    render();
+
+    expect(text()).toContain('Se modificó tu nota');
+    expect(text()).toContain('Tenías razón');
+    expect(text()).not.toContain('Apelar esta nota');
+  });
+
+  it('still opens the review when the appeals could not be read', () => {
+    appeals.list.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    render();
+
+    expect(text()).toContain('Explica la JVM');
+    expect(text()).toContain('Apelar esta nota');
+  });
+
+  it('says the deadline passed, with its date, and stops offering the appeal', () => {
+    appeals.appeal.mockReturnValue(
+      failure(422, 'THEORY_APPEAL_DEADLINE_PASSED', { deadline: '2026-10-01T12:00:00Z' }),
+    );
+    render();
+
+    sendAppeal('Mencioné la JVM');
+
+    expect(text()).toMatch(/El plazo para apelar venció el \d{2}\/\d{2}\/2026/);
+    expect(text()).not.toContain('Apelar esta nota');
+  });
+
+  it('says the deadline passed without a date when the back sent none', () => {
+    appeals.appeal.mockReturnValue(failure(422, 'THEORY_APPEAL_DEADLINE_PASSED'));
+    render();
+
+    sendAppeal('Mencioné la JVM');
+
+    expect(text()).toContain('El plazo para apelar venció.');
+  });
+
+  it('reloads the appeals when the question was already appealed', () => {
+    appeals.appeal.mockReturnValue(failure(409, 'THEORY_APPEAL_ALREADY_EXISTS'));
+    render();
+    appeals.list.mockClear();
+    appeals.list.mockReturnValue(of([appealWith('PENDING')]));
+
+    sendAppeal('Mencioné la JVM');
+
+    expect(appeals.list).toHaveBeenCalledWith(ATTEMPT);
+    expect(text()).toContain('Apelación enviada');
+  });
+
+  it('keeps offering the appeal after a failure that is not final', () => {
+    appeals.appeal.mockReturnValue(failure(500));
+    render();
+
+    sendAppeal('Mencioné la JVM');
+
+    expect(text()).toContain('No pudimos enviar la apelación');
+    expect(text()).toContain('Enviar apelación');
   });
 });
