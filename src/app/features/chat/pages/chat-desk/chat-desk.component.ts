@@ -17,7 +17,7 @@ import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
-import { TPipe } from '../../../../core/i18n';
+import { TPipe, I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
@@ -26,7 +26,9 @@ import { CoursesService } from '../../../courses/data-access/courses.service';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
 import type { DirectoryPerson } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
+import { Subscription } from 'rxjs';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import type { CourseChatPerson, RosterPerson } from '../../data-access/course-people.logic';
 import {
   chatRole,
@@ -122,10 +124,14 @@ interface DeskCourse {
           @if (isProfessor() || isAdmin()) {
             <section class="rail__course">
               <h3 class="rail__course-name">Administración</h3>
-              @if (adminDirectoryFailed()) {
+              @if (adminDirectoryLoading()) {
+                <div class="rail__admin-loading">
+                  <generic-spinner label="Cargando administradores" />
+                </div>
+              } @else if (adminDirectoryFailed()) {
                 <generic-callout tone="danger" [title]="'chat.desk.adminsLoadErrorTitle' | t">
                   <p>{{ 'chat.desk.adminsLoadErrorBody' | t }}</p>
-                  <generic-button variant="ghost" size="sm" type="button" (click)="reload()">
+                  <generic-button variant="ghost" size="sm" type="button" (click)="reloadAdmins()">
                     {{ 'common.actions.retry' | t }}
                   </generic-button>
                 </generic-callout>
@@ -233,6 +239,12 @@ interface DeskCourse {
       gap: 0.4rem;
     }
 
+    .rail__admin-loading {
+      display: flex;
+      justify-content: center;
+      padding: 0.5rem 0;
+    }
+
     .rail__course-name {
       display: flex;
       align-items: center;
@@ -277,6 +289,7 @@ export class ChatDeskComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly directory = inject(ChatPeopleDirectory);
+  private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly path = toSignal(
@@ -301,6 +314,8 @@ export class ChatDeskComponent {
   readonly admins = signal<readonly CourseChatPerson[]>([]);
   /** The admin list failed, so an empty list must not read as "there are no admins". */
   readonly adminDirectoryFailed = signal(false);
+  /** The admin directory is loading (first read or after a retry). */
+  readonly adminDirectoryLoading = signal(true);
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   private readonly reloadNonce = signal(0);
@@ -349,9 +364,10 @@ export class ChatDeskComponent {
             this.courses.set(rows);
             this.loading.set(false);
           },
-          error: () => {
+          error: (error: unknown) => {
             this.loadError.set(this.i18n.t('chat.desk.coursesError'));
             this.loading.set(false);
+            this.logger.error('Failed to read courses for chat rail', error);
           },
         });
       const adminSub =
@@ -374,8 +390,12 @@ export class ChatDeskComponent {
                   this.directory.remember(admins);
                   this.admins.set(admins);
                 },
-                error: () => this.adminDirectoryFailed.set(true),
-              })              })
+                error: (error: unknown) => {
+                  this.adminDirectoryFailed.set(true);
+                  this.adminDirectoryLoading.set(false);
+                  this.logger.error('Admin directory read failed', error);
+                },
+              })
           : null;
       onCleanup(() => {
         coursesSub.unsubscribe();
@@ -420,6 +440,39 @@ export class ChatDeskComponent {
     const actor = this.actor();
     if (!actor) return;
     this.open(openPeopleRequest(actor, person, null, 'Consulta de la cursada'));
+  }
+
+  reloadAdmins(): void {
+    this.adminDirectoryLoading.set(true);
+    this.adminDirectoryFailed.set(false);
+    this.fetchAdmins();
+  }
+
+  private fetchAdmins(): Subscription | null {
+    return this.users
+      .listUsers({ quiet: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: rows => {
+          const admins = rows
+            .filter(user => user.role === 'ADMIN' && user.id !== this.actor()?.id)
+            .map(user => ({
+              userId: user.id,
+              name: `${user.firstNames} ${user.lastNames}`.trim() || 'Administración',
+              legajo: user.legajo ?? null,
+              role: 'ADMIN' as const,
+              kind: 'ADMIN_DIRECT' as const,
+              access: 'OPEN' as const,
+            }));
+          this.directory.remember(admins);
+          this.admins.set(admins);
+        },
+        error: (error: unknown) => {
+          this.adminDirectoryFailed.set(true);
+          this.adminDirectoryLoading.set(false);
+          this.logger.error('Admin directory read failed', error);
+        },
+      });
   }
 
   reload(): void {
