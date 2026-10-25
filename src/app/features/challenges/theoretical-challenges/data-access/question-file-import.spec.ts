@@ -104,6 +104,8 @@ describe('HU108 - question file import rules', () => {
     ['file: item_import.file.empty', 'empty', {}],
     ['file: item_import.format.unsupported; allowed: csv', 'format', { allowed: 'csv' }],
     ['file: item_import.file.too_large; max_bytes: 1048576', 'tooLarge', { max: '1 MB' }],
+    ['file: item_import.file.too_large; max_bytes: 3145728', 'tooLarge', { max: '3 MB' }],
+    ['file: item_import.file.too_large; max_bytes: mucho', 'tooLarge', { max: '1 MB' }],
     ['file: item_import.file.encoding', 'encoding', {}],
     ['file: item_import.file.malformed', 'malformed', {}],
     [

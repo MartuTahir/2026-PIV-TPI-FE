@@ -193,6 +193,17 @@ export const formatMegabytes = (bytes: number): string =>
   `${Math.max(1, Math.round(bytes / (1024 * 1024)))} MB`;
 
 /**
+ * The size limit the backend reports, as the professor reads it. A value that is not a number falls back to the
+ * limit the front checks before sending, so the text never says `NaN MB`.
+ * @param maxBytes the `max_bytes` of the rejection
+ * @returns the limit, such as `1 MB`
+ */
+const maxSizeOf = (maxBytes: string): string => {
+  const bytes = Number(maxBytes);
+  return formatMegabytes(Number.isFinite(bytes) && bytes > 0 ? bytes : QUESTION_IMPORT_MAX_BYTES);
+};
+
+/**
  * Splits `field: rule; name: value; name: value` into the rule and its details.
  * @param message the backend message
  * @returns the rule and the details, or undefined when the message has another shape
@@ -248,9 +259,7 @@ export function importFailureOf(error: unknown): ImportFailure {
   }
   const { details } = parsed;
   return failure(key, {
-    max: details['max_bytes']
-      ? formatMegabytes(Number(details['max_bytes']))
-      : (details['max'] ?? ''),
+    max: details['max_bytes'] ? maxSizeOf(details['max_bytes']) : (details['max'] ?? ''),
     columns: details['columns'] ?? '',
     allowed: details['allowed'] ?? '',
   });
