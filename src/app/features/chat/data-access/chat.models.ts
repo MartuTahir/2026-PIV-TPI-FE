@@ -63,8 +63,8 @@ export interface MessageRequestPage {
 
 /**
  * Body of `POST /api/notifications/chat/requests`.
- * Opens a request for someone the caller has not written to yet. The room stays closed
- * until that person accepts.
+ * Writes to someone the caller has not written to yet: the message opens the request, and the
+ * room stays closed until that person accepts. The backend refuses a request without text.
  */
 export interface CreateMessageRequest {
   readonly peerId: string;

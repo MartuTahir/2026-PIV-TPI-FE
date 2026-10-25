@@ -72,6 +72,14 @@
         [title]="'chat.panel.empty.noCourses.title' | t"
         [description]="'chat.panel.empty.noCourses.description' | t"
       />
+    } @else if (firstMessageTo(); as person) {
+      <app-chat-first-message
+        [name]="person.name"
+        [busy]="opening()"
+        [error]="firstMessageError()"
+        (send)="sendFirstMessage($event)"
+        (cancelled)="closeFirstMessage()"
+      />
     } @else if (newGroupOpen()) {
       <app-chat-compose-list
         [people]="composePeople()"
@@ -265,7 +273,15 @@
       </div>
 
       <div class="expanded-list">
-        @if (newGroupOpen()) {
+        @if (firstMessageTo(); as person) {
+          <app-chat-first-message
+            [name]="person.name"
+            [busy]="opening()"
+            [error]="firstMessageError()"
+            (send)="sendFirstMessage($event)"
+            (cancelled)="closeFirstMessage()"
+          />
+        } @else if (newGroupOpen()) {
           <app-chat-compose-list
             [people]="composePeople()"
             [query]="trimmedQuery()"
