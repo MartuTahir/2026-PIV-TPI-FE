@@ -10,7 +10,7 @@ export function telegramAppHref(deepLink: string | null | undefined): string | n
   } catch {
     return null;
   }
-  const domain = url.pathname.split('/').filter(part => part.length > 0)[0] ?? '';
+  const domain = url.pathname.split('/').find(part => part.length > 0) ?? '';
   const start = url.searchParams.get('start');
   if (!start || domain.length === 0 || domain.toLowerCase() === 'bot') {
     return null;
