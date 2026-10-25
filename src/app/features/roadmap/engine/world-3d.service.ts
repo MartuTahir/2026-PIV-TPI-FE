@@ -2840,6 +2840,9 @@ export class World3dService {
       onArrive: callbacks.onArrive,
       onDone: callbacks.onDone,
     };
+    // The navigation guide is deliberately drawn at the character's feet, so it would otherwise
+    // look like the unlock pulse is still attached to the character during the camera trip.
+    if (this.guideIndicator) this.guideIndicator.group.visible = false;
     const cam = this.camController;
     // Progress can arrive during the short return after a reading closes. That return is no longer
     // an active reading/dialogue, so the unlock trip may smoothly take over and reveal its node.
@@ -2914,6 +2917,8 @@ export class World3dService {
     this.unlockCelebration = null;
     if (state.ring) disposeUnlockRing(state.ring);
     this.camController?.cancelFocus();
+    // Restore the live guide target; its position and pulse are updated by the normal render loop.
+    if (this.guideIndicator && this.guideTarget) this.guideIndicator.group.visible = true;
     const done = state.onDone;
     state.onArrive = (): void => undefined;
     state.onDone = (): void => undefined;
