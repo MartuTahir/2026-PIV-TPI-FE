@@ -399,7 +399,10 @@
       "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "Esa invitación ya no está disponible: el docente pausó o cambió el grupo. Actualizá la lista.",
       "ENGINE_CHALLENGE_UNAVAILABLE": "Este desafío no está disponible para empezar un intento en este momento.",
       "PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED": "Este desafío todavía no está habilitado: falta que su autor apruebe la corrección automática.",
-      "ROADMAP_UNAVAILABLE": "No pudimos comprobar si podés empezar este desafío ahora. Probá de nuevo en unos minutos."
+      "ROADMAP_UNAVAILABLE": "No pudimos comprobar si podés empezar este desafío ahora. Probá de nuevo en unos minutos.",
+      "invalid_amount": "La cantidad de créditos no es válida. Revisá el formato y los límites permitidos antes de reintentar.",
+      "budget_exceeded": "El presupuesto disponible no alcanza para esta operación. Actualizá los saldos y revisá la cantidad antes de reintentar.",
+      "idempotency_conflict": "La operación usa una referencia que ya corresponde a otra solicitud. Actualizá los datos y revisá la acción antes de enviarla nuevamente."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -12955,16 +12958,6 @@
         "step2": "Podés alternar la vista entre tarjetas, filas o el puerto 3D.",
         "step3": "Si activás «Abrir cursos en Modo Aventura», al entrar a un curso vas directo al mapa interactivo de desafíos en lugar del panel clásico."
       },
-      "aiEstimatedConsumption": {
-        "title": "Consumido estimado",
-        "step1": "Costo de IA registrado para este curso desde que empezó.",
-        "step2": "Puede incluir usos que no descuentan créditos a los alumnos, como la moderación, y puede ajustarse cuando llegue la información final."
-      },
-      "aiAvailableToAllocate": {
-        "title": "Disponible para asignar",
-        "step1": "Presupuesto del curso que todavía no se asignó a ningún alumno.",
-        "step2": "No es el saldo que los alumnos pueden usar."
-      },
       "aiStudentAvailableCredits": {
         "title": "Créditos disponibles",
         "step1": "Créditos que el alumno puede usar ahora.",
@@ -18916,7 +18909,10 @@
   },
   "entityEditor": {
     "challengeSource": "Origen del desafío",
-    "challengeTabs": { "existing": "Desafío existente", "new": "Desafío nuevo" },
+    "challengeTabs": {
+      "existing": "Desafío existente",
+      "new": "Desafío nuevo"
+    },
     "newChallengeTitle": "El desafío nuevo se crea en el Motor",
     "newChallengeBody": "El formulario de autoría pertenece al Motor: desde acá te llevamos a él con lo que ya elegiste y, al guardarlo, vuelve asignado a este nodo. Este panel no edita el desafío.",
     "challengeOpening": "Abriendo el editor de desafíos…",
@@ -25455,7 +25451,7 @@
       "chooseStudent": "Buscá un alumno",
       "operation": "Operación",
       "amount": "Cantidad de créditos",
-      "amountHint": "Ingresá un entero positivo múltiplo de 10, sin separadores. Ejemplo: 50000.",
+      "amountHint": "Ingresá un entero positivo múltiplo de 10, de hasta 18 dígitos y sin separadores. Ejemplo: 50000.",
       "reason": "Motivo",
       "pendingTitle": "Envío pendiente de habilitación",
       "pending": "Podés preparar una asignación o una recarga, pero todavía no enviarla. La administración de créditos estará disponible próximamente.",
@@ -25473,8 +25469,13 @@
       "conflict": "El servidor no pudo aplicar la operación por un conflicto de presupuesto o de idempotencia. Actualizá los saldos antes de reintentar.",
       "failed": "No se pudo confirmar la operación. Reintentá la misma acción para consultar su resultado sin duplicarla.",
       "success": "Operación confirmada. Se están actualizando los saldos de créditos.",
-      "saving": "Aplicando créditos…"
-    }
+      "saving": "Aplicando créditos…",
+      "invalidCredits": "Ingresá un entero positivo múltiplo de 10, de hasta 18 dígitos y sin separadores.",
+      "reasonRequired": "Ingresá el motivo de la operación.",
+      "recipientRequired": "Elegí un destinatario válido.",
+      "fieldInvalid": "Revisá este campo y volvé a intentarlo."
+    },
+    "refresh": "Actualizar datos"
   },
   "roadmapSetup": {
     "title": "Configurar roadmaps",

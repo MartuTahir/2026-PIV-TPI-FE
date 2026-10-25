@@ -23,14 +23,16 @@ import {
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { creditErrorKey } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   COURSE_CREDIT_TABLE_PAGE_SIZE,
   canRetryCourseCredits,
+  searchableCreditName,
+  maintainCourseCreditPage,
   compareCreditDecimal,
   courseCreditCost,
   courseCreditDomain,
@@ -48,15 +50,6 @@ import { CourseCreditPhysicalComponent } from '../../ui/course-credit-physical/c
 
 /** Features named in a student row before folding the rest into "+N". */
 const ROW_DOMAINS = 2;
-
-/** Case- and accent-insensitive text for the name search. */
-function searchable(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
-}
 
 interface SpendStudent {
   id: string;
@@ -124,7 +117,7 @@ export class CourseAiActivityComponent {
       label: this.i18n.t('courseAiCredits.period.' + value),
     })),
   );
-  readonly errorKey = creditErrorKey;
+  readonly errorMessage = (error: unknown): string => userErrorMessage(error, this.i18n);
   readonly canRetry = canRetryCourseCredits;
 
   readonly query = computed<CourseCreditQuery | undefined>(() => {
@@ -191,8 +184,8 @@ export class CourseAiActivityComponent {
     return rows;
   });
   readonly filtered = computed(() => {
-    const term = searchable(this.search());
-    const rows = this.allRows().filter(row => searchable(row.name).includes(term));
+    const term = searchableCreditName(this.search());
+    const rows = this.allRows().filter(row => searchableCreditName(row.name).includes(term));
     const { key, direction } = this.sort();
     const factor = direction === 'asc' ? 1 : -1;
     const locale = this.i18n.locale();
@@ -227,20 +220,18 @@ export class CourseAiActivityComponent {
   ]);
 
   constructor() {
+    maintainCourseCreditPage(
+      this.search,
+      this.page,
+      computed(() => this.filtered().length),
+      this.pageSize,
+    );
     // Angular 22 idles an undefined request without aborting its previous load.
     effect(() => {
       if (!this.query()) this.summary.set(undefined);
     });
     effect(() => this.cursor.setStudentsQuery(this.studentsQuery()));
     loadAllCourseCreditStudents(this.cursor, () => this.studentsCurrent());
-    effect(() => {
-      this.search();
-      this.page.set(0);
-    });
-    effect(() => {
-      const lastPage = Math.max(0, Math.ceil(this.filtered().length / this.pageSize) - 1);
-      this.page.update(page => Math.min(page, lastPage));
-    });
   }
 
   setGranularity(value: string): void {

@@ -244,10 +244,6 @@ export function courseCreditCost(costs: CourseCreditCosts, i18n: I18nPort): stri
       })
     : courseCreditUsd(costs.costUsd, i18n);
 }
-export function courseCreditStudentState(student: ProfessorCreditStudent, i18n: I18nPort): string {
-  if (hasCreditValue(student.balance.debt.exactCredits)) return i18n.t('aiCredits.balance.debt');
-  return i18n.t('aiCredits.availability.status.' + student.availability.status);
-}
 
 const LIMITING_STATUSES: ReadonlySet<string> = new Set([
   'INITIALIZATION_REQUIRED',
@@ -266,4 +262,29 @@ export function courseCreditStudentAlert(student: ProfessorCreditStudent, i18n: 
   return student.availability.initializationStatus === 'READY'
     ? ''
     : i18n.t('courseAiCredits.students.uninitialized');
+}
+
+/** Accent-insensitive name matching shared by professor student lists. */
+export function searchableCreditName(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim();
+}
+/** Keep a list on a valid page after search changes or refresh removes rows. */
+export function maintainCourseCreditPage(
+  search: Signal<string>,
+  page: WritableSignal<number>,
+  total: Signal<number>,
+  pageSize: number,
+): void {
+  effect(() => {
+    search();
+    page.set(0);
+  });
+  effect(() => {
+    const last = Math.max(0, Math.ceil(total() / pageSize) - 1);
+    page.update(current => Math.min(current, last));
+  });
 }

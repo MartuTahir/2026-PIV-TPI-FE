@@ -59,7 +59,7 @@ describe('CourseCreditHistoryComponent', () => {
     );
     fixture.detectChanges();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('No tenés acceso');
+    expect(text).toContain('No tenés permiso para hacer esto.');
     expect(text).not.toContain('PRIVATE');
     expect(text).not.toContain('Reintentar');
   });

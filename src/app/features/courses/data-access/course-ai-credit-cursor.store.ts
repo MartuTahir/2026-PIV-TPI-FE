@@ -67,7 +67,13 @@ export const CourseAiCreditCursorStore = signalStore(
     ),
     studentsPage: inject(CourseAiCreditsService).studentsResource(() => {
       const q = store.studentsContext();
-      return q ? { ...q, cursor: store.studentsCursor() } : undefined;
+      return q
+        ? {
+            ...q,
+            cursor: store.studentsCursor(),
+            seenCursors: untracked(store.studentLoadedCursors),
+          }
+        : undefined;
     }),
     historyPage: inject(CourseAiCreditsService).historyResource(() => {
       const q = store.historyContext();

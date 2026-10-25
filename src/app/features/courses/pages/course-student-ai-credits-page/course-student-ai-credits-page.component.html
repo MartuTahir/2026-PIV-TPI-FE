@@ -16,6 +16,9 @@
         {{ 'common.actions.backTo' | t: { name: ('courseAiCredits.title' | t) } }}
       </a>
     }
+    <generic-button actions variant="secondary" (click)="refresh()">
+      {{ 'courseAiCredits.refresh' | t }}
+    </generic-button>
   </app-course-tab-header>
   @if (!context.aiEnabled()) {
     <generic-empty-state
@@ -32,62 +35,60 @@
       <generic-callout tone="info">{{ 'courseAiCredits.readOnly' | t }}</generic-callout>
     }
     <div class="credit-panel" [attr.aria-busy]="detail.isLoading() && !displayed()">
-      @if (section() === 'activity') {
-        <div class="activity-controls">
-          <generic-select
-            [label]="'courseAiCredits.activity.show' | t"
-            [options]="activityOptions()"
-            [value]="activityType()"
-            (valueChange)="setActivityType($event)"
-          />
+      <div class="activity-controls">
+        <generic-select
+          [label]="'courseAiCredits.activity.show' | t"
+          [options]="activityOptions()"
+          [value]="activityType()"
+          (valueChange)="setActivityType($event)"
+        />
+      </div>
+
+      <generic-section-card
+        [title]="'courseAiCredits.period.title' | t"
+        [description]="
+          context.range().from
+            ? context.range().from + ' / ' + context.range().to
+            : ('courseAiCredits.layout.filterHint' | t)
+        "
+      >
+        <div class="filter-content">
+          <p>{{ 'courseAiCredits.period.description' | t }}</p>
+          <form class="filters" (submit)="$event.preventDefault(); applyRange()">
+            <generic-input
+              #fromControl
+              type="date"
+              name="from"
+              [label]="'aiCredits.period.from' | t"
+              [(value)]="context.from"
+              [error]="context.rangeError() ? ('aiCredits.period.invalid' | t) : ''"
+            />
+            <generic-input
+              #toControl
+              type="date"
+              name="to"
+              [label]="'aiCredits.period.to' | t"
+              [(value)]="context.to"
+              [error]="context.rangeError() ? ('aiCredits.period.invalid' | t) : ''"
+            />
+            @if (activityType() === 'periods') {
+              <generic-select
+                [label]="'courseAiCredits.period.granularity' | t"
+                [options]="granularityOptions()"
+                [value]="context.granularity()"
+                (valueChange)="context.setGranularity($event)"
+              />
+            }
+            <generic-button type="submit" variant="primary">
+              {{ 'aiCredits.period.apply' | t }}
+            </generic-button>
+            <generic-button variant="ghost" (click)="context.clearRange()">
+              {{ 'aiCredits.period.clear' | t }}
+            </generic-button>
+          </form>
         </div>
-      }
-      @if (section() !== 'summary') {
-        <generic-section-card
-          [title]="'courseAiCredits.period.title' | t"
-          [description]="
-            context.range().from
-              ? context.range().from + ' / ' + context.range().to
-              : ('courseAiCredits.layout.filterHint' | t)
-          "
-        >
-          <div class="filter-content">
-            <p>{{ 'courseAiCredits.period.description' | t }}</p>
-            <form class="filters" (submit)="$event.preventDefault(); applyRange()">
-              <generic-input
-                #fromControl
-                type="date"
-                name="from"
-                [label]="'aiCredits.period.from' | t"
-                [(value)]="context.from"
-                [error]="context.rangeError() ? ('aiCredits.period.invalid' | t) : ''"
-              />
-              <generic-input
-                #toControl
-                type="date"
-                name="to"
-                [label]="'aiCredits.period.to' | t"
-                [(value)]="context.to"
-                [error]="context.rangeError() ? ('aiCredits.period.invalid' | t) : ''"
-              />
-              @if (section() === 'activity' && activityType() === 'periods') {
-                <generic-select
-                  [label]="'courseAiCredits.period.granularity' | t"
-                  [options]="granularityOptions()"
-                  [value]="context.granularity()"
-                  (valueChange)="context.setGranularity($event)"
-                />
-              }
-              <generic-button type="submit" variant="primary">
-                {{ 'aiCredits.period.apply' | t }}
-              </generic-button>
-              <generic-button variant="ghost" (click)="context.clearRange()">
-                {{ 'aiCredits.period.clear' | t }}
-              </generic-button>
-            </form>
-          </div>
-        </generic-section-card>
-      }
+      </generic-section-card>
+
       @if (roster.error()) {
         <generic-callout tone="info">
           {{ 'courseAiCredits.students.namesUnavailable' | t }}
@@ -96,7 +97,7 @@
       @if (detail.error(); as error) {
         <app-error-state
           [title]="'aiCredits.errors.title' | t"
-          [description]="errorKey(error) | t"
+          [description]="errorMessage(error)"
           [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
           (retry)="detail.reload()"
         />
@@ -129,10 +130,7 @@
       } @else if (detail.isLoading()) {
         <generic-skeleton variant="card" aria-hidden="true" />
       }
-      @if (
-        section() === 'activity' &&
-        (activityType() === 'MOVEMENTS' || activityType() === 'RESERVATIONS')
-      ) {
+      @if (activityType() === 'MOVEMENTS' || activityType() === 'RESERVATIONS') {
         <app-course-credit-history
           [items]="historyCurrent() ? cursor.historyItems() : []"
           [loading]="!historyCurrent() || cursor.historyPage.isLoading()"
@@ -140,7 +138,6 @@
           [asOf]="historyCurrent() ? cursor.historyAsOf() : null"
           [nextCursor]="historyCurrent() ? cursor.historyNextCursor() : null"
           [view]="view()"
-          [names]="names()"
           (more)="cursor.moreHistory()"
           (retry)="cursor.retryHistory()"
         />

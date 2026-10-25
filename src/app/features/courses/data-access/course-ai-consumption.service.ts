@@ -1,4 +1,4 @@
-import { HttpContext, HttpErrorResponse, type HttpResourceRef } from '@angular/common/http';
+import { HttpContext, type HttpResourceRef } from '@angular/common/http';
 import { Injectable, type ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import {
@@ -11,20 +11,16 @@ import {
   scan,
   startWith,
   switchMap,
-  toArray,
 } from 'rxjs';
 
 import type { CohortParticipant, CohortParticipantPageResponse } from './cohort-participant.models';
-import { ApiError } from '../../../core/models/problem-details.model';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import type {
-  CourseAiBudget,
   CourseAiDomains,
   CourseAiQuery,
   CourseAiRoster,
   CourseAiSummary,
-  CourseStudentBudgets,
 } from './course-ai-consumption.models';
 
 /** Limit fan-out after the first Courses page establishes the roster size. */
@@ -35,16 +31,6 @@ interface RosterProgress {
   pages: ReadonlyMap<number, CohortParticipantPageResponse>;
   pendingPages: number;
   failedPages: readonly number[];
-}
-
-export interface CourseTopUpCommand {
-  studentId: string;
-  key: string;
-}
-export interface CourseTopUpOutcome {
-  studentId: string;
-  success: boolean;
-  status?: number;
 }
 
 /** Cohort endpoints only: no global ADMIN routes or client-fabricated identity headers. */
@@ -64,41 +50,6 @@ export class CourseAiConsumptionService {
     query: () => CourseAiQuery | undefined,
   ): HttpResourceRef<CourseAiDomains | undefined> {
     return this.usageResource<CourseAiDomains>(query, '/domains');
-  }
-
-  /** Budget is lifetime/informative, independent of the analytics date range. */
-  budgetResource(cohortId: () => string | undefined): HttpResourceRef<CourseAiBudget | undefined> {
-    return this.budgetQuery<CourseAiBudget>(cohortId, '');
-  }
-
-  /** Existing assignments; the page joins them with the paginated Courses roster. */
-  studentsResource(
-    cohortId: () => string | undefined,
-  ): HttpResourceRef<CourseStudentBudgets | undefined> {
-    return this.budgetQuery<CourseStudentBudgets>(cohortId, '/students');
-  }
-
-  /** Set the student's absolute allocation; the caller preserves the key on uncertain retries. */
-  assign(cohortId: string, studentId: string, amount: string, key: string): Observable<unknown> {
-    return this.http.put(
-      `${this.base(cohortId)}/ai-budget/students/${encodeURIComponent(studentId)}`,
-      { allocatedUsd: amount },
-      this.mutationOptions(key),
-    );
-  }
-
-  /** Set one absolute allocation per selected student, atomically. */
-  assignBulk(
-    cohortId: string,
-    studentIds: readonly string[],
-    amount: string,
-    key: string,
-  ): Observable<unknown> {
-    return this.http.post(
-      `${this.base(cohortId)}/ai-budget/students/bulk`,
-      { studentIds: [...studentIds], allocatedUsd: amount },
-      this.mutationOptions(key),
-    );
   }
 
   /**
@@ -160,52 +111,6 @@ export class CourseAiConsumptionService {
     );
   }
 
-  /** True increments use the financial top-up command, never a guessed absolute replacement. */
-  topUp(
-    cohortId: string,
-    studentId: string,
-    amount: string,
-    reason: string,
-    key: string,
-  ): Observable<unknown> {
-    return this.http.post(
-      `${this.base(cohortId)}/ai-budget/students/${encodeURIComponent(studentId)}/top-ups`,
-      { amountUsd: amount, reason },
-      this.mutationOptions(key),
-    );
-  }
-
-  /** There is no atomic bulk-top-up endpoint. Preserve per-student outcomes and keys for safe retries. */
-  topUpAll(
-    cohortId: string,
-    commands: readonly CourseTopUpCommand[],
-    amount: string,
-    reason: string,
-  ): Observable<CourseTopUpOutcome[]> {
-    return from(commands).pipe(
-      mergeMap(
-        command =>
-          this.topUp(cohortId, command.studentId, amount, reason, command.key).pipe(
-            map((): CourseTopUpOutcome => ({ studentId: command.studentId, success: true })),
-            catchError((error: unknown) =>
-              of<CourseTopUpOutcome>({
-                studentId: command.studentId,
-                success: false,
-                status:
-                  error instanceof ApiError
-                    ? error.problem.status
-                    : error instanceof HttpErrorResponse
-                      ? error.status
-                      : 0,
-              }),
-            ),
-          ),
-        3,
-      ),
-      toArray(),
-    );
-  }
-
   private usageResource<T>(
     query: () => CourseAiQuery | undefined,
     suffix: string,
@@ -224,20 +129,6 @@ export class CourseAiConsumptionService {
         context: quiet(),
       };
     });
-  }
-
-  private budgetQuery<T>(
-    cohortId: () => string | undefined,
-    suffix: string,
-  ): HttpResourceRef<T | undefined> {
-    return this.http.resource<T>(() => {
-      const id = cohortId();
-      return id ? { url: `${this.base(id)}/ai-budget${suffix}`, context: quiet() } : undefined;
-    });
-  }
-
-  private mutationOptions(key: string): { headers: Record<string, string>; context: HttpContext } {
-    return { headers: { 'Idempotency-Key': key }, context: quiet() };
   }
 
   private base(cohortId: string): string {

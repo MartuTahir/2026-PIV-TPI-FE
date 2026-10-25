@@ -97,19 +97,16 @@ describe('CourseStudentAiCreditsPageComponent', () => {
   function text(): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
-  it('loads only the selected student and its history, with Courses names and full physical scope', async () => {
+  it('loads usage without prefetching history and reads reservations only when selected', async () => {
     tick();
     request(DETAIL).flush(student);
-    const historyRequest = request(BASE + '/history');
-    expect(historyRequest.request.params.get('student_id')).toBe(student.student_id);
-    historyRequest.flush({ ...history, student_id: student.student_id });
+    http.expectNone(req => req.url === BASE + '/history');
     await settle();
     expect(text()).toContain('Ana Pérez');
     expect(text()).toContain('US$ 0,42');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-physical'),
     ).not.toBeNull();
-    fixture.componentInstance.section.set('activity');
     tick();
     expect(text()).toContain('toda su actividad atribuida');
     expect(text()).not.toContain('courseAiCredits.');
@@ -123,10 +120,13 @@ describe('CourseStudentAiCreditsPageComponent', () => {
   it('uses one date range for tokens, movements and reservations and keeps the current balance independent', async () => {
     tick();
     request(DETAIL).flush(student);
-    request(BASE + '/history').flush({ ...history, student_id: student.student_id });
+
     await settle();
     const page = fixture.componentInstance;
-    page.section.set('activity');
+    page.setActivityType('MOVEMENTS');
+    tick();
+    request(BASE + '/history').flush({ ...history, student_id: student.student_id });
+    await settle();
     page.context.from.set('2026-10-01');
     page.context.to.set('2026-10-23');
     page.applyRange();
@@ -160,6 +160,8 @@ describe('CourseStudentAiCreditsPageComponent', () => {
   it('cancels late data from the previous student and resets history before querying the next', async () => {
     tick();
     const old = request(DETAIL);
+    fixture.componentInstance.setActivityType('MOVEMENTS');
+    tick();
     const oldHistory = request(BASE + '/history');
     params.next(convertToParamMap({ cohortId: student.course_cohort_id, studentId: 'student-2' }));
     tick();
@@ -173,6 +175,8 @@ describe('CourseStudentAiCreditsPageComponent', () => {
   it('cancels detail and history when the student parameter disappears', async () => {
     tick();
     const detailRequest = request(DETAIL);
+    fixture.componentInstance.setActivityType('MOVEMENTS');
+    tick();
     const historyRequest = request(BASE + '/history');
     params.next(convertToParamMap({ cohortId: student.course_cohort_id }));
     tick();
@@ -192,7 +196,7 @@ describe('CourseStudentAiCreditsPageComponent', () => {
         status: 'INITIALIZATION_REQUIRED',
       },
     });
-    request(BASE + '/history').flush({ ...history, student_id: student.student_id, items: [] });
+
     await settle();
     expect(text()).toContain('Cuenta sin inicializar');
     expect(text()).not.toContain('No se pudieron cargar');
@@ -200,22 +204,22 @@ describe('CourseStudentAiCreditsPageComponent', () => {
   it('shows denied access without a retry and never exposes server detail', async () => {
     tick();
     request(DETAIL).flush({ detail: 'PRIVATE' }, { status: 403, statusText: 'Denied' });
-    request(BASE + '/history').flush({}, { status: 403, statusText: 'Denied' });
+
     await settle();
-    expect(text()).toContain('No tenés acceso');
+    expect(text()).toContain('No tenés permiso para hacer esto.');
     expect(text()).not.toContain('PRIVATE');
     expect(text()).not.toContain('Reintentar');
   });
   it('refreshes on tab return without clearing the selected view, dates or displayed data', async () => {
     tick();
     request(DETAIL).flush(student);
-    request(BASE + '/history').flush({ ...history, student_id: student.student_id });
+
     await settle();
     const page = fixture.componentInstance;
     page.setActivityType('periods');
     tick();
     const original = page.displayed();
-    const refresh = vi.spyOn(page, 'refresh');
+    const refresh = vi.spyOn(page, 'refreshDetail');
     // A burst right after loading is ignored, so slow reads are not restarted.
     document.dispatchEvent(new Event('visibilitychange'));
     expect(refresh).not.toHaveBeenCalled();

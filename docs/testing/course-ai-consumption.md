@@ -1,35 +1,11 @@
 # Professor course AI consumption
 
-## Current scope (2026-10-25)
+The IA course entry opens /courses/:cohortId/ai-consumption. Consumption is read-only: one applied UTC period drives estimated USD cost, usage by feature, evolution, spend per student and provider evidence. Invalid draft dates preserve the applied query. Both dates are required together, or both omitted for backend defaults.
 
-The professor course IA entry opens Consumption at `/courses/:cohortId/ai-consumption`.
-Consumption is read-only. It groups the applied date range, estimated period cost, feature usage,
-evolution, spend per student and provider detail. The same applied range drives these reports.
-An invalid draft range leaves the applied query unchanged.
+This PR deliberately withdraws the earlier USD assignment and top-up functionality from the professor area. The unused USD methods, budget models and top-up store are removed. Administration belongs exclusively to Credits, where drafts are available but real credit submission is disabled pending a published, merged and deployed backend contract. This is a temporary capability loss and is not described as behavior preservation.
 
-Allocation and top-up forms belong exclusively to Credits. Consumption no longer reads the
-lifetime USD budget or student USD allocations to administer them. The existing monetary service
-methods and root top-up store are legacy data-access code, not a fallback for credit writes.
+Costs and tokens are reported by the backend. No frontend USD/credit conversion is performed; the proposed unit selector was cancelled. Courses provides names; missing use is distinct from zero. Name search, exact decimal sorting and ten-row pagination cover all loaded students. Refresh clamps pages when rows disappear.
 
-## Data and presentation
+Error messages use shared core translations and never raw server detail. Provider evidence uses a visible kit section while [UI-kit #265](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues/265) remains open. The roster fix accepting pending invitations without accounts is preserved.
 
-- Costs and physical token evidence come from the backend, never from credit conversion.
-- Courses supplies names. Missing usage is distinct from a reported zero.
-- Name search, exact decimal sorting and pagination cover all loaded students.
-- When the roster/report shrinks after refresh, the current page is clamped to a valid page.
-- Errors never become an empty successful result or expose raw backend detail.
-- Provider detail uses a visible kit section while UI-kit issue #265 remains open.
-
-## Validation
-
-The focused professor IA suite covers reporting, credit commands, course/student containers,
-financial/physical/history presentation, cursor state and both translation dictionaries.
-The current run passed 72 tests in 14 files. No real allocation or top-up was sent.
-
-The repository-wide test compilation and full verify encounter existing Golden Set Runs spec
-errors: removed `CalibrationRunsService.getRun` and attempts to write the read-only
-`selectedRun` signal. These files were not modified in this scope. See the implementation report
-in `docs/review/pr-1442-professor-ia-implementation.md` for the final gate status.
-
-No local production build is run, as required by AGENTS.md. The development server uses the
-real community gateway proxy; fixture tests do not certify production authorization or deployment.
+See [Credits testing](course-ai-credits.md) for query state, refresh policy, integration gate and manual review steps. The PR description contains the current SHA-specific validation record. No custom admin changes, production build or quality-gate bypass are part of this work.

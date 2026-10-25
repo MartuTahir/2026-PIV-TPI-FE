@@ -399,7 +399,10 @@
       "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "That invitation is no longer available: the teacher paused or changed the group. Refresh the list.",
       "ENGINE_CHALLENGE_UNAVAILABLE": "This challenge is not available to start an attempt right now.",
       "PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED": "This challenge is not enabled yet: its author still has to approve the automatic grading.",
-      "ROADMAP_UNAVAILABLE": "We could not check whether you can start this challenge right now. Try again in a few minutes."
+      "ROADMAP_UNAVAILABLE": "We could not check whether you can start this challenge right now. Try again in a few minutes.",
+      "invalid_amount": "The credit amount is invalid. Check the format and permitted limits before retrying.",
+      "budget_exceeded": "The available budget does not cover this operation. Refresh the balances and review the amount before retrying.",
+      "idempotency_conflict": "The operation reference already belongs to another request. Refresh the data and review the action before submitting it again."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -12955,16 +12958,6 @@
         "step2": "You can switch the layout between cards, rows, or the 3D harbor view.",
         "step3": "If you turn on “Open courses in Adventure Mode”, opening a course takes you straight to the interactive challenge map instead of the classic panel."
       },
-      "aiEstimatedConsumption": {
-        "title": "Estimated consumption",
-        "step1": "AI cost recorded for this course since it started.",
-        "step2": "It may include usage that does not deduct student credits, such as moderation, and may be adjusted when final information arrives."
-      },
-      "aiAvailableToAllocate": {
-        "title": "Available to allocate",
-        "step1": "Course budget not yet assigned to any student.",
-        "step2": "It is not the balance students can use."
-      },
       "aiStudentAvailableCredits": {
         "title": "Available credits",
         "step1": "Credits the student can use now.",
@@ -18916,7 +18909,10 @@
   },
   "entityEditor": {
     "challengeSource": "Challenge source",
-    "challengeTabs": { "existing": "Existing challenge", "new": "New challenge" },
+    "challengeTabs": {
+      "existing": "Existing challenge",
+      "new": "New challenge"
+    },
     "newChallengeTitle": "A new challenge is authored in the Motor",
     "newChallengeBody": "The authoring form belongs to the Motor: this button takes you there with what you already chose, and it comes back assigned to this node. This panel does not edit the challenge.",
     "challengeOpening": "Opening the challenge editor…",
@@ -25455,7 +25451,7 @@
       "chooseStudent": "Find a student",
       "operation": "Operation",
       "amount": "Credits",
-      "amountHint": "Enter a positive integer multiple of 10 without separators. Example: 50000.",
+      "amountHint": "Enter a positive whole multiple of 10, up to 18 digits, without separators. Example: 50000.",
       "reason": "Reason",
       "pendingTitle": "Submission awaiting activation",
       "pending": "You can prepare an allocation or a top-up, but cannot submit it yet. Credit administration will be available soon.",
@@ -25473,8 +25469,13 @@
       "conflict": "The server could not apply the operation because of a budget or idempotency conflict. Refresh balances before retrying.",
       "failed": "The operation could not be confirmed. Retry the same action to retrieve its result without duplicating it.",
       "success": "Operation confirmed. Credit balances are being refreshed.",
-      "saving": "Applying credits…"
-    }
+      "saving": "Applying credits…",
+      "invalidCredits": "Enter a positive integer multiple of 10, up to 18 digits, without separators.",
+      "reasonRequired": "Enter the reason for the operation.",
+      "recipientRequired": "Choose a valid recipient.",
+      "fieldInvalid": "Check this field and try again."
+    },
+    "refresh": "Refresh data"
   },
   "roadmapSetup": {
     "title": "Configure roadmaps",

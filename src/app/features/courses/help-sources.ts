@@ -178,15 +178,6 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     `${SCREEN}/pages/course-list-page/course-list-page.component.ts (L520-539 student active and archived courses)`,
     STUDENT_OWNER,
   ],
-  aiEstimatedConsumption: [
-    'src/app/features/courses/pages/cohort-ai-consumption-page (course budget: consumedUsd from GET /courses/{id}/ai-budget)',
-    `${AI_CREDITS_CONTRACT} (physical cost is not a student charge; moderation and evaluation may have cost without debit)`,
-    AI_OWNER,
-  ],
-  aiAvailableToAllocate: [
-    'src/assets/i18n/es.json (courses.aiConsumption.poolHint: budget not yet assigned to students)',
-    AI_OWNER,
-  ],
   aiStudentAvailableCredits: [
     `${AI_CREDITS_CONTRACT} (balance.available already deducts consumed and reserved; a visible zero is not a block)`,
     AI_OWNER,

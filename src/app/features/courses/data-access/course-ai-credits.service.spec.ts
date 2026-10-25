@@ -96,4 +96,49 @@ describe('CourseAiCreditsService', () => {
     tick();
     http.expectNone(() => true);
   });
+  it('rejects a repeated cursor without publishing a partial refresh', async () => {
+    const query: CourseCreditQuery = {
+      subjectId: 'teacher',
+      cohortId: summary.course_cohort_id,
+      granularity: 'day',
+    };
+    const snapshot = TestBed.runInInjectionContext(() =>
+      service.studentsSnapshotResource(() => ({ query, pageCount: 3, revision: 1 })),
+    );
+    tick();
+    http
+      .expectOne(req => req.url === BASE + '/students')
+      .flush({ ...students, next_cursor: 'loop' });
+    await Promise.resolve();
+    tick();
+    http
+      .expectOne(req => req.url === BASE + '/students')
+      .flush({ ...students, next_cursor: 'loop' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    tick();
+    expect(snapshot.status()).toBe('error');
+    expect(snapshot.hasValue()).toBe(false);
+  });
+  it('cancels an obsolete snapshot without exposing its abort as a current error', async () => {
+    const query = signal({
+      query: {
+        subjectId: 'teacher',
+        cohortId: summary.course_cohort_id,
+        granularity: 'day' as const,
+      },
+      pageCount: 1,
+      revision: 1,
+    });
+    const snapshot = TestBed.runInInjectionContext(() => service.studentsSnapshotResource(query));
+    tick();
+    const old = http.expectOne(req => req.url === BASE + '/students');
+    query.update(value => ({ ...value, revision: 2 }));
+    tick();
+    expect(old.cancelled).toBe(true);
+    http.expectOne(req => req.url === BASE + '/students').flush(students);
+    await TestBed.inject(ApplicationRef).whenStable();
+    tick();
+    expect(snapshot.status()).toBe('resolved');
+    expect(snapshot.error()).toBeUndefined();
+  });
 });

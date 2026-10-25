@@ -61,11 +61,6 @@ p {
   min-width: 0;
 }
 
-.credit-panel:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: var(--space-1);
-}
-
 .activity-controls {
   max-inline-size: 24rem;
 }

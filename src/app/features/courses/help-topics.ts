@@ -25,8 +25,6 @@ export type CoursesHelpTopicId =
   | 'qrAttendance'
   | 'suspicionAlerts'
   | 'studentCourses'
-  | 'aiEstimatedConsumption'
-  | 'aiAvailableToAllocate'
   | 'aiStudentAvailableCredits'
   | 'aiReservedCredits';
 
@@ -230,22 +228,6 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.studentCourses.step1',
       'courses.help.studentCourses.step2',
       'courses.help.studentCourses.step3',
-    ],
-  },
-  aiEstimatedConsumption: {
-    id: 'aiEstimatedConsumption',
-    titleKey: 'courses.help.aiEstimatedConsumption.title',
-    stepKeys: [
-      'courses.help.aiEstimatedConsumption.step1',
-      'courses.help.aiEstimatedConsumption.step2',
-    ],
-  },
-  aiAvailableToAllocate: {
-    id: 'aiAvailableToAllocate',
-    titleKey: 'courses.help.aiAvailableToAllocate.title',
-    stepKeys: [
-      'courses.help.aiAvailableToAllocate.step1',
-      'courses.help.aiAvailableToAllocate.step2',
     ],
   },
   aiStudentAvailableCredits: {

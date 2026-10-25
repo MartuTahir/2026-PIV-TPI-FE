@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { HttpErrorResponse } from '@angular/common/http';
 
 import {
   availabilityStatusTone,
-  creditErrorKey,
   creditRangeIsValid,
   creditLabelKey,
   formatCreditDecimal,
@@ -51,17 +49,5 @@ describe('credit presentation', () => {
   it('labels unknown and null contract values without leaking enum keys', () => {
     expect(creditLabelKey('kinds', 'FUTURE_KIND')).toBe('aiCredits.kinds.unknown');
     expect(creditLabelKey('reservationStates', null)).toBe('aiCredits.reservationStates.unknown');
-  });
-  it('uses status rather than arbitrary server detail to choose recovery copy', () => {
-    expect(creditErrorKey(new HttpErrorResponse({ status: 403, error: { detail: '503' } }))).toBe(
-      'aiCredits.errors.forbidden',
-    );
-    expect(creditErrorKey(new HttpErrorResponse({ status: 422 }))).toBe(
-      'aiCredits.errors.parameters',
-    );
-    expect(creditErrorKey(new HttpErrorResponse({ status: 503 }))).toBe(
-      'aiCredits.errors.unavailable',
-    );
-    expect(creditErrorKey(new HttpErrorResponse({ status: 0 }))).toBe('aiCredits.errors.load');
   });
 });

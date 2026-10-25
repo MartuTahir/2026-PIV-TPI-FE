@@ -1,5 +1,5 @@
 import { HttpContext, type HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject, resource, type ResourceRef } from '@angular/core';
+import { Injectable, inject, resource, untracked, type ResourceRef } from '@angular/core';
 
 import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 
@@ -33,14 +33,29 @@ export class CourseAiCreditsService {
     return this.readResource(query, '', q => ({ ...this.dates(q), granularity: q.granularity }));
   }
   studentsResource(
-    query: () => (CourseCreditQuery & { cursor?: string }) | undefined,
+    query: () =>
+      | (CourseCreditQuery & { cursor?: string; seenCursors?: readonly (string | undefined)[] })
+      | undefined,
   ): HttpResourceRef<ProfessorCreditStudentPage | undefined> {
-    return this.readResource(query, '/students', q => ({
-      ...this.dates(q),
-      granularity: q.granularity,
-      limit: STUDENTS_PAGE_LIMIT,
-      ...(q.cursor !== undefined ? { cursor: q.cursor } : {}),
-    }));
+    return this.readResource<NonNullable<ReturnType<typeof query>>, ProfessorCreditStudentPage>(
+      query,
+      '/students',
+      q => ({
+        ...this.dates(q),
+        granularity: q.granularity,
+        limit: STUDENTS_PAGE_LIMIT,
+        ...(q.cursor !== undefined ? { cursor: q.cursor } : {}),
+      }),
+      page => {
+        const current = untracked(query);
+        if (
+          page.nextCursor !== null &&
+          (page.nextCursor === current?.cursor || current?.seenCursors?.includes(page.nextCursor))
+        )
+          throw new Error('Repeated student credit cursor');
+        return page;
+      },
+    );
   }
   /** Re-read the loaded window using fresh opaque cursors; publish it atomically. */
   studentsSnapshotResource(
@@ -50,9 +65,10 @@ export class CourseAiCreditsService {
       params: query,
       loader: async ({ params: request, abortSignal }) => {
         const pages: { page: ProfessorCreditStudentPage; cursor?: string }[] = [];
+        const visited = new Set<string>();
         let cursor: string | undefined;
         for (let index = 0; index < request.pageCount; index++) {
-          if (abortSignal.aborted) throw new Error('Credit refresh cancelled');
+          abortSignal.throwIfAborted();
           const page = await firstValueFrom(
             this.http
               .get<ProfessorCreditStudentPage>(this.base(request.query.cohortId) + '/students', {
@@ -65,11 +81,16 @@ export class CourseAiCreditsService {
                 context: this.quiet(),
               })
               .pipe(takeUntil(fromEvent(abortSignal, 'abort'))),
+            { defaultValue: undefined },
           );
+          abortSignal.throwIfAborted();
+          if (!page) throw new Error('Missing student credit report');
           if (page.courseCohortId !== request.query.cohortId)
             throw new Error('Unexpected cohort in credit report');
           pages.push({ page, cursor });
           if (page.nextCursor === null) break;
+          if (visited.has(page.nextCursor)) throw new Error('Repeated student credit cursor');
+          visited.add(page.nextCursor);
           cursor = page.nextCursor;
         }
         return pages;
@@ -105,13 +126,17 @@ export class CourseAiCreditsService {
     query: () => Q | undefined,
     suffix: string,
     params: (q: Q) => Record<string, string>,
+    validate?: (value: T) => T,
   ): HttpResourceRef<T | undefined> {
-    return this.http.resource<T>(() => {
-      const q = query();
-      return q?.subjectId && q.cohortId
-        ? { url: this.base(q.cohortId) + suffix, params: params(q), context: this.quiet() }
-        : undefined;
-    });
+    return this.http.resource<T>(
+      () => {
+        const q = query();
+        return q?.subjectId && q.cohortId
+          ? { url: this.base(q.cohortId) + suffix, params: params(q), context: this.quiet() }
+          : undefined;
+      },
+      validate ? { parse: value => validate(value as T) } : undefined,
+    );
   }
   private dates(q: CourseCreditScope): Record<string, string> {
     return { ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) };

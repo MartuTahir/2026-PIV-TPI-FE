@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -24,6 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { errorBody, userErrorMessage } from '../../../../core/http/user-error-message';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import type { CourseCreditQuery } from '../../data-access/course-ai-credit.models';
 import {
@@ -69,6 +69,30 @@ export class CourseCreditAdministrationComponent {
   readonly saving = signal(false);
   readonly error = signal('');
   readonly success = signal(false);
+  readonly invalidFields = signal<ReadonlySet<string>>(new Set());
+  readonly amountError = computed(() =>
+    this.invalidFields().has('credits')
+      ? this.t('fieldInvalid')
+      : this.submitted() && !isValidCreditAllocation(this.credits())
+        ? this.t('invalidCredits')
+        : '',
+  );
+  readonly reasonError = computed(() =>
+    this.invalidFields().has('reason')
+      ? this.t('fieldInvalid')
+      : this.submitted() && !this.reason().trim()
+        ? this.t('reasonRequired')
+        : '',
+  );
+  readonly recipientError = computed(() =>
+    ['student', 'student_id', 'student_ids', 'studentId', 'studentIds'].some(field =>
+      this.invalidFields().has(field),
+    )
+      ? this.t('fieldInvalid')
+      : this.submitted() && !this.recipients().length
+        ? this.t('recipientRequired')
+        : '',
+  );
   readonly recipientOptions = computed(() => [
     { value: '*', label: this.t('all') },
     ...this.students().map(student => ({ value: student.id, label: student.name })),
@@ -111,6 +135,7 @@ export class CourseCreditAdministrationComponent {
       this.submitted.set(false);
       this.confirming.set(false);
       this.error.set('');
+      this.invalidFields.set(new Set());
       this.success.set(false);
     });
     effect(() => {
@@ -122,6 +147,7 @@ export class CourseCreditAdministrationComponent {
       this.credits();
       this.reason();
       this.error.set('');
+      this.invalidFields.set(new Set());
       this.success.set(false);
     });
   }
@@ -184,23 +210,23 @@ export class CourseCreditAdministrationComponent {
             `${this.scope()?.subjectId}/${this.scope()?.cohortId}` !== identity
           )
             return;
-          const status =
-            error instanceof HttpErrorResponse
-              ? error.status
-              : error instanceof ApiError
-                ? error.problem.status
-                : 0;
-          this.error.set(
-            this.t(
-              status === 403 || status === 401
-                ? 'denied'
-                : status === 422
-                  ? 'invalidAmount'
-                  : status === 409
-                    ? 'conflict'
-                    : 'failed',
+          const fields: unknown =
+            error instanceof ApiError ? error.errors : errorBody(error)?.['errors'];
+          this.invalidFields.set(
+            new Set(
+              Array.isArray(fields)
+                ? fields.flatMap((field: unknown) =>
+                    typeof field === 'object' &&
+                    field !== null &&
+                    'field' in field &&
+                    typeof field.field === 'string'
+                      ? [field.field]
+                      : [],
+                  )
+                : [],
             ),
           );
+          this.error.set(userErrorMessage(error, this.i18n));
         },
       });
   }

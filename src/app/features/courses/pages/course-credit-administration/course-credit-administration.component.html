@@ -18,6 +18,9 @@
             [(value)]="target"
             [disabled]="!ready()"
           />
+          @if (recipientError()) {
+            <p role="alert">{{ recipientError() }}</p>
+          }
         </div>
         <generic-select
           [label]="t('operation')"
@@ -31,10 +34,11 @@
           [hint]="t('amountHint')"
           [disabled]="!ready()"
           [required]="true"
-          [error]="submitted() && !valid() ? t('invalidAmount') : ''"
+          [error]="amountError()"
         />
         <generic-input
           [label]="t('reason')"
+          [error]="reasonError()"
           [(value)]="reason"
           [disabled]="!ready()"
           [required]="true"

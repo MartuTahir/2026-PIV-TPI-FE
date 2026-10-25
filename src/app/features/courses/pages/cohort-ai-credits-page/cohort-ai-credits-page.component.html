@@ -4,7 +4,11 @@
     headingId="credits-title"
     [heading]="'courseAiCredits.title' | t"
     [description]="'courseAiCredits.description' | t"
-  />
+  >
+    <generic-button actions variant="secondary" (click)="refresh()">
+      {{ 'courseAiCredits.refresh' | t }}
+    </generic-button>
+  </app-course-tab-header>
   @if (context.cohortId(); as cohort) {
     <app-course-ai-section-nav [cohortId]="cohort" active="credits" />
   }
@@ -26,7 +30,7 @@
           <p class="updated">
             {{
               'courseAiCredits.summary.updated'
-                | t: { date: (data.asOf | date: 'short' : undefined : i18n.locale()) ?? '' }
+                | t: { date: (data.asOf | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
             }}
           </p>
         }
@@ -42,7 +46,7 @@
         } @else {
           <app-error-state
             [title]="'aiCredits.errors.title' | t"
-            [description]="errorKey(error) | t"
+            [description]="errorMessage(error)"
             [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
             (retry)="summary.reload()"
           />
@@ -138,7 +142,7 @@
       @if (cursor.studentsPage.error() || cursor.studentsRefresh.error(); as error) {
         @if (allLoaded() && rows().length) {
           <generic-callout tone="danger" [title]="'aiCredits.errors.title' | t">
-            <p>{{ errorKey(error) | t }}</p>
+            <p>{{ errorMessage(error) }}</p>
             @if (canRetry(error)) {
               <generic-button action variant="ghost" (click)="cursor.retryStudents()">
                 {{ 'aiCredits.retry' | t }}
@@ -148,7 +152,7 @@
         } @else {
           <app-error-state
             [title]="'aiCredits.errors.title' | t"
-            [description]="errorKey(error) | t"
+            [description]="errorMessage(error)"
             [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
             (retry)="cursor.retryStudents()"
           />

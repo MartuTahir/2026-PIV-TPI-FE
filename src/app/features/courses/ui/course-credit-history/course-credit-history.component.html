@@ -32,7 +32,7 @@
       @if (error(); as problem) {
         @if (items().length) {
           <generic-callout tone="danger" [title]="'aiCredits.errors.title' | t">
-            <p>{{ errorKey(problem) | t }}</p>
+            <p>{{ errorMessage(problem) }}</p>
             @if (canRetry(problem)) {
               <generic-button action variant="ghost" (click)="retry.emit()">
                 {{ 'aiCredits.retry' | t }}
@@ -42,7 +42,7 @@
         } @else {
           <app-error-state
             [title]="'aiCredits.errors.title' | t"
-            [description]="errorKey(problem) | t"
+            [description]="errorMessage(problem)"
             [retryLabel]="canRetry(problem) ? ('aiCredits.retry' | t) : null"
             (retry)="retry.emit()"
           />
@@ -101,9 +101,7 @@
         {{ item.occurredAt | date: 'medium' : 'UTC' : i18n.locale() }}
       </time>
     </header>
-    @if (showStudent()) {
-      <p>{{ studentName(item.studentId) }}</p>
-    }
+
     <p>{{ domain(item.domain) }}</p>
     <generic-badge tone="neutral" appearance="outline">
       {{ labelKey('qualities', item.quality) | t }}

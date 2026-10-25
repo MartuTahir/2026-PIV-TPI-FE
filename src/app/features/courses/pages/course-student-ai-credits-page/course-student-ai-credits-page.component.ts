@@ -4,7 +4,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  untracked,
   computed,
   effect,
   inject,
@@ -24,13 +23,13 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type {
   CourseCreditStudentQuery,
   ProfessorCreditStudent,
 } from '../../data-access/course-ai-credit.models';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { creditErrorKey } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import type { CreditHistoryView } from '../../../../shared/ai-credits/data-access/ai-credit.models';
 import { CreditAvailabilityComponent } from '../../../../shared/ai-credits/ui/credit-availability/credit-availability.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
@@ -81,7 +80,7 @@ export class CourseStudentAiCreditsPageComponent {
   readonly cursor = inject(CourseAiCreditCursorStore);
   private readonly service = inject(CourseAiCreditsService);
   readonly view = signal<CreditHistoryView>('MOVEMENTS');
-  readonly section = signal('activity');
+
   readonly activityType = signal('usage');
   readonly activityOptions = computed(() => [
     { value: 'usage', label: this.i18n.t('courseAiCredits.activity.usage') },
@@ -118,7 +117,7 @@ export class CourseStudentAiCreditsPageComponent {
       label: this.i18n.t('courseAiCredits.period.' + value),
     })),
   );
-  readonly errorKey = creditErrorKey;
+  readonly errorMessage = (error: unknown): string => userErrorMessage(error, this.i18n);
   readonly canRetry = canRetryCourseCredits;
   private readonly fromControl = viewChild<GenericInput, ElementRef<HTMLElement>>('fromControl', {
     read: ElementRef,
@@ -153,7 +152,9 @@ export class CourseStudentAiCreditsPageComponent {
     return retained && sameCreditQuery(retained.query, query) ? retained.data : undefined;
   });
   readonly historyQuery = computed(() => {
-    const q = this.studentQuery();
+    const q = ['MOVEMENTS', 'RESERVATIONS'].includes(this.activityType())
+      ? this.studentQuery()
+      : undefined;
     return q
       ? {
           subjectId: q.subjectId,
@@ -178,29 +179,22 @@ export class CourseStudentAiCreditsPageComponent {
           this.retained.set({ query, data });
       }
     });
-    refreshCourseCreditsAutomatically(() => this.refresh());
-    let wasHistory = false;
-    effect(() => {
-      const visible =
-        this.section() === 'activity' &&
-        ['MOVEMENTS', 'RESERVATIONS'].includes(this.activityType());
-      if (visible && !wasHistory)
-        untracked(() => {
-          if (
-            this.historyCurrent() &&
-            this.cursor.historyAsOf() &&
-            !this.cursor.historyPage.isLoading()
-          )
-            this.cursor.refreshHistory();
-        });
-      wasHistory = visible;
-    });
+    refreshCourseCreditsAutomatically(() => this.refreshDetail());
     // Angular 22 idles an undefined request without aborting its previous load.
     effect(() => {
       if (!this.studentQuery()) this.detail.set(undefined);
       if (!this.context.query()) this.roster.set(undefined);
     });
     effect(() => this.cursor.setHistoryQuery(this.historyQuery()));
+  }
+  /** Automatic refresh is one detail request; roster/history require an explicit refresh. */
+  refreshDetail(): void {
+    if (
+      this.studentQuery() &&
+      !this.detail.isLoading() &&
+      canRetryCourseCredits(this.detail.error())
+    )
+      this.detail.reload();
   }
   refresh(): void {
     if (
@@ -210,6 +204,7 @@ export class CourseStudentAiCreditsPageComponent {
     )
       return;
     this.detail.reload();
+    if (this.historyQuery()) this.cursor.refreshHistory();
     if (!this.roster.isLoading() && canRetryCourseCredits(this.roster.error()))
       this.roster.reload();
   }

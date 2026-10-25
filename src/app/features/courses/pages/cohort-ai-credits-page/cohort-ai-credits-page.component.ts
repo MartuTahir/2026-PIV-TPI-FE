@@ -24,6 +24,7 @@ import {
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type {
   CourseCreditQuery,
@@ -32,7 +33,6 @@ import type {
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
-  creditErrorKey,
   formatCreditDecimal,
   hasCreditValue,
 } from '../../../../shared/ai-credits/data-access/ai-credit-format';
@@ -41,6 +41,8 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
 import {
   COURSE_CREDIT_TABLE_PAGE_SIZE,
   canRetryCourseCredits,
+  searchableCreditName,
+  maintainCourseCreditPage,
   compareCreditDecimal,
   courseCreditStudentAlert,
   createCourseCreditContext,
@@ -56,15 +58,6 @@ import { getParticipantDisplayName } from '../../data-access/cohort-participant.
 import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
-
-/** Case- and accent-insensitive text for the name search. */
-function searchable(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
-}
 
 type CreditField = 'allocated' | 'consumed' | 'available';
 /** Sortable credit columns and the exact backend amount each one orders by. */
@@ -145,7 +138,7 @@ export class CohortAiCreditsPageComponent {
   readonly rosterIncomplete = computed(
     () => !this.roster.error() && this.roster.value()?.complete !== true,
   );
-  readonly errorKey = creditErrorKey;
+  readonly errorMessage = (error: unknown): string => userErrorMessage(error, this.i18n);
   readonly canRetry = canRetryCourseCredits;
   /** Main indicators; reserved credits are secondary detail (held, not consumed). */
   readonly balanceKeys = ['allocated', 'consumed', 'available'] as const;
@@ -221,8 +214,8 @@ export class CohortAiCreditsPageComponent {
     return rows;
   });
   readonly filtered = computed(() => {
-    const term = searchable(this.search());
-    const rows = this.allRows().filter(row => searchable(row.name).includes(term));
+    const term = searchableCreditName(this.search());
+    const rows = this.allRows().filter(row => searchableCreditName(row.name).includes(term));
     const { key, direction } = this.sort();
     const factor = direction === 'asc' ? 1 : -1;
     const locale = this.i18n.locale();
@@ -293,6 +286,12 @@ export class CohortAiCreditsPageComponent {
     return ['students', studentId];
   }
   constructor() {
+    maintainCourseCreditPage(
+      this.search,
+      this.page,
+      computed(() => this.filtered().length),
+      this.pageSize,
+    );
     effect(() => {
       const query = this.context.query();
       if (!query) {
@@ -304,7 +303,7 @@ export class CohortAiCreditsPageComponent {
         if (data?.courseCohortId === query.cohortId) this.retained.set({ query, data });
       }
     });
-    refreshCourseCreditsAutomatically(() => this.refresh());
+    refreshCourseCreditsAutomatically(() => this.refreshSummary());
     // Angular 22 idles an undefined request without aborting its previous load.
     effect(() => {
       if (!this.context.query()) {
@@ -314,14 +313,15 @@ export class CohortAiCreditsPageComponent {
     });
     effect(() => this.cursor.setStudentsQuery(this.context.query()));
     loadAllCourseCreditStudents(this.cursor, () => this.studentsCurrent());
-    effect(() => {
-      this.search();
-      this.page.set(0);
-    });
-    effect(() => {
-      const lastPage = Math.max(0, Math.ceil(this.filtered().length / this.pageSize) - 1);
-      this.page.update(page => Math.min(page, lastPage));
-    });
+  }
+  /** Automatic refresh deliberately excludes roster and student scans. */
+  refreshSummary(): void {
+    if (
+      this.context.query() &&
+      !this.summary.isLoading() &&
+      canRetryCourseCredits(this.summary.error())
+    )
+      this.summary.reload();
   }
   refresh(): void {
     if (

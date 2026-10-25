@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -149,7 +150,46 @@ describe('CourseCreditAdministrationComponent', () => {
     commands.execute.mockReturnValue(throwError(() => new Error('Network')));
     page.review();
     page.save();
-    expect(page.error()).toContain('No se pudo confirmar');
+    expect(page.error()).toBeTruthy();
+    expect(page.error()).not.toContain('Network');
     expect(page.saving()).toBe(false);
+  });
+  it.each(['reason', 'student_ids', 'credits'])(
+    'marks only the server-reported field on 422: %s',
+    async field => {
+      await create();
+      const page = draft();
+      commands.execute.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: { errors: [{ field, code: 'invalid', detail: 'PRIVATE' }] },
+            }),
+        ),
+      );
+      page.review();
+      page.save();
+      fixture.detectChanges();
+      expect(!!page.amountError()).toBe(field === 'credits');
+      expect(!!page.reasonError()).toBe(field === 'reason');
+      expect(!!page.recipientError()).toBe(field === 'student_ids');
+      expect(page.error()).not.toContain('PRIVATE');
+      page.reason.set('Updated reason');
+      fixture.detectChanges();
+      expect(page.invalidFields().size).toBe(0);
+    },
+  );
+  it('keeps an unscoped 422 at form level instead of blaming the amount', async () => {
+    await create();
+    const page = draft();
+    commands.execute.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 422 })));
+    page.review();
+    page.save();
+    fixture.detectChanges();
+    expect(page.error()).toBeTruthy();
+    expect(page.amountError()).toBe('');
+    expect(page.reasonError()).toBe('');
+    expect(page.recipientError()).toBe('');
   });
 });

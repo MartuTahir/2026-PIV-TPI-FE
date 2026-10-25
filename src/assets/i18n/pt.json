@@ -399,7 +399,10 @@
       "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "Esse convite não está mais disponível: o professor pausou ou mudou o grupo. Atualize a lista.",
       "ENGINE_CHALLENGE_UNAVAILABLE": "Este desafio não está disponível para iniciar uma tentativa neste momento.",
       "PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED": "Este desafio ainda não está habilitado: seu autor precisa aprovar a correção automática.",
-      "ROADMAP_UNAVAILABLE": "Não foi possível verificar se você pode iniciar este desafio agora. Tente novamente em alguns minutos."
+      "ROADMAP_UNAVAILABLE": "Não foi possível verificar se você pode iniciar este desafio agora. Tente novamente em alguns minutos.",
+      "invalid_amount": "A quantidade de créditos é inválida. Confira o formato e os limites permitidos antes de tentar novamente.",
+      "budget_exceeded": "O orçamento disponível não cobre esta operação. Atualize os saldos e confira a quantidade antes de tentar novamente.",
+      "idempotency_conflict": "A referência da operação já pertence a outra solicitação. Atualize os dados e revise a ação antes de enviá-la novamente."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -12954,6 +12957,17 @@
         "step1": "Em Em andamento você vê as disciplinas ativas que está cursando agora e em Histórico as disciplinas arquivadas cursadas para consultar seu material e suas anotações.",
         "step2": "Você pode alternar a visualização entre cartões, linhas ou porta 3D.",
         "step3": "Se você ativar \"Cursos abertos no Modo Aventura\", ao entrar em um percurso você vai diretamente para o mapa de desafio interativo em vez do painel clássico."
+      },
+      "aiStudentAvailableCredits": {
+        "title": "Créditos disponíveis",
+        "step1": "Créditos que o aluno pode usar agora.",
+        "step2": "O consumo e as reservas já foram descontados.",
+        "step3": "Ver 0 nem sempre impede o uso da IA: a disponibilidade é verificada em cada solicitação."
+      },
+      "aiReservedCredits": {
+        "title": "Créditos reservados",
+        "step1": "Créditos retidos enquanto uma operação de IA está em andamento ou aguardando conciliação.",
+        "step2": "Não são consumo definitivo: ao concluir, são confirmados ou liberados."
       }
     },
     "common": {
@@ -16945,7 +16959,11 @@
       "requiredLegend": "Os campos com * são obrigatórios.",
       "topUpReason": "Aumento uniforme na tarefa solicitada pelo professor da coorte.",
       "tooMany": "A operação atende até 500 alunos ativos.",
-      "partial": "Recarga confirmada para {{ success }} aluno(s); {{ failed }} pendente(s). Tente novamente a mesma quantia para continuar sem repetir as recargas confirmadas."
+      "partial": "Recarga confirmada para {{ success }} aluno(s); {{ failed }} pendente(s). Tente novamente a mesma quantia para continuar sem repetir as recargas confirmadas.",
+      "periodTitle": "Consumo do período",
+      "appliedRange": "Período aplicado: de {{ from }} a {{ to }} (UTC).",
+      "periodCost": "Custo estimado do período (USD)",
+      "overviewHint": "Totais desde o início do curso; não mudam com o período escolhido."
     },
     "preview": {
       "routeTitle": "Visualização do arquivo",
@@ -17044,6 +17062,11 @@
         "dropzoneHint": "ou clique para escolher",
         "maxSize": "Até {{ mb }} MB"
       }
+    },
+    "aiSections": {
+      "label": "Seções de IA do curso",
+      "consumption": "Consumo",
+      "credits": "Créditos"
     }
   },
   "attemptLaunch": {
@@ -23460,7 +23483,14 @@
         "unfeature": "Remover destaque",
         "share": "Compartilhar",
         "shareCopied": "Copiamos o link da publicação.",
-        "shareFailed": "O link não pôde ser copiado. Copie-o da barra de endereço."
+        "shareFailed": "O link não pôde ser copiado. Copie-o da barra de endereço.",
+        "votes": "Votos",
+        "answers": "Respostas",
+        "noAnswers": "Sem respostas",
+        "oneAnswer": "1 resposta",
+        "multipleAnswers": "{{ count }} respostas",
+        "oneVote": "1 voto",
+        "multipleVotes": "{{ count }} votos"
       },
       "search": {
         "label": "Pesquise no fórum",
@@ -24056,7 +24086,10 @@
         "edit": "Editar",
         "archive": "Arquivo",
         "restore": "Restaurar",
-        "readOnlyHint": "A comunidade está arquivada: é por isso que você não pode criar ou modificar fóruns."
+        "readOnlyHint": "A comunidade está arquivada: é por isso que você não pode criar ou modificar fóruns.",
+        "createShort": "Criar",
+        "editShort": "Editar",
+        "archiveShort": "Arquivar"
       },
       "listTitle": "Fóruns",
       "archivedBadge": "Arquivado",
@@ -24080,7 +24113,10 @@
         "message": "« {{ title }} » ainda estará visível e poderá ser lido, mas ninguém poderá fazer novas perguntas. Você pode restaurá-lo sempre que quiser.",
         "confirm": "Arquivo",
         "cancel": "Cancelar"
-      }
+      },
+      "allForums": "Todos os fóruns",
+      "sectionLabel": "Seção",
+      "selectLabel": "Selecionar fórum"
     },
     "thread": {
       "answersCount": "Respostas ( {{ count }} )",
@@ -25766,5 +25802,333 @@
       "keepBody": "Novas tentativas neste desafio não podem começar até que você passe no prompt da rubrica salva.",
       "review": "Revise e aprove"
     }
+  },
+  "aiCredits": {
+    "title": "Créditos",
+    "subtitle": "Créditos para assistência com IA",
+    "retry": "Tentar novamente",
+    "loading": "Carregando créditos…",
+    "unknown": "Sem dados",
+    "unknownHint": "Não há evidências suficientes; isso não significa zero.",
+    "exactAmount": "Detalhe exato: {{ value }} créditos",
+    "asOf": "Saldo consultado: {{ date }} UTC",
+    "updatedAt": "Atualizado: {{ date }}",
+    "refreshFailed": "Não foi possível atualizar seus créditos. Exibindo os últimos dados obtidos.",
+    "backToCourse": "Voltar ao curso",
+    "disabled": {
+      "title": "Este curso não tem IA habilitada",
+      "description": "Você pode continuar usando as outras seções do curso."
+    },
+    "balance": {
+      "title": "Saldo atual",
+      "allocated": "Atribuídos",
+      "consumed": "Consumidos",
+      "reserved": "Reservados",
+      "available": "Disponíveis",
+      "debt": "Dívida",
+      "commitmentShortfall": "Valor faltante para cobrir compromissos",
+      "current": "Os créditos de IA não são as moedas do curso.",
+      "notEnforced": "Neste curso, seu saldo não limita o uso de IA."
+    },
+    "availability": {
+      "title": "Disponibilidade de assistência com IA",
+      "status": {
+        "NOT_ENFORCED": "Sem limite de créditos",
+        "INITIALIZATION_REQUIRED": "Conta não inicializada",
+        "PENDING_COURSE_POOL": "Aguardando orçamento do curso",
+        "INSUFFICIENT_BUDGET": "Saldo insuficiente",
+        "CHECK_ON_REQUEST": "Verificado em cada solicitação"
+      },
+      "explanation": {
+        "NOT_ENFORCED": "A assistência com IA deste curso não é limitada por créditos.",
+        "INITIALIZATION_REQUIRED": "Sua conta de créditos ainda não foi inicializada. Consulte a equipe docente.",
+        "PENDING_COURSE_POOL": "A atribuição aguarda recursos do curso. Consulte a equipe docente.",
+        "INSUFFICIENT_BUDGET": "O orçamento disponível não cobre novos usos pagos. Consulte a equipe docente.",
+        "CHECK_ON_REQUEST": "Ao solicitar assistência, são verificados saldo, preço e capacidade. Este estado não garante que a próxima solicitação possa ser realizada."
+      },
+      "initialization": {
+        "UNINITIALIZED": "Conta aguardando inicialização.",
+        "PENDING_POOL": "Inicialização aguardando orçamento do curso.",
+        "READY": "Conta inicializada."
+      }
+    },
+    "debt": {
+      "title": "Há compromissos pendentes de cobertura",
+      "description": "A dívida corresponde ao consumo contabilizado acima da atribuição. O valor faltante também considera reservas: não é outra cobrança nem deve ser somado à dívida."
+    },
+    "financialQuality": {
+      "title": "Há informações pendentes ou estimadas",
+      "summary": "Alguns consumos ainda podem ser ajustados quando as informações finais chegarem.",
+      "pending": "Solicitações pendentes: {{ count }}. Evidências posteriores podem ajustar os créditos.",
+      "estimated": "O consumo inclui liquidações estimadas.",
+      "partial": "O consumo inclui liquidações com evidências parciais."
+    },
+    "breakdown": {
+      "title": "Detalhe dos movimentos acumulados",
+      "description": "Estes valores já estão incluídos no saldo: não devem ser somados novamente.",
+      "historicalConsumption": "Consumo histórico",
+      "settledConsumption": "Consumo liquidado",
+      "topUps": "Recargas",
+      "settlementAdjustments": "Ajustes de liquidação",
+      "unavailable": "Não há detalhamento completo dos ajustes. O consumo líquido informado continua sendo o do saldo."
+    },
+    "tokens": {
+      "title": "Tokens de assistência",
+      "assistanceScope": "Inclui tutor, agente, RAG e desafio personalizado. Não representa todo o seu consumo de IA nem equivale aos créditos descontados.",
+      "period": "Período informado: {{ from }} a {{ to }} (UTC).",
+      "input": "Tokens de entrada",
+      "output": "Tokens de saída",
+      "total": "Total de tokens",
+      "incomplete": "Subtotal conhecido · incompleto",
+      "recorded": "Total informado",
+      "attempts": "Solicitações registradas: {{ recorded }} · parciais: {{ partial }} · sem evidências: {{ unknown }} · pendentes: {{ pending }}.",
+      "estimates": "Inclui estimativas",
+      "legacy": "Inclui registros históricos"
+    },
+    "usage": {
+      "title": "Seu uso de IA",
+      "description": "Medido em tokens (partes de texto). Não são créditos.",
+      "period": "De {{ from }} a {{ to }}",
+      "input": "O que você enviou",
+      "output": "O que a IA respondeu",
+      "total": "Total"
+    },
+    "period": {
+      "title": "Período de atividade",
+      "description": "Filtra os tokens e o histórico. O saldo é sempre o atual.",
+      "defaultHint": "Sem datas: tokens do mês atual e histórico completo",
+      "from": "De",
+      "to": "Até",
+      "apply": "Aplicar período",
+      "clear": "Limpar datas",
+      "invalid": "Preencha as duas datas válidas, em ordem, com no máximo 366 dias."
+    },
+    "history": {
+      "title": "Histórico",
+      "movements": "Movimentos",
+      "reservations": "Reservas",
+      "view": "Apresentação do histórico",
+      "cards": "Cartões",
+      "list": "Lista",
+      "reservationNotice": "Reservas não são consumos. A ausência de saldo retido não comprova uma devolução: ele também pode ter sido liquidado.",
+      "emptyTitle": "Não há registros para mostrar",
+      "emptyPage": "Esta página está vazia, mas há uma continuação disponível. Use Ver mais.",
+      "emptyRange": "Não há registros no período escolhido. Tente outras datas ou limpe o filtro.",
+      "empty": "Ainda não há registros nesta visualização.",
+      "loaded": "Registros carregados: {{ count }}.",
+      "asOf": "Última página consultada: {{ date }} UTC. As páginas podem refletir momentos diferentes.",
+      "more": "Ver mais",
+      "late": "Evidência posterior"
+    },
+    "direction": {
+      "CREDIT": "Créditos a favor",
+      "DEBIT": "Créditos descontados",
+      "NONE": "Sem alteração contabilizada",
+      "NOT_POSTED": "Reserva sem cobrança contabilizada"
+    },
+    "reservation": {
+      "title": "Detalhe da reserva",
+      "description": "A reserva não deve ser somada ao consumo.",
+      "original": "Reserva original",
+      "held": "Retido atualmente",
+      "released": "Liberação registrada",
+      "unknownRelease": "O valor liberado não está registrado por completo. Não é reconstruído nem interpretado como zero.",
+      "closed": "Encerramento registrado: {{ date }} UTC."
+    },
+    "reservationStates": {
+      "OPEN": "Aberta",
+      "CLOSED": "Fechada",
+      "HELD": "Com retenção",
+      "NO_RETAINED_BALANCE": "Sem saldo retido",
+      "EXPOSED": "Exposta",
+      "CONFIRMED": "Confirmada",
+      "RELEASED": "Liberada",
+      "unknown": "Estado sem evidências suficientes"
+    },
+    "kinds": {
+      "INITIAL_ALLOCATION": "Atribuição inicial",
+      "TOP_UP": "Recarga",
+      "ALLOCATION": "Alteração de atribuição",
+      "HISTORICAL_CONSUMPTION": "Consumo histórico",
+      "CONSUMPTION": "Consumo",
+      "ADJUSTMENT": "Ajuste",
+      "RECONCILIATION": "Conciliação",
+      "SETTLEMENT": "Liquidação",
+      "REQUEST_ENVELOPE": "Reserva de solicitação",
+      "ATTEMPT_RETENTION": "Retenção de assistência",
+      "FIXED_RESERVATION": "Reserva de operação",
+      "unknown": "Movimento registrado"
+    },
+    "qualities": {
+      "CALCULATED": "Calculado",
+      "ESTIMATED": "Estimado",
+      "PARTIAL": "Parcial",
+      "UNKNOWN": "Sem evidências suficientes",
+      "RECORDED": "Registrado",
+      "CURRENT_STATE": "Estado atual",
+      "PENDING": "Pendente",
+      "unknown": "Qualidade não informada"
+    },
+    "help": {
+      "title": "Como meus créditos são calculados?",
+      "summary": "Orçamento, reservas e detalhes exatos.",
+      "models": "Cada solicitação pode usar modelos diferentes. Os tokens processados e gerados são estatísticas físicas; os modelos e suas alternativas podem descontar quantidades diferentes de créditos.",
+      "fractions": "Você pode ver zero e ainda ter uma fração de crédito; o inteiro exibido não determina se você pode usar IA.",
+      "reservations": "Uma reserva protege o saldo antes de conhecer o consumo definitivo. Informações posteriores podem liberar saldo ou gerar ajustes. Operações institucionais excluídas não descontam deste orçamento."
+    },
+    "errors": {
+      "title": "Não foi possível carregar os créditos",
+      "authentication": "Sua sessão não está disponível. Entre novamente para consultar seus créditos.",
+      "forbidden": "Você não tem acesso aos créditos desta turma. Volte ao curso ou consulte a equipe docente.",
+      "parameters": "Não foi possível usar o período ou a continuação solicitada. Confira as datas; ao tentar novamente, o histórico é consultado desde o início.",
+      "unavailable": "O serviço não está disponível no momento. Tente novamente em alguns minutos.",
+      "load": "Não foi possível consultar as informações. Confira sua conexão e tente novamente."
+    }
+  },
+  "courseAiCredits": {
+    "title": "Créditos",
+    "description": "Consulte os saldos e administre as atribuições de créditos dos seus alunos.",
+    "studentTitle": "Créditos do aluno",
+    "studentDescription": "Saldo atual, disponibilidade e histórico do aluno neste curso.",
+    "readOnly": "Você pode consultar estes dados, mas não modificá-los.",
+    "financial": {
+      "title": "Créditos dos alunos",
+      "current": "O saldo é atual e não muda ao filtrar datas. Já inclui recargas e ajustes.",
+      "aggregate": "O total não garante saldo para cada aluno. A dívida e o valor faltante são mostrados separadamente.",
+      "accounts": "{{ count }} contas com registros de créditos. Não é o total de matriculados."
+    },
+    "period": {
+      "title": "Período de atividade",
+      "description": "Sem datas: tokens do mês atual e todo o histórico. As datas incluem ambos os dias e usam UTC.",
+      "granularity": "Agrupar evolução por",
+      "day": "Dia",
+      "week": "Semana",
+      "month": "Mês"
+    },
+    "physical": {
+      "title": "Atividade de IA",
+      "separation": "Custo de IA do período. Pode incluir usos que não descontam créditos do aluno.",
+      "tokens": "Tokens registrados",
+      "scope": "IA do curso ou do aluno consultado. Inclui toda a atividade atribuída, não apenas assistência.",
+      "group": "Funcionalidade / período",
+      "attempts": "Tentativas registradas",
+      "cost": "Custo em USD",
+      "costHint": "Custo estimado do uso registrado. Pode ser parcial e não confirma a tarifa comercial.",
+      "incomplete": "{{ value }} · subtotal incompleto",
+      "quality": "{{ reported }} tentativas com tokens informados; {{ estimated }} custos estimados; {{ unknown }} custos desconhecidos.",
+      "domains": "Consumo por funcionalidade",
+      "evolution": "Evolução por período",
+      "chart": "Tokens informados por período",
+      "chartHint": "Inclui os tokens com dados disponíveis. Se faltarem registros, o total pode ser parcial.",
+      "periodDetails": "Detalhe dos períodos",
+      "periodHint": "Tokens, tentativas e custos de cada período.",
+      "unknownPeriod": "Período não identificado",
+      "empty": "Sem atividade registrada neste período",
+      "tokenDetails": "Detalhe dos tokens e da qualidade dos dados",
+      "caveats": "Há registros com cobertura limitada ou estimada. Consulte o detalhe dos tokens."
+    },
+    "students": {
+      "title": "Gasto por aluno",
+      "name": "Aluno",
+      "unknownName": "Nome do aluno não disponível",
+      "namesUnavailable": "Não foi possível carregar os nomes. Os valores continuam disponíveis.",
+      "cost": "Gasto no período (USD)",
+      "consumed": "Consumidos",
+      "domains": "Em quê",
+      "moreDomains": "+{{ count }}",
+      "alert": "Estado",
+      "noLimit": "Neste curso, os créditos não limitam o uso de IA.",
+      "noMatches": "Nenhum aluno da lista corresponde à busca.",
+      "creditsTitle": "Créditos por aluno",
+      "allocated": "Atribuídos",
+      "available": "Disponíveis",
+      "noRecords": "Sem registros de IA",
+      "noRecordsValue": "—",
+      "noStudents": "Sem alunos para mostrar",
+      "uninitialized": "Conta não inicializada",
+      "noUsage": "Sem uso de IA no período"
+    },
+    "history": {
+      "period": "Movimentos do período. Cada página tem sua data de consulta."
+    },
+    "reservation": {
+      "original": "Valor original",
+      "currentHeld": "Retido atualmente",
+      "releasedAmount": "Liberação creditada"
+    },
+    "layout": {
+      "summary": "Resumo",
+      "students": "Alunos",
+      "activity": "Atividade",
+      "history": "Histórico",
+      "balanceTitle": "Saldo atual",
+      "balanceHint": "Saldo atual; não muda ao filtrar datas.",
+      "exactBalance": "Detalhe exato do saldo",
+      "exactHint": "Ver os valores com todas as casas decimais.",
+      "filterHint": "Sem filtro de datas",
+      "policy": "Critérios de créditos",
+      "consumedHint": "Consumidos desde o início, com ajustes aplicados.",
+      "availableHint": "Disponíveis agora para assistência com IA.",
+      "held": "{{ amount }} créditos reservados para solicitações pendentes.",
+      "accountDetails": "Detalhe da conta e disponibilidade",
+      "balanceTab": "Saldo exato",
+      "movementsTab": "Movimentos"
+    },
+    "activity": {
+      "show": "Ver",
+      "usage": "Funcionalidades",
+      "movements": "Movimentos de créditos",
+      "reservations": "Reservas de créditos",
+      "reservationHint": "Saldo separado para solicitações pendentes. Não é uma cobrança: pode ser usado ou liberado ao encerrar a solicitação.",
+      "movementsHint": "Atribuições, recargas, consumos e ajustes registrados.",
+      "breakdown": "Detalhe do consumo",
+      "groupBy": "Detalhar por",
+      "periods": "Evolução"
+    },
+    "autoRefresh": "Os dados são atualizados automaticamente.",
+    "summary": {
+      "updated": "Atualizado: {{ date }}"
+    },
+    "balance": {
+      "title": "Créditos do curso",
+      "hint": "Saldo atual de todas as contas de alunos.",
+      "refreshFailed": "Não foi possível atualizar os créditos. Exibindo os últimos dados obtidos.",
+      "reservedTitle": "Créditos reservados",
+      "equation": "Disponíveis = Atribuídos − Consumidos − Reservados. O cálculo usa valores exatos; por isso, os inteiros exibidos podem não fechar exatamente."
+    },
+    "administration": {
+      "title": "Administrar créditos",
+      "all": "Todos os alunos ativos",
+      "allocation": "Atribuir total",
+      "topUp": "Somar recarga",
+      "recipient": "Destinatário",
+      "chooseStudent": "Buscar aluno",
+      "operation": "Operação",
+      "amount": "Quantidade de créditos",
+      "amountHint": "Informe um inteiro positivo múltiplo de 10, com até 18 dígitos e sem separadores. Exemplo: 50000.",
+      "reason": "Motivo",
+      "pendingTitle": "Envio aguardando habilitação",
+      "pending": "Você pode preparar uma atribuição ou recarga, mas ainda não enviá-la. A administração de créditos estará disponível em breve.",
+      "allocationHint": "A atribuição substitui o total atribuído a cada destinatário. Não é somada ao saldo anterior.",
+      "topUpHint": "A recarga soma esta quantidade à atribuição vigente do aluno.",
+      "singleTopUp": "As recargas são feitas para um aluno por vez. Escolha um aluno para continuar.",
+      "incomplete": "A administração exige a lista completa de alunos. Tente carregá-la novamente antes de continuar.",
+      "readOnly": "Você tem permissão de consulta. A administração exige um professor com permissão de escrita.",
+      "review": "Revisar operação",
+      "confirm": "Confirmar",
+      "confirmAllocation": "O total atribuído será de {{ credits }} créditos para {{ count }} aluno(s). Isso substitui a atribuição anterior.",
+      "confirmTopUp": "Serão somados {{ credits }} créditos à atribuição vigente do aluno.",
+      "invalidAmount": "Confira os destinatários, o motivo e a quantidade: deve ser um inteiro positivo múltiplo de 10, sem separadores nem zeros iniciais.",
+      "denied": "Você não tem permissão para administrar estes créditos. Confira seu acesso ao curso.",
+      "conflict": "O servidor não pôde aplicar a operação por um conflito de orçamento ou idempotência. Atualize os saldos antes de tentar novamente.",
+      "failed": "Não foi possível confirmar a operação. Tente a mesma ação novamente para consultar seu resultado sem duplicá-la.",
+      "success": "Operação confirmada. Atualizando os saldos de créditos.",
+      "saving": "Aplicando créditos…",
+      "invalidCredits": "Informe um inteiro positivo múltiplo de 10, com até 18 dígitos e sem separadores.",
+      "reasonRequired": "Informe o motivo da operação.",
+      "recipientRequired": "Escolha um destinatário válido.",
+      "fieldInvalid": "Confira este campo e tente novamente."
+    },
+    "refresh": "Atualizar dados"
   }
 }

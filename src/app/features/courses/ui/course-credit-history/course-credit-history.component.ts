@@ -13,12 +13,10 @@ import {
   type ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import {
-  creditErrorKey,
-  creditLabelKey,
-} from '../../../../shared/ai-credits/data-access/ai-credit-format';
+import { creditLabelKey } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import type { CreditHistoryView } from '../../../../shared/ai-credits/data-access/ai-credit.models';
 import { CreditAmountComponent } from '../../../../shared/ai-credits/ui/credit-amount/credit-amount.component';
 import {
@@ -56,19 +54,14 @@ export class CourseCreditHistoryComponent {
   readonly asOf = input<string | null>(null);
   readonly nextCursor = input<string | null>(null);
   readonly view = input<CreditHistoryView>('MOVEMENTS');
-  readonly names = input<Record<string, string>>({});
-  readonly showStudent = input(false);
   readonly more = output<void>();
   readonly retry = output<void>();
   readonly mode = signal<ViewMode>('list');
   readonly i18n = inject(I18nPort);
   readonly labelKey = creditLabelKey;
-  readonly errorKey = creditErrorKey;
+  readonly errorMessage = (error: unknown): string => userErrorMessage(error, this.i18n);
   readonly canRetry = canRetryCourseCredits;
   readonly reservationKeys = ['original', 'currentHeld', 'releasedAmount'] as const;
-  studentName(id: string): string {
-    return this.names()[id] ?? this.i18n.t('courseAiCredits.students.unknownName');
-  }
   domain(value: string | null): string {
     return courseCreditDomain(value, this.i18n);
   }

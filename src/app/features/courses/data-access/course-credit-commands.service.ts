@@ -21,9 +21,9 @@ export interface CourseCreditCommand {
   reason: string;
 }
 
-/** Canonical backend input: positive integer, multiple of ten, never rounded or converted. */
+/** Provisional handoff format. The 18-digit UI input guard is not a published backend maximum. */
 export function isValidCreditAllocation(value: string): boolean {
-  return /^[1-9]\d*0$/.test(value) && value.endsWith('0');
+  return /^[1-9][0-9]{0,16}0(?![\s\S])/.test(value);
 }
 
 /** Credit commands only. Their results never replace the authoritative credit GETs. */

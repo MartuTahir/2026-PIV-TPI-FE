@@ -227,7 +227,7 @@ describe('CohortAiCreditsPageComponent', () => {
       pending.flush(students);
     await settle();
     expect((fixture.nativeElement as HTMLElement).querySelector('app-credit-amount')).toBeNull();
-    expect(text()).toContain('No tenés acceso');
+    expect(text()).toContain('No tenés permiso para hacer esto.');
   });
   it.each([403, 503])(
     'handles a summary failure without leaking server detail or reading its value: %s',
@@ -237,7 +237,11 @@ describe('CohortAiCreditsPageComponent', () => {
       request(BASE + '/students').flush(students);
       await settle();
       expect(text()).not.toContain('PRIVATE');
-      expect(text()).toContain(status === 403 ? 'No tenés acceso' : 'Reintentá en unos minutos');
+      expect(text()).toContain(
+        status === 403
+          ? 'No tenés permiso para hacer esto.'
+          : 'El servicio no está respondiendo bien',
+      );
     },
   );
   it('cancels old requests on cohort change and pauses on logout or explicitly disabled AI', async () => {
@@ -300,5 +304,28 @@ describe('CohortAiCreditsPageComponent', () => {
     expect(page.filtered()).toEqual([]);
     expect(text()).toContain('Ningún alumno de la lista coincide');
     http.expectNone(() => true);
+  });
+  it('refreshes only the summary automatically and leaves the roster and student pages alone', async () => {
+    await load();
+    const page = fixture.componentInstance;
+    page.refreshSummary();
+    tick();
+    request(BASE).flush(summary);
+    http.expectNone(req => req.url === BASE + '/students');
+    expect(roster.reload).not.toHaveBeenCalled();
+    await settle();
+    expect(page.allLoaded()).toBe(true);
+  });
+  it('ends loading with an error when the backend repeats a student cursor', async () => {
+    tick();
+    request(BASE).flush(summary);
+    request(BASE + '/students').flush({ ...students, next_cursor: 'loop' });
+    await pending();
+    request(BASE + '/students').flush({ ...students, next_cursor: 'loop' });
+    await settle();
+    expect(fixture.componentInstance.cursor.studentsPage.error()).toBeTruthy();
+    expect(fixture.componentInstance.cursor.studentsPage.isLoading()).toBe(false);
+    http.expectNone(req => req.url === BASE + '/students');
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).not.toBeNull();
   });
 });

@@ -57,6 +57,7 @@ describe('CourseCreditCommandsService', () => {
       '10\n',
       '1e3',
       '50_000',
+      '100000000000000000000000000000',
     ])
       expect(isValidCreditAllocation(amount)).toBe(false);
   });
