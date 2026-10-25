@@ -16272,7 +16272,7 @@
         "expired": "Esta calibração não é mais válida: a rubrica, o Golden Set mudou ou o limite de tempo expirou. Você tem que calibrar novamente.",
         "metricsTitle": "Resultados por caso",
         "metricsSummary": "Nota do professor versus nota do modelo, caso a caso",
-        "metricsCaption": "Resultados por caso de execução",
+        "metricsCaption": "Resultados por caso da execução",
         "metricsEmpty": "Não há resultados por caso.",
         "metricsError": "Não foi possível carregar os resultados por caso.",
         "aboveThreshold": "Excede o limite",
@@ -22689,7 +22689,7 @@
     "limitMaxHint": "máx. {{ n }} {{ unit }}",
     "limitWholeNumber": "Escrevi um número inteiro de 1 ou mais.",
     "validation": {
-      "profileRequired": "Eu escolhi um perfil de corrida.",
+      "profileRequired": "Escolha um perfil de execução.",
       "badRequest": "A sandbox não conseguiu ler a configuração. Verifique o arquivo testes/grading.yml.",
       "forbidden": "Você não tem permissão para validar esta configuração no Sandbox.",
       "unavailable": "Não foi possível verificar a configuração com o Sandbox. Tente novamente com a próxima alteração.",
@@ -22726,7 +22726,7 @@
       "start": "Experimente a solução modelo",
       "starting": "Testando…",
       "disabled": {
-        "noProfile": "Eu escolhi um perfil de corrida para testar.",
+        "noProfile": "Escolha um perfil de execução para testar.",
         "yamlInvalid": "Corrigi o arquivo grading.yml para testar.",
         "noCards": "Adicione pelo menos um teste para testar.",
         "cardErrors": "Corrigi os erros nos testes para testar.",
@@ -22902,7 +22902,7 @@
     },
     "saveDisabled": {
       "yamlInvalid": "O arquivo YAML é inválido.",
-      "needsProfile": "Eu escolhi um perfil de corrida.",
+      "needsProfile": "Escolha um perfil de execução.",
       "cardErrors": "Corrigi os erros marcados nos testes.",
       "sandboxInvalid": "O sandbox encontrou erros na configuração. Revise os testes marcados.",
       "sandboxValidating": "Validando a configuração no Sandbox…"
