@@ -232,37 +232,64 @@ describe('withTestCards (without TestBed)', () => {
     expect(store.canAddCard()).toBe(true);
   });
 
-  it('moveUpOnFirstIsNoOp', () => {
-    store.addCard('class', 'Prueba 1');
-    store.addCard('class', 'Prueba 2');
-    const before = store.cards();
-
-    store.moveCard('uid-1', 'up');
-
-    expect(store.cards()).toBe(before);
+  it('doesNotExposeMoveCard', () => {
+    expect((store as unknown as Record<string, unknown>)['moveCard']).toBeUndefined();
   });
 
-  it('moveDownOnLastIsNoOp', () => {
-    store.addCard('class', 'Prueba 1');
-    store.addCard('class', 'Prueba 2');
-    const before = store.cards();
-
-    store.moveCard('uid-2', 'down');
-
-    expect(store.cards()).toBe(before);
+  it('starts with empty retiredIds', () => {
+    expect(store.retiredIds()).toEqual([]);
   });
 
-  it('moveSwapsNeighbours', () => {
+  it('removes a saved card and adds its id to retiredIds', () => {
+    store.loadCards([LOADED_DRAFT]);
+    expect(store.retiredIds()).toEqual([]);
+
+    store.removeCard('uid-1');
+
+    expect(store.cards()).toEqual([]);
+    expect(store.retiredIds()).toEqual(['base-tests']);
+  });
+
+  it('removes an unsaved card without adding its id to retiredIds', () => {
+    store.addCard('class', 'Prueba nueva');
+    const [added] = store.cards();
+    expect(added.id).toBe('prueba-nueva');
+
+    store.removeCard(added.uid);
+
+    expect(store.cards()).toEqual([]);
+    expect(store.retiredIds()).toEqual([]);
+  });
+
+  it('retiresTheIdOfACardAddedThenSavedThenRemovedInTheSameSession', () => {
+    store.addCard('class', 'Prueba nueva');
+    store.markSaved();
+
+    store.removeCard(store.cards()[0].uid);
+
+    expect(store.retiredIds()).toEqual(['prueba-nueva']);
+  });
+
+  it('doesNotRetireTheIdOfACardAddedAfterTheLastSave', () => {
+    store.addCard('class', 'Primera');
+    store.markSaved();
+    store.addCard('class', 'Segunda');
+
+    store.removeCard(store.cards()[1].uid);
+
+    expect(store.retiredIds()).toEqual([]);
+  });
+
+  it('addCard and duplicateCard never generate a retired id (case-insensitive)', () => {
+    store.loadCards([], ['prueba-1', 'PRUEBA-1-2']);
+
     store.addCard('class', 'Prueba 1');
-    store.addCard('class', 'Prueba 2');
-    store.addCard('class', 'Prueba 3');
+    expect(store.cards()[0].id).toBe('prueba-1-3');
 
-    store.moveCard('uid-2', 'up');
-    expect(store.cards().map(card => card.uid)).toEqual(['uid-2', 'uid-1', 'uid-3']);
-
-    store.moveCard('uid-2', 'down');
-    store.moveCard('uid-2', 'down');
-    expect(store.cards().map(card => card.uid)).toEqual(['uid-1', 'uid-3', 'uid-2']);
+    store.loadCards([], ['prueba-1-copia']);
+    store.addCard('class', 'Prueba 1');
+    store.duplicateCard(store.cards()[0].uid, ' (copia)');
+    expect(store.cards()[1].id).toBe('prueba-1-copia-2');
   });
 
   it('toggleCollapsed', () => {
@@ -422,5 +449,79 @@ describe('withTestCards (without TestBed)', () => {
     gradingStore.reset();
 
     expect(gradingStore.cards()).toEqual([]);
+  });
+
+  it('restores snapshot of cards and retiredIds', () => {
+    store.addCard('class', 'Prueba 1');
+    const snapshotCards = store.cards();
+    const snapshotRetired = ['old-id'];
+
+    store.addCard('class', 'Prueba 2');
+    expect(store.cards().length).toBe(2);
+
+    store.restoreSnapshot(snapshotCards, snapshotRetired);
+    expect(store.cards()).toEqual(snapshotCards);
+    expect(store.retiredIds()).toEqual(snapshotRetired);
+  });
+
+  it('bulk applies scoring and visibility to target card uids', () => {
+    store.addCard('class', 'Uno');
+    store.addCard('class', 'Dos');
+    store.addCard('class', 'Tres');
+    const [c1, _c2, c3] = store.cards();
+
+    store.bulkApply([c1.uid, c3.uid], { scoring: 'all_or_nothing', visibility: 'score' });
+
+    const updated = store.cards();
+    expect(updated[0].scoring).toBe('all_or_nothing');
+    expect(updated[0].visibility).toBe('score');
+    expect(updated[1].scoring).toBe('proportional');
+    expect(updated[1].visibility).toBe('tests');
+    expect(updated[2].scoring).toBe('all_or_nothing');
+    expect(updated[2].visibility).toBe('score');
+  });
+
+  it('batch adds cards up to 100 limit', () => {
+    store.batchAddCards([LOADED_DRAFT, { ...LOADED_DRAFT, name: 'Copia' }]);
+    expect(store.cards().length).toBe(2);
+    expect(store.cards()[0].name).toBe(LOADED_DRAFT.name);
+    expect(store.cards()[1].name).toBe('Copia');
+  });
+
+  it('batch add gives every new card a unique id that is neither taken, retired nor repeated in the batch', () => {
+    store.loadCards([LOADED_DRAFT], ['old']);
+
+    store.batchAddCards([
+      { ...LOADED_DRAFT, name: 'Casos base', id: '', idEdited: false },
+      { ...LOADED_DRAFT, name: 'Old', id: '', idEdited: false },
+      { ...LOADED_DRAFT, name: 'Casos base', id: '', idEdited: false },
+      { ...LOADED_DRAFT, name: 'Otra', id: 'base-tests', idEdited: true },
+    ]);
+
+    expect(store.cards().map(card => card.id)).toEqual([
+      'base-tests',
+      'casos-base',
+      'old-2',
+      'casos-base-2',
+      'base-tests-2',
+    ]);
+  });
+
+  it('batch add keeps the id of a draft when it is free', () => {
+    store.batchAddCards([{ ...LOADED_DRAFT, id: 'libre', idEdited: true }]);
+
+    expect(store.cards()[0].id).toBe('libre');
+  });
+
+  it('batch updates cards by uid', () => {
+    store.addCard('class', 'Original 1');
+    store.addCard('class', 'Original 2');
+    const [c1] = store.cards();
+
+    store.batchUpdateCards([{ uid: c1.uid, patch: { name: 'Modificada', points: 40 } }]);
+
+    expect(store.cards()[0].name).toBe('Modificada');
+    expect(store.cards()[0].points).toBe(40);
+    expect(store.cards()[1].name).toBe('Original 2');
   });
 });

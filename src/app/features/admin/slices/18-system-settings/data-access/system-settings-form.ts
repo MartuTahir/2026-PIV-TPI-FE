@@ -2,8 +2,11 @@ import { formatDate } from '@angular/common';
 
 import {
   INSTITUTIONAL_DOMAIN_PATTERN,
+  MAX_ORGANIZATION_FAVICON_BYTES,
   MAX_ORGANIZATION_LOGO_BYTES,
+  ORGANIZATION_FAVICON_TYPES,
   ORGANIZATION_LOGO_TYPES,
+  OrganizationFaviconType,
   OrganizationLogoType,
   ReportLimits,
   SUPPORTED_NUMBER_LOCALES,
@@ -143,6 +146,8 @@ export type ReportLimitsDraft = Record<ReportLimitField, string>;
 export interface SystemSettingsDraft {
   /** Base64 data URL of the organization logo; empty when none is configured. */
   organizationLogo: string;
+  /** Base64 data URL of the organization favicon; empty when none is configured. */
+  organizationFavicon: string;
   language: string;
   timeZone: string;
   dateTimeFormat: string;
@@ -167,6 +172,7 @@ export function toDraft(settings: SystemSettings): SystemSettingsDraft {
   const domains = settings.institutionalDomains.map(d => normalizeDomainString(d));
   return {
     organizationLogo: settings.organizationLogo ?? '',
+    organizationFavicon: settings.organizationFavicon ?? '',
     language: settings.language,
     timeZone: settings.timeZone,
     dateTimeFormat: settings.dateTimeFormat,
@@ -425,6 +431,59 @@ export function readOrganizationLogo(file: File, type: OrganizationLogoType): Pr
   });
 }
 
+/**
+ * Client-side check of a picked favicon, mirroring what the model accepts: an SVG, PNG,
+ * WebP or ICO file of at most `MAX_ORGANIZATION_FAVICON_BYTES`.
+ */
+export function validateOrganizationFaviconFile(file: File): string | null {
+  if (!organizationFaviconType(file)) {
+    return 'admin.settings.errors.faviconFormat';
+  }
+  if (file.size === 0) {
+    return 'admin.settings.errors.faviconEmpty';
+  }
+  if (file.size > MAX_ORGANIZATION_FAVICON_BYTES) {
+    return 'admin.settings.errors.faviconTooLarge';
+  }
+  return null;
+}
+
+const ORGANIZATION_FAVICON_EXTENSION_TYPES: Readonly<Record<string, OrganizationFaviconType>> = {
+  svg: 'image/svg+xml',
+  png: 'image/png',
+  webp: 'image/webp',
+  ico: 'image/x-icon',
+};
+
+export function organizationFaviconType(file: File): OrganizationFaviconType | null {
+  if (file.type) {
+    return (ORGANIZATION_FAVICON_TYPES as readonly string[]).includes(file.type)
+      ? (file.type as OrganizationFaviconType)
+      : null;
+  }
+  const extension = file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase();
+  return ORGANIZATION_FAVICON_EXTENSION_TYPES[extension] ?? null;
+}
+
+export function readOrganizationFavicon(
+  file: File,
+  type: OrganizationFaviconType,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (): void => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result.replace(/^data:[^,]*;base64,/, `data:${type};base64,`));
+      } else {
+        reject(new Error('The favicon could not be read as a data URL.'));
+      }
+    };
+    reader.onerror = (): void =>
+      reject(reader.error ?? new Error('The favicon could not be read.'));
+    reader.readAsDataURL(file);
+  });
+}
+
 /** One pending PUT: the key and the value it sends. */
 export interface SettingChange<K extends SystemSettingKey = SystemSettingKey> {
   key: K;
@@ -446,6 +505,13 @@ export function changedSettings(
       key: SYSTEM_SETTING_KEYS.organizationLogo,
       field: 'organizationLogo',
       value: draft.organizationLogo || null,
+    });
+  }
+  if (draft.organizationFavicon !== (saved.organizationFavicon ?? '')) {
+    changes.push({
+      key: SYSTEM_SETTING_KEYS.organizationFavicon,
+      field: 'organizationFavicon',
+      value: draft.organizationFavicon || null,
     });
   }
   if (draft.language !== saved.language) {
@@ -503,6 +569,8 @@ export function dirtyFields(
   const savedDraft = toDraft(saved);
   const fields: (keyof SystemSettingsDraft)[] = [];
   if (draft.organizationLogo !== savedDraft.organizationLogo) fields.push('organizationLogo');
+  if (draft.organizationFavicon !== savedDraft.organizationFavicon)
+    fields.push('organizationFavicon');
   if (draft.language !== savedDraft.language) fields.push('language');
   if (draft.timeZone !== savedDraft.timeZone) fields.push('timeZone');
   if (draft.dateTimeFormat !== savedDraft.dateTimeFormat) fields.push('dateTimeFormat');

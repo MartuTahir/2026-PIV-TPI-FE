@@ -23,6 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
@@ -87,6 +88,8 @@ const SAFE_STATUS_MESSAGE_KEYS: Readonly<Record<number, string>> = {
   providers: [CourseLookupService],
 })
 export class ReportBuilderPageComponent {
+  private readonly systemSettings = inject(SystemSettingsService);
+  readonly reportLimits = computed(() => this.systemSettings.settings().reportLimits);
   private readonly reportBuilder = inject(ReportBuilderService);
   private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);
@@ -104,10 +107,13 @@ export class ReportBuilderPageComponent {
 
   protected readonly help = REPORT_BUILDER_HELP_TOPICS;
 
-  readonly viewTabs = computed<GenericTabItem[]>(() => [
-    { id: 'builder', label: 'Constructor dinámico' },
-    { id: 'export', label: 'Exportar archivos' },
-  ]);
+  readonly viewTabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'builder', label: this.i18n.t('admin.reportBuilder.page.builderTab') },
+      { id: 'export', label: this.i18n.t('admin.reportBuilder.page.exportTab') },
+    ];
+  });
 
   readonly metricsResource = this.reportBuilder.metricsResource();
 
@@ -133,12 +139,15 @@ export class ReportBuilderPageComponent {
    * form without moving the focus, so the change is announced instead.
    */
   readonly runStatus = computed(() => {
+    this.i18n.lang();
     if (this.running()) {
-      return 'Generando el reporte.';
+      return this.i18n.t('admin.reportBuilder.page.generatingStatus');
     }
     const result = this.result();
     if (result) {
-      return `Reporte generado: ${rowsLabel(result.totalElements)} en total.`;
+      return this.i18n.t('admin.reportBuilder.page.generatedStatus', {
+        rows: rowsLabel(result.totalElements, this.i18n),
+      });
     }
     return '';
   });
@@ -165,7 +174,12 @@ export class ReportBuilderPageComponent {
   readonly formPreset = signal<ReportConfig | null>(null);
 
   readonly saving = signal(false);
-  readonly saveMessage = signal<string | null>(null);
+  private readonly savedTemplateName = signal<string | null>(null);
+  readonly saveMessage = computed(() => {
+    this.i18n.lang();
+    const name = this.savedTemplateName();
+    return name === null ? null : this.i18n.t('admin.reportBuilder.page.savedTemplate', { name });
+  });
   /** What the last save failed with, kept so its message follows the language. */
   private readonly saveFailure = signal<{ error: unknown } | null>(null);
   readonly saveError = computed(() => {
@@ -209,7 +223,7 @@ export class ReportBuilderPageComponent {
 
   onTemplateSaveRequested(request: TemplateSaveRequest): void {
     this.saving.set(true);
-    this.saveMessage.set(null);
+    this.savedTemplateName.set(null);
     this.saveFailure.set(null);
     this.reportBuilder
       .saveTemplate(newTemplate(request))
@@ -217,7 +231,7 @@ export class ReportBuilderPageComponent {
       .subscribe({
         next: saved => {
           this.saving.set(false);
-          this.saveMessage.set(`Plantilla «${saved.name}» guardada.`);
+          this.savedTemplateName.set(saved.name);
           this.templatesResource.reload();
         },
         error: (error: unknown) => {

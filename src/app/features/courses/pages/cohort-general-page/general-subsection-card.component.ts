@@ -20,6 +20,7 @@ import {
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { resourceCountOf } from '../../data-access/section-resource-counts';
 import { SectionCardAction } from './general-section-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -348,6 +349,8 @@ export class GeneralSubsectionCardComponent {
   readonly completionEligibleSectionIds = input<ReadonlySet<string>>(new Set());
   readonly restrictions = input<Record<string, readonly string[]>>({});
   readonly mutatingId = input<string | null>(null);
+  /** Published resources per section id, read once by the page; null while they load. */
+  readonly resourceCounts = input<ReadonlyMap<string, number> | null>(null);
 
   readonly action = output<SectionCardAction>();
   readonly completionRequested = output<SectionResponse>();
@@ -373,6 +376,8 @@ export class GeneralSubsectionCardComponent {
     }
 
     const unit = this.store?.unitOfCourseSection(this.subsection().title, this.subsection().id);
+    // Published resources of Courses, the ones the section lists; null while they load.
+    const readyResources = resourceCountOf(this.resourceCounts(), this.subsection().id);
     if (unit) {
       const theoryNodes = unit.activities.filter(a => a.type === 'theory');
       const linkedContentIds = new Set(theoryNodes.map(n => n.contentId).filter(Boolean));
@@ -381,7 +386,7 @@ export class GeneralSubsectionCardComponent {
         materials?.status === 'ready'
           ? materials.materials.filter(m => !linkedContentIds.has(m.contentId))
           : [];
-      const resourcesCount = theoryNodes.length + unlinkedMaterials.length;
+      const resourcesCount = readyResources ?? theoryNodes.length + unlinkedMaterials.length;
 
       const challengesCount = unit.activities.filter(
         a =>
@@ -411,12 +416,14 @@ export class GeneralSubsectionCardComponent {
           ),
         );
       }
-    } else if (this.subsection().activeActivityCount > 0) {
-      const count = this.subsection().activeActivityCount;
+    } else if (readyResources) {
+      // The backend activity count only holds Courses quizzes, which no screen lists any more.
       stats.push(
         this.i18n.t(
-          count === 1 ? 'courses.sectionCard.activitiesOne' : 'courses.sectionCard.activities',
-          { count },
+          readyResources === 1
+            ? 'courses.sectionCard.resourcesOne'
+            : 'courses.sectionCard.resourcesMany',
+          { count: readyResources },
         ),
       );
     }
