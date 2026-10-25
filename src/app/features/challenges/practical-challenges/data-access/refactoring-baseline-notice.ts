@@ -3,13 +3,21 @@ import {
   RefactoringMetrics,
   RefactoringPreview,
 } from './challenge-authoring.models';
+import { httpStatus } from './attempt-workspace.state';
 import { WorkspaceFileDto } from './practical-challenges.models';
+import { WriteHttpError } from './write-http-error';
 
 /** How often a pending refactoring run is read again, in milliseconds. */
 export const REFACTORING_BASELINE_POLL_MS = 4000;
 
-/** Stop waiting after five minutes and let the professor retry a missing or stuck run. */
-export const REFACTORING_BASELINE_TIMEOUT_MS = 5 * 60 * 1000;
+/** How often a slow or stuck refactoring run is read again, in milliseconds. */
+export const REFACTORING_BASELINE_SLOW_POLL_MS = 30000;
+
+/** From this point the run is slow: keep the last value and warn instead of failing the read. */
+export const REFACTORING_BASELINE_DELAY_MS = 5 * 60 * 1000;
+
+/** From this point polling slows down; the backend may still answer until its own deadline. */
+export const REFACTORING_BASELINE_TIMEOUT_MS = 11 * 60 * 1000;
 
 /** Most files a refactoring draft preview may send, as the backend accepts them. */
 export const REFACTORING_PREVIEW_MAX_FILES = 100;
@@ -33,6 +41,8 @@ export interface RefactoringRunStatusView {
  * @param notRun whether the template was never saved, so there is no run
  * @param loadFailed whether reading the run failed
  * @param awaitingRun whether a save or retry is still waiting for its own run
+ * @param delayed whether the run has been pending for longer than usual
+ * @param stale whether the run belongs to different commits than the editor
  * @returns the badge of the saved baseline
  */
 export function refactoringRunStatus(
@@ -40,8 +50,12 @@ export function refactoringRunStatus(
   notRun: boolean,
   loadFailed: boolean,
   awaitingRun = false,
+  delayed = false,
+  stale = false,
 ): RefactoringRunStatusView {
-  if (awaitingRun && !loadFailed) return statusView('PENDING');
+  if (awaitingRun && !loadFailed) {
+    return delayed ? pendingDelayedView() : statusView('PENDING');
+  }
   if (!baseline) {
     return {
       labelKey: `${KEY}.status.${loadFailed && !notRun ? 'UNAVAILABLE' : 'NOT_RUN'}`,
@@ -49,7 +63,17 @@ export function refactoringRunStatus(
       appearance: 'outline',
     };
   }
+  if (stale) return staleView();
+  if (baseline.status === 'PENDING' && delayed) return pendingDelayedView();
   return statusView(baseline.status);
+}
+
+function pendingDelayedView(): RefactoringRunStatusView {
+  return { labelKey: `${KEY}.status.PENDING_DELAYED`, tone: 'gold', appearance: 'soft' };
+}
+
+function staleView(): RefactoringRunStatusView {
+  return { labelKey: `${KEY}.status.STALE`, tone: 'gold', appearance: 'soft' };
 }
 
 /**
@@ -66,6 +90,71 @@ export function refactoringPreviewStatus(
     return { labelKey: `${KEY}.status.UNAVAILABLE`, tone: 'neutral', appearance: 'outline' };
   }
   return preview ? previewStatusView(preview.status) : null;
+}
+
+/**
+ * Whether the saved run was computed for the commits the editor is showing. A missing commit on
+ * either side (headers not read, legacy response) is not treated as a mismatch.
+ * @param baseline the saved run
+ * @param mainCommitSha the current main commit, when known
+ * @param testsCommitSha the current tests commit, when known
+ * @returns whether the run still describes the current template
+ */
+export function refactoringBaselineMatchesCommits(
+  baseline: Pick<RefactoringBaseline, 'templateCommitSha' | 'testsCommitSha'>,
+  mainCommitSha: string | null,
+  testsCommitSha: string | null,
+): boolean {
+  if (mainCommitSha && baseline.templateCommitSha !== mainCommitSha) return false;
+  if (testsCommitSha && baseline.testsCommitSha !== testsCommitSha) return false;
+  return true;
+}
+
+/** Normalizes the stable code of a Practical write failure. */
+function problemCode(failure: unknown): string | undefined {
+  if (!(failure instanceof WriteHttpError)) return undefined;
+  return (failure.code ?? failure.type)?.split('/').pop()?.toUpperCase().replaceAll('-', '_');
+}
+
+/**
+ * Maps the save refusals that depend on a refactoring template to their own copy, so the
+ * professor is told about the policy manifest instead of the bug-fixing grading file.
+ * @param failure the rejected save
+ * @returns the dictionary key, or undefined when another mapper owns it
+ */
+export function refactoringSaveRequestProblem(failure: unknown): string | undefined {
+  const code = problemCode(failure)?.replace(/^PRACTICAL_/, '');
+  switch (code) {
+    case 'CHALLENGE_CONTENT_INCOMPLETE':
+    case 'INCOMPLETE_CHALLENGE_CONTENT':
+      return `${KEY}.saveIncomplete`;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Maps the refusals of a new baseline run to recovery instructions that name the real cause.
+ * @param failure the rejected run request
+ * @returns the dictionary key of the message
+ */
+export function refactoringRunRequestProblem(failure: unknown): string {
+  const code = problemCode(failure)?.replace(/^PRACTICAL_/, '');
+  switch (code) {
+    case 'REFACTORING_TEMPLATE_NOT_SAVED':
+      return `${KEY}.runTemplateNotSaved`;
+    case 'REFACTORING_BASELINE_FORBIDDEN':
+      return `${KEY}.runForbidden`;
+    case 'NOT_REFACTORING_CHALLENGE':
+      return `${KEY}.runNotRefactoring`;
+    case 'REFACTORING_BASELINE_NOT_FOUND':
+      return `${KEY}.runNotFound`;
+    default:
+      break;
+  }
+  if (httpStatus(failure) === 403) return `${KEY}.runForbidden`;
+  if (httpStatus(failure) === 409) return `${KEY}.runConflict`;
+  return `${KEY}.rerunFailed`;
 }
 
 function statusView(status: RefactoringBaseline['status']): RefactoringRunStatusView {
@@ -197,14 +286,24 @@ export interface RefactoringBaselineNotice {
  * when the run or its read failed. A run still pending, or none at all, tells nothing yet.
  * @param baseline the last run, or null when there is none
  * @param loadFailed whether reading the run failed
+ * @param stale whether the run belongs to different commits than the editor
+ * @param forbidden whether the caller may not read the run
  * @returns the notice, or null when there is nothing to tell
  */
 export function refactoringBaselineNotice(
   baseline: RefactoringBaseline | null,
   loadFailed: boolean,
+  stale = false,
+  forbidden = false,
 ): RefactoringBaselineNotice | null {
+  if (forbidden) {
+    return notice('FORBIDDEN', 'warning', 'FORBIDDEN', {});
+  }
   if (loadFailed) {
     return notice('LOAD_FAILED', 'error', 'LOAD_FAILED', {});
+  }
+  if (baseline && stale) {
+    return notice(`${baseline.baselineId}:STALE`, 'warning', 'STALE', {});
   }
   if (!baseline || baseline.status === 'PENDING') return null;
   const key = `${baseline.baselineId}:${baseline.status}`;

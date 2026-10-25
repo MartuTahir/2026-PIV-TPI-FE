@@ -272,7 +272,7 @@ export class RefactoringBaselinePanelComponent {
 
   private formatMetric(value: number | null): string {
     if (value === null) return this.i18n.t(`${KEY}.metrics.unavailable`);
-    return Number.isInteger(value) ? String(value) : value.toFixed(1);
+    return this.formatDecimal(value, Number.isInteger(value) ? 0 : 1);
   }
 
   private formatDelta(
@@ -282,10 +282,19 @@ export class RefactoringBaselinePanelComponent {
     thresholdLabel: string,
   ): string {
     if (value === null) return this.i18n.t(`${KEY}.metrics.unavailable`);
-    const percentage = `${value.toFixed(2)} %`;
+    const percentage = `${this.formatDecimal(value, 2)} %`;
     if (threshold === null || met === null) return percentage;
-    const comparison = this.i18n.t(thresholdLabel, { value: threshold });
+    const comparison = this.i18n.t(thresholdLabel, {
+      value: this.formatDecimal(threshold, Number.isInteger(threshold) ? 0 : 2),
+    });
     const verdict = this.i18n.t(met ? `${KEY}.metrics.met` : `${KEY}.metrics.notMet`);
     return `${percentage} (${comparison}) — ${verdict}`;
+  }
+
+  private formatDecimal(value: number, digits: number): string {
+    return new Intl.NumberFormat(this.i18n.locale(), {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(value);
   }
 }

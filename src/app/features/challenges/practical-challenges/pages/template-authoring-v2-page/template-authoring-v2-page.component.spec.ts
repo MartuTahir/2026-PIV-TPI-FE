@@ -29,7 +29,9 @@ import {
   BUG_FIX_BASELINE_TIMEOUT_MS,
 } from '../../data-access/bug-fix-baseline-notice';
 import {
+  REFACTORING_BASELINE_DELAY_MS,
   REFACTORING_BASELINE_POLL_MS,
+  REFACTORING_BASELINE_SLOW_POLL_MS,
   REFACTORING_BASELINE_TIMEOUT_MS,
 } from '../../data-access/refactoring-baseline-notice';
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
@@ -251,7 +253,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     retryProvisioning: vi.fn(),
     readTemplateBaseline: vi.fn(),
     adoptBaselineRefs: vi.fn(),
-    templateResourceRefs: vi.fn(() => []),
+    templateResourceRefs: vi.fn((): readonly { ref: string; sha: string | null }[] => []),
     syncTemplate: vi.fn(
       (_files: readonly { path: string; content: string }[], _deleted: readonly string[] = []) =>
         of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
@@ -346,6 +348,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.retryStoredBugFixBaseline.mockClear();
     api.rerunRefactoringBaseline.mockClear();
     api.retryStoredRefactoringBaseline.mockClear();
+    api.templateResourceRefs.mockReset();
+    api.templateResourceRefs.mockReturnValue([]);
     toast.error.mockClear();
     toast.show.mockClear();
     api.syncTemplate.mockClear();
@@ -1497,10 +1501,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
       page().querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
     const previewButton = (): HTMLButtonElement | undefined =>
       page().querySelector<HTMLButtonElement>('button.preview-draft') ?? undefined;
-    const retryButton = (): HTMLButtonElement | undefined =>
-      Array.from(page().querySelectorAll<HTMLButtonElement>('button')).find(button =>
-        button.textContent?.includes('Reintentar validación guardada'),
-      );
+    const retryRunButton = (): HTMLButtonElement | undefined =>
+      page().querySelector<HTMLButtonElement>('[data-testid="refactoring-retry-run"]') ?? undefined;
+    const retryReadButton = (): HTMLButtonElement | undefined =>
+      page().querySelector<HTMLButtonElement>('[data-testid="refactoring-retry-read"]') ??
+      undefined;
 
     it('shows the starter panel for a refactoring challenge and not the bug-fixing one', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -1745,6 +1750,76 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
     });
 
+    it('retries a failed read without starting a new run', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.refactoringBaseline.error = (): unknown => ({ status: 503 });
+      renderRefactoring();
+      const reloads = api.refactoringBaseline.reload.mock.calls.length;
+
+      expect(retryRunButton()).toBeUndefined();
+      retryReadButton()?.click();
+
+      expect(api.refactoringBaseline.reload.mock.calls.length).toBe(reloads + 1);
+      expect(api.retryStoredRefactoringBaseline).not.toHaveBeenCalled();
+    });
+
+    it('does not offer a read retry when the caller is not the creator', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.refactoringBaseline.error = (): unknown => ({ status: 403 });
+      renderRefactoring();
+
+      expect(fixture.componentInstance.refactoringBaselineForbidden()).toBe(true);
+      expect(retryReadButton()).toBeUndefined();
+      expect(retryRunButton()).toBeUndefined();
+      expect(toast.show).toHaveBeenCalledWith(
+        'warning',
+        'No tenés permiso para ver esta validación',
+        'Solo el creador del desafío puede ver y validar la línea base.',
+        6000,
+      );
+    });
+
+    it('marks a saved run for other commits as outdated and blocks the preview', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      api.templateResourceRefs.mockReturnValue([
+        { ref: 'refs/heads/main', sha: 'other-sha' },
+        { ref: 'refs/heads/tests', sha: 'tests-sha' },
+      ]);
+      renderRefactoring();
+
+      expect(fixture.componentInstance.refactoringBaselineStale()).toBe(true);
+      expect(text('[data-testid="refactoring-run-status"]')).toBe(
+        'Validación guardada: Desactualizada',
+      );
+      expect(previewButton()?.disabled).toBe(true);
+    });
+
+    it('tells about the refactoring policy when the save is refused as incomplete', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+      api.syncTemplate.mockReturnValueOnce(
+        throwError(
+          () =>
+            new ChallengeAuthoringWriteError(400, 'Incomplete content', {
+              code: 'PRACTICAL_CHALLENGE_CONTENT_INCOMPLETE',
+              type: undefined,
+              title: undefined,
+              detail: undefined,
+              retryAfter: undefined,
+            }),
+        ),
+      );
+
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      fixture.componentInstance.save();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.saveError()).toContain('tests/refactoring.yml');
+      expect(fixture.componentInstance.saveError()).not.toContain('tests/grading.yml');
+    });
+
     it('keeps the saved baseline badge apart from a draft preview that passed', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'INVALID' });
@@ -1835,7 +1910,38 @@ describe('TemplateAuthoringV2PageComponent', () => {
       }
     });
 
-    it('expires an old baseline, stops polling, and allows retrying the saved baseline', () => {
+    it('keeps the run pending and slows down when it takes longer than usual', () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        givenChangingBaseline({ status: 'READY', templateCommitSha: 'sha-0' });
+        renderRefactoring();
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        fixture.componentInstance.save();
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(REFACTORING_BASELINE_DELAY_MS);
+        fixture.detectChanges();
+        expect(text('[data-testid="refactoring-run-status"]')).toContain('En ejecución (demorada)');
+
+        vi.advanceTimersByTime(REFACTORING_BASELINE_TIMEOUT_MS - REFACTORING_BASELINE_DELAY_MS);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(true);
+        expect(fixture.componentInstance.refactoringBaselineLoadFailed()).toBe(false);
+
+        const reloads = api.refactoringBaseline.reload.mock.calls.length;
+        vi.advanceTimersByTime(REFACTORING_BASELINE_SLOW_POLL_MS);
+        fixture.detectChanges();
+        expect(api.refactoringBaseline.reload.mock.calls.length).toBeGreaterThan(reloads);
+        expect(text('[data-testid="refactoring-run-status"]')).toContain('En ejecución (demorada)');
+        expect(retryRunButton()).not.toBeUndefined();
+      } finally {
+        fixture.destroy();
+        vi.useRealTimers();
+      }
+    });
+
+    it('offers a new run, not a read retry, when the saved run ends FAILED', () => {
       vi.useFakeTimers();
       try {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -1845,42 +1951,20 @@ describe('TemplateAuthoringV2PageComponent', () => {
         fixture.componentInstance.save();
         fixture.detectChanges();
 
-        vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS);
-        fixture.detectChanges();
-        api.syncTemplate.mockReturnValueOnce(
-          of({ commitSha: 'sha-2', branch: 'main', timestamp: '' }),
-        );
-        fixture.componentInstance.editContent('class Main { int changedAgain; }');
-        fixture.componentInstance.save();
-        fixture.detectChanges();
-        vi.advanceTimersByTime(REFACTORING_BASELINE_TIMEOUT_MS - REFACTORING_BASELINE_POLL_MS);
-        fixture.detectChanges();
-        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(true);
-        vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS);
-        fixture.detectChanges();
+        next({ baselineId: 'failed-run', templateCommitSha: 'sha-1', status: 'FAILED' });
         expect(fixture.componentInstance.refactoringBaselinePending()).toBe(false);
-        expect(text('[data-testid="refactoring-run-status"]')).toContain('Estado no disponible');
-        const retry = retryButton();
-        expect(retry?.textContent).toContain('Reintentar validación guardada');
-        const reloads = api.refactoringBaseline.reload.mock.calls.length;
-        vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS * 2);
-        expect(api.refactoringBaseline.reload.mock.calls.length).toBe(reloads);
+        expect(retryRunButton()).not.toBeUndefined();
+        expect(retryReadButton()).toBeUndefined();
 
-        retry?.click();
-        fixture.detectChanges();
+        retryRunButton()?.click();
         expect(api.retryStoredRefactoringBaseline).toHaveBeenCalledTimes(1);
-        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(true);
-        expect(text('[data-testid="refactoring-run-status"]')).toContain('En ejecución');
-        next({ baselineId: 'retried-run', templateCommitSha: 'sha-2', status: 'READY' });
-        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(false);
-        expect(text('[data-testid="refactoring-run-status"]')).toContain('Válida');
       } finally {
         fixture.destroy();
         vi.useRealTimers();
       }
     });
 
-    it('polls a missing baseline without reading its throwing value and stops at the deadline', () => {
+    it('keeps polling a missing baseline without reading its throwing value', () => {
       vi.useFakeTimers();
       try {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -1902,10 +1986,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(api.refactoringBaseline.reload.mock.calls.length).toBeGreaterThan(2);
         vi.advanceTimersByTime(REFACTORING_BASELINE_TIMEOUT_MS);
         fixture.detectChanges();
-        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(false);
+        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(true);
         expect(fixture.componentInstance.refactoringBaselineNotRun()).toBe(false);
-        expect(text('[data-testid="refactoring-run-status"]')).toContain('Estado no disponible');
-        expect(retryButton()).not.toBeUndefined();
+        expect(fixture.componentInstance.refactoringBaselineLoadFailed()).toBe(false);
+        expect(text('[data-testid="refactoring-run-status"]')).toContain('En ejecución (demorada)');
+        expect(retryRunButton()).not.toBeUndefined();
+        expect(retryReadButton()).toBeUndefined();
       } finally {
         api.refactoringBaseline.reload.mockReset();
         fixture.destroy();

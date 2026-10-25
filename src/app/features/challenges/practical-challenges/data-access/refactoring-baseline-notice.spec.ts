@@ -6,13 +6,17 @@ import {
   RefactoringMetrics,
   RefactoringPreview,
 } from './challenge-authoring.models';
+import { ChallengeAuthoringWriteError } from './challenge-authoring.service';
 import {
+  refactoringBaselineMatchesCommits,
   refactoringBaselineNotice,
   refactoringMetricsComparison,
   refactoringPreviewNotice,
   refactoringPreviewProblem,
   refactoringPreviewStatus,
+  refactoringRunRequestProblem,
   refactoringRunStatus,
+  refactoringSaveRequestProblem,
 } from './refactoring-baseline-notice';
 
 const METRICS: RefactoringMetrics = {
@@ -108,6 +112,71 @@ describe('refactoringBaselineNotice', () => {
     expect(refactoringBaselineNotice(baseline('PENDING'), false)).toBeNull();
     expect(refactoringBaselineNotice(null, false)).toBeNull();
   });
+
+  it('warns that the run belongs to other commits and that the caller cannot read it', () => {
+    expect(refactoringBaselineNotice(baseline('READY'), false, true)).toMatchObject({
+      key: 'baseline-1:STALE',
+      kind: 'warning',
+      titleKey: 'practicalAuthoringV2.refactoringBaseline.title.STALE',
+      detailKey: 'practicalAuthoringV2.refactoringBaseline.body.STALE',
+    });
+    expect(refactoringBaselineNotice(null, true, false, true)).toMatchObject({
+      key: 'FORBIDDEN',
+      kind: 'warning',
+      titleKey: 'practicalAuthoringV2.refactoringBaseline.title.FORBIDDEN',
+      detailKey: 'practicalAuthoringV2.refactoringBaseline.body.FORBIDDEN',
+    });
+  });
+});
+
+describe('refactoring baseline helpers', () => {
+  it('compares the saved run with the current refs only when they are known', () => {
+    const run = baseline('READY');
+    expect(refactoringBaselineMatchesCommits(run, null, null)).toBe(true);
+    expect(refactoringBaselineMatchesCommits(run, run.templateCommitSha, run.testsCommitSha)).toBe(
+      true,
+    );
+    expect(refactoringBaselineMatchesCommits(run, 'other', null)).toBe(false);
+    expect(refactoringBaselineMatchesCommits(run, null, 'other')).toBe(false);
+  });
+
+  it('maps run refusals by their stable code instead of a generic message', () => {
+    const error = (status: number, code: string): ChallengeAuthoringWriteError =>
+      new ChallengeAuthoringWriteError(status, 'Failed', {
+        code,
+        type: undefined,
+        title: undefined,
+        detail: undefined,
+        retryAfter: undefined,
+      });
+
+    expect(
+      refactoringRunRequestProblem(error(409, 'PRACTICAL_REFACTORING_TEMPLATE_NOT_SAVED')),
+    ).toBe('practicalAuthoringV2.refactoringBaseline.runTemplateNotSaved');
+    expect(
+      refactoringRunRequestProblem(error(403, 'PRACTICAL_REFACTORING_BASELINE_FORBIDDEN')),
+    ).toBe('practicalAuthoringV2.refactoringBaseline.runForbidden');
+    expect(
+      refactoringRunRequestProblem(error(409, 'PRACTICAL_REFACTORING_BASELINE_NOT_FOUND')),
+    ).toBe('practicalAuthoringV2.refactoringBaseline.runNotFound');
+    expect(refactoringRunRequestProblem(error(409, 'PRACTICAL_NOT_REFACTORING_CHALLENGE'))).toBe(
+      'practicalAuthoringV2.refactoringBaseline.runNotRefactoring',
+    );
+  });
+
+  it('names the refactoring policy when the save is incomplete', () => {
+    const failure = new ChallengeAuthoringWriteError(400, 'Incomplete', {
+      code: 'PRACTICAL_CHALLENGE_CONTENT_INCOMPLETE',
+      type: undefined,
+      title: undefined,
+      detail: undefined,
+      retryAfter: undefined,
+    });
+
+    expect(refactoringSaveRequestProblem(failure)).toBe(
+      'practicalAuthoringV2.refactoringBaseline.saveIncomplete',
+    );
+  });
 });
 
 describe('refactoringPreviewNotice', () => {
@@ -186,6 +255,19 @@ describe('refactoringRunStatus', () => {
       labelKey: 'practicalAuthoringV2.refactoringBaseline.status.PENDING',
       tone: 'primary',
     });
+  });
+
+  it('marks a delayed run and an outdated run without treating them as errors', () => {
+    expect(refactoringRunStatus(null, false, false, true, true)).toMatchObject({
+      labelKey: 'practicalAuthoringV2.refactoringBaseline.status.PENDING_DELAYED',
+      tone: 'gold',
+    });
+    expect(refactoringRunStatus(baseline('READY'), false, false, false, false, true)).toMatchObject(
+      {
+        labelKey: 'practicalAuthoringV2.refactoringBaseline.status.STALE',
+        tone: 'gold',
+      },
+    );
   });
 });
 

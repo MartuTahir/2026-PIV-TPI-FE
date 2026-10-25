@@ -90,8 +90,8 @@ describe('RefactoringBaselinePanelComponent', () => {
     );
 
     expect(baselineColumn?.textContent).toContain('45');
-    expect(draftColumn?.textContent).toContain('52.5');
-    expect(deltaColumn?.textContent).toContain('16.67 %');
+    expect(draftColumn?.textContent).toContain('52,5');
+    expect(deltaColumn?.textContent).toContain('16,67 %');
     expect(deltaColumn?.textContent).toContain('mínimo 10 %');
     expect(deltaColumn?.textContent).toContain('cumple');
     expect(deltaColumn?.textContent).toContain('máximo 0 %');

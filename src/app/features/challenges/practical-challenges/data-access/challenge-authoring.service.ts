@@ -395,8 +395,6 @@ export class ChallengeAuthoringService {
     if (!id) {
       return throwError(() => new Error('No challenge selected: call select() first'));
     }
-    this.refactoringPreviewId.set(undefined);
-    this.refactoringPreviewSignatureState.set(null);
     return this.writeJson<RefactoringPreview>(
       'POST',
       `${refactoringBaselineEndpoint(id)}/previews`,
@@ -406,6 +404,8 @@ export class ChallengeAuthoringService {
       tap(preview => {
         // A response from a challenge that is no longer selected must not open its preview here.
         if (this.challengeId() !== id) return;
+        // The previous preview stays visible until the new one exists: a failed request must not
+        // discard a result that still describes the draft.
         this.refactoringPreviewId.set(preview.previewId);
         this.refactoringPreviewSignatureState.set(signature);
         this.refactoringPreview.reload();
