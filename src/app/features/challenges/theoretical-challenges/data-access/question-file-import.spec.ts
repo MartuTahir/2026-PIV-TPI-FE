@@ -36,6 +36,16 @@ const IMPORT_ROW_RULES = [
   'item_import.number.ambiguous',
   'item_import.cell.error',
   'item_import.row.rejected',
+  // HU109: what the bank cannot represent as Moodle has it, and a question the format cannot read.
+  'item_import.moodle.multiple_correct',
+  'item_import.moodle.multiple_answer_mode',
+  'item_import.moodle.partial_credit',
+  'item_import.moodle.multiple_numeric',
+  'item_import.moodle.embedded_file',
+  'item_import.moodle.case_sensitive',
+  'item_import.moodle.wildcard',
+  'item_import.moodle.malformed',
+  'item_import.gift.malformed',
 ];
 
 /** A file of the given name and size, without reading anything from disk. */

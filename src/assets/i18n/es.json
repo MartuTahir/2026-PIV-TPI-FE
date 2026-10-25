@@ -19098,6 +19098,19 @@
         },
         "cell": {
           "error": "La celda tiene un error de Excel (#N/A, #DIV/0!, #REF!…): corregila o escribí el valor"
+        },
+        "moodle": {
+          "multiple_correct": "Tiene más de una respuesta correcta: en el banco una opción múltiple tiene una sola",
+          "multiple_answer_mode": "Está configurada para elegir varias respuestas: en el banco el alumno elige una sola. En Moodle, cambiala a «Solo una respuesta»",
+          "partial_credit": "Una respuesta vale una parte del puntaje o resta puntos: el banco solo corrige con respuestas que valen todo o nada",
+          "multiple_numeric": "Tiene más de una respuesta numérica que da puntos: el banco admite una sola, con su tolerancia",
+          "embedded_file": "Tiene una imagen, un video o un archivo de Moodle: el banco todavía no los importa",
+          "case_sensitive": "Distingue mayúsculas de minúsculas: el banco corrige sin distinguirlas, así que la pregunta corregiría distinto",
+          "wildcard": "Usa el comodín *: el banco corrige sin comodines, así que la pregunta corregiría distinto",
+          "malformed": "La pregunta no se pudo leer del archivo de Moodle XML"
+        },
+        "gift": {
+          "malformed": "La pregunta no tiene el formato GIFT: revisá las llaves { } y los símbolos = y ~ de sus respuestas"
         }
       }
     },
