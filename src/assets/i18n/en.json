@@ -9889,7 +9889,7 @@
         "errors": {
           "duplicatedName": "There is already a provider with that name.",
           "duplicatedUrl": "There is already a provider with that URL.",
-          "rejectedTitle": "The key is not valid (422)",
+          "rejectedTitle": "The key is not valid",
           "rejectedBody": "Nothing was saved. Check the key and try again.",
           "rejectedShort": "Rejected by the provider",
           "rateLimitedShort": "Too many tests, wait a moment",
@@ -9898,9 +9898,13 @@
           "providerNotFound": "The provider is no longer available. Refresh the list and try again.",
           "rotateRejectedTitle": "The provider rejected the new key",
           "rotateRejectedBody": "The current key stays active. Check the key and try again.",
-          "vaultDownTitle": "The vault is not responding (503)",
+          "vaultDownTitle": "The vault is not responding",
           "vaultDownBody": "Nothing was stored. Try again in a few minutes.",
-          "vaultDownRotate": "The current key stays active. Try again in a few minutes."
+          "vaultDownRotate": "The current key stays active. Try again in a few minutes.",
+          "saveFailed": "We couldn't save the provider. Check the data you entered and try again.",
+          "rotateFailed": "We couldn't change the key. The current key is still active; try again in a few minutes.",
+          "removeFailed": "We couldn't remove the provider. Refresh the list and try again.",
+          "testFailed": "We couldn't test the connection to the provider. Check the URL and the key, and try again."
         },
         "toast": {
           "added": "{{ name }} added",
