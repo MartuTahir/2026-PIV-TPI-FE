@@ -2,6 +2,8 @@ import { Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
+import { GenericDrawer } from '@2026-p4-fe/ui';
+
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { CreateWhitelistRequest } from '../../../admin/data-access/admin-users.model';
 import { WhitelistRequestDrawerComponent } from './whitelist-request-drawer.component';
@@ -72,6 +74,28 @@ describe('WhitelistRequestDrawerComponent', () => {
 
     expect(fixture.componentInstance.open()).toBe(false);
     expect(submitted).toEqual([]);
+  });
+
+  it('cannot be closed while the request is being sent', async () => {
+    await setup();
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+
+    const drawer = fixture.debugElement.query(By.directive(GenericDrawer))
+      .componentInstance as GenericDrawer;
+    expect(drawer.dismissable()).toBe(false);
+
+    const cancel = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(
+      button => button.textContent?.trim() === 'Cancelar',
+    );
+    expect(cancel?.disabled).toBe(true);
+    cancel?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.open()).toBe(true);
+
+    fixture.componentRef.setInput('saving', false);
+    fixture.detectChanges();
+    expect(drawer.dismissable()).toBe(true);
   });
 
   it('starts the next request from an empty form after closing', async () => {

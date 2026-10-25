@@ -44,6 +44,7 @@ import type { CreateWhitelistRequest } from '../../../admin/data-access/admin-us
       [open]="open()"
       (openChange)="open.set($event)"
       side="right"
+      [dismissable]="!saving()"
       [title]="'profile.whitelistRequest.title' | t"
       [subtitle]="'profile.whitelistRequest.lead' | t"
       [closeLabel]="'common.actions.close' | t"
@@ -95,7 +96,13 @@ import type { CreateWhitelistRequest } from '../../../admin/data-access/admin-us
       </form>
 
       <div footer class="request-actions">
-        <button genericButton type="button" variant="ghost" (click)="cancel()">
+        <button
+          genericButton
+          type="button"
+          variant="ghost"
+          [disabled]="saving()"
+          (click)="cancel()"
+        >
           {{ 'common.actions.cancel' | t }}
         </button>
         <button
@@ -141,7 +148,9 @@ export class WhitelistRequestDrawerComponent {
     });
   }
 
+  /** Closes the drawer unless the request is in flight: its answer would land on a closed form. */
   protected cancel(): void {
+    if (this.saving()) return;
     this.open.set(false);
   }
 
