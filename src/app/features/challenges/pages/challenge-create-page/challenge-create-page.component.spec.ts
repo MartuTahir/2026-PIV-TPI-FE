@@ -7,7 +7,6 @@ import { expect, it, vi } from 'vitest';
 
 import { RequestOptions } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
@@ -75,7 +74,7 @@ const mockCreatedChallenge: Challenge = {
   createdAt: '2026-09-27T00:00:00Z',
 };
 
-/** A deadline date far enough ahead to stay valid. */
+/** Due date the edited challenge was loaded with. */
 const FUTURE_DATE = '2099-12-31';
 
 class ChallengesServiceStub {
@@ -201,10 +200,6 @@ describe('ChallengeCreatePageComponent', () => {
       difficulty: 'ADVANCED',
       retries: 3,
       approvalThreshold: 70,
-      opensDate: null,
-      opensTime: null,
-      dueDate: null,
-      dueTime: null,
       practicalType: null,
       language: null,
       timeLimitMinutes: null,
@@ -261,30 +256,21 @@ describe('ChallengeCreatePageComponent', () => {
       expect(deadlineInput).toBeUndefined();
       expect(component.fieldsDisabled()).toBe(true);
       expect(root.querySelector('.page-actions generic-button[variant="primary"]')).toBeNull();
-      const emptyDates = [
-        ...root.querySelectorAll<HTMLInputElement>('generic-date-field input.tpi-control'),
-      ];
-      const emptyTimes = [...root.querySelectorAll<HTMLSelectElement>('generic-time-field select')];
-      expect(emptyDates.length).toBe(2);
-      expect(emptyTimes.length).toBe(4);
-      expect(emptyDates.every(input => input.disabled)).toBe(true);
-      expect(emptyTimes.every(input => input.disabled)).toBe(true);
+      expect(root.querySelector('generic-date-field')).toBeNull();
+      expect(root.querySelector('generic-time-field')).toBeNull();
 
       expect(root.querySelector('app-challenge-definition-card .ch-tip')).not.toBeNull();
       expect(root.querySelector('app-challenge-rules-card .ch-tip')).not.toBeNull();
       expect(serviceStub.updateChallenge).not.toHaveBeenCalled();
     });
 
-    it('saves other changes while preserving an expired deadline', () => {
+    it('saves other changes resending the loaded expired deadline untouched', () => {
       serviceStub.opening.value.set({ opensAt: null });
       loadChallenge('2020-01-01T12:00:45');
       fixture.detectChanges();
       component.title.set('Updated title');
 
       expect(component.isFormInitialized()).toBe(true);
-      expect(component.deadlineDate()).toBe('2020-01-01');
-      expect(component.deadlineTime()).toBe('12:00');
-      expect(component.deadlineError()).toBe('');
       expect(component.isFormValid()).toBe(true);
       component.onSubmit();
 
@@ -297,14 +283,13 @@ describe('ChallengeCreatePageComponent', () => {
 
     it('keeps the legacy update request body for the same fields accepted by create', () => {
       serviceStub.opening.value.set({ opensAt: null });
-      loadChallenge(null);
+      loadChallenge();
       fixture.detectChanges();
       component.title.set('Introducción a Algoritmos');
       component.description.set('Resolver ejercicios básicos');
       component.difficulty.set('MEDIUM');
       component.retries.set('2');
       component.approvalThreshold.set('70');
-      component.deadlineDate.set(FUTURE_DATE);
       component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 });
 
       component.onSubmit();
@@ -315,7 +300,8 @@ describe('ChallengeCreatePageComponent', () => {
         difficulty: 'MEDIUM',
         retries: 2,
         approvalThreshold: 70,
-        dueDate: '2099-12-31T23:59',
+        // The dates have no controls any more: the edit resends the loaded ones untouched.
+        dueDate: '2099-12-31T23:59:45',
         opensAt: null,
         settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 },
         baseVersion: 1,
@@ -358,10 +344,9 @@ describe('ChallengeCreatePageComponent', () => {
     });
   });
 
-  /** Fills the two fields that start empty: the title and the deadline date. */
+  /** Fills the only field that starts empty: the title. */
   function fillRequired(title = 'Algoritmos'): void {
     component.title.set(title);
-    component.deadlineDate.set(FUTURE_DATE);
   }
 
   function createButton(): HTMLButtonElement | undefined {
@@ -644,13 +629,10 @@ describe('ChallengeCreatePageComponent', () => {
     expect(root.querySelector('[role="tab"]')).toBeNull();
     expect(root.querySelector('generic-disclosure')).toBeNull();
     component.title.set('Algoritmos');
-    component.deadlineDate.set('2030-01-01');
-    component.deadlineTime.set('12:00');
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, coins: 250 });
     fixture.detectChanges();
     await fixture.whenStable();
     component.onSubmit();
-    expect(serviceStub.lastPayload?.dueDate).toBe('2030-01-01T12:00');
     expect(serviceStub.lastPayload?.settings?.coins).toBe(250);
   });
 
@@ -716,30 +698,6 @@ describe('ChallengeCreatePageComponent', () => {
     fixture.detectChanges();
 
     expect(text()).not.toContain('Un solo intento');
-  });
-
-  it('starts at publish time with a one-week deadline', () => {
-    const today = component.today;
-    expect(component.opensDate()).toBe('');
-    expect(component.deadlineDate()).toBe(addDaysForTest(today, 7));
-    expect(component.deadlineTime()).toBe('23:59');
-    expect(component.hasUnsavedChanges()).toBe(false);
-
-    const dates = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
-        'generic-date-field input.tpi-control',
-      ),
-    ];
-    expect(dates).toHaveLength(2);
-    expect(dates.every(input => input.getAttribute('aria-label') === 'Fecha')).toBe(true);
-
-    component.setDate(component.opensDate, '2000-01-01');
-    component.setDate(component.deadlineDate, '2000-01-01');
-    expect(component.opensDate()).toBe(today);
-    expect(component.deadlineDate()).toBe(today);
-
-    component.setDate(component.deadlineDate, FUTURE_DATE);
-    expect(component.deadlineDate()).toBe(FUTURE_DATE);
   });
 
   it('shows the level-one page heading beneath the top bar breadcrumb', () => {
@@ -985,7 +943,6 @@ describe('ChallengeCreatePageComponent', () => {
     component.difficulty.set('MEDIUM');
     component.retries.set('2');
     component.approvalThreshold.set('70');
-    component.deadlineDate.set(FUTURE_DATE);
 
     component.onSubmit();
 
@@ -997,10 +954,6 @@ describe('ChallengeCreatePageComponent', () => {
       difficulty: 'MEDIUM',
       retries: 2,
       approvalThreshold: 70,
-      // Without a chosen time the deadline closes at the end of that day.
-      dueDate: '2099-12-31T23:59',
-      // The opening defaults to publication.
-      opensAt: null,
       // A new challenge gives 50 coins unless the professor changes it.
       settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 },
     });
@@ -1010,125 +963,38 @@ describe('ChallengeCreatePageComponent', () => {
     );
   });
 
-  describe('opening date', () => {
-    it('is optional: cleared, nothing is sent and creating stays possible', () => {
+  describe('dates are no longer part of the form', () => {
+    it('renders no opening or deadline controls', () => {
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('generic-date-field')).toBeNull();
+      expect(root.querySelector('generic-time-field')).toBeNull();
+      expect(root.textContent).not.toContain('Vence');
+    });
+
+    it('does not send dueDate nor opensAt when creating, not even as null', async () => {
       fillRequired();
-      component.opensDate.set('');
-
-      expect(component.opensAt()).toBe('');
-      expect(component.opensAtError()).toBe('');
-      component.onSubmit();
-      expect(serviceStub.callCount).toBe(1);
-      expect(serviceStub.lastPayload?.opensAt).toBeNull();
-    });
-
-    it('sends the opening date, starting at 00:00 when no time is chosen', () => {
-      fillRequired();
-      component.opensDate.set('2099-12-01');
-
-      component.onSubmit();
-
-      expect(serviceStub.lastPayload?.opensAt).toBe('2099-12-01T00:00');
-    });
-
-    it('keeps the chosen time', () => {
-      fillRequired();
-      component.opensDate.set('2099-12-01');
-      component.opensTime.set('08:30');
-
-      component.onSubmit();
-
-      expect(serviceStub.lastPayload?.opensAt).toBe('2099-12-01T08:30');
-    });
-
-    it('refuses an opening on or after the deadline, without calling the engine', () => {
-      fillRequired();
-      component.opensDate.set(FUTURE_DATE);
-      component.opensTime.set('23:59');
-
-      expect(component.opensAtError()).not.toBe('');
-      component.onSubmit();
-      expect(serviceStub.callCount).toBe(0);
-    });
-
-    it('does not reject a past opening: the engine reads it as "opens when published"', () => {
-      fillRequired();
-      component.opensDate.set('2020-01-01');
-
-      expect(component.opensAtError()).toBe('');
-      component.onSubmit();
-      expect(serviceStub.callCount).toBe(1);
-    });
-
-    it('counts as unsaved changes', () => {
-      expect(component.hasUnsavedChanges()).toBe(false);
-
-      component.opensDate.set('2099-12-01');
-
-      expect(component.hasUnsavedChanges()).toBe(true);
-    });
-  });
-
-  describe('optional deadline', () => {
-    it('keeps Crear operable while required fields are missing, without a note below the form', () => {
-      expect(createButton()?.disabled).toBe(false);
-      expect(blockedNote()).toBeUndefined();
-      expect(component.deadlineError()).toBe('');
-
-      // The deadline no longer gates creation (G09-HU39): the title is enough.
-      component.title.set('Algoritmos');
-      fixture.detectChanges();
-      expect(component.deadlineDate()).toBe(addDaysForTest(component.today, 7));
-      expect(component.isFormValid()).toBe(true);
-      expect(createButton()?.disabled).toBe(false);
-    });
-
-    it('clears the due date on the wire when the professor empties it', async () => {
-      component.title.set('Algoritmos');
-      component.deadlineDate.set('');
       component.onSubmit();
       await fixture.whenStable();
 
       expect(serviceStub.callCount).toBe(1);
-      expect(serviceStub.lastPayload?.dueDate).toBeNull();
+      expect(serviceStub.lastPayload).not.toHaveProperty('dueDate');
+      expect(serviceStub.lastPayload).not.toHaveProperty('opensAt');
     });
 
-    it('refuses a deadline that already passed as soon as it is entered', () => {
-      fillRequired();
-      component.deadlineDate.set('2020-01-01');
-      component.deadlineTime.set('10:00');
+    it('keeps Crear operable with only the title filled', () => {
+      expect(createButton()?.disabled).toBe(false);
+      expect(blockedNote()).toBeUndefined();
+
+      component.title.set('Algoritmos');
       fixture.detectChanges();
 
-      expect(component.deadlineError()).toBe('Elegí una fecha límite posterior al momento actual.');
+      expect(component.isFormValid()).toBe(true);
       expect(createButton()?.disabled).toBe(false);
-      component.onSubmit();
-      expect(serviceStub.callCount).toBe(0);
     });
   });
 
   describe('engine refusals', () => {
-    it('marks the refused due date, says it once without the global toast and focuses it', async () => {
-      fillRequired();
-      serviceStub.failure = refusal('due_date');
-      component.onSubmit();
-      await fixture.whenStable();
-
-      expect(serviceStub.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
-      expect(component.errorMessage()).toBe('Revisa los campos marcados y vuelve a intentarlo.');
-      expect(component.deadlineError()).toBe(
-        'La fecha límite ya pasó. Selecciona una fecha y hora posteriores.',
-      );
-      const dateInput = (fixture.nativeElement as HTMLElement).querySelector(
-        'generic-date-field input[aria-invalid="true"]',
-      );
-      expect(document.activeElement).toBe(dateInput);
-      expect(component.titleError()).toBe('');
-
-      // A different date is a new value: the refusal no longer applies to it.
-      component.deadlineDate.set('2099-12-30');
-      expect(component.deadlineError()).toBe('');
-    });
-
     it('points at the advanced settings when the engine refused one of them', () => {
       fillRequired();
       serviceStub.failure = refusal('settings.max_score');
@@ -1138,7 +1004,6 @@ describe('ChallengeCreatePageComponent', () => {
         'Revisa los valores de la configuración avanzada y vuelve a intentarlo.',
       );
       expect(component.titleError()).toBe('');
-      expect(component.deadlineError()).toBe('');
     });
 
     it('keeps the general message when the engine names no field it can mark', () => {
@@ -1687,9 +1552,3 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
   });
 });
-
-function addDaysForTest(value: string, days: number): string {
-  const date = new Date(`${value}T12:00:00`);
-  date.setDate(date.getDate() + days);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}

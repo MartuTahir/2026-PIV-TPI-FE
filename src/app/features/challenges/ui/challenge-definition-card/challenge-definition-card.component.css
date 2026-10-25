@@ -17,15 +17,3 @@
   width: 100%;
   height: 40px;
 }
-
-.when-row {
-  display: grid;
-  grid-template-columns: 1fr 104px;
-  gap: 8px;
-}
-
-.when-row generic-date-field,
-.when-row generic-time-field {
-  display: block;
-  min-width: 0;
-}

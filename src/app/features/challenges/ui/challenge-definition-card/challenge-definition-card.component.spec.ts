@@ -21,43 +21,13 @@ describe('ChallengeDefinitionCardComponent', () => {
     fixture.detectChanges();
   });
 
-  it.each<[string, number]>([
-    ['7', 7],
-    ['14', 14],
-    ['30', 30],
-  ])('computes the %s day deadline preset locally at 23:59', (preset, days) => {
-    const expected = new Date();
-    expected.setDate(expected.getDate() + Number(days));
-    const expectedDate = `${expected.getFullYear()}-${String(expected.getMonth() + 1).padStart(2, '0')}-${String(expected.getDate()).padStart(2, '0')}`;
-
-    component.setDeadlineMode(preset);
-
-    expect(component.deadlineDate()).toBe(expectedDate);
-    expect(component.deadlineTime()).toBe('23:59');
-  });
-
-  it('clears the date and time for “Sin fecha límite”', () => {
-    component.deadlineDate.set('2026-11-20');
-    component.deadlineTime.set('23:59');
-
-    component.setDeadlineMode('none');
-
-    expect(component.deadlineDate()).toBe('');
-    expect(component.deadlineTime()).toBe('');
-    expect(component.deadlineMode()).toBe('none');
-  });
-
-  it('shows date controls only for a custom opening or deadline', () => {
+  it('has no opening or deadline controls', () => {
     const root = elementOf(fixture);
-    expect(root.querySelector('.opens-at')?.classList.contains('is-off')).toBe(true);
-    expect(root.querySelector('.due-at')?.classList.contains('is-off')).toBe(true);
 
-    component.setOpeningMode('date');
-    component.setDeadlineMode('custom');
-    fixture.detectChanges();
-
-    expect(root.querySelector('.opens-at')?.classList.contains('is-off')).toBe(false);
-    expect(root.querySelector('.due-at')?.classList.contains('is-off')).toBe(false);
+    expect(root.querySelector('generic-date-field')).toBeNull();
+    expect(root.querySelector('generic-time-field')).toBeNull();
+    expect(root.querySelector('#opensMode')).toBeNull();
+    expect(root.querySelector('#dueMode')).toBeNull();
   });
 
   it('hides practical fields for theoretical challenges', () => {
@@ -74,17 +44,15 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(component.typeOptions().every(option => option.disabled)).toBe(true);
   });
 
-  it('renders title, description and date errors with invalid field feedback', () => {
+  it('renders title and description errors with invalid field feedback', () => {
     fixture.componentRef.setInput('titleError', 'Completá el título.');
     fixture.componentRef.setInput('descriptionError', 'La descripción es demasiado larga.');
-    fixture.componentRef.setInput('deadlineError', 'Elegí una fecha válida.');
     fixture.detectChanges();
 
     const root = elementOf(fixture);
     expect(root.querySelector('#challenge-editor-errors')?.getAttribute('role')).toBe('alert');
     expect(root.textContent).toContain('Completá el título.');
     expect(root.textContent).toContain('La descripción es demasiado larga.');
-    expect(root.textContent).toContain('Elegí una fecha válida.');
   });
 
   it('renders type and difficulty errors in accessible danger callouts', () => {

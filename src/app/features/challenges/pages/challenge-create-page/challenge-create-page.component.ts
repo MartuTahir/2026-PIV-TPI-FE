@@ -7,7 +7,6 @@ import {
   ElementRef,
   Injector,
   ViewEncapsulation,
-  WritableSignal,
   afterNextRender,
   computed,
   effect,
@@ -84,16 +83,7 @@ import {
   refusalMessageKeys,
   refusedValues,
 } from '../../data-access/challenge-refusal';
-import {
-  dueDateProblem,
-  dueDateToSend,
-  opensAtProblem,
-  opensAtToSend,
-  baseXpFor,
-  settingsContext,
-  localDateOf,
-  toDateTimeLocal,
-} from '../../utils/challenge-authoring.util';
+import { baseXpFor, settingsContext } from '../../utils/challenge-authoring.util';
 import {
   type ChallengeAuthoringContext,
   readChallengeAuthoringContext,
@@ -338,6 +328,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     };
   });
   private readonly loadedChallengeId = signal<string | null>(null);
+  /** Dates of the loaded challenge: no longer editable here, resent untouched so an edit keeps them. */
   private readonly loadedDueDate = signal<string | null>(null);
   private readonly loadedOpensAt = signal<string | null>(null);
   private readonly baseVersion = signal(1);
@@ -357,10 +348,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     difficulty: this.difficulty(),
     retries: Number(this.retries()) || 0,
     approvalThreshold: Number(this.approvalThreshold()) || 0,
-    opensDate: this.opensDate() || null,
-    opensTime: this.opensTime() || null,
-    dueDate: this.deadlineDate() || null,
-    dueTime: this.deadlineTime() || null,
     practicalType: this.practicalType(),
     language: this.programmingLanguage(),
     timeLimitMinutes: this.settings().timeLimitMinutes,
@@ -412,29 +399,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
   readonly retries = signal('2');
   readonly approvalThreshold = signal('60');
-  /** Day the page opened: both dates start on it and neither can go before it. */
-  readonly today = localDateOf();
-  /** Optional engine due date (G09-HU39), split into the `date` and `time` inputs. */
-  readonly deadlineDate = signal(addLocalDays(this.today, 7));
-  readonly deadlineTime = signal('23:59');
-  /** Local `YYYY-MM-DDTHH:mm`; a date without time closes at the end of that day. */
-  readonly deadline = computed(() =>
-    this.deadlineDate() ? `${this.deadlineDate()}T${this.deadlineTime() || '23:59'}` : '',
-  );
-  /** Optional opening date, split into the `date` and `time` inputs like the deadline. */
-  readonly opensDate = signal('');
-  readonly opensTime = signal('');
-  /** Local `YYYY-MM-DDTHH:mm`; a date without time opens at the start of that day. */
-  readonly opensAt = computed(() =>
-    this.opensDate() ? `${this.opensDate()}T${this.opensTime() || '00:00'}` : '',
-  );
-  /** The opening has to come before the deadline; a past one just means "when published". */
-  readonly opensAtError = computed(() => {
-    this.i18n.lang();
-    const problem = opensAtProblem(this.opensAt(), this.deadline());
-    return problem ? this.i18n.t('challengeForm.validation.' + problem) : '';
-  });
-
   /** Configurable behavior of the new challenge (G09-HU37). */
   readonly settings = signal<ChallengeSettings>({ ...CREATE_SETTINGS });
 
@@ -535,19 +499,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     return this.refusal('retries', this.retries());
   });
 
-  /**
-   * Validation: due date (G09-HU39). The engine refuses only a new or moved date that already
-   * passed; an empty one is valid and clears it.
-   */
-  readonly deadlineError = computed(() => {
-    this.i18n.lang();
-    const problem = dueDateProblem(this.deadline(), this.loadedDueDate());
-    if (!problem) {
-      return this.refusal('dueDate', this.deadline());
-    }
-    return this.i18n.t('challengeForm.validation.' + problem);
-  });
-
   /** Validation: Approval Threshold (inside the score scale) */
   readonly approvalThresholdError = computed(() => {
     this.i18n.lang();
@@ -569,7 +520,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   }
 
   /** Form values as the refusal compares them: what each field showed when it was sent. */
-  private sentValues(): Record<ChallengeFormField, string> {
+  private sentValues(): Partial<Record<ChallengeFormField, string>> {
     return {
       title: this.title(),
       description: this.description(),
@@ -577,7 +528,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       difficulty: this.difficulty(),
       retries: this.retries(),
       approvalThreshold: this.approvalThreshold(),
-      dueDate: this.deadline(),
     };
   }
 
@@ -650,10 +600,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     ) {
       return false;
     }
-    return (
-      !dueDateProblem(this.deadline(), this.loadedDueDate()) &&
-      !opensAtProblem(this.opensAt(), this.deadline())
-    );
+    return true;
   });
 
   readonly settingsInvalid = computed(() => !!this.rulesCard()?.hasErrors());
@@ -684,10 +631,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.difficulty() !== entry.difficulty ||
       this.retries().trim() !== '2' ||
       this.approvalThreshold().trim() !== '60' ||
-      this.deadlineDate() !== addLocalDays(this.today, 7) ||
-      this.deadlineTime() !== '23:59' ||
-      this.opensDate() !== '' ||
-      this.opensTime() !== '' ||
       (this.needsPracticalPreparation() &&
         (this.programmingLanguage() !== String(ProgrammingLanguage.Java) ||
           this.practicalType() !== String(PracticalChallengeType.AlgorithmsWithAutomaticTests))) ||
@@ -703,23 +646,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       difficulty: this.difficulty(),
       retries: this.retries(),
       approvalThreshold: this.approvalThreshold(),
-      deadlineDate: this.deadlineDate(),
-      deadlineTime: this.deadlineTime(),
-      opensDate: this.opensDate(),
-      opensTime: this.opensTime(),
       settings: this.settings(),
     });
-  }
-
-  private setDateParts(
-    value: string | null,
-    dateSignal: WritableSignal<string>,
-    timeSignal: WritableSignal<string>,
-  ): void {
-    const localValue = toDateTimeLocal(value);
-    const [date = '', time = ''] = localValue.split('T');
-    dateSignal.set(date);
-    timeSignal.set(time);
   }
 
   /** Applies all drawer values after its catalog and range validation succeeds. */
@@ -731,10 +659,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.difficulty.set(values.difficulty);
     this.retries.set(String(values.retries));
     this.approvalThreshold.set(String(values.approvalThreshold));
-    this.opensDate.set(values.opensDate ?? '');
-    this.opensTime.set(values.opensTime ?? '');
-    this.deadlineDate.set(values.dueDate ?? '');
-    this.deadlineTime.set(values.dueTime ?? '');
     if (values.practicalType) this.practicalType.set(values.practicalType);
     if (values.language) this.programmingLanguage.set(values.language);
     this.settings.update(current => ({
@@ -748,11 +672,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       coins: values.coins,
       xpMultiplier: values.xpMultiplier,
     }));
-  }
-
-  /** Keeps a typed date from going before today, which the picker already blocks with `min`. */
-  setDate(dateSignal: WritableSignal<string>, value: string): void {
-    dateSignal.set(value && value < this.today ? this.today : value);
   }
 
   reloadChallenge(): void {
@@ -837,8 +756,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.difficulty.set(challenge.difficulty);
       this.retries.set(String(challenge.retries));
       this.approvalThreshold.set(String(challenge.approvalThreshold));
-      this.setDateParts(challenge.dueDate, this.deadlineDate, this.deadlineTime);
-      this.setDateParts(challenge.opensAt, this.opensDate, this.opensTime);
       this.loadedDueDate.set(challenge.dueDate);
       this.loadedOpensAt.set(challenge.opensAt);
       this.baseVersion.set(challenge.currentVersion);
@@ -904,8 +821,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       difficulty: this.difficulty(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
-      dueDate: this.deadline() || null,
-      opensAt: this.opensAt() || null,
       settings: this.settingsToSend(),
     };
 
@@ -1071,15 +986,18 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     }
   }
 
-  private saveExistingChallenge(id: string, sent: Record<ChallengeFormField, string>): void {
+  private saveExistingChallenge(
+    id: string,
+    sent: Partial<Record<ChallengeFormField, string>>,
+  ): void {
     const payload: UpdateChallengeRequest = {
       title: this.title().trim(),
       description: this.description().trim(),
       difficulty: this.difficulty(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
-      dueDate: dueDateToSend(this.deadline(), this.loadedDueDate()),
-      opensAt: opensAtToSend(this.opensAt(), this.loadedOpensAt()),
+      dueDate: this.loadedDueDate(),
+      opensAt: this.loadedOpensAt(),
       settings: this.settingsToSend(),
       baseVersion: this.baseVersion(),
     };
@@ -1220,10 +1138,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.difficulty.set('MEDIUM');
     this.retries.set('2');
     this.approvalThreshold.set('60');
-    this.deadlineDate.set(addLocalDays(this.today, 7));
-    this.deadlineTime.set('23:59');
-    this.opensDate.set('');
-    this.opensTime.set('');
     this.settings.set({ ...CREATE_SETTINGS });
   }
 }
@@ -1254,10 +1168,4 @@ function hasOpeningDate(challenge: Challenge | undefined): boolean {
   return (
     challenge !== undefined && (challenge.opensAt === null || typeof challenge.opensAt === 'string')
   );
-}
-
-function addLocalDays(dateValue: string, days: number): string {
-  const date = new Date(`${dateValue}T12:00:00`);
-  date.setDate(date.getDate() + days);
-  return localDateOf(date);
 }
