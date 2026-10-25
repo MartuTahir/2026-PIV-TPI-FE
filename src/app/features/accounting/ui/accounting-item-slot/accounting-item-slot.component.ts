@@ -25,6 +25,8 @@ export class AccountingItemSlotComponent {
   readonly quantity = input(1);
   /** Marks the tile as the item the view is explaining. */
   readonly selected = input(false);
+  /** A spare unit: its art greys out, while the tile and its focus ring keep their contrast. */
+  readonly spare = input(false);
 
   /** Emitted when the tile is pressed. */
   readonly picked = output<void>();

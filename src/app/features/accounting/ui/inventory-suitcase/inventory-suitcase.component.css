@@ -120,12 +120,6 @@
   touch-action: pan-y;
 }
 
-/* A spare unit stays in its slot but greyed out: a challenge uses another one of its effect first. */
-.spare app-accounting-item-slot {
-  opacity: 0.55;
-  filter: grayscale(1);
-}
-
 .cdk-drag-preview {
   opacity: 0.9;
 }

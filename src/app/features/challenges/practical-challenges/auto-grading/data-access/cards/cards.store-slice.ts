@@ -43,6 +43,8 @@ export interface TestCardsState {
   readonly cards: TestCard[];
   readonly retiredIds: string[];
   readonly savedCardIds: string[];
+  /** Counts the loads and the saves, so something that depends on the version can tell them apart. */
+  readonly revision: number;
 }
 
 /**
@@ -55,7 +57,7 @@ export interface TestCardsState {
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- NgRx infers the feature type
 export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
   return signalStoreFeature(
-    withState<TestCardsState>({ cards: [], retiredIds: [], savedCardIds: [] }),
+    withState<TestCardsState>({ cards: [], retiredIds: [], savedCardIds: [], revision: 0 }),
     withComputed(store => ({
       canAddCard: computed(() => store.cards().length < MAX_TEST_CARDS),
       cardErrors: computed(() =>
@@ -85,6 +87,38 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
         });
       };
 
+      const sameId = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
+      /**
+       * Keeps `retiredIds` right after a card changed its id: the saved id it left is retired
+       * (unless another card still uses it) and a saved id it goes back to is free again.
+       * @param uid card whose id changed
+       * @param oldId id it had
+       * @param newId id it has now
+       */
+      const reconcileRetiredIds = (uid: string, oldId: string, newId: string): void => {
+        if (sameId(oldId, newId)) {
+          return;
+        }
+        const saved = store.savedCardIds();
+        let retired = store.retiredIds();
+        if (saved.some(id => sameId(id, newId))) {
+          retired = retired.filter(id => !sameId(id, newId));
+        }
+        const usedByAnother = store.cards().some(c => c.uid !== uid && sameId(c.id, oldId));
+        if (
+          oldId.length > 0 &&
+          saved.some(id => sameId(id, oldId)) &&
+          !usedByAnother &&
+          !retired.some(id => sameId(id, oldId))
+        ) {
+          retired = [...retired, oldId];
+        }
+        if (retired !== store.retiredIds()) {
+          patchState(store, { retiredIds: retired });
+        }
+      };
+
       return {
         /**
          * Replaces every card with the ones read from `grading.yml`, giving each a new uid.
@@ -96,19 +130,29 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
             cards: drafts.map(draft => ({ ...draft, uid: newUid() })),
             retiredIds: [...retiredIds],
             savedCardIds: drafts.map(draft => draft.id).filter(id => id.length > 0),
+            revision: store.revision() + 1,
           });
         },
 
         /**
-         * Records the current cards as the saved version, so a card added in this session and
-         * removed after a save retires its id like one that came from the file.
+         * Records the ids that were just saved, so removing or renaming one of those cards retires
+         * its id like one that came from the file. Takes the ids that were sent, not the ones of
+         * the moment the save ends: the teacher may have edited in between.
+         * @param cardIds ids of the cards in the version that was saved
          */
-        markSaved(): void {
+        markSaved(cardIds: readonly string[]): void {
+          const sent = cardIds.filter(id => id.length > 0);
+          const inUse = store.cards().map(card => card.id);
+          const retired = store.retiredIds();
+          // The form stays editable while the save is in flight: a sent id that no card uses now was
+          // renamed or removed on the way, and nothing retired it because it was not saved yet.
+          const orphaned = sent.filter(
+            id => !inUse.some(used => sameId(used, id)) && !retired.some(r => sameId(r, id)),
+          );
           patchState(store, {
-            savedCardIds: store
-              .cards()
-              .map(card => card.id)
-              .filter(id => id.length > 0),
+            savedCardIds: sent,
+            retiredIds: orphaned.length > 0 ? [...retired, ...orphaned] : retired,
+            revision: store.revision() + 1,
           });
         },
 
@@ -227,6 +271,7 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
          * @param patch fields to change
          */
         updateCard(uid: string, patch: TestCardPatch): void {
+          const before = store.cards().find(card => card.uid === uid);
           updateOne(uid, card => {
             const next: TestCard = { ...card, ...patch };
             if (patch.id !== undefined && patch.id !== card.id) {
@@ -237,6 +282,10 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
             }
             return next;
           });
+          const after = store.cards().find(card => card.uid === uid);
+          if (before !== undefined && after !== undefined) {
+            reconcileRetiredIds(uid, before.id, after.id);
+          }
         },
 
         /**

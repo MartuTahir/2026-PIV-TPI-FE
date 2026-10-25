@@ -39,6 +39,8 @@ export interface PanelRow {
   readonly isProfessor: boolean;
   /** Members of the group room, or null for a direct room. */
   readonly memberCount: number | null;
+  /** Short tag of the room's course for the row chip; absent for a room bound to no course. */
+  readonly courseTag?: string | null;
   /** Unread messages of the row. */
   readonly unread: number;
   /** Whether the person silenced the notices of the room (HU3/17). */
@@ -47,8 +49,8 @@ export interface PanelRow {
 
 /** Everything the individual tab needs to build its rows. */
 export interface IndividualRowsArgs {
-  /** Course whose direct rooms are listed. */
-  readonly courseId: string;
+  /** Course whose direct rooms are listed. `null` lists the rooms that belong to no course. */
+  readonly courseId: string | null;
   /** Signed-in person, excluded from the counterpart lookup; null when the caller is unknown. */
   readonly selfId: string | null;
   /** Every conversation the caller belongs to. */
@@ -131,7 +133,12 @@ export function otherCoursesUnread(
 export function individualRows(args: IndividualRowsArgs): readonly PanelRow[] {
   const rows: PanelRow[] = [];
   for (const conversation of args.conversations) {
-    if (conversation.courseId !== args.courseId || conversation.kind === 'GROUP') {
+    if (
+      conversation.courseId !== args.courseId ||
+      conversation.kind === 'GROUP' ||
+      conversation.kind === 'FRIEND_GROUP' ||
+      conversation.access !== 'OPEN'
+    ) {
       continue;
     }
     const counterpartId = counterpartOf(conversation, args.selfId);
@@ -166,6 +173,73 @@ export function groupRows(args: GroupRowsArgs): readonly PanelRow[] {
       muted: channel ? (args.muted.get(channel.id) ?? false) : false,
     },
   ];
+}
+
+/** Words a course tag skips: articles and joiners carry no meaning in an abbreviation. */
+const TAG_SKIPPED_WORDS = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'e', 'en', 'a']);
+// Written in capitals, as course numerals are; a word like "Civil" stays a word.
+const ROMAN_OR_NUMBER = /^(?:[IVXLC]{1,4}|\d+)$/;
+const TAG_MAX_LENGTH = 4;
+
+/**
+ * Short tag of a course for the row chip: the initials of its words, keeping a numeral whole
+ * (`Programación IV` → `PIV`, `Arquitectura de Software` → `AS`). A one-word name gives its first
+ * three letters.
+ */
+export function courseTag(name: string): string {
+  const words = name
+    .split(/\s+/)
+    .map(word => word.replace(/[^\p{L}\p{N}]/gu, ''))
+    .filter(word => word.length > 0 && !TAG_SKIPPED_WORDS.has(word.toLowerCase()));
+  if (words.length === 0) {
+    return '';
+  }
+  if (words.length === 1) {
+    return words[0].slice(0, 3).toUpperCase();
+  }
+  const tag = words
+    .map(word => (ROMAN_OR_NUMBER.test(word) ? word : word.charAt(0)))
+    .join('')
+    .toUpperCase();
+  return tag.slice(0, TAG_MAX_LENGTH);
+}
+
+/** Everything the group tab needs to list the friend groups (HU-06). */
+export interface FriendGroupRowsArgs {
+  /** Every conversation the caller belongs to; only the friend groups are listed. */
+  readonly conversations: readonly Conversation[];
+  /** Group name per channel id, from the channel list. */
+  readonly names: ReadonlyMap<string, string>;
+  /** Unread count per channel id. */
+  readonly unread: ReadonlyMap<string, number>;
+  /** Mute flag per channel id, local changes included. */
+  readonly muted: ReadonlyMap<string, boolean>;
+}
+
+/**
+ * Rows of the friend groups the caller belongs to. They are bound to no course, so the group
+ * tab shows them whatever course is selected, after the course room.
+ */
+export function friendGroupRows(args: FriendGroupRowsArgs): readonly PanelRow[] {
+  const rows: PanelRow[] = [];
+  for (const conversation of args.conversations) {
+    if (conversation.kind !== 'FRIEND_GROUP') {
+      continue;
+    }
+    const title = args.names.get(conversation.id) ?? null;
+    rows.push({
+      key: `friend:${conversation.id}`,
+      target: { kind: 'friend', conversationId: conversation.id, title: title ?? '' },
+      title,
+      peerId: null,
+      isGroup: true,
+      isProfessor: false,
+      memberCount: conversation.memberIds.length,
+      unread: args.unread.get(conversation.id) ?? 0,
+      muted: args.muted.get(conversation.id) ?? conversation.muted,
+    });
+  }
+  return rows.sort(compareRows);
 }
 
 /** Unread messages summed across every row of a tab. */

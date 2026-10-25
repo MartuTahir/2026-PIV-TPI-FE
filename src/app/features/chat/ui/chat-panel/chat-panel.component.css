@@ -6,15 +6,49 @@
   overflow: hidden;
   background: var(--bg-surface);
   color: var(--text-primary);
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
+}
+
+/*
+ * Header, tools, body and footer reserve the same scrollbar gutter on both edges and use the same
+ * inline padding, so every section starts and ends on the same line whether the body scrolls or not.
+ */
+.panel-header,
+.panel-tools,
+.panel-body,
+.panel-footer {
+  scrollbar-gutter: stable both-edges;
+}
+
+/* Only the body gives way when the panel is short: the other sections keep their full height. */
+.panel-header,
+.panel-tools,
+.panel-footer {
+  flex: none;
 }
 
 .panel-header {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  overflow: hidden;
+  padding: var(--space-3) var(--space-2);
   border-bottom: var(--border-width) solid var(--border-subtle);
+}
+
+.panel-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.panel-eyebrow {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .panel-title {
@@ -24,8 +58,23 @@
   font-weight: 700;
 }
 
+.panel-close {
+  flex: 0 0 auto;
+}
+
+.panel-footer {
+  overflow: hidden;
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+
+.panel-footer:empty {
+  display: none;
+}
+
 .panel-tools {
-  padding: var(--space-3) var(--space-4);
+  overflow: hidden;
+  padding: var(--space-3) var(--space-2);
   border-bottom: var(--border-width) solid var(--border-subtle);
 }
 
