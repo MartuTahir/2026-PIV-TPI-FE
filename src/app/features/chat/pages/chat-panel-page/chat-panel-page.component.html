@@ -3,7 +3,7 @@
   [heading]="openRoomTitle()"
   (back)="goBack()"
   (closed)="state.close()"
-  (expand)="expanded.set(true)"
+  (expand)="setExpanded(true)"
 >
   <div chatPanelTools class="panel-tools-row">
     <div class="panel-search-row">
@@ -134,13 +134,15 @@
   </p>
 </app-chat-panel>
 
-@if (expanded()) {
-  <div
-    class="chat-expanded-overlay"
-    [class.chat-expanded-overlay-difusion]="expandedTab() === 'difusion'"
-    role="dialog"
-    aria-label="Chat expandido"
-  >
+<!-- ui-kit#232: GenericModal stays inside the popover transform and stops at 960px. -->
+<dialog
+  #expandedDialog
+  class="chat-expanded-overlay"
+  [class.chat-expanded-overlay-difusion]="expandedTab() === 'difusion'"
+  aria-label="Chat expandido"
+  (cancel)="onExpandedCancel($event)"
+>
+  @if (expanded()) {
     <!-- Sidebar -->
     <aside class="chat-expanded-sidebar">
       <header class="expanded-header">
@@ -150,7 +152,7 @@
           size="sm"
           class="expanded-back"
           [attr.aria-label]="'chat.panel.back' | t"
-          (click)="expanded.set(false)"
+          (click)="setExpanded(false)"
         >
           <generic-icon class="expanded-back-icon" name="chevron" [size]="16" />
         </button>
@@ -162,7 +164,7 @@
           type="button"
           size="sm"
           aria-label="Contraer chat"
-          (click)="expanded.set(false)"
+          (click)="setExpanded(false)"
         >
           <svg
             width="16"
@@ -263,23 +265,21 @@
               [selected]="difusionCourseIds()"
               (selectionChange)="setDifusionCourses($event)"
             />
-            <header class="difusion-card-head">
-              <div>
+            <header class="difusion-people-head">
+              <p class="difusion-card-meta">
+                {{ difusionSelectedRecipients().size }}
+                seleccionada{{ difusionSelectedRecipients().size === 1 ? '' : 's' }}
+              </p>
+              <div class="difusion-people-line">
                 <h3 class="difusion-card-title">Seleccionar personas</h3>
-                <p class="difusion-card-meta">
-                  {{ difusionSelectedRecipients().size }}
-                  seleccionada{{ difusionSelectedRecipients().size === 1 ? '' : 's' }}
-                </p>
+                <generic-checkbox
+                  class="difusion-select-all"
+                  label="Seleccionar todos"
+                  [checked]="difusionAllVisibleSelected()"
+                  [disabled]="difusionFilteredPeople().length === 0"
+                  (checkedChange)="setAllVisibleRecipients($event)"
+                />
               </div>
-              <button
-                genericButton
-                variant="quiet"
-                size="sm"
-                type="button"
-                (click)="selectAllFromCourse()"
-              >
-                Seleccionar todos
-              </button>
             </header>
             <ul class="difusion-people" role="list">
               @if (difusionFilteredPeople().length === 0) {
@@ -360,36 +360,32 @@
     <main class="chat-expanded-main">
       @if (expandedTab() === 'difusion') {
         <div class="difusion-board">
+          <header class="difusion-name-bar">
+            @if (difusionSelectedHistory(); as current) {
+              <h2 class="difusion-name-title">{{ current.name }}</h2>
+            } @else {
+              <generic-input
+                class="difusion-name-field"
+                [placeholder]="'chat.difusion.namePlaceholder' | t"
+                [ariaLabel]="'chat.difusion.namePlaceholder' | t"
+                [value]="difusionName()"
+                (valueChange)="difusionName.set($event)"
+              />
+            }
+          </header>
           <section class="difusion-card" [attr.aria-label]="'chat.difusion.composeTitle' | t">
-            <header class="difusion-card-head">
-              <div>
-                <p class="difusion-private">
-                  <app-chat-broadcast-icon [size]="16" />
-                  {{ 'chat.difusion.private' | t }}
-                </p>
-                <h3 class="difusion-card-title">{{ 'chat.difusion.composeTitle' | t }}</h3>
-              </div>
-            </header>
+            <h3 class="difusion-card-title difusion-compose-title">
+              {{ 'chat.difusion.composeTitle' | t }}
+            </h3>
             <div class="difusion-compose">
-              @if (difusionSelectedHistory(); as current) {
-                <h2 class="difusion-name-title">{{ current.name }}</h2>
-              } @else {
-                <generic-input
-                  class="expanded-difusion-plain"
-                  [placeholder]="'chat.difusion.namePlaceholder' | t"
-                  [ariaLabel]="'chat.difusion.namePlaceholder' | t"
-                  [value]="difusionName()"
-                  (valueChange)="difusionName.set($event)"
-                />
-              }
               <generic-textarea
                 label=""
                 [placeholder]="'chat.difusion.draftPlaceholder' | t"
                 [rows]="6"
                 [value]="difusionDraft()"
                 (valueChange)="difusionDraft.set($event)"
+                (keydown)="onDifusionDraftKeydown($event)"
               />
-              <p class="difusion-hint">{{ 'chat.difusion.hint' | t }}</p>
             </div>
             <footer class="difusion-sendbar">
               <p class="difusion-count">
@@ -505,18 +501,15 @@
                   (click)="reuseHistoryItem(item)"
                 >
                   <span class="difusion-person-name">{{ item.name }}</span>
-                  <span class="difusion-person-role">
-                    {{ historyWhen(item.sentAt) }} ·
-                    {{ 'chat.difusion.recipients' | t: { count: item.recipientCount } }}
-                  </span>
                 </button>
                 <button
                   genericIconButton
                   type="button"
+                  class="difusion-rail-delete"
                   [attr.aria-label]="'chat.difusion.delete' | t"
                   (click)="deleteDifusion(item)"
                 >
-                  <generic-icon name="trash" [size]="14" />
+                  <generic-icon name="trash" [size]="16" />
                 </button>
               </li>
             }
@@ -524,5 +517,5 @@
         }
       </aside>
     }
-  </div>
-}
+  }
+</dialog>

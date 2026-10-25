@@ -1,11 +1,12 @@
 import '@angular/compiler';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { NotificationSoundEngineService } from '../../../core/services/notification-sound-engine.service';
+import { NotificationPreferencesResponse } from '../../notifications/data-access/models/notification-preferences.model';
 import { NotificationPreferencesService } from '../../notifications/data-access/services/notification-preferences.service';
 import { ChatMuteService } from './chat-mute.service';
 import { CHAT_AUDIO_PLAYER, ChatSoundService, defaultWebAudioChime } from './chat-sound.service';
@@ -46,7 +47,7 @@ describe('ChatSoundService (HU-15: Sonido al recibir un mensaje)', () => {
           useValue: {
             soundEnabled: preferenceSound.asReadonly(),
             setSoundEnabled: (enabled: boolean): void => preferenceSound.set(enabled),
-            updatePreferences: (): ReturnType<typeof of> =>
+            updatePreferences: (): Observable<NotificationPreferencesResponse> =>
               of({ categories: {}, sound_enabled: preferenceSound() }),
           },
         },

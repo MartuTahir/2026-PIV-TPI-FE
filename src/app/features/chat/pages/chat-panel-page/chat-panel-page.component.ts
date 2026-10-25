@@ -1,13 +1,17 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
+  output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription, finalize } from 'rxjs';
@@ -132,6 +136,7 @@ export class ChatPanelPageComponent {
   private readonly regional = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
 
   readonly isAdmin = computed(() => this.data.actorRole() === 'ADMIN');
   readonly isProfessor = computed(() => this.data.actorRole() === 'PROFESSOR');
@@ -285,6 +290,9 @@ export class ChatPanelPageComponent {
   readonly opening = signal(false);
   /** Whether the chat is shown in the full-screen expanded overlay. */
   readonly expanded = signal(false);
+  /** Tells the messages popover to stay open while the full screen is up. */
+  readonly expandedChange = output<boolean>();
+  private readonly expandedDialog = viewChild<ElementRef<HTMLDialogElement>>('expandedDialog');
   /** Active tab in the expanded sidebar. */
   readonly expandedTab = signal<'individual' | 'group' | 'requests' | 'difusion'>('individual');
 
@@ -401,6 +409,22 @@ export class ChatPanelPageComponent {
       const peerIds = this.state.isOpen() ? this.listedPeerIds() : [];
       untracked(() => this.presence.watchUsers(PRESENCE_OWNER, peerIds));
     });
+
+    // The messages popover is a 384px pane positioned with a transform, so a
+    // position:fixed layer stays inside it and the three columns spill over the page.
+    // A modal dialog on document.body is in the top layer and covers the viewport.
+    effect(() => {
+      const open = this.expanded();
+      const dialog = this.expandedDialog()?.nativeElement;
+      if (!dialog) return;
+      this.syncExpandedDialog(dialog, open);
+    });
+
+    this.destroyRef.onDestroy(() => {
+      const dialog = this.expandedDialog()?.nativeElement;
+      if (!dialog?.open || typeof dialog.close !== 'function') return;
+      dialog.close();
+    });
   }
 
   /** People search also respects the role filter. */
@@ -493,9 +517,51 @@ export class ChatPanelPageComponent {
    * Opens the broadcast from the small panel. The compose form needs the room of the full-screen
    * view, so the panel expands straight onto it.
    */
+  /** Opens or closes the full-screen chat and keeps the popover from dismissing it. */
+  setExpanded(open: boolean): void {
+    this.expanded.set(open);
+    this.expandedChange.emit(open);
+  }
+
+  /** Escape closes the full screen and leaves the messages dropdown in place. */
+  onExpandedCancel(event: Event): void {
+    event.preventDefault();
+    this.setExpanded(false);
+  }
+
   openDifusion(): void {
     this.expandedTab.set('difusion');
-    this.expanded.set(true);
+    this.setExpanded(true);
+  }
+
+  private syncExpandedDialog(dialog: HTMLDialogElement, open: boolean): void {
+    const body = this.document.body;
+    if (open) {
+      if (body && dialog.parentElement !== body) {
+        body.appendChild(dialog);
+      }
+      if (dialog.open) return;
+      if (typeof dialog.showModal !== 'function') {
+        dialog.setAttribute('open', '');
+        return;
+      }
+      try {
+        dialog.showModal();
+      } catch {
+        dialog.setAttribute('open', '');
+      }
+      return;
+    }
+    if (!dialog.open) return;
+    if (typeof dialog.close !== 'function') {
+      dialog.removeAttribute('open');
+      return;
+    }
+    try {
+      dialog.close();
+    } catch {
+      dialog.removeAttribute('open');
+    }
   }
 
   /** Opens the people directory. The search at the top filters it. */
@@ -654,6 +720,14 @@ export class ChatPanelPageComponent {
       }));
   });
 
+  /** True when every person in the current list is already checked. */
+  readonly difusionAllVisibleSelected = computed(() => {
+    const people = this.difusionFilteredPeople();
+    if (people.length === 0) return false;
+    const selected = this.difusionSelectedRecipients();
+    return people.every(person => selected.has(person.userId));
+  });
+
   initials(name: string): string {
     const parts = name
       .trim()
@@ -678,11 +752,15 @@ export class ChatPanelPageComponent {
     });
   }
 
-  selectAllFromCourse(): void {
+  /** Checks every visible person, or clears them when they are already all checked. */
+  setAllVisibleRecipients(checked: boolean): void {
     const people = this.difusionFilteredPeople();
     this.difusionSelectedRecipients.update(set => {
       const next = new Set(set);
-      people.forEach(p => next.add(p.userId));
+      for (const person of people) {
+        if (checked) next.add(person.userId);
+        else next.delete(person.userId);
+      }
       return next;
     });
   }
@@ -723,6 +801,15 @@ export class ChatPanelPageComponent {
   deleteDifusion(item: DifusionHistoryItem): void {
     this.difusionHistoryStore.remove(item.id);
     if (this.difusionSelectedHistory()?.id === item.id) this.startNewDifusion();
+  }
+
+  /** Enter sends. Shift+Enter keeps a line break in the draft. */
+  onDifusionDraftKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.defaultPrevented) {
+      return;
+    }
+    event.preventDefault();
+    this.sendDifusion();
   }
 
   sendDifusion(): void {

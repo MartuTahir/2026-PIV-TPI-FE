@@ -118,12 +118,21 @@
 
 /* ── Expanded full-screen overlay ── */
 
-.chat-expanded-overlay {
+dialog.chat-expanded-overlay {
+  display: none;
+}
+
+dialog.chat-expanded-overlay[open] {
   position: fixed;
   inset: 0;
   z-index: var(--z-modal);
-  width: 100%;
-  height: 100%;
+  width: 100vw;
+  height: 100vh;
+  max-width: 100vw;
+  max-height: 100vh;
+  margin: 0;
+  padding: 0;
+  border: 0;
   display: grid;
   grid-template-columns: 360px 1fr;
   background: var(--tpi-bg);
@@ -131,8 +140,12 @@
   font-family: var(--font-ui);
 }
 
-.chat-expanded-overlay-difusion {
-  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr) 280px;
+dialog.chat-expanded-overlay[open]::backdrop {
+  background: transparent;
+}
+
+dialog.chat-expanded-overlay[open].chat-expanded-overlay-difusion {
+  grid-template-columns: minmax(320px, 380px) minmax(0, 1fr) minmax(320px, 380px);
 }
 
 /* Sidebar */
@@ -153,6 +166,10 @@
   gap: var(--space-2);
   flex-shrink: 0;
   border-bottom: 1px solid var(--tpi-border);
+}
+
+dialog.chat-expanded-overlay.chat-expanded-overlay-difusion .expanded-header {
+  border-bottom: 0;
 }
 
 .expanded-heading {
@@ -556,12 +573,46 @@
   border-radius: 0;
 }
 
+.difusion-name-bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: var(--space-4) var(--space-4) var(--space-3);
+}
+
 .difusion-name-title {
   margin: 0;
+  padding: 0;
   color: var(--tpi-text);
   font-size: var(--fs-h3);
   font-weight: 700;
   text-align: center;
+}
+
+.difusion-name-field {
+  display: block;
+  width: 100%;
+}
+
+.difusion-name-field ::ng-deep .tpi-field,
+.difusion-name-field ::ng-deep .control-slot,
+.difusion-name-field ::ng-deep .tpi-control {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.difusion-name-field ::ng-deep .tpi-control {
+  color: var(--tpi-text);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  text-align: center;
+}
+
+.difusion-compose-title {
+  padding: var(--space-4) var(--space-4) 0;
 }
 
 .difusion-message-history {
@@ -587,7 +638,8 @@
 
 .difusion-message {
   padding: var(--space-3) var(--space-4);
-  background: var(--tpi-bg);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
   border-radius: var(--radius-control);
 }
 
@@ -634,8 +686,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-4);
-  border-bottom: 1px solid var(--tpi-border);
+  padding: var(--space-4) var(--space-4) var(--space-3);
 }
 
 .difusion-rail-title {
@@ -650,14 +701,14 @@
   flex-direction: column;
   gap: var(--space-1);
   margin: 0;
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-4);
   overflow: auto;
   list-style: none;
 }
 
 .difusion-rail-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-1);
 }
 
@@ -671,6 +722,11 @@
 
 .difusion-rail-open.tpi-btn.difusion-rail-open-active {
   background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+}
+
+button.difusion-rail-delete.tpi-icon-btn {
+  flex: 0 0 auto;
+  color: var(--tpi-danger);
 }
 
 .difusion-side {
@@ -732,7 +788,28 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-4);
-  border-bottom: 1px solid var(--tpi-border);
+}
+
+.difusion-people-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.difusion-people-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.difusion-select-all {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.difusion-select-all ::ng-deep .tpi-check {
+  white-space: nowrap;
 }
 
 .difusion-card-title {
@@ -740,20 +817,15 @@
   font-size: var(--fs-title-3);
 }
 
+.difusion-people-line .difusion-card-title {
+  white-space: nowrap;
+}
+
 .difusion-card-meta,
-.difusion-hint,
-.difusion-count,
-.difusion-private {
+.difusion-count {
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
-}
-
-.difusion-private {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-1);
 }
 
 .difusion-person {
