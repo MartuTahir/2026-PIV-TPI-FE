@@ -17,6 +17,7 @@
     "dev:ai-mock": "ng serve --port 4200 --proxy-config proxy.conf.ai-mock.cjs",
     "dev:market": "ng serve --port 4200 --proxy-config proxy.conf.market-mock.cjs",
     "mock:sql": "node --watch-path=mock-server mock-server/server.mjs --sql-attempts",
+    "dev:theory-mock": "ng serve --port 4200 --proxy-config proxy.conf.theory-mock.cjs",
     "dev:sql": "ng serve --port 4200 --proxy-config proxy.conf.practical-mock.cjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
