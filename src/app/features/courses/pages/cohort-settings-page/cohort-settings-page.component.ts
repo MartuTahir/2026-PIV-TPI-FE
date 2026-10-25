@@ -71,6 +71,13 @@ const REQUIREMENT_TONES: Readonly<Record<RequirementState, GenericStatusTone>> =
   unknown: 'info',
 };
 
+/** i18n key of a failure to start the GitHub App installation. */
+function gitStartErrorKey(status: number): string {
+  if (status === 403) return 'courses.settingsForm.gitStartErrors.forbidden';
+  if (status === 409) return 'courses.settingsForm.gitStartErrors.conflict';
+  return 'courses.settingsForm.gitStartErrors.generic';
+}
+
 /** Reads the Git link result from the callback query; unknown values are ignored. */
 function gitLinkResultFrom(query: ParamMap): GitLinkResult | null {
   const status = query.get('git');
@@ -319,7 +326,10 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
             [readOnly]="readOnlyReason() !== ''"
             [unsavedChanges]="hasUnsavedChanges()"
             [result]="gitLinkResult()"
+            [linking]="gitLinking()"
+            [linkError]="gitLinkError()"
             (linkedChange)="gitConnected.set($event)"
+            (linkRequested)="startGitLink(current.id)"
           />
           <app-course-alert-rules
             settingsIntegrations
@@ -549,6 +559,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly gitLinkResult = signal<GitLinkResult | null>(null);
   /** Canonical linked state published by the Git panel, counted in the integrations summary. */
   readonly gitConnected = signal(false);
+  readonly gitLinking = signal(false);
+  readonly gitLinkError = signal('');
   readonly isSaving = signal(false);
   readonly saveSuccess = signal(false);
   readonly saveError = signal('');
@@ -790,6 +802,28 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     if (!this.isActivating()) {
       this.isConfirmationOpen.set(false);
     }
+  }
+
+  /**
+   * Starts the GitHub App installation and navigates in the same tab; the backend callback
+   * returns to this screen with `?git=...`. Linking stays on until the browser leaves.
+   */
+  startGitLink(cohortId: string): void {
+    if (this.gitLinking()) return;
+    this.gitLinking.set(true);
+    this.gitLinkError.set('');
+    this.service.startCohortGithubInstallation(cohortId).subscribe({
+      next: response => this.redirect(response.redirectUrl),
+      error: (error: unknown) => {
+        this.gitLinking.set(false);
+        this.gitLinkError.set(gitStartErrorKey(errorStatus(error)));
+      },
+    });
+  }
+
+  /** Navigates in the same tab; kept apart so tests can replace the navigation. */
+  redirect(url: string): void {
+    window.location.assign(url);
   }
 
   activateCohort(): void {
