@@ -47,11 +47,11 @@
   box-sizing: border-box;
 }
 
-/* The vote column sits at the middle of the post body, never above or below it. */
+/* The vote column stays at the top of the post body: centred, it floated mid-air on long posts. */
 .post-layout {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   gap: var(--space-4);
 }
 
@@ -240,7 +240,7 @@
 
 .answer-layout {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-4);
 }
 
