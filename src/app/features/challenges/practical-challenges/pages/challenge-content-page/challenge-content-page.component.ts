@@ -16,7 +16,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
-import { Observable, of, switchMap, tap } from 'rxjs';
+import { Observable, Subscription, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
@@ -49,7 +49,7 @@ import {
 } from '../../../data-access/teaching-options.models';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
 import { TeachingDestinationPickerComponent } from '../../ui/teaching-destination-picker/teaching-destination-picker.component';
-import { isWellFormedIdentifier } from '../../data-access/attempt-workspace.state';
+import { httpStatus, isWellFormedIdentifier } from '../../data-access/attempt-workspace.state';
 import {
   ChallengeProvisioningPoller,
   isChallengeProvisioningConflict,
@@ -953,7 +953,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [ChallengeProvisioningPoller],
+  providers: [ChallengeAuthoringService, ChallengeProvisioningPoller],
 })
 export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmable {
   /**
@@ -1275,7 +1275,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * practical does not have yet.
    */
   readonly needsCourse = computed(
-    () => !this.courseChosen() && !this.alreadyPrepared() && !this.checkingPrepared(),
+    () =>
+      !this.courseChosen() &&
+      !this.alreadyPrepared() &&
+      !this.checkingPrepared() &&
+      (!this.challenge.error() || httpStatus(this.challenge.error()) === 404),
   );
 
   /**
@@ -1287,6 +1291,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     const status = this.provisioning.status();
     return (
       this.alreadyPrepared() &&
+      !this.isSql() &&
       ((status !== null && status !== 'READY') ||
         isChallengeProvisioningConflict(this.filesResource.error()))
     );
@@ -1299,7 +1304,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly loadFailed = computed(() => {
     const filesError = this.filesResource.error();
     return (
-      !!this.challenge.error() || (!!filesError && !isChallengeProvisioningConflict(filesError))
+      !!this.challenge.error() ||
+      (!!filesError && (this.isSql() || !isChallengeProvisioningConflict(filesError)))
     );
   });
 
@@ -1381,7 +1387,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    */
   readonly statusFailed = computed(() => {
     const error = this.contentStatus.error();
-    return !!error && !isChallengeProvisioningError(error);
+    return !!error && (this.isSql() || !isChallengeProvisioningError(error));
   });
 
   /**
@@ -1576,7 +1582,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       !this.needsCourse() &&
       (this.ensuring() ||
         this.checkingPrepared() ||
-        ((isKeyAuthoredType(this.typeChosen()) || this.isInline()) &&
+        ((isKeyAuthoredType(this.typeChosen()) || this.isInline() || this.isSql()) &&
           (this.challenge.isLoading() || this.filesResource.isLoading()))),
   );
 
@@ -1667,6 +1673,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * previous challenge never selects over the current one.
    */
   private ensureGeneration = 0;
+  private ensureSubscription?: Subscription;
 
   /**
    * Challenge id whose statement draft was already seeded.
@@ -1716,6 +1723,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       }
       this.preparedChallengeId = id;
       this.ensureGeneration++;
+      this.ensureSubscription?.unsubscribe();
+      this.provisioning.stop();
       this.ensuring.set(false);
       this.ensureError.set(undefined);
       this.courseChosen.set(undefined);
@@ -1752,7 +1761,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       const detail = this.challengeDetail();
       const hint = this.service.provisioningHint();
       const filesError = this.filesResource.error();
-      if (!isWellFormedIdentifier(id)) return;
+      if (!isWellFormedIdentifier(id) || detail?.id !== id || this.isSql()) return;
       untracked(() => {
         if (detail?.id === id && detail.provisioningStatus) {
           this.provisioning.observe(id, detail.provisioningStatus, detail.provisioningErrorCode);
@@ -1780,14 +1789,14 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     });
 
     // A repository challenge already prepared is authored in the template editor; only the
-    // inline ones keep their answer key editor here.
+    // inline and SQL challenges keep their answer key editor here.
     effect(() => {
       const id = this.challengeId();
       const detail = this.challengeDetail();
       if (
         !isWellFormedIdentifier(id) ||
         detail?.id !== id ||
-        isInlineType(detail.type) ||
+        isKeyAuthoredType(detail.type) ||
         this.courseChosen() ||
         this.redirectedToEditor === id
       ) {
@@ -2338,8 +2347,10 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     const generation = ++this.ensureGeneration;
     this.ensuring.set(true);
     this.ensureError.set(undefined);
-    this.service
+    this.ensureSubscription?.unsubscribe();
+    this.ensureSubscription = this.service
       .ensureFromMotor(id, course, type, cohort, ...this.creationArguments(type))
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: created => {
           if (generation !== this.ensureGeneration) {
@@ -2353,7 +2364,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
           this.service.select(id);
           // The challenge was read on entry, when practical did not have it yet: read it again.
           this.service.reload();
-          // Inline challenges keep their answer key editor on this page.
+          // Inline and SQL challenges keep their answer key editor on this page.
           if (!isKeyAuthoredType(type)) {
             const context = this.authoringContext();
             void this.leave.runUnguarded(() =>
@@ -2419,6 +2430,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
 
   changeDestination(): void {
     this.ensureGeneration++;
+    this.ensureSubscription?.unsubscribe();
     this.courseChosen.set(undefined);
     this.cohortChosen.set(undefined);
     this.ensureError.set(undefined);
