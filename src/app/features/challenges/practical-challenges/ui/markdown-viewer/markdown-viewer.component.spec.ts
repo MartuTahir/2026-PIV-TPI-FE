@@ -57,19 +57,57 @@ describe('MarkdownViewerComponent', () => {
     expect(mermaidMock.render).not.toHaveBeenCalled();
   });
 
-  it('renders an accessible SVG from the mermaid diagram', async () => {
+  it('renders the SVG from the mermaid diagram with an ordinal name', async () => {
     setSource(`before\n\n${DIAGRAM}\n\nafter`);
 
     await vi.waitFor(() => expect(host().querySelector('figure svg')).not.toBeNull());
 
     const figure = host().querySelector('figure.md-diagram')!;
-    expect(figure.getAttribute('role')).toBe('img');
     expect(figure.getAttribute('aria-label')).toBe('Diagrama 1');
     expect(mermaidMock.initialize).toHaveBeenCalledWith(
       expect.objectContaining({ startOnLoad: false, securityLevel: 'strict' }),
     );
     expect(host().textContent).toContain('before');
     expect(host().textContent).toContain('after');
+  });
+
+  it('does not hide the SVG from assistive technology with an image role', async () => {
+    setSource(DIAGRAM);
+
+    await vi.waitFor(() => expect(host().querySelector('figure svg')).not.toBeNull());
+
+    expect(host().querySelector('figure.md-diagram')?.getAttribute('role')).toBeNull();
+  });
+
+  it('exposes the title and description the author wrote with accTitle and accDescr', async () => {
+    mermaidMock.render.mockResolvedValue({
+      svg:
+        '<svg role="graphics-document document"><title id="t1">Capas</title>' +
+        '<desc id="d1">El controller usa al service y el service al repository.</desc>' +
+        '<text>ok</text></svg>',
+    });
+    setSource(DIAGRAM);
+
+    await vi.waitFor(() => expect(host().querySelector('figure svg')).not.toBeNull());
+
+    const figure = host().querySelector('figure.md-diagram')!;
+    expect(figure.getAttribute('role')).toBeNull();
+    expect(figure.hasAttribute('aria-label')).toBe(false);
+    const title = host().querySelector(`#${figure.getAttribute('aria-labelledby')}`);
+    const description = host().querySelector(`#${figure.getAttribute('aria-describedby')}`);
+    expect(title?.textContent).toBe('Capas');
+    expect(description?.textContent).toContain('El controller usa al service');
+  });
+
+  it('keeps the ordinal name when the diagram has no title of its own', async () => {
+    mermaidMock.render.mockResolvedValue({ svg: '<svg><title> </title><text>ok</text></svg>' });
+    setSource(DIAGRAM);
+
+    await vi.waitFor(() => expect(host().querySelector('figure svg')).not.toBeNull());
+
+    const figure = host().querySelector('figure.md-diagram')!;
+    expect(figure.getAttribute('aria-label')).toBe('Diagrama 1');
+    expect(figure.hasAttribute('aria-labelledby')).toBe(false);
   });
 
   it('sanitizes the SVG returned by mermaid', async () => {

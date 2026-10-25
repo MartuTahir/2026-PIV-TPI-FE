@@ -69,7 +69,6 @@ export class MarkdownViewerComponent {
   private async renderDiagrams(diagrams: readonly string[], runId: number): Promise<void> {
     const figures = this.host.nativeElement.querySelectorAll<HTMLElement>('figure.md-diagram');
     figures.forEach((figure, index) => {
-      figure.setAttribute('role', 'img');
       figure.setAttribute(
         'aria-label',
         this.i18n.t('markdownViewer.diagramLabel', { index: index + 1 }),
@@ -105,6 +104,7 @@ export class MarkdownViewerComponent {
         figure.innerHTML = DOMPurify.sanitize(svg, {
           USE_PROFILES: { svg: true, svgFilters: true },
         });
+        this.exposeDiagramSemantics(figure, index);
       }
     }
   }
@@ -122,6 +122,28 @@ export class MarkdownViewerComponent {
       this.mermaid = mermaid;
     }
     return this.mermaid;
+  }
+
+  /**
+   * Names the figure after the title the author wrote with `accTitle` and describes it with
+   * `accDescr`, which Mermaid renders as `<title>` and `<desc>` inside the SVG. The figure keeps
+   * its own role on purpose: `role="img"` would hide those descendants from assistive technology.
+   * Without an author title the ordinal label stays as the name.
+   * @param figure wrapper that now holds the SVG
+   * @param index position of the diagram in the statement
+   */
+  private exposeDiagramSemantics(figure: HTMLElement, index: number): void {
+    const title = figure.querySelector('svg > title');
+    const description = figure.querySelector('svg > desc');
+    if (title?.textContent?.trim()) {
+      title.id ||= `md-diagram-title-${index}-${diagramCounter}`;
+      figure.setAttribute('aria-labelledby', title.id);
+      figure.removeAttribute('aria-label');
+    }
+    if (description?.textContent?.trim()) {
+      description.id ||= `md-diagram-desc-${index}-${diagramCounter}`;
+      figure.setAttribute('aria-describedby', description.id);
+    }
   }
 
   private showFallback(figure: HTMLElement, diagram: string): void {
