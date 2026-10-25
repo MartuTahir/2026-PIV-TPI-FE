@@ -8,7 +8,9 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericInput,
+  GenericStatusIcon,
   GenericTextarea,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -16,6 +18,13 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PlanIssue } from '../../data-access/grading-plan-draft';
 import { planIssueText } from '../../data-access/grading-plan-issue-text';
 import { GradingPlanItem } from '../../data-access/grading-plan.models';
+import {
+  CatalogCriterion,
+  CriterionParamValue,
+  paramKey,
+} from '../../data-access/rubric-document.models';
+import { CriterionSupport } from '../../data-access/rubric-draft';
+import { RubricParamFieldComponent } from '../rubric-param-field/rubric-param-field.component';
 import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weight-slider.component';
 
 /** What the panel can change of an item; `null` in `minimum` clears it. */
@@ -27,15 +36,26 @@ export interface PlanItemChange {
   readonly description?: string;
 }
 
+/** A parameter of a catalog criterion the teacher changed. */
+export interface PlanParamChange {
+  /** Id of the parameter as the catalog announces it (`max_statements`). */
+  readonly id: string;
+  readonly value: CriterionParamValue;
+}
+
 /** Reads the text of a number field; blank is `fallback`, anything else that is not a number NaN. */
 const numberOf = (text: string, fallback: number | null): number | null =>
   text.trim() === '' ? fallback : Number(text);
 
+/** Fields the panel shows an error for next to their own control. */
+const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'description'];
+
 /**
- * Panel of one item of the grading plan: its weight on a stepper, what it looks at and the
- * settings that apply to it (exact weight, minimum to pass, priority). AI items also edit their
- * public label and description. Presentational: the tab owns the plan and projects the prompt
- * review of an AI item that waits for approval.
+ * Panel of one item of the grading plan: its weight on a stepper, what it looks at, when it counts
+ * and the settings that apply to it (exact weight, minimum to pass, priority). A catalog criterion
+ * shows what the catalog says about it and edits its parameters; an AI item edits its public label
+ * and description. Presentational: the tab owns the plan and projects the prompt review of an AI
+ * item that waits for approval.
  */
 @Component({
   selector: 'app-grading-plan-item-panel',
@@ -47,7 +67,10 @@ const numberOf = (text: string, fallback: number | null): number | null =>
     GenericIcon,
     GenericIconButton,
     GenericInput,
+    GenericStatusIcon,
     GenericTextarea,
+    GenericTooltip,
+    RubricParamFieldComponent,
     RubricWeightSliderComponent,
     TPipe,
   ],
@@ -59,10 +82,8 @@ const numberOf = (text: string, fallback: number | null): number | null =>
             {{ (isAi() ? 'rubricAuthoring.plan.groupAi' : 'rubricAuthoring.plan.groupSystem') | t }}
           </generic-badge>
           <h2 class="name">{{ name() }}</h2>
-          @if (!isAi() && item().configuration.description) {
-            <p class="desc">{{ item().configuration.description }}</p>
-          } @else if (item().refType === 'DIMENSION') {
-            <p class="desc">{{ 'rubricAuthoring.dimensionHints.' + dimensionKey() | t }}</p>
+          @if (description(); as text) {
+            <p class="desc">{{ text }}</p>
           }
         </div>
         <div class="controls">
@@ -92,6 +113,9 @@ const numberOf = (text: string, fallback: number | null): number | null =>
       @if (firstIssue('weight'); as weightIssue) {
         <generic-callout tone="danger" density="compact" [live]="false" [title]="weightIssue" />
       }
+      @if (firstIssue(null); as other) {
+        <generic-callout tone="danger" density="compact" [live]="false" [title]="other" />
+      }
 
       <generic-disclosure
         flush
@@ -100,6 +124,40 @@ const numberOf = (text: string, fallback: number | null): number | null =>
         [summary]="looksAtSummary()"
         [open]="true"
       >
+        <div class="look">
+          <generic-icon class="look-icon" [name]="isAi() ? 'bot' : 'sliders'" [size]="20" />
+          <div class="look-text">
+            <strong>
+              {{
+                (isAi()
+                  ? 'rubricAuthoring.gradingPlan.look.ai'
+                  : 'rubricAuthoring.gradingPlan.look.system'
+                ) | t
+              }}
+            </strong>
+            <span>
+              {{
+                (isAi()
+                  ? 'rubricAuthoring.gradingPlan.look.aiNote'
+                  : 'rubricAuthoring.gradingPlan.look.systemNote'
+                ) | t
+              }}
+            </span>
+          </div>
+          @if (criterion(); as catalog) {
+            <generic-tooltip [text]="catalog.description" position="left">
+              <generic-button
+                variant="quiet"
+                size="sm"
+                [iconOnly]="true"
+                [ariaLabel]="'rubricAuthoring.criterion.info' | t: { name: catalog.name }"
+              >
+                <generic-status-icon tone="info" [size]="16" />
+              </generic-button>
+            </generic-tooltip>
+          }
+        </div>
+
         @if (isAi()) {
           <div class="fields">
             <generic-input
@@ -140,28 +198,72 @@ const numberOf = (text: string, fallback: number | null): number | null =>
           >
             {{ 'rubricAuthoring.style.open' | t }}
           </generic-button>
-        } @else if (paramEntries().length > 0) {
-          <dl class="params">
-            @for (param of paramEntries(); track param[0]) {
-              <dt>{{ param[0] }}</dt>
-              <dd>{{ param[1] }}</dd>
+        } @else if (criterion(); as catalog) {
+          @if (category()) {
+            <p class="line">
+              <generic-badge size="sm" appearance="outline">{{ category() }}</generic-badge>
+            </p>
+          }
+          @if (support().applicability !== 'APPLICABLE') {
+            <p class="note">
+              <generic-badge
+                size="sm"
+                appearance="outline"
+                [tone]="support().applicability === 'PARTIAL' ? 'gold' : 'neutral'"
+              >
+                {{
+                  (support().applicability === 'PARTIAL'
+                    ? 'rubricAuthoring.criterion.partial'
+                    : 'rubricAuthoring.criterion.notApplicable'
+                  ) | t
+                }}
+              </generic-badge>
+              @if (support().reason) {
+                <span>
+                  {{ 'rubricAuthoring.criterion.reason' | t: { reason: support().reason } }}
+                </span>
+              }
+            </p>
+          }
+          <div class="fields">
+            @for (param of catalog.params; track param.id) {
+              <app-rubric-param-field
+                [param]="param"
+                [value]="paramValue(param.id)"
+                [error]="firstIssue('param:' + param.id)"
+                [disabled]="disabled()"
+                (valueChange)="paramChange.emit({ id: param.id, value: $event })"
+              />
+            } @empty {
+              <p class="line">{{ 'rubricAuthoring.gradingPlan.item.noParams' | t }}</p>
             }
-          </dl>
-        } @else {
-          <p class="line">
-            {{
-              (item().refType === 'DIMENSION'
-                ? 'rubricAuthoring.dimensionHints.' + dimensionKey()
-                : 'rubricAuthoring.gradingPlan.item.noParams'
-              ) | t
-            }}
-          </p>
+          </div>
         }
       </generic-disclosure>
 
       <generic-disclosure
         flush
         [order]="2"
+        [title]="'rubricAuthoring.plan.whenTitle' | t"
+        [summary]="whenSummary()"
+      >
+        <p class="line">{{ 'rubricAuthoring.gradingPlan.when.always' | t }}</p>
+        @if (support().applicability !== 'APPLICABLE' && support().reason) {
+          <p class="line">
+            {{ 'rubricAuthoring.criterion.reason' | t: { reason: support().reason } }}
+          </p>
+        }
+        <p class="line">{{ 'rubricAuthoring.gradingPlan.when.order' | t: { order: order() } }}</p>
+        @if (item().minimum !== null) {
+          <p class="line">
+            {{ 'rubricAuthoring.gradingPlan.when.minimum' | t: { value: item().minimum ?? 0 } }}
+          </p>
+        }
+      </generic-disclosure>
+
+      <generic-disclosure
+        flush
+        [order]="3"
         [title]="'rubricAuthoring.plan.minimumTitle' | t"
         [summary]="minimumSummary()"
         [open]="item().minimum !== null"
@@ -183,7 +285,7 @@ const numberOf = (text: string, fallback: number | null): number | null =>
 
       <generic-disclosure
         flush
-        [order]="3"
+        [order]="4"
         [open]="firstIssue('priority') !== ''"
         [title]="'rubricAuthoring.gradingPlan.item.advanced' | t"
         [summary]="
@@ -217,12 +319,6 @@ const numberOf = (text: string, fallback: number | null): number | null =>
       </generic-disclosure>
 
       <ng-content select="[itemPrompt]" />
-
-      <footer class="foot">
-        @if (firstIssue(null); as other) {
-          <p class="issue">{{ other }}</p>
-        }
-      </footer>
     </section>
   `,
   styleUrl: './grading-plan-item-panel.component.css',
@@ -236,10 +332,19 @@ export class GradingPlanItemPanelComponent {
   readonly issues = input<readonly PlanIssue[]>([]);
   /** Locks the panel while a save is in flight. */
   readonly disabled = input(false);
-  /** Style checks the plan applies and how many the language offers (Style only). */
+  /** How many style checks the language offers (Style only). */
   readonly styleTotal = input(0);
+  /** The criterion of the catalog this item points to (catalog items only). */
+  readonly criterion = input<CatalogCriterion | undefined>();
+  /** Name of the catalog category of the criterion. */
+  readonly category = input('');
+  /** What the language of the challenge can do with the criterion. */
+  readonly support = input<CriterionSupport>({ applicability: 'APPLICABLE', reason: '' });
+  /** Place of the item when the plan is graded (1 is first). */
+  readonly order = input(1);
 
   readonly itemChange = output<PlanItemChange>();
+  readonly paramChange = output<PlanParamChange>();
   readonly remove = output<void>();
   readonly styleOpen = output<void>();
 
@@ -249,17 +354,10 @@ export class GradingPlanItemPanelComponent {
   readonly isStyle = computed(
     () => this.item().refType === 'DIMENSION' && this.item().refId === 'STYLE',
   );
-  protected readonly dimensionKey = computed(() => this.item().refId.toLowerCase());
   readonly styleChecks = computed<readonly string[]>(() => {
     const checks = this.item().configuration.params['styleChecks'];
     return Array.isArray(checks) ? (checks as string[]) : [];
   });
-  /** Parameters the server filled for a catalog criterion, shown as they are. */
-  protected readonly paramEntries = computed(() =>
-    Object.entries(this.item().configuration.params).map(
-      ([key, value]) => [key, Array.isArray(value) ? value.join(', ') : String(value)] as const,
-    ),
-  );
 
   readonly name = computed(() => {
     this.i18n.lang();
@@ -268,6 +366,16 @@ export class GradingPlanItemPanelComponent {
       return this.i18n.t(`rubricAuthoring.dimensions.${item.refId.toLowerCase()}`);
     }
     return item.configuration.label || this.i18n.t('rubricAuthoring.plan.untitled');
+  });
+
+  /** The line under the name: what the dimension measures, or what the catalog says. */
+  protected readonly description = computed(() => {
+    this.i18n.lang();
+    const item = this.item();
+    if (item.refType === 'DIMENSION') {
+      return this.i18n.t(`rubricAuthoring.dimensionHints.${item.refId.toLowerCase()}`);
+    }
+    return this.isAi() ? '' : (this.criterion()?.description ?? item.configuration.description);
   });
 
   protected readonly looksAtSummary = computed(() => {
@@ -280,6 +388,15 @@ export class GradingPlanItemPanelComponent {
       : '';
   });
 
+  protected readonly whenSummary = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.support().applicability === 'PARTIAL'
+        ? 'rubricAuthoring.gradingPlan.when.partial'
+        : 'rubricAuthoring.plan.always',
+    );
+  });
+
   protected readonly minimumSummary = computed(() => {
     this.i18n.lang();
     const minimum = this.item().minimum;
@@ -288,14 +405,18 @@ export class GradingPlanItemPanelComponent {
       : `${minimum} %`;
   });
 
+  /** Current value of a catalog parameter, as the document carries it. */
+  protected paramValue(paramId: string): CriterionParamValue | undefined {
+    return this.item().configuration.params[paramKey(paramId)] as CriterionParamValue | undefined;
+  }
+
   /** The first text of a field, or of the row as a whole when `field` is null. */
   protected firstIssue(field: string | null): string {
     const issue = this.issues().find(candidate =>
-      field === null ? !FIELDS.includes(candidate.field ?? '') : candidate.field === field,
+      field === null
+        ? !FIELDS.includes(candidate.field ?? '') && !candidate.field?.startsWith('param:')
+        : candidate.field === field,
     );
     return issue ? planIssueText(this.i18n, issue) : '';
   }
 }
-
-/** Fields the panel shows an error for next to their own control. */
-const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'description'];

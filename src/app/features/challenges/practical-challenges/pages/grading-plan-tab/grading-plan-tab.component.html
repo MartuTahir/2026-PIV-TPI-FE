@@ -156,7 +156,12 @@
             [issues]="issuesOfItem(index)"
             [disabled]="saving()"
             [styleTotal]="allStyleChecks().length"
+            [criterion]="criterionOf(item)"
+            [category]="categoryName(item)"
+            [support]="supportOf(item)"
+            [order]="order().get(item.itemId) ?? 1"
             (itemChange)="changeItem(index, $event)"
+            (paramChange)="changeParam(index, $event)"
             (remove)="removeItem(index)"
             (styleOpen)="styleOpen.set(true)"
           >
@@ -186,8 +191,7 @@
     <app-grading-plan-add-dialog
       [open]="addOpen()"
       [dimensions]="dimensionChoices()"
-      [catalog]="catalog()"
-      [used]="usedCatalogIds()"
+      [catalog]="catalogChoices()"
       [aiEnabled]="aiEnabled() === true"
       [full]="full()"
       (addDimension)="addDimension($event)"

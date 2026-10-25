@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericDisclosure,
@@ -21,8 +22,8 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
-import { PlanCatalogCriterion, PlanDimension } from '../../data-access/grading-plan.models';
-import { CriteriaCatalog } from '../../data-access/rubric-document.models';
+import { PlanDimension } from '../../data-access/grading-plan.models';
+import { CatalogCriterion } from '../../data-access/rubric-document.models';
 
 /** Why a dimension cannot be added right now. */
 export type DimensionBlock = 'added' | 'notApplicable' | null;
@@ -31,6 +32,24 @@ export type DimensionBlock = 'added' | 'notApplicable' | null;
 export interface DimensionChoice {
   readonly value: PlanDimension;
   readonly blocked: DimensionBlock;
+}
+
+/** A criterion of the catalog offered by the dialog and why it may be off. */
+export interface CatalogChoice {
+  readonly criterion: CatalogCriterion;
+  /** `added`: already in the plan; `notApplicable`: the language cannot grade it. */
+  readonly blocked: 'added' | 'notApplicable' | null;
+  /** The language grades it only in part. */
+  readonly partial: boolean;
+  /** Why the language grades it partly or not at all. */
+  readonly reason: string;
+}
+
+/** A catalog category with its criteria. */
+export interface CatalogChoiceCategory {
+  readonly id: string;
+  readonly name: string;
+  readonly criteria: readonly CatalogChoice[];
 }
 
 /** What an AI criterion is made of. */
@@ -49,6 +68,7 @@ type Kind = 'dimension' | 'catalog' | 'ai';
 @Component({
   selector: 'app-grading-plan-add-dialog',
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDisclosure,
@@ -114,27 +134,39 @@ type Kind = 'dimension' | 'catalog' | 'ai';
             </ul>
           }
           @case ('catalog') {
-            @for (category of catalog()?.categories ?? []; track category.id) {
+            @for (category of catalog(); track category.id) {
               <generic-disclosure flush [title]="category.name" [count]="category.criteria.length">
                 <ul class="choices">
-                  @for (criterion of category.criteria; track criterion.id) {
+                  @for (choice of category.criteria; track choice.criterion.id) {
                     <li class="choice">
                       <div class="choice-text">
-                        <strong>{{ criterion.name }}</strong>
+                        <strong>{{ choice.criterion.name }}</strong>
                         <span class="hint">
                           {{
-                            used().includes(criterion.id)
+                            choice.blocked === 'added'
                               ? ('rubricAuthoring.gradingPlan.add.alreadyAdded' | t)
-                              : criterion.description
+                              : choice.blocked === 'notApplicable'
+                                ? ('rubricAuthoring.gradingPlan.add.criterionNotApplicable' | t)
+                                : choice.criterion.description
                           }}
                         </span>
+                        @if (choice.reason && choice.blocked !== 'added') {
+                          <span class="hint">
+                            {{ 'rubricAuthoring.criterion.reason' | t: { reason: choice.reason } }}
+                          </span>
+                        }
+                        @if (choice.partial) {
+                          <generic-badge size="sm" appearance="outline" tone="gold">
+                            {{ 'rubricAuthoring.criterion.partial' | t }}
+                          </generic-badge>
+                        }
                       </div>
                       <generic-button
                         type="button"
                         variant="secondary"
                         size="sm"
-                        [disabled]="full() || used().includes(criterion.id)"
-                        (click)="addCriterion.emit(criterion)"
+                        [disabled]="full() || choice.blocked !== null"
+                        (click)="addCriterion.emit(choice.criterion)"
                       >
                         {{ 'rubricAuthoring.gradingPlan.add.add' | t }}
                       </generic-button>
@@ -188,17 +220,15 @@ export class GradingPlanAddDialogComponent {
 
   readonly open = input(false);
   readonly dimensions = input.required<readonly DimensionChoice[]>();
-  /** Criteria of the catalog that apply to the language of the challenge. */
-  readonly catalog = input<CriteriaCatalog | undefined>();
-  /** Catalog criteria the plan already has. */
-  readonly used = input<readonly string[]>([]);
+  /** The catalog by category, each criterion with what the language and the plan say about it. */
+  readonly catalog = input<readonly CatalogChoiceCategory[]>([]);
   /** Whether the course lets the AI grade (an AI criterion needs it). */
   readonly aiEnabled = input(false);
   /** The plan reached its maximum number of items. */
   readonly full = input(false);
 
   readonly addDimension = output<PlanDimension>();
-  readonly addCriterion = output<PlanCatalogCriterion>();
+  readonly addCriterion = output<CatalogCriterion>();
   readonly addAi = output<NewAiCriterion>();
   readonly closed = output<void>();
 

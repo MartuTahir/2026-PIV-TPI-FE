@@ -48,11 +48,50 @@
   font-size: var(--fs-small);
 }
 
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 .controls {
   display: flex;
   flex: none;
   align-items: flex-start;
   gap: var(--space-3, 0.75rem);
+}
+
+/* "Qué mira": who grades it, in a card like the mock. */
+.look {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3, 0.75rem);
+  margin-bottom: var(--space-3, 0.75rem);
+  padding: var(--space-4, 1rem);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.look-icon {
+  flex: none;
+  color: var(--tpi-text-secondary);
+}
+
+.look-text {
+  display: grid;
+  flex: 1;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.look-text span {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 .fields {
@@ -62,36 +101,4 @@
 
 .fields-row {
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-}
-
-.params {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.25rem 1rem;
-  margin: 0;
-  font-size: var(--fs-small);
-}
-
-.params dt {
-  color: var(--tpi-text-secondary);
-}
-
-.params dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2, 0.5rem);
-  padding-top: var(--space-3, 0.75rem);
-}
-
-.issue {
-  margin: 0;
-  color: var(--tpi-danger);
-  font-size: var(--fs-small);
 }

@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  computed,
+  inject,
   input,
   output,
   signal,
@@ -9,6 +11,10 @@ import {
 } from '@angular/core';
 
 import { GenericButtonStyle } from '@2026-p4-fe/ui';
+
+import { I18nPort } from '../../../../../core/i18n';
+
+import { percentFormatter } from '../../data-access/percent-format';
 
 /** Increment of the weight, in points. */
 export const RUBRIC_WEIGHT_STEP = 5;
@@ -59,7 +65,7 @@ let nextSliderId = 0;
             [attr.aria-readonly]="disabled() ? 'true' : null"
             (keydown)="onKeydown($event)"
           >
-            {{ share() ?? value() }}
+            {{ shown() }}
             <span class="stepper-unit" aria-hidden="true">%</span>
           </span>
           <button
@@ -81,7 +87,7 @@ let nextSliderId = 0;
         <div class="weight-head">
           <span class="weight-label" [id]="labelId">{{ label() }}</span>
           <span class="weight-extra"><ng-content /></span>
-          <span class="weight-value">{{ share() ?? value() }}%</span>
+          <span class="weight-value">{{ shown() }}%</span>
         </div>
         <p class="weight-description" [id]="descriptionId">{{ description() }}</p>
         <div
@@ -140,6 +146,12 @@ export class RubricWeightSliderComponent {
   readonly upLabel = input('');
   /** Emits the chosen position. */
   readonly valueChange = output<number>();
+
+  private readonly i18n = inject(I18nPort);
+  /** The number on screen, written with the separators of the active language. */
+  protected readonly shown = computed(() =>
+    percentFormatter(this.i18n.locale())(this.share() ?? this.value()),
+  );
 
   readonly marks = GUIDE_MARKS;
   readonly labelId = `rubric-weight-label-${nextSliderId}`;

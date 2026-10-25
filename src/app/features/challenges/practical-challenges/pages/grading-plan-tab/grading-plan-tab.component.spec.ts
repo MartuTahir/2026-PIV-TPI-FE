@@ -62,6 +62,29 @@ describe('GradingPlanTabComponent', () => {
     instructionSections: [],
   });
 
+  const criterion = {
+    id: 'short_functions',
+    name: 'Short functions',
+    description: 'Keep functions short.',
+    defaultImportance: 'HIGH' as const,
+    params: [
+      {
+        id: 'max_statements',
+        type: 'INTEGER' as const,
+        name: 'Max',
+        help: '',
+        min: 5,
+        max: 200,
+        default: 25,
+      },
+    ],
+    support: [
+      { language: 'JAVA', applicability: 'APPLICABLE' as const },
+      { language: 'JAVASCRIPT', applicability: 'NOT_APPLICABLE' as const, reason: 'no' },
+    ],
+  };
+  const catalog = { categories: [{ id: 'functions', name: 'Functions', criteria: [criterion] }] };
+
   const stateOf = (
     document: GradingPlanDocument,
     extra: Partial<GradingPlanState> = {},
@@ -125,11 +148,12 @@ describe('GradingPlanTabComponent', () => {
     });
   });
 
-  it('starts an empty challenge from a valid plan that can be saved as it is', () => {
+  it('starts an empty challenge from a valid plan that counts as a pending change', () => {
     render();
     expect(tab().draft()?.items.length).toBe(1);
     expect(tab().total()).toBe(100);
-    expect(tab().pendingChanges()).toBe(0);
+    expect(tab().pendingChanges()).toBe(1);
+    expect(tab().isDirty()).toBe(true);
     expect(tab().canSaveChanges()).toBe(true);
   });
 
@@ -265,6 +289,38 @@ describe('GradingPlanTabComponent', () => {
     expect(service['read']).toHaveBeenCalledWith('challenge-1');
     expect(stateResource.set).toHaveBeenCalled();
     expect(tab().approving()).toBeNull();
+  });
+
+  it('adds a catalog criterion with its default parameters and edits them', () => {
+    service['catalog'].mockReturnValue(resource(catalog));
+    render(stateOf(documentOf([item('correctness', 100)])));
+    expect(tab().catalogChoices()[0].criteria[0].blocked).toBeNull();
+
+    tab().addCriterion(criterion);
+    const added = tab().draft()!.items[1];
+    expect(added.configuration.params).toEqual({ maxStatements: 25 });
+    expect(tab().catalogChoices()[0].criteria[0].blocked).toBe('added');
+    expect(tab().criterionOf(added)?.name).toBe('Short functions');
+    expect(tab().categoryName(added)).toBe('Functions');
+
+    tab().changeParam(1, { id: 'max_statements', value: 999 });
+    expect(tab().draft()?.items[1].configuration.params).toEqual({ maxStatements: 999 });
+    expect(
+      tab()
+        .issuesOfItem(1)
+        .map(issue => `${issue.field}:${issue.key}`),
+    ).toEqual(['param:max_statements:paramRange']);
+    expect(tab().canSaveChanges()).toBe(false);
+  });
+
+  it('offers a criterion the language cannot grade disabled, with its reason', () => {
+    service['catalog'].mockReturnValue(resource(catalog));
+    render(stateOf(documentOf([item('correctness', 100)])));
+    fixture.componentRef.setInput('language', 'JAVASCRIPT');
+    fixture.detectChanges();
+    const [choice] = tab().catalogChoices()[0].criteria;
+    expect(choice.blocked).toBe('notApplicable');
+    expect(choice.reason).toBe('no');
   });
 
   it('goes back to the saved plan when the changes are discarded', () => {

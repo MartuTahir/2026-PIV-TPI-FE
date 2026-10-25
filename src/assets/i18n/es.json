@@ -19435,7 +19435,8 @@
         "notApplicable": "Este lenguaje no evalúa esta dimensión",
         "noCatalog": "No hay criterios del catálogo para este lenguaje.",
         "full": "El plan llegó al máximo de evaluaciones.",
-        "aiHint": "La IA corrige este criterio leyendo el código. Escribí qué tiene que mirar: el estudiante ve el nombre y la descripción."
+        "aiHint": "La IA corrige este criterio leyendo el código. Escribí qué tiene que mirar: el estudiante ve el nombre y la descripción.",
+        "criterionNotApplicable": "Este lenguaje no evalúa este criterio"
       },
       "item": {
         "absolute": "Porcentaje de la nota final",
@@ -19480,7 +19481,24 @@
         "duplicateItem": "Hay dos evaluaciones con el mismo identificador.",
         "sectionTitleRequired": "Falta el título de la sección.",
         "sectionContentRequired": "Falta el contenido de la sección.",
-        "server": "El servidor no aceptó este dato. Revisalo y volvé a guardar."
+        "server": "El servidor no aceptó este dato. Revisalo y volvé a guardar.",
+        "paramRange": "El valor tiene que estar entre {{ min }} y {{ max }}.",
+        "paramInvalid": "El valor no es válido para este parámetro.",
+        "criterionNotApplicable": "Este lenguaje no evalúa este criterio: sacalo del plan.",
+        "dimensionNotApplicable": "Este lenguaje no evalúa esta dimensión: sacala del plan.",
+        "duplicateRef": "Esta evaluación ya está en el plan. No se puede repetir."
+      },
+      "look": {
+        "system": "La corrige el sistema con reglas fijas.",
+        "systemNote": "El resultado sale del código, sin interpretación: siempre da lo mismo.",
+        "ai": "La corrige la IA leyendo el código.",
+        "aiNote": "Los estudiantes ven el nombre y la descripción; las instrucciones privadas no."
+      },
+      "when": {
+        "always": "Suma a la nota en todos los intentos de este lenguaje.",
+        "partial": "Aplica en parte",
+        "order": "Se evalúa en el orden {{ order }}: las de mayor prioridad corren primero.",
+        "minimum": "Si no llega al {{ value }} %, el intento no aprueba aunque la nota final sume lo necesario."
       }
     }
   },

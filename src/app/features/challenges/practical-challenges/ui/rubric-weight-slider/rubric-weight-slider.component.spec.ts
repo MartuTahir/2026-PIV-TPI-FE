@@ -1,8 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
 import { RubricWeightSliderComponent } from './rubric-weight-slider.component';
 
 describe('RubricWeightSliderComponent', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideSpanishI18n()] }));
+
   interface Rendered {
     slider: RubricWeightSliderComponent;
     emitted: number[];
@@ -26,6 +30,15 @@ describe('RubricWeightSliderComponent', () => {
   };
   const key = (name: string): KeyboardEvent =>
     new KeyboardEvent('keydown', { key: name, cancelable: true });
+
+  it('writes the stepper value with the separators of the active language', () => {
+    const fixture = TestBed.createComponent(RubricWeightSliderComponent);
+    fixture.componentRef.setInput('label', 'Correctness');
+    fixture.componentRef.setInput('layout', 'stepper');
+    fixture.componentRef.setInput('value', 90.91);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('90,91');
+  });
 
   it('exposes the weight as an accessible slider with the name shown once', () => {
     const { root } = create(50);

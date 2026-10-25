@@ -19435,7 +19435,8 @@
         "notApplicable": "This language does not evaluate this dimension",
         "noCatalog": "There are no catalog criteria for this language.",
         "full": "The plan reached its maximum number of evaluations.",
-        "aiHint": "The AI grades this criterion by reading the code. Write what it should look at: students see the name and the description."
+        "aiHint": "The AI grades this criterion by reading the code. Write what it should look at: students see the name and the description.",
+        "criterionNotApplicable": "This language does not evaluate this criterion"
       },
       "item": {
         "absolute": "Percentage of the final grade",
@@ -19480,7 +19481,24 @@
         "duplicateItem": "Two evaluations share the same identifier.",
         "sectionTitleRequired": "The section title is missing.",
         "sectionContentRequired": "The section content is missing.",
-        "server": "The server did not accept this value. Review it and save again."
+        "server": "The server did not accept this value. Review it and save again.",
+        "paramRange": "The value must be between {{ min }} and {{ max }}.",
+        "paramInvalid": "The value is not valid for this parameter.",
+        "criterionNotApplicable": "This language does not evaluate this criterion: remove it from the plan.",
+        "dimensionNotApplicable": "This language does not evaluate this dimension: remove it from the plan.",
+        "duplicateRef": "This evaluation is already in the plan. It cannot be repeated."
+      },
+      "look": {
+        "system": "The system grades it with fixed rules.",
+        "systemNote": "The result comes from the code, with no interpretation: it is always the same.",
+        "ai": "The AI grades it by reading the code.",
+        "aiNote": "Students see the name and the description; the private instructions stay hidden."
+      },
+      "when": {
+        "always": "It counts towards the grade in every attempt of this language.",
+        "partial": "Applies in part",
+        "order": "It is graded in position {{ order }}: higher priorities run first.",
+        "minimum": "If it does not reach {{ value }} %, the attempt does not pass even if the final grade adds up."
       }
     }
   },

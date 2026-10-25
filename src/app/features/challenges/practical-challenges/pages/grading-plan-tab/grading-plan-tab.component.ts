@@ -32,8 +32,10 @@ import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.co
 
 import {
   PlanIssue,
-  countPlanChanges,
+  PlanContext,
+  evaluationOrder,
   locateServerIssues,
+  pendingPlanChanges,
   planItemKey,
   planNavItems,
   publishPreview,
@@ -47,7 +49,6 @@ import {
   GradingPlanState,
   PLAN_MAX_ITEMS,
   PLAN_DIMENSIONS,
-  PlanCatalogCriterion,
   PlanDimension,
   PlanPromptEntry,
   adjustPlanWeights,
@@ -61,8 +62,11 @@ import { JAVA_LANGUAGE } from '../../data-access/language-registry';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { LlmGradingInstructionSection } from '../../data-access/llm-grading-rubric.models';
 import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
+import { CatalogCriterion, paramKey } from '../../data-access/rubric-document.models';
+import { CriterionSupport, criterionSupport, defaultParams } from '../../data-access/rubric-draft';
 import { RubricSaveOptions } from '../../data-access/rubric-save-options';
 import {
+  CatalogChoiceCategory,
   DimensionChoice,
   GradingPlanAddDialogComponent,
   NewAiCriterion,
@@ -71,6 +75,7 @@ import { GradingPlanInstructionsComponent } from '../../ui/grading-plan-instruct
 import {
   GradingPlanItemPanelComponent,
   PlanItemChange,
+  PlanParamChange,
 } from '../../ui/grading-plan-item-panel/grading-plan-item-panel.component';
 import { GradingPlanPromptComponent } from '../../ui/grading-plan-prompt/grading-plan-prompt.component';
 import { PlanNavComponent } from '../../ui/plan-nav/plan-nav.component';
@@ -135,7 +140,7 @@ export class GradingPlanTabComponent {
   private readonly nav = viewChild(PlanNavComponent);
 
   readonly state = this.service.state(() => this.challengeId());
-  private readonly catalogResource = this.service.catalog(() => this.language());
+  private readonly catalogResource = this.service.catalog(() => true);
   private readonly presetsResource = this.service.presets(() => this.language());
 
   readonly ready = computed(() => this.state.hasValue());
@@ -188,9 +193,15 @@ export class GradingPlanTabComponent {
   );
 
   // Problems.
+  /** What the checks need to know of the challenge: its language and the catalog. */
+  private readonly context = computed<PlanContext>(() => ({
+    language: this.language(),
+    catalog: this.catalogById(),
+    applicableDimensions: this.applicableDimensions(),
+  }));
   private readonly clientIssues = computed(() => {
     const draft = this.draft();
-    return draft ? validatePlan(draft) : [];
+    return draft ? validatePlan(draft, this.context()) : [];
   });
   readonly issues = computed(() => [...this.clientIssues(), ...this.serverIssues()]);
 
@@ -216,7 +227,7 @@ export class GradingPlanTabComponent {
   readonly pendingChanges = computed(() => {
     const base = this.base();
     const draft = this.draft();
-    return base && draft ? countPlanChanges(base, draft) : 0;
+    return base && draft ? pendingPlanChanges(base, draft, this.hasStored()) : 0;
   });
   readonly isDirty = computed(() => this.pendingChanges() > 0);
   readonly isSaving = computed(() => this.saving());
@@ -226,7 +237,7 @@ export class GradingPlanTabComponent {
       !this.saving() &&
       this.approving() === null &&
       this.clientIssues().length === 0 &&
-      (this.isDirty() || !this.hasStored()),
+      this.isDirty(),
   );
 
   // Candidate and active state.
@@ -267,14 +278,50 @@ export class GradingPlanTabComponent {
           : null,
     }));
   });
-  readonly catalog = computed(() =>
+  private readonly catalog = computed(() =>
     this.catalogResource.hasValue() ? this.catalogResource.value() : undefined,
   );
-  readonly usedCatalogIds = computed(() =>
-    (this.draft()?.items ?? [])
-      .filter(item => item.refType === 'CATALOG_CRITERION')
-      .map(item => item.refId),
+  private readonly catalogById = computed(
+    () =>
+      new Map<string, CatalogCriterion>(
+        (this.catalog()?.categories ?? []).flatMap(category =>
+          category.criteria.map(criterion => [criterion.id, criterion] as const),
+        ),
+      ),
   );
+  private readonly categoryOf = computed(
+    () =>
+      new Map<string, string>(
+        (this.catalog()?.categories ?? []).flatMap(category =>
+          category.criteria.map(criterion => [criterion.id, category.name] as const),
+        ),
+      ),
+  );
+  /** The catalog by category, each criterion with what the language and the plan say about it. */
+  readonly catalogChoices = computed<readonly CatalogChoiceCategory[]>(() => {
+    const used = (this.draft()?.items ?? [])
+      .filter(item => item.refType === 'CATALOG_CRITERION')
+      .map(item => item.refId);
+    return (this.catalog()?.categories ?? []).map(category => ({
+      id: category.id,
+      name: category.name,
+      criteria: category.criteria.map(criterion => {
+        const support = criterionSupport(criterion, this.language());
+        return {
+          criterion,
+          blocked: used.includes(criterion.id)
+            ? ('added' as const)
+            : support.applicability === 'NOT_APPLICABLE'
+              ? ('notApplicable' as const)
+              : null,
+          partial: support.applicability === 'PARTIAL',
+          reason: support.reason,
+        };
+      }),
+    }));
+  });
+  /** Place of each item when the plan is graded. */
+  readonly order = computed(() => evaluationOrder(this.draft()?.items ?? []));
   readonly full = computed(() => (this.draft()?.items.length ?? 0) >= PLAN_MAX_ITEMS);
   readonly presetOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -410,8 +457,35 @@ export class GradingPlanTabComponent {
     this.append(newDimensionItem(dimension, this.usedIds(), this.defaultStyleChecks()));
   }
 
-  addCriterion(criterion: PlanCatalogCriterion): void {
-    this.append(newCatalogItem(criterion, this.usedIds()));
+  addCriterion(criterion: CatalogCriterion): void {
+    this.append(newCatalogItem(criterion, this.usedIds(), defaultParams(criterion)));
+  }
+
+  /** A parameter of a catalog criterion changed. */
+  changeParam(index: number, change: PlanParamChange): void {
+    this.updateItem(index, item => ({
+      ...item,
+      configuration: {
+        ...item.configuration,
+        params: { ...item.configuration.params, [paramKey(change.id)]: change.value },
+      },
+    }));
+  }
+
+  /** What the catalog says about the criterion of an item, for its panel. */
+  criterionOf(item: GradingPlanItem): CatalogCriterion | undefined {
+    return item.refType === 'CATALOG_CRITERION' ? this.catalogById().get(item.refId) : undefined;
+  }
+
+  categoryName(item: GradingPlanItem): string {
+    return this.categoryOf().get(item.refId) ?? '';
+  }
+
+  supportOf(item: GradingPlanItem): CriterionSupport {
+    const criterion = this.criterionOf(item);
+    return criterion
+      ? criterionSupport(criterion, this.language())
+      : { applicability: 'APPLICABLE', reason: '' };
   }
 
   addAi(criterion: NewAiCriterion): void {
@@ -441,7 +515,9 @@ export class GradingPlanTabComponent {
       this.presetKey.set(CUSTOM_PRESET_KEY);
       return;
     }
-    const criteria = (this.catalog()?.categories ?? []).flatMap(category => category.criteria);
+    const criteria = [...this.catalogById().values()].filter(
+      criterion => criterionSupport(criterion, this.language()).applicability !== 'NOT_APPLICABLE',
+    );
     this.edit(
       planFromPreset(
         preset,
