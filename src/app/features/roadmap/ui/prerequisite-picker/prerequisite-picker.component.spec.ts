@@ -2,24 +2,28 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import {
-  PrerequisitePickerComponent,
-  type PrerequisiteUnit,
-} from './prerequisite-picker.component';
+import type { PrerequisiteSection } from '../../domain/prerequisite-options';
+import { PrerequisitePickerComponent } from './prerequisite-picker.component';
 
-const UNITS: PrerequisiteUnit[] = [
+const SECTIONS: PrerequisiteSection[] = [
   {
-    id: 'u1',
-    name: 'Unidad 1',
-    leaves: [
-      { id: 'a', name: 'Nodo A', blocked: false },
-      { id: 'b', name: 'Nodo B', blocked: false },
+    element: { id: 'u1', kind: 'section', name: 'Unidad 1', path: '', blocked: false },
+    nodes: [
+      { id: 'a', kind: 'node', name: 'Nodo A', path: '', blocked: false },
+      { id: 'b', kind: 'node', name: 'Nodo B', path: '', blocked: false },
+    ],
+    sections: [
+      {
+        element: { id: 'z1', kind: 'section', name: 'Zona 1', path: 'Unidad 1', blocked: false },
+        nodes: [{ id: 'c', kind: 'node', name: 'Nodo C', path: '', blocked: false }],
+        sections: [],
+      },
     ],
   },
   {
-    id: 'u2',
-    name: 'Unidad 2',
-    leaves: [{ id: 'c', name: 'Nodo C', blocked: false }],
+    element: { id: 'u2', kind: 'section', name: 'Unidad 2', path: '', blocked: false },
+    nodes: [{ id: 'd', kind: 'node', name: 'Nodo D', path: '', blocked: false }],
+    sections: [],
   },
 ];
 
@@ -37,34 +41,38 @@ describe('PrerequisitePickerComponent', () => {
     fixture = undefined;
   });
 
-  function create(units: PrerequisiteUnit[], selected: string[] = []): void {
+  function create(
+    sections: PrerequisiteSection[],
+    selected: string[] = [],
+    selecting = true,
+  ): void {
     fixture = TestBed.createComponent(PrerequisitePickerComponent);
-    fixture.componentRef.setInput('units', units);
+    fixture.componentRef.setInput('sections', sections);
     fixture.componentRef.setInput('selected', selected);
-    fixture.componentRef.setInput('label', 'Nodos que pueden ser prerrequisito');
+    fixture.componentRef.setInput('selecting', selecting);
+    fixture.componentRef.setInput('label', 'Elementos que pueden ser prerrequisito');
     fixture.detectChanges();
     document.body.appendChild(fixture.nativeElement);
   }
 
-  function open(selected: string[] = []): PrerequisitePickerComponent {
-    create(UNITS, selected);
-    return fixture!.componentInstance;
+  function open(selected: string[] = [], sections: PrerequisiteSection[] = SECTIONS): void {
+    create(sections, selected);
   }
 
   function host(): HTMLElement {
     return fixture!.nativeElement as HTMLElement;
   }
 
-  function folds(): HTMLElement[] {
-    return Array.from(host().querySelectorAll<HTMLElement>('.unit-open'));
+  function rowOf(name: string): HTMLElement {
+    const found = Array.from(host().querySelectorAll<HTMLElement>('.row')).find(row =>
+      row.textContent?.includes(name),
+    );
+    if (!found) throw new Error(`No row for ${name}`);
+    return found;
   }
 
-  function leafOf(name: string): HTMLElement {
-    const found = Array.from(host().querySelectorAll<HTMLElement>('.leaf')).find(button =>
-      button.textContent?.includes(name),
-    );
-    if (!found) throw new Error(`No leaf for ${name}`);
-    return found;
+  function rows(): HTMLElement[] {
+    return Array.from(host().querySelectorAll<HTMLElement>('.row'));
   }
 
   /** A pointer click: the browser sends `detail >= 1`, a keyboard activation sends `detail` 0. */
@@ -74,94 +82,114 @@ describe('PrerequisitePickerComponent', () => {
     );
   }
 
-  it('folds and unfolds a unit on a plain click, without picking anything', () => {
-    const component = open();
-    const picked: string[] = [];
-    component.picked.subscribe(id => picked.push(id));
-    component.toggled.subscribe(id => picked.push(id));
+  it('reads the whole course in course order, sections and subsections included', () => {
+    create(SECTIONS, [], false);
 
-    const fold = folds()[0];
-    expect(fold.getAttribute('aria-expanded')).toBe('true');
-    expect(leafOf('Nodo A')).toBeTruthy();
+    expect(rows().map(row => row.textContent?.trim())).toEqual([
+      expect.stringContaining('Unidad 1'),
+      expect.stringContaining('Nodo A'),
+      expect.stringContaining('Nodo B'),
+      expect.stringContaining('Zona 1'),
+      expect.stringContaining('Nodo C'),
+      expect.stringContaining('Unidad 2'),
+      expect.stringContaining('Nodo D'),
+    ]);
+    expect(rowOf('Zona 1').textContent).toContain('Subsección');
+    expect(rowOf('Unidad 2').textContent).toContain('Unidad');
+  });
 
-    pointerClick(fold);
+  it('does not pick nor fold anything while the selection mode is off', () => {
+    create(SECTIONS, ['a'], false);
+    const toggled: string[] = [];
+    fixture!.componentInstance.toggled.subscribe(id => toggled.push(id));
+
+    // Read-only rows are not buttons, so the list offers nothing to activate.
+    expect(host().querySelectorAll('[data-prerequisite-row]').length).toBe(0);
+
+    pointerClick(rowOf('Nodo B'));
+    pointerClick(rowOf('Unidad 1'));
+
+    expect(toggled).toEqual([]);
+    expect(rowOf('Nodo C')).toBeTruthy();
+  });
+
+  it('folds a section on a plain click while selecting, without picking it', () => {
+    open();
+    const toggled: string[] = [];
+    fixture!.componentInstance.toggled.subscribe(id => toggled.push(id));
+
+    const unit = rowOf('Unidad 1');
+    expect(unit.getAttribute('aria-expanded')).toBe('true');
+    expect(rows().length).toBe(7);
+
+    pointerClick(unit);
     fixture!.detectChanges();
 
-    expect(folds()[0].getAttribute('aria-expanded')).toBe('false');
-    expect(folds()[0].textContent).toContain('Cerrada');
-    expect(host().querySelectorAll('.leaf')).toHaveLength(1);
-    expect(picked).toEqual([]);
+    expect(rowOf('Unidad 1').getAttribute('aria-expanded')).toBe('false');
+    expect(rows().map(row => row.textContent?.trim())).toEqual([
+      expect.stringContaining('Unidad 1'),
+      expect.stringContaining('Unidad 2'),
+      expect.stringContaining('Nodo D'),
+    ]);
+    expect(toggled).toEqual([]);
   });
 
-  it('picks only that node on a plain click and adds another one with Ctrl + click', () => {
-    const component = open(['a']);
-    const picked: string[] = [];
+  it('picks a node with a plain click and a section with Ctrl + click', () => {
+    open();
     const toggled: string[] = [];
-    component.picked.subscribe(id => picked.push(id));
-    component.toggled.subscribe(id => toggled.push(id));
+    fixture!.componentInstance.toggled.subscribe(id => toggled.push(id));
 
-    pointerClick(leafOf('Nodo B'));
-    pointerClick(leafOf('Nodo A'), { ctrlKey: true });
+    pointerClick(rowOf('Nodo B'));
+    pointerClick(rowOf('Zona 1'), { ctrlKey: true });
 
-    expect(picked).toEqual(['b']);
-    expect(toggled).toEqual(['a']);
+    expect(toggled).toEqual(['b', 'z1']);
   });
 
-  it('picks like Ctrl + click when the row is activated with the keyboard', () => {
-    const component = open();
-    const picked: string[] = [];
+  it('picks a section when it is activated with the keyboard, since it cannot send a modifier', () => {
+    open();
     const toggled: string[] = [];
-    component.picked.subscribe(id => picked.push(id));
-    component.toggled.subscribe(id => toggled.push(id));
+    fixture!.componentInstance.toggled.subscribe(id => toggled.push(id));
 
     // A button activated with Enter or Space sends a click with `detail` 0.
-    leafOf('Nodo A').click();
+    rowOf('Unidad 2').click();
 
-    expect(toggled).toEqual(['a']);
-    expect(picked).toEqual([]);
+    expect(toggled).toEqual(['u2']);
   });
 
-  it('shows the place in the rule, the tick and the picked state of a chosen node', () => {
-    open(['b', 'a']);
+  it('folds a section with Left and unfolds it with Right', () => {
+    open();
+    const unit = rowOf('Unidad 1');
+    unit.focus();
 
-    const second = leafOf('Nodo A');
+    unit.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    fixture!.detectChanges();
+    expect(rowOf('Unidad 1').getAttribute('aria-expanded')).toBe('false');
+
+    rowOf('Unidad 1').focus();
+    rowOf('Unidad 1').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+    );
+    fixture!.detectChanges();
+    expect(rowOf('Unidad 1').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('shows the place in the rule, the tick and how much of a section is picked', () => {
+    open(['b', 'a', 'c']);
+
+    const second = rowOf('Nodo A');
     expect(second.getAttribute('aria-pressed')).toBe('true');
     expect(second.classList.contains('picked')).toBe(true);
     expect(second.textContent).toContain('2');
     expect(second.getAttribute('aria-label')).toContain('prerrequisito 2');
 
-    const untouched = leafOf('Nodo C');
-    expect(untouched.getAttribute('aria-pressed')).toBe('false');
-    expect(untouched.classList.contains('picked')).toBe(false);
-  });
-
-  it('picks or drops a whole unit from its own button, saying how many nodes it holds', () => {
-    const component = open();
-    const units: PrerequisiteUnit[] = [];
-    component.unitToggled.subscribe(unit => units.push(unit));
-
-    host().querySelector<HTMLElement>('.unit-toggle')?.click();
-
-    expect(units.map(unit => unit.id)).toEqual(['u1']);
-    expect(units[0].leaves).toHaveLength(2);
-  });
-
-  it('reports the whole unit with Ctrl + click on its header, and folds it without the modifier', () => {
-    const component = open();
-    const units: string[] = [];
-    component.unitToggled.subscribe(unit => units.push(unit.id));
-
-    pointerClick(folds()[0], { metaKey: true });
-    fixture!.detectChanges();
-
-    expect(units).toEqual(['u1']);
-    expect(folds()[0].getAttribute('aria-expanded')).toBe('true');
+    expect(rowOf('Unidad 1').textContent).toContain('3 en la regla');
+    expect(rowOf('Unidad 2').getAttribute('aria-pressed')).toBe('false');
   });
 
   it('drops the pick on Esc', () => {
-    const component = open(['a']);
+    open(['a']);
     let cleared = 0;
-    component.cleared.subscribe(() => (cleared += 1));
+    fixture!.componentInstance.cleared.subscribe(() => (cleared += 1));
 
     host()
       .querySelector('.tree')
@@ -173,32 +201,36 @@ describe('PrerequisitePickerComponent', () => {
   it('walks the rows with the arrow keys', () => {
     open(['a']);
 
-    const rows = Array.from(
+    const enabled = Array.from(
       host().querySelectorAll<HTMLElement>('[data-prerequisite-row]:not([disabled])'),
     );
-    expect(rows.length).toBeGreaterThan(1);
-    rows[0].focus();
+    expect(enabled.length).toBeGreaterThan(1);
+    enabled[0].focus();
 
-    rows[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    expect(document.activeElement).toBe(rows[1]);
+    enabled[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(document.activeElement).toBe(enabled[1]);
 
-    rows[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-    expect(document.activeElement).toBe(rows[rows.length - 1]);
+    enabled[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    expect(document.activeElement).toBe(enabled[enabled.length - 1]);
   });
 
-  it('shows a blocked node with the reason and never picks it', () => {
-    create([{ id: 'u1', name: 'Unidad 1', leaves: [{ id: 'x', name: 'Nodo X', blocked: true }] }]);
-    const component = fixture!.componentInstance;
-    const picked: string[] = [];
-    component.picked.subscribe(id => picked.push(id));
-    component.toggled.subscribe(id => picked.push(id));
+  it('shows a blocked element with the reason and never picks it', () => {
+    create([
+      {
+        element: { id: 'u1', kind: 'section', name: 'Unidad 1', path: '', blocked: false },
+        nodes: [{ id: 'x', kind: 'node', name: 'Nodo X', path: '', blocked: true }],
+        sections: [],
+      },
+    ]);
+    const toggled: string[] = [];
+    fixture!.componentInstance.toggled.subscribe(id => toggled.push(id));
 
-    const blocked = leafOf('Nodo X');
+    const blocked = rowOf('Nodo X');
     expect((blocked as HTMLButtonElement).disabled).toBe(true);
     expect(blocked.textContent).toContain('cerraría un ciclo');
 
     blocked.click();
 
-    expect(picked).toEqual([]);
+    expect(toggled).toEqual([]);
   });
 });

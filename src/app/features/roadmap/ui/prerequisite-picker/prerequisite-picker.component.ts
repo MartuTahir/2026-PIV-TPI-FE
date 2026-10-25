@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,152 +18,124 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import type { PrerequisiteOption, PrerequisiteSection } from '../../domain/prerequisite-options';
 
-/** A node a rule can require. */
-export interface PrerequisiteLeaf {
+/** One line of the picker: a section (unit or subsection) or a node it holds. */
+export interface PrerequisiteRow {
+  readonly kind: 'section' | 'node';
+  /** Nesting of the row: 0 for a unit, 1 for its nodes and subsections, and so on. */
+  readonly depth: number;
   readonly id: string;
   readonly name: string;
-  /** Unit or reason printed under the name; empty when there is nothing to add. */
-  readonly note?: string;
+  /** Parent path of a section, empty on a node. */
+  readonly path: string;
   /** Requiring it would close a cycle: shown, never pickable. */
   readonly blocked: boolean;
-}
-
-/** A unit of the list: its header folds and unfolds its nodes. */
-export interface PrerequisiteUnit {
-  readonly id: string;
-  readonly name: string;
-  readonly leaves: readonly PrerequisiteLeaf[];
+  /** Elements already in the rule inside a section, nested ones included; 0 on a node. */
+  readonly inside: number;
 }
 
 /**
- * The elements a rule can require, listed by unit, picked the way the map's graph is picked:
+ * The elements a node rule can require, listed by unit and subsection and picked the way the map's
+ * graph is picked. Sections and subsections are elements of their own: the rule may require a whole
+ * section instead of its nodes.
  *
- * - a plain click on a unit folds or unfolds it, and never picks anything;
- * - Ctrl / Cmd + click on a node adds it to the rule or takes it out, as many as the teacher wants;
- * - a plain click on a node makes the rule that node alone, exactly as a click on the graph
- *   replaces the pick;
- * - Ctrl / Cmd + click on a unit (or its own button) adds every node of that unit, or removes them.
+ * The list only picks while the caller is selecting (`selecting`):
  *
- * What is picked carries the accent outline, its 1-based place in the rule and its state in words
- * and through `aria-pressed`, so the pick never depends on colour. The keyboard does the same:
- * arrows walk the rows, Enter / Space pick like Ctrl + click (they arrive as a click with
- * `detail === 0`) and Esc clears the pick. The list only paints and reports: the rule belongs to
- * the caller.
+ * - a plain click on a section folds or unfolds it and never picks it;
+ * - Ctrl / Cmd + click, or Enter / Space on the focused row, adds any element (node, section or
+ *   subsection) to the rule or takes it out;
+ * - a plain click on a node does the same, since a node has nothing to fold;
+ * - the arrows walk the rows, Left / Right fold a section and Esc leaves the pick.
+ *
+ * Outside that mode the list is read-only: every section is open, the chosen elements keep their
+ * place in the rule and nothing changes on a click. What is picked always carries the accent
+ * outline, its 1-based place and `aria-pressed`, so the pick never depends on colour. The list only
+ * paints and reports: the rule belongs to the caller.
  */
 @Component({
   selector: 'app-prerequisite-picker',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericBadge, GenericButtonStyle, GenericIcon, TPipe],
+  imports: [GenericBadge, GenericButtonStyle, GenericIcon, NgTemplateOutlet, TPipe],
   template: `
     <div class="tree" role="group" [attr.aria-label]="label()" (keydown)="onKeydown($event)">
-      @for (unit of units(); track unit.id) {
-        <section class="unit">
-          <div class="unit-head">
-            <!-- The unit is a fold: a plain click opens or closes it, never picks it. -->
-            <button
-              type="button"
-              genericButton
-              variant="quiet"
-              size="sm"
-              class="unit-open"
-              data-prerequisite-row
-              [attr.aria-expanded]="isOpen(unit.id)"
-              [attr.aria-controls]="listId(unit)"
-              [attr.aria-label]="openLabel(unit)"
-              (click)="onUnitClick($event, unit)"
-            >
-              <generic-icon [name]="foldIcon(unit)" [size]="16" />
-              <span class="unit-name">{{ unit.name }}</span>
-              <span class="unit-state">
-                {{
-                  (isOpen(unit.id)
-                    ? 'requirementsPicker.tree.open'
-                    : 'requirementsPicker.tree.closed'
-                  ) | t
-                }}
-              </span>
-              @if (pickedCount(unit) > 0) {
-                <generic-badge size="sm" tone="gold">
-                  {{ 'requirementsPicker.tree.unitPicked' | t: { n: pickedCount(unit) } }}
-                </generic-badge>
-              }
-            </button>
-            @if (selectableIds(unit).length > 0) {
-              <!-- The same pick with the keyboard and without the modifier: the whole unit at once. -->
-              <button
-                type="button"
-                genericButton
-                variant="quiet"
-                size="sm"
-                class="unit-toggle"
-                data-prerequisite-row
-                [attr.aria-pressed]="allPicked(unit)"
-                [attr.aria-label]="unitToggleLabel(unit)"
-                (click)="onUnitToggle(unit)"
-              >
-                <generic-icon [name]="unitToggleIcon(unit)" [size]="16" />
-                <span class="unit-toggle-text">
-                  {{
-                    (allPicked(unit)
-                      ? 'requirementsPicker.tree.unitRemoveAll'
-                      : 'requirementsPicker.tree.unitAddAll'
-                    ) | t
-                  }}
-                </span>
-              </button>
-            }
-          </div>
-
-          @if (isOpen(unit.id)) {
-            <ul class="leaves" [id]="listId(unit)">
-              @for (leaf of unit.leaves; track leaf.id) {
-                <li>
-                  <button
-                    type="button"
-                    genericButton
-                    variant="quiet"
-                    size="sm"
-                    class="leaf"
-                    data-prerequisite-row
-                    [class.picked]="isPicked(leaf.id)"
-                    [attr.aria-pressed]="isPicked(leaf.id)"
-                    [attr.aria-label]="leafLabel(leaf)"
-                    [disabled]="leaf.blocked"
-                    (click)="onLeafClick($event, leaf)"
-                  >
-                    @if (isPicked(leaf.id)) {
-                      <!-- The place in the rule and a tick: the pick is never colour only. -->
-                      <span class="order" aria-hidden="true">{{ orderOf(leaf.id) }}</span>
-                      <generic-icon name="check" [size]="14" />
-                    }
-                    <span class="leaf-name">{{ leaf.name }}</span>
-                    @if (leaf.blocked) {
-                      <span class="leaf-note">{{ 'requirementsPicker.tree.blocked' | t }}</span>
-                    } @else if (leaf.note) {
-                      <span class="leaf-note">{{ leaf.note }}</span>
-                    }
-                  </button>
-                </li>
-              }
-            </ul>
-          }
-        </section>
+      @if (selecting()) {
+        <p class="mode-hint" role="status">{{ 'requirementsPicker.tree.selectingHint' | t }}</p>
+      }
+      @for (row of rows(); track row.id) {
+        @if (selecting()) {
+          <button
+            type="button"
+            genericButton
+            variant="quiet"
+            size="sm"
+            class="row"
+            [class.section-row]="row.kind === 'section'"
+            [class.picked]="isPicked(row.id)"
+            [style.--row-depth]="row.depth"
+            data-prerequisite-row
+            [attr.data-prerequisite-id]="row.id"
+            [attr.aria-pressed]="isPicked(row.id)"
+            [attr.aria-expanded]="row.kind === 'section' ? isOpen(row.id) : null"
+            [attr.aria-label]="rowLabel(row)"
+            [disabled]="row.blocked"
+            (click)="onRowClick($event, row)"
+          >
+            <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
+          </button>
+        } @else {
+          <!-- Read-only: the rule is read, not picked, until the mode starts. -->
+          <span
+            class="row static"
+            [class.section-row]="row.kind === 'section'"
+            [class.picked]="isPicked(row.id)"
+            [style.--row-depth]="row.depth"
+          >
+            <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
+          </span>
+        }
       }
     </div>
+
+    <ng-template #rowBody let-row>
+      @if (isPicked(row.id)) {
+        <!-- The place in the rule and a tick: the pick is never colour only. -->
+        <span class="order" aria-hidden="true">{{ orderOf(row.id) }}</span>
+        <generic-icon name="check" [size]="14" />
+      }
+      @if (row.kind === 'section' && selecting()) {
+        <generic-icon [name]="foldIcon(row)" [size]="16" />
+      }
+      <span class="row-name">{{ row.name }}</span>
+      @if (row.kind === 'section') {
+        <span class="row-tag">
+          {{
+            (row.depth === 0
+              ? 'requirementsPicker.tree.unitTag'
+              : 'requirementsPicker.tree.subsectionTag'
+            ) | t
+          }}
+        </span>
+        @if (row.path) {
+          <span class="row-note">{{ row.path }}</span>
+        }
+        @if (row.inside > 0) {
+          <generic-badge size="sm" tone="gold">
+            {{ 'requirementsPicker.tree.unitPicked' | t: { n: row.inside } }}
+          </generic-badge>
+        }
+      }
+      @if (row.blocked) {
+        <span class="row-note">{{ 'requirementsPicker.tree.blocked' | t }}</span>
+      }
+    </ng-template>
   `,
   styles: `
     :host {
       display: block;
     }
     .tree {
-      display: grid;
-      gap: var(--space-2);
-      min-width: 0;
-    }
-    /* One card per unit, so the units read apart and their nodes read as part of the unit. */
-    .unit {
       display: grid;
       gap: var(--space-1);
       min-width: 0;
@@ -171,56 +144,20 @@ export interface PrerequisiteUnit {
       border-radius: var(--radius-card);
       background: var(--tpi-surface);
     }
-    .unit-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-1);
-      min-width: 0;
-    }
-    .unit-open {
-      display: flex;
-      flex: 1 1 auto;
-      align-items: center;
-      justify-content: flex-start;
-      gap: var(--space-2);
-      min-width: 0;
-      text-align: start;
-      white-space: normal;
-    }
-    .unit-name {
-      min-width: 0;
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
-    /* Open or closed in words: the arrow alone would be a shape to learn. */
-    .unit-state {
+    .mode-hint {
+      margin: 0 0 var(--space-1);
       color: var(--tpi-text-secondary);
       font-size: var(--fs-micro);
     }
-    .unit-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-1);
-      white-space: normal;
-    }
-    /* The nodes hang from the unit: indented, with a guide line. */
-    .leaves {
-      display: grid;
-      gap: var(--space-1);
-      min-width: 0;
-      margin: 0;
-      padding: 0 0 0 var(--space-3);
-      border-inline-start: 2px solid var(--tpi-border);
-      list-style: none;
-    }
-    .leaf {
+    /* One row per element, indented by its nesting: a subsection hangs from its unit. */
+    .row,
+    .row.static {
       display: flex;
       align-items: center;
       gap: var(--space-2);
       width: 100%;
       min-width: 0;
+      margin-inline-start: calc(var(--space-3) * var(--row-depth, 0));
       /* The ring is drawn with the border, so the kit keeps the shadow and the outline it uses
          for hover and focus. */
       border: 2px solid transparent;
@@ -228,8 +165,14 @@ export interface PrerequisiteUnit {
       text-align: start;
       white-space: normal;
     }
+    .row.static {
+      padding: var(--space-1) var(--space-2);
+    }
+    .section-row {
+      font-weight: 600;
+    }
     /* The pick reads like the graph's: the accent ring, the number and the tick, never colour only. */
-    .leaf.picked {
+    .row.picked {
       border-color: var(--tpi-warning);
       background: color-mix(in srgb, var(--tpi-warning) 12%, transparent);
     }
@@ -246,13 +189,20 @@ export interface PrerequisiteUnit {
       font-size: var(--fs-micro);
       font-weight: 700;
     }
-    .leaf-name {
+    .row-name {
       min-width: 0;
       overflow-wrap: anywhere;
     }
-    .leaf-note {
+    .row-tag {
+      flex: 0 0 auto;
       color: var(--tpi-text-secondary);
       font-size: var(--fs-micro);
+      font-weight: 400;
+    }
+    .row-note {
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-micro);
+      font-weight: 400;
       overflow-wrap: anywhere;
     }
   `,
@@ -261,31 +211,47 @@ export class PrerequisitePickerComponent {
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  /** Units to draw, in course order. */
-  readonly units = input.required<readonly PrerequisiteUnit[]>();
+  /** Sections to draw, in course order, with their nodes and their own subsections. */
+  readonly sections = input.required<readonly PrerequisiteSection[]>();
   /** Ids of the elements the rule already requires, in the order they will be saved. */
   readonly selected = input<readonly string[]>([]);
+  /** Whether the teacher is choosing: outside it the list is read-only and every section is open. */
+  readonly selecting = input(false);
   /** Accessible name of the whole list. */
   readonly label = input('');
 
-  /** A plain click on a node: the rule becomes that node alone. */
-  readonly picked = output<string>();
-  /** Ctrl / Cmd + click, Enter or Space: the node joins the rule or leaves it. */
+  /** Ctrl / Cmd + click, Enter or Space, or a plain click on a node: the element joins or leaves. */
   readonly toggled = output<string>();
-  /** Ctrl / Cmd + click on a unit or its own button: all of its nodes join or leave at once. */
-  readonly unitToggled = output<PrerequisiteUnit>();
   /** Esc: the caller drops the pick it owns. */
   readonly cleared = output<void>();
 
-  /** Units the teacher closed; a unit starts open, so its nodes are read without a step. */
+  /** Sections the teacher closed; one starts open, so its content is read without a step. */
   private readonly closed = signal<ReadonlySet<string>>(new Set<string>());
 
   private readonly orders = computed(
     () => new Map(this.selected().map((id, index) => [id, index + 1])),
   );
 
-  isOpen(unitId: string): boolean {
-    return !this.closed().has(unitId);
+  /** Every visible line, flattened depth first: a section, its nodes and then its subsections. */
+  readonly rows = computed<readonly PrerequisiteRow[]>(() => {
+    const rows: PrerequisiteRow[] = [];
+    const visit = (sections: readonly PrerequisiteSection[], depth: number): void => {
+      for (const section of sections) {
+        rows.push({
+          ...this.rowOf(section.element, 'section', depth),
+          inside: this.insideCount(section),
+        });
+        if (!this.isOpen(section.element.id)) continue;
+        for (const node of section.nodes) rows.push(this.rowOf(node, 'node', depth + 1));
+        visit(section.sections, depth + 1);
+      }
+    };
+    visit(this.sections(), 0);
+    return rows;
+  });
+
+  isOpen(sectionId: string): boolean {
+    return !this.selecting() || !this.closed().has(sectionId);
   }
 
   isPicked(id: string): boolean {
@@ -297,93 +263,50 @@ export class PrerequisitePickerComponent {
     return this.orders().get(id) ?? 0;
   }
 
-  /** The nodes of the unit the rule can take: a blocked one is never counted nor picked. */
-  selectableIds(unit: PrerequisiteUnit): string[] {
-    return unit.leaves.filter(leaf => !leaf.blocked).map(leaf => leaf.id);
-  }
-
-  pickedCount(unit: PrerequisiteUnit): number {
-    return this.selectableIds(unit).filter(id => this.isPicked(id)).length;
-  }
-
-  allPicked(unit: PrerequisiteUnit): boolean {
-    const ids = this.selectableIds(unit);
-    return ids.length > 0 && ids.every(id => this.isPicked(id));
-  }
-
-  listId(unit: PrerequisiteUnit): string {
-    return `prerequisite-unit-${unit.id}`;
-  }
-
-  /** Arrow of the fold: it points at the state the click gives the unit. */
-  protected foldIcon(unit: PrerequisiteUnit): GenericIconName {
-    return this.isOpen(unit.id) ? 'arrow-down' : 'arrow-right';
-  }
-
-  /** Tick when the whole unit is already in the rule, a plus when none or some of it is. */
-  protected unitToggleIcon(unit: PrerequisiteUnit): GenericIconName {
-    return this.allPicked(unit) ? 'check' : 'plus';
-  }
-
-  /** Accessible name of the fold: it says what the click does, not only the state it has. */
-  openLabel(unit: PrerequisiteUnit): string {
-    return this.i18n.t(
-      this.isOpen(unit.id)
-        ? 'requirementsPicker.tree.openAria'
-        : 'requirementsPicker.tree.closedAria',
-      { name: unit.name },
-    );
-  }
-
-  unitToggleLabel(unit: PrerequisiteUnit): string {
-    return this.i18n.t(
-      this.allPicked(unit)
-        ? 'requirementsPicker.tree.unitRemoveAllAria'
-        : 'requirementsPicker.tree.unitAddAllAria',
-      { name: unit.name },
-    );
-  }
-
-  /** Accessible name of a node: its name, the unit it lives in and its place in the rule. */
-  leafLabel(leaf: PrerequisiteLeaf): string {
-    const order = this.orderOf(leaf.id);
-    const orderText = order
-      ? ` · ${this.i18n.t('requirementsPicker.tree.leafOrder', { n: order })}`
-      : '';
-    const note = leaf.blocked || !leaf.note ? '' : ` · ${leaf.note}`;
-    return `${leaf.name}${note}${orderText}`;
-  }
-
-  /** A click on the unit header: with a modifier it picks the unit, without it folds the unit. */
-  onUnitClick(event: MouseEvent, unit: PrerequisiteUnit): void {
-    if (event.ctrlKey || event.metaKey) {
-      event.preventDefault();
-      this.pickUnit(unit);
-      return;
-    }
-    this.toggleOpen(unit.id);
-  }
-
-  /** The unit's own button: the same pick as Ctrl + click, with the keyboard alone. */
-  onUnitToggle(unit: PrerequisiteUnit): void {
-    this.pickUnit(unit);
+  /** Arrow of the fold: it points at the state the click gives the section. */
+  protected foldIcon(row: PrerequisiteRow): GenericIconName {
+    return this.isOpen(row.id) ? 'arrow-down' : 'arrow-right';
   }
 
   /**
-   * A click on a node. A keyboard activation arrives as a click with `detail === 0`, which is the
-   * graph's "Space / Enter the focused node" and picks it the way Ctrl + click does.
+   * Accessible name of a row: what it is, where it lives, its place in the rule, whether it can be
+   * picked and what a click does with it.
    */
-  onLeafClick(event: MouseEvent, leaf: PrerequisiteLeaf): void {
-    if (leaf.blocked) return;
-    const pickLikeModifier = event.ctrlKey || event.metaKey || event.detail === 0;
-    if (pickLikeModifier) {
-      this.toggled.emit(leaf.id);
-      return;
-    }
-    this.picked.emit(leaf.id);
+  rowLabel(row: PrerequisiteRow): string {
+    const parts = [row.name];
+    if (row.path) parts.push(row.path);
+    parts.push(
+      this.i18n.t(
+        row.kind === 'section'
+          ? row.depth === 0
+            ? 'requirementsPicker.tree.unitTag'
+            : 'requirementsPicker.tree.subsectionTag'
+          : 'requirementsPicker.tree.nodeTag',
+      ),
+    );
+    const order = this.orderOf(row.id);
+    if (order) parts.push(this.i18n.t('requirementsPicker.tree.leafOrder', { n: order }));
+    if (row.blocked) parts.push(this.i18n.t('requirementsPicker.tree.blocked'));
+    else parts.push(this.i18n.t('requirementsPicker.tree.pickHint'));
+    return parts.join(' · ');
   }
 
-  /** Arrows walk the rows, Home / End go to the ends and Esc drops the pick. */
+  /**
+   * A click on a row. Without a modifier a section folds and a node is picked; with Ctrl / Cmd any
+   * element is picked, and so is a section activated with the keyboard (`detail === 0`), which has
+   * no way to send the modifier.
+   */
+  onRowClick(event: MouseEvent, row: PrerequisiteRow): void {
+    if (row.blocked) return;
+    const picks = row.kind === 'node' || event.ctrlKey || event.metaKey || event.detail === 0;
+    if (picks) {
+      this.toggled.emit(row.id);
+      return;
+    }
+    this.toggleOpen(row.id);
+  }
+
+  /** Arrows walk the rows, Left / Right fold a section, Home / End go to the ends and Esc leaves. */
   onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -411,6 +334,10 @@ export class PrerequisitePickerComponent {
       case 'End':
         next = rows.length - 1;
         break;
+      case 'ArrowLeft':
+      case 'ArrowRight':
+        this.foldFromKey(event, rows[current]);
+        return;
       default:
         return;
     }
@@ -418,15 +345,47 @@ export class PrerequisitePickerComponent {
     rows[Math.min(Math.max(next, 0), rows.length - 1)].focus();
   }
 
-  private toggleOpen(unitId: string): void {
-    const closed = new Set(this.closed());
-    if (closed.has(unitId)) closed.delete(unitId);
-    else closed.add(unitId);
-    this.closed.set(closed);
+  private rowOf(
+    option: PrerequisiteOption,
+    kind: 'section' | 'node',
+    depth: number,
+  ): PrerequisiteRow {
+    return {
+      kind,
+      depth,
+      id: option.id,
+      name: option.name,
+      path: option.path,
+      blocked: option.blocked,
+      inside: 0,
+    };
   }
 
-  private pickUnit(unit: PrerequisiteUnit): void {
-    if (this.selectableIds(unit).length === 0) return;
-    this.unitToggled.emit(unit);
+  /** Elements of the rule inside a section, its subsections included, whether they are open or not. */
+  private insideCount(section: PrerequisiteSection): number {
+    const own =
+      (this.isPicked(section.element.id) ? 1 : 0) +
+      section.nodes.filter(node => this.isPicked(node.id)).length;
+    return own + section.sections.reduce((total, child) => total + this.insideCount(child), 0);
+  }
+
+  /** Left folds what is open, Right unfolds what is closed; on a node it only walks. */
+  private foldFromKey(event: KeyboardEvent, focused: HTMLElement | undefined): void {
+    const id = focused?.getAttribute('data-prerequisite-id');
+    if (!id) return;
+    const row = this.rows().find(candidate => candidate.id === id);
+    if (row?.kind !== 'section') return;
+    const open = this.isOpen(id);
+    if (event.key === 'ArrowLeft' ? !open : open) return;
+    event.preventDefault();
+    this.toggleOpen(id);
+  }
+
+  private toggleOpen(sectionId: string): void {
+    if (!this.selecting()) return;
+    const closed = new Set(this.closed());
+    if (closed.has(sectionId)) closed.delete(sectionId);
+    else closed.add(sectionId);
+    this.closed.set(closed);
   }
 }

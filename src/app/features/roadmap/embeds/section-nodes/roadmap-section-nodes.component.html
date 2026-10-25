@@ -187,7 +187,7 @@
       [hideNodeType]="
         e.nodeType === 'theoretical-challenge' || e.nodeType === 'practical-challenge'
       "
-      [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
+      [ruleOptions]="editingRuleOptions()"
       [initialRuleIds]="e.nodeId ? savedPrerequisitesOf(e.nodeId) : []"
       [initialRuleMode]="e.nodeId ? savedModeOf(e.nodeId) : 'AND'"
       [initialRule]="e.nodeId ? savedRuleOf(e.nodeId) : undefined"

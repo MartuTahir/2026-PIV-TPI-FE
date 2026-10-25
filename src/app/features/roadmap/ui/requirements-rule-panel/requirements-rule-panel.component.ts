@@ -64,24 +64,26 @@ export function ruleOperandRowId(operand: RequirementDraftNode): string {
 /**
  * The first-level operands of a draft as the panel paints them, numbered in the order they will be
  * saved. Shared by the screens that build a rule with the picker, so the same draft always reads
- * the same way wherever it is shown.
+ * the same way wherever it is shown. `kindOf` says whether an element is a node or a whole unit,
+ * since a draft only carries ids.
  */
 export function requirementOperandRows(
   draft: RequirementDraft,
   nameOf: (itemId: string) => string,
   labelOf: (groupId: number) => string,
+  kindOf: (itemId: string) => RequirementsRuleRow['kind'] = () => 'node',
 ): RequirementsRuleOperand[] {
   const order = new Map(draftLeafIds(draft).map((itemId, index) => [itemId, index + 1]));
   const memberOf = (operand: RequirementDraftNode): RequirementsRuleMember =>
     operand.kind === 'group'
       ? { id: ruleOperandRowId(operand), kind: 'group', name: labelOf(operand.id) }
-      : { id: operand.itemId, kind: 'node', name: nameOf(operand.itemId) };
+      : { id: operand.itemId, kind: kindOf(operand.itemId), name: nameOf(operand.itemId) };
   return draft.operands.map((operand): RequirementsRuleOperand => {
     if (operand.kind === 'leaf') {
       return {
         id: operand.itemId,
         name: nameOf(operand.itemId),
-        kind: 'node',
+        kind: kindOf(operand.itemId),
         order: order.get(operand.itemId),
       };
     }

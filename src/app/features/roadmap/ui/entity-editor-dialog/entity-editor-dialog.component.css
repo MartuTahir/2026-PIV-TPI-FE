@@ -66,9 +66,17 @@
   margin-top: var(--space-3);
 }
 
+/* Opening, finishing and dropping the selection sit above the list, where the mode is read. */
+.rule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+
 .rule-cancel {
   justify-self: start;
-  margin-top: var(--space-1);
 }
 
 .field-full {

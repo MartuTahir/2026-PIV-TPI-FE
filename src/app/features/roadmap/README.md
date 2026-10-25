@@ -236,17 +236,25 @@ mapa, que muestra el resumen de la regla guardada y el enlace «Elegir prerrequi
 La pestaña «Reglas» de `EntityEditorDialogComponent` (que abre el editor de nodos de `RoadmapSectionNodesComponent`)
 usa `PrerequisitePickerComponent` y elige con el mismo modelo que el grafo del mapa:
 
-- **Unidades**: los candidatos se agrupan por unidad (`RuleCandidate.unitId` / `unitName`) y cada unidad se abre o
-  se cierra con un clic simple, con `aria-expanded` y el estado en palabras.
-- **Selección**: `Ctrl`/`Cmd` + clic en un nodo lo suma o lo quita; en una unidad (o con su botón «Sumar todos»)
-  suma o quita todos sus nodos. El clic simple en un nodo deja la regla con ese nodo solo, como en el grafo.
-  Teclado: flechas mueven el foco, `Enter`/`Espacio` eligen como `Ctrl` + clic y `Esc` descarta la selección.
+- **Candidatos**: `domain/prerequisite-options.ts` arma el árbol desde `store.sections()` con `withSubsections`: todos
+  los nodos obligatorios del curso —sin importar la unidad ni el orden, PR #1424— y, además, cada unidad y
+  subsección como elemento propio. Quedan afuera el nodo dueño de la regla, los nodos opcionales y los boundary.
+  Un candidato que cerraría un ciclo `requires` se muestra deshabilitado con el motivo, salvo que ya estuviera
+  guardado, para poder quitarlo.
+- **Modo selección**: la pestaña tiene un botón «Elegir prerrequisitos»; mientras está activo el drawer no se cierra
+  con un clic afuera (`dismissable` en `false`) y `Esc` sale del modo sin descartar lo elegido. Un clic simple en
+  una unidad o subsección la abre o cierra; `Ctrl`/`Cmd` + clic suma o quita cualquier elemento (nodo, unidad o
+  subsección), igual que `Enter`/`Espacio` en la fila enfocada; un clic simple en un nodo también lo suma o quita.
+  «Terminar selección» vuelve al modo normal conservando lo elegido. Fuera del modo la lista es de solo lectura:
+  todas las secciones abiertas y ningún clic cambia nada.
 - **Estado visible**: los elegidos llevan contorno de acento, número de orden y `aria-pressed`; nunca depende solo
   del color.
 - **Panel y acción final**: `RequirementsRulePanelComponent` lista lo elegido con su ×, el selector Y/O con dos o
-  más y la acción «Crear regla» / «Crear grupo de reglas» (operadores mezclados). El contorno y la selección son
-  transitorios: confirmar, descartar o cerrar el drawer los limpia, y la regla queda en el formulario hasta
-  «Guardar», que la escribe con `RoadmapStore.saveRules` (árbol solo cuando hay grupos).
+  más y la acción «Crear regla» / «Crear grupo de reglas» (operadores mezclados). El contorno es transitorio:
+  confirmar, terminar, descartar o cerrar el drawer lo apagan; lo elegido queda en la regla hasta «Guardar», y
+  descartar o cerrar además la devuelven a lo que el nodo tenía guardado. El árbol `RuleGroup` se usa cuando hay
+  grupos, XP mínimo o cuando la regla nombra una sección (el contrato resuelve el tipo de la hoja `{ elementId }`
+  por id).
 
 `/roadmap/teacher/course/:id` queda como el mapa de la materia (sin edición de unidades); las rutas viejas del
 editor de lista redirigen ahí.

@@ -71,6 +71,11 @@ import {
 } from '../../data-access/roadmap/roadmap.models';
 import { combinedRuleOf, describeRuleTree, isRuleGroup } from '../../domain/rule-tree';
 import {
+  NO_PREREQUISITE_OPTIONS,
+  prerequisiteOptionsOf,
+  type PrerequisiteOptions,
+} from '../../domain/prerequisite-options';
+import {
   connectionsWithoutBoundary,
   nodeRuleCandidates,
   prerequisitesOf,
@@ -317,6 +322,16 @@ export class RoadmapSectionNodesComponent {
   });
 
   readonly editing = signal<Editing | null>(null);
+  /**
+   * What the rule of the node being edited can require: every mandatory node of the course, plus
+   * every unit and subsection. Recomputed only when the roadmap or the open node changes.
+   */
+  readonly editingRuleOptions = computed<PrerequisiteOptions>(() => {
+    const nodeId = this.editing()?.nodeId;
+    return nodeId
+      ? prerequisiteOptionsOf(this.store.sections(), this.store.connections(), nodeId)
+      : NO_PREREQUISITE_OPTIONS;
+  });
   readonly wizardSectionId = signal<string | null>(null);
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly wizardSaving = signal(false);

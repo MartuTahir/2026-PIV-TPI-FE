@@ -1,8 +1,10 @@
+<!-- The rule is half-built while selecting: a click outside must not throw it away (dismissable). -->
 <generic-drawer
   [closeLabel]="'common.actions.close' | t"
   [open]="true"
   size="lg"
   [title]="heading() || ('entityEditor.defaultHeading' | t)"
+  [dismissable]="!selecting()"
   (closed)="closeDialog()"
 >
   <!-- Always present, so a notice that appears later is announced; the callouts are not live. -->
@@ -557,14 +559,47 @@
         } @else {
           <p class="field-hint">{{ 'entityEditor.rulesPicker.hint' | t }}</p>
 
-          <!-- The pick works as the map's: a plain click folds a unit, Ctrl / Cmd + click picks. -->
+          <!--
+            The same button opens and closes the mode, so the focus stays on it. While it is on, a
+            click outside the drawer does not close it and the pick can be dropped from here.
+          -->
+          <div class="rule-actions">
+            <generic-button
+              size="sm"
+              [variant]="selecting() ? 'secondary' : 'primary'"
+              (click)="toggleRuleSelection()"
+            >
+              {{
+                (selecting()
+                  ? 'entityEditor.rulesPicker.finishSelection'
+                  : 'entityEditor.rulesPicker.startSelection'
+                ) | t
+              }}
+            </generic-button>
+            @if (selecting()) {
+              <button
+                type="button"
+                genericButton
+                variant="quiet"
+                size="sm"
+                class="rule-cancel"
+                (click)="cancelRuleSelection()"
+              >
+                {{ 'entityEditor.rulesPicker.cancelSelection' | t }}
+              </button>
+            }
+          </div>
+
+          <!--
+            Sections and subsections are picked as elements of their own, besides the nodes.
+            While selecting: a plain click folds a section, Ctrl / Cmd + click picks any element.
+          -->
           <app-prerequisite-picker
             [label]="'entityEditor.rulesPicker.unitsLabel' | t"
-            [units]="ruleUnits()"
-            [selected]="picking() ? ruleLeafIds() : []"
-            (picked)="pickRuleLeaf($event)"
+            [sections]="ruleOptions().sections"
+            [selected]="selecting() ? ruleLeafIds() : []"
+            [selecting]="selecting()"
             (toggled)="toggleRuleLeaf($event)"
-            (unitToggled)="toggleRuleUnit($event)"
             (cleared)="cancelRuleSelection()"
           />
 
@@ -574,29 +609,13 @@
             [rows]="ruleRows()"
             [marked]="ruleMarked()"
             [mode]="ruleMode()"
-            [editing]="picking()"
+            [editing]="selecting()"
             [summary]="ruleSummary()"
-            [submitLabel]="ruleSubmitLabel()"
-            [submitDisabled]="ruleRows().length === 0"
             (mark)="markRuleOperand($event)"
             (group)="groupRuleOperands($event)"
             (remove)="removeRuleOperand($event)"
             (modeChange)="setRuleMode($event)"
-            (submitRule)="confirmRule()"
           />
-
-          @if (picking()) {
-            <button
-              type="button"
-              genericButton
-              variant="quiet"
-              size="sm"
-              class="rule-cancel"
-              (click)="cancelRuleSelection()"
-            >
-              {{ 'entityEditor.rulesPicker.cancelSelection' | t }}
-            </button>
-          }
 
           <p class="tpi-sr-only" aria-live="polite">{{ ruleAnnouncement() }}</p>
         }

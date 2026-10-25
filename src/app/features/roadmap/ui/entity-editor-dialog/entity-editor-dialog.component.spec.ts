@@ -8,6 +8,7 @@ import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import type { MaterialChoices, RuleGroup } from '../../data-access/roadmap/roadmap.models';
+import type { PrerequisiteOptions } from '../../domain/prerequisite-options';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import { EntityEditorDialogComponent, type EditorResult } from './entity-editor-dialog.component';
 import { isoToLocalDateTime, todayFieldValue } from './editor-mappers';
@@ -778,9 +779,28 @@ describe('EntityEditorDialogComponent — prerequisites picked like the map (HU-
   });
 
   /**
-   * The node lists two candidates of the same unit and saves `a` as its only prerequisite.
-   * `initialRule` is what the host sends when the saved rule has groups.
+   * The node can require any mandatory node of the course and any unit or subsection. Unit 1 holds
+   * two of them, and the node saves `a` as its only prerequisite. `initialRule` is what the host
+   * sends when the saved rule has groups.
    */
+  const OPTIONS: PrerequisiteOptions = {
+    sections: [
+      {
+        element: { id: 'u1', kind: 'section', name: 'Unidad 1', path: '', blocked: false },
+        nodes: [
+          { id: 'a', kind: 'node', name: 'Nodo a', path: '', blocked: false },
+          { id: 'b', kind: 'node', name: 'Nodo b', path: '', blocked: false },
+        ],
+        sections: [],
+      },
+    ],
+    elements: [
+      { id: 'u1', kind: 'section', name: 'Unidad 1', path: '', blocked: false },
+      { id: 'a', kind: 'node', name: 'Nodo a', path: '', blocked: false },
+      { id: 'b', kind: 'node', name: 'Nodo b', path: '', blocked: false },
+    ],
+  };
+
   async function openNode(
     options: { rulesCombined?: boolean; initialRule?: RuleGroup } = {},
   ): Promise<void> {
@@ -790,10 +810,7 @@ describe('EntityEditorDialogComponent — prerequisites picked like the map (HU-
     fixture.componentRef.setInput('initialTitle', 'Final');
     fixture.componentRef.setInput('initialNodeType', 'boss');
     fixture.componentRef.setInput('isNew', false);
-    fixture.componentRef.setInput('ruleCandidates', [
-      { id: 'a', name: 'Nodo a', unitId: 'u1', unitName: 'Unidad 1', blocked: false },
-      { id: 'b', name: 'Nodo b', unitId: 'u1', unitName: 'Unidad 1', blocked: false },
-    ]);
+    fixture.componentRef.setInput('ruleOptions', OPTIONS);
     fixture.componentRef.setInput('initialRuleIds', ['a']);
     fixture.componentRef.setInput('initialRuleMode', 'AND');
     fixture.componentRef.setInput('rulesCombined', options.rulesCombined ?? false);
@@ -808,11 +825,20 @@ describe('EntityEditorDialogComponent — prerequisites picked like the map (HU-
     return fixture.nativeElement as HTMLElement;
   }
 
-  function leafOf(name: string): HTMLElement {
-    const found = Array.from(root().querySelectorAll<HTMLElement>('.leaf')).find(button =>
-      button.textContent?.includes(name),
+  /** Starts the selection mode: the list only picks from then on. */
+  function startSelection(): void {
+    const start = Array.from(root().querySelectorAll<HTMLElement>('generic-button')).find(button =>
+      button.textContent?.includes('Elegir prerrequisitos'),
     );
-    if (!found) throw new Error(`No leaf for ${name}`);
+    (start?.querySelector<HTMLElement>('button') ?? start)?.click();
+    fixture.detectChanges();
+  }
+
+  function rowOf(name: string): HTMLElement {
+    const found = Array.from(
+      root().querySelectorAll<HTMLElement>('app-prerequisite-picker .row'),
+    ).find(row => row.textContent?.includes(name));
+    if (!found) throw new Error(`No row for ${name}`);
     return found;
   }
 
@@ -823,18 +849,6 @@ describe('EntityEditorDialogComponent — prerequisites picked like the map (HU-
     );
   }
 
-  function actionButton(): HTMLElement | undefined {
-    return Array.from(root().querySelectorAll<HTMLElement>('generic-button')).find(button =>
-      button.textContent?.includes('Crear'),
-    );
-  }
-
-  /** Presses the kit button: the host element carries it, the click may live on the inner one. */
-  function pressAction(): void {
-    const button = actionButton();
-    (button?.querySelector<HTMLElement>('button') ?? button)?.click();
-  }
-
   function saved(): EditorResult {
     let result: EditorResult | undefined;
     component.saveResult.subscribe(r => (result = r));
@@ -843,51 +857,111 @@ describe('EntityEditorDialogComponent — prerequisites picked like the map (HU-
     return result;
   }
 
-  it('folds the unit of the candidates on a plain click, without picking anything', async () => {
+  it('reads the list without picking anything until the selection mode starts', async () => {
     await openNode();
-    const fold = root().querySelector<HTMLElement>('app-prerequisite-picker .unit-open')!;
-    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    expect(root().querySelectorAll('app-prerequisite-picker [data-prerequisite-row]').length).toBe(
+      0,
+    );
+    expect(component.ruleLeafIds()).toEqual(['a']);
 
-    pointerClick(fold);
+    pointerClick(rowOf('Nodo b'));
     fixture.detectChanges();
 
-    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(component.ruleLeafIds()).toEqual(['a']);
+    expect(component.selecting()).toBe(false);
+  });
+
+  it('folds a section on a plain click while selecting, without picking it', async () => {
+    await openNode();
+    startSelection();
+    expect(rowOf('Unidad 1').getAttribute('aria-expanded')).toBe('true');
+
+    pointerClick(rowOf('Unidad 1'));
+    fixture.detectChanges();
+
+    expect(rowOf('Unidad 1').getAttribute('aria-expanded')).toBe('false');
     expect(component.ruleLeafIds()).toEqual(['a']);
   });
 
-  it('picks one node alone on a plain click and adds another one with Ctrl + click', async () => {
+  it('picks a node with a click and adds a whole section with Ctrl + click', async () => {
     await openNode();
+    startSelection();
 
-    pointerClick(leafOf('Nodo b'));
-    expect(component.ruleLeafIds()).toEqual(['b']);
+    pointerClick(rowOf('Nodo b'));
+    expect(component.ruleLeafIds()).toEqual(['a', 'b']);
 
-    pointerClick(leafOf('Nodo a'), { ctrlKey: true });
-    expect(component.ruleLeafIds()).toEqual(['b', 'a']);
+    pointerClick(rowOf('Unidad 1'), { ctrlKey: true });
+    expect(component.ruleLeafIds()).toEqual(['a', 'b', 'u1']);
+
+    pointerClick(rowOf('Nodo a'));
+    expect(component.ruleLeafIds()).toEqual(['b', 'u1']);
   });
 
-  it('numbers what is picked and offers the action the map would use', async () => {
+  it('numbers what is picked in the rule', async () => {
     await openNode();
+    startSelection();
 
-    pointerClick(leafOf('Nodo b'), { ctrlKey: true });
+    pointerClick(rowOf('Nodo b'), { ctrlKey: true });
     fixture.detectChanges();
 
-    const picked = leafOf('Nodo b');
+    const picked = rowOf('Nodo b');
     expect(picked.getAttribute('aria-pressed')).toBe('true');
     expect(picked.textContent).toContain('2');
-    expect(actionButton()?.textContent).toContain('Crear regla');
     expect(saved().ruleIds).toEqual(['a', 'b']);
   });
 
-  it('names the action a group of rules when the rule mixes operators', async () => {
+  it('saves a rule that names a section as a rule tree, with the element as a leaf', async () => {
     await openNode();
+    startSelection();
 
-    pointerClick(leafOf('Nodo b'), { ctrlKey: true });
+    pointerClick(rowOf('Unidad 1'), { ctrlKey: true });
+    fixture.detectChanges();
+
+    expect(component.ruleLeafIds()).toEqual(['a', 'u1']);
+    expect(saved().rule).toEqual({
+      op: 'AND',
+      operands: [{ elementId: 'u1' }, { elementId: 'a' }],
+    });
+  });
+
+  it('finishes the selection on its own button, keeping what was chosen', async () => {
+    await openNode();
+    startSelection();
+    pointerClick(rowOf('Nodo b'));
+
+    const finish = Array.from(root().querySelectorAll<HTMLElement>('generic-button')).find(button =>
+      button.textContent?.includes('Terminar selección'),
+    );
+    (finish?.querySelector<HTMLElement>('button') ?? finish)?.click();
+    fixture.detectChanges();
+
+    expect(component.selecting()).toBe(false);
+    expect(component.ruleLeafIds()).toEqual(['a', 'b']);
+    expect(root().querySelectorAll('app-prerequisite-picker [data-prerequisite-row]').length).toBe(
+      0,
+    );
+  });
+
+  it('refuses to close the drawer while the selection is open', async () => {
+    await openNode();
+    expect(root().querySelectorAll('generic-drawer .tpi-icon-btn').length).toBe(1);
+
+    startSelection();
+
+    // `dismissable` false: no close button, no backdrop dismissal and no Esc close while picking.
+    expect(root().querySelectorAll('generic-drawer .tpi-icon-btn').length).toBe(0);
+  });
+
+  it('groups two elements of the rule when both are marked', async () => {
+    await openNode();
+    startSelection();
+
+    pointerClick(rowOf('Nodo b'), { ctrlKey: true });
     component.markRuleOperand('a');
     component.markRuleOperand('b');
     component.groupRuleOperands('OR');
     fixture.detectChanges();
 
-    expect(actionButton()?.textContent).toContain('Crear grupo de reglas');
     const result = saved();
     expect(result.rule).toEqual({
       op: 'AND',
@@ -897,32 +971,37 @@ describe('EntityEditorDialogComponent — prerequisites picked like the map (HU-
     expect(result.ruleMode).toBe('AND');
   });
 
-  it('clears the pick and its outlines when the rule is confirmed', async () => {
+  it('clears the pick and its outlines when the selection finishes', async () => {
     await openNode();
+    startSelection();
 
-    pointerClick(leafOf('Nodo b'), { ctrlKey: true });
+    pointerClick(rowOf('Nodo b'), { ctrlKey: true });
     fixture.detectChanges();
-    expect(root().querySelectorAll('.leaf.picked').length).toBe(2);
+    expect(root().querySelectorAll('.row.picked').length).toBe(2);
 
-    pressAction();
+    const finish = Array.from(root().querySelectorAll<HTMLElement>('generic-button')).find(button =>
+      button.textContent?.includes('Terminar selección'),
+    );
+    (finish?.querySelector<HTMLElement>('button') ?? finish)?.click();
     fixture.detectChanges();
 
-    expect(component.picking()).toBe(false);
-    expect(root().querySelectorAll('.leaf.picked').length).toBe(0);
+    expect(component.selecting()).toBe(false);
+    expect(root().querySelectorAll('.row.picked').length).toBe(0);
     expect(saved().ruleIds).toEqual(['a', 'b']);
   });
 
   it('drops the pick on Esc and keeps the rule the node had', async () => {
     await openNode();
+    startSelection();
 
-    pointerClick(leafOf('Nodo b'), { ctrlKey: true });
+    pointerClick(rowOf('Nodo b'), { ctrlKey: true });
     expect(component.ruleLeafIds()).toEqual(['a', 'b']);
 
     root()
-      .querySelector('.tree')
+      .querySelector('app-prerequisite-picker .tree')
       ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
-    expect(component.picking()).toBe(false);
+    expect(component.selecting()).toBe(false);
     expect(component.ruleLeafIds()).toEqual(['a']);
   });
 
@@ -942,7 +1021,9 @@ describe('EntityEditorDialogComponent — prerequisites picked like the map (HU-
   it('leaves the rule alone and points to the rules editor when it has groups and no tree', async () => {
     await openNode({ rulesCombined: true });
 
-    expect(root().querySelectorAll('.leaf').length).toBe(0);
+    expect(root().querySelectorAll('app-prerequisite-picker [data-prerequisite-row]').length).toBe(
+      0,
+    );
     expect(root().textContent).toContain('Este nodo tiene reglas combinadas');
     const result = saved();
     expect(result.ruleIds).toBeUndefined();
