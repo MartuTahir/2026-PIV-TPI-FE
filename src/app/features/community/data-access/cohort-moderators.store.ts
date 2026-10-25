@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { firstValueFrom, type Observable } from 'rxjs';
 
 import type { CohortParticipant } from '../../courses/data-access/cohort-participant.models';
@@ -23,8 +23,11 @@ export type ModeratorField = 'student' | 'expiresAt' | 'reason' | 'revocationRea
 /** Translation key of the error shown next to each field, when there is one. */
 export type ModeratorFieldErrors = Partial<Record<ModeratorField, string>>;
 
-/** Students per request; pages beyond the first are collected until `totalPages`. */
-const STUDENTS_PAGE_SIZE = 100;
+/** Students per request: only the first page is read, the rest is reached by searching. */
+const STUDENTS_PAGE_SIZE = 20;
+
+/** Quiet time after the last keystroke before the students are searched. */
+const STUDENT_SEARCH_DEBOUNCE_MS = 300;
 
 const FIELD_KEY_PREFIX = 'community.errors.field.';
 
@@ -43,37 +46,44 @@ export class CohortModeratorsStore {
   private readonly assignments = signal<readonly CohortModerator[]>([]);
   private readonly loadingModerators = signal(false);
   private readonly moderatorsError = signal<string | null>(null);
-  private readonly studentPage = signal(0);
-  private readonly studentPages = signal<Readonly<Record<number, readonly CohortParticipant[]>>>(
-    {},
-  );
+  private readonly studentSearch = signal('');
+  private readonly studentResults = signal<readonly CohortParticipant[]>([]);
+  private readonly knownNames = signal<ReadonlyMap<string, string>>(new Map());
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Whether the caller may assign and revoke moderators of this cohort. */
   readonly canAssign = computed(
     () => this.communityStore.me()?.permissions.canAssignModerators === true,
   );
 
-  // Students only, every page: the resource tracks the page signal, and the effect below
-  // asks for the next page until the backend says there are no more.
+  // Students only, one page: the backend narrows it by the search term, so a cohort of any
+  // size costs a single request per search.
   private readonly studentsQuery = this.participants.getCohortParticipantsResource(
     () => (this.canAssign() ? this.cohortId() : null),
-    () => '',
+    () => this.studentSearch(),
     () => 'STUDENT',
-    () => this.studentPage(),
+    () => 0,
     () => STUDENTS_PAGE_SIZE,
   );
 
-  /** Whether the assignments or the students are being read. */
-  readonly loading = computed(() => this.loadingModerators() || this.studentsQuery.isLoading());
+  /** Whether the assignments are being read. */
+  readonly loading = this.loadingModerators.asReadonly();
+
+  /** Whether a student search is in flight. */
+  readonly searchingStudents = computed(() => this.studentsQuery.isLoading());
 
   /** Whether an assign or revoke call is in flight. */
   readonly saving = signal(false);
 
-  /** Translation key of the failed load, or `null` while it is fine. */
-  readonly loadError = computed(() => {
+  /** Translation key of the failed assignments load, or `null` while it is fine. */
+  readonly loadError = this.moderatorsError.asReadonly();
+
+  /** Translation key of the failed student search, or `null`; the history stays usable. */
+  readonly studentsError = computed(() => {
     const failed = this.studentsQuery.error();
-    if (failed !== undefined && failed !== null) return describeCommunityFailure(failed, 'load');
-    return this.moderatorsError();
+    return failed === undefined || failed === null
+      ? null
+      : describeCommunityFailure(failed, 'load');
   });
 
   private readonly fieldErrorsState = signal<ModeratorFieldErrors>({});
@@ -85,17 +95,9 @@ export class CohortModeratorsStore {
   /** Translation key of a failure that belongs to no field, or `null`. */
   readonly actionError = this.actionErrorState.asReadonly();
 
-  private readonly students = computed<readonly CohortParticipant[]>(() => {
-    const pages = this.studentPages();
-    return Object.keys(pages)
-      .map(Number)
-      .sort((a, b) => a - b)
-      .flatMap(page => pages[page]);
-  });
-
   /** Assignments of the cohort, newest first, with the student name and derived status. */
   readonly rows = computed<readonly ModeratorRow[]>(() => {
-    const names = new Map(this.students().map(s => [s.userId, s.fullName ?? null]));
+    const names = this.knownNames();
     const now = Date.now();
     return this.assignments().map(a => ({
       ...a,
@@ -111,7 +113,7 @@ export class CohortModeratorsStore {
         .filter(r => r.status === 'active')
         .map(r => r.studentUserId),
     );
-    return this.students()
+    return this.studentResults()
       .filter(s => !taken.has(s.userId))
       .map(s => ({ value: s.userId, label: s.fullName ?? '' }));
   });
@@ -122,10 +124,24 @@ export class CohortModeratorsStore {
       const answered = this.studentsQuery.value();
       if (!answered) return;
       untracked(() => {
-        this.studentPages.update(pages => ({ ...pages, [answered.page]: answered.content }));
-        if (answered.page + 1 < answered.totalPages) this.studentPage.set(answered.page + 1);
+        this.studentResults.set(answered.content);
+        // Names seen once stay known, so the history keeps them after the search moves on.
+        this.knownNames.update(known => {
+          const next = new Map(known);
+          for (const s of answered.content) if (s.fullName) next.set(s.userId, s.fullName);
+          return next;
+        });
       });
     });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
+  }
+
+  /** Narrows the students of the select to those matching `term`, once typing pauses. */
+  searchStudents(term: string): void {
+    clearTimeout(this.searchTimer);
+    const next = term.trim();
+    if (next === untracked(this.studentSearch)) return;
+    this.searchTimer = setTimeout(() => this.studentSearch.set(next), STUDENT_SEARCH_DEBOUNCE_MS);
   }
 
   /** Reads the assignments (and retries the students if they failed). No-op without permission. */
