@@ -29,6 +29,13 @@ Branch: `feature/roadmap-unified-editor`. The intended product is specified in [
 - Drafts are kept per owner, so changing the selection never discards one. Only the service's confirmation clears a draft; a failure keeps it.
 - Specs reproduce the six-node fixture of the handoff, including the initial E rule summary, OR → AND without losing arrows, D refused as optional, F refused as a cycle, F → E rejected in the bar, A → F drafted and saved only on «Guardar regla», failure recovery and filters.
 
+### Creation wizard «Prerrequisitos» step
+
+- `ui/node-creation-wizard`: the node path is `kind → section → type → detail → prerequisites → review`. The new node has no id yet, so the wizard places a stand-in (`NEW_NODE_ID`) at the chosen position of its unit and builds the canvas with `requirementCanvasOf` (same policy, same reasons, `connections` input for the cycle check).
+- `ui/prerequisites-step` (`app-prerequisites-step`): presentational step over `RequirementsCanvasComponent` with the candidate batch (`applyCandidateBatch`: active group, AND group, OR group), «+ Subgrupo» (`addEmptyDraftGroup`), per-group AND/OR and minimum XP, removable leaves and «Se desbloquea con» (`requirementSummary`). Changes are announced in a polite live region.
+- The step starts from the node before the new one (the unit-order default) when the policy allows it; the teacher can change or remove it. An invalid minimum XP or a refused leaf blocks «Siguiente: revisión» and «Crear nodo» with the reason in words. The review shows «Se desbloquea con».
+- Save: `NodeWizardResult.rule` (built with `draftToRule`) goes to `RoadmapStore.addActivityAt(..., rule)`. The store saves it right after the create, in the same chain, instead of the default «requires the previous node»: a tree (groups or minimum XP) through `updateRuleTree`, a flat rule through `updateRules`, an empty rule sends nothing. The node that follows is re-chained as before. If the rule request fails, the node stays and the existing «node added without its rules» message is shown.
+
 ## Not done / gaps
 
 1. **UI-kit graph capabilities.** `GenericCurriculumGraph` has no unit containers or collapse, no typed, labelled or parallel edges (relations between the same pair collapse into one line), no edge selection or editing, no node templates (rule summary on the card), no `nodeMoved` output and fixed 168×56 boxes. Issues for 2026-P4-FE/2026-PIV-TPI-UI-KIT still have to be filed (`npm run ui-kit:issue`). Until then the relation list is the typed alternative. The kit also checks cycles on every drawn edge, informational ones included.
@@ -36,5 +43,5 @@ Branch: `feature/roadmap-unified-editor`. The intended product is specified in [
 3. **Backend contracts.** The following have not been verified: typed leaves, operand ids, deep groups, XP-only groups, conflicts and position persistence. `draftToRule` still drops an empty group even when it has XP. The rule nesting limit on the wire is unconfirmed.
 4. **`xpMode: COURSE | ROADMAP`.** It does not exist anywhere in the frontend, so the panel cannot say which XP scope a threshold uses yet.
 5. **Editing from the panel.** The «Datos» tab is read only, and there is no edge editor (label, visibility, removal of a single informational relation). Leaving the screen with unsaved drafts has no save/discard/stay guard.
-6. **Wizard step.** «Prerrequisitos» before «Revisión» in the creation wizard has not been added.
+6. **Wizard step (node only).** The node path of the creation wizard has «Prerrequisitos» right before «Revisión» (see below). The unit path (`kind → sectionForm`) has no review step and still uses its flat AND/OR checkboxes; it does not use the shared policy or groups yet.
 7. **Quality gates.** `npm run verify`, `/impeccable audit` and `npm run ui:review` were not run at the user's request; `check:fast` and `tsc` pass. The two `save-feedback.service.spec.ts` failures predate this work: neither the spec nor the service changed on this branch.

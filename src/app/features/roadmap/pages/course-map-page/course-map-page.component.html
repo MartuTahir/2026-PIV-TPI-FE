@@ -923,6 +923,7 @@
   @if (assistantOpen()) {
     <app-node-creation-wizard
       [sections]="store.sections()"
+      [connections]="store.connections()"
       [challengePool]="challengePoolStore.catalog()"
       [materialsOf]="materialsOf"
       [aiEnabled]="aiEnabled()"

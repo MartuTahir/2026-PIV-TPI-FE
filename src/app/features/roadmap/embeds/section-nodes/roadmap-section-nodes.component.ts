@@ -1460,6 +1460,7 @@ export class RoadmapSectionNodesComponent {
       result.position,
       () => this.closeWizard(),
       () => this.wizardSaving.set(false),
+      result.rule,
     );
   }
 

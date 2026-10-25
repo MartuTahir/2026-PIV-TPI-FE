@@ -473,6 +473,58 @@ describe('RoadmapStore', () => {
           .map(c => c.nodeOriginId),
       ).toEqual([last.id]);
     });
+
+    it('saves the wizard rule as a tree right after the create, never flattened', () => {
+      store.open(COURSE_SEED_ID);
+      const [first, second] = store.sections();
+      const [a, b] = first.activities;
+      const other = second.activities[0];
+      const tree = vi.spyOn(port, 'updateRuleTree');
+      const flat = vi.spyOn(port, 'updateRules');
+      const rule = {
+        op: 'AND' as const,
+        operands: [
+          { elementId: a.id },
+          { op: 'OR' as const, operands: [{ elementId: b.id }, { elementId: other.id }] },
+        ],
+        minXp: 100,
+      };
+      let closed = false;
+
+      store.addActivityAt(first.id, reading, '__end', () => (closed = true), undefined, rule);
+
+      const created = store.sectionById(first.id)?.activities.at(-1);
+      expect(created?.name).toBe('Lectura nueva');
+      expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, created?.id, rule);
+      // The default «requires the node before it» is replaced, not added on top.
+      expect(flat).not.toHaveBeenCalledWith(COURSE_SEED_ID, created?.id, 'AND', expect.anything());
+      expect(closed).toBe(true);
+    });
+
+    it('sends a flat wizard rule through the flat endpoint and an empty one not at all', () => {
+      store.open(COURSE_SEED_ID);
+      const [first, second] = store.sections();
+      const other = second.activities[0];
+      const flat = vi.spyOn(port, 'updateRules');
+      const tree = vi.spyOn(port, 'updateRuleTree');
+
+      store.addActivityAt(first.id, reading, '__end', undefined, undefined, {
+        op: 'AND',
+        operands: [{ elementId: other.id }],
+      });
+      const created = store.sectionById(first.id)?.activities.at(-1);
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, created?.id, 'AND', [other.id]);
+
+      flat.mockClear();
+      store.addActivityAt(first.id, reading, '__end', undefined, undefined, {
+        op: 'AND',
+        operands: [],
+      });
+      const empty = store.sectionById(first.id)?.activities.at(-1);
+      expect(flat).not.toHaveBeenCalledWith(COURSE_SEED_ID, empty?.id, 'AND', expect.anything());
+      expect(tree).not.toHaveBeenCalled();
+      expect(store.connections().some(c => c.nodeDestinationId === empty?.id)).toBe(false);
+    });
   });
 
   describe('updateSectionRules() (unit rules)', () => {

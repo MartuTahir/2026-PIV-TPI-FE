@@ -17385,13 +17385,14 @@
   },
   "nodeWizard": {
     "title": "Asistente de nodo",
-    "subtitle": "Unidad, tipo, detalle y revisión antes de guardar",
+    "subtitle": "Unidad, tipo, detalle, prerrequisitos y revisión antes de guardar",
     "step": {
       "kind": "1. Qué crear",
       "section": "2. Unidad",
       "type": "3. Tipo",
       "detail": "4. Detalle",
-      "review": "5. Revisión",
+      "prerequisites": "5. Prerrequisitos",
+      "review": "6. Revisión",
       "sectionForm": "2. Unidad"
     },
     "kindQuestion": "¿Qué querés crear?",
@@ -17493,7 +17494,18 @@
     "positionOnly": "Va a ser el primer nodo de «{{ unit }}».",
     "positionStart": "Primero de la unidad",
     "positionAfter": "Después de «{{ name }}»",
-    "positionEnd": "Último de la unidad (después de «{{ name }}»)"
+    "positionEnd": "Último de la unidad (después de «{{ name }}»)",
+    "nextPrerequisites": "Siguiente: prerrequisitos →",
+    "backPrerequisites": "← Prerrequisitos",
+    "prerequisites": {
+      "title": "¿Qué hay que completar antes de «{{ name }}»?",
+      "hint": "Marcá uno o varios nodos de cualquier unidad y agregalos juntos a la regla: el orden en el mapa no limita la elección. Los que no se pueden pedir dicen por qué. Empieza con el nodo anterior de la unidad; podés cambiarlo o quitarlo.",
+      "newNode": "Nodo nuevo",
+      "noneBody": "Ningún nodo del curso puede ser prerrequisito de este todavía. Podés crearlo sin prerrequisitos y agregarlos después.",
+      "candidatesTitle": "Nodos que puede pedir",
+      "invalidTitle": "Hay prerrequisitos que no se pueden pedir",
+      "blockedTitle": "Falta corregir la regla"
+    }
   },
   "courseMap": {
     "zoneRules": "Reglas",
