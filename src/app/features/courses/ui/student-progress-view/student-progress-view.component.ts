@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -63,6 +63,18 @@ export class StudentProgressViewComponent {
 
   /** Cohort id used by the links back to the course. */
   readonly cohortId = input.required<string>();
+
+  /**
+   * Who is reading. `student` is the own "Mi progreso"; `staff` is a professor reading one
+   * student, so the copy is in the third person and the links to the student-only screens go away.
+   */
+  readonly audience = input<'student' | 'staff'>('student');
+
+  /** Whether the roadmap section is waiting for the user to pick a group. */
+  readonly awaitingGroup = input<boolean>(false);
+
+  /** Whether the progress is read by staff about someone else. */
+  protected readonly isStaff = computed<boolean>(() => this.audience() === 'staff');
 
   /** Asks the page to reload every failed section. */
   readonly retry = output<void>();
