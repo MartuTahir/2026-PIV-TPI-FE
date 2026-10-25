@@ -15,6 +15,8 @@ import { CreditAvailability } from '../../data-access/ai-credit.models';
 })
 export class CreditAvailabilityComponent {
   readonly availability = input.required<CreditAvailability>();
+  /** The status already explains when initialization blocks access; a page may omit this line. */
+  readonly showInitialization = input(true);
   readonly view = computed(() =>
     statusView(
       this.availability().status === 'INSUFFICIENT_BUDGET'

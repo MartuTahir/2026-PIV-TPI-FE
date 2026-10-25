@@ -4,7 +4,7 @@ import { GenericStat } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { CreditAmount, CreditDirection } from '../../data-access/ai-credit.models';
-import { formatCreditDecimal } from '../../data-access/ai-credit-format';
+import { formatCreditDecimal, hasCreditFraction } from '../../data-access/ai-credit-format';
 
 /** Credit-only presentation: deliberately ignores USD even on an administrative amount. */
 @Component({
@@ -18,6 +18,8 @@ export class CreditAmountComponent {
   readonly amount = input.required<CreditAmount | null>();
   readonly label = input.required<string>();
   readonly direction = input<CreditDirection>();
+  /** Hides the exact detail when it adds nothing: the backend value has no nonzero fraction. */
+  readonly exactOnlyWhenFractional = input(false);
   private readonly i18n = inject(I18nPort);
   readonly value = computed(() => {
     const amount = this.amount();
@@ -27,6 +29,8 @@ export class CreditAmountComponent {
   });
   readonly hint = computed(() => {
     const amount = this.amount();
+    if (amount && this.exactOnlyWhenFractional() && !hasCreditFraction(amount.exactCredits))
+      return '';
     return amount
       ? this.i18n.t('aiCredits.exactAmount', {
           value: formatCreditDecimal(amount.exactCredits, this.i18n.locale(), this.direction()),

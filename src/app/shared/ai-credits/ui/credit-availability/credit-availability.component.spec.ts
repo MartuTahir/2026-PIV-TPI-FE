@@ -30,4 +30,27 @@ describe('CreditAvailabilityComponent', () => {
     expect(text).not.toContain(status);
     if (status === 'CHECK_ON_REQUEST') expect(text).toContain('no garantiza');
   });
+
+  it('shows the initialization line by default and omits it on request', () => {
+    TestBed.configureTestingModule({
+      imports: [CreditAvailabilityComponent],
+      providers: [provideSpanishI18n()],
+    });
+    const fixture = TestBed.createComponent(CreditAvailabilityComponent);
+    fixture.componentRef.setInput('availability', {
+      scope: 'SYSTEM_PAID_ASSISTANCE',
+      budgetMode: 'OFF',
+      initializationStatus: 'UNINITIALIZED',
+      status: 'NOT_ENFORCED',
+    });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Cuenta pendiente de inicialización',
+    );
+    fixture.componentRef.setInput('showInitialization', false);
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).not.toContain('Cuenta pendiente de inicialización');
+    expect(text).toContain('Sin límite de créditos');
+  });
 });

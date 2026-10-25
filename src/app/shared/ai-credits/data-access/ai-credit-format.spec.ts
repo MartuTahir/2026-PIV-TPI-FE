@@ -6,6 +6,7 @@ import {
   creditRangeIsValid,
   creditLabelKey,
   formatCreditDecimal,
+  hasCreditFraction,
   hasCreditValue,
 } from './ai-credit-format';
 
@@ -31,6 +32,12 @@ describe('credit presentation', () => {
   it('does not hide fractional debt behind a visible zero', () => {
     expect(hasCreditValue('0.100')).toBe(true);
     expect(hasCreditValue('0.000')).toBe(false);
+  });
+  it('detects a nonzero fraction from the reported text only', () => {
+    expect(hasCreditFraction('42000.000')).toBe(false);
+    expect(hasCreditFraction('0.400')).toBe(true);
+    expect(hasCreditFraction('-0.001')).toBe(true);
+    expect(hasCreditFraction('7')).toBe(false);
   });
   it('labels unknown and null contract values without leaking enum keys', () => {
     expect(creditLabelKey('kinds', 'FUTURE_KIND')).toBe('aiCredits.kinds.unknown');

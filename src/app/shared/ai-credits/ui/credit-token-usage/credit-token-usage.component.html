@@ -3,28 +3,30 @@
   [description]="description()"
   [headingLevel]="headingLevel()"
 >
-  <p>{{ 'aiCredits.tokens.period' | t: { from: usage().from, to: usage().to } }}</p>
+  <p>{{ period() }}</p>
   <div class="metrics">
     @for (metric of metrics(); track metric.key) {
       <generic-stat
-        [label]="'aiCredits.tokens.' + metric.key | t"
+        [label]="labelPrefix() + metric.key | t"
         [value]="metric.text"
         [hint]="metric.hint"
       />
     }
   </div>
-  <p>
-    {{
-      'aiCredits.tokens.attempts'
-        | t
-          : {
-              recorded: usage().recordedAttempts,
-              partial: usage().partialAttempts,
-              unknown: usage().unknownAttempts,
-              pending: usage().pendingAttempts,
-            }
-    }}
-  </p>
+  @if (!simple()) {
+    <p>
+      {{
+        'aiCredits.tokens.attempts'
+          | t
+            : {
+                recorded: usage().recordedAttempts,
+                partial: usage().partialAttempts,
+                unknown: usage().unknownAttempts,
+                pending: usage().pendingAttempts,
+              }
+      }}
+    </p>
+  }
   @if (usage().hasEstimates) {
     <generic-badge tone="gold" appearance="soft" size="sm">
       {{ 'aiCredits.tokens.estimates' | t }}

@@ -29,4 +29,29 @@ describe('CreditTokenUsageComponent', () => {
     expect(text).toContain('Total informado');
     expect(text).not.toContain('incompleto');
   });
+
+  it('keeps the detailed wording by default and offers a plain one on request', () => {
+    TestBed.configureTestingModule({
+      imports: [CreditTokenUsageComponent],
+      providers: [provideSpanishI18n()],
+    });
+    const fixture = TestBed.createComponent(CreditTokenUsageComponent);
+    const usage = (transformKeys(wire, snakeToCamel) as StudentCreditSummary).physicalUsage;
+    fixture.componentRef.setInput('usage', usage);
+    fixture.componentRef.setInput('title', 'Tu uso de IA');
+    fixture.detectChanges();
+    let text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Solicitudes registradas');
+    expect(text).toContain('Tokens de entrada');
+    expect(text).toContain('Período informado: 2026-10-01 al 2026-10-23 (UTC).');
+    fixture.componentRef.setInput('simple', true);
+    fixture.detectChanges();
+    text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).not.toContain('Solicitudes registradas');
+    expect(text).toContain('Del 01/10 al 23/10');
+    expect(text).toContain('Lo que enviaste');
+    expect(text).toContain('Lo que respondió la IA');
+    expect(text).not.toContain('Total informado');
+    expect(text).toContain('Subtotal conocido · incompleto');
+  });
 });

@@ -3,5 +3,7 @@
     {{ 'aiCredits.availability.status.' + availability().status | t }}
   </generic-badge>
   <p>{{ 'aiCredits.availability.explanation.' + availability().status | t }}</p>
-  <p>{{ 'aiCredits.availability.initialization.' + availability().initializationStatus | t }}</p>
+  @if (showInitialization()) {
+    <p>{{ 'aiCredits.availability.initialization.' + availability().initializationStatus | t }}</p>
+  }
 </generic-callout>

@@ -23096,13 +23096,14 @@
   "aiCredits": {
     "title": "Credits",
     "subtitle": "Credits for AI assistance",
-    "refresh": "Refresh",
     "retry": "Retry",
     "loading": "Loading credits…",
     "unknown": "Unknown",
     "unknownHint": "There is insufficient evidence; this does not mean zero.",
     "exactAmount": "Exact amount: {{ value }} credits",
     "asOf": "Balance observed: {{ date }} UTC",
+    "updatedAt": "Updated: {{ date }}",
+    "refreshFailed": "We could not update your credits. Showing the latest data received.",
     "backToCourse": "Back to course",
     "disabled": {
       "title": "AI is not enabled for this course",
@@ -23116,19 +23117,20 @@
       "available": "Available",
       "debt": "Debt",
       "commitmentShortfall": "Commitment shortfall",
-      "current": "This is the current balance, regardless of the selected period. Credits are separate from course coins."
+      "current": "AI credits are not the course coins.",
+      "notEnforced": "In this course your balance does not limit AI use."
     },
     "availability": {
       "title": "AI assistance availability",
       "status": {
-        "NOT_ENFORCED": "No budget limit enforced",
+        "NOT_ENFORCED": "No credit limit",
         "INITIALIZATION_REQUIRED": "Account not initialized",
         "PENDING_COURSE_POOL": "Awaiting course budget",
         "INSUFFICIENT_BUDGET": "Insufficient balance",
         "CHECK_ON_REQUEST": "Checked on each request"
       },
       "explanation": {
-        "NOT_ENFORCED": "The course does not enforce budget blocking for this assistance.",
+        "NOT_ENFORCED": "AI assistance in this course is not limited by credits.",
         "INITIALIZATION_REQUIRED": "Your credit account is not initialized yet. Contact your teaching team.",
         "PENDING_COURSE_POOL": "Allocation is waiting for the course pool. Contact your teaching team.",
         "INSUFFICIENT_BUDGET": "The available budget is insufficient for new paid assistance. Contact your teaching team.",
@@ -23146,6 +23148,7 @@
     },
     "financialQuality": {
       "title": "Some information is pending or estimated",
+      "summary": "Some usage may still be adjusted when the final information arrives.",
       "pending": "Pending requests: {{ count }}. Later evidence may adjust credits.",
       "estimated": "Consumption includes estimated settlements.",
       "partial": "Consumption includes settlements with partial evidence."
@@ -23172,9 +23175,18 @@
       "estimates": "Includes estimates",
       "legacy": "Includes legacy records"
     },
+    "usage": {
+      "title": "Your AI usage",
+      "description": "Measured in tokens (pieces of text). They are not credits.",
+      "period": "From {{ from }} to {{ to }}",
+      "input": "What you sent",
+      "output": "What the AI answered",
+      "total": "Total"
+    },
     "period": {
       "title": "Activity period",
-      "description": "Dates are inclusive in UTC and filter tokens and history without recalculating the balance. With no dates, tokens cover the current month and history includes all available records.",
+      "description": "Filters tokens and history. The balance is always the current one.",
+      "defaultHint": "No dates: current month tokens and full history",
       "from": "From",
       "to": "To",
       "apply": "Apply period",
@@ -23188,8 +23200,6 @@
       "view": "History presentation",
       "cards": "Cards",
       "list": "List",
-      "filtered": "Showing records for the applied period.",
-      "allTime": "Querying all available history.",
       "reservationNotice": "Reservations are not consumption. No retained balance does not prove a refund: the reservation may have been settled.",
       "emptyTitle": "No records to display",
       "emptyPage": "This page is empty, but a continuation is available. Select Load more.",
@@ -23254,8 +23264,7 @@
       "summary": "Budget, reservations and exact amounts.",
       "models": "Each request may use different models. Processed and generated tokens are physical statistics; models and their fallbacks may deduct different amounts of credits.",
       "fractions": "The server calculates both integer and exact amounts. You may see zero while retaining a fraction; the displayed integer does not determine whether you can use AI.",
-      "reservations": "A reservation protects balance before final usage is known. Later information may release balance or cause adjustments. Excluded institutional operations do not deduct this budget.",
-      "version": "Server-reported policy: {{ version }}."
+      "reservations": "A reservation protects balance before final usage is known. Later information may release balance or cause adjustments. Excluded institutional operations do not deduct this budget."
     },
     "errors": {
       "title": "Credits could not be loaded",

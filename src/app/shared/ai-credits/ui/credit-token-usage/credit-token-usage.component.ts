@@ -17,7 +17,35 @@ export class CreditTokenUsageComponent {
   readonly title = input.required<string>();
   readonly description = input('');
   readonly headingLevel = input<2 | 3>(2);
+  /**
+   * Plain wording for students: everyday labels, a short day/month period, no evidence counters
+   * and a hint only when a total is incomplete. The default keeps the detailed wording.
+   */
+  readonly simple = input(false);
   private readonly i18n = inject(I18nPort);
+  readonly labelPrefix = computed(() => (this.simple() ? 'aiCredits.usage.' : 'aiCredits.tokens.'));
+  readonly period = computed(() => {
+    const { from, to } = this.usage();
+    if (!this.simple()) return this.i18n.t('aiCredits.tokens.period', { from, to });
+    // The reported days are UTC calendar dates: format them in UTC so they never shift a day.
+    const format = new Intl.DateTimeFormat(this.i18n.locale(), {
+      day: '2-digit',
+      month: '2-digit',
+      timeZone: 'UTC',
+    });
+    // Some locales (es-AR) ignore '2-digit' for the day, so each part is padded explicitly.
+    const day = (value: string): string => {
+      const date = new Date(`${value}T00:00:00Z`);
+      if (Number.isNaN(date.getTime())) return value;
+      return format
+        .formatToParts(date)
+        .map(part =>
+          part.type === 'day' || part.type === 'month' ? part.value.padStart(2, '0') : part.value,
+        )
+        .join('');
+    };
+    return this.i18n.t('aiCredits.usage.period', { from: day(from), to: day(to) });
+  });
   readonly metrics = computed(() => {
     const usage = this.usage();
     const format = new Intl.NumberFormat(this.i18n.locale());
@@ -31,7 +59,9 @@ export class CreditTokenUsageComponent {
       hint:
         metric.value === null
           ? this.i18n.t('aiCredits.tokens.incomplete')
-          : this.i18n.t('aiCredits.tokens.recorded'),
+          : this.simple()
+            ? ''
+            : this.i18n.t('aiCredits.tokens.recorded'),
     }));
   });
 }

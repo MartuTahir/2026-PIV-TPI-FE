@@ -25,6 +25,11 @@ export function hasCreditValue(value: string): boolean {
   return /[1-9]/.test(value);
 }
 
+/** Whether a reported decimal has a nonzero fraction; reads the text, never calculates. */
+export function hasCreditFraction(value: string): boolean {
+  return /\.\d*[1-9]/.test(value);
+}
+
 /** Stable contract values only; never branch on backend human-readable detail/title. */
 export function creditErrorKey(error: unknown): string {
   const status =

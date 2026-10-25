@@ -8,7 +8,7 @@ The existing AI usage/budget screen retains its controls, tables, assignments an
 
 ## Shared prerequisite
 
-The shared files under `src/app/shared/ai-credits/` and the `aiCredits` translation namespace are copied unchanged from `feature/student-ai-credits` with explicit user authorization. This keeps the professor branch executable while that PR is pending. No student page or student routes are copied, and no merge or cherry-pick was performed. This professor increment merges first and brings the shared base with it; the student branch merges later and, where the shared files differ, keeps its own version (its new inputs are opt-in and keep this page's behavior).
+This increment is the single source of `src/app/shared/ai-credits/` and of the `aiCredits` translation namespace. Following the PR review, both carry the final student version (opt-in inputs `exactOnlyWhenFractional`, `showInitialization` and `simple`, `hasCreditFraction`, and the student copy), so there are no two diverging copies. Their defaults keep this page's behavior. No student page or student routes are included. The student branch merges after this one and takes these files from develop instead of adding its own.
 
 ## Data sources
 

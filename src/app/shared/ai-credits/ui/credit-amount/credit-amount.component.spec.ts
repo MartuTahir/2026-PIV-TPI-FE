@@ -26,4 +26,20 @@ describe('CreditAmountComponent', () => {
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sin datos');
   });
+
+  it('can hide an exact detail that adds nothing but never a fraction behind a zero', () => {
+    TestBed.configureTestingModule({
+      imports: [CreditAmountComponent],
+      providers: [provideSpanishI18n()],
+    });
+    const fixture = TestBed.createComponent(CreditAmountComponent);
+    fixture.componentRef.setInput('label', 'Disponible');
+    fixture.componentRef.setInput('exactOnlyWhenFractional', true);
+    fixture.componentRef.setInput('amount', { credits: '42000', exactCredits: '42000.000' });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Detalle exacto');
+    fixture.componentRef.setInput('amount', { credits: '0', exactCredits: '0.400' });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('0,400');
+  });
 });
