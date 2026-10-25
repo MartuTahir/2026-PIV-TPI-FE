@@ -3784,6 +3784,7 @@
       "emptyTitle": "No active sessions",
       "emptyDescription": "Your account has no sessions available to display.",
       "listLabel": "Active sessions",
+      "searchPlaceholder": "Search sessions",
       "current": "Current session",
       "close": "Close",
       "location": "Location",
@@ -4213,6 +4214,7 @@
       "intro": "Your personal API keys. Only you see them. They are used only in the courses where you turn them on, for what you generate and for your students’ tutor."
     },
     "publicProfile": {
+      "title": "User profile",
       "detailsSubtitle": "Profile information of the user.",
       "activitySubtitle": "Activity and sign-in log of the user.",
       "noActivity": "No activity recorded",

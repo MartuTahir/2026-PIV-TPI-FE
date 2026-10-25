@@ -3784,6 +3784,7 @@
       "emptyTitle": "No hay sesiones activas",
       "emptyDescription": "Tu cuenta no tiene sesiones disponibles para mostrar.",
       "listLabel": "Sesiones activas",
+      "searchPlaceholder": "Buscar sesión",
       "current": "Sesión actual",
       "close": "Cerrar",
       "location": "Ubicación",
@@ -4213,6 +4214,7 @@
       "intro": "Tus keys de API personales. Solo vos las ves. Se usan únicamente en los cursos donde las actives, para lo que generás vos y para el tutor de tus alumnos."
     },
     "publicProfile": {
+      "title": "Perfil de usuario",
       "detailsSubtitle": "Información de perfil del usuario.",
       "activitySubtitle": "Registro de actividad e inicios de sesión del usuario.",
       "noActivity": "Sin actividad registrada",
