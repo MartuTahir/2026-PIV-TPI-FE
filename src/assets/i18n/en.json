@@ -7402,7 +7402,31 @@
         "answers": "answers",
         "challengesPerDay": "challenges/day"
       },
-      "errors": {
+      "validation": {
+        "nullValue": "The parameter value cannot be null.",
+        "percentage": "The value for {{ key }} must be a whole percentage between 0 and 100.",
+        "positiveInteger": "The value for {{ key }} must be a whole number greater than 0.",
+        "integerRange": "The value for {{ key }} must be a whole number between {{ min }} and {{ max }}.",
+        "nonBlankText": "The value for {{ key }} must be a non-empty text.",
+        "mapFormat": "The format of the value for {{ key }} must be a valid JSON object or map.",
+        "emptyStructure": "The structure of the value for {{ key }} cannot be empty.",
+        "maxDifficulties": "The value for {{ key }} allows at most {{ max }} difficulties.",
+        "baseDifficulties": "The value for {{ key }} must include the base difficulties: {{ list }}.",
+        "difficultyName": "The difficulty name \"{{ name }}\" for {{ key }} must start with a letter and use only letters, numbers or underscores (32 characters at most).",
+        "difficultyXpRange": "The XP of each difficulty for {{ key }} must be a whole number between 0 and {{ max }}.",
+        "distinctXp": "The XP values for {{ key }} must be different for each difficulty.",
+        "baseGrowing": "The XP of the base difficulties for {{ key }} must be strictly increasing ({{ order }}).",
+        "curveEmpty": "The level curve ({{ key }}) cannot be empty.",
+        "levelXpRange": "The XP of each level in {{ key }} must be a whole number between 0 and {{ max }}.",
+        "levelNumbering": "The levels of the curve ({{ key }}) must be numbered 1, 2, 3… without gaps.",
+        "curveFormat": "The format of the level curve ({{ key }}) must be an array or a map of levels.",
+        "curveMin": "The level curve ({{ key }}) must have at least {{ min }} levels.",
+        "curveMax": "The level curve ({{ key }}) allows at most {{ max }} levels.",
+        "curveStart": "Level 1 of the curve ({{ key }}) must start at 0 XP.",
+        "curveGrowing": "The XP of the level curve ({{ key }}) must be strictly increasing from one level to the next.",
+        "numericType": "The data type for {{ key }} must be numeric."
+      },
+    "errors": {
         "valueRequired": "The value is required.",
         "fieldsNeedNumber": "Fill in every field with a number.",
         "extraNameRequired": "Give each new option a name.",

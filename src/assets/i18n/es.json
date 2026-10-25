@@ -7402,7 +7402,31 @@
         "answers": "respuestas",
         "challengesPerDay": "desafíos/día"
       },
-      "errors": {
+      "validation": {
+        "nullValue": "El valor del parámetro no puede ser nulo.",
+        "percentage": "El valor para {{ key }} debe ser un porcentaje entero entre 0 y 100.",
+        "positiveInteger": "El valor para {{ key }} debe ser un número entero mayor a 0.",
+        "integerRange": "El valor para {{ key }} debe ser un número entero entre {{ min }} y {{ max }}.",
+        "nonBlankText": "El valor para {{ key }} debe ser un texto no vacío.",
+        "mapFormat": "El formato del valor para {{ key }} debe ser un objeto JSON o mapa válido.",
+        "emptyStructure": "La estructura del valor para {{ key }} no puede estar vacía.",
+        "maxDifficulties": "El valor para {{ key }} permite como máximo {{ max }} dificultades.",
+        "baseDifficulties": "El valor para {{ key }} debe incluir las dificultades base: {{ list }}.",
+        "difficultyName": "El nombre de dificultad \"{{ name }}\" para {{ key }} debe comenzar con una letra y usar solo letras, números o guiones bajos (máximo 32 caracteres).",
+        "difficultyXpRange": "El XP de cada dificultad para {{ key }} debe ser un número entero entre 0 y {{ max }}.",
+        "distinctXp": "Los valores de XP para {{ key }} deben ser distintos para cada dificultad.",
+        "baseGrowing": "El XP de las dificultades base para {{ key }} debe ser estrictamente creciente ({{ order }}).",
+        "curveEmpty": "La curva de niveles ({{ key }}) no puede estar vacía.",
+        "levelXpRange": "El XP de cada nivel en {{ key }} debe ser un número entero entre 0 y {{ max }}.",
+        "levelNumbering": "Los niveles de la curva ({{ key }}) deben numerarse 1, 2, 3… sin saltos.",
+        "curveFormat": "El formato para la curva de niveles ({{ key }}) debe ser un array o mapa de niveles.",
+        "curveMin": "La curva de niveles ({{ key }}) debe tener al menos {{ min }} niveles.",
+        "curveMax": "La curva de niveles ({{ key }}) permite como máximo {{ max }} niveles.",
+        "curveStart": "El nivel 1 de la curva ({{ key }}) debe empezar en 0 XP.",
+        "curveGrowing": "El XP de la curva de niveles ({{ key }}) debe ser estrictamente creciente de un nivel al siguiente.",
+        "numericType": "El tipo de dato para {{ key }} debe ser numérico."
+      },
+    "errors": {
         "valueRequired": "El valor es obligatorio.",
         "fieldsNeedNumber": "Completá todos los campos con un número.",
         "extraNameRequired": "Poné un nombre a cada opción nueva.",
