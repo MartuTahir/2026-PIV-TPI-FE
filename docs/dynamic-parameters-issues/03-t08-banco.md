@@ -26,7 +26,7 @@ El **Backoffice (T12)** va a permitir que un ADMIN cree y ajuste desde la pantal
 
 | Dato                                             | Valor                                                                 |
 | ------------------------------------------------ | --------------------------------------------------------------------- |
-| `owner_microservice`                             | `T08_BANK`                                                            |
+| `owner_microservice`                             | `T08_ACCOUNTING`                                                            |
 | Prefijo obligatorio de claves                    | `t08.`                                                                |
 | `producer` esperado                              | `tema-08-accounting-service` (`accounting-service-kafka-contract` v2) |
 | Su topic de siempre (no se usa para el catálogo) | `accounting.events`                                                   |
@@ -36,7 +36,7 @@ El **Backoffice (T12)** va a permitir que un ADMIN cree y ajuste desde la pantal
 
 ### Lo que ya sabemos de ustedes
 
-- Su contrato publicado fija el topic `accounting.events`, el `producer` `tema-08-accounting-service` y la clave `studentId:courseId` para sus eventos de saldo y vidas. **El catálogo usa otra clave** (`T08_BANK`): ver el pedido 2.
+- Su contrato publicado fija el topic `accounting.events`, el `producer` `tema-08-accounting-service` y la clave `studentId:courseId` para sus eventos de saldo y vidas. **El catálogo usa otra clave** (`T08_ACCOUNTING`): ver el pedido 2.
 - Tienen un listener sobre `administration.events` (`tpi-accounting#229`) para `PAR-12`.
 - `PAR-12` es de tipo `COURSE`: Backoffice entrega el default y **Cursos (T02)** guarda el override por cohorte.
 
@@ -46,7 +46,7 @@ Declaren las constantes de Banco que un ADMIN podría ajustar (reglas de vidas, 
 
 ### Pedido 2 — Clave Kafka explícita
 
-El catálogo se publica con clave `T08_BANK`, no con `studentId:courseId`. Si su productor deriva la clave de otro campo, publiquen este evento con una clave explícita.
+El catálogo se publica con clave `T08_ACCOUNTING`, no con `studentId:courseId`. Si su productor deriva la clave de otro campo, publiquen este evento con una clave explícita.
 
 ### Pedido 3 — Que su listener actual no se rompa
 
@@ -104,7 +104,7 @@ Dos topics, dos sentidos. **Ustedes publican** en `parameters.catalog.events` y 
 **Dónde y cuándo**
 
 - Topic: **`parameters.catalog.events`** (y su `.DLT`). Lo provisiona Plataforma: [enlace a la issue de Plataforma, ver 09-plataforma.md].
-- Clave Kafka: `T08_BANK`.
+- Clave Kafka: `T08_ACCOUNTING`.
 - Se publica **en cada arranque** del servicio y **cada vez que cambia** su lista. Es una **foto completa** (snapshot), no un delta.
 - Un evento por publicación, con `event_id` nuevo (UUID v4) cada vez.
 
@@ -129,7 +129,7 @@ Es el sobre de seis campos de la plataforma. Aceptamos **`snake_case` o `camelCa
 
 | `snake_case`         | `camelCase`         | Tipo    | Obligatorio | Descripción                                                                      |
 | -------------------- | ------------------- | ------- | :---------: | -------------------------------------------------------------------------------- |
-| `owner_microservice` | `ownerMicroservice` | string  |     Sí      | `T08_BANK`. Tiene que ser igual a la clave Kafka.                                |
+| `owner_microservice` | `ownerMicroservice` | string  |     Sí      | `T08_ACCOUNTING`. Tiene que ser igual a la clave Kafka.                                |
 | `catalog_version`    | `catalogVersion`    | integer |     Sí      | Entero creciente. Backoffice ignora una versión menor o igual a la ya procesada. |
 | `parameters`         | `parameters`        | array   |     Sí      | La lista completa. Puede estar vacía (`[]`): significa "no ofrezco ninguno".     |
 
@@ -186,7 +186,7 @@ No usen la clave `rule`: es una lista interna de Backoffice. Una clave que no fi
   "timestamp": "2026-10-22T12:00:00Z",
   "producer": "tema-08-accounting-service",
   "payload": {
-    "owner_microservice": "T08_BANK",
+    "owner_microservice": "T08_ACCOUNTING",
     "catalog_version": 1,
     "parameters": [
       {
@@ -288,7 +288,7 @@ void catalogVersion_catalogChanged_versionMustIncrease() throws IOException {
 public class ParameterCatalogPublisher {
 
     private static final String EVENT_TYPE = "PARAMETER_CATALOG_DECLARED";
-    private static final String OWNER = "T08_BANK";
+    private static final String OWNER = "T08_ACCOUNTING";
 
     private final ParameterCatalog catalog;
     private final EventPublisher eventPublisher; // su productor / outbox existente
@@ -349,7 +349,7 @@ Un solo consumidor nuestro lee `parameters.catalog.events` con **grupo propio** 
 | `RULE_NOT_ALLOWED`       | `validation_rules` usa `rule` o una clave que Backoffice no entiende. |
 | `FIELD_TOO_LONG`         | `name` o `description` superan el límite.                             |
 
-**Cómo verifican que quedó bien.** No hay respuesta por Kafka. Cuando termine la fase 2 de Backoffice van a poder consultar `GET /api/backoffice/parameters/capabilities?owner=T08_BANK`, que devuelve `{ owner_microservice, catalog_version, parameters[], rejected[] }`: `catalog_version` es la última que **procesamos** y `rejected[]` trae `{ param_key, code }`. Hasta entonces, revisen los logs de su publicador y la DLT del topic.
+**Cómo verifican que quedó bien.** No hay respuesta por Kafka. Cuando termine la fase 2 de Backoffice van a poder consultar `GET /api/backoffice/parameters/capabilities?owner=T08_ACCOUNTING`, que devuelve `{ owner_microservice, catalog_version, parameters[], rejected[] }`: `catalog_version` es la última que **procesamos** y `rejected[]` trae `{ param_key, code }`. Hasta entonces, revisen los logs de su publicador y la DLT del topic.
 
 **Seguridad.** El chequeo de `producer` evita errores de configuración, **no es autenticación**. Que solo ustedes puedan escribir con su `producer` depende de los permisos del broker.
 
@@ -482,7 +482,7 @@ Es el modelo híbrido acordado con Cursos. Backoffice **no** expone escritura po
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
 | El catálogo cumple las reglas (clave, prefijo, `default_value` dentro de las reglas) | Un test unitario sobre `ParameterCatalog` pasa.                                      |
 | Cambia la lista sin subir `CATALOG_VERSION`                                          | El test del snapshot falla.                                                          |
-| Arranca el servicio                                                                  | Se publica un evento con clave `T08_BANK` y `producer` `tema-08-accounting-service`. |
+| Arranca el servicio                                                                  | Se publica un evento con clave `T08_ACCOUNTING` y `producer` `tema-08-accounting-service`. |
 | El evento serializado                                                                | Cumple las tablas de la sección 3 (sin `organization_id`).                           |
 | Llega un `GLOBAL_CONFIGURATION_CHANGED` con una clave que no usan                    | No lanza excepción y el servicio sigue.                                              |
 | Llega una versión menor o igual a la guardada                                        | Se descarta y la caché no cambia.                                                    |
@@ -491,7 +491,7 @@ Es el modelo híbrido acordado con Cursos. Backoffice **no** expone escritura po
 ### 8. Checklist de entrega (definición de terminado)
 
 - [ ] `ParameterCatalog` con `CATALOG_VERSION` y test del snapshot.
-- [ ] Publicación de `PARAMETER_CATALOG_DECLARED` en cada arranque, con `producer` `tema-08-accounting-service` y clave `T08_BANK`, sin `organization_id`.
+- [ ] Publicación de `PARAMETER_CATALOG_DECLARED` en cada arranque, con `producer` `tema-08-accounting-service` y clave `T08_ACCOUNTING`, sin `organization_id`.
 - [ ] Topic y producer en propiedades de configuración, no hardcodeados.
 - [ ] Todas las claves empiezan con `t08.` y ninguna con `PAR-` ni `SYS-`.
 - [ ] Listener de `administration.events` con grupo propio, caché en memoria, versión y fallback al default.
@@ -542,7 +542,7 @@ P2: <lista de parámetros candidatos: clave, tipo, rango, valor de fábrica>
 3. ¿Cuál es el `producer` exacto que van a usar en el catálogo? (Esperamos `tema-08-accounting-service` (`accounting-service-kafka-contract` v2).)
 4. ¿Su listener de `administration.events` ignora las claves desconocidas sin fallar? ¿Con qué grupo de consumidores se suscriben?
 5. ¿Su servicio ya tiene el scope `backoffice.parameters.read` para leer `GET /api/backoffice/parameters` en frío? Si no, ¿qué necesitan para tenerlo?
-6. ¿Pueden publicar con una **clave Kafka explícita** (`T08_BANK`) con su productor u outbox, o su outbox deriva la clave de otro campo?
+6. ¿Pueden publicar con una **clave Kafka explícita** (`T08_ACCOUNTING`) con su productor u outbox, o su outbox deriva la clave de otro campo?
 7. ¿Para cuándo tendrían el catálogo publicado en dev?
 8. Para los parámetros `COURSE` (por ejemplo `PAR-12`), ¿leen el valor por cohorte desde T02 o desde su caché global?
 9. ¿Su listener de `tpi-accounting#229` ignora sin fallar las claves que no conoce y los eventos `PARAMETER_DEFINITION_CREATED`?
