@@ -22957,6 +22957,8 @@
     },
     "respond": {
       "sectionLabel": "Sección {{ n }}",
+      "subtitle": "{{ subject }} • UTN FRC",
+      "subtitleFallback": "Universidad Tecnológica Nacional",
       "successAllToastBody": "Muchas gracias por tu evaluación. Has completado todas las encuestas obligatorias.",
       "title": "Encuesta de Satisfacción",
       "loading": "Cargando formulario de evaluación...",
