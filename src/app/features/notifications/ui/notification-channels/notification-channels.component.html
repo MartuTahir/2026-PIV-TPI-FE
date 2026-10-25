@@ -162,6 +162,35 @@
           />
         </div>
       </article>
+
+      <!-- Chat chime: its own switch, the global sound does not silence it -->
+      <article class="integration-card" [class.is-linked]="isChatSoundEnabled()">
+        <span class="integration-icon integration-icon-sound" aria-hidden="true">
+          <generic-icon name="chat" [size]="24" />
+        </span>
+        <div class="integration-info">
+          <p class="integration-eyebrow">
+            {{ 'notifications.preferences.chatSound.eyebrow' | t }}
+          </p>
+          <h3 class="integration-name">{{ 'notifications.preferences.chatSound.title' | t }}</h3>
+          <p class="integration-status" [class.is-on]="isChatSoundEnabled()">
+            <span class="status-dot" aria-hidden="true"></span>
+            {{
+              (isChatSoundEnabled()
+                ? 'notifications.preferences.chatSound.enabled'
+                : 'notifications.preferences.chatSound.disabled'
+              ) | t
+            }}
+          </p>
+        </div>
+        <div class="integration-action">
+          <generic-switch
+            [attr.aria-label]="'notifications.preferences.chatSound.switchLabel' | t"
+            [checked]="isChatSoundEnabled()"
+            (checkedChange)="setChatSoundEnabled($event)"
+          />
+        </div>
+      </article>
     </section>
 
     <section class="prefs" aria-labelledby="prefs-title">

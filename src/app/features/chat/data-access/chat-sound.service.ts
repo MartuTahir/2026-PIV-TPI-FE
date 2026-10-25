@@ -67,7 +67,8 @@ export const CHAT_AUDIO_PLAYER = new InjectionToken<ChatAudioPlayer>('CHAT_AUDIO
  * - CA3: Plays 0 sounds if the channel is muted (HU-16).
  * - CA4: Never throws unhandled exceptions if browser blocks playback (autoplay restrictions).
  * - CA5: Plays 0 sounds during initial history loading.
- * - Sound preference: If sound is disabled by user, plays 0 sounds.
+ * - Sound preference: If the chat sound is disabled by user, plays 0 sounds. The global
+ *   notification sound does not silence the chat: each has its own switch.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatSoundService {
@@ -77,14 +78,14 @@ export class ChatSoundService {
   private readonly soundEngine = inject(NotificationSoundEngineService, { optional: true });
   private readonly preferences = inject(NotificationPreferencesService);
 
-  /** User preference signal for chat sound alerts. Follows the notification preferences. */
+  /** User preference signal for chat sound alerts. Follows `chat_sound_enabled`. */
   readonly soundEnabled = signal<boolean>(true);
 
   /** Cache of recent message IDs to prevent duplicate chimes across redundant STOMP topics. */
   private readonly seenMessageIds = new Set<string>();
 
   constructor() {
-    effect(() => this.soundEnabled.set(this.preferences.soundEnabled()));
+    effect(() => this.soundEnabled.set(this.preferences.chatSoundEnabled()));
     onSessionReset(() => this.reset());
   }
 
@@ -145,15 +146,15 @@ export class ChatSoundService {
   }
 
   /**
-   * Toggles or updates user sound preference.
+   * Toggles or updates the chat sound preference, leaving the global sound as it is.
    */
   setSoundEnabled(enabled: boolean): void {
     this.soundEnabled.set(enabled);
-    this.preferences.setSoundEnabled(enabled);
-    this.preferences.updatePreferences({ sound_enabled: enabled }).subscribe({
+    this.preferences.setChatSoundEnabled(enabled);
+    this.preferences.updatePreferences({ chat_sound_enabled: enabled }).subscribe({
       error: () => {
         this.soundEnabled.set(!enabled);
-        this.preferences.setSoundEnabled(!enabled);
+        this.preferences.setChatSoundEnabled(!enabled);
       },
     });
   }
