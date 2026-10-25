@@ -23690,5 +23690,58 @@
     "unavailableTitle": "The editor could not be loaded",
     "unavailableBody": "Reload the page and try again. Solving is only available in the embedded IDE.",
     "diffUnavailable": "The diff viewer could not be loaded."
+  },
+  "kit": {
+    "loading": "Loading",
+    "level": "Level",
+    "streakLost": "Streak lost",
+    "slotRemove": "Remove:",
+    "toast": {
+      "region": "Notifications",
+      "dismiss": "Dismiss notice"
+    },
+    "topbar": {
+      "notifications": "Notifications",
+      "messages": "Messages",
+      "unread": "unread"
+    },
+    "countdown": {
+      "label": "Time left",
+      "expired": "Time is up",
+      "pause": "Pause",
+      "resume": "Resume",
+      "minuteUnit": "min"
+    },
+    "choice": {
+      "correct": "Correct",
+      "incorrect": "Incorrect"
+    },
+    "offer": {
+      "deal": "Deal",
+      "was": "Previous price",
+      "discount": "Discount"
+    },
+    "search": {
+      "clear": "Clear search"
+    },
+    "filter": {
+      "clear": "Clear",
+      "empty": "No filters"
+    },
+    "pagination": {
+      "nav": "Pagination of",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page",
+      "pageSize": "Per page:",
+      "showing": "Showing"
+    },
+    "breadcrumb": {
+      "home": "Home"
+    },
+    "table": {
+      "actions": "Actions",
+      "empty": "No results"
+    }
   }
 }

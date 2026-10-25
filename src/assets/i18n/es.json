@@ -23690,5 +23690,58 @@
     "unavailableTitle": "No se pudo cargar el editor",
     "unavailableBody": "Refrescá la página y volvé a intentar. La resolución se habilita únicamente en el IDE embebido.",
     "diffUnavailable": "No se pudo cargar el comparador de cambios."
+  },
+  "kit": {
+    "loading": "Cargando",
+    "level": "Nivel",
+    "streakLost": "Racha perdida",
+    "slotRemove": "Sacar:",
+    "toast": {
+      "region": "Notificaciones",
+      "dismiss": "Cerrar aviso"
+    },
+    "topbar": {
+      "notifications": "Notificaciones",
+      "messages": "Mensajes",
+      "unread": "sin leer"
+    },
+    "countdown": {
+      "label": "Tiempo restante",
+      "expired": "Tiempo agotado",
+      "pause": "Pausar",
+      "resume": "Seguir",
+      "minuteUnit": "min"
+    },
+    "choice": {
+      "correct": "Correcta",
+      "incorrect": "Incorrecta"
+    },
+    "offer": {
+      "deal": "Oferta",
+      "was": "Precio anterior",
+      "discount": "Descuento"
+    },
+    "search": {
+      "clear": "Limpiar búsqueda"
+    },
+    "filter": {
+      "clear": "Limpiar",
+      "empty": "No hay filtros"
+    },
+    "pagination": {
+      "nav": "Paginación de",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "page": "Página",
+      "pageSize": "Por página:",
+      "showing": "Mostrando"
+    },
+    "breadcrumb": {
+      "home": "Inicio"
+    },
+    "table": {
+      "actions": "Acciones",
+      "empty": "Sin resultados"
+    }
   }
 }

@@ -37,7 +37,7 @@ import { KeyHintComponent } from '../key-hint/key-hint.component';
       (click)="onClick()"
     >
       @if (processing()) {
-        <span aria-hidden="true"><generic-spinner size="sm" /></span>
+        <span aria-hidden="true"><generic-spinner [label]="'kit.loading' | t" size="sm" /></span>
       }
       {{ label() }}
       @if (keyHint(); as hint) {

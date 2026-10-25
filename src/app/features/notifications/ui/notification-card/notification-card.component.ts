@@ -114,7 +114,7 @@ const MENU_OPEN = 'open';
                 (click)="onExecuteAction($event)"
               >
                 @if (executingActionId() === item().id) {
-                  <generic-spinner size="sm" />
+                  <generic-spinner [label]="'kit.loading' | t" size="sm" />
                 }
                 {{ getActionLabel() }}
               </generic-button>

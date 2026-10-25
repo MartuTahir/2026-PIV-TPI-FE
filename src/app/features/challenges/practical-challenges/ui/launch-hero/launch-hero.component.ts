@@ -79,6 +79,7 @@ export function challengeBriefChips(
   imports: [GenericBadge, GenericBreadcrumb, GenericIcon, GenericSkeleton, TPipe],
   template: `
     <generic-breadcrumb
+      [homeLabel]="'kit.breadcrumb.home' | t"
       [items]="trail()"
       [navLabel]="'attemptLaunch.breadcrumb.label' | t"
       (itemClick)="onTrail($event)"

@@ -161,6 +161,8 @@ function minutesBefore(iso: string, minutes: number): string {
                 }
                 @if (auction.endsAt; as endsAt) {
                   <generic-countdown-timer
+                    [pauseLabel]="'kit.countdown.pause' | t"
+                    [resumeLabel]="'kit.countdown.resume' | t"
                     format="compact"
                     [endsAt]="endsAt"
                     [label]="'marketplace.professor.auctions.countdown' | t"
