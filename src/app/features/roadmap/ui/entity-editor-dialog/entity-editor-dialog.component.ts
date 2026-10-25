@@ -9,7 +9,6 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { finalize, map } from 'rxjs';
 
 import {
@@ -23,12 +22,10 @@ import {
   GenericDateTimeField,
   GenericDrawer,
   GenericIcon,
-  GenericTooltip,
   GenericInput,
   GenericImportButton,
   GenericModal,
   GenericOptionCards,
-  type GenericIconName,
   type GenericOptionCard,
   GenericSearchField,
   GenericSegmented,
@@ -43,7 +40,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CONTENT_FILE_ACCEPT } from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
@@ -65,7 +61,6 @@ import {
   type ChallengePoolCatalog,
   type ChallengePoolChoices,
   type ChallengePoolType,
-  type MotorChallengeDefaults,
 } from '../../data-access/challenge-pool/challenge-pool.models';
 import {
   ICON_KEYS,
@@ -83,7 +78,6 @@ import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
 import { MonacoEditorComponent } from '../../../challenges/practical-challenges/ui/monaco/monaco-editor.component';
 import { ATTACHMENT_TYPE_LABEL, ICON_KEY_LABEL, NODE_TYPE_LABEL } from '../labels';
-import { LIVES_POLICY_HELP } from '../lives-policy-help';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import {
   countIsInvalid,
@@ -91,7 +85,6 @@ import {
   isChallengeType,
   isoToLocalDateTime,
   localDateTimeToIso,
-  todayLocalDateTime,
   windowClosesBeforeItOpens,
 } from './editor-mappers';
 
@@ -127,9 +120,6 @@ export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
 /** Tabs the node editor shows: identity, availability, rules (when it has any) and appearance. */
 export type NodeEditorTab = 'identity' | 'availability' | 'rules';
-
-/** Which challenge the node uses: one from the Motor catalog, or a new one authored there. */
-export type ChallengeChoiceTab = 'existing' | 'new';
 
 /**
  * Prefix of the tab and panel ids the dialog renders. It must match what `GenericTabs`
@@ -214,7 +204,6 @@ interface PublishedResource {
   standalone: true,
   imports: [
     OverlayFocusDirective,
-    HelpHintComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -225,7 +214,6 @@ interface PublishedResource {
     GenericDateTimeField,
     GenericDrawer,
     GenericIcon,
-    GenericTooltip,
     GenericInput,
     GenericImportButton,
     GenericModal,
@@ -240,18 +228,13 @@ interface PublishedResource {
     MonacoEditorComponent,
     ContentPreviewComponent,
     HtmlPageFrameComponent,
-    HelpHintComponent,
     Icon3dComponent,
-    RouterLink,
     TPipe,
   ],
   templateUrl: './entity-editor-dialog.component.html',
   styleUrl: './entity-editor-dialog.component.css',
 })
 export class EntityEditorDialogComponent {
-  /** Help of the lives policy, shared with the creation wizard (K-06). */
-  protected readonly livesHelp = LIVES_POLICY_HELP;
-
   readonly kind = input<EditorKind>('section');
   readonly heading = input('');
   readonly initialTitle = input('');
@@ -278,11 +261,8 @@ export class EntityEditorDialogComponent {
   readonly materials = input<MaterialChoices>({ status: 'unmatched', materials: [] });
   /** Motor challenges of both modalities a challenge node can link to (HU-47). */
   readonly challengePool = input<ChallengePoolCatalog>(emptyChallengePoolCatalog());
-  /**
-   * Configuration the chosen challenge already has in the Motor (E-03): the editor shows it in the
-   * fields and the teacher overrides it for this node. `null` while it is being read or unknown.
-   */
-  readonly challengeDefaults = input<MotorChallengeDefaults | null>(null);
+  /** Retries reported by the Motor (P-23): shown read-only, never edited here. */
+  readonly retriesFromMotor = input<number | null>(null);
   /** Whether the course has the platform AI on. A course with it off turns the node's AI off. */
   readonly aiEnabled = input(true);
   /** Whether the saved node already uses the AI (backend `uses_ai`); absent means off. */
@@ -309,11 +289,6 @@ export class EntityEditorDialogComponent {
 
   /** What the rule of the node can require: the nodes above it in its unit (HU-06). */
   readonly ruleCandidates = input<readonly RuleCandidate[]>([]);
-  /**
-   * Where «Agregar regla» goes: the requirements picker of this node. Absent hides the action, for
-   * a host that cannot build the link (a new node has no rule yet).
-   */
-  readonly ruleLink = input<string | undefined>(undefined);
   /** Saved prerequisites of the node, the starting point of the rule section. */
   readonly initialRuleIds = input<readonly string[]>([]);
   /** Saved mode of the rule, the starting point of the rule section. */
@@ -395,8 +370,6 @@ export class EntityEditorDialogComponent {
 
   /** Open tab of the node editor; the other kinds show their whole form at once. */
   readonly activeTab = signal<NodeEditorTab>('identity');
-  /** Which challenge the node uses: one of the catalog, or a new one authored in the Motor. */
-  readonly challengeTab = signal<ChallengeChoiceTab>('existing');
   /** Prefix `GenericTabs` derives the tab and panel ids from; the panels below repeat them. */
   protected readonly tabPrefix = TAB_PREFIX;
 
@@ -809,22 +782,12 @@ export class EntityEditorDialogComponent {
       this.ruleMode.set(this.initialRuleMode());
 
       this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
-      this.availableFromField.set(
-        isoToLocalDateTime(this.initialAvailableFrom()) || this.defaultAvailableFrom(),
-      );
+      this.availableFromField.set(isoToLocalDateTime(this.initialAvailableFrom()));
       this.availableUntilField.set(isoToLocalDateTime(this.initialAvailableUntil()));
       this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
       this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
       this.itemEffects.set([...(this.initialItemEffects() ?? [])]);
       this.initialized.set(true);
-    });
-    // A challenge is chosen (or its configuration comes back from the Motor): show what the
-    // challenge already says in the fields the node overrides, without overwriting what the
-    // teacher saved or typed for this node (E-03).
-    effect(() => {
-      const defaults = this.challengeDefaults();
-      if (!defaults || !this.initialized()) return;
-      untracked(() => this.applyChallengeDefaults(defaults));
     });
     // The parent can select a challenge authored elsewhere on a dialog that is already open
     // (hand-back from the authoring flow). The initial inputs are copied only once above, so
@@ -1232,6 +1195,8 @@ export class EntityEditorDialogComponent {
   readonly hasMaterial = computed(() => {
     if (this.url().trim()) return true;
     if (this.contentId() !== NO_MATERIAL) return true;
+    // The unit files are listed and none is linked: the reading has no content yet.
+    if (this.materials().status === 'ready') return false;
     return !this.isNew();
   });
 
@@ -1380,65 +1345,15 @@ export class EntityEditorDialogComponent {
   });
 
   /**
-   * Opening of a node that is being created: today, so it is usable as soon as it is saved (E-04).
-   * An existing node keeps the window it already has.
+   * Retries of the challenge the node has chosen right now, with the precedence the teacher needs:
+   * leaving the node's attempts empty uses the challenge's own. Hidden without a challenge.
    */
-  private defaultAvailableFrom(): string {
-    return this.isNew() ? todayLocalDateTime() : '';
-  }
-
-  /**
-   * Shows the configuration of the chosen challenge in the fields the node overrides (E-03). Only
-   * empty fields are filled: a value the teacher typed or saved here is never replaced, since that
-   * value is exactly the per-node override the panel exists for.
-   *
-   * The challenge contract carries the retries, the time limit, the allowed item effects and the AI
-   * switch (its current version settings); anything it does not say leaves the field empty, which
-   * keeps the Motor deciding.
-   */
-  private applyChallengeDefaults(defaults: MotorChallengeDefaults): void {
-    if (this.kind() !== 'node' || !this.isChallengeType() || !this.challengeId()) return;
-    if (this.allowedRetriesField() === '' && defaults.retries !== null) {
-      this.allowedRetriesField.set(this.textOfCount(defaults.retries));
-    }
-    if (this.timeLimitField() === '' && defaults.timeLimitMinutes !== null) {
-      this.timeLimitField.set(this.textOfCount(defaults.timeLimitMinutes));
-    }
-    if (this.itemEffects().length === 0 && defaults.allowedItemEffects?.length) {
-      this.itemEffects.set([...defaults.allowedItemEffects]);
-    }
-    if (this.aiAllowed() && !this.usesAi() && defaults.usesAi) this.usesAi.set(true);
-  }
-
-  /** Which source of the challenge the node uses: the catalog, or a new one authored in Motor. */
-  readonly challengeTabOptions = computed<GenericSegmentedOption[]>(() => {
+  readonly retriesHint = computed(() => {
     this.i18n.lang();
-    return [
-      { value: 'existing', label: this.i18n.t('entityEditor.challengeTabs.existing') },
-      { value: 'new', label: this.i18n.t('entityEditor.challengeTabs.new') },
-    ];
+    const retries = this.retriesFromMotor();
+    if (!this.isChallengeType() || !this.challengeId() || retries === null) return '';
+    return this.i18n.t('entityEditor.retries', { n: retries });
   });
-
-  setChallengeTab(value: string): void {
-    if (value === 'existing' || value === 'new') this.challengeTab.set(value);
-  }
-
-  /** Whether the node can start authoring a challenge in the Motor from here. */
-  readonly canAuthorChallenge = computed(
-    () => this.kind() === 'node' && this.isChallengeType() && this.canCreateChallenge(),
-  );
-
-  /**
-   * Icon of an item offer of the course catalog (E-08). The marketplace contract carries no image
-   * for an offer (`CourseCatalogManageOffer` has no picture field, only its template id), so each
-   * kind falls back to the icon of what it does; no URL is invented here.
-   */
-  itemOfferIcon(offer: CourseCatalogManageOffer): GenericIconName {
-    if (offer.itemType === 'SHIELD') return 'lock';
-    if (offer.itemType === 'BOOST_XP') return 'star';
-    if (offer.itemType === 'BOOST_COINS') return 'coin';
-    return 'heart';
-  }
 
   setLivesPolicy(policy: string): void {
     // LLM is not a choice here: lives are consumed or recovered, never decided by the AI.
@@ -1545,12 +1460,9 @@ export class EntityEditorDialogComponent {
     }
   }
 
-  /** Whether the rule section applies: an existing node with candidates or the picker action. */
+  /** Whether the rule section applies: an existing node with something it can require. */
   readonly showRules = computed(
-    () =>
-      this.kind() === 'node' &&
-      !this.isNew() &&
-      (this.ruleCandidates().length > 0 || !!this.ruleLink()),
+    () => this.kind() === 'node' && !this.isNew() && this.ruleCandidates().length > 0,
   );
 
   /** All/any only means something with two or more prerequisites. */

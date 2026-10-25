@@ -115,6 +115,30 @@ function formattableLocale(locale: string): string {
  *   back to the platform default
  * @param style width of the words
  */
+/**
+ * A single relative phrase with linguistic forms ("hoy", "ayer", "ahora").
+ * The count is signed like {@link formatRelativeParts}: negative is the past.
+ */
+export function formatAutoRelative(
+  value: number,
+  unit: RelativeTimeUnit,
+  locale: string,
+  style: RelativeTimeStyle = 'long',
+): string {
+  const numeric = 'auto';
+  try {
+    return new Intl.RelativeTimeFormat(formattableLocale(locale), { numeric, style }).format(
+      value,
+      unit,
+    );
+  } catch {
+    return new Intl.RelativeTimeFormat(DEFAULT_SYSTEM_SETTINGS.numberLocale, {
+      numeric,
+      style,
+    }).format(value, unit);
+  }
+}
+
 export function formatRelativeParts(
   parts: RelativeTimeParts,
   locale: string,

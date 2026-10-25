@@ -23,6 +23,7 @@ import {
   SKIP_ERROR_TOAST,
 } from '../interceptors/auth.interceptor';
 import { clearDevGatewayIdentity, publishDevGatewayIdentity } from './dev-gateway-identity';
+import { resetSessionState } from './session-reset';
 import { SessionNoticeService } from './session-notice.service';
 import {
   ActivateAccountRequest,
@@ -235,6 +236,7 @@ export class AuthService {
     }
     this.tokenStore.clear(options);
     this.currentUser.set(null);
+    resetSessionState();
     this.launchHandoff.bindSession(null);
     clearDevGatewayIdentity();
   }

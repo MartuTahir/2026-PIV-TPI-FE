@@ -117,15 +117,14 @@
                 </generic-button>
               </generic-empty-state>
             } @else if (rows.length === 0) {
-              <!-- ui-kit#208: in 0.10.0 the empty state does not fill its card ("fill" and
-                   appearance="plain" come with 0.11.x); ui-kit#209: "folder" stands in for the
-                   "inbox" icon, also from 0.11.x. -->
+              <!-- Plain, so it takes the height its stacked card has left. -->
               <generic-empty-state
                 class="recent-empty"
+                appearance="plain"
                 [title]="emptyTitleKey | t"
                 [description]="emptyKey | t"
               >
-                <generic-icon icon name="folder" [size]="28" />
+                <generic-icon icon name="inbox" [size]="28" />
               </generic-empty-state>
             } @else {
               <!-- Same row as the full list of movements: the item art of the resource,
@@ -155,6 +154,8 @@
           </ng-template>
 
           <generic-section-card
+            fill
+            stack
             icon="trophy"
             [headingLevel]="2"
             [title]="'accounting.recent.auctionsTitle' | t"
@@ -189,6 +190,8 @@
             #lowerRow
             tabindex="-1"
             class="lower-row"
+            fill
+            stack
             icon="coin"
             [headingLevel]="2"
             [title]="'accounting.recent.movementsTitle' | t"

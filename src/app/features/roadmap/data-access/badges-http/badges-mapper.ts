@@ -1,4 +1,3 @@
-import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import type { BadgeCatalog, NewBadge, StudentBadge } from '../badges/badges.models';
 import { describeBadge } from '../badges/badges.models';
 import type {
@@ -28,8 +27,6 @@ export function backendStudentBadgeToStudentBadge(dto: BackendStudentBadge): Stu
  * Maps a backend BadgeResponse to the front-facing BadgeCatalog interface.
  */
 export function backendBadgeToBadgeCatalog(dto: BackendBadgeResponse): BadgeCatalog {
-  const genericIcon = GENERIC_ICONS[dto.iconCode] ?? GENERIC_ICONS[dto.iconCode?.toLowerCase()];
-
   return {
     badgeId: dto.id,
     code: dto.iconCode,
@@ -37,7 +34,6 @@ export function backendBadgeToBadgeCatalog(dto: BackendBadgeResponse): BadgeCata
     description: dto.description,
     type: dto.type,
     origin: dto.origin,
-    pendingIcon: genericIcon?.needsRework ?? false,
     criterion: dto.criterion ?? undefined,
     valueCriterion: dto.criterionValue ?? undefined,
     nodeId: dto.nodeId ?? undefined,

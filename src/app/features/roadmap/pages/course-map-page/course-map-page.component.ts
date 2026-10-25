@@ -93,14 +93,7 @@ import {
   type Point,
   type UnitSeed,
 } from './map-layout';
-import {
-  planNodeDrop,
-  swapRuleChoices,
-  type DropNode,
-  type DropPlan,
-  type DropUnit,
-  type NodeRuleState,
-} from './map-drag';
+import { planNodeDrop, type DropNode, type DropPlan, type DropUnit } from './map-drag';
 import {
   EntityEditorDialogComponent,
   type EditorResult,
@@ -1179,7 +1172,7 @@ export class CourseMapPageComponent {
     else this.moveNodeToUnit(node, plan.targetSectionId);
   }
 
-  /** Drops a node on a sibling: they exchange their place and their unlock rules. */
+  /** Drops a node on a sibling: they exchange their place and keep their own rules. */
   private swapWithSibling(node: N, targetNodeId: string): void {
     const sectionId = node.sectionId;
     if (!sectionId) return;
@@ -1187,13 +1180,10 @@ export class CourseMapPageComponent {
     const first = activities.find(activity => activity.id === node.id);
     const second = activities.find(activity => activity.id === targetNodeId);
     if (!first || !second) return;
-    const choices = swapRuleChoices(this.ruleStateOf(first), this.ruleStateOf(second));
     this.store.swapSiblings(
       sectionId,
       first.id,
       second.id,
-      choices.first,
-      choices.second,
       () => this.liveAnnouncement.set(this.i18n.t('courseMap.swapSaved')),
       () => this.liveAnnouncement.set(this.i18n.t('courseMap.swapFailed')),
     );
@@ -1211,16 +1201,6 @@ export class CourseMapPageComponent {
       },
       () => this.liveAnnouncement.set(this.i18n.t('courseMap.moveFailed')),
     );
-  }
-
-  /** Rules of a node as the swap reads them: the tree when it has one, else mode plus edges. */
-  private ruleStateOf(activity: Activity): NodeRuleState {
-    return {
-      id: activity.id,
-      rule: combinedRuleOf(activity),
-      mode: prerequisiteModeOf(activity),
-      prerequisiteIds: prerequisitesOf(this.store.connections(), activity.id),
-    };
   }
 
   /** Id of the roadmap connection behind a `requires` edge, so the map can remove it. */

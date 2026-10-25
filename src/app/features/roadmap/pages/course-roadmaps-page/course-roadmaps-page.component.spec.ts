@@ -808,6 +808,20 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       await settle();
     }
 
+    it('cancels destination loading when the clone dialog closes and fetches again on reopening', async () => {
+      await open([PRIMARY, PRACTICE]);
+      click('Clonar Práctico');
+      const abandoned = http.expectOne(COURSES_URL);
+      component().closeClone();
+      harness.detectChanges();
+      expect(abandoned.cancelled).toBe(true);
+      component().openClone(PRACTICE);
+      harness.detectChanges();
+      http.expectOne(COURSES_URL).flush({ content: COHORTS });
+      await settle();
+      expect(component().cloneCoursesState()).toBe('ready');
+    });
+
     function fillAndSubmit(target: string, name = 'Práctico B'): void {
       component().cloneTarget.set(target);
       component().cloneName.set(name);

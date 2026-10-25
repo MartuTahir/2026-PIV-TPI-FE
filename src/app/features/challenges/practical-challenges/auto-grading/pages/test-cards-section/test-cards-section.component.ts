@@ -304,7 +304,11 @@ export class TestCardsSectionComponent {
    * the cards (an edit, a new YAML, another challenge): it would silently drop that change.
    */
   private readonly dropStaleUndo = effect(() => {
-    const signature = undoSignature(this.store.cards(), this.store.retiredIds());
+    const signature = undoSignature(
+      this.store.cards(),
+      this.store.retiredIds(),
+      this.store.revision(),
+    );
     untracked(() => {
       if (this.undoStack().length > 0 && signature !== this.undoBaseline) {
         this.undoStack.set([]);
@@ -602,7 +606,11 @@ export class TestCardsSectionComponent {
   }
 
   private markUndoBaseline(): void {
-    this.undoBaseline = undoSignature(this.store.cards(), this.store.retiredIds());
+    this.undoBaseline = undoSignature(
+      this.store.cards(),
+      this.store.retiredIds(),
+      this.store.revision(),
+    );
   }
 
   private rememberForUndo(message: string): void {
