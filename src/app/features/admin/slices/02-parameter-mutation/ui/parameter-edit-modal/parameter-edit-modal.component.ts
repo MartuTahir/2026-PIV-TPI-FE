@@ -265,12 +265,12 @@ export class ParameterEditModalComponent {
   });
 
   readonly reasonError = computed(() => {
+    this.i18n.lang();
     const kinds = this.reasonForm
       .reason()
       .errors()
       .map(error => error.kind);
     if (kinds.includes('maxLength')) {
-      this.i18n.lang();
       return this.i18n.t('admin.parameterEditor.reasonTooLong', { max: REASON_MAX_LENGTH });
     }
     return '';
