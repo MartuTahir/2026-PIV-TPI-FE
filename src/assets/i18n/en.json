@@ -7646,6 +7646,37 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "placeholder": {
+      "title": "Section under construction",
+      "description": "This section is under construction. The team will complete it soon."
+    },
+    "userDelete": {
+      "title": "Delete user",
+      "codeTitle": "Confirm with your code",
+      "codeLead": "We emailed you a verification code. Enter it to permanently delete",
+      "confirmLead": "This action cannot be undone. You will need to confirm your password and a verification code.",
+      "emailLabel": "Email of the account to delete",
+      "emailPlaceholder": "name@frc.utn.edu.ar",
+      "passwordLabel": "Your password",
+      "passwordPlaceholder": "Your administrator password",
+      "confirmDelete": "Delete permanently",
+      "sendCode": "Send code",
+      "sending": "Sending…",
+      "deleted": "User deleted",
+      "errors": {
+        "invalidCode": "The verification code is wrong or has expired.",
+        "lastAdmin": "The last administrator cannot be deleted.",
+        "userNotFound": "That user no longer exists. Refresh the list.",
+        "generic": "We could not delete the user. Try again.",
+        "noAccount": "We could not identify your account. Reload the page.",
+        "codeNotSent": "We could not send the verification code.",
+        "wrongPassword": "Your current password is wrong.",
+        "tooManyAttempts": "Too many attempts. Try again in a while."
+      }
+    },
+    "otp": {
+      "label": "Verification code"
+    },
     "parameterValues": {
       "yes": "Yes",
       "no": "No",
@@ -7728,6 +7759,81 @@
       }
     },
     "triggers": {
+      "catalog": {
+        "title": "Trigger catalog",
+        "subtitle": "Management of the event triggers linked to notification templates.",
+        "newTrigger": "+ New trigger",
+        "createAria": "Create a new notification trigger",
+        "operationErrorTitle": "Operation error",
+        "loading": "Loading the trigger catalog...",
+        "loadErrorTitle": "Error loading the catalog",
+        "loadErrorText": "We couldn't get the trigger catalog from the server.",
+        "retry": "Retry",
+        "retryAria": "Retry loading the trigger catalog",
+        "emptyRegion": "Empty catalog",
+        "emptyTitle": "No triggers configured",
+        "emptyText": "No notification triggers have been registered in the system catalog yet.",
+        "createFirstAria": "Create the first system trigger",
+        "caption": "Notification triggers",
+        "assigned": "Assigned",
+        "noTemplate": "No template",
+        "protected": "Protected",
+        "configurable": "Configurable",
+        "pause": "Pause",
+        "activate": "Activate",
+        "edit": "Edit",
+        "pauseAria": "Pause trigger {{ name }}",
+        "activateAria": "Activate trigger {{ name }}",
+        "editAria": "Edit trigger {{ name }}",
+        "requiredAria": "Required system trigger {{ name }}; it cannot be paused",
+        "channelInApp": "In the app",
+        "statusValue": {
+          "ACTIVO": "Active",
+          "INACTIVO": "Inactive"
+        },
+        "columns": {
+          "trigger": "Trigger",
+          "template": "Assigned template",
+          "channel": "Channel",
+          "type": "Type",
+          "status": "Status",
+          "actions": "Action"
+        },
+        "statusChangeFailed": "We couldn't change the status of the trigger. Refresh the list and try again."
+      },
+      "form": {
+        "titleCreate": "New notification trigger",
+        "titleEdit": "Edit trigger",
+        "close": "Close the form dialog",
+        "idLabel": "Identifier (Trigger ID)",
+        "idPlaceholder": "E.G.: CHALLENGE_PUBLISHED",
+        "idHint": "The identifier cannot be changed once created.",
+        "nameLabel": "Descriptive name",
+        "namePlaceholder": "E.g. New challenge available notice",
+        "nameRequired": "The trigger name is required.",
+        "currentTemplate": "Current template:",
+        "templateLabelEdit": "Reassign template (Template ID)",
+        "templateLabelCreate": "Assigned template (Template ID)",
+        "templatePlaceholder": "E.g. TPL_CHALLENGE_PUBLISHED",
+        "templateRequired": "The associated template is required.",
+        "statusLabel": "Status",
+        "statusHintLocked": "Required system trigger: it cannot be deactivated.",
+        "statusInactiveLocked": "Inactive (locked by the system)",
+        "channelLabel": "Channel",
+        "reasonLabel": "Reason for the operation (Audit)",
+        "reasonPlaceholder": "Describe why this trigger is being created or modified...",
+        "reasonRequired": "The reason for the operation is required for auditing.",
+        "createAria": "Create new trigger",
+        "saveAria": "Save the trigger changes",
+        "saving": "Saving...",
+        "create": "Create trigger",
+        "save": "Save changes",
+        "idRequired": "The trigger identifier is required.",
+        "idFormat": "It must follow the UPPER_SNAKE_CASE format (e.g. NEW_CHALLENGE).",
+        "createFailed": "We couldn't create the trigger. Check the data you entered and try again.",
+        "saveFailed": "We couldn't save the trigger changes. Check the values you entered and try again.",
+        "systemRequiredError": "This trigger is required for the platform to work and cannot be deactivated."
+      },
       "statusDialog": {
         "titleDeactivate": "Pause the trigger?",
         "titleActivate": "Activate the trigger?",
@@ -8513,12 +8619,142 @@
       }
     },
     "userRole": {
+      "updated": "Role updated",
+      "pick": "Choose the new role for this user.",
+      "errors": {
+        "lastAdmin": "The ADMIN role cannot be removed from the last administrator.",
+        "invalidTransition": "That role change is not allowed.",
+        "userNotFound": "That user no longer exists. Refresh the list.",
+        "generic": "We could not change the role. Try again."
+      },
       "closeLabel": "Close role panel"
     },
     "usersList": {
+      "title": "Users",
+      "newUser": "+ New user",
+      "empty": "There are no users yet.",
+      "noun": "users",
+      "countOne": "{{ count }} user",
+      "countMany": "{{ count }} users",
+      "loadErrorTitle": "We could not load the users",
+      "createPanel": "New administrator",
+      "rolePanel": "Change user role",
+      "search": {
+        "label": "Search users",
+        "placeholder": "Search by name or email…",
+        "clear": "Clear search"
+      },
+      "noMatch": {
+        "title": "No user matches the filters.",
+        "description": "Try another search or remove a filter."
+      },
+      "columns": {
+        "user": "User",
+        "email": "Email",
+        "role": "Role",
+        "status": "Status",
+        "createdAt": "Created",
+        "actions": "Actions"
+      },
+      "status": {
+        "ACTIVE": "Active",
+        "PENDING_EMAIL": "Pending email",
+        "PENDING_COURSE": "Pending course",
+        "DEACTIVATED": "Deactivated"
+      },
+      "menu": {
+        "profile": "View profile",
+        "role": "Change role",
+        "delete": "Delete"
+      },
+      "errors": {
+        "network": "We could not reach the server. Check your internet connection and try again.",
+        "server": "The server could not process the request. Please try again in a few moments.",
+        "generic": "We could not load the users. If your internet connection works, try again in a few moments."
+      },
       "rowActionsAria": "Actions for {{ name }}"
     },
     "whitelist": {
+      "title": "Access requests",
+      "view": "View",
+      "proposeGroup": "Enable email",
+      "notInList": "is not on the list",
+      "enabling": "Enabling…",
+      "enableAsProfessor": "Enable as Professor",
+      "enableAsManager": "Enable as Manager",
+      "search": {
+        "label": "Search or enable an email",
+        "placeholder": "Search or enable an email…",
+        "clear": "Clear search"
+      },
+      "views": {
+        "enabled": "Enabled",
+        "pending": "Pending",
+        "done": "Finished"
+      },
+      "columns": {
+        "email": "Email",
+        "role": "Role",
+        "added": "Added",
+        "actions": "Actions",
+        "reason": "Reason",
+        "requested": "Requested",
+        "expires": "Expires",
+        "result": "Result",
+        "detail": "Detail",
+        "date": "Date"
+      },
+      "status": {
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected",
+        "EXPIRED": "Expired"
+      },
+      "loadError": {
+        "search": "We could not search the list.",
+        "list": "We could not load the allowlist.",
+        "requests": "We could not load the requests."
+      },
+      "serviceHint": "Check that the service is up.",
+      "remove": "Remove",
+      "removeAria": "Remove {{ email }}",
+      "noMatchEnabled": {
+        "title": "No enabled email matches.",
+        "description": "Type the full email to enable it."
+      },
+      "emptyEnabled": "There are no enabled emails yet.",
+      "pageStatus": "Page {{ page }} of {{ pages }} · {{ count }} emails",
+      "noun": "emails",
+      "approveNote": "When approved, the email is enabled as",
+      "approve": "Approve",
+      "reject": "Reject",
+      "noMatchRequests": "No request matches.",
+      "nonePending": "There are no pending requests.",
+      "noneDone": "There are no finished requests yet.",
+      "expiredOn": "Expired: {{ at }}",
+      "rejectModal": {
+        "title": "Reject request",
+        "reasonLabel": "Reason (required)",
+        "reasonPlaceholder": "e.g. the email does not belong to the course staff",
+        "reasonRequired": "Write the reason for the rejection."
+      },
+      "removeModal": {
+        "title": "Remove from the allowlist?",
+        "body": "will no longer be able to sign up. If they already have an account, it stays active: to deactivate it, do it from Users."
+      },
+      "toasts": {
+        "added": "Email enabled on the allowlist",
+        "alreadyEnabled": "That email is already enabled.",
+        "addFailed": "We could not enable the email",
+        "removed": "Email removed from the allowlist",
+        "removeFailed": "We could not remove the email",
+        "listChanged": "The list changed. We went back to the first page.",
+        "reasonRequired": "A rejection needs a reason",
+        "approved": "Request approved",
+        "rejected": "Request rejected",
+        "requestExpired": "The request expired and can no longer be approved or rejected.",
+        "reviewFailed": "We could not update the request status. Please try again."
+      },
       "rejecting": "Rejecting…",
       "inviteLabel": "Invite by email",
       "inviteHint": "The person will receive a link to complete registration.",
@@ -9301,6 +9537,12 @@
           }
         },
         "catalog": {
+          "search": {
+            "label": "Search parameter",
+            "placeholder": "Search by key, name or description"
+          },
+          "noMatch": "No parameter matches the search.",
+          "readOnlyHint": "Only ADMIN can edit parameters",
           "loading": "Loading parameters catalog...",
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
@@ -19944,7 +20186,14 @@
     "title": "My theoretical challenges",
     "searching": "Looking for your theoretical challenges...",
     "loadFailedTitle": "We could not load your theoretical challenges",
-    "loadFailedBody": "The theoretical challenges service did not respond. Try again in a few seconds.",
+    "errors": {
+      "sessionExpired": "Your session expired. Sign in again to see your theoretical challenges.",
+      "forbidden": "You do not have permission to see these theoretical challenges. If you think this is a mistake, check with an administrator.",
+      "invalidFilters": "We could not process the request for this list. Reload the page and try again.",
+      "unavailable": "The theoretical challenges service is not responding. Try again in a few minutes.",
+      "network": "We could not connect to bring your theoretical challenges. Check your connection and try again.",
+      "generic": "We could not bring your theoretical challenges. Try again in a moment."
+    },
     "retry": "Retry",
     "emptyTitle": "You have no theoretical challenges yet",
     "emptyDescription": "Create a theoretical challenge from the catalog to see it here.",
@@ -23734,7 +23983,86 @@
     }
   },
   "iaGovernance": {
+    "calibration": {
+      "title": "Course calibration",
+      "seeAll": "See all alerts",
+      "seeAllAria": "See the full list of governance alerts",
+      "loading": "Loading the calibration status...",
+      "restrictedTitle": "Restricted console",
+      "restrictedText": "The calibration console is reserved for platform administrators. If you are the head teacher of the course, ask an administrator to review the calibration.",
+      "notFoundRegion": "Course without a calibration projection",
+      "noDataTitle": "No calibration data",
+      "noDataText": "No calibration has been projected for this course yet.",
+      "errorTitle": "Error loading the calibration",
+      "retry": "Retry",
+      "retryAria": "Retry loading the calibration status",
+      "cardAria": "Calibration status of the course",
+      "statusAria": "Calibration status: {{ status }}",
+      "lastDeviation": "Last measured deviation",
+      "noMeasurements": "No measurements",
+      "courseStart": "Course start",
+      "noProjectedDate": "No projected date",
+      "approvedOn": "Approved on",
+      "notApproved": "Not approved",
+      "approvedBy": "Approved by",
+      "titular": "Head teacher",
+      "unassigned": "Unassigned",
+      "lastUpdate": "Last update",
+      "unnamedTeacher": "Unnamed teacher",
+      "status": {
+        "NO_CALIBRADA": "Not calibrated",
+        "EN_PROCESO": "In progress",
+        "APROBADA": "Approved"
+      },
+      "courseStatus": {
+        "DRAFT": "In preparation",
+        "ACTIVE": "Running",
+        "CLOSED": "Finished"
+      },
+      "errors": {
+        "offline": "We couldn't reach the calibration server. Check your internet connection and press Retry.",
+        "server": "The calibration server is not responding or had an internal problem. Try again in a moment.",
+        "generic": "We couldn't get the calibration status of the course. Check your connection and try again."
+      }
+    },
     "alerts": {
+      "title": "AI governance",
+      "subtitle": "Calibration alerts of the courses you are responsible for.",
+      "filterLabel": "Filter by course",
+      "filterPlaceholder": "Course identifier",
+      "loading": "Loading governance alerts...",
+      "loadErrorTitle": "Error loading the alerts",
+      "retry": "Retry",
+      "retryAria": "Retry loading the governance alerts",
+      "emptyRegion": "No governance alerts",
+      "emptyTitle": "There are no governance alerts",
+      "unread": "Unread alert",
+      "course": "Course",
+      "detected": "Detected",
+      "deviation": "Deviation",
+      "openConsole": "Open console",
+      "openConsoleAria": "Open the calibration console of the course {{ course }}",
+      "markRead": "Mark as read",
+      "markReadAria": "Mark the alert of the course {{ course }} as read",
+      "event": {
+        "CURSO_SIN_CALIBRACION": "Course without an approved calibration",
+        "DESVIO_RECALIBRACION": "Deviation in the recalibration"
+      },
+      "severity": {
+        "ADVERTENCIA": "Warning",
+        "CRITICA": "Critical",
+        "label": "Severity: {{ severity }}"
+      },
+      "loadErrors": {
+        "forbidden": "You do not have permission to view the governance alerts of the platform.",
+        "offline": "We couldn't reach the server. Check your internet connection and try again.",
+        "server": "The server could not process the alerts request. Please try again in a moment.",
+        "generic": "We couldn't get the governance alerts from the server. Try again in a moment."
+      },
+      "empty": {
+        "filtered": "No course matches the applied filter.",
+        "none": "There are no courses with pending calibration problems."
+      },
       "noun": "alerts",
       "errors": {
         "markAsReadTitle": "We could not update the alert",

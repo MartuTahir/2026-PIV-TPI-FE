@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
 import { UserLookup, UserLookupService } from '../../../admin/data-access/user-lookup.service';
@@ -102,7 +103,11 @@ describe('CourseCalibrationPageComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [CourseCalibrationPageComponent],
-      providers: [provideRouter([]), { provide: IaGovernanceService, useValue: serviceStub }],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: IaGovernanceService, useValue: serviceStub },
+      ],
     })
       .overrideComponent(CourseCalibrationPageComponent, {
         set: {
@@ -200,5 +205,79 @@ describe('CourseCalibrationPageComponent', () => {
     fixture.componentInstance.onRetry();
 
     expect(serviceStub.reloadCalled).toBe(true);
+  });
+});
+
+describe('CourseCalibrationPageComponent in English', () => {
+  let fixture: ComponentFixture<CourseCalibrationPageComponent>;
+  let serviceStub: IaGovernanceServiceStub;
+  let userLookup: UserLookupStub;
+
+  beforeEach(async () => {
+    serviceStub = new IaGovernanceServiceStub();
+    userLookup = new UserLookupStub();
+
+    await TestBed.configureTestingModule({
+      imports: [CourseCalibrationPageComponent],
+      providers: [
+        provideRouter([]),
+        provideEnglishI18n(),
+        { provide: IaGovernanceService, useValue: serviceStub },
+      ],
+    })
+      .overrideComponent(CourseCalibrationPageComponent, {
+        set: {
+          providers: [
+            { provide: CourseLookupService, useValue: new CourseLookupStub() },
+            { provide: UserLookupService, useValue: userLookup },
+          ],
+        },
+      })
+      .compileComponents();
+
+    fixture = TestBed.createComponent(CourseCalibrationPageComponent);
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.detectChanges();
+  });
+
+  it('renders the calibration card in English', () => {
+    const text = textOf(fixture);
+
+    expect(fixture.componentInstance.statusLabel()).toBe('Not calibrated');
+    expect(text).toContain('Course calibration');
+    expect(text).toContain('Last measured deviation');
+    expect(text).toContain('In preparation');
+    expect(text).toContain('Not approved');
+    expect(text).not.toContain('Sin calibrar');
+    expect(text).not.toContain('iaGovernance.');
+  });
+
+  it('names an unknown docente in English', () => {
+    userLookup.unknown.set(new Set(['docente-1']));
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('Unnamed teacher');
+  });
+
+  it('explains the 403 and the missing projection in English', () => {
+    serviceStub.valueSignal.set(undefined);
+    serviceStub.errorSignal.set(httpError(403));
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('reserved for platform administrators');
+
+    serviceStub.errorSignal.set(httpError(404));
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('No calibration data');
+  });
+
+  it('tells a network failure from a server failure in English', () => {
+    serviceStub.valueSignal.set(undefined);
+    serviceStub.errorSignal.set(httpError(0));
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain("We couldn't reach the calibration server");
+
+    serviceStub.errorSignal.set(httpError(500));
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('The calibration server is not responding');
   });
 });
