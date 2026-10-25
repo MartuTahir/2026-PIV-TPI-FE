@@ -111,7 +111,7 @@ interface Mounted {
   sectionsSignal: ReturnType<typeof signal<Section[]>>;
 }
 
-function mount(): Mounted {
+function mount(query: Record<string, string> = {}): Mounted {
   const { sections, connections, relations } = fixture();
   const roadmap: Roadmap = {
     courseCohortId: 'course-1',
@@ -121,6 +121,7 @@ function mount(): Mounted {
     relations,
   };
   const params = new BehaviorSubject(convertToParamMap({ id: 'course-1' }));
+  const queryParams = new BehaviorSubject(convertToParamMap(query));
   const saveRules = vi.fn();
   const addRelation = vi.fn();
   const editActivity = vi.fn();
@@ -136,7 +137,8 @@ function mount(): Mounted {
         provide: ActivatedRoute,
         useValue: {
           paramMap: params,
-          snapshot: { paramMap: params.value },
+          queryParamMap: queryParams,
+          snapshot: { paramMap: params.value, queryParamMap: queryParams.value },
           parent: { paramMap: params, snapshot: { paramMap: params.value } },
         },
       },
@@ -190,6 +192,12 @@ const INITIAL = 'Introducción y (Práctica guiada o Cuestionario) · ≥ 200 XP
 
 describe('GraphEditorPageComponent (six-node fixture)', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  it('opens on the node an entry point asks for, and ignores an unknown one', () => {
+    expect(mount({ node: 'F' }).page.selectedId()).toBe('F');
+    TestBed.resetTestingModule();
+    expect(mount({ node: 'ghost' }).page.selectedId()).toBe('E');
+  });
 
   it('opens on E with its nested rule and draws every relation of the scene', () => {
     const { page, view } = mount();

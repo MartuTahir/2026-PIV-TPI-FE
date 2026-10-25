@@ -296,99 +296,17 @@
                 </generic-callout>
               }
 
-              @for (group of groupViews(); track group.id) {
-                <div
-                  class="rule-group"
-                  [class.is-active]="isActiveGroup(group.id)"
-                  [style.--group-depth]="group.depth"
-                  [attr.data-group]="group.id"
-                >
-                  <div class="group-head">
-                    <button
-                      type="button"
-                      genericButton
-                      size="sm"
-                      [variant]="isActiveGroup(group.id) ? 'primary' : 'quiet'"
-                      [attr.aria-pressed]="isActiveGroup(group.id)"
-                      [attr.aria-label]="
-                        'requirementsPicker.useAsActiveAria' | t: { group: groupTitle(group.id) }
-                      "
-                      (click)="setActiveGroup(group.id)"
-                    >
-                      {{ groupTitle(group.id) }}
-                      @if (isActiveGroup(group.id)) {
-                        <span class="group-active">
-                          · {{ 'requirementsPicker.activeGroup' | t }}
-                        </span>
-                      }
-                    </button>
-                    @if (group.id !== 0) {
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        [ariaLabel]="
-                          'graphEditor.rule.removeGroupAria' | t: { group: groupTitle(group.id) }
-                        "
-                        (click)="removeGroup(group.id)"
-                      >
-                        {{ 'graphEditor.rule.removeGroup' | t }}
-                      </generic-button>
-                    }
-                  </div>
-
-                  <generic-segmented
-                    size="sm"
-                    [label]="'graphEditor.rule.opLabel' | t: { group: groupTitle(group.id) }"
-                    [options]="opOptions()"
-                    [value]="group.op"
-                    (valueChange)="setOp(group.id, $event)"
-                  />
-
-                  <generic-input
-                    type="text"
-                    inputmode="numeric"
-                    autocomplete="off"
-                    [label]="'graphEditor.rule.xpLabel' | t: { group: groupTitle(group.id) }"
-                    [hint]="'requirementsPicker.xpHint' | t"
-                    [error]="
-                      invalidXpGroup() === group.id ? ('requirementsPicker.xpInvalid' | t) : ''
-                    "
-                    [value]="group.minXpText"
-                    (valueChange)="setXp(group.id, $event)"
-                  />
-
-                  @if (group.leaves.length > 0) {
-                    <ul class="leaves">
-                      @for (leaf of group.leaves; track leaf.id) {
-                        <li class="leaf">
-                          <span class="leaf-name">
-                            {{ leaf.name }}
-                            @if (leaf.invalidNote) {
-                              <span class="leaf-invalid">{{ leaf.invalidNote }}</span>
-                            }
-                          </span>
-                          <generic-button
-                            variant="quiet"
-                            size="sm"
-                            [ariaLabel]="'graphEditor.rule.removeLeafAria' | t: { name: leaf.name }"
-                            (click)="removeLeaf(leaf.id)"
-                          >
-                            ✕
-                          </generic-button>
-                        </li>
-                      }
-                    </ul>
-                  }
-                  @for (child of group.groups; track child.id) {
-                    <p class="hint">
-                      {{ 'graphEditor.rule.contains' | t: { group: child.label } }}
-                    </p>
-                  }
-                  @if (group.leaves.length === 0 && group.groups.length === 0) {
-                    <p class="hint">{{ 'requirementsPicker.groupEmpty' | t }}</p>
-                  }
-                </div>
-              }
+              <app-rule-group-editor
+                [groups]="groupViews()"
+                [titleOf]="groupTitleOf"
+                [activeGroupId]="activeGroup()"
+                [invalidXpGroupId]="invalidXpGroup()"
+                (activeGroupChange)="setActiveGroup($event)"
+                (opChange)="setOp($event.groupId, $event.op)"
+                (xpChange)="setXp($event.groupId, $event.text)"
+                (removeLeaf)="removeLeaf($event)"
+                (removeGroup)="removeGroup($event)"
+              />
 
               <div class="rule-actions">
                 <button

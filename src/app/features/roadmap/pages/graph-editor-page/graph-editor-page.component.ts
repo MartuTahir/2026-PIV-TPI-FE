@@ -92,6 +92,7 @@ import {
   type BatchRejection,
   type RequirementDraft,
 } from '../../domain/requirement-picker';
+import { initialGraphOwner } from '../../domain/graph-editor-entry';
 import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import { editedNodeWith, hasMandatoryChoice } from '../../ui/entity-editor-dialog/editor-mappers';
 import { NODE_TYPE_LABEL } from '../../ui/labels';
@@ -99,6 +100,7 @@ import {
   RequirementsCanvasComponent,
   type RequirementPick,
 } from '../../ui/requirements-canvas/requirements-canvas.component';
+import { RuleGroupEditorComponent } from '../../ui/rule-group-editor/rule-group-editor.component';
 
 /** Id of the root group of a rule. */
 const ROOT_GROUP = 0;
@@ -153,6 +155,7 @@ interface PendingConnection {
     GenericTabs,
     RequirementsCanvasComponent,
     RouterLink,
+    RuleGroupEditorComponent,
     TPipe,
   ],
   templateUrl: './graph-editor-page.component.html',
@@ -327,18 +330,27 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   // ---------------------------------------------------------------------------------------------
 
   /** Graph selection, which is also the panel's owner. Starts on the first node with a rule. */
+  /** Node an entry point asked for, e.g. the course map's «Editar en el mapa de aprendizaje». */
+  private readonly requestedNode = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('node'))),
+    { initialValue: this.route.snapshot.queryParamMap.get('node') },
+  );
+
   readonly selectedId = linkedSignal<EditorNode[], string | null>({
     source: this.nodes,
     computation: (nodes, previous) => {
       const kept = previous?.value;
       if (kept && nodes.some(node => node.id === kept)) return kept;
-      const withRule = nodes.find(node => {
-        const activity = this.activities().get(node.id);
-        return activity
-          ? ruleLeaves(savedNodeRuleOf(activity, this.store.connections())).length > 0
-          : false;
+      // An entry point may ask for a node (`?node=`); otherwise the first node with a rule.
+      return initialGraphOwner(nodes, this.requestedNode(), () => {
+        const withRule = nodes.find(node => {
+          const activity = this.activities().get(node.id);
+          return activity
+            ? ruleLeaves(savedNodeRuleOf(activity, this.store.connections())).length > 0
+            : false;
+        });
+        return withRule?.id ?? nodes[0]?.id ?? null;
       });
-      return withRule?.id ?? nodes[0]?.id ?? null;
     },
   });
 
@@ -548,11 +560,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     });
   });
 
-  readonly opOptions = computed<GenericSegmentedOption[]>(() => [
-    { value: 'AND', label: this.i18n.t('graphEditor.rule.opAnd') },
-    { value: 'OR', label: this.i18n.t('graphEditor.rule.opOr') },
-  ]);
-
   readonly invalidXpGroup = linkedSignal({ source: this.selectedId, computation: () => -1 });
 
   readonly saveStatusText = computed(() => {
@@ -562,6 +569,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (this.saveState() === 'saved') return this.i18n.t('graphEditor.status.saved');
     return this.i18n.t('graphEditor.status.clean');
   });
+
+  /** {@link groupTitle} as a value, for the shared group editor. */
+  readonly groupTitleOf = (groupId: number): string => this.groupTitle(groupId);
 
   groupTitle(groupId: number): string {
     return groupId === ROOT_GROUP
