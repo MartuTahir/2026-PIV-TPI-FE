@@ -33,6 +33,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { studentProgressLink } from '../../../../../courses/data-access/student-progress-link';
 import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -574,6 +575,30 @@ export class TeacherPanelPageComponent {
     const student = this.panel()?.students.find(candidate => candidate.studentId === id);
     return student
       ? toStudentRows([student], this.identities(), this.i18n, this.panel()?.livesConfig)[0]
+      : null;
+  });
+
+  /** Goes from the open detail to the full progress of that student. */
+  openSelectedProgress(): void {
+    const link = this.selectedProgressLink();
+    if (link) {
+      void this.router.navigate([...link.commands], { queryParams: link.queryParams });
+    }
+  }
+
+  /**
+   * Where the open detail leads to: the full progress of the student. The course of the panel is
+   * the cohort of the progress screen, and "back" returns to this same panel.
+   */
+  readonly selectedProgressLink = computed(() => {
+    const course = this.courseId()?.trim();
+    const student = this.selectedRow();
+    return course && student
+      ? studentProgressLink(
+          course,
+          student.studentId,
+          `/admin/reports/teacher/${encodeURIComponent(course)}`,
+        )
       : null;
   });
 
