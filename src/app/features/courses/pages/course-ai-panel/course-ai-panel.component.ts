@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { formatDate } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { map, Observable, of, switchMap } from 'rxjs';
+import { finalize, map, Observable, of, switchMap } from 'rxjs';
 
 import { type GenericSelectOption } from '@2026-p4-fe/ui';
 
@@ -92,6 +92,8 @@ export class CourseAiPanelComponent {
   /** Picked model per use, before turning it on. */
   readonly picked = signal<Partial<Record<PersonalKeyUse, string>>>({});
   readonly busy = signal<Partial<Record<PersonalKeyUse, boolean>>>({});
+  /** Keys whose connection test is in flight: until it answers their recommendations are unknown. */
+  private readonly discovering = signal<ReadonlySet<string>>(new Set());
   private readonly asked = new Set<string>();
 
   /** My keys that can answer chat: the local ONNX one only runs embeddings. */
@@ -198,10 +200,18 @@ export class CourseAiPanelComponent {
     });
   }
 
-  /** The evaluator only knows its model once the assignments and the deployments are here. */
-  readonly modelsPending = computed(
-    () => this.assignments.isLoading() || this.deployments.isLoading(),
-  );
+  /**
+   * The recommendations only arrive with the connection test of each key, and the evaluator only
+   * knows its model once the assignments and the deployments are here.
+   *
+   * @param use a use of the personal key
+   * @returns whether its models are still being worked out
+   */
+  modelsPendingOf(use: PersonalKeyUse): boolean {
+    const evaluatorPending =
+      use === 'evaluator' && (this.assignments.isLoading() || this.deployments.isLoading());
+    return this.discovering().size > 0 || evaluatorPending;
+  }
 
   /**
    * @param use a use of the personal key
@@ -213,15 +223,14 @@ export class CourseAiPanelComponent {
 
   /**
    * @param use generator or tutor
-   * @returns the model picked for it, or the one it already runs with
+   * @returns the model picked for it, or the one it already runs with; only one its select offers,
+   *   so a model the use no longer admits is never turned on again
    */
   pickedOf(use: PersonalKeyUse): string {
-    const picked = this.picked()[use];
-    if (picked !== undefined) {
-      return picked;
-    }
+    const offered = new Set(this.optionsByUse()[use].map(option => option.value));
     const current = this.rows().find(row => row.use === use)?.activation?.model?.modelDeploymentId;
-    return this.choices().find(choice => choice.deploymentId === current)?.ref ?? '';
+    const running = this.choices().find(choice => choice.deploymentId === current)?.ref;
+    return [this.picked()[use], running].find(ref => ref !== undefined && offered.has(ref)) ?? '';
   }
 
   /**
@@ -431,9 +440,19 @@ export class CourseAiPanelComponent {
       return;
     }
     this.asked.add(credentialId);
+    this.discovering.update(current => new Set(current).add(credentialId));
     this.providers
       .testExisting(MINE_SCOPE, credentialId, { quiet: true })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        finalize(() =>
+          this.discovering.update(current => {
+            const next = new Set(current);
+            next.delete(credentialId);
+            return next;
+          }),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: result =>
           this.discovered.update(current => ({ ...current, [credentialId]: result.models })),
