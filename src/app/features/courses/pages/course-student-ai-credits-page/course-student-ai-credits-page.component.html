@@ -1,6 +1,6 @@
 <section class="page">
-  <generic-back-link
-    [link]="['/courses', context.cohortId(), 'ai-consumption', 'credits']"
+  <app-back-link
+    [to]="['/courses', context.cohortId(), 'ai-consumption', 'credits']"
     [label]="'courseAiCredits.backToCredits' | t"
   />
   <app-course-tab-header

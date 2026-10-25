@@ -12,7 +12,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericDisclosure,
@@ -28,6 +27,7 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { creditErrorKey } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import type { CreditHistoryView } from '../../../../shared/ai-credits/data-access/ai-credit.models';
 import { CreditAvailabilityComponent } from '../../../../shared/ai-credits/ui/credit-availability/credit-availability.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   canRetryCourseCredits,
@@ -47,7 +47,7 @@ import { CourseCreditHistoryComponent } from '../../ui/course-credit-history/cou
   imports: [
     DatePipe,
     TPipe,
-    GenericBackLink,
+    BackLinkComponent,
     GenericButton,
     GenericCallout,
     GenericDisclosure,

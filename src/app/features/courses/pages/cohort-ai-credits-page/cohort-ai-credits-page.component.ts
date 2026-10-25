@@ -12,7 +12,6 @@ import {
 import { Router, RouterLink } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -35,6 +34,7 @@ import {
   creditErrorKey,
   formatCreditDecimal,
 } from '../../../../shared/ai-credits/data-access/ai-credit-format';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   canRetryCourseCredits,
@@ -78,7 +78,7 @@ function searchable(value: string): string {
     DatePipe,
     RouterLink,
     TPipe,
-    GenericBackLink,
+    BackLinkComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
