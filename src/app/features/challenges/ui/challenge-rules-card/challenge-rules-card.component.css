@@ -21,11 +21,11 @@
   height: 40px;
 }
 
-/* Inside the AI box the switch sits beside the uses, not on its own full-width row. */
+/* Inside the AI box the switch keeps its own width; the uses stack under it. */
 :host .ai-ctl generic-switch {
   flex: none;
   width: max-content;
-  height: 38px;
+  height: 24px;
 }
 
 .visually-hidden {
