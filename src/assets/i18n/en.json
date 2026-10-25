@@ -9470,7 +9470,8 @@
         "kpis": "Survey KPIs",
         "reportBuilder": "Report builder",
         "audit": "Audit",
-        "settings": "System settings"
+        "settings": "System settings",
+        "dashboards": "Dashboards"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -11225,6 +11226,68 @@
       "GREEN": "Low risk",
       "YELLOW": "Medium risk",
       "RED": "High risk"
+    },
+    "dashboards": {
+      "title": "Dashboards",
+      "subtitle": "Comprehensive visualization of academic, user, and economic indicators",
+      "tabs": {
+        "courses": "Courses",
+        "users": "Users",
+        "accounting": "Economy"
+      },
+      "courses": {
+        "title": "Course Metrics",
+        "caption": "Distribution and general status of courses and cohorts",
+        "totalCourses": "Total courses",
+        "activeCourses": "Active courses",
+        "plannedCourses": "Planned courses",
+        "finishedCourses": "Finished courses",
+        "statusChart": "Distribution by course status",
+        "statusCol": "Status",
+        "countCol": "Number of courses"
+      },
+      "userStatuses": {
+        "ACTIVE": "Active",
+        "PENDING_COURSE": "Pending course",
+        "PENDING_EMAIL": "Pending email",
+        "DEACTIVATED": "Deactivated",
+        "UNKNOWN": "Unknown"
+      },
+      "roles": {
+        "STUDENT": "Student",
+        "PROFESSOR": "Professor",
+        "GESTOR": "Manager",
+        "ADMIN": "Administrator",
+        "OTHER": "Other"
+      },
+      "courseStatuses": {
+        "ACTIVE": "Active",
+        "DRAFT": "Planned",
+        "ARCHIVED": "Finished"
+      },
+      "users": {
+        "title": "User Metrics",
+        "caption": "Account distribution by institutional role and activity status",
+        "totalUsers": "Total registered users",
+        "activeUsers": "Active users",
+        "roleDistribution": "Users by institutional role",
+        "statusDistribution": "Users by account status",
+        "roleCol": "Role",
+        "statusCol": "Status",
+        "countCol": "Total users",
+        "error": "Could not load user metrics."
+      },
+      "accounting": {
+        "title": "Economy Metrics",
+        "caption": "Consolidated summary of balances, currency circulation, and lives",
+        "totalCoins": "Total coins in circulation",
+        "totalLives": "Available lives",
+        "avgCoinsPerAccount": "Average coins per account",
+        "distributionChart": "Comparison of balances and lives by course",
+        "courseCol": "Course",
+        "coinsCol": "Available coins",
+        "livesCol": "Lives"
+      }
     }
   },
   "onboarding": {
@@ -24427,6 +24490,13 @@
       "chartSummary": "{{ count }} values, maximum {{ max }}",
       "labelColumn": "Category",
       "valueColumn": "Value",
+      "views": {
+        "donut": "Pie",
+        "barVertical": "Vertical",
+        "barHorizontal": "Horizontal",
+        "line": "Line",
+        "table": "Accessible table"
+      },
       "actions": {
         "exportCsv": "Download CSV",
         "refresh": "Refresh data",

@@ -22,7 +22,7 @@ To avoid re-solving this in every module there is a wrapper component:
 
 ## 2. Using `DashboardAccessibleChartComponent`
 
-It wraps `<generic-chart>` and, with `<generic-view-toggle size="control">`, switches to a `<generic-table>` built from the same points, so the two views cannot disagree. Its `caption` is required and names both the chart and the table.
+It wraps `<generic-chart>`, horizontal progress bars, and a `<generic-table>`, with `<generic-segmented size="sm">` allowing users to switch between Donut, Vertical Bar, Horizontal Bar, and Accessible Table views built from the same points, so the views cannot disagree. Its `caption` is required and names both the chart and the table.
 
 ### Minimal example
 
@@ -70,7 +70,7 @@ export class MyXpChartComponent {
 
 | Input                     | Required | Description                                                                                                       |
 | ------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `chartType`               | yes      | `'bar'`, `'line'` or `'donut'`.                                                                                   |
+| `chartType`               | yes      | Initial view: `'bar'`, `'line'`, `'donut'`, or `'bar-horizontal'`.                                                |
 | `caption`                 | yes      | Accessible name of the chart and the table: what the data is and for which period.                                |
 | `chartData`               | yes      | `GenericChartPoint[]`. Also the source of the default table.                                                      |
 | `heading`, `headingLevel` | no       | Heading of the block and its level (`1`, `2` or `3`, default `3`). Omit it when the page already names the chart. |
