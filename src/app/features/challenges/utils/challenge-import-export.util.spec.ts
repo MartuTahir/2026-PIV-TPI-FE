@@ -20,10 +20,6 @@ const file = {
   difficulty: 'MEDIUM',
   retries: 2,
   approvalThreshold: 60,
-  opensDate: null,
-  opensTime: null,
-  dueDate: '2026-10-29',
-  dueTime: '23:59',
   practical: { language: 'JAVA', practicalType: 'ALGORITHMS_WITH_AUTOMATIC_TESTS' },
   settings: {
     timeLimitMinutes: null,
@@ -43,10 +39,6 @@ const formValues: ChallengeCreateFormValues = {
   difficulty: 'MEDIUM',
   retries: 0,
   approvalThreshold: 60,
-  opensDate: null,
-  opensTime: null,
-  dueDate: null,
-  dueTime: null,
   practicalType: null,
   language: null,
   timeLimitMinutes: null,
@@ -127,13 +119,29 @@ describe('challenge import/export', () => {
     expect(result.errors).toContain('challengeCreate.io.errors.xpMultiplier');
   });
 
-  it('rejects calendar dates that do not exist instead of normalising them', () => {
-    for (const dueDate of ['2026-02-31', '2026-13-01', '2025-02-29']) {
-      const result = parseImport(JSON.stringify({ ...file, dueDate }), catalogs);
-      expect(result.ok).toBe(false);
-      expect(result.errors).toContain('challengeCreate.io.errors.date');
+  it('ignores the opening and due dates of an older file, even invalid ones', () => {
+    const legacy = {
+      ...file,
+      opensDate: '2026-02-31',
+      opensTime: 'late',
+      dueDate: '2026-13-01',
+      dueTime: 7,
+    };
+    const result = parseImport(JSON.stringify(legacy), catalogs);
+
+    expect(result.ok).toBe(true);
+    expect(result.errors).toEqual([]);
+    expect(Object.keys(result.values ?? {})).not.toEqual(
+      expect.arrayContaining(['opensDate', 'dueDate']),
+    );
+  });
+
+  it('does not export the opening or due dates', () => {
+    const exported = JSON.parse(exportChallenge(formValues).json) as Record<string, unknown>;
+
+    for (const key of ['opensDate', 'opensTime', 'dueDate', 'dueTime']) {
+      expect(exported).not.toHaveProperty(key);
     }
-    expect(parseImport(JSON.stringify({ ...file, dueDate: '2028-02-29' }), catalogs).ok).toBe(true);
   });
 
   it('rejects optional boolean settings that are not booleans', () => {

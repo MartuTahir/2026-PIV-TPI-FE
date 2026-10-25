@@ -6,10 +6,6 @@
   "difficulty": "MEDIUM",
   "retries": 2,
   "approvalThreshold": 60,
-  "opensDate": null,
-  "opensTime": null,
-  "dueDate": "2026-10-29",
-  "dueTime": "23:59",
   "practical": {
     "language": "JAVA",
     "practicalType": "ALGORITHMS_WITH_AUTOMATIC_TESTS"

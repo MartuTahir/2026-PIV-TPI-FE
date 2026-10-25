@@ -51,10 +51,6 @@ const SAMPLE = {
   difficulty: 'BASIC',
   retries: 3,
   approvalThreshold: 60,
-  opensDate: null,
-  opensTime: null,
-  dueDate: '2026-03-15',
-  dueTime: '23:59',
   practical: { language: 'RUST', practicalType: 'ALGORITHMS_WITH_AUTOMATIC_TESTS' },
   settings: {
     timeLimitMinutes: 60,

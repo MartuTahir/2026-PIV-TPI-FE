@@ -32,8 +32,6 @@ con exactamente las claves de la plantilla de abajo.
 | `difficulty`                | `BASIC`, `MEDIUM` o `ADVANCED`                                                                                                                                                                                                                                                                                                                                 |
 | `retries`                   | Entero ≥ 0. 0 = un solo intento                                                                                                                                                                                                                                                                                                                                |
 | `approvalThreshold`         | Entero entre 0 y 100                                                                                                                                                                                                                                                                                                                                           |
-| `opensDate` / `opensTime`   | `"YYYY-MM-DD"` / `"HH:mm"`, o `null` (abre al publicar; hora por defecto 00:00)                                                                                                                                                                                                                                                                                |
-| `dueDate` / `dueTime`       | `"YYYY-MM-DD"` / `"HH:mm"`, o `null` (sin fecha límite; hora por defecto 23:59). Debe ser posterior a la apertura                                                                                                                                                                                                                                              |
 | `practical.language`        | Código del catálogo de lenguajes de la plataforma (`JAVA`, `JAVASCRIPT`, …)                                                                                                                                                                                                                                                                                    |
 | `practical.practicalType`   | Modalidad. Hoy la pantalla solo admite `"ALGORITHMS_WITH_AUTOMATIC_TESTS"`                                                                                                                                                                                                                                                                                     |
 | `practical`                 | Solo si `type` es `"PRACTICAL"`; para un teórico va `null`                                                                                                                                                                                                                                                                                                     |
@@ -44,8 +42,6 @@ con exactamente las claves de la plantilla de abajo.
 | `settings.scoreRounding`    | `HALF_UP`, `DOWN` o `NONE`                                                                                                                                                                                                                                                                                                                                     |
 | `settings.coins`            | Entero ≥ 0 (estándar: 50)                                                                                                                                                                                                                                                                                                                                      |
 | `settings.xpPoints`         | `null` (la experiencia estándar de la dificultad) o puntos ≥ 0. 0 = no otorga experiencia                                                                                                                                                                                                                                                                      |
-
-Si una fecha ya pasó al importar, la pantalla la reemplaza por la estándar (hoy + 7 días) y lo avisa.
 
 ## Plantilla
 
@@ -58,10 +54,6 @@ Si una fecha ya pasó al importar, la pantalla la reemplaza por la estándar (ho
   "difficulty": "MEDIUM",
   "retries": 2,
   "approvalThreshold": 60,
-  "opensDate": null,
-  "opensTime": null,
-  "dueDate": "2026-10-29",
-  "dueTime": "23:59",
   "practical": {
     "language": "JAVA",
     "practicalType": "ALGORITHMS_WITH_AUTOMATIC_TESTS"

@@ -9,10 +9,6 @@ export interface ChallengeCreateFormValues {
   difficulty: 'BASIC' | 'MEDIUM' | 'ADVANCED';
   retries: number;
   approvalThreshold: number;
-  opensDate: string | null;
-  opensTime: string | null;
-  dueDate: string | null;
-  dueTime: string | null;
   practicalType: string | null;
   language: string | null;
   timeLimitMinutes: number | null;
@@ -49,10 +45,6 @@ interface ChallengeFileV1 {
   difficulty: 'BASIC' | 'MEDIUM' | 'ADVANCED';
   retries: number;
   approvalThreshold: number;
-  opensDate: string | null;
-  opensTime: string | null;
-  dueDate: string | null;
-  dueTime: string | null;
   practical: { language: string; practicalType: string } | null;
   settings: {
     timeLimitMinutes: number | null;
@@ -87,10 +79,6 @@ export function exportChallenge(formValue: ChallengeCreateFormValues): {
     difficulty: formValue.difficulty,
     retries: formValue.retries,
     approvalThreshold: formValue.approvalThreshold,
-    opensDate: formValue.opensDate,
-    opensTime: formValue.opensTime,
-    dueDate: formValue.dueDate,
-    dueTime: formValue.dueTime,
     practical:
       formValue.type === 'PRACTICAL' && formValue.language && formValue.practicalType
         ? { language: formValue.language, practicalType: formValue.practicalType }
@@ -118,16 +106,7 @@ export function exportChallenge(formValue: ChallengeCreateFormValues): {
   return { json: JSON.stringify(document, null, 2), filename: `${slug}.json` };
 }
 
-/** True only for real calendar dates: `2026-02-31` must not be normalised to March. */
-function isCalendarDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return false;
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
-}
-
-/** Validates an imported v1 document atomically; errors always return null values. */
+/** Validates an imported v1 document atomically; keys it does not know (such as the old opening and due dates) are ignored; errors always return null values. */
 export function parseImport(
   text: string,
   catalogs: ChallengeImportCatalogs,
@@ -232,26 +211,6 @@ export function parseImport(
     exceedsXpDecimals(xpMultiplier)
   )
     errors.push('challengeCreate.io.errors.xpMultiplier');
-  const validDate = (value: unknown): string | null => {
-    if (value === null) return null;
-    if (typeof value !== 'string' || !isCalendarDate(value)) {
-      errors.push('challengeCreate.io.errors.date');
-      return null;
-    }
-    return value;
-  };
-  const validTime = (value: unknown): string | null => {
-    if (value === null) return null;
-    if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
-      errors.push('challengeCreate.io.errors.time');
-      return null;
-    }
-    return value;
-  };
-  const opensDate = validDate(data.opensDate);
-  const opensTime = validTime(data.opensTime);
-  const dueDate = validDate(data.dueDate);
-  const dueTime = validTime(data.dueTime);
   if (errors.length || !type || !difficulty) return { ok: false, values: null, warnings, errors };
   return {
     ok: true,
@@ -264,10 +223,6 @@ export function parseImport(
       difficulty,
       retries,
       approvalThreshold,
-      opensDate,
-      opensTime,
-      dueDate,
-      dueTime,
       practicalType:
         type === 'PRACTICAL'
           ? practicalType && catalogs.modalities.includes(practicalType)
