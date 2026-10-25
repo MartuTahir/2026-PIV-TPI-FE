@@ -37,6 +37,7 @@ import {
   type ModerationRowEvent,
 } from '../../ui/moderation-table/moderation-table.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
  * Moderation tray of a cohort community: the pending, resolved and dismissed reports of
@@ -58,6 +59,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AnnouncePaginationDirective,
+    BackLinkComponent,
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
@@ -75,6 +77,9 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
   providers: [ModerationQueueStore],
   template: `
     <section class="moderation" [attr.aria-label]="'community.moderation.title' | t">
+      <!-- Always there, also while loading or without permission, so the way out never depends on them. -->
+      <app-back-link [to]="communityLink()" [label]="'community.management.back' | t" />
+
       <header class="moderation-head">
         <generic-title [level]="1">{{ 'community.moderation.title' | t }}</generic-title>
         @if (subtitle()) {
@@ -292,6 +297,8 @@ export class ModerationPageComponent {
   protected readonly canAssignModerators = computed(
     () => this.store.me()?.permissions.canAssignModerators === true,
   );
+
+  protected readonly communityLink = computed(() => ['/courses', this.cohortId(), 'community']);
 
   protected readonly moderatorsLink = computed(() => [
     '/courses',

@@ -295,7 +295,7 @@ export class ShadowRunsPageComponent {
 
   /** @param iso instant @returns the date in the active language */
   date(iso: string | null | undefined): string {
-    return iso ? formatDate(iso, 'dd/MM/yyyy HH:mm', this.i18n.locale()) : '—';
+    return iso ? formatDate(iso, 'short', this.i18n.locale()) : '—';
   }
 
   retry(): void {

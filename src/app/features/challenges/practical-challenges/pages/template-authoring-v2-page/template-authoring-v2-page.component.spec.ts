@@ -3698,4 +3698,162 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.syncTemplate).not.toHaveBeenCalled();
     });
   });
+
+  describe('frontend authoring support (Fase 4)', () => {
+    const renderWithChallenge = (
+      challengeData: Record<string, unknown>,
+      files: { path: string; content: string }[],
+    ): void => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        id: 'challenge-1',
+        title: 'Java con Angular',
+        ...challengeData,
+      });
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => files;
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+    };
+
+    it('shows the badge with "Frontend: Angular" when challenge has frontendKind angular', () => {
+      renderWithChallenge({ frontendKind: 'angular' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+
+      const badge = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="frontend-badge"]',
+      );
+      expect(badge).not.toBeNull();
+      expect(badge?.textContent?.trim()).toBe('Frontend: Angular');
+    });
+
+    it('does not show the badge when frontendKind is none or omitted', () => {
+      renderWithChallenge({ frontendKind: 'none' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+
+      let badge = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="frontend-badge"]',
+      );
+      expect(badge).toBeNull();
+
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        id: 'challenge-1',
+        title: 'Java puro',
+        frontendKind: undefined,
+      });
+      fixture.detectChanges();
+
+      badge = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="frontend-badge"]',
+      );
+      expect(badge).toBeNull();
+    });
+
+    it('shows the empty folder callout when frontendKind is angular and no files exist under frontend/', () => {
+      renderWithChallenge({ frontendKind: 'angular' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+
+      const callout = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="empty-frontend-callout"]',
+      );
+      expect(callout).not.toBeNull();
+      expect(callout?.textContent).toContain(
+        'El desafío usa Angular pero todavía no tiene archivos en frontend/.',
+      );
+    });
+
+    it('does not show the empty folder callout when files exist under frontend/', () => {
+      renderWithChallenge({ frontendKind: 'angular' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'frontend/package.json', content: '{\n  "name": "frontend"\n}' },
+      ]);
+
+      const callout = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="empty-frontend-callout"]',
+      );
+      expect(callout).toBeNull();
+    });
+
+    it('keeps the empty frontend warning for placeholders and empty files', () => {
+      renderWithChallenge({ frontendKind: 'ANGULAR' }, [
+        { path: 'frontend/.gitkeep', content: '' },
+        { path: 'frontend/src/main.ts', content: '  ' },
+      ]);
+      expect(fixture.componentInstance.frontendBadgeText()).toBe('Frontend: Angular');
+      expect(fixture.componentInstance.hasFrontendFiles()).toBe(false);
+      expect(fixture.componentInstance.emptyFrontendWarning()).not.toBeNull();
+    });
+
+    it('normalizes the current NONE response without showing a frontend badge', () => {
+      renderWithChallenge({ frontendKind: 'NONE' }, [{ path: 'README.md', content: '# Java' }]);
+      expect(fixture.componentInstance.frontendBadgeText()).toBeNull();
+      expect(fixture.componentInstance.emptyFrontendWarning()).toBeNull();
+    });
+
+    it('creates, edits and resolves the Monaco language for frontend files', () => {
+      renderWithChallenge({ frontendKind: 'angular' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+
+      const page = fixture.componentInstance;
+      expect(page.languageForPath('frontend/src/main.ts')).toBe('typescript');
+      expect(page.languageForPath('frontend/index.html')).toBe('html');
+      expect(page.languageForPath('frontend/styles.scss')).toBe('scss');
+      expect(page.languageForPath('frontend/styles.css')).toBe('css');
+      expect(page.languageForPath('frontend/package.json')).toBe('json');
+
+      // Create folder frontend
+      page.beginCreation('folder', '');
+      page.newName.set('frontend');
+      page.createEntry();
+      expect(page.draftFiles().some(f => f.path === 'frontend/.gitkeep')).toBe(true);
+
+      // Create file frontend/src/main.ts
+      page.beginCreation('file', 'frontend/src');
+      page.newName.set('main.ts');
+      page.createEntry();
+      expect(page.draftFiles().some(f => f.path === 'frontend/src/main.ts')).toBe(true);
+
+      // Select and edit
+      page.selectFile('frontend/src/main.ts');
+      expect(page.selectedPath()).toBe('frontend/src/main.ts');
+      expect(page.languageForPath(page.selectedPath()!)).toBe('typescript');
+
+      page.editContent('const greeting: string = "hello";', 'frontend/src/main.ts');
+      expect(page.draftFiles().find(f => f.path === 'frontend/src/main.ts')?.content).toBe(
+        'const greeting: string = "hello";',
+      );
+    });
+
+    it('keeps the frontend badge when reloading the challenge from persistence', () => {
+      renderWithChallenge({ frontendKind: 'angular' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+
+      let badge = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="frontend-badge"]',
+      );
+      expect(badge?.textContent?.trim()).toBe('Frontend: Angular');
+
+      // Simulate reload
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        id: 'challenge-1',
+        title: 'Java con Angular (recargado)',
+        frontendKind: 'angular',
+      });
+      fixture.detectChanges();
+
+      badge = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="frontend-badge"]',
+      );
+      expect(badge?.textContent?.trim()).toBe('Frontend: Angular');
+    });
+  });
 });
