@@ -18569,6 +18569,9 @@
     "htmlLoading": "Carregando a página…",
     "htmlFailed": "Não foi possível exibir a página. Tente novamente em alguns instantes."
   },
+  "inventoryLink": {
+    "label": "Inventário"
+  },
   "missingRule": {
     "requires": "Requer:",
     "done": "cumprido",
