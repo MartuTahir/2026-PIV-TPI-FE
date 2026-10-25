@@ -5499,8 +5499,8 @@
       "searchPlaceholder": "Buscar subasta o ítem…",
       "viewToggle": {
         "group": "Vista de subastas",
-        "cards": "Cards",
-        "cardsTitle": "Ver como cards",
+        "cards": "Tarjetas",
+        "cardsTitle": "Ver como tarjetas",
         "list": "Lista",
         "listTitle": "Ver como lista"
       },
@@ -5655,10 +5655,10 @@
         "retry": "Reintentar",
         "viewToggle": {
           "group": "Vista de metas colectivas",
-          "cards": "Cards",
-          "cardsTitle": "Ver como cards",
-          "list": "Grilla",
-          "listTitle": "Ver como grilla"
+          "cards": "Tarjetas",
+          "cardsTitle": "Ver como tarjetas",
+          "list": "Lista",
+          "listTitle": "Ver como lista"
         },
         "units": {
           "coins": "monedas",
@@ -10194,8 +10194,6 @@
             "chart": "Gráfico",
             "levels": "Por nivel"
           },
-          "captionOne": "{{ course }} · 1 alumno, {{ calculated }} con riesgo calculado; según sus días sin actividad y los desafíos que reprobó",
-          "captionMany": "{{ course }} · {{ count }} alumnos, {{ calculated }} con riesgo calculado; según sus días sin actividad y los desafíos que reprobaron",
           "chartCaption": "Alumnos con riesgo calculado",
           "levelLink": "{{ level }}: ver {{ count }} en el panel docente",
           "share": "{{ share }} % de los alumnos con riesgo calculado",
@@ -10334,7 +10332,8 @@
             "occurredAt": "Cuándo",
             "user": "Usuario",
             "event": "Evento",
-            "resource": "Recurso y detalle"
+            "resource": "Recurso y detalle",
+            "actions": "Acciones"
           },
           "emptyTitle": "Sin registros de auditoría",
           "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
