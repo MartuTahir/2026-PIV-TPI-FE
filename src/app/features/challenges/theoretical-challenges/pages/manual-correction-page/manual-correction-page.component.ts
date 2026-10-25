@@ -189,9 +189,7 @@ const STALE_STATUSES = new Set([403, 404, 409]);
                 @if (dueOf(group); as due) {
                   <p class="group-due">
                     {{ 'manualCorrection.group.due' | t: { timeLeft: due.timeLeft } }}
-                    (
-                    <time [attr.datetime]="due.dueAt">{{ due.when }}</time>
-                    )
+                    <time [attr.datetime]="due.dueAt">({{ due.when }})</time>
                   </p>
                 }
               </div>
@@ -423,6 +421,8 @@ const STALE_STATUSES = new Set([403, 404, 409]);
 
             @if (!current()) {
               <generic-empty-state
+                #doneNotice
+                tabindex="-1"
                 [title]="'manualCorrection.focus.doneTitle' | t"
                 [description]="'manualCorrection.focus.doneDescription' | t"
               >
@@ -1329,7 +1329,7 @@ export class ManualCorrectionPageComponent {
   }
 
   /**
-   * A date of the engine as day and month, the same on every browser (HU123).
+   * A date of the engine as day and month, in the language of the page (HU123).
    * @param value a LocalDateTime without zone, if any
    * @returns e.g. "08/10", or null
    */
@@ -1341,8 +1341,7 @@ export class ManualCorrectionPageComponent {
     if (Number.isNaN(date.getTime())) {
       return null;
     }
-    const twoDigits = (part: number): string => String(part).padStart(2, '0');
-    return `${twoDigits(date.getDate())}/${twoDigits(date.getMonth() + 1)}`;
+    return date.toLocaleDateString(this.i18n.locale(), { day: '2-digit', month: '2-digit' });
   }
 
   /** HU82: the last grade arrived after the correction deadline. */
@@ -1350,6 +1349,9 @@ export class ManualCorrectionPageComponent {
 
   /** The deadline notice, focused when it shows up so it is not missed (HU82). */
   private readonly expiredNotice = viewChild<ElementRef<HTMLElement>>('expiredNotice');
+  private readonly doneNotice = viewChild<unknown, ElementRef<HTMLElement>>('doneNotice', {
+    read: ElementRef,
+  });
 
   private readonly injector = inject(Injector);
 
@@ -1617,7 +1619,12 @@ export class ManualCorrectionPageComponent {
       },
     ]);
     // Forward to the next answer still to grade; none left shows that the challenge is done.
-    this.chosenId.set((group && nextToGrade(group, item.correctionId)) ?? undefined);
+    const next = group ? nextToGrade(group, item.correctionId) : null;
+    this.chosenId.set(next ?? undefined);
+    if (group && !next) {
+      // The card that held the focus is gone: keep the focus on what replaces it.
+      afterNextRender(() => this.doneNotice()?.nativeElement.focus(), { injector: this.injector });
+    }
     this.notice.set(
       this.i18n.t(res.challengeGraded ? 'manualCorrection.lastOpen' : 'manualCorrection.moreOpen'),
     );

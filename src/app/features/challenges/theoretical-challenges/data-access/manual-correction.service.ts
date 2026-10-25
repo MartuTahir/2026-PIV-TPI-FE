@@ -64,10 +64,14 @@ const feedbackOf = (feedback: string | null | undefined): { teacherFeedback?: st
 export const correctionHistoryEndpoint = (correctionId: string): string =>
   `${CORRECTIONS_PATH}/${correctionId}/history`;
 
-/** El backend implementa GET /corrections/{id}/history (HU34). */
+/**
+ * Whether the service already answers the correction history (HU34). The back
+ * does not implement `GET /corrections/{id}/history` yet, so the "Historial"
+ * action stays hidden instead of failing; switch the default to `true` when it ships.
+ */
 export const CORRECTION_HISTORY_AVAILABLE = new InjectionToken<boolean>(
   'CORRECTION_HISTORY_AVAILABLE',
-  { factory: (): boolean => true },
+  { factory: (): boolean => false },
 );
 
 /**

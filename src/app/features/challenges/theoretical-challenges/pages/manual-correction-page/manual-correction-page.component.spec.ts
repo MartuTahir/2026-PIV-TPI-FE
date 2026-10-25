@@ -208,7 +208,7 @@ describe('ManualCorrectionPageComponent', () => {
         expect(cards.length).toBe(2);
         expect(cards[0]?.textContent).toContain('Parcial 1');
         expect(cards[0]?.textContent).toContain('1 por corregir');
-        expect(cards[0]?.textContent).toContain('Se tomó del 08/10 al 09/10');
+        expect(cards[0]?.textContent).toContain('Se tomó del 8/10 al 9/10');
         expect(cards[0]?.textContent).toContain('Vence la corrección en 5 h');
         expect(cards[1]?.textContent).toContain('Trabajo práctico 2');
         expect(cards[1]?.textContent).not.toContain('Se tomó');
@@ -309,6 +309,23 @@ describe('ManualCorrectionPageComponent', () => {
     expect(text(fixture)).toContain('la nota del desafío ya quedó calculada');
     expect(text(fixture)).toContain('Respuesta 2 de 2');
     expect(text(fixture)).toContain('Defina interfaz');
+  });
+
+  it('keeps the focus on the done notice when the last answer is graded', async () => {
+    pendingValue.set([answer()]);
+    service.settle.mockReturnValue(
+      of({ correctionId: 'corr-1', pointsObtained: 10, challengeGraded: true }),
+    );
+
+    const fixture = render('content-1');
+    typeGrade(fixture, '10');
+    click(fixture, 'Asentar nota');
+    await fixture.whenStable();
+
+    const done = host(fixture).querySelector('generic-empty-state');
+    expect(text(fixture)).toContain('Corregiste todas las respuestas');
+    expect(done?.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(done);
   });
 
   it('HU123: sends the feedback the professor wrote along with the grade', () => {
