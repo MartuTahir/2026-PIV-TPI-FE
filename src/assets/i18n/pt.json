@@ -215,7 +215,7 @@
       "USERS_LINK_USER_MISMATCH": "O link foi iniciado em outra sessão. Feche todas as outras sessões e comece novamente a partir do seu perfil.",
       "USERS_PROVIDER_ALREADY_LINKED": "Você já tem uma conta vinculada a esse provedor. Desvincule-o antes de vincular outro.",
       "USERS_PROVIDER_ACCOUNT_TAKEN": "Essa conta de provedor já está vinculada a outro usuário. Use outra conta ou consulte um administrador.",
-      "USERS_PROVIDER_NOT_LINKED": "Você não tem uma conta vinculada a esse provedor. Vincule-o do seu perfil.",
+      "USERS_PROVIDER_NOT_LINKED": "Você não tem uma conta vinculada a esse provedor. Vincule-a pelo seu perfil.",
       "USERS_PROVIDER_INVALID_IDENTITY": "O provedor retornou dados que não pudemos usar. Tente novamente em alguns minutos.",
       "USERS_GITHUB_EMAIL_UNAVAILABLE": "O GitHub não nos forneceu um e-mail principal verificado. Verifique em sua conta GitHub e tente novamente.",
       "USERS_GITHUB_EMAIL_PERMISSION_REQUIRED": "Precisamos de permissão para ver seu email do GitHub. Aceite essa permissão ao vincular e tente novamente.",
@@ -257,7 +257,7 @@
       "USERS_CANNOT_CLOSE_CURRENT_SESSION": "Essa é a sessão que você está usando. Para sair, faça logout; para fechar outras, escolha uma das demais.",
       "USERS_ONBOARDING_TOUR_INCOMPLETE": "A visita guiada ainda precisa ser concluída para completar as boas-vindas. Termine e tente novamente.",
       "USERS_EMAIL_ALREADY_WHITELISTED": "Esse e-mail já foi habilitado por outra aprovação ao mesmo tempo. Atualize a lista para ver o status atual.",
-      "USERS_EMAIL_WHITELISTED_UNDER_OTHER_ROLE": "Esse e-mail já está habilitado com outra função. Revise a lista aprovada antes de aprovar.",
+      "USERS_EMAIL_WHITELISTED_UNDER_OTHER_ROLE": "Esse e-mail já está habilitado com outra função. Revise a lista de habilitados antes de aprovar.",
       "USERS_WHITELIST_REQUEST_ALREADY_RESOLVED": "Esta solicitação já foi aprovada ou rejeitada. Atualize a lista para ver seu status atual.",
       "USERS_TERMS_PENDING": "Você deve aceitar os termos e condições atuais antes de continuar.",
       "USERS_TERMS_VERSION_NOT_ACCEPTABLE": "Essa versão dos termos ainda não pode ser aceita ou não está mais disponível. Recarregue a página para ver a atual.",
@@ -3580,7 +3580,7 @@
         "generic": "Verifique se o e-mail está escrito corretamente e tente novamente em alguns minutos."
       },
       "title": "Recuperar senha",
-      "subtitle": "Enviamos um link para você redefini-lo",
+      "subtitle": "Enviamos um link para você redefini-la",
       "emailValid": "Insira um e-mail válido.",
       "emailRequired": "Digite seu e-mail.",
       "successTitle": "Verifique seu e-mail",
@@ -3761,7 +3761,7 @@
       "resent": "Reenviamos a verificação.",
       "removed": "Removemos o email secundário.",
       "unlinkNoticeTitle": "Isso desvincula o Google",
-      "unlinkNoticeText": "Se você salvar este e-mail, sua conta do Google será desvinculada e você não poderá mais fazer login com ela. Você pode vinculá-lo novamente mais tarde.",
+      "unlinkNoticeText": "Se você salvar este e-mail, sua conta do Google será desvinculada e você não poderá mais fazer login com ela. Você pode vinculá-la novamente mais tarde.",
       "unlinkNoticeAccept": "Desvincular e continuar",
       "errors": {
         "taken": "Esse e-mail já está em uso",
@@ -4703,7 +4703,7 @@
       "navigationForwardHint": "Cada resposta é corrigida ao passar para a próxima pergunta.",
       "randomOrder": "Ordem aleatória",
       "randomOrderOnHint": "Cada tentativa vê sua própria ordem, que é salva.",
-      "randomOrderOffHint": "Todo mundo vê a ordem em que você os coloca juntos.",
+      "randomOrderOffHint": "Todos veem a ordem em que você as montou.",
       "randomOrderReview": "Ordem das perguntas",
       "randomOrderOn": "Aleatório, um por tentativa",
       "randomOrderOff": "Aquele que você montou",
@@ -10272,7 +10272,7 @@
           "up": "Cofre conectado",
           "upBody": "As chaves são salvas no cofre.",
           "down": "O cofre não está respondendo",
-          "downBody": "Você pode ver os provedores, mas não pode adicionar ou girar chaves até eu retornar.",
+          "downBody": "Você pode ver os provedores, mas não pode adicionar nem rotacionar chaves até que volte.",
           "downShort": "O cofre não está respondendo",
           "counts": "Provedores: {{ providers }} · Chaves: {{ keys }}"
         },
@@ -11629,7 +11629,7 @@
       "xp": "XP",
       "score": "Notas",
       "saving": "Salvando...",
-      "errorTitle": "Não foi possível alterar o pedido",
+      "errorTitle": "Não foi possível alterar a ordem",
       "errorDescription": "Ocorreu um erro ao atualizar os critérios da ordem de classificação. Você pode tentar novamente ou cancelar.",
       "retry": "Tentar novamente",
       "cancel": "Cancelar"
@@ -11712,7 +11712,7 @@
       "retry": "Tentar novamente",
       "pickCourse": "Escolher outro curso",
       "dataStatus": {
-        "degraded": "Faltam alguns dados (vidas, nível ou nomes). O pedido pela XP está atualizado.",
+        "degraded": "Faltam alguns dados (vidas, nível ou nomes). A ordem por XP está atualizada.",
         "staleToday": "Não foi possível atualizar a classificação. Dados salvos: {{ time }}.",
         "stale": "Não foi possível atualizar a classificação. Dados salvos: {{ date }}  {{ time }}.",
         "staleNoTime": "Não foi possível atualizar a classificação. Os dados salvos são exibidos."
@@ -13909,7 +13909,7 @@
       "loadErrorBody": "Verifique se o back-end está disponível e tente novamente.",
       "reorderHint": "Reordene com os botões ou arrastando. Cada movimento é salvo no backend.",
       "reorderErrorTitle": "Não foi possível reordenar",
-      "loadingOrder": "Carregando pedido...",
+      "loadingOrder": "Carregando a ordem...",
       "emptyTitle": "Ainda não há seções",
       "emptyDescription": "Crie a primeira seção para organizar o conteúdo deste curso.",
       "completionStatusPending": "Você marcou “{{ title }}” como pendente.",
@@ -13941,7 +13941,7 @@
       "deletedStatus": "A seção {{ title }} foi removida.",
       "deleteError": "A seção não pôde ser excluída.",
       "loadOrderError": "Não foi possível carregar a ordem das seções. Atualize a página para ver a lista atualizada.",
-      "saveOrderError": "Não foi possível salvar o pedido. O anterior foi restaurado.",
+      "saveOrderError": "Não foi possível salvar a ordem. A anterior foi restaurada.",
       "saveOrderSuccess": "Atualizada a ordem das unidades.",
       "roadmapMap": "Ver mapa do roteiro",
       "roadmapBadges": "Insígnias do curso",
@@ -14045,8 +14045,8 @@
       "saveOrderError": "A nova ordem das seções não pôde ser salva. O anterior foi restaurado; tente novamente em alguns instantes."
     },
     "sectionListCard": {
-      "orderAria": "Pedido: {{ order }}",
-      "order": "Pedido {{ order }}",
+      "orderAria": "Ordem: {{ order }}",
+      "order": "Ordem {{ order }}",
       "activities": "{{ count }} atividades ativas",
       "activitiesAria": "{{ count }} atividades ativas",
       "viewAria": "Veja detalhes da seção {{ title }}",
@@ -15060,7 +15060,7 @@
             "summary": "Tempo de código e alertas de suspeita"
           },
           "absences": {
-            "summary": "Aplica-se ao disparo manual e QR"
+            "summary": "Aplica-se ao registro manual e ao de QR"
           }
         },
         "reset": "Redefinir valores",
@@ -15522,7 +15522,7 @@
       "personal": {
         "title": "Sua chave neste curso",
         "fallbackTitle": "Se sua chave falhar sem responder, o curso continua com:",
-        "noKeys": "Você ainda não carregou uma chave pessoal. Carregue-o na aba Fornecedores. Ele permanece na sua conta e é válido para todos os seus cursos, mas só é usado quando você o ativa.",
+        "noKeys": "Você ainda não carregou uma chave pessoal. Carregue-a na aba Fornecedores. Ela fica na sua conta e vale para todos os seus cursos, mas só é usada onde você a ativar.",
         "noModels": "Suas chaves ainda não oferecem modelos de chat.",
         "model": "Modelo da sua chave",
         "modelPlaceholder": "Escolha um modelo",
@@ -19523,8 +19523,8 @@
     "sectionRemoveFailed": "Não foi possível excluir a unidade. Atualize o roteiro e revise seus nós e dependências antes de tentar novamente.",
     "orderSaved": "Ordem salva",
     "orderSavedUnlinked": {
-      "one": "Pedido salvo. Removida 1 restrição de encaminhamento.",
-      "many": "Pedido salvo. Removidas as restrições de encaminhamento restantes de {{ count }}."
+      "one": "Ordem salva. Foi removida 1 restrição que ficava para a frente.",
+      "many": "Ordem salva. Foram removidas {{ count }} restrições que ficavam para a frente."
     },
     "unlinkAfterMoveFailed": "A nova ordem foi salva, mas algumas regras ainda exigem nós que estão depois. No editor de unidade, abra Regras de nós movidos e remova esses pré-requisitos.",
     "nameLength": "O nome deve ter entre {{ min }} e {{ max }} caracteres.",
@@ -19903,7 +19903,7 @@
             "duplicate_right_elements": "Existem itens duplicados na coluna da direita"
           },
           "ordering": {
-            "items_min_size": "Você deve inserir pelo menos 2 itens para fazer o pedido",
+            "items_min_size": "Você deve inserir pelo menos 2 itens para ordenar",
             "items_must_be_text": "Todos os elementos devem ser texto",
             "items_duplicated": "Existem elementos repetidos"
           },
@@ -19989,9 +19989,9 @@
           },
           "ordering": {
             "order_required": "Você deve definir a ordem correta",
-            "unknown_element": "O pedido contém um elemento que não existe",
+            "unknown_element": "A ordem contém um elemento que não existe",
             "duplicate_element": "A ordem repete um elemento",
-            "missing_element": "Falta um elemento no pedido"
+            "missing_element": "Falta um elemento na ordem"
           },
           "open_answer": {
             "must_be_object": "A rubrica não é válida",
@@ -24030,8 +24030,8 @@
           }
         },
         "order": {
-          "decrease": "Abaixe o número do pedido: o fórum passa antes",
-          "increase": "Carregue o número do pedido: o fórum acontece mais tarde"
+          "decrease": "Diminuir o número de ordem: o fórum passa antes",
+          "increase": "Aumentar o número de ordem: o fórum passa depois"
         },
         "preview": {
           "title": "Esta é a aparência da lista de fóruns",
