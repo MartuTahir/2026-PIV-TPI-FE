@@ -32,8 +32,9 @@ export interface ItemScopeSection {
 /**
  * Item scopes in display order. Prácticos takes the red of the kit item tile marker for
  * practical items (`scope-practice`, `--accent-danger-fill`), so its badge and the marker on
- * each tile match. No other category is red, and `secondary` paints like the `primary` of
- * Teóricos in `@2026-p4-fe/ui`, while every `outline` badge is grey.
+ * each tile match. No other category is red. Teóricos is green (`success`): `primary` and
+ * `secondary` change hue with the palette and carry white text in the dark theme, while the
+ * success fill stays green with dark text like the red and gold ones. Every `outline` badge is grey.
  */
 export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
@@ -53,7 +54,7 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
     scope: 'THEORETICAL_ONLY',
     labelKey: 'accounting.scopes.THEORETICAL_ONLY.label',
-    tone: 'primary',
+    tone: 'success',
     appearance: 'solid',
     descriptionKey: 'accounting.scopes.THEORETICAL_ONLY.description',
   },

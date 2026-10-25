@@ -182,6 +182,18 @@ describe('RubricTemplatesPageComponent', () => {
     expect(page.error()).toBe('admin.rubricTemplates.errors.forbidden');
   });
 
+  it('never shows backend detail or title from an ApiError on create', () => {
+    render();
+    const error = new HttpErrorResponse({
+      status: 500,
+      error: { detail: 'Internal server stacktrace', title: 'Error' },
+    });
+    api.create.mockReturnValue(throwError(() => error));
+    page.setName('Otra');
+    page.create();
+    expect(page.error()).toBe('admin.rubricTemplates.errors.generic');
+    expect(page.error()).not.toContain('stacktrace');
+  });
   it('shows the empty state and the load error with a retry', () => {
     const host = render([]);
     expect(host.textContent).toContain('admin.rubricTemplates.empty');

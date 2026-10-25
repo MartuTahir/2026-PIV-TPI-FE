@@ -619,6 +619,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly sectionId = input<string>();
   /** `?biome=` preview of another world (component input binding), without editing the section. */
   readonly biome = input<string>();
+  /** `?roadmap=` roadmap selection (component input binding, T-62.5 / D-2). */
+  readonly roadmap = input<string>();
+  readonly roadmapId = computed(
+    () => this.roadmap() ?? this.route.snapshot.queryParamMap.get('roadmap'),
+  );
+  readonly unitQuery = computed(() => {
+    const rid = this.roadmapId();
+    const groupId = this.route.snapshot.queryParamMap.get('group');
+    if (!rid && !groupId) return undefined;
+    return {
+      ...(rid ? { roadmap: rid } : {}),
+      ...(groupId ? { group: groupId } : {}),
+    };
+  });
   /** Whether the panel with the unit's content list is shown. */
   readonly contentsOpen = signal(true);
 
@@ -1047,7 +1061,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // opens its panel. When it cannot go there, a message says why.
     effect(() => {
       const node = this.node();
-      if (node && !this.loading()) untracked(() => this.goToNode(node));
+      if (this.loading()) return;
+      untracked(() => {
+        this.world3d.setSelectedNode(node ?? null);
+        if (node) this.goToNode(node);
+      });
     });
     // The backend progress arrives after the world is drawn (and changes after each read): open
     // the fog segments and towers it unlocks without reloading the island.
@@ -1123,12 +1141,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     void this.initWorld();
   }
 
-  /** Route id/section/biome the world is drawn from, with the snapshot as fallback. */
+  /** Route id/section/biome/roadmap the world is drawn from, with the snapshot as fallback. */
   private worldKey(): string {
     const id = this.id() ?? this.route.snapshot.paramMap.get('id') ?? '';
     const sectionId = this.sectionId() ?? this.route.snapshot.paramMap.get('sectionId') ?? '';
     const biome = this.biome() ?? this.route.snapshot.queryParamMap.get('biome') ?? '';
-    return `${id}|${sectionId}|${biome}`;
+    const roadmap = this.roadmap() ?? this.route.snapshot.queryParamMap.get('roadmap') ?? '';
+    return `${id}|${sectionId}|${biome}|${roadmap}`;
   }
 
   private async initWorld(): Promise<void> {
@@ -1138,12 +1157,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const inputId = this.id() ?? this.route.snapshot.paramMap.get('id') ?? '';
     const inputSectionId = this.sectionId() ?? this.route.snapshot.paramMap.get('sectionId') ?? '';
     const inputBiome = this.biome() ?? this.route.snapshot.queryParamMap.get('biome') ?? '';
+    const inputRoadmap = this.roadmap() ?? this.route.snapshot.queryParamMap.get('roadmap') ?? null;
     this.appliedWorldKey = this.worldKey();
     let id = inputId;
     let sectionId = inputSectionId;
     if (!sectionId && id) {
       sectionId = id;
       id = '';
+    }
+    if (id) {
+      this.store.open(id, inputRoadmap);
     }
     const found = await this.findSection(id, sectionId);
     // Leaving for the group picker is not a missing unit: no "unit not found" flash meanwhile.
@@ -1165,7 +1188,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // The course's guide (T-69.2: name and look the teacher chose), asked alongside the avatar;
     // it never fails: without an answer the world keeps Hernán.
     const mentor = this.mentors.mentorOf(id);
-    this.store.open(id);
+    this.store.open(id, inputRoadmap);
     // Coming back from a challenge attempt in this same tab reuses the store, which keeps its
     // progress unless asked again; refresh it so the completed node's fog and towers update.
     this.store.refreshProgress();
@@ -1677,6 +1700,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * walk short with the keyboard) and repeats the fog message.
    */
   protected pickNode(nodeId: string): void {
+    this.world3d.setSelectedNode(nodeId);
     if (nodeId === this.node() && !this.loading()) this.goToNode(nodeId);
   }
 
@@ -2202,12 +2226,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private handleDeletedSection(): void {
     this.showToast(this.i18n.t('hexWorld.toast.deleted'));
     setTimeout(() => {
-      void this.router.navigate(['/roadmap/play', this.aid()]);
+      void this.router.navigate(['/roadmap/play', this.aid()], { queryParams: this.unitQuery() });
     }, 1400);
   }
 
   private handleCourseUpdated(): void {
-    this.store.open(this.aid());
+    const inputRoadmap = this.roadmap() ?? this.route.snapshot.queryParamMap.get('roadmap') ?? null;
+    this.store.open(this.aid(), inputRoadmap);
     const u = this.store.sectionById(this.activeUnitId());
     if (!u) {
       this.handleDeletedSection();
@@ -2331,7 +2356,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Sends the student to the archipelago of the course to pick a group there (T-33.1). */
   private toGroupPicker(courseCohortId: string): 'group-picker' {
-    void this.router.navigate(['/roadmap/play', courseCohortId], { replaceUrl: true });
+    void this.router.navigate(['/roadmap/play', courseCohortId], {
+      queryParams: this.unitQuery(),
+      replaceUrl: true,
+    });
     return 'group-picker';
   }
 

@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
+
+import { GenericButton, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
@@ -43,6 +46,27 @@ describe('StudentAuctionCardComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Escudo de Roble');
     expect(el.textContent).toContain('Absorbe 2 fallos en desafíos.');
+  });
+
+  it('draws the icon frozen in the lot, or the shape of its strength without one', () => {
+    const lotIcon = (): [string, number, string] => {
+      const icon = fixture.debugElement.query(By.directive(GenericItemIcon))
+        .componentInstance as GenericItemIcon;
+      return [icon.kind(), icon.tier(), icon.variant()];
+    };
+    fixture.componentRef.setInput('auction', {
+      ...mockAuction,
+      lot: { ...mockAuction.lot, iconShape: 3, iconVariant: 'emerald' },
+    });
+    fixture.detectChanges();
+    expect(lotIcon()).toEqual(['shield', 3, 'emerald']);
+
+    fixture.componentRef.setInput('auction', {
+      ...mockAuction,
+      lot: { ...mockAuction.lot, configuration: { charges: 2 } },
+    });
+    fixture.detectChanges();
+    expect(lotIcon()).toEqual(['shield', 2, 'default']);
   });
 
   it('calculates minBid correctly for VISIBLE mode without own bid', () => {
@@ -161,11 +185,17 @@ describe('StudentAuctionCardComponent', () => {
     expect(hintText).toContain('marketplace.studentAuctions.raiseHint');
   });
 
-  it('renders in row layout mode without errors', () => {
+  it('renders in row layout mode without errors and uses sm button size', () => {
+    const firstButton = (): GenericButton =>
+      fixture.debugElement.query(By.directive(GenericButton)).componentInstance as GenericButton;
+
+    expect(firstButton().size()).toBe('md');
+
     fixture.componentRef.setInput('layout', 'row');
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.auction.is-row')).toBeTruthy();
+    expect(firstButton().size()).toBe('sm');
   });
 });

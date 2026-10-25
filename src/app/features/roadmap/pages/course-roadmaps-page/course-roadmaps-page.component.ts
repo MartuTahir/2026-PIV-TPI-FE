@@ -16,7 +16,7 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { concat, last, map, type Observable } from 'rxjs';
 
@@ -28,7 +28,6 @@ import {
   GenericDrawer,
   GenericEmptyState,
   GenericInput,
-  GenericModal,
   GenericRadioGroup,
   type GenericRadioOption,
   GenericSelect,
@@ -48,6 +47,7 @@ import { isSessionFailure } from '../../data-access/load-failure';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import {
+  groupUncoveredMessage,
   managementErrorKey,
   type RoadmapManagementAction,
 } from '../../data-access/course-roadmaps/course-roadmaps-error-message';
@@ -87,13 +87,12 @@ const GROUP_ERRORS = new Set([
 
 /**
  * Roadmaps of a course for the teacher (`teacher/course/:id/roadmaps`, HU-57, T-57.3): allow
- * several roadmaps, create, rename, pick the primary one, choose the XP mode and archive, all
+ * several roadmaps, create, rename, pick the primary one and choose the XP mode, all
  * without leaving the screen. One list read (`httpResource`) reloaded after each change, never a
  * call per row.
  *
  * Default view: `list` (short, dense management data); the teacher can switch to cards and the
- * choice is remembered. Create is an inline panel and edit a drawer (overlays-and-disclosure);
- * only the archive confirmation, which cannot be undone, is a modal.
+ * choice is remembered. Create is an inline panel and edit is a drawer (overlays-and-disclosure).
  */
 @Component({
   selector: 'app-course-roadmaps-page',
@@ -101,6 +100,7 @@ const GROUP_ERRORS = new Set([
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CourseRoadmapsListComponent,
+    RouterLink,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -108,7 +108,6 @@ const GROUP_ERRORS = new Set([
     GenericDrawer,
     GenericEmptyState,
     GenericInput,
-    GenericModal,
     GenericRadioGroup,
     GenericSelect,
     GenericSpinner,
@@ -215,22 +214,6 @@ export class CourseRoadmapsPageComponent {
   readonly editAudience = signal<string | undefined>(AUDIENCE_ALL);
   readonly editGroupIds = signal<readonly string[]>([]);
   readonly editGroupsError = signal('');
-
-  readonly archiveOpen = signal(false);
-  readonly archiveError = signal('');
-  /** Reconcile a failed write before another attempt; never retry an absent or primary row. */
-  readonly canArchive = computed(() => {
-    const selected = this.archiving();
-    const current = this.roadmaps().find(row => row.roadmapId === selected?.roadmapId);
-    return (
-      !this.saving() &&
-      !this.readOnly() &&
-      this.list.status() === 'resolved' &&
-      !!current &&
-      !current.isPrimary
-    );
-  });
-  readonly archiving = signal<CourseRoadmap | null>(null);
 
   readonly cloneOpen = signal(false);
   readonly cloning = signal<CourseRoadmap | null>(null);
@@ -364,7 +347,7 @@ export class CourseRoadmapsPageComponent {
       return;
     }
     this.saving.set(true);
-    this.service.create(id, name).subscribe({
+    this.service.create(id, name, this.roadmaps().length > 0 ? 'OWN' : undefined).subscribe({
       next: created => {
         this.saving.set(false);
         this.createOpen.set(false);
@@ -460,7 +443,13 @@ export class CourseRoadmapsPageComponent {
   private failEdit(error: unknown): void {
     const code = error instanceof RoadmapApiError ? error.code : 'unknown';
     if (GROUP_ERRORS.has(code)) {
-      this.editGroupsError.set(this.i18n.t(roadmapErrorKey(code)));
+      this.editGroupsError.set(
+        (error instanceof RoadmapApiError
+          ? groupUncoveredMessage(code, error.params, this.courseGroups(), (key, params) =>
+              this.i18n.t(key, params),
+            )
+          : undefined) ?? this.i18n.t(roadmapErrorKey(code)),
+      );
       this.groups.reload();
       this.list.reload();
       return;
@@ -484,42 +473,6 @@ export class CourseRoadmapsPageComponent {
       error: (error: unknown) => {
         this.saving.set(false);
         this.fail(error, 'primary');
-      },
-    });
-  }
-
-  // ── Archive ────────────────────────────────────────────────────────────────
-
-  askArchive(roadmap: CourseRoadmap): void {
-    if (this.saving() || this.readOnly() || roadmap.isPrimary) return;
-    this.archiveError.set('');
-    this.archiving.set(roadmap);
-    this.archiveOpen.set(true);
-  }
-
-  cancelArchive(): void {
-    if (this.saving()) return;
-    this.archiveOpen.set(false);
-  }
-
-  confirmArchive(): void {
-    const roadmap = this.archiving();
-    if (!this.canArchive() || !roadmap) return;
-    this.archiveError.set('');
-    this.saving.set(true);
-    this.service.archive(roadmap.roadmapId).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.archiveOpen.set(false);
-        this.toast.success(this.i18n.t('courseRoadmaps.feedback.archived', { name: roadmap.name }));
-        this.list.reload();
-        this.focusHeading();
-      },
-      error: (error: unknown) => {
-        this.saving.set(false);
-        this.archiveError.set(this.failureMessage(error, 'archive'));
-        // The response may have been lost after a successful write. Read before retrying.
-        this.list.reload();
       },
     });
   }
@@ -573,25 +526,27 @@ export class CourseRoadmapsPageComponent {
     this.cloneNameError.set(this.validateName(name));
     if (!target || this.cloneNameError()) return;
     this.saving.set(true);
-    this.service.clone(roadmap.roadmapId, target, name).subscribe({
-      next: cloned => {
-        this.saving.set(false);
-        this.toast.success(this.i18n.t('courseRoadmaps.feedback.cloned', { name: cloned.name }));
-        const here = cloned.courseId === this.courseId();
-        if (here) this.list.reload();
-        if (cloned.unlinked.length > 0) {
-          this.cloneResult.set(cloned);
-          return;
-        }
-        this.cloneOpen.set(false);
-        // The row the teacher was on can be redrawn with the new list.
-        if (here) this.focusHeading();
-      },
-      error: (error: unknown) => {
-        this.saving.set(false);
-        this.failClone(error);
-      },
-    });
+    this.service
+      .clone(roadmap.roadmapId, target, name, target === this.courseId() ? 'OWN' : undefined)
+      .subscribe({
+        next: cloned => {
+          this.saving.set(false);
+          this.toast.success(this.i18n.t('courseRoadmaps.feedback.cloned', { name: cloned.name }));
+          const here = cloned.courseId === this.courseId();
+          if (here) this.list.reload();
+          if (cloned.unlinked.length > 0) {
+            this.cloneResult.set(cloned);
+            return;
+          }
+          this.cloneOpen.set(false);
+          // The row the teacher was on can be redrawn with the new list.
+          if (here) this.focusHeading();
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.failClone(error);
+        },
+      });
   }
 
   /** A name error shows at the name field; any other one inside the dialog, so it keeps its place. */
@@ -653,6 +608,13 @@ export class CourseRoadmapsPageComponent {
 
   private failureMessage(error: unknown, action: RoadmapManagementAction): string {
     const failure = this.diagnose(error, action);
+    const uncovered = groupUncoveredMessage(
+      failure.code,
+      failure.params,
+      this.courseGroups(),
+      (key, params) => this.i18n.t(key, params),
+    );
+    if (uncovered) return uncovered;
     if (
       action !== 'clone' &&
       (failure.code === 'course.archived' || failure.code === 'ROADMAP_COURSE_ARCHIVED')

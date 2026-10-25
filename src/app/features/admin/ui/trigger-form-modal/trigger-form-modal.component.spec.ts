@@ -499,7 +499,7 @@ describe('TriggerFormModalComponent', () => {
     });
 
     it('shows the backend error in a danger callout', () => {
-      component.errorMessage.set('Error en el servidor');
+      component.errorSource.set(() => 'Error en el servidor');
       fixture.detectChanges();
 
       const banner = compiled.querySelector('generic-callout#form-server-error');

@@ -10,7 +10,7 @@ import { ToastService } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
@@ -113,7 +113,7 @@ describe('CohortGradesPageComponent', () => {
               }),
           },
         },
-        { provide: BLOB_SAVER, useValue: saveBlob },
+        { provide: ExportService, useValue: { saveBlob: saveBlob } },
         { provide: ToastService, useValue: { show: showToast } },
         {
           provide: CohortGroupsService,

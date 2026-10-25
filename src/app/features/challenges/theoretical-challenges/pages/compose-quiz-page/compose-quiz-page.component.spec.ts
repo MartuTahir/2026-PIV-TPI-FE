@@ -32,6 +32,7 @@ import {
   QUIZ_QUESTION_TYPES,
 } from '../../ui/quiz-composer/quiz-composer.models';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
+import { provideOpenAnswerRubricStub } from '../../ui/open-answer-criterion/open-answer-criterion.testing';
 import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
 
 const challengeId = '11111111-1111-4111-8111-111111111111';
@@ -97,7 +98,11 @@ describe('ComposeQuizPageComponent', () => {
   let updateItem: ReturnType<typeof vi.fn>;
   let previewImpact: ReturnType<typeof vi.fn>;
   /** HU51: the authoring link of the page; a test swaps its snapshot to reuse the page elsewhere. */
-  const route = { snapshot: { queryParamMap: convertToParamMap({}) } };
+  const route = {
+    snapshot: { queryParamMap: convertToParamMap({}) },
+    // The criterion field of an open question reads the course from the route (it has none here).
+    pathFromRoot: [{ paramMap: of(convertToParamMap({})) }],
+  };
   /** HU51: what the backend answers for an edit that changes no grade. */
   const erratum: TheoryItemImpact = {
     editClassification: 'ERRATUM',
@@ -130,6 +135,7 @@ describe('ComposeQuizPageComponent', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideSpanishI18n(),
+        ...provideOpenAnswerRubricStub(),
         { provide: ContentCatalogService, useValue: { compose, reload, loadForEdit, update } },
         {
           provide: TheoryBankService,
