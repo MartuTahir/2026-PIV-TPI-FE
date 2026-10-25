@@ -7,6 +7,7 @@ import {
   CourseMaterials,
   CourseSummary,
   ItemEffect,
+  MaterialSection,
   NewActivity,
   NewSection,
   NodeDetail,
@@ -90,6 +91,12 @@ export abstract class RoadmapDataPort {
     sectionId: string,
     dto: NewSection,
   ): Observable<Section>;
+  /** Changes student visibility of an OWN roadmap unit; COURSE units are controlled by Courses. */
+  abstract updateSectionVisibility(
+    courseCohortId: string,
+    sectionId: string,
+    isVisible: boolean,
+  ): Observable<Section>;
   abstract removeSection(courseCohortId: string, sectionId: string): Observable<void>;
   /** Moves a section one position up/down (same pattern as moveActivity). */
   abstract moveSection(
@@ -97,6 +104,8 @@ export abstract class RoadmapDataPort {
     sectionId: string,
     direction: 'up' | 'down',
   ): Observable<void>;
+  /** Reorders all sections of the roadmap in one sequence (T-62.5). */
+  abstract reorderSections(courseCohortId: string, orderedIds: string[]): Observable<void>;
 
   // Activities within a section (Phase 2 — Moodle-style editor).
   abstract addActivity(
@@ -190,13 +199,13 @@ export abstract class RoadmapDataPort {
   ): Observable<Activity>;
 
   /**
-   * Materials of Courses each unit can link to its content nodes (HU-04, T-04.3), keyed by the
-   * roadmap section id. Courses owns the material: Roadmap only reads it. A unit that is not
-   * synced with a Courses section comes back with `matched: false`.
+   * All linkable materials of Courses can be attached to a roadmap unit's content nodes (HU-04,
+   * T-04.3), keyed by roadmap section id. Courses owns these materials; every unit in every
+   * roadmap for the course sees the same course-wide collection.
    */
   abstract listSectionMaterials(
     courseCohortId: string,
-    sections: Pick<Section, 'id' | 'name'>[],
+    sections: MaterialSection[],
   ): Observable<Record<string, SectionMaterials>>;
 
   /** Relocates a node in the graphic editor (posicion_x/posicion_y, 05 §5/§6). */

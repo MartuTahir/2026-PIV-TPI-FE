@@ -3,7 +3,7 @@ import { HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API } from '../../../core/config/api.config';
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import {
   AddEmailRequest,
   AdminUser,
@@ -53,13 +53,17 @@ export class AdminUsersService {
    * @param email optional search: the backend keeps the entries whose email contains it, across
    *   the whole whitelist, before counting and paging. Left out when blank, so a plain page
    *   request stays the legacy `page`/`size` call.
+   * The page explains the failure itself, so there is no global toast.
    */
   listWhitelist(page = 0, size = 10, email?: string): Observable<WhitelistPageResponse> {
     const search = email?.trim();
     const params: Record<string, string | number> = search
       ? { page, size, email: search }
       : { page, size };
-    return this.http.get<WhitelistPageResponse>(API.whitelist, { params });
+    return this.http.get<WhitelistPageResponse>(API.whitelist, {
+      params,
+      context: skipErrorToast(),
+    });
   }
 
   /** ADMIN/GESTOR remove from whitelist — DELETE /api/users/whitelist/{id}. */

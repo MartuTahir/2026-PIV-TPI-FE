@@ -90,6 +90,29 @@ describe('renderMarkdown', () => {
     expect(doc.querySelector('p')?.textContent).toBe('primera línea\nsegunda línea');
   });
 
+  it('flows a hand-wrapped document: paragraphs and list items read as one line each', () => {
+    const doc = renderHtml(
+      [
+        'Proyecto de ejemplo en Java 21 para probar el',
+        'circuito completo.',
+        '',
+        'Otro párrafo.',
+        '',
+        '- un ítem',
+        '  que sigue',
+        '- otro',
+      ].join('\n'),
+      { hardLineBreaks: false },
+    );
+
+    expect(doc.querySelectorAll('br')).toHaveLength(0);
+    expect(Array.from(doc.querySelectorAll('p')).map(p => p.textContent)).toEqual([
+      'Proyecto de ejemplo en Java 21 para probar el\ncircuito completo.',
+      'Otro párrafo.',
+    ]);
+    expect(doc.querySelector('li')?.textContent).toBe('un ítem\nque sigue');
+  });
+
   it('shows a task list as a read-only visual checkbox, not as a native control', () => {
     const doc = renderHtml('- [x] hecho\n- [ ] pendiente');
 

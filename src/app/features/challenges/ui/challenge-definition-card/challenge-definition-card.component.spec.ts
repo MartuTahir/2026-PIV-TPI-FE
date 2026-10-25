@@ -2,6 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
+import { provideFakeLanguageCatalog } from '../../practical-challenges/data-access/language-catalog-testing';
+import {
+  JAVA_LANGUAGE,
+  LanguageDescriptor,
+} from '../../practical-challenges/data-access/language-registry';
 import { ChallengeDefinitionCardComponent } from './challenge-definition-card.component';
 
 const elementOf = (fixture: ComponentFixture<ChallengeDefinitionCardComponent>): HTMLElement =>
@@ -14,7 +20,7 @@ describe('ChallengeDefinitionCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ChallengeDefinitionCardComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideFakeLanguageCatalog()],
     }).compileComponents();
     fixture = TestBed.createComponent(ChallengeDefinitionCardComponent);
     component = fixture.componentInstance;
@@ -30,6 +36,16 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(root.querySelector('#dueMode')).toBeNull();
   });
 
+  it('keeps the full challenge title available when the heading is visually shortened', () => {
+    component.title.set('A very long challenge title that does not fit in the card header');
+    fixture.detectChanges();
+
+    const heading = elementOf(fixture).querySelector<HTMLHeadingElement>('#hChallenge');
+    expect(heading?.textContent?.trim()).toBe(component.title());
+    expect(heading?.closest('generic-tooltip')).not.toBeNull();
+    expect(heading?.hasAttribute('title')).toBe(false);
+  });
+
   it('hides practical fields for theoretical challenges', () => {
     component.type.set('THEORETICAL');
     fixture.detectChanges();
@@ -42,6 +58,41 @@ describe('ChallengeDefinitionCardComponent', () => {
     fixture.detectChanges();
 
     expect(component.typeOptions().every(option => option.disabled)).toBe(true);
+  });
+
+  it('shows backend-provided frontend choices for the selected language', () => {
+    const catalog = TestBed.inject(LanguageCatalogService);
+    (
+      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
+    ).set([{ ...JAVA_LANGUAGE, availableFrontendKinds: ['none', 'angular'] }]);
+    component.programmingLanguage.set('JAVA');
+    fixture.detectChanges();
+
+    expect(component.frontendOptions().map(option => option.value)).toEqual(['none', 'angular']);
+    expect(elementOf(fixture).querySelector('#frontendKind')).not.toBeNull();
+  });
+
+  it('clears an unavailable frontend when the language changes', () => {
+    const catalog = TestBed.inject(LanguageCatalogService);
+    (
+      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
+    ).set([
+      { ...JAVA_LANGUAGE, availableFrontendKinds: ['none', 'angular'] },
+      {
+        ...JAVA_LANGUAGE,
+        code: 'PYTHON',
+        name: 'Python',
+        availableFrontendKinds: ['none'],
+      },
+    ]);
+    component.programmingLanguage.set('JAVA');
+    component.frontendKind.set('angular');
+
+    component.onLanguageChange('PYTHON');
+    fixture.detectChanges();
+
+    expect(component.frontendKind()).toBe('none');
+    expect(elementOf(fixture).querySelector('#frontendKind')).toBeNull();
   });
 
   it('renders title and description errors with invalid field feedback', () => {

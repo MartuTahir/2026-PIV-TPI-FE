@@ -23,8 +23,8 @@ import {
   Roadmap,
   RuleGroup,
   Section,
+  SectionMaterials,
 } from './roadmap.models';
-import { withoutElement } from '../../domain/rule-tree';
 import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -582,6 +582,54 @@ describe('RoadmapStore', () => {
 
       expect(store.unitOfCourseSection('Una sección que no existe')).toBeUndefined();
       expect(store.unitOfCourseSection(current.sections[0].name)).toBeUndefined();
+    });
+
+    it('finds a zone made from a Courses subsection by its id, at any depth (HU-58)', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const unit = current.sections[0];
+      const deep = {
+        id: 'zone-deep',
+        name: 'Claro',
+        xpThreshold: 0,
+        order: 1,
+        activities: [],
+        parentSectionId: 'zone-1',
+        courseSectionId: 'courses-deep',
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: [
+            {
+              ...unit,
+              courseSectionId: 'courses-unit',
+              subsections: [
+                {
+                  id: 'zone-1',
+                  name: 'Bosque',
+                  xpThreshold: 0,
+                  order: 1,
+                  activities: [],
+                  parentSectionId: unit.id,
+                  courseSectionId: 'courses-zone',
+                  subsections: [deep],
+                },
+              ],
+            },
+            ...current.sections.slice(1),
+          ],
+        }),
+      );
+      store.syncSections();
+
+      // The id wins over the name, which a subsection may share with another section
+      expect(store.unitOfCourseSection('Otro nombre', 'courses-deep')?.id).toBe('zone-deep');
+      expect(store.unitOfCourseSection('Bosque', 'courses-zone')?.id).toBe('zone-1');
+      expect(store.unitOfCourseSection(unit.name, 'courses-unit')?.id).toBe(unit.id);
+      // An id the roadmap does not have falls back to the unit's name
+      expect(store.unitOfCourseSection(unit.name, 'courses-missing')?.id).toBe(unit.id);
     });
   });
 
@@ -1527,6 +1575,40 @@ describe('RoadmapStore', () => {
       expect(store.materialChoicesOf(sectionId).status).toBe('unmatched');
     });
 
+    it('also reads the materials of the subsections, with their Courses id (HU-58)', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const unit = current.sections[0];
+      const zone = {
+        id: 'zone-1',
+        name: 'Bosque',
+        xpThreshold: 0,
+        order: 1,
+        activities: [],
+        parentSectionId: unit.id,
+        courseSectionId: 'courses-zone',
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({
+          ...current,
+          sections: [{ ...unit, subsections: [zone] }, ...current.sections.slice(1)],
+        }),
+      );
+      store.syncSections();
+      const list = vi.spyOn(port, 'listSectionMaterials');
+
+      store.loadMaterials();
+
+      expect(list.mock.calls[0][1]).toContainEqual({
+        id: 'zone-1',
+        name: 'Bosque',
+        courseSectionId: 'courses-zone',
+        parentSectionId: unit.id,
+      });
+      expect(store.materialChoicesOf('zone-1').status).toBe('ready');
+    });
+
     it('reports a Courses failure as an error and recovers on retry', () => {
       store.open(COURSE_SEED_ID);
       const sectionId = store.sections()[0].id;
@@ -1559,6 +1641,42 @@ describe('RoadmapStore', () => {
         code: 'SERVICE_UNAVAILABLE',
         traceId: 'trace-material',
       });
+    });
+
+    it('ignores a late answer from an earlier materials read of the same course', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+      const first = new Subject<Record<string, SectionMaterials>>();
+      const second = new Subject<Record<string, SectionMaterials>>();
+      vi.spyOn(port, 'listSectionMaterials')
+        .mockReturnValueOnce(first.asObservable())
+        .mockReturnValueOnce(second.asObservable());
+
+      store.loadMaterials();
+      store.loadMaterials();
+      second.next({
+        [sectionId]: { matched: true, materials: [{ contentId: 'c-2', title: 'Archivo B' }] },
+      });
+      first.next({ [sectionId]: { matched: true, materials: [] } });
+
+      expect(store.materialChoicesOf(sectionId).materials).toEqual([
+        { contentId: 'c-2', title: 'Archivo B' },
+      ]);
+    });
+
+    it('ignores a late materials answer for a course that is no longer open', () => {
+      store.open(COURSE_SEED_ID);
+      const sectionId = store.sections()[0].id;
+      const late = new Subject<Record<string, SectionMaterials>>();
+      vi.spyOn(port, 'listSectionMaterials').mockReturnValueOnce(late.asObservable());
+
+      store.loadMaterials();
+      store.open(OTHER_COURSE);
+      late.next({
+        [sectionId]: { matched: true, materials: [{ contentId: 'c-2', title: 'Archivo B' }] },
+      });
+
+      expect(store.materialChoicesOf(sectionId)).toEqual({ status: 'loading', materials: [] });
     });
 
     it('forgets the materials of the previous course when another one is opened', () => {
@@ -1648,7 +1766,7 @@ describe('RoadmapStore', () => {
     });
   });
 
-  describe('moveActivityTo() (rules only look backwards)', () => {
+  describe('moveActivityTo() (order no longer changes the rules)', () => {
     function openUnit(): { section: Section; first: Activity; second: Activity; third: Activity } {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
@@ -1658,19 +1776,19 @@ describe('RoadmapStore', () => {
       return { section, first, second, third };
     }
 
-    it('unlinks forward prerequisites without reloading stale order', () => {
-      const { section, first, second, third } = openUnit();
+    it('keeps every rule and connection untouched when the order changes', () => {
+      const { section, first, third } = openUnit();
       const flat = vi.spyOn(port, 'updateRules');
-      const reload = vi.spyOn(store, 'reload');
+      const tree = vi.spyOn(port, 'updateRuleTree');
+      const connections = store.connections();
       const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
 
       store.moveActivityTo(section.id, first.id, third.id, false);
 
-      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, second.id, 'AND', []);
-      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, third.id, 'AND', [second.id]);
-      expect(reload).not.toHaveBeenCalled();
-      expect(ok).toHaveBeenCalledOnce();
-      expect(store.connections().some(c => c.nodeOriginId === first.id)).toBe(false);
+      expect(flat).not.toHaveBeenCalled();
+      expect(tree).not.toHaveBeenCalled();
+      expect(store.connections()).toEqual(connections);
+      expect(ok).toHaveBeenCalledWith(expect.stringContaining('Orden guardado'));
     });
 
     it('shows the new activity order immediately while the server request is pending', () => {
@@ -1728,7 +1846,7 @@ describe('RoadmapStore', () => {
       ]);
     });
 
-    it('serializes consecutive moves without restoring rules removed by an earlier move', () => {
+    it('serializes consecutive moves without touching any rule', () => {
       const { section, first, second, third } = openUnit();
       const firstRequest = new Subject<void>();
       const secondRequest = new Subject<void>();
@@ -1736,7 +1854,8 @@ describe('RoadmapStore', () => {
         .spyOn(port, 'reorderActivity')
         .mockReturnValueOnce(firstRequest)
         .mockReturnValueOnce(secondRequest);
-      const saveRules = vi.spyOn(port, 'updateRules');
+      const flat = vi.spyOn(port, 'updateRules');
+      const tree = vi.spyOn(port, 'updateRuleTree');
       const reload = vi.spyOn(store, 'reload');
 
       store.moveActivityTo(section.id, first.id, third.id, false);
@@ -1755,107 +1874,9 @@ describe('RoadmapStore', () => {
       secondRequest.next();
       secondRequest.complete();
 
-      expect(saveRules).toHaveBeenLastCalledWith(COURSE_SEED_ID, third.id, 'AND', []);
-      expect(store.connections().some(connection => connection.nodeOriginId === first.id)).toBe(
-        false,
-      );
-      expect(reload).not.toHaveBeenCalled();
-    });
-
-    it('prunes a rule with groups through the tree', () => {
-      const { section, first, second, third } = openUnit();
-      const rule: RuleGroup = {
-        op: 'AND',
-        operands: [
-          { elementId: second.id },
-          { op: 'OR', operands: [{ elementId: first.id }, { elementId: second.id }] },
-        ],
-      };
-      store.saveRules(third.id, { mode: 'AND', prerequisiteIds: [second.id, first.id], rule });
-      const tree = vi.spyOn(port, 'updateRuleTree');
-
-      store.moveActivityTo(section.id, first.id, third.id, false);
-
-      expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, third.id, withoutElement(rule, first.id));
-    });
-
-    it('touches no rule when the move breaks nothing', () => {
-      const { section, first, second } = openUnit();
-      const flat = vi.spyOn(port, 'updateRules');
-      const tree = vi.spyOn(port, 'updateRuleTree');
-
-      store.moveActivityTo(section.id, first.id, second.id, true);
-
       expect(flat).not.toHaveBeenCalled();
       expect(tree).not.toHaveBeenCalled();
-    });
-
-    it('clears a rule with groups that loses every leaf through the flat body', () => {
-      const { section, first, second, third } = openUnit();
-      const rule: RuleGroup = {
-        op: 'AND',
-        operands: [
-          { elementId: first.id },
-          { op: 'OR', operands: [{ elementId: first.id }, { elementId: second.id }] },
-        ],
-      };
-      store.saveRules(third.id, { mode: 'AND', prerequisiteIds: [first.id, second.id], rule });
-      const flat = vi.spyOn(port, 'updateRules');
-      const tree = vi.spyOn(port, 'updateRuleTree');
-
-      store.moveActivityTo(section.id, third.id, first.id, true);
-
-      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, third.id, 'AND', []);
-      expect(tree).not.toHaveBeenCalled();
-    });
-
-    it('sends a grouped rule left flat with leaves through the flat body', () => {
-      const { section, first, second, third } = openUnit();
-      const fourth = section.activities[3];
-      const rule: RuleGroup = {
-        op: 'AND',
-        operands: [
-          { elementId: first.id },
-          { op: 'OR', operands: [{ elementId: second.id }, { elementId: third.id }] },
-        ],
-      };
-      store.saveRules(fourth.id, {
-        mode: 'AND',
-        prerequisiteIds: [first.id, second.id, third.id],
-        rule,
-      });
-      const flat = vi.spyOn(port, 'updateRules');
-      const tree = vi.spyOn(port, 'updateRuleTree');
-
-      store.moveActivityTo(section.id, fourth.id, second.id, true);
-
-      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, fourth.id, 'AND', [first.id]);
-      expect(tree).not.toHaveBeenCalled();
-    });
-
-    it('words the toast in the singular when a single prerequisite is unlinked', () => {
-      const { section, second, third } = openUnit();
-      const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
-
-      store.moveActivityTo(section.id, third.id, second.id, true);
-
-      expect(ok).toHaveBeenCalledWith(expect.stringContaining('Se quitó 1 restricción'));
-    });
-
-    it('keeps the order, reloads once and warns when the unlink fails', () => {
-      const { section, first, third } = openUnit();
-      vi.spyOn(port, 'updateRules').mockReturnValue(throwError(() => new Error('down')));
-      const reload = vi.spyOn(store, 'reload');
-      const error = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
-      const onOk = vi.fn();
-
-      store.moveActivityTo(section.id, first.id, third.id, false, onOk);
-
-      expect(reload).toHaveBeenCalledTimes(1);
-      expect(error).toHaveBeenCalledWith(
-        expect.stringContaining('algunas reglas todavía exigen nodos que ahora están después'),
-      );
-      expect(onOk).toHaveBeenCalledOnce();
+      expect(reload).not.toHaveBeenCalled();
     });
   });
 
@@ -1912,6 +1933,148 @@ describe('RoadmapStore', () => {
       expect(removeRelation).toHaveBeenCalledWith(COURSE_SEED_ID, relationId);
       expect(ok).toHaveBeenCalledWith(expect.any(String));
       expect(store.roadmap()?.relations).toEqual([]);
+    });
+  });
+
+  describe('Section operations callbacks and reorderSections (T-62.5)', () => {
+    beforeEach(() => {
+      store.open(COURSE_SEED_ID);
+    });
+
+    it('addSection calls onOk on success and onError on failure', () => {
+      let createdSection: Section | undefined;
+      let okCalled = false;
+      let errorCalled = false;
+
+      store.addSection(
+        { name: 'Nueva', xpThreshold: 0 },
+        '__end',
+        s => {
+          okCalled = true;
+          createdSection = s;
+        },
+        () => (errorCalled = true),
+      );
+
+      expect(okCalled).toBe(true);
+      expect(errorCalled).toBe(false);
+      expect(createdSection?.name).toBe('Nueva');
+
+      vi.spyOn(port, 'addSection').mockReturnValue(throwError(() => new Error('failed')));
+      const feedbackError = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      okCalled = false;
+      errorCalled = false;
+
+      store.addSection(
+        { name: 'Otra', xpThreshold: 0 },
+        '__end',
+        () => (okCalled = true),
+        () => (errorCalled = true),
+      );
+
+      expect(okCalled).toBe(false);
+      expect(errorCalled).toBe(true);
+      expect(feedbackError).toHaveBeenCalled();
+    });
+
+    it('editSection calls onOk on success and onError on failure', () => {
+      const section = store.sections()[0];
+      let okCalled = false;
+      let errorCalled = false;
+
+      store.editSection(
+        section.id,
+        { name: 'Editada', xpThreshold: 10 },
+        () => (okCalled = true),
+        () => (errorCalled = true),
+      );
+
+      expect(okCalled).toBe(true);
+      expect(errorCalled).toBe(false);
+      expect(store.sectionById(section.id)?.name).toBe('Editada');
+
+      vi.spyOn(port, 'updateSection').mockReturnValue(throwError(() => new Error('failed')));
+      const feedbackError = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      okCalled = false;
+      errorCalled = false;
+
+      store.editSection(
+        section.id,
+        { name: 'Falla', xpThreshold: 10 },
+        () => (okCalled = true),
+        () => (errorCalled = true),
+      );
+
+      expect(okCalled).toBe(false);
+      expect(errorCalled).toBe(true);
+      expect(feedbackError).toHaveBeenCalled();
+    });
+
+    it('removeSection calls onOk and reloads on success, and calls onError on failure', () => {
+      const section = store.sections()[0];
+      const initialCount = store.sections().length;
+      let okCalled = false;
+      let errorCalled = false;
+
+      store.removeSection(
+        section.id,
+        () => (okCalled = true),
+        () => (errorCalled = true),
+      );
+
+      expect(okCalled).toBe(true);
+      expect(errorCalled).toBe(false);
+      expect(store.sections().length).toBe(initialCount - 1);
+
+      vi.spyOn(port, 'removeSection').mockReturnValue(throwError(() => new Error('failed')));
+      const feedbackError = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      okCalled = false;
+      errorCalled = false;
+
+      store.removeSection(
+        'any-id',
+        () => (okCalled = true),
+        () => (errorCalled = true),
+      );
+
+      expect(okCalled).toBe(false);
+      expect(errorCalled).toBe(true);
+      expect(feedbackError).toHaveBeenCalled();
+    });
+
+    it('reorderSections delegates to port, reloads, and calls onOk / onError', () => {
+      const portReorderSpy = vi.spyOn(port, 'reorderSections');
+      const reloadSpy = vi.spyOn(store, 'reload');
+      const feedbackOk = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
+      let okCalled = false;
+      let errorCalled = false;
+
+      store.reorderSections(
+        ['s-2', 's-1'],
+        () => (okCalled = true),
+        () => (errorCalled = true),
+      );
+
+      expect(portReorderSpy).toHaveBeenCalledWith(COURSE_SEED_ID, ['s-2', 's-1']);
+      expect(reloadSpy).toHaveBeenCalled();
+      expect(feedbackOk).toHaveBeenCalled();
+      expect(okCalled).toBe(true);
+      expect(errorCalled).toBe(false);
+
+      portReorderSpy.mockReturnValue(throwError(() => new Error('failed')));
+      const feedbackError = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      okCalled = false;
+      errorCalled = false;
+
+      store.reorderSections(
+        ['s-1', 's-2'],
+        () => (okCalled = true),
+        () => (errorCalled = true),
+      );
+
+      expect(okCalled).toBe(false);
+      expect(errorCalled).toBe(true);
+      expect(feedbackError).toHaveBeenCalled();
     });
   });
 });

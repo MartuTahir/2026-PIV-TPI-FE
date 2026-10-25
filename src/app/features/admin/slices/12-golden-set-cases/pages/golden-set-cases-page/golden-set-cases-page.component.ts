@@ -51,6 +51,7 @@ const LIST_PAGE_SIZE = 8;
 export const GOLDEN_SET_NAME_MAX = 160;
 
 const NEXT_VERSION = 'next-version';
+const EDIT = 'edit';
 const DELETE_DRAFT = 'delete-draft';
 
 /**
@@ -180,6 +181,7 @@ export class GoldenSetCasesPageComponent {
     }
     if (version.state === 'DRAFT') {
       return [
+        { id: EDIT, label: this.i18n.t('admin.goldenSetCases.edit') },
         { id: DELETE_DRAFT, label: this.i18n.t('admin.goldenSetCases.deleteDraft'), danger: true },
       ];
     }
@@ -201,7 +203,16 @@ export class GoldenSetCasesPageComponent {
   }
 
   onAction(version: GoldenSetVersion, item: GenericMenuItem): void {
-    if (item.id === NEXT_VERSION) {
+    if (item.id === EDIT) {
+      void this.router.navigateByUrl(this.hrefOf(version));
+    } else if (item.id === NEXT_VERSION) {
+      // The service does not stop two drafts of the same family: open the one that already
+      // exists instead of asking for another.
+      const draft = this.draftOf(version);
+      if (draft) {
+        void this.router.navigateByUrl(this.hrefOf(draft));
+        return;
+      }
       this.run(this.service.nextVersion(version.id), 'admin.goldenSetCases.errors.nextConflict');
     } else if (item.id === DELETE_DRAFT) {
       this.error.set(null);
@@ -286,5 +297,17 @@ export class GoldenSetCasesPageComponent {
         );
       },
     });
+  }
+
+  /**
+   * @param version a version @returns the draft of its family, when it already has one
+   *
+   * llm-service does not reject a second draft of the same family, so the page opens the existing
+   * one instead of creating a duplicate.
+   */
+  private draftOf(version: GoldenSetVersion): GoldenSetVersion | undefined {
+    return this.items().find(
+      item => item.family_id === version.family_id && item.state === 'DRAFT',
+    );
   }
 }

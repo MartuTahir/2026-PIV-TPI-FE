@@ -179,7 +179,12 @@ function minutesBefore(iso: string, minutes: number): string {
                   {{ 'marketplace.professor.auctions.detail.lot' | t }}
                 </h2>
                 <div class="lot-row">
-                  <generic-item-icon [kind]="auction.itemKind" [tier]="2" [size]="44" />
+                  <generic-item-icon
+                    [kind]="auction.itemKind"
+                    [tier]="auction.itemIcon.shape"
+                    [variant]="auction.itemIcon.variant"
+                    [size]="44"
+                  />
                   <div class="lot-info">
                     <span class="lot-name">{{ auction.name }}</span>
                     <span class="lot-meta">
