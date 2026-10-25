@@ -50,6 +50,11 @@ function setup(roles: Role[]): Router {
       provideRouter([
         { path: 'dashboard', component: Blank },
         {
+          path: 'courses/:courseId/market',
+          component: Blank,
+          children: [{ path: '**', component: Blank }],
+        },
+        {
           path: 'marketplace',
           children: MARKETPLACE_ROUTES.map(route =>
             route.redirectTo === undefined ? { ...route, component: Blank } : route,
@@ -118,51 +123,35 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
   });
 
   it.each<Role>(['STUDENT', 'GESTOR', 'PROFESSOR'])(
-    'still resolves the existing per-course manage route for %s',
+    'redirects /marketplace/manage/:courseId to /courses/:courseId/market for %s',
     async role => {
       const router = setup([role]);
       const harness = await RouterTestingHarness.create();
       await harness.navigateByUrl('/marketplace/manage/c-1');
 
-      expect(router.url).toBe('/marketplace/manage/c-1');
-      const matched = screenPath(router);
-      expect(matched).toBe('manage/:courseId');
+      expect(router.url).toBe('/courses/c-1/market');
     },
   );
 
-  it('still matches the publish sub-route of a cohort', async () => {
+  it.each([
+    ['/marketplace/manage/c-1/publish', '/courses/c-1/market/publish'],
+    ['/marketplace/manage/c-1/edit/o-1', '/courses/c-1/market/edit/o-1'],
+    ['/marketplace/manage/c-1/sales', '/courses/c-1/market/sales'],
+    ['/marketplace/manage/c-1/auctions', '/courses/c-1/market/auctions'],
+    ['/marketplace/manage/c-1/auctions/new', '/courses/c-1/market/auctions/new'],
+    ['/marketplace/manage/c-1/auctions/a-1', '/courses/c-1/market/auctions/a-1'],
+    ['/marketplace/manage/c-1/auctions/a-1/edit', '/courses/c-1/market/auctions/a-1/edit'],
+    ['/marketplace/manage/c-1/goals', '/courses/c-1/market/goals'],
+    ['/marketplace/manage/c-1/goals/publish', '/courses/c-1/market/goals/publish'],
+    ['/marketplace/manage/c-1/goals/g-1', '/courses/c-1/market/goals/g-1'],
+    ['/marketplace/manage/42/goals/1/edit', '/courses/42/market/goals/1/edit'],
+  ])('redirects legacy %s to %s preserving the nested path', async (legacyUrl, redirectedUrl) => {
     const router = setup(['PROFESSOR']);
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/marketplace/manage/c-1/publish');
+    await harness.navigateByUrl(legacyUrl);
 
-    expect(router.url).toBe('/marketplace/manage/c-1/publish');
+    expect(router.url).toBe(redirectedUrl);
   });
-
-  it.each<Role>(['STUDENT', 'GESTOR'])(
-    'keeps %s on the publish sub-route, with no route guard (professor-catalog-entry ext. 1)',
-    async role => {
-      const router = setup([role]);
-      const harness = await RouterTestingHarness.create();
-      await harness.navigateByUrl('/marketplace/manage/c-1/publish');
-
-      expect(router.url).toBe('/marketplace/manage/c-1/publish');
-      const matched = screenPath(router);
-      expect(matched).toBe('manage/:courseId/publish');
-    },
-  );
-
-  it.each<Role>(['STUDENT', 'GESTOR'])(
-    'keeps %s on the edit sub-route, with no route guard (professor-catalog-entry ext. 1)',
-    async role => {
-      const router = setup([role]);
-      const harness = await RouterTestingHarness.create();
-      await harness.navigateByUrl('/marketplace/manage/c-1/edit/o-1');
-
-      expect(router.url).toBe('/marketplace/manage/c-1/edit/o-1');
-      const matched = screenPath(router);
-      expect(matched).toBe('manage/:courseId/edit/:offerId');
-    },
-  );
 });
 
 describe('MARKETPLACE_ROUTES · picker heading through the real router input binding', () => {
@@ -328,45 +317,12 @@ describe('personal course purchase history route', () => {
 });
 
 describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
-  async function trailAt(url: string): Promise<string[]> {
+  it('shows the breadcrumb trail for /marketplace/manage', async () => {
     const router = setup(['PROFESSOR']);
     const crumbs = TestBed.inject(BreadcrumbService);
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(url);
-    expect(router.url).toBe(url);
-    return crumbs.items().map(item => item.label);
-  }
-
-  it.each([
-    ['/marketplace/manage/c-1', ['Mercado', 'Gestión', 'Catálogo']],
-    ['/marketplace/manage/c-1/publish', ['Mercado', 'Gestión', 'Catálogo', 'Publicar ítem']],
-    ['/marketplace/manage/c-1/goals', ['Mercado', 'Gestión', 'Catálogo', 'Metas colectivas']],
-    [
-      '/marketplace/manage/c-1/goals/g-1',
-      ['Mercado', 'Gestión', 'Catálogo', 'Metas colectivas', 'Detalle de la meta'],
-    ],
-    [
-      '/marketplace/manage/c-1/goals/g-1/edit',
-      [
-        'Mercado',
-        'Gestión',
-        'Catálogo',
-        'Metas colectivas',
-        'Detalle de la meta',
-        'Editar meta colectiva',
-      ],
-    ],
-    ['/marketplace/manage/c-1/sales', ['Mercado', 'Gestión', 'Catálogo', 'Análisis']],
-    ['/marketplace/manage/c-1/auctions', ['Mercado', 'Gestión', 'Catálogo', 'Subastas']],
-    [
-      '/marketplace/manage/c-1/auctions/new',
-      ['Mercado', 'Gestión', 'Catálogo', 'Subastas', 'Nueva subasta'],
-    ],
-    [
-      '/marketplace/manage/c-1/auctions/a-1/edit',
-      ['Mercado', 'Gestión', 'Catálogo', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
-    ],
-  ])('shows every level it hangs from at %s', async (url, expected) => {
-    expect(await trailAt(url)).toEqual(expected);
+    await harness.navigateByUrl('/marketplace/manage');
+    expect(router.url).toBe('/marketplace/manage');
+    expect(crumbs.items().map(item => item.label)).toEqual(['Mercado', 'Gestión']);
   });
 });

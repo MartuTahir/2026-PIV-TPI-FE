@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanMatchFn, Routes } from '@angular/router';
+import { CanMatchFn, Routes, UrlMatcher, UrlSegment } from '@angular/router';
 import { I18nPort } from '../../core/i18n';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
@@ -120,6 +120,18 @@ export const MANAGE_COURSE_ROUTES: Routes = [
   },
 ];
 
+/**
+ * Matches any course management sub-path under `manage/` (`manage/:courseId` and its children)
+ * to redirect to the embedded course market at `/courses/:courseId/market/**`.
+ */
+export const manageCourseRedirectMatcher: UrlMatcher = (segments: UrlSegment[]) => {
+  if (segments.length === 0) return null;
+  return {
+    consumed: segments,
+    posParams: { courseId: segments[0] },
+  };
+};
+
 export const MARKETPLACE_ROUTES: Routes = [
   {
     path: '',
@@ -192,9 +204,15 @@ export const MARKETPLACE_ROUTES: Routes = [
         data: { heading: DEFAULT_HEADING, subtitle: DEFAULT_SUBTITLE },
       },
       {
-        path: ':courseId',
-        title: () => inject(I18nPort).t('marketplace.manage.heading'),
-        children: MANAGE_COURSE_ROUTES,
+        matcher: manageCourseRedirectMatcher,
+        redirectTo: ({ url }): string => {
+          const courseId = url[0]?.path;
+          const rest = url
+            .slice(1)
+            .map(s => s.path)
+            .join('/');
+          return rest ? `/courses/${courseId}/market/${rest}` : `/courses/${courseId}/market`;
+        },
       },
     ],
   },

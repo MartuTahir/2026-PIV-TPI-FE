@@ -14,7 +14,7 @@ describe('StudentAuctionCardComponent', () => {
     status: 'OPEN',
     mode: 'VISIBLE',
     startsAt: '2026-10-24T12:00:00Z',
-    endsAt: '2026-10-25T12:00:00Z',
+    endsAt: '2026-11-25T12:00:00Z',
     bestBid: 50,
     inFinalPhase: false,
     baseAmount: 10,

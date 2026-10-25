@@ -255,9 +255,9 @@ describe('CatalogManagePageComponent', () => {
 
       const current = element().querySelector('app-manage-market-header a[aria-current="page"]');
       expect(current?.textContent?.trim()).toBe('Tienda');
-      expect(linkNamed('Análisis')?.getAttribute('href')).toBe('/marketplace/manage/C1/sales');
+      expect(linkNamed('Análisis')?.getAttribute('href')).toBe('/courses/C1/market/sales');
       expect(linkNamed('Metas colaborativas')?.getAttribute('href')).toBe(
-        '/marketplace/manage/C1/goals',
+        '/courses/C1/market/goals',
       );
       // The catalog totals moved to Análisis.
       expect(element().querySelector('dl.stats')).toBeNull();
@@ -463,7 +463,7 @@ describe('CatalogManagePageComponent', () => {
       expect(element().querySelectorAll('generic-radio-group').length).toBe(0);
       expect(element().querySelector('generic-search-field')).toBeNull();
       expect(linkNamed('Publicar la primera oferta')?.getAttribute('href')).toBe(
-        '/marketplace/manage/C1/publish',
+        '/courses/C1/market/publish',
       );
     });
 
@@ -673,11 +673,9 @@ describe('CatalogManagePageComponent', () => {
       const navigation = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
       buttonNamed('Editar', cardOf('Escudo Arcano'))?.click();
-      expect(navigation).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'edit', 101]);
+      expect(navigation).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'edit', 101]);
 
-      expect(linkNamed('Publicar ítem')?.getAttribute('href')).toBe(
-        '/marketplace/manage/C1/publish',
-      );
+      expect(linkNamed('Publicar ítem')?.getAttribute('href')).toBe('/courses/C1/market/publish');
     });
   });
 

@@ -148,7 +148,7 @@ describe('EditGoalPageComponent', () => {
     await settle();
 
     expect(successSpy).toHaveBeenCalledWith('Cambios guardados.');
-    expect(navigateSpy).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
   });
 
   describe('save and publish a draft goal (Task-11816)', () => {
@@ -201,7 +201,7 @@ describe('EditGoalPageComponent', () => {
 
       http.expectNone(`${goalUrl}/publish`);
       expect(success).toHaveBeenCalledWith('Meta publicada.');
-      expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
     });
 
     it('does not publish when saving fails', async () => {
@@ -241,7 +241,7 @@ describe('EditGoalPageComponent', () => {
 
       http.expectNone(`${goalUrl}/publish`);
       expect(success).toHaveBeenCalledWith('Meta publicada.');
-      expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
     });
 
     it('sends nothing twice while a save and publish is in flight', async () => {
@@ -281,7 +281,7 @@ describe('EditGoalPageComponent', () => {
       fixture.componentInstance.onSaveAndPublish({ request: changes });
       const patch = http.expectOne(goalUrl);
       expect(patch.request.body).toEqual({ ...changes, publish: true });
-      expect(fixture.componentInstance.canLeave('/marketplace/manage/C1/goals/11/edit')).toBe(true);
+      expect(fixture.componentInstance.canLeave('/courses/C1/market/goals/11/edit')).toBe(true);
 
       fixture.componentRef.setInput('goalId', '11');
       fixture.detectChanges();
