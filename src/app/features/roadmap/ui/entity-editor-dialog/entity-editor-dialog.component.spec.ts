@@ -237,7 +237,9 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
       'html',
       'markdown',
     ]);
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-segmented')).not.toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-segmented'),
+    ).not.toBeNull();
   });
 
   it('renders the current HTML or Markdown source in the preview tab before publishing', async () => {

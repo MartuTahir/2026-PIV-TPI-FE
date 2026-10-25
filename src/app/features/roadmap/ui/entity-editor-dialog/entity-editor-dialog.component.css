@@ -320,8 +320,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto auto;
   align-items: center;
-  column-gap: var(--space-2);
-  row-gap: var(--space-1);
+  gap: var(--space-1) var(--space-2);
   padding: var(--space-3);
   text-align: start;
 }
@@ -472,7 +471,7 @@
 
 .html-editor-meta {
   color: var(--tpi-text-secondary);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-small);
 }
 
 .html-editor-meta .error {

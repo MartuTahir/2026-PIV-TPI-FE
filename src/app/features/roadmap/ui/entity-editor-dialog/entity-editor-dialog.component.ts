@@ -26,7 +26,6 @@ import {
   GenericImportButton,
   GenericModal,
   GenericOptionCards,
-  type GenericIconName,
   type GenericOptionCard,
   GenericSearchField,
   GenericSegmented,
