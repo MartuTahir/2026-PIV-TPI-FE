@@ -145,7 +145,7 @@
   width: 14px;
   height: 14px;
   fill: none;
-  stroke: currentColor;
+  stroke: currentcolor;
   stroke-width: 2;
   margin-left: var(--space-1);
 }
