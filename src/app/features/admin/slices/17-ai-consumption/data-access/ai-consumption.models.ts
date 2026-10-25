@@ -2,10 +2,12 @@ import { DecimalUsd } from './decimal-usd';
 
 /**
  * Models of the AI consumption screens (Backoffice, Tema 12), as the llm-service (Tema 07) answers
- * them under `/api/llm/admin/**`. The contract is aligned with `llm-service.openapi.yaml` 4.26.0:
- * summary, providers, domains, timeseries and the per-credential keys [4.17.0], including the
- * `balance.undeclaredProviders` count and the usage that names a `credential_id`; providers group by
- * protocol key. Users and course budget remain 3.7.0 (not merged yet).
+ * them under `/api/llm/admin/**`. The contract is aligned with `llm-service.openapi.yaml` 4.27.0:
+ * summary, providers, domains, timeseries and the per-credential keys [4.17.0]. `GET
+ * /consumption/providers` is a `ProviderBalanceList`: one row per provider with the sum of its keys
+ * (`keys`, `withoutKeyUsd`), not one row per vault key. `balance.undeclaredProviders` came in 4.24.0;
+ * the 4.26.0 change (decision models) does not touch consumption. Users and course budget remain
+ * 3.7.0 (not merged yet).
  *
  * The wire is snake_case; `caseConverterInterceptor` turns the keys of every body into camelCase,
  * so these models are camelCase. Values are not converted: domain names, enums and dates arrive as
@@ -106,8 +108,8 @@ export interface FundsBalance {
   consumedUsd: DecimalUsd;
   remainingUsd: DecimalUsd;
   /**
-   * Providers with usage that never had their funds declared [4.26.0]. Optional: a service older
-   * than 4.26.0 does not send it, and an absent value means none.
+   * Providers with usage that never had their funds declared [4.24.0]. Optional: a service older
+   * than 4.24.0 does not send it, and an absent value means none.
    */
   undeclaredProviders?: number;
 }

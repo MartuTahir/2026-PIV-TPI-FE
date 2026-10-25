@@ -314,8 +314,11 @@ describe('DomainsRankingPageComponent', () => {
     expect(component.filteredItems().length).toBe(AI_DOMAINS.length);
 
     component.onSearchChange('tutor');
-    expect(component.filteredItems().length).toBe(1);
-    expect(component.filteredItems()[0].domain).toBe('tutor');
+    expect(component.filteredItems().map(item => item.domain)).toEqual([
+      'tutor',
+      'evaluator',
+      'moderation',
+    ]);
 
     component.onSearchChange('inexistente');
     expect(component.filteredItems().length).toBe(0);

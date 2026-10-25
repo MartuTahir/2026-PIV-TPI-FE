@@ -16,7 +16,7 @@ const BALANCE = 'admin.aiConsumption.summary.balance';
  * The remaining amount may be negative when a provider was overspent, and keeps its sign. With a
  * funded total of zero there is nothing to subtract from, so it says that no funds were
  * contributed instead of a negative number. Funded is the last total declared for each provider
- * (zero for one with none). Since 4.26.0 the service also counts the providers with usage that
+ * (zero for one with none). Since 4.24.0 the service also counts the providers with usage that
  * never had their funds declared, so the block can tell them apart instead of reading them as a
  * declared zero.
  */
@@ -81,12 +81,9 @@ export class FundsBalanceComponent {
     if (count <= 0) {
       return null;
     }
-    return this.i18n.t(
-      count === 1
-        ? `${BALANCE}.undeclaredOne`
-        : `${BALANCE}.undeclaredMany`,
-      { count },
-    );
+    return this.i18n.t(count === 1 ? `${BALANCE}.undeclaredOne` : `${BALANCE}.undeclaredMany`, {
+      count,
+    });
   });
 
   /**

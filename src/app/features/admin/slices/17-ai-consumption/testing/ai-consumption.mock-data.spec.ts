@@ -7,8 +7,9 @@ import responses from './ai-consumption.responses.json';
  * agree with each other, so every screen shows the same numbers. If one fails after editing the
  * dataset, fix the dataset and run `npm run mock:ai-snapshot`.
  *
- * Version 2 follows contract 4.26.0: providers are protocol keys, every credential carries its own
- * balance and every usage row names the credential that spent.
+ * Version 2 follows contract 4.27.0: the provider list aggregates one row per provider with the
+ * sum of its keys, while each credential carries its own balance and each usage row names the key
+ * that spent internally, so the credentials endpoint can show per-key spend.
  */
 
 const FOUR_DECIMALS = /^-?\d+\.\d{4}$/;

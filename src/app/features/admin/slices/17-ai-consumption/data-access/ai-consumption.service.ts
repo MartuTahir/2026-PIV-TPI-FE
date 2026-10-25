@@ -81,7 +81,7 @@ export function toFilterParams(filters: ConsumptionFilters): QueryParams {
 /**
  * Data access of the AI consumption screens of the Backoffice (Tema 12). The llm-service (Tema 07)
  * owns the data and is only reachable through the API Gateway, under `/api/llm/**`. The shapes
- * follow contract 4.26.0 (see `ai-consumption.models.ts`).
+ * follow contract 4.27.0 (see `ai-consumption.models.ts`).
  *
  * - Queries are `httpResource`s that follow the signals read in their request function.
  * - Mutations are Observables, fired by the admin.

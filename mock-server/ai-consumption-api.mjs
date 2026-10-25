@@ -133,9 +133,9 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
   }
   const today = parseDate(state.today);
   const idempotency = new Map();
-  // Since 4.26.0 every usage row names the credential that spent, and the consumption API groups
-  // providers by the protocol key of the credential (openai-compatible, anthropic...), not by the
-  // product: one protocol can hold several credentials.
+  // The dataset names the key that spent internally, so the credentials endpoint can show per-key
+  // spend. The public provider list still aggregates by provider, as ProviderBalanceList does in
+  // the contract: one row per provider key with the sum of its keys.
   const keys = state.credentials.map(credential => ({
     credential_id: credential.credential_id,
     provider_key: credential.provider_key,
