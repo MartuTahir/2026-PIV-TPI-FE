@@ -175,7 +175,7 @@ const MY_TONES: Record<StudentBidState, Tone> = {
               <div class="btn-group" [class.is-single]="!canShowWithdraw()">
                 <generic-button
                   variant="gold"
-                  size="md"
+                  [size]="layout() === 'row' ? 'sm' : 'md'"
                   block
                   [disabled]="!canSend() || isSubmitting()"
                   (click)="sendBid()"
@@ -191,7 +191,7 @@ const MY_TONES: Record<StudentBidState, Tone> = {
                   <generic-button
                     variant="ghost"
                     destructive
-                    size="md"
+                    [size]="layout() === 'row' ? 'sm' : 'md'"
                     block
                     [disabled]="isSubmitting()"
                     (click)="withdraw.emit()"

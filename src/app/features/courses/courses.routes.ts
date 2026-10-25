@@ -53,10 +53,6 @@ export const COURSES_ROUTES: Routes = [
     children: [],
   },
   {
-    path: ':cohortId/community',
-    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
-  },
-  {
     path: 'surveys',
     loadComponent: () =>
       import('./pages/survey-list-page/survey-list-page.component').then(
@@ -84,6 +80,10 @@ export const COURSES_ROUTES: Routes = [
     canActivateChild: [pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
+      {
+        path: 'community',
+        loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+      },
       {
         path: 'general/resources/new',
         title: titleOf('courses.resourcesEditor.addTitle'),
@@ -154,6 +154,18 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/student-progress-page/student-progress-page.component').then(
             m => m.StudentProgressPageComponent,
+          ),
+      },
+      {
+        // A professor, manager or admin of the course reads the progress of one student. The id is
+        // the user id of the student, the one Roadmap, Accounting and Motor call `studentId`.
+        path: 'students/:studentId/progress',
+        title: titleOf('dashboard.studentProgress.staff.routeTitle'),
+        canActivate: [cohortProfessorGuard],
+        providers: RANKING_PROVIDERS,
+        loadComponent: () =>
+          import('./pages/staff-student-progress-page/staff-student-progress-page.component').then(
+            m => m.StaffStudentProgressPageComponent,
           ),
       },
       {
