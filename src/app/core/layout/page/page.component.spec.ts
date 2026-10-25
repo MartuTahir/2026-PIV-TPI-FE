@@ -210,8 +210,10 @@ describe('PageComponent with the tabs of its layout', () => {
     // THEN the siblings are the tabs, not a step back
     expect(element.querySelector('app-back-link')).toBeNull();
     // One band holds the title row and, under it, the tabs; the whole band stays in view
-    const band = element.querySelector('section.page > .band');
-    const order = [...(band?.children ?? [])].map(child => child.tagName.toLowerCase());
-    expect(order).toEqual(['header', 'app-route-tabs']);
+    const band = element.querySelector('section.page > header.band');
+    const order = [...(band?.children ?? [])].map(
+      child => child.className || child.tagName.toLowerCase(),
+    );
+    expect(order).toEqual(['head', 'app-route-tabs']);
   });
 });

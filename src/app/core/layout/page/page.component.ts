@@ -39,8 +39,9 @@ let nextInstanceId = 0;
   imports: [BackLinkComponent, GenericTitle, HelpHintComponent, RouteTabsComponent],
   template: `
     <section class="page" [attr.aria-labelledby]="titleId">
-      <!-- The whole band stays in view while the page scrolls. -->
-      <div #band class="band">
+      <!-- The whole band stays in view while the page scrolls. It is the header element, so the page
+           adds no div ahead of the screen's own content (its :first-of-type selectors keep working). -->
+      <header #band class="band">
         @if (back(); as back) {
           <app-back-link
             [to]="back.to"
@@ -49,7 +50,7 @@ let nextInstanceId = 0;
             [ariaLabel]="back.ariaLabel"
           />
         }
-        <header class="head">
+        <div class="head">
           <div class="title-row">
             <div class="titles">
               <!-- Only the title shows: what the screen is about goes in the "i" beside it, never
@@ -64,7 +65,7 @@ let nextInstanceId = 0;
             </div>
             <div class="actions"><ng-content select="[actions]" /></div>
           </div>
-        </header>
+        </div>
         @if (tabs(); as tabs) {
           <app-route-tabs
             [items]="tabs.items"
@@ -72,7 +73,7 @@ let nextInstanceId = 0;
             [navLabel]="tabs.navLabel"
           />
         }
-      </div>
+      </header>
       <ng-content />
     </section>
   `,
