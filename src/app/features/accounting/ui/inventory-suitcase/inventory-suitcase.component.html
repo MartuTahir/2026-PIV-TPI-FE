@@ -49,7 +49,7 @@
               (cdkDropListDropped)="dropped.emit($event)"
             >
               @if (cell.item && cell.id) {
-                <!-- ui-kit: generic-item-slot "filled" always draws a remove button;
+                <!-- ui-kit#249: generic-item-slot "filled" always draws a remove button;
                      this slot uses its kit classes without it, removal is "Quitar" or a drag. -->
                 <div
                   class="tpi-slot tpi-filled"
