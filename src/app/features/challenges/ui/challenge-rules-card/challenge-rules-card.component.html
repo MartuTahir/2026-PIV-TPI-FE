@@ -80,7 +80,7 @@
     </div>
 
     <div class="field">
-      <div class="lbl">{{ 'challengeCreate.rules.xpLabel' | t }}</div>
+      <div class="lbl">{{ xpLabel() }}</div>
       <generic-input
         type="number"
         name="xp"
@@ -89,7 +89,7 @@
         [min]="xpRange().min"
         [max]="xpRange().max"
         [unit]="'challengeCreate.rules.xpSuffix' | t"
-        [label]="'challengeCreate.rules.xpLabel' | t"
+        [label]="xpLabel()"
         [labelHidden]="true"
         [disabled]="disabled() || context().baseXp === null"
         [error]="errors()['xp'] || ''"

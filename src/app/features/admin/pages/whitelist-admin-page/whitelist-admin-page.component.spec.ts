@@ -17,7 +17,7 @@ import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { API } from '../../../../core/config/api.config';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { authInterceptor } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -621,7 +621,9 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.detectChanges();
     show('Habilitados');
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
-    expect(compiled.textContent).toContain('Reintentá cargar la lista.');
+    expect(compiled.textContent).toContain(
+      'Revisá tu conexión y volvé a intentar en unos segundos.',
+    );
     expect(compiled.querySelector('generic-pagination')).toBeNull();
     click('Reintentar');
     loadPage(0);
@@ -750,7 +752,41 @@ describe('WhitelistAdminPageComponent pagination', () => {
     show('Habilitados');
     expect(compiled.textContent).not.toContain('3fa85f64-5717-4562-b3fc-2c963f66afa6');
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
-    expect(compiled.textContent).toContain('Reintentá cargar la lista.');
+    expect(compiled.textContent).toContain(
+      'Revisá tu conexión y volvé a intentar en unos segundos.',
+    );
+  });
+
+  it('shows the text of a known contract code and no global toast when the list fails', () => {
+    expectPage(0).flush(
+      {
+        ...outOfRangeProblem,
+        type: 'https://tpi.utn.edu.ar/errors/conflict',
+        status: 409,
+        code: 'USERS_EMAIL_NOT_WHITELISTED',
+        detail: 'Email 3fa85f64 is not whitelisted.',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    fixture.detectChanges();
+    show('Habilitados');
+    expect(compiled.textContent).toContain('Ese email no está habilitado para usar la plataforma.');
+    expect(compiled.textContent).not.toContain('3fa85f64');
+    expect(errors).toEqual([]);
+  });
+
+  it('keeps the screen text over a generic agreed type and shows no global toast', () => {
+    expectPage(0).flush(
+      { ...outOfRangeProblem, type: 'https://tpi.utn.edu.ar/errors/unexpected-error', status: 503 },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    fixture.detectChanges();
+    show('Habilitados');
+    expect(compiled.textContent).toContain(
+      'Revisá tu conexión y volvé a intentar en unos segundos.',
+    );
+    expect(compiled.textContent).not.toContain(outOfRangeProblem.detail);
+    expect(errors).toEqual([]);
   });
 
   it('cancels an older navigation request when an enabled email reloads page zero', () => {
@@ -1184,4 +1220,41 @@ describe('WhitelistAdminPageComponent · requests', () => {
       );
     });
   }
+});
+
+describe('WhitelistAdminPageComponent in English', () => {
+  it('shows the pending requests, their status and the dates in English', async () => {
+    await TestBed.configureTestingModule({
+      imports: [WhitelistAdminPageComponent],
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideEnglishI18n(),
+        { provide: AuthService, useValue: {} },
+        { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } },
+      ],
+    }).compileComponents();
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(WhitelistAdminPageComponent);
+    http.expectOne(API.whitelistRequests).flush([
+      {
+        id: 'request-1',
+        email: 'requested@example.com',
+        status: 'PENDING',
+        reason: 'Course invitation',
+        createdAt: '2026-09-30T15:45:00Z',
+      },
+      { id: 'request-2', email: 'done@example.com', status: 'APPROVED' },
+    ]);
+    http.expectOne(`${API.whitelist}?page=0&size=${PAGE_SIZE}`).flush(pageResponse(0, 0));
+    fixture.detectChanges();
+    const text = normalize((fixture.nativeElement as HTMLElement).textContent);
+
+    expect(text).toContain('Pending');
+    expect(text).toContain('When approved, the email is enabled as Professor');
+    expect(text).toContain('Approve');
+    expect(text).not.toContain('Aprobar');
+    expect(text).not.toContain('Pendiente');
+  });
 });

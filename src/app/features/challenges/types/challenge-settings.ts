@@ -1,3 +1,5 @@
+import { effect, untracked, type Signal, type WritableSignal } from '@angular/core';
+
 /**
  * Configurable behavior of a challenge version (G09-HU37), as the engine
  * accepts and returns it. The case converter interceptor keeps the wire
@@ -164,6 +166,42 @@ export function sameXpRange(left: XpRange | null, right: XpRange | null): boolea
   return left?.min === right?.min && left?.max === right?.max;
 }
 
+/** Track the difficulty window an XP value arrived with until the professor edits that field. */
+export function trackLoadedXpRange(
+  settings: Signal<ChallengeSettings>,
+  context: Signal<SettingsContext>,
+  xpEdited: Signal<boolean>,
+  loadedXpRange: WritableSignal<XpRange | null>,
+): void {
+  let lastXp: number | null | undefined;
+  effect(() => {
+    const xp = settings().xp;
+    const range = context().xpRange;
+    untracked(() => {
+      if (xpEdited()) return;
+      if (xp !== lastXp || loadedXpRange() === null) {
+        lastXp = xp;
+        loadedXpRange.set(range);
+      }
+    });
+  });
+}
+
+/** Bounds to report when XP is invalid under the current edit state. */
+export function xpValidationBounds(
+  xp: number | null,
+  currentRange: XpRange | null,
+  loadedRange: XpRange | null,
+  xpEdited: boolean,
+  productFallback: XpRange,
+  engineFallback: XpRange,
+): XpRange | null {
+  const enforceDifficultyRange = xpEdited || !sameXpRange(loadedRange, currentRange);
+  const rangeToValidate = enforceDifficultyRange ? (currentRange ?? productFallback) : null;
+  if (xp === null || isXpInRange(xp, rangeToValidate)) return null;
+  return rangeToValidate ?? engineFallback;
+}
+
 export const EMPTY_SETTINGS_CONTEXT: SettingsContext = {
   retries: null,
   approvalThreshold: null,
@@ -179,9 +217,9 @@ export function withXp(settings: ChallengeSettings, xp: number | null): Challeng
   const xpSemantics =
     xp === null
       ? 'FLAT'
-      : xp === settings.xp
-        ? (settings.xpSemantics ?? 'FLAT')
-        : 'MAX_PROPORTIONAL';
+      : settings.xp === null
+        ? 'MAX_PROPORTIONAL'
+        : (settings.xpSemantics ?? 'FLAT');
   return { ...settings, xp, xpSemantics };
 }
 

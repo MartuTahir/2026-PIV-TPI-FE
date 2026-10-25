@@ -36,8 +36,8 @@ import {
   EMPTY_SETTINGS_CONTEXT,
   SettingsContext,
   XpRange,
-  isXpInRange,
-  sameXpRange,
+  trackLoadedXpRange,
+  xpValidationBounds,
   withXp,
 } from '../../types/challenge-settings';
 
@@ -93,20 +93,7 @@ export class ChallengeRulesCardComponent {
   readonly aiRetry = output<void>();
 
   constructor() {
-    // Remembers the difficulty window an XP arrived with (a load or an import), so changing the
-    // difficulty afterwards enforces the new window; editing other settings does not reset it.
-    let lastXp: number | null | undefined;
-    effect(() => {
-      const xp = this.settings().xp;
-      const range = this.context().xpRange;
-      untracked(() => {
-        if (this.xpEdited()) return;
-        if (xp !== lastXp || this.loadedXpRange() === null) {
-          lastXp = xp;
-          this.loadedXpRange.set(range);
-        }
-      });
-    });
+    trackLoadedXpRange(this.settings, this.context, this.xpEdited, this.loadedXpRange);
     let wasSingle: boolean | null = null;
     effect(() => {
       const single = Number(this.retries()) <= 0;
@@ -129,6 +116,14 @@ export class ChallengeRulesCardComponent {
   readonly approvalMax = computed(() => this.settings().maxScore);
   /** Experience the chosen difficulty allows, or the whole engine range while it is not known. */
   readonly xpRange = computed<XpRange>(() => xpRangeOrProductDefault(this.context().xpRange));
+  readonly xpLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.settings().xpSemantics === 'MAX_PROPORTIONAL'
+        ? 'challengeCreate.rules.xpLabel'
+        : 'challengeCreate.rules.xpFlatLabel',
+    );
+  });
   readonly attempts = computed(() => {
     const retries = Number(this.retries());
     return Number.isFinite(retries) ? Math.max(1, retries + 1) : 1;
@@ -146,11 +141,13 @@ export class ChallengeRulesCardComponent {
     this.i18n.lang();
     const baseXp = this.context().baseXp;
     if (baseXp === null) return '';
-    const xp = this.settings().xp;
-    const standard = xp === null || xp === baseXp;
+    const settings = this.settings();
+    const xp = settings.xp;
     const { min, max } = this.xpRange();
+    if (xp !== null && settings.xpSemantics !== 'MAX_PROPORTIONAL')
+      return this.i18n.t('challengeCreate.rules.xpFlatHint', { value: xp, min, max });
     return this.i18n.t(
-      standard ? 'challengeCreate.rules.xpStandardHint' : 'challengeCreate.rules.xpChangedHint',
+      xp === null ? 'challengeCreate.rules.xpStandardHint' : 'challengeCreate.rules.xpChangedHint',
       { baseXp, min, max },
     );
   });
@@ -201,16 +198,19 @@ export class ChallengeRulesCardComponent {
       }
     }
 
-    const rangeChanged = !sameXpRange(this.loadedXpRange(), this.context().xpRange);
-    const enforceDifficultyRange = this.xpEdited() || rangeChanged;
-    if (
-      settings.xp !== null &&
-      !isXpInRange(settings.xp, enforceDifficultyRange ? this.context().xpRange : null)
-    ) {
-      // The engine ceiling always applies; a difficulty window applies after edits or a range change.
-      const { min, max } = enforceDifficultyRange ? this.xpRange() : xpRangeOrEngineDefault(null);
-      errors['xp'] = t('challengeSettings.validation.xpPoints', { min, maximum: max });
-    }
+    const xpBounds = xpValidationBounds(
+      settings.xp,
+      this.context().xpRange,
+      this.loadedXpRange(),
+      this.xpEdited(),
+      xpRangeOrProductDefault(null),
+      xpRangeOrEngineDefault(null),
+    );
+    if (xpBounds !== null)
+      errors['xp'] = t('challengeSettings.validation.xpPoints', {
+        min: xpBounds.min,
+        maximum: xpBounds.max,
+      });
 
     return errors;
   });

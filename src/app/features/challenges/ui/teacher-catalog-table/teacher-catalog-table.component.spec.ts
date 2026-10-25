@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { GenericMenuItem } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Challenge } from '../../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
@@ -355,6 +357,42 @@ describe('TeacherCatalogTableComponent', () => {
       const items = component.rowActionsFor(theoretical);
       const shareItem = items.find(i => i.id === 'share');
       expect(shareItem?.disabled).toBe(true);
+    });
+  });
+
+  describe('edit questions action', () => {
+    const theoretical: Challenge = { ...draft, id: 'theory-1', type: 'THEORETICAL' };
+    const action = (item: Challenge): GenericMenuItem | undefined =>
+      component.rowActionsFor(item).find(entry => entry.id === 'editQuestions');
+
+    it('offers it enabled on a theoretical draft the viewer manages, and asks the page to open it', () => {
+      expect(action(theoretical)?.disabled).toBeFalsy();
+
+      let asked: Challenge | null = null;
+      component.editQuestions.subscribe(item => {
+        asked = item;
+      });
+      component.onActionSelect(theoretical, 'editQuestions');
+      expect(asked as Challenge | null).toEqual(theoretical);
+    });
+
+    it('offers it enabled on a published challenge too: its attempts keep their version', () => {
+      const published: Challenge = { ...theoretical, status: 'PUBLISHED' };
+
+      expect(action(published)).toBeDefined();
+      expect(action(published)?.disabled).toBeFalsy();
+    });
+
+    it('does not offer it for a practical challenge, which has no quiz', () => {
+      expect(action(draft)).toBeUndefined();
+    });
+
+    it('does not offer it for an archived challenge nor to someone who cannot manage it', async () => {
+      expect(action({ ...theoretical, status: 'ARCHIVED' })).toBeUndefined();
+
+      fixture.componentRef.setInput('currentUserId', 'someone-else');
+      await fixture.whenStable();
+      expect(action(theoretical)).toBeUndefined();
     });
   });
 });

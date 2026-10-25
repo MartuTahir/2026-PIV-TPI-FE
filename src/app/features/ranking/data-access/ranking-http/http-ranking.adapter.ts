@@ -155,6 +155,22 @@ export class HttpRankingAdapter extends RankingDataPort {
       );
   }
 
+  override getRoadmapRanking(roadmapId: string, groupId?: string | null): Observable<RankingView> {
+    const trimmed = groupId?.trim();
+    const query = trimmed ? `?${new URLSearchParams({ group_id: trimmed }).toString()}` : '';
+    return this.http
+      .get<ApiResponse<BackendRankingView>>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/ranking${query}`,
+        quiet(),
+      )
+      .pipe(
+        map(response => toRankingView(response.data, this.self())),
+        catchError((error: unknown) =>
+          throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
+        ),
+      );
+  }
+
   /**
    * Name and file number of each student of the cohort, by user id, from Courses
    * (`GET /course/course-cohorts/{id}/participants?role=STUDENT`). The ranking endpoint only

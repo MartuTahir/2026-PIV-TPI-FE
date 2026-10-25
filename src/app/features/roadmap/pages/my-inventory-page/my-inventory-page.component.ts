@@ -1,16 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { GenericButton, GenericButtonStyle, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { roadmapFailureStatus } from '../../data-access/load-failure';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
 import {
   InventoryApiError,
-  type InventoryErrorKind,
+  inventoryErrorKindFor,
 } from '../../data-access/inventory/inventory-error';
-import type { InventoryView } from '../../data-access/inventory/inventory.models';
 import { INVENTORY_ERROR_COPY } from '../../ui/inventory-hud/inventory-error-copy';
 import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.component';
 
@@ -26,7 +27,7 @@ import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.comp
  * retry could never fix.
  *
  * Read-only: Roadmap never equips or unequips, so the screen only calls
- * {@link InventoryDataPort.getInventory} and exposes a manual refresh.
+ * {@link InventoryDataPort.inventoryResource} and exposes a manual refresh.
  */
 @Component({
   selector: 'app-my-inventory-page',
@@ -54,41 +55,30 @@ export class MyInventoryPageComponent {
    */
   protected readonly isStudentSession = computed(() => this.auth.roles() === 'student');
 
-  private readonly _view = signal<InventoryView | undefined>(undefined);
-  private readonly _errorKind = signal<InventoryErrorKind | undefined>(undefined);
-  private readonly _blocked = signal<'no-course' | 'not-student' | undefined>(undefined);
-
-  /** Why the inventory cannot be requested at all (not a failure: nothing was asked). */
-  protected readonly blocked = this._blocked.asReadonly();
-
-  protected readonly loading = computed(
-    () => this._view() === undefined && !this._errorKind() && !this._blocked(),
+  private readonly queryParams = this.route.queryParamMap
+    ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap })
+    : signal(this.route.snapshot.queryParamMap);
+  private readonly courseId = computed(() => this.queryParams().get('course') ?? '');
+  protected readonly blocked = computed(() =>
+    !this.isStudentSession() ? 'not-student' : !this.courseId() ? 'no-course' : undefined,
   );
-  protected readonly view = computed(() => this._view());
+  private readonly inventory = this.data.inventoryResource(() =>
+    this.blocked() ? undefined : this.courseId(),
+  );
+  protected readonly loading = computed(() => !this.blocked() && this.inventory.isLoading());
+  protected readonly view = computed(() =>
+    !this.blocked() && this.inventory.hasValue() ? this.inventory.value() : undefined,
+  );
   protected readonly errorCopy = computed(() => {
-    const kind = this._errorKind();
-    return kind ? INVENTORY_ERROR_COPY[kind] : undefined;
+    if (this.blocked()) return undefined;
+    const error = this.inventory.error();
+    if (!error) return undefined;
+    const status = roadmapFailureStatus(error) ?? 0;
+    const kind = error instanceof InventoryApiError ? error.kind : inventoryErrorKindFor(status);
+    return INVENTORY_ERROR_COPY[kind];
   });
 
-  constructor() {
-    this.load();
-  }
-
   protected load(): void {
-    this._errorKind.set(undefined);
-    this._blocked.set(undefined);
-    const courseId = this.route.snapshot.queryParamMap.get('course');
-    if (!this.isStudentSession() || !courseId) {
-      this._view.set(undefined);
-      this._blocked.set(this.isStudentSession() ? 'no-course' : 'not-student');
-      return;
-    }
-    this.data.getInventory(courseId).subscribe({
-      next: view => this._view.set(view),
-      error: (error: unknown) => {
-        this._view.set(undefined);
-        this._errorKind.set(error instanceof InventoryApiError ? error.kind : 'unknown');
-      },
-    });
+    this.inventory.reload();
   }
 }

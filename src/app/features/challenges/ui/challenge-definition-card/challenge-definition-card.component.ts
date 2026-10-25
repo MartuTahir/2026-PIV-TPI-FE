@@ -12,6 +12,7 @@ import { GenericSegmented, GenericSegmentedOption, GenericSelect } from '@2026-p
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { DifficultyOption } from '../difficulty-carousel/difficulty-carousel.component';
 import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/challenge-rich-text-field.component';
+import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
 
 @Component({
   selector: 'app-challenge-definition-card',
@@ -34,6 +35,9 @@ export class ChallengeDefinitionCardComponent {
   readonly mode = model<'rich' | 'manual'>('rich');
   readonly practicalTypeOptions = input<{ value: string; label: string }[]>([]);
   readonly languageOptions = input<{ value: string; label: string }[]>([]);
+  readonly frontendKind = model('none');
+  private readonly languageCatalog = inject(LanguageCatalogService);
+
   readonly disabled = input(false);
   readonly isTypeLocked = input(false);
   readonly hidePracticalFields = input(false);
@@ -42,6 +46,28 @@ export class ChallengeDefinitionCardComponent {
   readonly descriptionError = input('');
   readonly typeError = input('');
   readonly difficultyError = input('');
+
+  readonly frontendKinds = computed(
+    () =>
+      this.languageCatalog.descriptor(this.programmingLanguage())?.availableFrontendKinds ?? [
+        'none',
+      ],
+  );
+
+  readonly offersFrontendChoices = computed(() =>
+    this.frontendKinds().some(frontendKind => frontendKind !== 'none'),
+  );
+
+  readonly frontendOptions = computed(() => {
+    this.i18n.lang();
+    return this.frontendKinds().map(frontendKind => {
+      const key = `practicalFrontend.options.${frontendKind}`;
+      return {
+        value: frontendKind,
+        label: this.i18n.has(key) ? this.i18n.t(key) : frontendKind,
+      };
+    });
+  });
 
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -142,5 +168,11 @@ export class ChallengeDefinitionCardComponent {
   onDifficultyChange(difficulty: string): void {
     if (this.disabled() || this.readOnly()) return;
     this.difficulty.set(difficulty as 'BASIC' | 'MEDIUM' | 'ADVANCED');
+  }
+
+  onLanguageChange(language: string): void {
+    if (this.disabled() || this.readOnly()) return;
+    this.programmingLanguage.set(language);
+    if (!this.frontendKinds().includes(this.frontendKind())) this.frontendKind.set('none');
   }
 }

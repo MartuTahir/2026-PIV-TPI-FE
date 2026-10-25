@@ -87,7 +87,7 @@
         [min]="xpRange().min"
         [max]="xpRange().max"
         [step]="1"
-        [label]="'challengeSettings.rewards.xp' | t"
+        [label]="xpLabel()"
         [placeholder]="xpPlaceholder()"
         [value]="xpPoints()"
         (valueChange)="setXpPoints($event)"

@@ -35,8 +35,8 @@ import {
   SettingsContext,
   XpRange,
   allowsSingleAttempt,
-  isXpInRange,
-  sameXpRange,
+  trackLoadedXpRange,
+  xpValidationBounds,
   hasCustomRetryOptions,
   withoutRetryOptions,
   withXp,
@@ -91,22 +91,18 @@ export class ChallengeSettingsFormComponent {
   readonly baseXp = computed(() => this.context().baseXp);
   /** Experience the chosen difficulty allows, or the whole engine range while it is not known. */
   readonly xpRange = computed<XpRange>(() => xpRangeOrProductDefault(this.context().xpRange));
+  /** Label the value according to the engine's award rule. */
+  readonly xpLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.settings().xpSemantics === 'MAX_PROPORTIONAL'
+        ? 'challengeSettings.rewards.xp'
+        : 'challengeSettings.rewards.xpFlat',
+    );
+  });
 
   constructor() {
-    // Remembers the difficulty window an XP arrived with (a load or an import), so changing the
-    // difficulty afterwards enforces the new window; editing other settings does not reset it.
-    let lastXp: number | null | undefined;
-    effect(() => {
-      const xp = this.settings().xp;
-      const range = this.context().xpRange;
-      untracked(() => {
-        if (this.xpEdited()) return;
-        if (xp !== lastXp || this.loadedXpRange() === null) {
-          lastXp = xp;
-          this.loadedXpRange.set(range);
-        }
-      });
-    });
+    trackLoadedXpRange(this.settings, this.context, this.xpEdited, this.loadedXpRange);
     // Only a change to "one attempt" puts those options back on their standard value: an edited
     // challenge that already has them set keeps what it has until the retries are changed.
     let wasSingle: boolean | null = null;
@@ -176,16 +172,19 @@ export class ChallengeSettingsFormComponent {
       }
     }
 
-    const rangeChanged = !sameXpRange(this.loadedXpRange(), this.context().xpRange);
-    const enforceDifficultyRange = this.xpEdited() || rangeChanged;
-    if (
-      settings.xp !== null &&
-      !isXpInRange(settings.xp, enforceDifficultyRange ? this.context().xpRange : null)
-    ) {
-      // The engine ceiling always applies; a difficulty window applies after edits or a range change.
-      const { min, max } = enforceDifficultyRange ? this.xpRange() : xpRangeOrEngineDefault(null);
-      errors['xp'] = t('challengeSettings.validation.xpPoints', { min, maximum: max });
-    }
+    const xpBounds = xpValidationBounds(
+      settings.xp,
+      this.context().xpRange,
+      this.loadedXpRange(),
+      this.xpEdited(),
+      xpRangeOrProductDefault(null),
+      xpRangeOrEngineDefault(null),
+    );
+    if (xpBounds !== null)
+      errors['xp'] = t('challengeSettings.validation.xpPoints', {
+        min: xpBounds.min,
+        maximum: xpBounds.max,
+      });
 
     return errors;
   });

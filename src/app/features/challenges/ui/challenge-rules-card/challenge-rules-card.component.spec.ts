@@ -103,6 +103,20 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.xpPlaceholder()).toBe('202');
   });
 
+  it('keeps and explains a loaded flat award when its value changes', () => {
+    fixture.componentRef.setInput('context', mediumContext);
+    fixture.componentRef.setInput('settings', settings({ xp: 300, xpSemantics: 'FLAT' }));
+    fixture.detectChanges();
+
+    expect(component.xpLabel()).toBe('XP a otorgar');
+    expect(component.xpHint()).toContain('Entrega 300 XP fijas al aprobar');
+    component.updateXp('350');
+
+    expect(component.settings().xp).toBe(350);
+    expect(component.settings().xpSemantics).toBe('FLAT');
+    expect(component.xpHint()).toContain('Entrega 350 XP fijas al aprobar');
+  });
+
   it('does not reject loaded XP until the professor edits it', () => {
     fixture.componentRef.setInput('context', mediumContext);
     fixture.componentRef.setInput(

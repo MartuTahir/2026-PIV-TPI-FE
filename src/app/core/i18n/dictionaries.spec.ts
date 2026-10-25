@@ -11,12 +11,41 @@ function flattenKeys(node: unknown, prefix = ''): string[] {
   );
 }
 
+/** Flat key -> text of a dictionary. */
+function flattenEntries(node: unknown, prefix = ''): [string, string][] {
+  if (typeof node !== 'object' || node === null) return [[prefix, String(node)]];
+  return Object.entries(node).flatMap(([key, value]) =>
+    flattenEntries(value, prefix ? `${prefix}.${key}` : key),
+  );
+}
+
+/** Names of the `{{ name }}` placeholders of a text, sorted and without repeats. */
+function placeholdersOf(text: string): string[] {
+  const names = [...text.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map(match => match[1]);
+  return [...new Set(names)].sort();
+}
+
 describe('translation dictionaries', () => {
   const esKeys = flattenKeys(es).sort();
   const enKeys = flattenKeys(en).sort();
 
   it('define the same keys in every language', () => {
     expect(enKeys).toEqual(esKeys);
+  });
+
+  it('never use a {{ placeholder }} in English that the Spanish text does not take', () => {
+    // Spanish is the source of the values a call passes. English may leave one out (plural words
+    // like `lateWord` only Spanish needs), but a name Spanish lacks would show up unfilled.
+    const spanish = new Map(flattenEntries(es));
+    const unknown = flattenEntries(en)
+      .filter(([key, text]) => {
+        const source = spanish.get(key);
+        if (source === undefined) return false;
+        const allowed = placeholdersOf(source);
+        return placeholdersOf(text).some(name => !allowed.includes(name));
+      })
+      .map(([key]) => key);
+    expect(unknown).toEqual([]);
   });
 
   it('have no empty translations', () => {

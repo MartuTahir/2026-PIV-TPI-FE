@@ -11,6 +11,7 @@ import {
   hasCustomRetryOptions,
   withoutRetryOptions,
   SettingsContext,
+  xpValidationBounds,
   withXp,
 } from './challenge-settings';
 
@@ -115,7 +116,29 @@ describe('withXp', () => {
     const flat = { ...CHALLENGE_SETTINGS_DEFAULTS, xp: 300, xpSemantics: 'FLAT' as const };
 
     expect(withXp(flat, 300).xpSemantics).toBe('FLAT');
-    expect(withXp(flat, 301).xpSemantics).toBe('MAX_PROPORTIONAL');
+    expect(withXp(flat, 301).xpSemantics).toBe('FLAT');
+  });
+});
+
+describe('xpValidationBounds', () => {
+  const productFallback = { min: 0, max: 50000 };
+  const engineFallback = { min: 0, max: 100000 };
+
+  it('uses a difficulty range after an XP edit and engine bounds for an untouched load', () => {
+    const range = { min: 202, max: 500 };
+
+    expect(xpValidationBounds(150, range, range, true, productFallback, engineFallback)).toEqual(
+      range,
+    );
+    expect(
+      xpValidationBounds(75000, null, null, false, productFallback, engineFallback),
+    ).toBeNull();
+    expect(xpValidationBounds(100001, null, null, false, productFallback, engineFallback)).toEqual(
+      engineFallback,
+    );
+    expect(xpValidationBounds(75000, null, null, true, productFallback, engineFallback)).toEqual(
+      productFallback,
+    );
   });
 });
 

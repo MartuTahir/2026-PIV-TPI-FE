@@ -87,6 +87,19 @@ describe('ChallengeSettingsFormComponent', () => {
       expect(component.settings().xpSemantics).toBe('FLAT');
     });
 
+    it('keeps a loaded flat award fixed when its value changes and labels it accordingly', () => {
+      withBase(202, { min: 202, max: 500 });
+      fixture.componentRef.setInput('settings', settings({ xp: 300, xpSemantics: 'FLAT' }));
+      fixture.detectChanges();
+
+      expect(component.xpLabel()).toBe('XP a otorgar');
+      component.setXpPoints('350');
+
+      expect(component.settings().xp).toBe(350);
+      expect(component.settings().xpSemantics).toBe('FLAT');
+      expect(component.xpLabel()).toBe('XP a otorgar');
+    });
+
     it('does not reject loaded XP until the professor edits it', () => {
       withBase(300, { min: 202, max: 500 });
       fixture.componentRef.setInput('settings', settings({ xp: 150 }));

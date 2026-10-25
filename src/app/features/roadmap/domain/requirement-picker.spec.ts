@@ -78,22 +78,36 @@ describe('requirementCanvasOf', () => {
     unit('u3', []),
   ];
 
-  it('offers a node only the nodes above it in its own unit, never itself', () => {
+  it('offers a node every other mandatory node of the course, never itself', () => {
     const canvas = requirementCanvasOf(sections, 'node', 'b');
 
     expect(canvas).not.toBeNull();
     expect(canvas?.ownerName).toBe('Nodo b');
-    expect(canvas?.units.map(item => item.id)).toEqual(['u1']);
-    expect(canvas?.units[0].items.map(item => item.id)).toEqual(['a', 'b']);
-    expect(canvas?.units[0].items.map(item => item.eligible)).toEqual([true, false]);
-    expect(canvas?.units[0].items[1].self).toBe(true);
+    expect(canvas?.ownerUnitId).toBe('u1');
+    expect(canvas?.units.map(item => item.id)).toEqual(['u1', 'u2', 'u3']);
+    expect(requirementItemsOf(canvas!).map(item => item.id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(requirementItemsOf(canvas!).map(item => item.eligible)).toEqual([
+      true,
+      false,
+      true,
+      true,
+    ]);
+    expect(requirementItemsOf(canvas!)[1].self).toBe(true);
   });
 
   it('skips the boundary nodes the system wires to the unit', () => {
     const canvas = requirementCanvasOf(sections, 'node', 'a');
 
-    expect(requirementItemsOf(canvas!).map(item => item.id)).toEqual(['a', 'b']);
+    expect(requirementItemsOf(canvas!).map(item => item.id)).toEqual(['a', 'b', 'c', 'd']);
     expect(requirementItemsOf(canvas!)[0].self).toBe(true);
+  });
+
+  it('does not offer optional nodes as prerequisites', () => {
+    const withOptional = [unit('u1', [node('a'), node('b', { isMandatory: false })])];
+
+    const canvas = requirementCanvasOf(withOptional, 'node', 'a');
+
+    expect(requirementItemsOf(canvas!).map(item => item.id)).toEqual(['a']);
   });
 
   it('offers a unit only the units before it, in course order', () => {
@@ -396,7 +410,7 @@ describe('isInternalUrl', () => {
 });
 
 describe('subsection requirement candidates', () => {
-  it('finds a node in a subsection and only offers earlier siblings', () => {
+  it('finds a node in a subsection and offers every other sibling', () => {
     const parent = unit('parent');
     parent.subsections = [unit('sub', [node('a'), node('b'), node('c')])];
     const canvas = requirementCanvasOf([parent], 'node', 'b');
@@ -406,6 +420,6 @@ describe('subsection requirement candidates', () => {
         requirementItemsOf(canvas)
           .filter(item => item.eligible)
           .map(item => item.id),
-    ).toEqual(['a']);
+    ).toEqual(['a', 'c']);
   });
 });

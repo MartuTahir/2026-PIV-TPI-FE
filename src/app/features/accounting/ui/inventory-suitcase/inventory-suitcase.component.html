@@ -58,9 +58,8 @@
                   [attr.aria-label]="cell.label"
                 >
                   <div
-                    #pickTile
                     class="drag"
-                    [attr.data-pick]="'slot:' + cell.id"
+                    [appPickTile]="'slot:' + cell.id"
                     cdkDrag
                     [cdkDragData]="{ from: 'slot', instanceId: cell.id, scope: cell.item.scope }"
                     [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
@@ -71,6 +70,7 @@
                     <app-accounting-item-slot
                       [item]="cell.item"
                       [selected]="cell.picked"
+                      [spare]="cell.spare"
                       (picked)="picked.emit(cell.id)"
                       (dblclick)="removed.emit(cell.id)"
                     />

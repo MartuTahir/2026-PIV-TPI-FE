@@ -12,6 +12,7 @@ export interface ChallengeCreateFormValues {
   approvalThreshold: number;
   practicalType: string | null;
   language: string | null;
+  frontendKind: string | null;
   timeLimitMinutes: number | null;
   onTimeLimit: 'SUBMIT' | 'CLOSE' | 'MARK_LATE' | null;
   gradingMode: 'AUTOMATIC' | 'MANUAL' | 'MIXED';
@@ -29,6 +30,7 @@ export interface ChallengeCreateFormValues {
 export interface ChallengeImportCatalogs {
   modalities: readonly string[];
   languages: readonly string[];
+  frontendKindsByLanguage?: Readonly<Record<string, readonly string[]>>;
   retiredModalities?: readonly string[];
   retiredLanguages?: readonly string[];
   xpByDifficulty: Readonly<Record<string, number>>;
@@ -49,7 +51,7 @@ interface ChallengeFileV1 {
   difficulty: 'BASIC' | 'MEDIUM' | 'ADVANCED';
   retries: number;
   approvalThreshold: number;
-  practical: { language: string; practicalType: string } | null;
+  practical: { language: string; practicalType: string; frontendKind: string } | null;
   settings: {
     timeLimitMinutes: number | null;
     onTimeLimit: 'SUBMIT' | 'CLOSE' | 'MARK_LATE' | null;
@@ -82,7 +84,11 @@ export function exportChallenge(formValue: ChallengeCreateFormValues): {
     approvalThreshold: formValue.approvalThreshold,
     practical:
       formValue.type === 'PRACTICAL' && formValue.language && formValue.practicalType
-        ? { language: formValue.language, practicalType: formValue.practicalType }
+        ? {
+            language: formValue.language,
+            practicalType: formValue.practicalType,
+            frontendKind: formValue.frontendKind ?? 'none',
+          }
         : null,
     settings: {
       timeLimitMinutes: formValue.timeLimitMinutes,
@@ -158,6 +164,7 @@ export function parseImport(
     errors.push('challengeCreate.io.errors.practicalFields');
   const language = practical?.language ?? null;
   const practicalType = practical?.practicalType ?? null;
+  const frontendKind = practical?.frontendKind ?? 'none';
   if (type === 'PRACTICAL') {
     if (!language) errors.push('challengeCreate.io.errors.practicalFields');
     if (!practicalType) errors.push('challengeCreate.io.errors.practicalFields');
@@ -171,6 +178,9 @@ export function parseImport(
         warnings.push('challengeCreate.io.warnings.retiredModality');
       else warnings.push('challengeCreate.io.warnings.unknownModality');
     }
+    const availableFrontendKinds = catalogs.frontendKindsByLanguage?.[language ?? ''] ?? ['none'];
+    if (typeof frontendKind !== 'string' || !availableFrontendKinds.includes(frontendKind))
+      warnings.push('challengeCreate.io.warnings.unknownFrontend');
   }
   const integer = (value: unknown, min: number, max: number, nullable = false): number | null => {
     if (nullable && value === null) return null;
@@ -254,6 +264,14 @@ export function parseImport(
   )
     errors.push('challengeCreate.io.errors.xpPoints');
   if (errors.length || !type || !difficulty) return { ok: false, values: null, warnings, errors };
+  const availableFrontendKinds = catalogs.frontendKindsByLanguage?.[language ?? ''] ?? ['none'];
+  const validatedFrontendKind =
+    type === 'PRACTICAL' &&
+    typeof frontendKind === 'string' &&
+    availableFrontendKinds.includes(frontendKind)
+      ? frontendKind
+      : 'none';
+
   return {
     ok: true,
     warnings,
@@ -277,6 +295,7 @@ export function parseImport(
             ? language
             : (catalogs.languages[0] ?? null)
           : null,
+      frontendKind: validatedFrontendKind,
       timeLimitMinutes,
       onTimeLimit,
       gradingMode: s.gradingMode,
