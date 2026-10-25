@@ -109,6 +109,7 @@ describe('ChallengeRulesCardComponent', () => {
       'settings',
       settings({ coins: 100001, timeLimitMinutes: 0, xp: 150 }),
     );
+    fixture.detectChanges();
 
     expect(Object.keys(component.errors()).sort()).toEqual(['coins', 'timeLimitMinutes']);
     expect(component.hasErrors()).toBe(true);
@@ -117,6 +118,32 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.errors()['xp']).toContain('202');
     expect(component.errors()['xp']).toContain('500');
     expect(component.hasErrors()).toBe(true);
+  });
+
+  it('rejects loaded XP when the difficulty window changes but accepts it when unchanged', () => {
+    fixture.componentRef.setInput('context', mediumContext);
+    fixture.componentRef.setInput('settings', settings({ xp: 500 }));
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('context', {
+      ...mediumContext,
+      baseXp: 80,
+      xpRange: { min: 0, max: 202 },
+    });
+    fixture.detectChanges();
+    expect(component.errors()['xp']).toContain('202');
+    expect(component.hasErrors()).toBe(true);
+
+    // Editing another setting keeps the window of the new difficulty in force.
+    component.updateCoins('70');
+    fixture.detectChanges();
+    expect(component.errors()['xp']).toContain('202');
+
+    fixture.componentRef.setInput('context', mediumContext);
+    fixture.componentRef.setInput('settings', settings({ xp: 150 }));
+    fixture.detectChanges();
+    expect(component.errors()['xp']).toBeUndefined();
+    expect(component.hasErrors()).toBe(false);
   });
 
   it('accepts both ends of the difficulty range', () => {

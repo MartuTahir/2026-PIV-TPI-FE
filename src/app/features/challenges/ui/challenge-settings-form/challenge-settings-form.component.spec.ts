@@ -90,6 +90,7 @@ describe('ChallengeSettingsFormComponent', () => {
     it('does not reject loaded XP until the professor edits it', () => {
       withBase(300, { min: 202, max: 500 });
       fixture.componentRef.setInput('settings', settings({ xp: 150 }));
+      fixture.detectChanges();
 
       expect(component.errorFor('xp')).toBe('');
       expect(component.hasErrors()).toBe(false);
@@ -98,6 +99,25 @@ describe('ChallengeSettingsFormComponent', () => {
       expect(component.errorFor('xp')).toContain('202');
       expect(component.errorFor('xp')).toContain('500');
       expect(component.hasErrors()).toBe(true);
+    });
+
+    it('rejects loaded XP when the difficulty window changes, but not when it stays the same', async () => {
+      withBase(300, { min: 202, max: 500 });
+      fixture.componentRef.setInput('settings', settings({ xp: 500 }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      withBase(80, { min: 0, max: 202 });
+      fixture.detectChanges();
+      expect(component.errorFor('xp')).toContain('202');
+      expect(component.hasErrors()).toBe(true);
+
+      withBase(300, { min: 202, max: 500 });
+      fixture.componentRef.setInput('settings', settings({ xp: 150 }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(component.errorFor('xp')).toBe('');
+      expect(component.hasErrors()).toBe(false);
     });
 
     it('refuses points outside the range of the difficulty', () => {

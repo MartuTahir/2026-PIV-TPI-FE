@@ -692,7 +692,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.lastPayload?.settings?.xpSemantics).toBe('MAX_PROPORTIONAL');
   });
 
-  it('sends flat semantics when XP is cleared in the create form', () => {
+  it('sends flat semantics when a new challenge XP is cleared', () => {
     fillRequired();
     const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
       .componentInstance as ChallengeRulesCardComponent;
@@ -703,6 +703,19 @@ describe('ChallengeCreatePageComponent', () => {
 
     expect(serviceStub.lastPayload?.settings?.xp).toBeNull();
     expect(serviceStub.lastPayload?.settings?.xpSemantics).toBe('FLAT');
+  });
+
+  it('returns a new form to clean after XP is typed and cleared', () => {
+    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
+      .componentInstance as ChallengeRulesCardComponent;
+
+    rulesCard.updateXp('300');
+    expect(component.hasUnsavedChanges()).toBe(true);
+
+    rulesCard.updateXp('');
+    expect(component.settings().xp).toBeNull();
+    expect(component.settings().xpSemantics).toBe('FLAT');
+    expect(component.hasUnsavedChanges()).toBe(false);
   });
 
   it('groups the form in cards, with the passing score beside the other scoring settings', async () => {

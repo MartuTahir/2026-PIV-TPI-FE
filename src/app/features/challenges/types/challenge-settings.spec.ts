@@ -11,6 +11,7 @@ import {
   hasCustomRetryOptions,
   withoutRetryOptions,
   SettingsContext,
+  withXp,
 } from './challenge-settings';
 
 describe('resolveChallengeSettings', () => {
@@ -83,6 +84,31 @@ describe('changedSettings', () => {
     expect(
       changedSettings({ ...CHALLENGE_SETTINGS_DEFAULTS, allowedItemEffects: ['SHIELD'] }),
     ).toEqual(['allowedItemEffects']);
+  });
+
+  it('reports XP semantics when they differ from the baseline', () => {
+    expect(
+      changedSettings({ ...CHALLENGE_SETTINGS_DEFAULTS, xpSemantics: 'MAX_PROPORTIONAL' }),
+    ).toEqual(['xpSemantics']);
+  });
+});
+
+describe('withXp', () => {
+  it('adds maximum proportional semantics for a value and goes back to the flat default when cleared', () => {
+    const entered = withXp({ ...CHALLENGE_SETTINGS_DEFAULTS }, 300);
+    expect(entered.xpSemantics).toBe('MAX_PROPORTIONAL');
+
+    const cleared = withXp(entered, null);
+    expect(cleared).toEqual(CHALLENGE_SETTINGS_DEFAULTS);
+  });
+
+  it('switches maximum proportional semantics to flat when XP is cleared', () => {
+    const cleared = withXp(
+      { ...CHALLENGE_SETTINGS_DEFAULTS, xpSemantics: 'MAX_PROPORTIONAL' },
+      null,
+    );
+    expect(cleared.xp).toBeNull();
+    expect(cleared.xpSemantics).toBe('FLAT');
   });
 });
 

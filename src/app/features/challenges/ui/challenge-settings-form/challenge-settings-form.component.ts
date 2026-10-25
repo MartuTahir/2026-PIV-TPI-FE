@@ -33,6 +33,7 @@ import {
   XpRange,
   allowsSingleAttempt,
   isXpInRange,
+  sameXpRange,
   hasCustomRetryOptions,
   withoutRetryOptions,
   withXp,
@@ -73,6 +74,7 @@ export class ChallengeSettingsFormComponent {
   private readonly i18n = inject(I18nPort);
 
   private readonly xpEdited = signal(false);
+  private readonly loadedXpRange = signal<XpRange | null>(null);
 
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly disabled = input(false);
@@ -88,6 +90,20 @@ export class ChallengeSettingsFormComponent {
   readonly xpRange = computed<XpRange>(() => xpRangeOrEngineDefault(this.context().xpRange));
 
   constructor() {
+    // Remembers the difficulty window an XP arrived with (a load or an import), so changing the
+    // difficulty afterwards enforces the new window; editing other settings does not reset it.
+    let lastXp: number | null | undefined;
+    effect(() => {
+      const xp = this.settings().xp;
+      const range = this.context().xpRange;
+      untracked(() => {
+        if (this.xpEdited()) return;
+        if (xp !== lastXp || this.loadedXpRange() === null) {
+          lastXp = xp;
+          this.loadedXpRange.set(range);
+        }
+      });
+    });
     // Only a change to "one attempt" puts those options back on their standard value: an edited
     // challenge that already has them set keeps what it has until the retries are changed.
     let wasSingle: boolean | null = null;
@@ -157,12 +173,14 @@ export class ChallengeSettingsFormComponent {
       }
     }
 
+    const rangeChanged = !sameXpRange(this.loadedXpRange(), this.context().xpRange);
+    const enforceDifficultyRange = this.xpEdited() || rangeChanged;
     if (
       settings.xp !== null &&
-      !isXpInRange(settings.xp, this.xpEdited() ? this.context().xpRange : null)
+      !isXpInRange(settings.xp, enforceDifficultyRange ? this.context().xpRange : null)
     ) {
-      // The engine ceiling always applies; the difficulty window only from the first edit.
-      const { min, max } = this.xpEdited() ? this.xpRange() : xpRangeOrEngineDefault(null);
+      // The engine ceiling always applies; a difficulty window applies after edits or a range change.
+      const { min, max } = enforceDifficultyRange ? this.xpRange() : xpRangeOrEngineDefault(null);
       errors['xp'] = t('challengeSettings.validation.xpPoints', { min, maximum: max });
     }
 

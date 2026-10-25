@@ -83,6 +83,9 @@ export const CHALLENGE_SETTINGS_DEFAULTS: ChallengeSettings = {
   retryPenaltyPercent: 0,
   coins: null,
   xp: null,
+  // FLAT is what the engine reads for a version without the marker, so typing an XP and clearing
+  // it again leaves the settings exactly as they started.
+  xpSemantics: 'FLAT',
   qualityVariationEnabled: true,
   aiAdjustmentEnabled: true,
   itemsAllowed: true,
@@ -154,6 +157,11 @@ export interface SettingsContext {
 export interface XpRange {
   min: number;
   max: number;
+}
+
+/** Whether two difficulty windows have the same inclusive bounds. */
+export function sameXpRange(left: XpRange | null, right: XpRange | null): boolean {
+  return left?.min === right?.min && left?.max === right?.max;
 }
 
 export const EMPTY_SETTINGS_CONTEXT: SettingsContext = {
