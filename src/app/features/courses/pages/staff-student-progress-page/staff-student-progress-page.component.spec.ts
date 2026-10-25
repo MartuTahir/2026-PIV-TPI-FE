@@ -289,6 +289,8 @@ describe('StaffStudentProgressPageComponent', () => {
 
     expect(text()).toContain('dashboard.studentProgress.staff.titleNamed');
     expect(text()).toContain('Programación IV');
+    // The title comes from <app-page>; the shared view must not draw a second one.
+    expect(root.querySelector('#student-progress-heading')).toBeNull();
     expect(root.querySelector('a[href*="my-attempts"]')).toBeNull();
     expect(root.querySelector('a[href*="my-attendance"]')).toBeNull();
   });
@@ -352,8 +354,7 @@ describe('StaffStudentProgressPageComponent', () => {
 
   describe('back link', () => {
     const href = (): string | null =>
-      harness.routeNativeElement!.querySelector('generic-back-link a')?.getAttribute('href') ??
-      null;
+      harness.routeNativeElement!.querySelector('app-back-link a')?.getAttribute('href') ?? null;
 
     it('goes back to the participants of the course by default', async () => {
       await open();

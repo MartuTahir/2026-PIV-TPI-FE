@@ -12498,7 +12498,6 @@
         "title": "Progreso del alumno",
         "titleNamed": "Progreso de {{ name }}",
         "subtitle": "Avance, economía y resultados del alumno en este curso.",
-        "back": "Volver a la pantalla anterior",
         "group": {
           "title": "Elegí un grupo",
           "hint": "Este alumno está en más de un grupo. Elegí uno para ver su avance en el mapa.",

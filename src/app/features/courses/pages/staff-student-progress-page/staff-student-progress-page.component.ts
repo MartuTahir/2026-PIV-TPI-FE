@@ -4,9 +4,10 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { map } from 'rxjs';
 
-import { GenericBackLink, GenericCallout, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericCallout, GenericSelect } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
@@ -64,9 +65,9 @@ function valueOf<T>(resource: Resource<T>): Exclude<T, undefined> | undefined {
 @Component({
   selector: 'app-staff-student-progress-page',
   imports: [
-    GenericBackLink,
     GenericCallout,
     GenericSelect,
+    PageComponent,
     StudentProgressViewComponent,
     StudentStaffAttendanceComponent,
     StudentStaffPracticalComponent,
@@ -89,6 +90,7 @@ export class StaffStudentProgressPageComponent {
   private readonly roster = inject(CohortRosterService);
   private readonly teacherPanel = inject(TeacherPanelService);
   private readonly permissions = inject(PermissionsService);
+  private readonly i18n = inject(I18nPort);
 
   /**
    * Whether the caller may open the delivery and the evidence of an attempt. The practical backend
@@ -144,6 +146,23 @@ export class StaffStudentProgressPageComponent {
     }
     const name = getParticipantDisplayName(participant);
     return name === '—' ? '' : name;
+  });
+
+  /** The `h1`: it names the student once the roster knows them. */
+  readonly title = computed<string>(() => {
+    this.i18n.lang();
+    const name = this.studentName();
+    return name
+      ? this.i18n.t('dashboard.studentProgress.staff.titleNamed', { name })
+      : this.i18n.t('dashboard.studentProgress.staff.title');
+  });
+
+  /** Course and what the screen shows, under the title. */
+  readonly subtitle = computed<string>(() => {
+    this.i18n.lang();
+    const what = this.i18n.t('dashboard.studentProgress.staff.subtitle');
+    const course = this.courseName();
+    return course ? `${course} · ${what}` : what;
   });
 
   /** Groups of the student. Roadmap asks to pick one only when there is more than one. */
