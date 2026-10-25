@@ -23016,7 +23016,9 @@
         "unfeature": "Quitar destacado",
         "share": "Compartir",
         "shareCopied": "Copiamos el enlace de la publicación.",
-        "shareFailed": "No se pudo copiar el enlace. Copialo desde la barra de direcciones."
+        "shareFailed": "No se pudo copiar el enlace. Copialo desde la barra de direcciones.",
+        "images": "Imágenes de la publicación",
+        "files": "Archivos de la publicación"
       },
       "search": {
         "label": "Buscar en el foro",

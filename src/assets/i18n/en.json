@@ -23016,7 +23016,9 @@
         "unfeature": "Unfeature",
         "share": "Share",
         "shareCopied": "Post link copied.",
-        "shareFailed": "The link could not be copied. Copy it from the address bar."
+        "shareFailed": "The link could not be copied. Copy it from the address bar.",
+        "images": "Post images",
+        "files": "Post files"
       },
       "search": {
         "label": "Search the forum",

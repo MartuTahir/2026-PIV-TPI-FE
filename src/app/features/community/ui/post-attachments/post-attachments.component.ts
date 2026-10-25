@@ -10,6 +10,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { attachmentIcon, formatFileSize } from '../../data-access/attachment-preview';
 import {
   PostAttachment,
   getAttachmentDisplayName,
@@ -105,18 +106,7 @@ export class PostAttachmentsComponent {
 
   /** Formats raw byte count into human-readable B, KB, or MB units. */
   formatFileSize(bytes: number | null | undefined): string {
-    if (bytes == null || isNaN(bytes) || bytes < 0) {
-      return '—';
-    }
-    if (bytes < 1024) {
-      return `${bytes} B`;
-    }
-    if (bytes < 1024 * 1024) {
-      const kb = (bytes / 1024).toFixed(1);
-      return `${kb} KB`;
-    }
-    const mb = (bytes / (1024 * 1024)).toFixed(1);
-    return `${mb} MB`;
+    return formatFileSize(bytes);
   }
 
   /** Determines whether an attachment represents an image. */
@@ -138,25 +128,9 @@ export class PostAttachmentsComponent {
     });
   }
 
-  /** Resolves the appropriate GenericIconName for the attachment type. */
+  /** Resolves the kit icon of the attachment, by its extension. */
   iconNameFor(attachment: PostAttachment): GenericIconName {
-    const type = attachment.contentType?.toLowerCase() ?? '';
-    const name = this.displayName(attachment).toLowerCase();
-
-    if (type.includes('pdf') || name.endsWith('.pdf')) {
-      return 'pdf';
-    }
-    if (this.isImage(attachment)) {
-      return 'eye';
-    }
-    if (
-      /\.(zip|tar|gz|7z|rar)$/i.test(name) ||
-      type.includes('zip') ||
-      type.includes('compressed')
-    ) {
-      return 'folder';
-    }
-    return 'scroll';
+    return attachmentIcon(this.displayName(attachment));
   }
 
   /** Evaluates if the current user has permission to delete the attachment. */
