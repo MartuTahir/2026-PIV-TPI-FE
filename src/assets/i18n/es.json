@@ -3253,7 +3253,8 @@
     },
     "languages": {
       "es": "Español",
-      "en": "Inglés"
+      "en": "Inglés",
+      "pt": "Portugués"
     }
   },
   "auth": {
@@ -4490,10 +4491,10 @@
     },
     "preview": {
       "title": "Vista previa",
-      "summary": "Cómo verá esta pregunta el estudiante",
-      "loading": "Cargando vista previa…",
-      "error": "No pudimos cargar la vista previa.",
-      "retry": "Reintentar"
+      "subtitle": "Así lo va a ver el alumno: sin ninguna respuesta marcada.",
+      "loading": "Buscando el cuestionario...",
+      "errorTitle": "No pudimos traer el cuestionario",
+      "errorDescription": "El cuestionario no existe o no es tuyo."
     },
     "score": {
       "title": "Puntaje total",
@@ -4973,32 +4974,19 @@
       },
       "icon": {
         "label": "Ícono",
-        "changeAria": "Cambiar ícono (actual: {{ name }})",
+        "changeAria": "Cambiar ícono (actual: forma {{ shape }}, {{ color }})",
         "panelTitle": "Elegí el ícono",
-        "panelNote": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
+        "panelNote": "Se guarda con la oferta y se ve igual en todo el Mercado.",
+        "shapeTitle": "Forma",
+        "colorTitle": "Color",
+        "shapeOption": "Forma {{ n }}",
         "variants": {
-          "classic": "Clásico",
-          "ruby": "Rubí",
-          "rose": "Rosa",
-          "amber": "Ámbar",
-          "gold": "Oro",
-          "emerald": "Esmeralda",
-          "turquoise": "Turquesa",
-          "sapphire": "Zafiro",
+          "default": "Clásico",
+          "azure": "Azul",
           "amethyst": "Amatista",
-          "frost": "Escarcha",
-          "obsidian": "Obsidiana",
-          "neon": "Neón",
-          "silver": "Plata",
-          "oak": "Roble",
-          "iron": "Hierro",
-          "pirate": "Pirata",
-          "ebony": "Ébano y plata",
-          "crystal": "Cristal",
-          "arcane": "Arcano",
-          "dragon": "Dragón",
-          "lava": "Lava",
-          "royal": "Real"
+          "amber": "Ámbar",
+          "emerald": "Esmeralda",
+          "crimson": "Carmesí"
         }
       }
     },
@@ -6629,7 +6617,10 @@
       "difusion": "Difusión",
       "activeContacts": "Contactos activos",
       "online": "{{ count }} online",
-      "unreadConversations": "{{ count }} conversaciones sin leer"
+      "unreadConversations": "{{ count }} conversaciones sin leer",
+      "expand": "Expandir chat",
+      "collapse": "Contraer chat",
+      "expandedOverlay": "Chat expandido"
     },
     "expanded": {
       "empty": {
@@ -6740,7 +6731,14 @@
       "send": "Enviar individualmente",
       "page": "{{ page }}/{{ total }}",
       "previousPage": "Mensajes anteriores",
-      "nextPage": "Mensajes siguientes"
+      "nextPage": "Mensajes siguientes",
+      "coursesLabel": "Cursos",
+      "allCourses": "Todos los cursos",
+      "selectPeople": "Seleccionar personas",
+      "selectAll": "Seleccionar todos",
+      "emptyPeople": "No hay personas en este curso.",
+      "selectedSingular": "{{ count }} seleccionada",
+      "selectedPlural": "{{ count }} seleccionadas"
     },
     "newGroup": {
       "action": "Nuevo grupo",
@@ -8629,7 +8627,8 @@
         "userNotFound": "Ese usuario ya no existe. Actualizá la lista.",
         "generic": "No pudimos cambiar el rol. Probá de nuevo."
       },
-      "closeLabel": "Cerrar panel de rol"
+      "closeLabel": "Cerrar panel de rol",
+      "title": "Cambiar rol"
     },
     "usersList": {
       "title": "Usuarios",
@@ -10780,6 +10779,12 @@
         "sending": "Enviando..."
       },
       "page": {
+        "loadingNames": "Cargando los nombres de los alumnos.",
+        "searchMissingOne": "La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.",
+        "searchMissingMany": "La búsqueda no incluye a {{ count }} alumnos cuyos nombres no se pudieron leer.",
+        "loadingPanel": "Cargando el panel del curso.",
+        "statusRefreshFailed": "No se pudo actualizar el panel. Se muestran los últimos datos.",
+        "statusLoaded": "Panel cargado. Mostrando {{ shown }} de {{ total }} alumnos.",
         "title": "Panel docente",
         "context": "Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero.",
         "freshnessUnknown": "Frescura no informada",
@@ -18645,7 +18650,18 @@
     "shortcutsButton": "Atajos de teclado",
     "mentorAdvice": "Completá las actividades en orden para consolidar tus conocimientos antes del próximo desafío.",
     "nodesBadgeLabel": "{{ n }} nodos",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}",
+    "subsections": "Subsecciones de la unidad",
+    "subsectionNodes": "{{ name }} · Nodos: {{ n }}",
+    "newNodeInSubsection": "+ Desafío",
+    "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}",
+    "shortcutTraverse": "Recorrer nodos y controles",
+    "shortcutNeighbor": "Navegar al nodo vecino",
+    "shortcutSelect": "Seleccionar nodo",
+    "shortcutConnect": "Unir con otro nodo",
+    "shortcutEdges": "Recorrer aristas conectadas",
+    "shortcutDelete": "Eliminar elemento",
+    "shortcutZoom": "Zoom y restablecer"
   },
   "entityEditor": {
     "challengeList": {
@@ -19464,12 +19480,6 @@
     }
   },
   "inventoryRm": {
-    "status": {
-      "AVAILABLE": "disponible",
-      "EQUIPPED": "equipado",
-      "RESERVED": "reservado",
-      "CONSUMED": "consumido"
-    },
     "error": {
       "notEnrolledTitle": "No estás inscripto en este curso",
       "notEnrolledBody": "Por eso no hay inventario para mostrar. Si creés que es un error, avisale al profesor del curso.",
@@ -19480,17 +19490,46 @@
     },
     "title": "MI INVENTARIO",
     "lives": "{{ current }} de {{ max }} vidas",
-    "tally": "{{ free }} libres · {{ reserved }} reservadas · {{ coins }} monedas",
+    "livesCurrent": "{{ current }} vidas",
+    "livesOver": "{{ current }} vidas (el máximo del curso ahora es {{ max }})",
+    "tally": "{{ free }} disponibles · {{ reserved }} reservadas · {{ coins }} monedas",
+    "board": {
+      "title": "Mi mochila",
+      "hint": "Tocá un ítem para sumarlo a tu equipo. Pasá el mouse o enfocalo para ver qué hace.",
+      "appliesTo": "Sirve en: {{ scope }}",
+      "owned": "Tenés {{ count }}",
+      "inTeam": "En tu equipo: {{ count }}",
+      "total": "{{ items }} ítems distintos · {{ units }} unidades",
+      "tipPress": "Tocá para sumarlo a tu equipo o sacarlo.",
+      "tipMore": "Tocá para sumar otra unidad.",
+      "tipFull": "Tu equipo está lleno. Sacá un ítem para sumar este.",
+      "tipRemove": "Tocá para sacarlo de tu equipo.",
+      "tipLocked": "Tus datos están desactualizados. Tocá «volver a intentar» arriba para actualizarlos.",
+      "type": "Tipo de desafío",
+      "typeAny": "Todos"
+    },
+    "dock": {
+      "lives": "Vidas",
+      "team": "Tu equipo · {{ count }}",
+      "teamHint": "Tocá un ítem del equipo para sacar una unidad.",
+      "teamEmpty": "Todavía no elegiste ítems.",
+      "full": "Tu equipo está lleno. Sacá un ítem para sumar otro.",
+      "stale": "Tus datos están desactualizados. Tocá «volver a intentar» para actualizarlos y poder equipar.",
+      "equip": "Equipar ({{ count }})",
+      "saveTeam": "Guardar equipo",
+      "saving": "Guardando..."
+    },
+    "equipErrorTitle": "No se pudo equipar",
+    "equipSomeGone": "Alguna unidad ya no estaba disponible (por ejemplo, está en uso en un desafío) y no se equipó. El resto se guardó.",
+    "equipTooMany": "Mientras tanto se equipó algo desde otro lado y tu equipo ya no entra en la mochila. No se cambió nada: sacá un ítem y probá de nuevo.",
+    "noneToEquipTitle": "No tenés ítems para equipar ahora",
+    "noneToEquipBody": "Los ítems que están en uso o que ya se gastaron no aparecen acá.",
     "staleTitle": "Datos desactualizados",
     "staleDefault": "Accounting no respondió; se muestra la última información conocida.",
     "lastRead": "Última lectura: {{ at }}",
     "retry": "volver a intentar",
     "emptyTitle": "Todavía no tenés ítems",
     "emptyBody": "Los ítems se consiguen completando desafíos.",
-    "state": "Estado",
-    "type": "Tipo",
-    "appliesTo": "Aplica a",
-    "uses": "Usos",
     "page": "INVENTARIO",
     "back": "◀ Volver",
     "loading": "Cargando inventario...",
@@ -22498,7 +22537,8 @@
       "pointsSum": "Los puntos suman {{ total }}: tienen que sumar exactamente 100 para poder guardar.",
       "review": "Revisar",
       "moreErrors": "…y {{ count }} más",
-      "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar)."
+      "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar).",
+      "stateBannerAria": "Estado del YAML"
     },
     "limitsEdit": {
       "title": "Perfil y límites",
@@ -24276,6 +24316,8 @@
     },
     "respond": {
       "sectionLabel": "Sección {{ n }}",
+      "subtitle": "{{ subject }} • UTN FRC",
+      "subtitleFallback": "Universidad Tecnológica Nacional",
       "successAllToastBody": "Muchas gracias por tu evaluación. Has completado todas las encuestas obligatorias.",
       "title": "Encuesta de Satisfacción",
       "loading": "Cargando formulario de evaluación...",
@@ -24295,7 +24337,8 @@
       "successToastBody": "Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.",
       "errorToastTitle": "No pudimos enviar tu evaluación",
       "errorToastBody": "Tus respuestas no se perdieron. Revisá tu conexión y volvé a intentar.",
-      "noCohort": "Identificador de cohorte no especificado."
+      "noCohort": "Identificador de cohorte no especificado.",
+      "scaleHint": "Calificá de 1 a 5 estrellas"
     },
     "matrix": {
       "label": "Matriz de evaluación",

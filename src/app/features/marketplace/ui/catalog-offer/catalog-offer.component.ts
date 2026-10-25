@@ -48,6 +48,7 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
         class="art-icon"
         [kind]="offer().kind"
         [tier]="offer().tier"
+        [variant]="offer().variant"
         [size]="artSize()"
       />
     </ng-template>

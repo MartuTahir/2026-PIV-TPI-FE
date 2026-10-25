@@ -1,0 +1,104 @@
+/* The dock sits one step above the board (the alternate surface token), so it reads as the place
+   where the choices end up in every theme and appearance, without forcing a dark scene. */
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface-alt);
+  color: var(--text-primary);
+}
+
+@media (width > 760px) {
+  :host {
+    position: sticky;
+    top: var(--space-4);
+  }
+}
+
+.sec {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.sec + .sec {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.label {
+  margin: 0;
+  font-size: var(--fs-micro);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.lives {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.lives-label {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.tally {
+  margin: 0;
+  font-size: var(--fs-micro);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.group-count {
+  font-size: var(--fs-micro);
+  color: var(--text-muted);
+}
+
+.team.saving {
+  opacity: 0.55;
+}
+
+.team {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note {
+  margin: 0;
+  font-size: var(--fs-micro);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.note.alert {
+  color: var(--accent-gold);
+}
+
+.action {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}

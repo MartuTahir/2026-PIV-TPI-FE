@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import en from '../../../assets/i18n/en.json';
 import es from '../../../assets/i18n/es.json';
+import pt from '../../../assets/i18n/pt.json';
 
 /** Flattens a nested dictionary into dot-separated keys, e.g. `navbar.items.chat`. */
 function flattenKeys(node: unknown, prefix = ''): string[] {
@@ -28,9 +29,11 @@ function placeholdersOf(text: string): string[] {
 describe('translation dictionaries', () => {
   const esKeys = flattenKeys(es).sort();
   const enKeys = flattenKeys(en).sort();
+  const ptKeys = flattenKeys(pt).sort();
 
   it('define the same keys in every language', () => {
     expect(enKeys).toEqual(esKeys);
+    expect(ptKeys).toEqual(esKeys);
   });
 
   it('never use a {{ placeholder }} in English that the Spanish text does not take', () => {
@@ -49,7 +52,7 @@ describe('translation dictionaries', () => {
   });
 
   it('have no empty translations', () => {
-    for (const dictionary of [es, en]) {
+    for (const dictionary of [es, en, pt]) {
       const values = JSON.stringify(dictionary).match(/:\s*""/g);
       expect(values).toBeNull();
     }
@@ -73,12 +76,14 @@ describe('translation dictionaries', () => {
       for (const key of requiredKeys) {
         expect(esKeys).toContain(key);
         expect(enKeys).toContain(key);
+        expect(ptKeys).toContain(key);
       }
     });
 
     it('interpolates {{ path }} in contentPage.missing.frontendFile for both languages', () => {
       expect(es.contentPage.missing.frontendFile).toContain('{{ path }}');
       expect(en.contentPage.missing.frontendFile).toContain('{{ path }}');
+      expect(pt.contentPage.missing.frontendFile).toContain('{{ path }}');
     });
 
     it('interpolates {{ kind }} in practicalFrontend.badge and practicalFrontend.emptyFolder for both languages', () => {
@@ -86,6 +91,8 @@ describe('translation dictionaries', () => {
       expect(en.practicalFrontend.badge).toContain('{{ kind }}');
       expect(es.practicalFrontend.emptyFolder).toContain('{{ kind }}');
       expect(en.practicalFrontend.emptyFolder).toContain('{{ kind }}');
+      expect(pt.practicalFrontend.badge).toContain('{{ kind }}');
+      expect(pt.practicalFrontend.emptyFolder).toContain('{{ kind }}');
     });
   });
 });
