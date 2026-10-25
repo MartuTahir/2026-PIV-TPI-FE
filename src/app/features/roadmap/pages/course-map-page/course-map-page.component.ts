@@ -614,6 +614,8 @@ export class CourseMapPageComponent {
   readonly selectedEdgeId = signal<string | null>(null);
   /** Node waiting for the user's confirmation to be removed; kept apart from the selection. */
   readonly removeTarget = signal<{ sectionId: string; id: string; label: string } | null>(null);
+  /** Names of the nodes a delete would leave with no path from the start; empty when it can go. */
+  readonly removeOrphans = signal<readonly string[]>([]);
   readonly collapsed = signal<string[]>([]);
   readonly showMinimap = signal(true);
   /**
@@ -3338,6 +3340,22 @@ export class CourseMapPageComponent {
   requestRemoveSelected(): void {
     const s = this.selected();
     if (s?.kind !== 'node' || !s.sectionId || s.boundary) return;
+    // The backend refuses a delete that leaves content without a path from the start. Say it
+    // before asking, naming what would be orphaned, instead of letting the request fail.
+    const connections = this.store.connections();
+    const orphans = connections
+      .filter(connection => connection.nodeOriginId === s.id)
+      .map(connection => connection.nodeDestinationId)
+      .filter(dependent => {
+        const rest = prerequisitesOf(connections, dependent).filter(id => id !== s.id);
+        return rest.length === 0;
+      });
+    if (orphans.length > 0) {
+      this.removeOrphans.set(orphans.map(id => this.nodeNameOf(id)));
+      this.liveAnnouncement.set(this.i18n.t('courseMap.deleteBlockedTitle'));
+      return;
+    }
+    this.removeOrphans.set([]);
     this.removeTarget.set({ sectionId: s.sectionId, id: s.id, label: s.label });
   }
 

@@ -799,6 +799,22 @@
             />
           </div>
 
+          @if (removeOrphans().length > 0) {
+            <generic-callout
+              tone="warning"
+              density="compact"
+              class="side-note"
+              [title]="'courseMap.deleteBlockedTitle' | t"
+            >
+              <p class="side-text">
+                {{ 'courseMap.deleteBlockedBody' | t: { names: removeOrphans().join(', ') } }}
+              </p>
+              <generic-button variant="secondary" size="sm" (click)="removeOrphans.set([])">
+                {{ 'common.actions.close' | t }}
+              </generic-button>
+            </generic-callout>
+          }
+
           <generic-disclosure
             class="side-fold"
             flush

@@ -18091,6 +18091,8 @@
     "edit": "Edit",
     "delete": "Delete",
     "deleteConfirmTitle": "Delete this node?",
+    "deleteBlockedTitle": "This node cannot be deleted",
+    "deleteBlockedBody": "It would leave these without a path from the start: {{ names }}. Connect that content to the rest of the path and try again.",
     "deleteConfirmMessage": "You are about to delete \"{{ name }}\" from the roadmap. This cannot be undone.",
     "moveUp": "↑ Move up",
     "moveDown": "↓ Move down",

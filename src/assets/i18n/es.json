@@ -18091,6 +18091,8 @@
     "edit": "Editar",
     "delete": "Borrar",
     "deleteConfirmTitle": "¿Borrar este nodo?",
+    "deleteBlockedTitle": "No se puede borrar este nodo",
+    "deleteBlockedBody": "Dejaría sin camino desde el inicio a: {{ names }}. Conectá ese contenido con el resto del recorrido y volvé a intentar.",
     "deleteConfirmMessage": "Vas a borrar «{{ name }}» del roadmap. Esta acción no se puede deshacer.",
     "moveUp": "↑ Subir",
     "moveDown": "↓ Bajar",
