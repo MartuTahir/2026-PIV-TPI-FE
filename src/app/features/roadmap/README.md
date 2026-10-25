@@ -248,6 +248,15 @@ editor de lista redirigen ahí.
 - **Pendiente — plantilla**: `RoadmapStore.initFromTemplate` llama a `init-mvp`, que el back ya no tiene; no se
   usa desde la UI y se puede borrar.
 
+## Requerimiento del editor de grafo unificado
+
+La especificación del editor docente está documentada en dos archivos complementarios:
+
+- [Requerimiento de integración](../../../../docs/roadmap/graph-editor-requirements.md): alcance, diferencias con la implementación actual, reglas vigentes y criterios de aceptación específicos del repositorio.
+- [Handoff completo de implementación](../../../../docs/roadmap/graph-editor-handoff.md): composición visual, interacciones, casos extremos, modelos propuestos, fixture, pruebas y código de referencia de la visualización.
+
+El requerimiento de integración prevalece sobre las suposiciones históricas del prototipo. Documentar esta pantalla no significa que ya esté implementada ni que su contrato completo esté desplegado en el backend.
+
 ## Pendiente para integrarlo en el monolito
 
 - **Datos**: reemplazar los adaptadores `InMemory*` por adaptadores HTTP con `HttpGenericService` y mapear
