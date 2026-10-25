@@ -2,11 +2,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal, type Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { NEVER, Observable } from 'rxjs';
 
 import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import type {
   CohortCommunity,
@@ -155,8 +157,15 @@ describe('ModerationPageComponent', () => {
               pageQuery = source;
               return pageResource;
             }),
+            moderationAuditPage: vi.fn((): FakeResource<ReportPage> => fakeResource<ReportPage>()),
             resolveReport,
             moderate,
+          },
+        },
+        {
+          provide: MiniProfileService,
+          useValue: {
+            get: (): Observable<never> => NEVER,
           },
         },
       ],
@@ -307,6 +316,29 @@ describe('ModerationPageComponent', () => {
 
     expect(tabSelector('RESOLVED').getAttribute('aria-selected')).toBe('true');
     expect(pageQuery()?.status).toBe('RESOLVED');
+  });
+
+  it('offers the audit tab when the user has canViewAudit', () => {
+    grant({ permissions: { ...PERMISSIONS, canViewAudit: true } });
+
+    expect(tabSelector('AUDIT')).not.toBeNull();
+  });
+
+  it('hides the audit tab when canViewAudit is false', () => {
+    grant({ permissions: { ...PERMISSIONS, canViewAudit: false } });
+
+    expect(host.querySelector('[data-tab-id="AUDIT"]')).toBeNull();
+  });
+
+  it('switches to the audit tab and renders the audit table component', () => {
+    grant();
+
+    tabSelector('AUDIT').click();
+    fixture.detectChanges();
+
+    expect(tabSelector('AUDIT').getAttribute('aria-selected')).toBe('true');
+    expect(host.querySelector('app-community-moderation-audit-table')).not.toBeNull();
+    expect(host.querySelector('app-community-moderation-table')).toBeNull();
   });
 
   it('shows the reports of the current page', () => {
