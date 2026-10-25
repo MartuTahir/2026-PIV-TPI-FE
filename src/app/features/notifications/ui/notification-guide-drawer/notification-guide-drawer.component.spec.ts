@@ -43,7 +43,7 @@ describe('NotificationGuideDrawerComponent', () => {
     await fixture.whenStable();
 
     expect(component.activeTab()).toBe('discord');
-    expect(host().textContent).toContain('Creación del Webhook');
+    expect(host().textContent).toContain('Invitar el bot de la facultad');
 
     component.onTabChange('personal');
     fixture.detectChanges();

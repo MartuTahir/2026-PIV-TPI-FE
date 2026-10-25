@@ -148,11 +148,13 @@ describe('ExternalGroupsService', () => {
     );
     expect(invite?.inviteUrl).toContain('discord.com/oauth2');
 
-    service.confirmDiscordInvite('course-1', { state: 's1', guildId: 'g1' }).subscribe();
+    service
+      .confirmDiscordInvite('course-1', { state: 's1', code: 'c1', guildId: 'g1' })
+      .subscribe();
     expect(httpStub.putEndpoint).toBe(
       '/notifications/courses/course-1/external-groups/discord/callback',
     );
-    expect(httpStub.putBody).toEqual({ state: 's1', guildId: 'g1' });
+    expect(httpStub.putBody).toEqual({ state: 's1', code: 'c1', guildId: 'g1' });
   });
 
   it('lists Discord channels', () => {

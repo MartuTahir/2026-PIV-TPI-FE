@@ -8,6 +8,7 @@ import {
   untracked,
   type WritableSignal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
@@ -68,6 +69,7 @@ function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
     DiscordMarkComponent,
     DiscordReturnDrawerComponent,
     NotificationGuideDrawerComponent,
+    RouterLink,
     TelegramMarkComponent,
     TPipe,
   ],
@@ -88,6 +90,9 @@ export class NotificationChannelsComponent {
   readonly isTelegramLinked = computed(() => this.preferences()?.telegramLinked ?? false);
   readonly telegramChatIdMasked = computed(() => this.preferences()?.telegramChatIdMasked ?? null);
   readonly isDiscordLinked = computed(() => this.preferences()?.discordLinked ?? false);
+  readonly isDiscordDmUnreachable = computed(
+    () => this.isDiscordLinked() && this.preferences()?.discordDmReachable === false,
+  );
 
   /** Categories the backend offers for personal channels, in catalog order. */
   readonly categories = computed<readonly NotificationCategory[]>(() => {

@@ -186,6 +186,11 @@ export class ExternalGroupsPanelComponent {
         this.invitingDiscord.set(false);
         this.discordInvite.set(result);
         this.discordReturnOpen.set(true);
+        try {
+          sessionStorage.setItem('discord_bot_course_id', courseId);
+        } catch {
+          // ignore
+        }
         openExternal(result.inviteUrl);
       },
       error: () => {
@@ -210,14 +215,18 @@ export class ExternalGroupsPanelComponent {
     }
     const fallbackState = extractStateFromAuthorizeUrl(issued.inviteUrl);
     const parsed = parseDiscordReturn(pasted, fallbackState);
-    if (!parsed.state || !parsed.guildId) {
+    if (!parsed.state || !parsed.code) {
       this.discordReturnError.set('notifications.discordReturn.invalidBot');
       return;
     }
     this.confirmingDiscord.set(true);
     this.discordReturnError.set(null);
     this.groupsApi
-      .confirmDiscordInvite(courseId, { state: parsed.state, guildId: parsed.guildId })
+      .confirmDiscordInvite(courseId, {
+        state: parsed.state,
+        code: parsed.code,
+        guildId: parsed.guildId ?? undefined,
+      })
       .subscribe({
         next: () => {
           this.confirmingDiscord.set(false);
