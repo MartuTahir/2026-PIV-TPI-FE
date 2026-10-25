@@ -1,19 +1,34 @@
 @let current = appeal();
 @switch (stage()) {
   @case ('PENDING') {
-    <generic-callout tone="info" [title]="'theoretical.appeal.pending.title' | t">
+    <generic-callout
+      data-outcome
+      tabindex="-1"
+      tone="info"
+      [title]="'theoretical.appeal.pending.title' | t"
+    >
       <p>{{ 'theoretical.appeal.pending.text' | t }}</p>
       <p class="quote">{{ current?.reason }}</p>
     </generic-callout>
   }
   @case ('UPHELD') {
-    <generic-callout tone="info" [title]="'theoretical.appeal.upheld.title' | t">
+    <generic-callout
+      data-outcome
+      tabindex="-1"
+      tone="info"
+      [title]="'theoretical.appeal.upheld.title' | t"
+    >
       <p>{{ 'theoretical.appeal.upheld.text' | t: { points: previousLabel() } }}</p>
       <p class="quote">{{ current?.teacherResponse }}</p>
     </generic-callout>
   }
   @case ('MODIFIED') {
-    <generic-callout tone="success" [title]="'theoretical.appeal.modified.title' | t">
+    <generic-callout
+      data-outcome
+      tabindex="-1"
+      tone="success"
+      [title]="'theoretical.appeal.modified.title' | t"
+    >
       <p>
         {{ 'theoretical.appeal.modified.text' | t: { before: previousLabel(), after: newLabel() } }}
       </p>
@@ -21,7 +36,12 @@
     </generic-callout>
   }
   @case ('UNKNOWN') {
-    <generic-callout tone="warning" [title]="'theoretical.appeal.unknown.title' | t">
+    <generic-callout
+      data-outcome
+      tabindex="-1"
+      tone="warning"
+      [title]="'theoretical.appeal.unknown.title' | t"
+    >
       <p>{{ 'theoretical.appeal.unknown.text' | t }}</p>
     </generic-callout>
   }

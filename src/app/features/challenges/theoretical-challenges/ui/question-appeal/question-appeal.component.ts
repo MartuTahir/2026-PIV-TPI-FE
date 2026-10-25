@@ -3,11 +3,14 @@ import {
   Component,
   ElementRef,
   Injector,
+  afterNextRender,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericTextarea } from '@2026-p4-fe/ui';
@@ -77,6 +80,24 @@ export class QuestionAppealComponent {
   protected readonly newLabel = computed(() => this.pointsLabel(this.appeal()?.newPoints));
 
   protected readonly maxLength = MAX_APPEAL_REASON_LENGTH;
+
+  constructor() {
+    // An appeal that arrives while the form is open is the one just sent: the form and the button
+    // that had the focus go away, so the focus moves to the state of the appeal.
+    effect(() => {
+      const sent = this.appeal() !== null;
+      untracked(() => {
+        if (sent && this.formOpen()) {
+          this.formOpen.set(false);
+          this.reason.set('');
+          afterNextRender(
+            () => this.host.nativeElement.querySelector<HTMLElement>('[data-outcome]')?.focus(),
+            { injector: this.injector },
+          );
+        }
+      });
+    });
+  }
 
   protected openForm(): void {
     this.formOpen.set(true);

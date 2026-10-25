@@ -98,6 +98,28 @@ describe('QuestionAppealComponent (HU122)', () => {
     expect(text()).toContain('Enviando...');
   });
 
+  it('moves the focus to the state of the appeal just sent', () => {
+    render({ canAppeal: true });
+    click('Apelar esta nota');
+    typeReason('Mencioné los tres conceptos');
+
+    fixture.componentRef.setInput('appeal', appeal());
+    fixture.detectChanges();
+    TestBed.tick();
+
+    const outcome = host().querySelector('[data-outcome]');
+    expect(outcome).not.toBeNull();
+    expect(document.activeElement).toBe(outcome);
+    expect(text()).not.toContain('Enviar apelación');
+  });
+
+  it('does not take the focus for an appeal that was already there', () => {
+    render({ appeal: appeal() });
+    TestBed.tick();
+
+    expect(document.activeElement).not.toBe(host().querySelector('[data-outcome]'));
+  });
+
   it('shows why the last appeal failed, even when it can no longer be appealed', () => {
     render({ canAppeal: false, errorMessage: 'El plazo para apelar venció el 01/10/2026.' });
 
