@@ -9,13 +9,47 @@
   gap: var(--page-gap);
 }
 
-/* The back link above the title and the tabs under it read as one header with the title row. */
-.page > app-back-link {
-  margin-bottom: calc(var(--space-1) - var(--page-gap));
+/* The header band: the back link, the title row and the tabs share the surface, from the top bar
+   down to the tabs' rule, so the header reads as one block and the content as what sits under it.
+   Each strip runs to the edges of the shell padding. */
+.page > app-back-link,
+.page > .head,
+.page > app-route-tabs {
+  margin-inline: calc(-1 * var(--shell-pad-inline));
+  padding-inline: var(--shell-pad-inline);
+  background: var(--tpi-surface);
 }
 
-.head + app-route-tabs {
-  margin-top: calc(var(--space-2) - var(--page-gap));
+.page > .head {
+  padding-bottom: var(--space-4);
+  border-bottom: var(--border-width) solid var(--border-subtle);
+}
+
+/* The band starts right under the top bar. */
+.page > :first-child {
+  margin-top: calc(-1 * var(--shell-pad-top));
+  padding-top: var(--space-4);
+}
+
+/* No gap inside the band: the strips touch. */
+.page > app-back-link + .head,
+.page > .head + app-route-tabs {
+  margin-top: calc(-1 * var(--page-gap));
+}
+
+.page > app-back-link + .head {
+  padding-top: var(--space-1);
+}
+
+/* With tabs, their own rule closes the band. */
+.page > .head:has(+ app-route-tabs) {
+  padding-bottom: var(--space-3);
+  border-bottom: 0;
+}
+
+/* The kit leaves room under the tab rule for content; in the band the rule is the band's edge. */
+.page > app-route-tabs ::ng-deep .tpi-tabs {
+  margin-bottom: 0;
 }
 
 .title-row {
@@ -50,14 +84,8 @@
   display: none;
 }
 
-/* The pinned strips run to the edges of the shell padding so the content scrolls under a full band. */
-.pinned {
-  margin-inline: calc(-1 * var(--shell-pad-inline));
-  padding-inline: var(--shell-pad-inline);
-  background: var(--bg-app);
-}
-
-/* Kept in view only where it leaves room to read: at 200% zoom or on a short screen it scrolls away. */
+/* The back link and the tabs stay in view; the title row scrolls away. Only where it leaves room to
+   read: at 200% zoom or on a short screen everything scrolls. */
 @media (height > 40rem) {
   .pinned {
     position: sticky;
