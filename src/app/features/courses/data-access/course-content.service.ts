@@ -217,12 +217,13 @@ export class CourseContentService {
     previousContentId: string,
     draft: CourseContentDraft,
   ): Observable<CourseContent> {
-    if (!this.relinkService) return this.publish(courseCohortId, draft, courseSectionId);
+    const relink = this.relinkService;
+    if (!relink) return this.publish(courseCohortId, draft, courseSectionId);
     return this.publish(courseCohortId, draft, courseSectionId).pipe(
       switchMap(replacement =>
-        this.relinkService.nodesLinking(courseCohortId, previousContentId).pipe(
+        relink.nodesLinking(courseCohortId, previousContentId).pipe(
           switchMap(nodes =>
-            this.relinkService.link(nodes, replacement.id).pipe(
+            relink.link(nodes, replacement.id).pipe(
               switchMap(() =>
                 this.deleteContent(previousContentId).pipe(
                   map(() => replacement),
@@ -231,7 +232,7 @@ export class CourseContentService {
                 ),
               ),
               catchError((error: unknown) =>
-                this.relinkService.link(nodes, previousContentId).pipe(
+                relink.link(nodes, previousContentId).pipe(
                   catchError(() => of([])),
                   switchMap(() => this.deleteContent(replacement.id)),
                   catchError(() => of(undefined)),
