@@ -15521,8 +15521,6 @@
         "scoreOutOf": "{{ score }} / {{ max }}",
         "noAttempts": "Ainda não há tentativas.",
         "previousAttempts": "Tentativas anteriores ( {{ count }} )",
-        "telemetry": "Ver telemetria",
-        "telemetryNamed": "Ver telemetria de {{ attempt }} em {{ challenge }}",
         "delivery": "Ver entrega",
         "deliveryNamed": "Veja o envio de {{ attempt }} em {{ challenge }}",
         "correct": "Entrega correta",
