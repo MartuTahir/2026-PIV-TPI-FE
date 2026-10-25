@@ -154,8 +154,8 @@ function errorCode(error: unknown): string | undefined {
               <app-help-hint [topic]="help.sectionVisibility" />
             }
           </span>
-          @if (canWrite()) {
-            @if (commissionOptions().length > 1 || hasMultipleRoadmaps()) {
+          <div class="content-toolbar">
+            @if (canWrite() && (commissionOptions().length > 1 || hasMultipleRoadmaps())) {
               <div class="content-toolbar-filters">
                 @if (commissionOptions().length > 1) {
                   <generic-select
@@ -177,8 +177,8 @@ function errorCode(error: unknown): string | undefined {
                 }
               </div>
             }
-            <ng-container ngProjectAs="[actions]">
-              <div class="content-toolbar-actions">
+            <div class="content-toolbar-actions">
+              @if (canWrite()) {
                 <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                   {{ 'courses.general.newSection' | t }}
                 </generic-button>
@@ -188,27 +188,25 @@ function errorCode(error: unknown): string | undefined {
                   [items]="workspaceItems()"
                   (itemSelect)="onWorkspaceAction($event)"
                 />
-              </div>
-            </ng-container>
-          }
-          <ng-container ngProjectAs="[actions]">
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="sections().length === 0"
-              (click)="setAllSectionsExpanded(true)"
-            >
-              {{ 'courses.general.expandAll' | t }}
-            </generic-button>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="sections().length === 0"
-              (click)="setAllSectionsExpanded(false)"
-            >
-              {{ 'courses.general.collapseAll' | t }}
-            </generic-button>
-          </ng-container>
+              }
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="sections().length === 0"
+                (click)="setAllSectionsExpanded(true)"
+              >
+                {{ 'courses.general.expandAll' | t }}
+              </generic-button>
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="sections().length === 0"
+                (click)="setAllSectionsExpanded(false)"
+              >
+                {{ 'courses.general.collapseAll' | t }}
+              </generic-button>
+            </div>
+          </div>
         </app-course-tab-header>
       }
 
@@ -380,9 +378,14 @@ function errorCode(error: unknown): string | undefined {
       align-items: center;
       gap: var(--space-2);
     }
+    .content-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
     .content-toolbar-actions {
       display: flex;
-      flex: 1 1 auto;
       flex-wrap: wrap;
       align-items: center;
       justify-content: flex-end;
