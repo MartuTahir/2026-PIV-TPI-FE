@@ -18505,9 +18505,23 @@
     "positionEnd": "Último de la unidad (después de «{{ name }}»)"
   },
   "courseMap": {
+    "zoneInCourses": "Esta subsección viene de General: su nombre se edita y se borra allá.",
+    "newNodeHereZone": "+ Nodo en esta subsección",
+    "subsectionBadge": "Subsección",
+    "backToSection": "Volver a {{ name }}",
+    "subsectionsTitle": "Subsecciones ({{ n }})",
+    "subsectionsAria": "Subsecciones de {{ name }}",
+    "subsectionsEmpty": "Todavía no tiene subsecciones.",
+    "subsectionMeta": "Nodos: {{ nodes }} · Subsecciones: {{ zones }}",
+    "renameZone": "Editar nombre",
+    "renameZoneOf": "Editar el nombre de {{ name }}",
+    "saveZoneName": "Guardar nombre",
+    "zoneDeleteTitle": "¿Borrar la subsección?",
+    "zoneDeleteMessage": "Se dan de baja «{{ name }}» y sus nodos.",
+    "zoneDeleteInnerFirst": "Para borrarla, primero borrá las subsecciones que tiene adentro.",
     "zoneRules": "Reglas",
     "zoneRulesOf": "Reglas de la zona {{ name }}",
-    "newZone": "+ Zona",
+    "newZone": "+ Subsección",
     "newZoneOf": "Nueva zona de {{ name }}",
     "zoneName": "Nombre de la zona",
     "zoneNameHint": "Entre {{ min }} y {{ max }} caracteres",
@@ -18630,11 +18644,7 @@
     "shortcutsButton": "Atajos de teclado",
     "mentorAdvice": "Completá las actividades en orden para consolidar tus conocimientos antes del próximo desafío.",
     "nodesBadgeLabel": "{{ n }} nodos",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}",
-    "subsections": "Subsecciones de la unidad",
-    "subsectionNodes": "{{ name }} · Nodos: {{ n }}",
-    "newNodeInSubsection": "+ Desafío",
-    "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}"
   },
   "entityEditor": {
     "challengeList": {

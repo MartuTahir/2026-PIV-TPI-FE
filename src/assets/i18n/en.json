@@ -18505,9 +18505,23 @@
     "positionEnd": "Last in the unit (after “{{ name }}”)"
   },
   "courseMap": {
+    "zoneInCourses": "This subsection comes from General: its name is edited and it is deleted there.",
+    "newNodeHereZone": "+ Node in this subsection",
+    "subsectionBadge": "Subsection",
+    "backToSection": "Back to {{ name }}",
+    "subsectionsTitle": "Subsections ({{ n }})",
+    "subsectionsAria": "Subsections of {{ name }}",
+    "subsectionsEmpty": "It has no subsections yet.",
+    "subsectionMeta": "Nodes: {{ nodes }} · Subsections: {{ zones }}",
+    "renameZone": "Edit name",
+    "renameZoneOf": "Edit the name of {{ name }}",
+    "saveZoneName": "Save name",
+    "zoneDeleteTitle": "Delete the subsection?",
+    "zoneDeleteMessage": "«{{ name }}» and its nodes are removed.",
+    "zoneDeleteInnerFirst": "To delete it, first delete the subsections inside it.",
     "zoneRules": "Rules",
     "zoneRulesOf": "Rules of the zone {{ name }}",
-    "newZone": "+ Zone",
+    "newZone": "+ Subsection",
     "newZoneOf": "New zone of {{ name }}",
     "zoneName": "Zone name",
     "zoneNameHint": "Between {{ min }} and {{ max }} characters",
@@ -18630,11 +18644,7 @@
     "shortcutsButton": "Keyboard shortcuts",
     "mentorAdvice": "Complete activities in order to reinforce your knowledge before the next challenge.",
     "nodesBadgeLabel": "{{ n }} nodes",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}",
-    "subsections": "Subsections of the unit",
-    "subsectionNodes": "{{ name }} · Nodes: {{ n }}",
-    "newNodeInSubsection": "+ Challenge",
-    "newNodeInSubsectionOf": "Add a challenge to the subsection {{ name }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}"
   },
   "entityEditor": {
     "challengeList": {

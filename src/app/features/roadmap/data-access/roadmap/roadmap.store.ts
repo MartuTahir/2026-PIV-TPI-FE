@@ -23,6 +23,7 @@ import {
   GroupSelection,
   ItemEffect,
   MaterialChoices,
+  MaterialSection,
   NewActivity,
   NewSection,
   PrerequisiteMode,
@@ -595,7 +596,14 @@ export class RoadmapStore {
   loadMaterials(): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
-    const sections = this.sections().map(section => ({ id: section.id, name: section.name }));
+    const sections = withSubsections(this.sections()).map(
+      ({ id, name, courseSectionId, parentSectionId }): MaterialSection => ({
+        id,
+        name,
+        courseSectionId,
+        parentSectionId,
+      }),
+    );
     // A newer read (another course, or another retry) wins: the previous request is cancelled,
     // so its late answer never overwrites the materials on screen.
     this.materialsRequest?.unsubscribe();
@@ -879,14 +887,21 @@ export class RoadmapStore {
   }
 
   /**
-   * Unit of the open roadmap that a Courses section became (HU-36). They are paired by name, as
-   * the sync keeps each unit named after its section and the roadmap does not carry the section
-   * id. Undefined when no unit or more than one shares the name, so a wrong unit is never guessed.
+   * Unit or zone of the open roadmap that a Courses section became (HU-36, HU-58). Zones hold
+   * their own nodes at any depth, so the lookup covers the whole tree. The anchor is the
+   * Courses id when the backend sends it (`courseSectionId`); otherwise the name, which the
+   * sync keeps equal to its section. Undefined when nothing matches or more than one does, so a
+   * wrong section is never guessed.
    */
-  unitOfCourseSection(sectionTitle: string): Section | undefined {
+  unitOfCourseSection(sectionTitle: string, courseSectionId?: string): Section | undefined {
+    const sections = withSubsections(this.sections());
+    if (courseSectionId) {
+      const anchored = sections.filter(section => section.courseSectionId === courseSectionId);
+      if (anchored.length > 0) return anchored.length === 1 ? anchored[0] : undefined;
+    }
     const name = sectionTitle.trim().toLowerCase();
-    const units = this.sections().filter(u => u.name.trim().toLowerCase() === name);
-    return units.length === 1 ? units[0] : undefined;
+    const named = sections.filter(section => section.name.trim().toLowerCase() === name);
+    return named.length === 1 ? named[0] : undefined;
   }
 
   addActivity(sectionId: string, dto: NewActivity, onOk: () => void = noop): void {

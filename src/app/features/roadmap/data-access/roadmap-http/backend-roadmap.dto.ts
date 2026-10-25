@@ -130,6 +130,8 @@ export interface BackendSectionResponse {
   subsections?: BackendSectionResponse[] | null;
   /** Unit that holds this subsection (HU-58); null or absent on a unit. */
   parentSectionId?: string | null;
+  /** Courses section it mirrors (HU-36, HU-58); null or absent when it is the roadmap's own. */
+  courseSectionId?: string | null;
 }
 
 /**
