@@ -1082,6 +1082,7 @@
     },
     "teacher": {
       "back": "Voltar ao rastreamento",
+      "crumbTracking": "Rastreamento",
       "openDelivery": "Ver entrega",
       "tabs": {
         "summary": {
