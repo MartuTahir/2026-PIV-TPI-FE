@@ -20554,6 +20554,18 @@
     }
   },
   "notifications": {
+    "chat": {
+      "someone": "Alguien",
+      "news": "Novedad en el chat",
+      "group": "{{ name }} publicó en el canal grupal",
+      "direct": "{{ name }} te envió un mensaje"
+    },
+    "externalGroupLinks": {
+      "label": "Grupos externos del curso",
+      "title": "Grupos del curso",
+      "telegram": "Unirme a Telegram",
+      "discord": "Unirme a Discord"
+    },
     "categories": {
       "CHALLENGES": "Desafíos",
       "COURSES": "Cursos",
