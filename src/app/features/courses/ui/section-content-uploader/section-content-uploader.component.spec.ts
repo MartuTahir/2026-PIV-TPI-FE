@@ -48,6 +48,20 @@ describe('SectionContentUploaderComponent (HU-69, #582)', () => {
     expect(host.querySelector('generic-drawer')).toBeNull();
   });
 
+  it('keeps the upload status region mounted before and during publication', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const statusRegion = host.querySelector<HTMLElement>('[role="status"][aria-live="polite"]');
+    expect(statusRegion).not.toBeNull();
+
+    fixture.componentRef.setInput('publishing', true);
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="status"][aria-live="polite"]')).toBe(statusRegion);
+    expect(statusRegion?.textContent).toContain(
+      'Estamos subiendo y confirmando el recurso. No cierres esta página.',
+    );
+  });
+
   it('renders one primary publish action for each active content type', () => {
     const host = fixture.nativeElement as HTMLElement;
     component.onTypeChange('LINK');

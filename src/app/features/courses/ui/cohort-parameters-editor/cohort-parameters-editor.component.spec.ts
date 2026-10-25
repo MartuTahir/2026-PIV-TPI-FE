@@ -2,7 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { CohortParametersConfiguration } from '../../data-access/cohort-parameters.models';
+import type {
+  CohortParameterKey,
+  CohortParametersConfiguration,
+} from '../../data-access/cohort-parameters.models';
 import { CohortParametersEditorComponent } from './cohort-parameters-editor.component';
 
 describe('CohortParametersEditorComponent', () => {
@@ -116,11 +119,12 @@ describe('CohortParametersEditorComponent', () => {
     expect(component.selectedKey()).toBeNull();
   });
   it('displays dynamic parameters returned by Courses without breaking and allows editing them', () => {
+    const parameterKey: CohortParameterKey = 't10.unit.characters_limit';
     const dynamicConfig: CohortParametersConfiguration = {
       courseCohortId: 'cohort-1',
       revision: 4,
       parameters: {
-        't10.unit.characters_limit': {
+        [parameterKey]: {
           value: 6,
           globalVersion: 1,
           mode: 'DEFAULT',
@@ -130,6 +134,7 @@ describe('CohortParametersEditorComponent', () => {
           updatedAt: null,
           name: 'Límite de personajes por unidad',
           description: 'Cantidad máxima de personajes',
+          valueType: 'INTEGER',
         },
       },
     };
@@ -145,7 +150,7 @@ describe('CohortParametersEditorComponent', () => {
     expect(component.selectedKey()).toBe('t10.unit.characters_limit');
   });
 
-  it('displays dynamic parameter without name/description gracefully using key as name', () => {
+  it('displays dynamic parameters without metadata using the key as the name', () => {
     const dynamicConfig: CohortParametersConfiguration = {
       courseCohortId: 'cohort-1',
       revision: 4,
@@ -167,35 +172,6 @@ describe('CohortParametersEditorComponent', () => {
     expect(rows[0]['key']).toBe('custom.key.without.meta');
     expect(rows[0]['name']).toBe('custom.key.without.meta');
     expect(rows[0]['description']).toBe('');
-  });
-  it('displays dynamic parameters returned by Courses without breaking and allows editing them', () => {
-    const dynamicConfig: CohortParametersConfiguration = {
-      courseCohortId: 'cohort-1',
-      revision: 4,
-      parameters: {
-        't10.unit.characters_limit': {
-          value: 6,
-          globalVersion: 1,
-          mode: 'DEFAULT',
-          overridden: false,
-          basedOnGlobalVersion: null,
-          updatedBy: null,
-          updatedAt: null,
-          name: 'Límite de personajes por unidad',
-          description: 'Cantidad máxima de personajes',
-        },
-      },
-    };
-
-    const rows = component.rows(dynamicConfig);
-    expect(rows.length).toBe(1);
-    expect(rows[0]['key']).toBe('t10.unit.characters_limit');
-    expect(rows[0]['name']).toBe('Límite de personajes por unidad');
-    expect(rows[0]['description']).toBe('Cantidad máxima de personajes');
-
-    component.runRowAction('t10.unit.characters_limit', 'edit');
-    fixture.detectChanges();
-    expect(component.selectedKey()).toBe('t10.unit.characters_limit');
   });
 
   it('displays dynamic parameter without name/description gracefully using key as name', () => {

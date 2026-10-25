@@ -10,12 +10,21 @@
     </generic-callout>
   }
 
-  @if (publishing()) {
-    <section class="upload-state" aria-live="polite" aria-busy="true">
-      <generic-spinner size="sm" [label]="'courses.resourcesEditor.publishing' | t" />
-      <p class="upload-hint">{{ 'courses.resourcesEditor.uploadingHint' | t }}</p>
-    </section>
-  } @else {
+  <section
+    class="upload-announcer"
+    role="status"
+    aria-live="polite"
+    [attr.aria-busy]="publishing()"
+  >
+    @if (publishing()) {
+      <div class="upload-state">
+        <generic-spinner size="sm" [label]="'courses.resourcesEditor.publishing' | t" />
+        <p class="upload-hint">{{ 'courses.resourcesEditor.uploadingHint' | t }}</p>
+      </div>
+    }
+  </section>
+
+  @if (!publishing()) {
     @if (allowedTypes().length > 1) {
       <div class="type-selector">
         <generic-segmented

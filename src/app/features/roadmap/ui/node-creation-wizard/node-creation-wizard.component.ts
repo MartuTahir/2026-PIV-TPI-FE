@@ -1001,10 +1001,9 @@ export class NodeCreationWizardComponent implements OnInit {
     });
   });
 
-  readonly effectiveCourseCohortId = computed(() => this.courseCohortId());
   readonly effectiveCourseSectionId = computed(() => this.courseSectionId() || this.sectionId());
   readonly canUploadDirectly = computed(
-    () => !!this.effectiveCourseCohortId() && !!this.effectiveCourseSectionId(),
+    () => !!this.courseCohortId() && !!this.effectiveCourseSectionId(),
   );
 
   readonly theorySourceOptions = computed<GenericSegmentedOption[]>(() => {
