@@ -10,9 +10,10 @@ export {
   timePartOf,
 } from './regional-format';
 export type { DateInput, NumberInput } from './regional-format';
-export { formatRelativeTime, relativeTimeParts } from './relative-time';
+export { formatRelativeParts, formatRelativeTime, relativeTimeParts } from './relative-time';
 export type {
   RelativeTimeLimits,
+  RelativeTimeOptions,
   RelativeTimeParts,
   RelativeTimeStyle,
   RelativeTimeUnit,

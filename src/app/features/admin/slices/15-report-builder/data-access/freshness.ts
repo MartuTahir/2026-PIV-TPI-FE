@@ -1,6 +1,6 @@
 import {
   RelativeTimeUnit,
-  formatRelativeTime,
+  formatRelativeParts,
   relativeTimeParts,
 } from '../../../../../core/format';
 import { DataFreshness, SourceFreshness } from '../../../data-access/reports.models';
@@ -104,7 +104,7 @@ export function humanDuration(minutes: number | null, locale = 'es'): string {
     return NEVER_PUBLISHED_TEXT;
   }
   // Minutes and hours are short ("hace 5 min", "hace 2 h"); days are spelled out ("hace 3 días").
-  return formatRelativeTime(
+  return formatRelativeParts(
     { value: -parts.value, unit: RELATIVE_UNITS[parts.unit] },
     locale,
     parts.unit === 'days' ? 'long' : 'short',

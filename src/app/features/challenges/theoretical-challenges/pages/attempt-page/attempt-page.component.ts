@@ -567,6 +567,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       <!-- HU97: the student picks the view in a modal over the page, which shows behind it what they
            get with the option that is marked. It does not close by itself: the pick is the way on. -->
       <generic-modal
+        [closeLabel]="'common.actions.close' | t"
         class="mode-modal"
         size="xl"
         [open]="true"
