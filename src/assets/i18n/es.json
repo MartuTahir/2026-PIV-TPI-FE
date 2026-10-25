@@ -20931,6 +20931,101 @@
       "errorTitle": "No se pudo asignar el destino",
       "saveFailed": "No se pudo guardar el destino. Probá de nuevo.",
       "unavailable": "El destino elegido ya no está disponible. Elegí otro y probá de nuevo."
+    },
+    "listTools": {
+      "searchPlaceholder": "Nombre, {{ classPlural }} o {{ methodsLabel }}",
+      "searchAriaLabel": "Buscar pruebas",
+      "onlyErrors": "Solo con errores",
+      "showingCount": "Mostrando {{ shown }} de {{ total }}",
+      "bulkButton": "Aplicar a todas ▾",
+      "bulkMenu": {
+        "ariaLabel": "Acciones para todas las pruebas",
+        "changeMode": "Cambiar el modo de puntaje…",
+        "changeVisibility": "Cambiar qué ve el alumno…"
+      },
+      "addMenu": {
+        "primary": "Agregar prueba",
+        "ariaLabel": "Más formas de agregar pruebas",
+        "byClass": "Una por cada {{ classPlural }} del repo…",
+        "byClassMax": "Una por cada {{ classPlural }} del repo… (máximo de 100 alcanzado)",
+        "import": "Importar desde archivo…",
+        "importMax": "Importar desde archivo… (máximo de 100 alcanzado)"
+      },
+      "emptySearch": {
+        "title": "Ninguna prueba coincide.",
+        "subtitle": "Probá con otra búsqueda.",
+        "clear": "Limpiar filtros"
+      },
+      "emptyInitial": {
+        "title": "Todavía no hay pruebas.",
+        "subtitle": "Cada prueba agrupa tests del desafío y vale una parte de los 100 puntos.",
+        "byClass": "Crear una prueba por cada {{ classPlural }} del repo",
+        "add": "Agregar una prueba",
+        "import": "Importar desde archivo"
+      },
+      "bulkDialog": {
+        "titleMode": "Cambiar el modo de puntaje",
+        "titleVis": "Cambiar qué ve el alumno",
+        "helpModeFiltered": "Se aplica a las pruebas que muestra el filtro ({{ count }}).",
+        "helpModeAll": "Se aplica a todas las pruebas ({{ count }}).",
+        "labelMode": "Modo de puntaje",
+        "labelVis": "El alumno ve",
+        "okButton": "Aplicar a {{ count }} {{ testLabel }}",
+        "okButtonEmpty": "Aplicar",
+        "testSingular": "prueba",
+        "testPlural": "pruebas",
+        "cancel": "Cancelar"
+      },
+      "byClassDialog": {
+        "title": "Crear una prueba por cada {{ what }} del repo",
+        "help": "Se crea una prueba por cada {{ what }} que marques, con todos sus {{ methodsLabel }}, modo proporcional y el detalle visible para el alumno. Los puntos que faltan para llegar a 100 se reparten en partes iguales entre las nuevas. Después podés ajustar lo que quieras.",
+        "allExist": "Ya hay pruebas para todas las {{ classPlural }} del repo.",
+        "selectAll": "Marcar todas",
+        "selectNone": "Ninguna",
+        "groupAriaLabel": "{{ classPlural }} disponibles",
+        "summaryWillCreate": "Se van a crear {{ count }} {{ testLabel }}.",
+        "summaryMustSelect": "Marcá al menos una.",
+        "summaryOver": "Solo caben {{ room }} más: el máximo es 100 pruebas. Desmarcá {{ excess }}.",
+        "okButton": "Crear {{ count }} {{ testLabel }}",
+        "okButtonEmpty": "Crear",
+        "cancel": "Cancelar"
+      },
+      "importDialog": {
+        "title": "Importar pruebas desde un archivo",
+        "help": "Cargá muchas pruebas de una vez con un archivo .json o .csv. Cada fila define nombre, {{ classLabel }}, {{ methodsLabel }}, puntos, puntaje y visibilidad. No hace falta un ID: el sistema se lo asigna. Si ponés una ref y esa prueba ya existe, se actualiza en vez de duplicarse, así podés volver a importar el mismo archivo sin crear copias.",
+        "downloadJson": "Descargar plantilla JSON",
+        "downloadCsv": "Descargar plantilla CSV",
+        "dropzonePrompt": "Arrastrá un archivo acá o elegilo desde tu equipo",
+        "replaceWarning": "Se van a reemplazar los datos de {{ count }} {{ testLabel }} (nombre, métodos, puntos, modo y visibilidad). Podés deshacerlo después.",
+        "existingSingular": "prueba existente",
+        "existingPlural": "pruebas existentes",
+        "summaryReady": "{{ count }} {{ testLabel }} ({{ added }} nuevas, {{ updated }} actualizaciones)",
+        "summaryOmitted": " · {{ count }} con errores, se omiten",
+        "badgeNew": "Nueva",
+        "badgeUpdate": "Actualiza",
+        "badgeError": "Con errores",
+        "tableNumber": "#",
+        "tableName": "Nombre",
+        "tableClass": "Clase",
+        "tableMethods": "Métodos",
+        "tablePoints": "Puntos",
+        "tableStatus": "Qué pasa",
+        "okButton": "Importar {{ count }} {{ testLabel }}",
+        "okButtonEmpty": "Importar",
+        "cancel": "Cancelar"
+      },
+      "undo": {
+        "deleted": "Prueba «{{ name }}» eliminada.",
+        "deletedMultiple": "{{ count }} pruebas eliminadas.",
+        "bulkMode": "Cambiaste el modo de puntaje en {{ count }} pruebas.",
+        "bulkVis": "Cambiaste qué ve el alumno en {{ count }} pruebas.",
+        "imported": "Importación: {{ added }} nuevas y {{ updated }} actualizadas.",
+        "created": "Se crearon {{ count }} pruebas.",
+        "split": "Puntos repartidos en partes iguales.",
+        "button": "Deshacer",
+        "closeAriaLabel": "Cerrar aviso",
+        "pendingCount": " ({{ count }} en espera)"
+      }
     }
   },
   "studentAttempts": {

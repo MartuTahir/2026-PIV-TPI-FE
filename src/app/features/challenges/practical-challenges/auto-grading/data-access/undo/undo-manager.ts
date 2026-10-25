@@ -1,0 +1,87 @@
+import { TestCard } from '../cards/test-card.model';
+
+export interface UndoSnapshot {
+  readonly cards: readonly TestCard[];
+  readonly retiredIds: readonly string[];
+}
+
+export interface UndoEntry {
+  readonly id: string;
+  readonly message: string;
+  readonly snapshot: UndoSnapshot;
+}
+
+let nextUndoId = 0;
+
+/**
+ * Creates an immutable snapshot of cards and retiredIds.
+ *
+ * @param cards collection of cards to preserve
+ * @param retiredIds reserved retired ids
+ * @returns deep copied snapshot
+ */
+export function captureSnapshot(
+  cards: readonly TestCard[],
+  retiredIds: readonly string[],
+): UndoSnapshot {
+  return {
+    cards: cards.map(c => ({
+      ...c,
+      methods: [...c.methods],
+    })),
+    retiredIds: [...retiredIds],
+  };
+}
+
+/**
+ * Pushes a new undo entry onto the stack.
+ *
+ * @param stack current stack
+ * @param message description of the action
+ * @param snapshot saved state to restore
+ * @returns updated stack with new entry on top
+ */
+export function pushUndo(
+  stack: readonly UndoEntry[],
+  message: string,
+  snapshot: UndoSnapshot,
+): readonly UndoEntry[] {
+  const entry: UndoEntry = {
+    id: `undo-${++nextUndoId}`,
+    message,
+    snapshot,
+  };
+  return [...stack, entry];
+}
+
+/**
+ * Pops the most recent undo entry from the stack.
+ *
+ * @param stack current stack
+ * @returns object with popped entry (or null if empty) and remaining stack
+ */
+export function popUndo(stack: readonly UndoEntry[]): {
+  readonly entry: UndoEntry | null;
+  readonly remaining: readonly UndoEntry[];
+} {
+  if (stack.length === 0) {
+    return { entry: null, remaining: [] };
+  }
+  const entry = stack[stack.length - 1];
+  const remaining = stack.slice(0, stack.length - 1);
+  return { entry, remaining };
+}
+
+/**
+ * Formats the undo notification message, appending count if more than 1 action is queued.
+ *
+ * @param entry current top undo entry
+ * @param stackLength total number of undo entries currently in stack
+ * @returns formatted text string
+ */
+export function formatUndoMessage(entry: UndoEntry, stackLength: number): string {
+  if (stackLength > 1) {
+    return `${entry.message} (${stackLength} para deshacer)`;
+  }
+  return entry.message;
+}

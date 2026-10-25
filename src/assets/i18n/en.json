@@ -20931,6 +20931,101 @@
       "errorTitle": "The target could not be assigned",
       "saveFailed": "The target could not be saved. Try again.",
       "unavailable": "The chosen target is no longer available. Pick another one and try again."
+    },
+    "listTools": {
+      "searchPlaceholder": "Name, {{ classPlural }} or {{ methodsLabel }}",
+      "searchAriaLabel": "Search tests",
+      "onlyErrors": "Errors only",
+      "showingCount": "Showing {{ shown }} of {{ total }}",
+      "bulkButton": "Apply to all ▾",
+      "bulkMenu": {
+        "ariaLabel": "Actions for all tests",
+        "changeMode": "Change scoring mode…",
+        "changeVisibility": "Change student visibility…"
+      },
+      "addMenu": {
+        "primary": "Add test",
+        "ariaLabel": "More ways to add tests",
+        "byClass": "One per each {{ classPlural }} in repo…",
+        "byClassMax": "One per each {{ classPlural }} in repo… (maximum 100 reached)",
+        "import": "Import from file…",
+        "importMax": "Import from file… (maximum 100 reached)"
+      },
+      "emptySearch": {
+        "title": "No tests match.",
+        "subtitle": "Try a different search query.",
+        "clear": "Clear filters"
+      },
+      "emptyInitial": {
+        "title": "There are no tests yet.",
+        "subtitle": "Each test groups suite tests and is worth a share of the 100 points.",
+        "byClass": "Create a test per each {{ classPlural }} in repo",
+        "add": "Add a test",
+        "import": "Import from file"
+      },
+      "bulkDialog": {
+        "titleMode": "Change scoring mode",
+        "titleVis": "Change student visibility",
+        "helpModeFiltered": "Applies to filtered tests ({{ count }}).",
+        "helpModeAll": "Applies to all tests ({{ count }}).",
+        "labelMode": "Scoring mode",
+        "labelVis": "Student sees",
+        "okButton": "Apply to {{ count }} {{ testLabel }}",
+        "okButtonEmpty": "Apply",
+        "testSingular": "test",
+        "testPlural": "tests",
+        "cancel": "Cancel"
+      },
+      "byClassDialog": {
+        "title": "Create a test per each {{ what }} in repo",
+        "help": "Creates a test for each {{ what }} you select, with all its {{ methodsLabel }}, proportional scoring and detail visible to the student. Remaining points up to 100 are split equally among new tests. You can adjust them later.",
+        "allExist": "Tests already exist for all {{ classPlural }} in the repository.",
+        "selectAll": "Select all",
+        "selectNone": "Select none",
+        "groupAriaLabel": "Available {{ classPlural }}",
+        "summaryWillCreate": "{{ count }} {{ testLabel }} will be created.",
+        "summaryMustSelect": "Select at least one.",
+        "summaryOver": "Only {{ room }} more fit: the maximum is 100 tests. Deselect {{ excess }}.",
+        "okButton": "Create {{ count }} {{ testLabel }}",
+        "okButtonEmpty": "Create",
+        "cancel": "Cancel"
+      },
+      "importDialog": {
+        "title": "Import tests from file",
+        "help": "Load many tests at once using a .json or .csv file. Each row defines name, {{ classLabel }}, {{ methodsLabel }}, points, scoring, and visibility. No ID required: the system assigns it. If you provide a ref and that test already exists, it updates instead of duplicating so you can re-import the file safely.",
+        "downloadJson": "Download JSON template",
+        "downloadCsv": "Download CSV template",
+        "dropzonePrompt": "Drag a file here or browse from your computer",
+        "replaceWarning": "Data will be replaced for {{ count }} {{ testLabel }} (name, methods, points, mode and visibility). You can undo this afterwards.",
+        "existingSingular": "existing test",
+        "existingPlural": "existing tests",
+        "summaryReady": "{{ count }} {{ testLabel }} ({{ added }} new, {{ updated }} updates)",
+        "summaryOmitted": " · {{ count }} with errors, omitted",
+        "badgeNew": "New",
+        "badgeUpdate": "Updates",
+        "badgeError": "Errors",
+        "tableNumber": "#",
+        "tableName": "Name",
+        "tableClass": "Class",
+        "tableMethods": "Methods",
+        "tablePoints": "Points",
+        "tableStatus": "Status",
+        "okButton": "Import {{ count }} {{ testLabel }}",
+        "okButtonEmpty": "Import",
+        "cancel": "Cancel"
+      },
+      "undo": {
+        "deleted": "Test «{{ name }}» deleted.",
+        "deletedMultiple": "{{ count }} tests deleted.",
+        "bulkMode": "Changed scoring mode on {{ count }} tests.",
+        "bulkVis": "Changed student visibility on {{ count }} tests.",
+        "imported": "Imported: {{ added }} new and {{ updated }} updated.",
+        "created": "{{ count }} tests created.",
+        "split": "Points distributed equally.",
+        "button": "Undo",
+        "closeAriaLabel": "Close notice",
+        "pendingCount": " ({{ count }} pending)"
+      }
     }
   },
   "studentAttempts": {

@@ -461,4 +461,53 @@ describe('withTestCards (without TestBed)', () => {
 
     expect(gradingStore.cards()).toEqual([]);
   });
+
+  it('restores snapshot of cards and retiredIds', () => {
+    store.addCard('class', 'Prueba 1');
+    const snapshotCards = store.cards();
+    const snapshotRetired = ['old-id'];
+
+    store.addCard('class', 'Prueba 2');
+    expect(store.cards().length).toBe(2);
+
+    store.restoreSnapshot(snapshotCards, snapshotRetired);
+    expect(store.cards()).toEqual(snapshotCards);
+    expect(store.retiredIds()).toEqual(snapshotRetired);
+  });
+
+  it('bulk applies scoring and visibility to target card uids', () => {
+    store.addCard('class', 'Uno');
+    store.addCard('class', 'Dos');
+    store.addCard('class', 'Tres');
+    const [c1, _c2, c3] = store.cards();
+
+    store.bulkApply([c1.uid, c3.uid], { scoring: 'all_or_nothing', visibility: 'score' });
+
+    const updated = store.cards();
+    expect(updated[0].scoring).toBe('all_or_nothing');
+    expect(updated[0].visibility).toBe('score');
+    expect(updated[1].scoring).toBe('proportional');
+    expect(updated[1].visibility).toBe('tests');
+    expect(updated[2].scoring).toBe('all_or_nothing');
+    expect(updated[2].visibility).toBe('score');
+  });
+
+  it('batch adds cards up to 100 limit', () => {
+    store.batchAddCards([LOADED_DRAFT, { ...LOADED_DRAFT, name: 'Copia' }]);
+    expect(store.cards().length).toBe(2);
+    expect(store.cards()[0].name).toBe(LOADED_DRAFT.name);
+    expect(store.cards()[1].name).toBe('Copia');
+  });
+
+  it('batch updates cards by uid', () => {
+    store.addCard('class', 'Original 1');
+    store.addCard('class', 'Original 2');
+    const [c1] = store.cards();
+
+    store.batchUpdateCards([{ uid: c1.uid, patch: { name: 'Modificada', points: 40 } }]);
+
+    expect(store.cards()[0].name).toBe('Modificada');
+    expect(store.cards()[0].points).toBe(40);
+    expect(store.cards()[1].name).toBe('Original 2');
+  });
 });
