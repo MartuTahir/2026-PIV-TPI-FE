@@ -62,6 +62,7 @@ import {
   LevelKind,
   NavigationMode,
   PresentationMode,
+  TeacherContent,
 } from '../../data-access/content-catalog.models';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import {
@@ -288,6 +289,8 @@ export class ComposeQuizPageComponent {
   private previewSubscription: Subscription | undefined;
   /** The bulk bank fetch in flight, cancelled when the composition is reset or left. */
   private addAllSubscription: Subscription | undefined;
+  /** Subscription loading the existing composed content when opening a challenge. */
+  private loadSubscription: Subscription | undefined;
   /** Set while a navigation the professor already confirmed (or a finished save) leaves the page. */
   private leaveConfirmed = false;
 
@@ -333,7 +336,13 @@ export class ComposeQuizPageComponent {
   /** Whether the editor drawer is on screen: it hides while its discard question is asked. */
   readonly editorOpen = computed(() => this.editor() !== null && !this.editorDiscardPending());
   /** What still blocks the question in the editor, shown once the professor tried to confirm it. */
-  readonly editorProblems = signal<string[]>([]);
+  /** Whether the professor tried to confirm the question in the editor. */
+  readonly editorSubmitted = signal(false);
+  /** What still blocks the question in the editor, shown once the professor tried to confirm it. */
+  readonly editorProblems = computed((): string[] => {
+    if (!this.editorSubmitted()) return [];
+    return this.editorForm()?.problems() ?? [];
+  });
   /** How the quiz list shows: one line per question, or compact cards in a grid. */
   readonly listView = signal<'list' | 'cards'>('list');
 
@@ -415,6 +424,7 @@ export class ComposeQuizPageComponent {
   goToStep(index: number): void {
     const target = COMPOSE_STEPS[index];
     if (!target || (target === 'review' && !this.canSave())) return;
+    this.submitError.set(null);
     this.step.set(target);
   }
 
@@ -571,11 +581,11 @@ export class ComposeQuizPageComponent {
   readonly selectedCategoryValue = computed(() => this.bankCategory() ?? ALL_CATEGORIES);
 
   readonly fullScore = computed(() => fullScoreCents(this.gradeScale()));
-  readonly fullScoreLabel = computed(() => formatCents(this.fullScore(), this.i18n.locale()));
+  readonly fullScoreLabel = computed(() => formatCents(this.fullScore()));
   readonly totalCents = computed(() =>
     this.selected().reduce((sum, selection) => sum + toCents(selection.pointsInput), 0),
   );
-  readonly totalLabel = computed(() => formatCents(this.totalCents(), this.i18n.locale()));
+  readonly totalLabel = computed(() => formatCents(this.totalCents()));
 
   /** The quiz as the list shows it. */
   readonly questionRows = computed<QuizQuestionRow[]>(() => {
@@ -628,7 +638,7 @@ export class ComposeQuizPageComponent {
     if (this.totalCents() < this.fullScore()) {
       return {
         text: this.i18n.t('myQuiz.validation.pointsMissing', {
-          amount: formatCents(this.fullScore() - this.totalCents(), this.i18n.locale()),
+          amount: formatCents(this.fullScore() - this.totalCents()),
           total: this.fullScoreLabel(),
         }),
         position: firstFixed,
@@ -642,7 +652,7 @@ export class ComposeQuizPageComponent {
   private pointsOverProblem(position: number): { text: string; position: number } {
     return {
       text: this.i18n.t('myQuiz.validation.pointsOver', {
-        amount: formatCents(this.totalCents() - this.fullScore(), this.i18n.locale()),
+        amount: formatCents(this.totalCents() - this.fullScore()),
         total: this.fullScoreLabel(),
       }),
       position,
@@ -724,15 +734,18 @@ export class ComposeQuizPageComponent {
       const id = this.challengeId();
       if (this.previousChallengeId === undefined) {
         this.previousChallengeId = id;
+        this.loadExistingQuiz(id);
         return;
       }
       if (id === this.previousChallengeId) return;
       this.previousChallengeId = id;
       this.resetComposition();
+      this.loadExistingQuiz(id);
     });
     this.destroyRef.onDestroy(() => {
       this.cancelSave();
       this.cancelAddAll();
+      this.loadSubscription?.unsubscribe();
       if (this.searchTimer) clearTimeout(this.searchTimer);
     });
   }
@@ -955,7 +968,7 @@ export class ComposeQuizPageComponent {
     const state = this.editor();
     const type = QUIZ_QUESTION_TYPES.find(candidate => candidate === value);
     if (state?.key !== null || !type || NOT_AUTHORED_TYPES.has(type)) return;
-    this.editorProblems.set([]);
+    this.editorSubmitted.set(false);
     this.editor.set({
       ...state,
       type,
@@ -982,7 +995,7 @@ export class ComposeQuizPageComponent {
     const form = this.editorForm();
     if (!state?.type || !form) return;
     if (!form.isComplete()) {
-      this.editorProblems.set(form.problems());
+      this.editorSubmitted.set(true);
       return;
     }
     const current = state.key
@@ -1020,7 +1033,7 @@ export class ComposeQuizPageComponent {
 
   closeEditor(): void {
     this.editor.set(null);
-    this.editorProblems.set([]);
+    this.editorSubmitted.set(false);
     this.editorDiscardPending.set(false);
   }
 
@@ -1127,7 +1140,9 @@ export class ComposeQuizPageComponent {
     const context = readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null);
     // HU111: a new question of the bank belongs to a course, the one the challenge was opened from.
     const cohortId = context.courseCohortId;
-    if (!cohortId && selections.some(selection => selection.kind === 'draft')) {
+    const needsCreate = (selection: QuizSelection): boolean =>
+      selection.kind === 'draft' || (!!selection.request && selection.item.itemId <= 0);
+    if (!cohortId && selections.some(needsCreate)) {
       this.submitError.set(this.i18n.t('myQuiz.save.needsCourse'));
       return;
     }
@@ -1139,16 +1154,20 @@ export class ComposeQuizPageComponent {
           ? [{ kind: 'create', key: selection.key, request: selection.request, cohortId }]
           : [];
       }
-      return selection.request
-        ? [
-            {
-              kind: 'update',
-              key: selection.key,
-              itemId: selection.item.itemId,
-              request: selection.request,
-            },
-          ]
-        : [];
+      if (!selection.request) return [];
+      if (selection.item.itemId <= 0) {
+        return cohortId
+          ? [{ kind: 'create', key: selection.key, request: selection.request, cohortId }]
+          : [];
+      }
+      return [
+        {
+          kind: 'update',
+          key: selection.key,
+          itemId: selection.item.itemId,
+          request: selection.request,
+        },
+      ];
     });
 
     this.submitting.set(true);
@@ -1263,16 +1282,24 @@ export class ComposeQuizPageComponent {
         toArray(),
         switchMap(savedItems => {
           const savedByKey = new Map(writes.map((write, index) => [write.key, savedItems[index]]));
-          return this.contentCatalog.compose(
-            id,
-            this.composeRequest(selections, gradeScale, savedByKey),
-            CLASSIC_PRESENTATION,
-            navigation,
-            levelKind,
-            randomOrder,
-            // HU51: the course of the authoring context, only when the page was opened from one.
-            context.courseCohortId,
-          );
+          return this.contentCatalog
+            .compose(
+              id,
+              this.composeRequest(selections, gradeScale, savedByKey),
+              CLASSIC_PRESENTATION,
+              navigation,
+              levelKind,
+              randomOrder,
+              // HU51: the course of the authoring context, only when the page was opened from one.
+              context.courseCohortId,
+            )
+            .pipe(
+              switchMap(composed =>
+                composed?.contentId
+                  ? this.contentCatalog.syncChallenge(id, composed.contentId)
+                  : of(undefined),
+              ),
+            );
         }),
       )
       .subscribe({
@@ -1341,13 +1368,14 @@ export class ComposeQuizPageComponent {
 
   /** Changes the quiz and splits the points again, so they keep adding up to the full score. */
   private updateSelections(change: (list: QuizSelection[]) => QuizSelection[]): void {
+    this.submitError.set(null);
     this.selected.update(list =>
       rebalancePoints(change(list), this.fullScore(), this.i18n.locale()),
     );
   }
 
   private openEditor(state: Omit<EditorState, 'session'>): void {
-    this.editorProblems.set([]);
+    this.editorSubmitted.set(false);
     this.editor.set({ ...state, session: ++this.editorSession });
   }
 
@@ -1489,6 +1517,67 @@ export class ComposeQuizPageComponent {
   }
 
   /**
+   * Loads the existing composed content of a challenge when re-opening the composer, so saved
+   * questions, points, and navigation settings are restored instead of showing an empty quiz.
+   */
+  private loadExistingQuiz(rawId: string | undefined): void {
+    this.loadSubscription?.unsubscribe();
+    this.loadSubscription = undefined;
+    const id = rawId?.trim();
+    if (!id || !UUID_PATTERN.test(id)) return;
+    this.loadSubscription = this.contentCatalog
+      .loadChallengeContent(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(content => {
+        if (this.challengeId()?.trim() !== id || !content || this.selected().length > 0) return;
+        this.hydrateFromContent(content);
+      });
+  }
+
+  private hydrateFromContent(content: TeacherContent): void {
+    if (!content.questions.length) return;
+    const scale = this.gradeScale();
+    const previews = new Map(this.previewItems());
+    const selections: QuizSelection[] = content.questions.map(question => {
+      const detail: TheoryItem = {
+        itemId: question.itemId ?? 0,
+        itemVersionId: question.itemVersionId,
+        versionNumber: 1,
+        authorId: '',
+        totalVersions: 1,
+        createdAt: '',
+        statement: question.statement,
+        type: question.type,
+        payload: question.payload,
+        criterion: question.criterion ?? null,
+      };
+      previews.set(question.itemVersionId, detail);
+      const item: TheoryItemSummary = {
+        itemId: question.itemId ?? 0,
+        itemVersionId: question.itemVersionId,
+        versionNumber: 1,
+        statement: question.statement,
+        type: question.type,
+        authorId: '',
+        totalVersions: 1,
+        usedInContents: 1,
+        createdAt: '',
+      };
+      return {
+        kind: 'bank',
+        key: `bank-${question.itemVersionId}`,
+        item,
+        pointsInput: formatCents(toScaleCents(question.points, scale)),
+        locked: true,
+      };
+    });
+    this.previewItems.set(previews);
+    this.selected.set(selections);
+    this.navigation.set(content.navigation === 'FORWARD_ONLY' ? 'FORWARD_ONLY' : 'FREE');
+    this.randomOrder.set(!!content.shuffleQuestions);
+  }
+
+  /**
    * The 422 of a wizard quiz composed in the arcade mode (HU74), translated.
    * @param error the error of the composition
    * @returns the message, or null when the error is another one
@@ -1510,10 +1599,10 @@ export class ComposeQuizPageComponent {
     if (sum === undefined)
       return this.i18n.t('myQuiz.save.totalMismatch', { total: this.fullScoreLabel() });
     const cents = toScaleCents(toCents(sum) / 100, this.gradeScale());
-    const amount = formatCents(Math.abs(this.fullScore() - cents), this.i18n.locale());
+    const amount = formatCents(Math.abs(this.fullScore() - cents));
     return this.i18n.t(
       cents < this.fullScore() ? 'myQuiz.save.backendMissing' : 'myQuiz.save.backendOver',
-      { sum: formatCents(cents, this.i18n.locale()), total: this.fullScoreLabel(), amount },
+      { sum: formatCents(cents), total: this.fullScoreLabel(), amount },
     );
   }
 

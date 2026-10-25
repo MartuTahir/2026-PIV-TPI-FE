@@ -144,10 +144,7 @@
         <section class="field">
           <h4 class="field-label">{{ 'teacherCatalog.description' | t }}</h4>
           @if (challenge().description) {
-            <app-challenge-description
-              class="description"
-              [description]="challenge().description"
-            />
+            <p class="description">{{ challenge().description }}</p>
           } @else {
             <p class="description muted">{{ 'teacherCatalog.noDescription' | t }}</p>
           }
@@ -285,7 +282,7 @@
                     <span class="in-force">{{ 'challengeHistory.current' | t }}</span>
                   }
                   <time class="when" [attr.datetime]="version.createdAt">
-                    {{ version.createdAt | localDateTime }}
+                    {{ version.createdAt | date: 'dd/MM/yyyy HH:mm' }}
                   </time>
                 </div>
 
@@ -359,6 +356,15 @@
           @if (challenge().type === 'PRACTICAL' && challenge().incomplete) {
             <generic-button variant="secondary" size="sm" (click)="content.emit(challenge())">
               {{ 'teacherCatalog.loadContent' | t }}
+            </generic-button>
+          } @else if (challenge().type === 'THEORETICAL') {
+            <generic-button variant="secondary" size="sm" (click)="content.emit(challenge())">
+              {{
+                (challenge().incomplete
+                  ? 'teacherCatalog.loadContent'
+                  : 'challengeForm.theoretical.editQuiz'
+                ) | t
+              }}
             </generic-button>
           }
           @if (!readOnlyView()) {

@@ -117,6 +117,7 @@ export interface ComposedContent {
  */
 export interface TeacherContentQuestion {
   itemVersionId: number;
+  itemId?: number;
   statement: string;
   type: TheoryItemType;
   points: number;

@@ -1,7 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, catchError, map, of, switchMap } from 'rxjs';
 
 import { inlineErrors } from '../../data-access/challenge-error-message';
+import { Challenge, ChallengeVersion } from '../../types/challenge-response';
 import { HttpGenericService } from '../../../../core/http';
 
 import {
@@ -12,13 +13,18 @@ import {
   LevelKind,
   NavigationMode,
   PresentationMode,
+  TeacherContent,
 } from './content-catalog.models';
+import { teacherViewEndpoint } from './teacher-content-view.service';
 
 /**
  * API path of the "Mis cuestionarios" resource, shared by the listing and the
  * composition endpoints.
  */
 export const CONTENTS_PATH = '/theoretical-challenge/contents';
+
+/** Engine challenges endpoint used to synchronize composed material and status. */
+const ENGINE_CHALLENGES_PATH = '/engine-challenge/challenges';
 
 /** Page size used while there is no pager control in "Mis cuestionarios". */
 const DEFAULT_PAGE_SIZE = 20;
@@ -87,5 +93,87 @@ export class ContentCatalogService {
     return this.httpService.post<ComposedContent, ComposeContentRequest>(CONTENTS_PATH, request, {
       context: inlineErrors(),
     });
+  }
+
+  /**
+   * Links the composed content to its engine challenge and transitions a draft challenge to
+   * `PUBLISHED` so the catalog and "Mis desafíos teóricos" reflect the confirmed questionnaire.
+   * Failures are absorbed so composition never fails after the questions are already saved.
+   *
+   * @param challengeId the engine challenge UUID
+   * @param contentId the composed content UUID returned by Teóricos
+   */
+  syncChallenge(challengeId: string, contentId: string): Observable<void> {
+    if (!challengeId || !contentId) return of(undefined);
+    return this.httpService
+      .patch<Challenge>(
+        `${ENGINE_CHALLENGES_PATH}/${challengeId}/material`,
+        { contentReference: contentId },
+        { context: inlineErrors() },
+      )
+      .pipe(
+        catchError(() => of(null)),
+        switchMap(updated => {
+          if (updated && updated.status !== 'DRAFT') {
+            return of(undefined);
+          }
+          return this.httpService
+            .patch<Challenge>(
+              `${ENGINE_CHALLENGES_PATH}/${challengeId}/estado`,
+              { status: 'PUBLISHED' },
+              { context: inlineErrors() },
+            )
+            .pipe(
+              map(() => undefined),
+              catchError(() => of(undefined)),
+            );
+        }),
+      );
+  }
+
+  /**
+   * Resolves the current composed content of an engine challenge so the composer can hydrate
+   * previously saved questions when re-opening `/challenges/theoretical/authoring/:challengeId`.
+   *
+   * @param challengeId the engine challenge UUID
+   * @returns the teacher view of the composed content, or `null` when the challenge has none yet
+   */
+  loadChallengeContent(challengeId: string): Observable<TeacherContent | null> {
+    if (!challengeId) return of(null);
+    return this.httpService
+      .get<ChallengeVersion[]>(`${ENGINE_CHALLENGES_PATH}/${challengeId}/versiones`, {
+        context: inlineErrors(),
+      })
+      .pipe(
+        catchError(() => of([] as ChallengeVersion[])),
+        switchMap(versions => {
+          const ref = versions[0]?.contentReference?.trim();
+          if (!ref) return of(null);
+          return this.fetchTeacherView(ref).pipe(
+            switchMap(view => {
+              if (view) return of(view);
+              // Legacy fallback: before material sync, Motor stored `challengeId` as `contentReference`.
+              if (ref !== challengeId) return of(null);
+              return this.httpService
+                .get<ContentPage>(contentsEndpoint(0, DEFAULT_PAGE_SIZE), {
+                  context: inlineErrors(),
+                })
+                .pipe(
+                  catchError(() => of(null)),
+                  switchMap(page => {
+                    const latestId = page?.items?.[0]?.contentId?.trim();
+                    return latestId ? this.fetchTeacherView(latestId) : of(null);
+                  }),
+                );
+            }),
+          );
+        }),
+      );
+  }
+
+  private fetchTeacherView(contentId: string): Observable<TeacherContent | null> {
+    return this.httpService
+      .get<TeacherContent>(teacherViewEndpoint(contentId), { context: inlineErrors() })
+      .pipe(catchError(() => of(null)));
   }
 }

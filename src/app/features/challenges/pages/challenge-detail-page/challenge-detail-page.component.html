@@ -110,8 +110,11 @@
           </div>
           <div class="field-with-help">
             <generic-input
-              type="text"
+              type="number"
               inputmode="numeric"
+              [min]="0"
+              [max]="maxRetries()"
+              [step]="1"
               [label]="'challengeForm.fields.retries' | t"
               [hint]="
                 settingsContext().retries === 0

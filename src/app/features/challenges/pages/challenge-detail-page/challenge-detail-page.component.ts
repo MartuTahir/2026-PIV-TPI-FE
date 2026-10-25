@@ -126,6 +126,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   readonly description = signal<string>('');
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
   readonly retries = signal<string>('2');
+  readonly maxRetries = computed(() => this.authoringParameters.maxRetries() ?? 3);
   readonly approvalThreshold = signal<string>('70');
   readonly baseVersion = signal<number>(1);
   /** Engine due date (G09-HU39), as the local value a datetime-local input handles. */

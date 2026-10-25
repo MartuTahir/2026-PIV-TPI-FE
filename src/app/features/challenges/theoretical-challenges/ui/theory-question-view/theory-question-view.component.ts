@@ -75,15 +75,15 @@ import {
 
       @switch (type()) {
         @case ('MULTIPLE_CHOICE') {
-          <!-- The statement names the radio group; the header already shows it. -->
-          <generic-multiple-choice
-            [correctLabel]="'kit.choice.correct' | t"
-            [incorrectLabel]="'kit.choice.incorrect' | t"
-            class="named-choice"
-            [question]="statement() | statementText"
-            [options]="multipleChoiceOptions()"
-            [disabled]="true"
-          />
+          @if (!hideChoices()) {
+            <!-- The statement only names the group for assistive technology: the header shows it. -->
+            <generic-multiple-choice
+              class="named-choice"
+              [question]="statement() | statementText"
+              [options]="multipleChoiceOptions()"
+              [disabled]="true"
+            />
+          }
         }
         @case ('TRUE_FALSE') {
           <generic-radio-group
@@ -232,8 +232,6 @@ import {
 
         @if (type() === 'CALCULATED_MULTIPLE_CHOICE') {
           <generic-multiple-choice
-            [correctLabel]="'kit.choice.correct' | t"
-            [incorrectLabel]="'kit.choice.incorrect' | t"
             class="named-choice"
             [question]="statement() | statementText"
             [options]="calculatedOptions()"
@@ -270,14 +268,19 @@ import {
       }
 
       /* The statement only names the group for assistive technology: the header shows it. */
-      .named-choice ::ng-deep .question,
-      .named-choice ::ng-deep legend {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
+      :host ::ng-deep .named-choice .question,
+      :host ::ng-deep generic-multiple-choice .question,
+      :host ::ng-deep generic-multiple-choice p.question,
+      :host ::ng-deep .named-choice legend {
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        padding: 0 !important;
+        margin: -1px !important;
+        overflow: hidden !important;
+        clip: rect(0, 0, 0, 0) !important;
+        white-space: nowrap !important;
+        border: 0 !important;
       }
 
       .question-meta {
@@ -378,10 +381,13 @@ export class TheoryQuestionViewComponent {
   /** The scale of the content, to show the points in it (HU71). */
   readonly gradeScale = input<GradeScale>(DEFAULT_GRADE_SCALE);
 
+  /** Whether to hide un-marked choice controls when review options are rendered below. */
+  readonly hideChoices = input(false);
+
   /** The points in the scale of the content, or null when there are none to show. */
   protected readonly pointsLabel = computed(() => {
     const points = this.points();
-    return points ? formatInScale(points, this.gradeScale(), this.i18n.locale()) : null;
+    return points ? formatInScale(points, this.gradeScale()) : null;
   });
 
   /** User-facing label of {@link type}. */

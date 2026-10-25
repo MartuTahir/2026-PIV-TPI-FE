@@ -271,6 +271,28 @@ export class ChallengesService {
   }
 
   /**
+   * Confirms the material reference of a challenge (PATCH /api/engine-challenge/challenges/{id}/material).
+   *
+   * @param id The challenge UUID.
+   * @param contentReference Identifier of the composed content in the authoring microservice.
+   * @param options Optional request options.
+   */
+  updateChallengeMaterial(
+    id: string,
+    contentReference: string,
+    options?: RequestOptions,
+  ): Observable<Challenge> {
+    return this.httpService.patch<Challenge>(
+      `${this.endpoint}/${id}/material`,
+      { contentReference },
+      {
+        context: inlineErrors(),
+        ...options,
+      },
+    );
+  }
+
+  /**
    * Updates the status of a challenge (e.g. ARCHIVED, PUBLISHED, DRAFT).
    * Calls PATCH /engine-challenge/challenges/{id}/estado.
    *

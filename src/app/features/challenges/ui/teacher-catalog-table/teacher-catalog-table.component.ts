@@ -138,6 +138,13 @@ export class TeacherCatalogTableComponent {
       actions.push({ id: 'edit', label: this.i18n.t('teacherCatalog.edit') });
       if (item.type === 'PRACTICAL' && item.incomplete) {
         actions.push({ id: 'content', label: this.i18n.t('teacherCatalog.loadContent') });
+      } else if (item.type === 'THEORETICAL') {
+        actions.push({
+          id: 'content',
+          label: this.i18n.t(
+            item.incomplete ? 'teacherCatalog.loadContent' : 'challengeForm.theoretical.editQuiz',
+          ),
+        });
       }
     }
     if (manage && item.status === 'DRAFT') {
