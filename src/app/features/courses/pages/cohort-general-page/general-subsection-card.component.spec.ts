@@ -199,9 +199,10 @@ describe('GeneralSubsectionCardComponent', () => {
   });
 
   it('displays descriptive stats for subsection and fallback activities', () => {
+    fixture.componentRef.setInput('resourceCounts', new Map([[SUBSECTION_L2.id, 1]]));
     fixture.detectChanges();
 
     const stats = text('.subsection-stats');
-    expect(stats).toContain('1 actividad');
+    expect(stats).toContain('1 recurso');
   });
 });

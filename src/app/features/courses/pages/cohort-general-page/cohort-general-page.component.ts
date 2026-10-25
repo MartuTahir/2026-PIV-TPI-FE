@@ -40,6 +40,8 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
+import { CourseContentService } from '../../data-access/course-content.service';
+import { countReadyResourcesBySection } from '../../data-access/section-resource-counts';
 import {
   courseCodeMessage,
   errorStatus,
@@ -299,6 +301,7 @@ function errorCode(error: unknown): string | undefined {
                 [restrictions]="restrictionSummariesById()"
                 [mutatingId]="mutatingSectionId()"
                 [isDragging]="isDraggingSection()"
+                [resourceCounts]="resourceCounts()"
                 [bulkExpanded]="bulkExpanded()"
                 (action)="handleSectionAction($event.section, $event.item)"
                 (completionRequested)="toggleSectionCompletion($event)"
@@ -716,20 +719,41 @@ export class CohortGeneralPageComponent {
     }
     return !!this.sectionsResource.error();
   });
+  private readonly contentService = inject(CourseContentService);
+
+  /** Contents of every section, read once: the cards and the summary count its resources. */
+  private readonly sectionContents = this.contentService.listContentsBySection(
+    () => this.cohortId(),
+    () => this.allSections().map(section => section.id),
+  );
+
+  /** Published resources per section id; null while they load or after a failure. */
+  readonly resourceCounts = computed<ReadonlyMap<string, number> | null>(() => {
+    if (this.sectionContents.error()) {
+      return null;
+    }
+    const contents = this.sectionContents.value();
+    return contents ? countReadyResourcesBySection(contents) : null;
+  });
 
   /**
    * Compact "N units · M activities" summary shown under the content heading. The activities are
-   * the roadmap nodes living inside the units (Courses no longer counts them per section, since the
-   * content of a unit is its roadmap nodes).
+   * the published resources of the sections plus the other roadmap nodes of the units (challenges
+   * and the like). A reading node points to one of those resources, so it is not counted twice;
+   * while the resources load, the reading nodes stand in for them.
    */
   readonly contentSummary = computed<string>(() => {
     this.i18n.lang();
-    const units = this.isNonPrimaryRoadmap()
-      ? this.roadmapStore.sections().length
-      : this.sections().length;
-    const activities = this.roadmapStore
-      .sections()
-      .reduce((total, section) => total + section.activities.length, 0);
+    const units = this.cardSections().length;
+    const nodes = this.roadmapStore.sections().flatMap(section => section.activities);
+    const readings = this.isNonPrimaryRoadmap()
+      ? 0
+      : nodes.filter(node => node.type === 'theory').length;
+    const counts = this.resourceCounts();
+    const resources = counts
+      ? [...counts.values()].reduce((total, count) => total + count, 0)
+      : readings;
+    const activities = resources + nodes.length - readings;
     if (units === 0 && activities === 0) return '';
     return this.i18n.t('courses.general.contentSummary', { units, activities });
   });
@@ -813,6 +837,16 @@ export class CohortGeneralPageComponent {
   private sectionReorderEpoch = 0;
 
   constructor() {
+    const qp = this.route.snapshot.queryParamMap;
+    const targetSection = qp.get('sectionId');
+    const targetAction = qp.get('action');
+    if (targetSection) {
+      this.bulkExpanded.set(true);
+    }
+    if (targetAction === 'add-resource' || targetAction === 'add-challenge') {
+      this.assistantOpen.set(true);
+    }
+
     effect(() => {
       const cohortId = this.cohortId();
       const roadmapId = this.selectedRoadmapId();

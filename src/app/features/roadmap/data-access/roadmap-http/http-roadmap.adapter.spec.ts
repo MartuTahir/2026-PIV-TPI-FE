@@ -727,7 +727,7 @@ describe('HttpRoadmapAdapter', () => {
     expect(usesAi).toBe(true);
   });
 
-  it('lists all linkable Courses materials for every unit, including roadmap-owned units', () => {
+  it('lists files and links as materials for each roadmap unit, including roadmap-owned units', () => {
     httpService.getHandler = (): Observable<unknown> =>
       of([
         { id: 'm-1', type: 'FILE', title: 'Guía' },
@@ -748,11 +748,17 @@ describe('HttpRoadmapAdapter', () => {
     expect(materials).toEqual({
       's-1': {
         matched: true,
-        materials: [{ contentId: 'm-1', title: 'Guía' }],
+        materials: [
+          { contentId: 'm-1', title: 'Guía' },
+          { contentId: 'm-2', title: 'Sitio' },
+        ],
       },
       's-2': {
         matched: true,
-        materials: [{ contentId: 'm-1', title: 'Guía' }],
+        materials: [
+          { contentId: 'm-1', title: 'Guía' },
+          { contentId: 'm-2', title: 'Sitio' },
+        ],
       },
     });
   });

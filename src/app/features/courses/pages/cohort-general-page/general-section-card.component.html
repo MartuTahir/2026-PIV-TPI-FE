@@ -28,10 +28,12 @@
             }
             <app-help-hint [topic]="help.lockedSections" />
           </span>
-          <app-rich-content
-            class="section-description"
-            [html]="section().description || ('courses.sectionCard.noDescription' | t)"
-          />
+          @if (section().settings.presentation.showDescription) {
+            <app-rich-content
+              class="section-description"
+              [html]="section().description || ('courses.sectionCard.noDescription' | t)"
+            />
+          }
           @if (restrictionsOf(section()).length > 0) {
             <section
               class="section-restrictions"
@@ -86,6 +88,7 @@
                 [subsection]="subsection"
                 [depth]="2"
                 [roadmapOnly]="roadmapOnly()"
+                [resourceCounts]="resourceCounts()"
                 [subsectionsByParent]="subsectionsByParent()"
                 [canWrite]="canWrite()"
                 [studentView]="studentView()"
@@ -105,6 +108,7 @@
   } @else {
     <!-- ui-review: native <details> kept, its <summary> handles the pointer drag that reorders sections and holds the section menu, which GenericDisclosure does not support. -->
     <details
+      #disclosure
       class="section-disclosure"
       [open]="sectionExpanded()"
       [attr.open]="sectionExpanded() ? '' : null"
@@ -117,14 +121,13 @@
         "
         [class.can-drag]="canWrite()"
         [class.has-menu]="canWrite()"
+        [class.not-collapsible]="!section().settings.presentation.collapsible"
         (pointerdown)="onSummaryPointerDown($event)"
         (pointermove)="onSummaryPointerMove($event)"
-        (pointerup)="onSummaryPointerUp()"
-        (pointercancel)="onSummaryPointerUp()"
         (click)="onSummaryClick($event)"
       >
         @if (canWrite()) {
-          <span class="drag-handle" cdkDragHandle aria-hidden="true">
+          <span class="drag-handle" aria-hidden="true">
             <!-- ui-review: decorative handle (aria-hidden); the kit has no grip/drag icon yet. -->
             <svg viewBox="0 0 24 24">
               <circle cx="9" cy="6" r="1.7" />
@@ -142,9 +145,11 @@
         <div class="section-summary-copy">
           <span class="section-heading">
             <h3 class="section-title">{{ section().title }}</h3>
-            <svg class="section-chevron" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
+            @if (section().settings.presentation.collapsible) {
+              <svg class="section-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            }
             @if (!studentView()) {
               <generic-badge [tone]="visibilityConfig(section()).tone" size="sm">
                 {{ visibilityConfig(section()).label | t }}
@@ -156,10 +161,12 @@
               </generic-badge>
             }
           </span>
-          <app-rich-content
-            class="section-description"
-            [html]="section().description || ('courses.sectionCard.noDescription' | t)"
-          />
+          @if (section().settings.presentation.showDescription) {
+            <app-rich-content
+              class="section-description"
+              [html]="section().description || ('courses.sectionCard.noDescription' | t)"
+            />
+          }
           @if (!roadmapOnly() && restrictionsOf(section()).length > 0) {
             <section
               class="section-restrictions"
@@ -188,7 +195,7 @@
              start the drag that reorders it. -->
         <div class="section-side">
           <div class="section-side-top">
-            @if (statsList().length > 0) {
+            @if (section().settings.presentation.showActivityCount && statsList().length > 0) {
               <span
                 class="section-stats"
                 [attr.aria-label]="'courses.sectionCard.statsAria' | t: { title: section().title }"
@@ -238,22 +245,19 @@
           (dragstart)="$event.stopPropagation()"
         >
           <div class="section-body">
-            @if (section().settings.content.html) {
-              @if (section().settings.content.format.toUpperCase() === 'HTML') {
-                <app-rich-content
-                  class="section-content"
-                  [html]="section().settings.content.html"
-                />
-              } @else if (section().settings.content.format.toUpperCase() === 'MARKDOWN') {
+            @if (sectionContent()) {
+              @if (section().settings.content.format.toUpperCase() === 'MARKDOWN') {
                 <app-section-markdown
                   class="section-content"
-                  [markdown]="section().settings.content.html"
+                  [markdown]="sectionContent()"
                   [topHeadingLevel]="4"
                 />
-              } @else {
+              } @else if (section().settings.content.format.toUpperCase() === 'PLAIN_TEXT') {
                 <p class="section-content plain-text">
-                  {{ section().settings.content.html }}
+                  {{ sectionContent() }}
                 </p>
+              } @else {
+                <app-rich-content class="section-content" [html]="sectionContent()" />
               }
             }
             @if (!studentView() || sectionExpanded()) {
@@ -296,6 +300,7 @@
                       [subsection]="subsection"
                       [depth]="2"
                       [roadmapOnly]="roadmapOnly()"
+                      [resourceCounts]="resourceCounts()"
                       [subsectionsByParent]="subsectionsByParent()"
                       [canWrite]="canWrite()"
                       [studentView]="studentView()"

@@ -1,8 +1,9 @@
-:host {
+:host,
+app-cohort-grades-toolbar {
   display: block;
 }
 
-/* Same toolbar as Participantes: no panel around it, one row that wraps on narrow screens. */
+/* Same toolbar as Participantes: search takes the space, filters open in a popover. */
 .toolbar {
   display: flex;
   flex-direction: column;
@@ -28,18 +29,13 @@
   gap: var(--space-2);
 }
 
-/* The view toggle is navigation, not an action: a little apart from the buttons. */
-.view-toggle {
-  margin-inline-start: var(--space-2);
-}
-
 .button-content {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-/* Content of the popover trigger, styled as a secondary control. TODO(ui-kit): funnel icon. */
+/* Content of the popover trigger, styled as a secondary control matching Participantes. */
 .filters-trigger {
   display: inline-flex;
   align-items: center;
@@ -51,11 +47,14 @@
   color: var(--tpi-text);
   font-size: var(--fs-small);
   font-weight: 600;
+  cursor: pointer;
 }
 
-.filters {
+.filters-panel {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-4);
+  padding: var(--space-5);
+  overflow: visible;
 }
 
 .filters-actions {
@@ -66,16 +65,12 @@
   border-top: 1px solid var(--tpi-border);
 }
 
-/* Chips of the active filters, under the toolbar. TODO(ui-kit): removable chip component. */
-.active-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+.challenge-searchable {
+  display: block;
+  position: relative;
+  z-index: 20;
 }
 
-.chip-content {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+.tpi-popover-panel:has(.filters-panel) {
+  overflow: visible;
 }

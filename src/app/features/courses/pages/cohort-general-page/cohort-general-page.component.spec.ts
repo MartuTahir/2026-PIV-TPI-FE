@@ -1,7 +1,9 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { OverlayContainer } from '@angular/cdk/overlay';
+import type { ResourceRef } from '@angular/core';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
 import { BehaviorSubject, Observable, of, Subject } from 'rxjs';
@@ -38,6 +40,7 @@ import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.model
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
+import { GeneralSectionCardComponent } from './general-section-card.component';
 
 class CoursesServiceStub {
   readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
@@ -150,6 +153,18 @@ class CourseContentServiceStub {
       _courseSectionId: () => string | undefined,
       _includeSections?: () => boolean,
     ) => this.contentsResource,
+  );
+  readonly contentsBySection = signal<Record<string, CourseContent[]> | undefined>({
+    [this.content.courseSectionId ?? '']: [this.content],
+  });
+  listContentsBySection = vi.fn(
+    (_courseCohortId: () => string | undefined, _courseSectionIds: () => readonly string[]) =>
+      ({
+        value: this.contentsBySection,
+        isLoading: () => false,
+        error: () => undefined,
+        reload: vi.fn<() => void>(),
+      }) as unknown as ResourceRef<Record<string, CourseContent[]> | undefined>,
   );
   getDownloadUrl = vi.fn<
     (_contentId: string, _inline: boolean) => Observable<CourseContentDownload>
@@ -303,6 +318,71 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
   });
 
+  describe('expand and collapse all sections', () => {
+    it('toggles expandAll signal and flips button label', () => {
+      const component = fixture.componentInstance;
+      expect(component.bulkExpanded()).toBeNull();
+
+      component.setAllSectionsExpanded(true);
+      expect(component.bulkExpanded()).toBe(true);
+
+      component.setAllSectionsExpanded(false);
+      expect(component.bulkExpanded()).toBe(false);
+    });
+  });
+
+  describe('published resources of the sections', () => {
+    const sectionId = '11111111-1111-4111-8111-111111111111';
+
+    it('reads the contents of every section once', () => {
+      expect(contentService.listContentsBySection).toHaveBeenCalledTimes(1);
+      const [cohortId, sectionIds] = contentService.listContentsBySection.mock.calls[0];
+      expect(cohortId()).toBe('cohort-200');
+      expect(sectionIds()).toContain(sectionId);
+    });
+
+    it('hands the published resources of each section to its card', () => {
+      const card = fixture.debugElement.query(By.directive(GeneralSectionCardComponent));
+      const counts = (card.componentInstance as GeneralSectionCardComponent).resourceCounts();
+
+      expect(counts?.get(sectionId)).toBe(1);
+    });
+
+    it('adds the published resources to the activities of the summary', () => {
+      const ready = (id: string): CourseContent => ({ ...contentService.content, id });
+      contentService.contentsBySection.set({
+        [sectionId]: [ready('a'), ready('b'), ready('c'), { ...ready('d'), status: 'PENDING' }],
+      });
+      fixture.detectChanges();
+
+      const nodes = TestBed.inject(RoadmapStore)
+        .sections()
+        .flatMap(section => section.activities);
+      const otherNodes = nodes.filter(node => node.type !== 'theory').length;
+      const component = fixture.componentInstance;
+      expect(component.contentSummary()).toBe(
+        `${component.sections().length} unidades · ${3 + otherNodes} actividades`,
+      );
+    });
+
+    it('counts the reading nodes instead while the resources load', () => {
+      contentService.contentsBySection.set(undefined);
+      fixture.detectChanges();
+
+      const nodes = TestBed.inject(RoadmapStore)
+        .sections()
+        .flatMap(section => section.activities);
+      const component = fixture.componentInstance;
+      expect(component.resourceCounts()).toBeNull();
+      const activities = nodes.length;
+      expect(component.contentSummary()).toBe(
+        activities === 0 && component.sections().length === 0
+          ? ''
+          : `${component.sections().length} unidades · ${activities} actividades`,
+      );
+    });
+  });
+
   it('renders the content header with the primary create action', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Contenido del curso');
@@ -375,8 +455,8 @@ describe('CohortGeneralPageComponent', () => {
     const component = fixture.componentInstance;
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(compiled.textContent).toContain('Expandir todas');
-    expect(compiled.textContent).toContain('Contraer todas');
+    expect(compiled.textContent).toContain('Expandir todo');
+    expect(compiled.textContent).toContain('Cerrar todo');
     component.setAllSectionsExpanded(true);
     fixture.detectChanges();
     expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(true);
@@ -949,10 +1029,10 @@ describe('CohortGeneralPageComponent', () => {
     expect(sectionsService.reorderSections).not.toHaveBeenCalled();
   });
 
-  it('starts section dragging from the visible handle, leaving the disclosure summary clickable', () => {
+  it('keeps the visible drag affordance while the summary owns pointer reordering', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.section-item[cdkDragHandle]')).toBeNull();
-    expect(compiled.querySelector('.section-item .drag-handle[cdkDragHandle]')).toBeTruthy();
+    expect(compiled.querySelector('.section-item .drag-handle')).toBeTruthy();
   });
 
   describe('roadmap synchronization on section mutations', () => {
