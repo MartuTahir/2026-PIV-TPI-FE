@@ -1605,18 +1605,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // the student (see `worldUnlockWithProgress`); the derivation alone is the fallback.
     const rowById = new Map((this.store.progress()?.nodes ?? []).map(node => [node.nodeId, node]));
     if (!towerIds.some(id => rowById.has(id))) return derived;
-    return worldUnlockWithProgress(towerIds, rowById, derived, id =>
-      prerequisiteRuleMetOf(id, {
-        ruleOf: node => this.activityOf(node)?.rule,
-        xpTotal: this.store.progress()?.xpTotal ?? 0,
-        connections: this.worldConnections(),
-        completed: this.completedNodeIds(),
-        modeOf: node => {
-          const activity = this.activityOf(node);
-          return activity ? prerequisiteModeOf(activity) : 'AND';
-        },
-      }),
-    );
+    return worldUnlockWithProgress(towerIds, rowById, derived);
   });
 
   /**

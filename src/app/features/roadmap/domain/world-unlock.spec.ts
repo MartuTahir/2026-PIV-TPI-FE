@@ -163,32 +163,6 @@ describe('worldUnlockWithProgress (fog once the backend reported the nodes)', ()
 
     expect(fog.open.has('t')).toBe(false);
   });
-  it('keeps under the fog a tower the server left open while its saved rule is not met', () => {
-    const fog = worldUnlockWithProgress(
-      ['t'],
-      rows({ nodeId: 't', status: 'enabled' }),
-      derived('t'),
-      () => false,
-    );
-    expect(fog.open.has('t')).toBe(false);
-    expect(fog.frontier).toBe('t');
-  });
-  it('opens a tower the server left open once its saved rule is met, and keeps a passed one open', () => {
-    const enabled = worldUnlockWithProgress(
-      ['t'],
-      rows({ nodeId: 't', status: 'enabled' }),
-      derived('t'),
-      () => true,
-    );
-    const passed = worldUnlockWithProgress(
-      ['t'],
-      rows({ nodeId: 't', status: 'completed' }),
-      derived('t'),
-      () => false,
-    );
-    expect(enabled.open.has('t')).toBe(true);
-    expect(passed.open.has('t')).toBe(true);
-  });
 
   it('keeps the wall at a tower that waits for a node of another stretch', () => {
     const fog = worldUnlockWithProgress(
