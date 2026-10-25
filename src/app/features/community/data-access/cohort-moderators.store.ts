@@ -101,7 +101,7 @@ export class CohortModeratorsStore {
     const now = Date.now();
     return this.assignments().map(a => ({
       ...a,
-      studentName: names.get(a.studentUserId) ?? null,
+      studentName: a.studentName ?? names.get(a.studentUserId) ?? null,
       status: statusOf(a, now),
     }));
   });

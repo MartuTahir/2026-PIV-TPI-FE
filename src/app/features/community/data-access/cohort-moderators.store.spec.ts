@@ -309,6 +309,23 @@ describe('CohortModeratorsStore', () => {
     expect(store.studentOptions().map(o => o.label)).toEqual(['Zoe']);
   });
 
+  it('prefers the name the backend sends over the ones it has seen', () => {
+    moderators.list.mockReturnValue(
+      of([
+        moderator('1', { studentName: 'Ana Perez' }),
+        moderator('2', { studentName: null }),
+        moderator('3'),
+      ]),
+    );
+    const store = setup();
+    participants.set(pageOf([student('student-1', 'Ana (search)'), student('student-2', 'Beto')]));
+    TestBed.tick();
+
+    store.load();
+
+    expect(store.rows().map(r => r.studentName)).toEqual(['Ana Perez', 'Beto', null]);
+  });
+
   it('keeps the history when the student search fails', () => {
     moderators.list.mockReturnValue(of([moderator('1')]));
     const store = setup();
