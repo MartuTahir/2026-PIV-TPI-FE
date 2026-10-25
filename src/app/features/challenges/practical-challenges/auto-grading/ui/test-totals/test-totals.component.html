@@ -14,23 +14,11 @@
         <generic-status-icon [tone]="statusTone()" [size]="16" />
         <span>{{ pointsStatusText() }}</span>
       </p>
-      <p class="test-totals-overlaps" data-testid="totals-overlaps">{{ overlapsText() }}</p>
+      <p class="test-totals-overlaps" data-testid="totals-overlaps" role="status">
+        {{ sandboxText() }}
+      </p>
     </div>
     <div class="test-totals-split">
-      <generic-tooltip
-        position="top"
-        [text]="validateDisabledReason()"
-        [disabled]="!validateDisabledReason()"
-      >
-        <generic-button
-          data-testid="validate"
-          variant="secondary"
-          [disabled]="validateDisabled()"
-          (click)="validate.emit()"
-        >
-          {{ (validating() ? 'autoGrading.totals.validating' : 'autoGrading.totals.validate') | t }}
-        </generic-button>
-      </generic-tooltip>
       <generic-tooltip
         position="top"
         [text]="splitDisabledReason()"
@@ -45,16 +33,13 @@
           {{ 'autoGrading.totals.splitEvenly' | t }}
         </generic-button>
       </generic-tooltip>
+      <ng-content select="[actions]" />
     </div>
   </div>
 
   <div data-testid="totals-server-errors">
     <app-validation-errors [errors]="displayedServerErrors()" />
   </div>
-
-  <p class="test-totals-result" role="status" data-testid="validation-status">
-    {{ validationResultText() }}
-  </p>
 
   @if (validationStatus() === 'error' && validationErrorKind(); as errorKind) {
     <div data-testid="validation-error">
