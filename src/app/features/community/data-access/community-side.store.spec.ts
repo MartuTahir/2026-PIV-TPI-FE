@@ -105,6 +105,25 @@ describe('CommunitySideStore', () => {
     }
   });
 
+  it('shows 0 for posts and unanswered questions when the back returns null (no data yet)', async () => {
+    http.expectOne(TAGS_URL).flush([]);
+    postsRequest('unanswered').flush(page([]));
+    postsRequest('featured').flush(page([]));
+    http
+      .expectOne(STATS_URL)
+      .flush({ posts: null, questions_unanswered: null, median_first_response_seconds: null });
+    TestBed.tick();
+    await Promise.resolve();
+    TestBed.tick();
+
+    expect(store.stats()).toEqual({
+      posts: 0,
+      questionsUnanswered: 0,
+      activeParticipants: 0,
+      medianFirstResponseSeconds: null,
+    });
+  });
+
   it('keeps the ten most used tag names', async () => {
     http.expectOne(TAGS_URL).flush(Array.from({ length: 12 }, (_, i) => tag(`tag${i}`)));
     postsRequest('unanswered').flush(page([]));

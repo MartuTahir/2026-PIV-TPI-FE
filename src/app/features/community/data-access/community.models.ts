@@ -566,8 +566,9 @@ export interface RevokeModeratorRequest {
  * `_7d` as it is, so the active participants arrive as `activeParticipants_7d`.
  */
 export interface CohortStats {
-  posts: number;
-  questionsUnanswered: number;
+  /** Null when the community has no posts yet (not computable, never 0). */
+  posts: number | null;
+  questionsUnanswered: number | null;
   activeParticipants_7d?: number;
   activeParticipants7d?: number;
   /** Median seconds to the first answer, or null while there is no answer yet. */
