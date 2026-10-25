@@ -400,7 +400,11 @@ export class EconomyInventoryComponent {
   protected readonly shown = computed(() => {
     const layout = this.layout();
     const fits = (scope: ItemScope): boolean => firstFreeSlot(layout, scope) !== null;
-    return sortInventory(filterInventory(this.available(), this.filters(), fits), this.sort());
+    return sortInventory(
+      filterInventory(this.available(), this.filters(), fits),
+      this.sort(),
+      this.i18n.locale(),
+    );
   });
 
   /**

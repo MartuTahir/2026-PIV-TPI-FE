@@ -78,6 +78,7 @@
                 </div>
               } @else {
                 <generic-item-slot
+                  [removeLabel]="'kit.slotRemove' | t"
                   [state]="cell.state"
                   [label]="cell.label"
                   (placed)="placed.emit({ row: row.row, index: $index })"
