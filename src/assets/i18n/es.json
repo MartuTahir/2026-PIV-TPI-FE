@@ -929,6 +929,8 @@
     },
     "delivery": {
       "title": "Tu entrega",
+      "metadataFailed": "No se pudieron cargar los detalles del desafío",
+      "metadataFailedBody": "La entrega se recupera por separado. Reintentá para cargar los detalles del desafío y mostrar el visor correspondiente.",
       "submittedAt": "Entregado el",
       "elapsed": "Tiempo entre creación del intento y entrega",
       "version": "Versión entregada"

@@ -143,6 +143,8 @@ describe('PracticalReviewPageComponent', () => {
 
   /** What Practical answers for the challenge; a test may give it a title. */
   let challengeBody: Record<string, unknown> = { id: 'c1', language: 'JAVA' };
+  let challengeFailure: { status: number; statusText: string } | undefined;
+  let deferChallenge = false;
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
@@ -153,9 +155,11 @@ describe('PracticalReviewPageComponent', () => {
       await new Promise<void>(resolve => setTimeout(resolve, 0));
     }
     fixture.detectChanges();
-    http
-      .match('/api/practical-challenge/challenges/c1')
-      .forEach(request => request.flush(challengeBody));
+    if (!deferChallenge) {
+      http
+        .match('/api/practical-challenge/challenges/c1')
+        .forEach(request => request.flush(challengeBody, challengeFailure));
+    }
   };
 
   const open = async (
@@ -240,6 +244,8 @@ describe('PracticalReviewPageComponent', () => {
     vi.useRealTimers();
     http.verify({ ignoreCancelled: true });
     challengeBody = { id: 'c1', language: 'JAVA' };
+    challengeFailure = undefined;
+    deferChallenge = false;
   });
 
   const DELIVERED = { submitted_at: '2026-10-09T10:00:00Z' };
@@ -1892,6 +1898,99 @@ describe('PracticalReviewPageComponent', () => {
         http.expectNone(PRACTICAL('a1', 'inline/result'));
       },
     );
+
+    it.each([404, 503])(
+      'keeps project reads usable when challenge metadata fails with %s',
+      async status => {
+        challengeFailure = { status, statusText: 'Unavailable' };
+        await openCode();
+        http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+        await tick();
+
+        expect(text()).toContain('practicalReview.delivery.metadataFailedBody');
+        expect(text()).not.toContain('practicalReview.sql.failed');
+        expect(text()).toContain('practicalReview.metrics.verdict.PASSED');
+        expect(
+          (fixture.nativeElement as HTMLElement).querySelector('app-submission-code-viewer'),
+        ).not.toBeNull();
+
+        fixture.componentInstance.codeView.set('files');
+        await tick();
+        http.expectOne(PRACTICAL('a1', 'submission/files')).flush({
+          attempt_id: 'a1',
+          files: [{ path: 'Main.java', content: 'class A {}' }],
+        });
+        await tick();
+        expect(text()).toContain('class A {}');
+      },
+    );
+
+    it('waits for delayed SQL metadata before starting project reads', async () => {
+      deferChallenge = true;
+      await open({ tab: 'technical' });
+      http.expectOne(REVIEW('a1')).flush(review(DELIVERED));
+      await answerList();
+      await tick();
+      http.expectNone(req => /\/submission(?:\/|$)|\/code-reviews|\/ai-evaluation/.test(req.url));
+
+      http.expectOne('/api/practical-challenge/challenges/c1').flush({
+        id: 'c1',
+        language: 'SQL',
+        type: 'SQL_QUERY',
+      });
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'inline/result')).flush({
+        attempt_id: 'a1',
+        status: 'GRADED',
+        items: [],
+      });
+      http.expectOne(PRACTICAL('a1', 'inline')).flush({
+        attempt_id: 'a1',
+        challenge_id: 'c1',
+        challenge_type: 'SQL_QUERY',
+        status: 'SUBMITTED',
+        answer: { sql: 'SELECT 1;' },
+      });
+      await tick();
+      expect(fixture.componentInstance.submittedSql()).toBe('SELECT 1;');
+      http.expectNone(req => /\/submission(?:\/|$)|\/code-reviews|\/ai-evaluation/.test(req.url));
+    });
+
+    it('recovers the SQL viewer when retrying failed challenge metadata', async () => {
+      challengeFailure = { status: 503, statusText: 'Unavailable' };
+      await openCode();
+      http
+        .expectOne(PRACTICAL('a1', 'submission/diff'))
+        .flush({}, { status: 409, statusText: 'No repository' });
+      await tick();
+      const retry = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-callout button'),
+      ).find(button => button.textContent?.includes('practicalReview.retry')) as HTMLButtonElement;
+      challengeFailure = undefined;
+      challengeBody = { id: 'c1', language: 'SQL', type: 'SQL_QUERY' };
+      retry.click();
+      await tick();
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'inline/result')).flush({
+        attempt_id: 'a1',
+        status: 'GRADED',
+        items: [],
+      });
+      http.expectOne(PRACTICAL('a1', 'inline')).flush({
+        attempt_id: 'a1',
+        challenge_id: 'c1',
+        challenge_type: 'SQL_QUERY',
+        status: 'SUBMITTED',
+        answer: { sql: 'SELECT 2;' },
+      });
+      await tick();
+      expect(fixture.componentInstance.submittedSql()).toBe('SELECT 2;');
+      expect(text()).not.toContain('practicalReview.delivery.metadataFailedBody');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-submission-code-viewer'),
+      ).toBeNull();
+      http.expectNone(req => /\/submission(?:\/|$)|\/code-reviews|\/ai-evaluation/.test(req.url));
+    });
 
     it('loads the changes only when the section is opened, and the files only on request', async () => {
       await openReady();

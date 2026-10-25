@@ -929,6 +929,8 @@
     },
     "delivery": {
       "title": "Your submission",
+      "metadataFailed": "Could not load the challenge details",
+      "metadataFailedBody": "The submission is retrieved separately. Retry to load the challenge details and identify the correct submission viewer.",
       "submittedAt": "Submitted on",
       "elapsed": "Time between attempt creation and submission",
       "version": "Submitted version"

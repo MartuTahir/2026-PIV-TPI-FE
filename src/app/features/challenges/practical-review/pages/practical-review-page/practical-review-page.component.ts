@@ -876,8 +876,10 @@ export class PracticalReviewPageComponent {
       challenge.type === ChallengeType.SqlQuery
     );
   });
-  /** Wait for the discriminator before issuing any repository request. */
+  /** Wait for the discriminator, but keep delivery reads usable if optional metadata fails. */
   private readonly workspaceReview = computed(() => {
+    if (this.codeChallenge.isLoading()) return false;
+    if (this.codeChallenge.error()) return true;
     const challenge = this.codeChallenge.hasValue() ? this.codeChallenge.value() : undefined;
     return challenge?.id === this.challengeId() && !this.isSqlReview();
   });
