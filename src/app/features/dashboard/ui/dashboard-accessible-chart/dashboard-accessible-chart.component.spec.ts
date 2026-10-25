@@ -10,7 +10,12 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { englishI18n, FakeI18nPort, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  FakeI18nPort,
+  englishI18n,
+  portugueseI18n,
+  spanishI18n,
+} from '../../../../core/i18n/i18n-testing';
 import { I18nParams, LangCode } from '../../../../core/i18n/i18n.models';
 import { I18nPort } from '../../../../core/i18n/i18n.port';
 import { DashboardAccessibleChartComponent } from './dashboard-accessible-chart.component';
@@ -21,7 +26,11 @@ import { DashboardAccessibleChartComponent } from './dashboard-accessible-chart.
  * the reactive `translate()`.
  */
 class PlainFieldPort extends FakeI18nPort {
-  private readonly dictionaries = { es: spanishI18n(), en: englishI18n() };
+  private readonly dictionaries: Record<LangCode, FakeI18nPort> = {
+    es: spanishI18n(),
+    en: englishI18n(),
+    pt: portugueseI18n(),
+  };
   private active: LangCode = 'es';
 
   override t(key: string, params?: I18nParams): string {

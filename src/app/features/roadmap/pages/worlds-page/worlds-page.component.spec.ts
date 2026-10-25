@@ -42,6 +42,7 @@ interface EngineCallbacks {
 
 describe('WorldsComponent (island map)', () => {
   const mock3d = {
+    setSelectedSection: vi.fn(),
     init: vi.fn(),
     sailToward: vi.fn(),
     sailYDock: vi.fn(),
@@ -249,6 +250,7 @@ describe('WorldsComponent (island map)', () => {
     fixture.detectChanges();
 
     expect(mock3d.sailToward).toHaveBeenCalledWith(open.id);
+    expect(mock3d.setSelectedSection).toHaveBeenLastCalledWith(open.id);
     expect(text(fixture)).toContain(open.name);
     expect(text(fixture)).toContain('ENTRAR A LA ISLA');
   });

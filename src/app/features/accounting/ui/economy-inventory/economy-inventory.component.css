@@ -67,8 +67,9 @@
   --glow-color: var(--accent-danger-fill);
 }
 
+/* Green like the Teóricos badge, the same in every palette. */
 .drag[data-glow='theory'] {
-  --glow-color: var(--accent-primary-fill);
+  --glow-color: var(--accent-success-fill);
 }
 
 /* A ring in the scope colour with a soft halo that breathes, drawn behind the tile so the units
@@ -198,10 +199,18 @@
   }
 }
 
-/* Narrower screens give the list a bit more room. */
+/* Short windows (e.g. 1360x760) draw the list tiles closer to the smaller slots of the suitcase. */
+@media (width >= 900px) and (height < 840px) {
+  .pool app-accounting-item-slot {
+    zoom: 1.05;
+  }
+}
+
+/* Narrower screens give the list a bit more room, while the suitcase keeps enough width for its
+   row hints to wrap in two lines and its slots in use to sit beside the backpack. */
 @media (width < 1400px) {
   .inventory {
-    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
   }
 }
 

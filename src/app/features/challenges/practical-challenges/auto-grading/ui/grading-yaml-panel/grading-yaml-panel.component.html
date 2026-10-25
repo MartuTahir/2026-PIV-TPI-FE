@@ -1,6 +1,9 @@
 <div class="grading-yaml-panel">
   <!-- 1. State Banner -->
-  <section class="grading-yaml-panel-banner" aria-label="Estado del YAML">
+  <section
+    class="grading-yaml-panel-banner"
+    [attr.aria-label]="'autoGrading.yamlPanel.stateBannerAria' | t"
+  >
     @switch (bannerState()) {
       @case ('danger') {
         <generic-callout tone="danger">

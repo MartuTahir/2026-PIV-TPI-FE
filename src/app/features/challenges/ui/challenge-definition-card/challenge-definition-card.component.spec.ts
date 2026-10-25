@@ -36,6 +36,16 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(root.querySelector('#dueMode')).toBeNull();
   });
 
+  it('keeps the full challenge title available when the heading is visually shortened', () => {
+    component.title.set('A very long challenge title that does not fit in the card header');
+    fixture.detectChanges();
+
+    const heading = elementOf(fixture).querySelector<HTMLHeadingElement>('#hChallenge');
+    expect(heading?.textContent?.trim()).toBe(component.title());
+    expect(heading?.closest('generic-tooltip')).not.toBeNull();
+    expect(heading?.hasAttribute('title')).toBe(false);
+  });
+
   it('hides practical fields for theoretical challenges', () => {
     component.type.set('THEORETICAL');
     fixture.detectChanges();
