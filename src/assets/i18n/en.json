@@ -8060,7 +8060,9 @@
           "maxNegative": "The maximum value cannot be negative.",
           "maxPercent": "The maximum percentage cannot be over 100%.",
           "noLimit": "Set at least one limit (minimum or maximum)."
-        }
+        },
+        "editImmutableTitle": "Threshold rule",
+        "editImmutableBody": "The indicator and course define what this metric applies to and cannot be modified on an existing threshold. If you need to change them, you can create a new threshold."
       },
       "notifyModal": {
         "title": "Notify at-risk students",
@@ -19127,7 +19129,10 @@
   },
   "entityEditor": {
     "challengeSource": "Challenge source",
-    "challengeTabs": { "existing": "Existing challenge", "new": "New challenge" },
+    "challengeTabs": {
+      "existing": "Existing challenge",
+      "new": "New challenge"
+    },
     "newChallengeTitle": "A new challenge is authored in the Motor",
     "newChallengeBody": "The authoring form belongs to the Motor: this button takes you there with what you already chose, and it comes back assigned to this node. This panel does not edit the challenge.",
     "challengeOpening": "Opening the challenge editor…",

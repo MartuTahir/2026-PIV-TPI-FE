@@ -8060,7 +8060,9 @@
           "maxNegative": "El valor máximo no puede ser negativo.",
           "maxPercent": "El porcentaje máximo no puede superar el 100%.",
           "noLimit": "Debés especificar al menos un límite (mínimo o máximo)."
-        }
+        },
+        "editImmutableTitle": "Regla del umbral",
+        "editImmutableBody": "El indicador y el curso definen a qué aplica la métrica y no se pueden modificar en un umbral existente. Si necesitás cambiarlos, podés crear un nuevo umbral."
       },
       "notifyModal": {
         "title": "Notificar alumnos en riesgo",
@@ -19127,7 +19129,10 @@
   },
   "entityEditor": {
     "challengeSource": "Origen del desafío",
-    "challengeTabs": { "existing": "Desafío existente", "new": "Desafío nuevo" },
+    "challengeTabs": {
+      "existing": "Desafío existente",
+      "new": "Desafío nuevo"
+    },
     "newChallengeTitle": "El desafío nuevo se crea en el Motor",
     "newChallengeBody": "El formulario de autoría pertenece al Motor: desde acá te llevamos a él con lo que ya elegiste y, al guardarlo, vuelve asignado a este nodo. Este panel no edita el desafío.",
     "challengeOpening": "Abriendo el editor de desafíos…",
