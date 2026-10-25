@@ -9,6 +9,7 @@
   max-width: 100%;
 
   --note-bubble-fill: color-mix(in srgb, var(--accent-secondary) 58%, white);
+  --note-bubble-empty: color-mix(in srgb, var(--accent-secondary) 22%, white);
 
   /* ui-kit#253: no kit token stays dark on a light fill in both themes. */
   --note-bubble-ink: #111;
@@ -80,15 +81,11 @@
 }
 
 .note-preview.note-placeholder {
-  background: transparent;
+  background: var(--note-bubble-empty);
   color: var(--tpi-text-secondary);
   border-width: var(--border-width);
   border-style: dashed;
   border-color: var(--accent-secondary);
-}
-
-.note-preview.note-placeholder::after {
-  content: none;
 }
 
 .note-avatar {

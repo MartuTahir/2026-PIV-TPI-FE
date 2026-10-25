@@ -268,7 +268,7 @@ describe('NotesStripComponent', () => {
     expect(preview.textContent?.trim()).toBe(english ? 'Your note...' : 'Tu nota...');
     expect(preview.classList.contains('note-placeholder')).toBe(true);
     expect(styleValue(preview, 'color')).toBe('var(--tpi-text-secondary)');
-    expect(styleValue(preview, 'background')).toBe('transparent');
+    expect(styleValue(preview, 'background')).toBe('var(--note-bubble-empty)');
     expect(styleValue(preview, 'border-style')).toBe('dashed');
     expect(styleValue(preview, 'font-size')).toBe('var(--fs-micro)');
     expect(own.disabled).toBe(false);
