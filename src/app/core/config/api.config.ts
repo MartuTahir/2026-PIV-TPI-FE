@@ -133,4 +133,8 @@ export const API = {
   // TODO(backend): POST /auctions/{id}/open (open a draft now) is not in tpi-market yet.
   marketAuctionOpen: (courseId: string, auctionId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/open`,
+  marketAuctionBids: (courseId: string, auctionId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/bids`,
+  marketAuctionOwnBid: (courseId: string, auctionId: string) =>
+    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/auctions/${encodeURIComponent(auctionId)}/bids/mine`,
 } as const;

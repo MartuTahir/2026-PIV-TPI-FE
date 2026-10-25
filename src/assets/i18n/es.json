@@ -5322,7 +5322,98 @@
       "communityDescription": "Juntá monedas con tu curso para desbloquear objetos que ayudan a todos.",
       "chestsDescription": "Abrí cofres con tus monedas y descubrí qué objetos te tocan.",
       "comingSoon": "Próximamente",
-      "viewGoals": "Ver metas"
+      "viewGoals": "Ver metas",
+      "viewAuctions": "Ver subastas"
+    },
+    "studentAuctions": {
+      "title": "Subastas del curso",
+      "subtitle": "Ofertá monedas por ítems exclusivos antes de que cierre el tiempo.",
+      "searchLabel": "Buscar subasta o ítem",
+      "searchPlaceholder": "Buscar subasta o ítem…",
+      "viewToggle": {
+        "group": "Vista de subastas",
+        "cards": "Cards",
+        "cardsTitle": "Ver como cards",
+        "list": "Lista",
+        "listTitle": "Ver como lista"
+      },
+      "clearFilters": "Limpiar filtros",
+      "stats": {
+        "myBids": "{{ count }} participando",
+        "closingSoon": "{{ count }} cierran pronto"
+      },
+      "filtersAria": "Filtros de subastas",
+      "scopeLabel": "Mostrar",
+      "scopes": {
+        "ALL": "Todas",
+        "MINE": "En las que participo"
+      },
+      "modeLabel": "Modalidad",
+      "allModes": "Todas las modalidades",
+      "modes": {
+        "VISIBLE": "Puja visible",
+        "BLIND": "Ciega"
+      },
+      "reservedTitle": "Reserva de monedas",
+      "reservedNote": "Lo que ofertás queda reservado hasta el cierre, aunque te superen. Si no ganás, vuelve a tus disponibles.",
+      "results": "{{ n }} subastas",
+      "noun": "subastas",
+      "noResults": "No hay subastas con esos filtros",
+      "noResultsHint": "Probá con otra modalidad o mostrá todas las subastas.",
+      "loadFailedTitle": "No pudimos cargar las subastas",
+      "loadFailedDescription": "Ocurrió un error al consultar las subastas abiertas del curso.",
+      "loadBidsFailedTitle": "No pudimos cargar tus pujas",
+      "loadBidsFailedDescription": "Revisá tu conexión y actualizá la página.",
+      "loadBidsPartialTitle": "No pudimos cargar algunas de tus pujas",
+      "loadBidsPartialDescription": "Es posible que algunas subastas no muestren tu estado actual.",
+      "retry": "Reintentar",
+      "headline": {
+        "VISIBLE": "Mejor oferta",
+        "FINAL": "Mejor oferta",
+        "BLIND": "Ofertas"
+      },
+      "hiddenShort": "Oculta",
+      "closesLabel": "Cierra en",
+      "closed": "Cerrada",
+      "minutesLeft": "Menos de {{ count }} min",
+      "hoursLeft": "{{ count }} h",
+      "daysLeft": "{{ count }} d",
+      "myBid": "Tu oferta",
+      "my": {
+        "NONE": "Todavía no ofertaste",
+        "LEADING": "Ganando",
+        "OUTBID": "Superada",
+        "SENT": "Oferta enviada"
+      },
+      "lockedFinal": "Solo pueden ofertar quienes ya hayan participado",
+      "rules": "Base {{ base }} · +{{ inc }} mínimo",
+      "finalRule": "Fase final ciega: las ofertas se ocultan hasta el cierre",
+      "blindRule": "Ofertas ocultas hasta el cierre",
+      "explain": {
+        "VISIBLE": "Gana la oferta más alta. Se ve el monto actual, nunca quién lo ofertó.",
+        "BLIND": "No se ve quién va ganando ni cuánto ofertó nadie. Gana la más alta al cierre."
+      },
+      "amountLabel": "Monto total a ofertar",
+      "bid": "Ofertar",
+      "raise": "Mejorar oferta",
+      "withdraw": "Retirar oferta",
+      "notEnough": "Saldo insuficiente (disponibles: {{ n }})",
+      "raiseHint": "Mínimo {{ n }} monedas (ya retenidas: {{ held }})",
+      "minHint": "Mínimo {{ n }} monedas",
+      "errorMin": "La oferta mínima permitida es {{ n }}",
+      "errorMax": "El monto máximo con tu saldo es {{ n }}",
+      "bidPendingTitle": "Oferta enviada",
+      "bidPendingDetail": "Procesando la retención de {{ amount }} monedas...",
+      "bidPendingHoldTitle": "Oferta en proceso",
+      "bidPendingHoldDetail": "Tu oferta se está procesando. Actualizá la página en unos segundos para verificar el estado.",
+      "bidSuccessTitle": "¡Oferta confirmada!",
+      "bidSuccessDetail": "Tu oferta por {{ amount }} monedas quedó registrada.",
+      "bidErrorTitle": "Error al ofertar",
+      "bidErrorDetail": "No se pudo registrar tu oferta. Verificá tu saldo y volvé a intentar.",
+      "withdrawSuccessTitle": "Oferta retirada",
+      "withdrawSuccessDetail": "Tu oferta fue retirada y la retención será liberada.",
+      "withdrawErrorTitle": "Error al retirar oferta",
+      "withdrawErrorDetail": "No se pudo retirar la oferta. Intentá nuevamente."
     },
     "orders": {
       "statusLabel": "Estado",
