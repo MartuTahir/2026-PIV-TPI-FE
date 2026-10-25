@@ -255,21 +255,6 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       }
     </section>
 
-    @if (canWrite()) {
-      <aside class="assistant-fab-container">
-        <generic-button
-          variant="primary"
-          size="md"
-          class="assistant-fab"
-          [attr.aria-label]="'courseBuilder.wizard' | t"
-          (click)="openAssistant()"
-        >
-          <generic-icon name="bot" [size]="18" />
-          <span>{{ 'courseBuilder.wizard' | t }}</span>
-        </generic-button>
-      </aside>
-    }
-
     @if (isCreateSectionOpen()) {
       <app-section-form-modal
         mode="create"
