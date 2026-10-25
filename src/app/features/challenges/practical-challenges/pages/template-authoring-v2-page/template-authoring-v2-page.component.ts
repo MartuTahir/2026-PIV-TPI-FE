@@ -48,6 +48,8 @@ import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
+import { supportsStatementPreview } from '../../data-access/statement-preview';
+import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
 import { monacoLanguageForPath, validLanguageTestPath } from '../../data-access/language-registry';
 import { httpStatus } from '../../data-access/attempt-workspace.state';
 import {
@@ -132,7 +134,10 @@ import { CohortMembershipService } from '../../../../courses/data-access/cohort-
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { canWriteCohort } from '../../../../courses/data-access/cohort-context.facade';
 
-type AuthoringTab = 'content' | 'rubric' | 'execution' | 'calibration';
+type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution' | 'calibration';
+
+const STATEMENT_FILE_NAME = 'consigna.md';
+const PREVIEW_DEBOUNCE_MS = 400;
 
 const GRADING_YAML_PATH = 'tests/grading.yml';
 
@@ -165,6 +170,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     TPipe,
     MonacoEditorComponent,
     RefactoringBaselinePanelComponent,
+    MarkdownViewerComponent,
     ProvisioningBannersComponent,
   ],
   template: `
@@ -431,6 +437,26 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               <p class="calibration-no-course">
                 {{ 'courses.calibration.challenge.noCourse' | t }}
               </p>
+            }
+          </section>
+        }
+        @if (previewTabEnabled()) {
+          <section
+            class="tab-panel statement-preview"
+            role="tabpanel"
+            data-testid="statement-preview"
+            [hidden]="activeTab() !== 'preview'"
+            [id]="authoringTabs.panelId('preview')"
+            [attr.aria-labelledby]="authoringTabs.tabId('preview')"
+          >
+            @if (activeTab() === 'preview') {
+              @if (previewSource().trim()) {
+                <app-markdown-viewer [source]="previewSource()" />
+              } @else {
+                <p class="statement-preview-hint">
+                  {{ 'practicalAuthoringV2.statementPreviewEmpty' | t }}
+                </p>
+              }
             }
           </section>
         }
@@ -981,11 +1007,27 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly calibrationVisited = signal(false);
   /** The rubric tab was opened once: its course is read once and kept for the next visits. */
   protected readonly rubricVisited = signal(false);
+  /** The live statement preview tab exists only for the challenge types that support it. */
+  readonly previewTabEnabled = computed(() =>
+    supportsStatementPreview(this.service.challenge.value()?.type),
+  );
+  /** Working copy of the statement (`consigna.md`, any folder), unsaved edits included. */
+  private readonly statementDraft = computed(() =>
+    this.draftFiles().find(
+      file => (file.path.split('/').pop() ?? '').toLowerCase() === STATEMENT_FILE_NAME,
+    ),
+  );
+  /** Debounced copy of the statement working copy that feeds the preview tab. */
+  readonly previewSource = signal('');
+  private seededStatementPath: string | undefined;
   readonly tabItems = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     const tabs: GenericTabItem[] = [
       { id: 'content', label: this.i18n.t('rubricAuthoring.tabs.content') },
     ];
+    if (this.previewTabEnabled()) {
+      tabs.push({ id: 'preview', label: this.i18n.t('practicalAuthoringV2.statementPreviewTab') });
+    }
     if (this.permissions.can('configureAutoGrading')) {
       tabs.push({ id: 'execution', label: this.i18n.t('autoGrading.tab') });
     }
@@ -1553,6 +1595,25 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   constructor() {
+    // Follows the statement working copy: the first value of a file shows at once, later edits
+    // wait for a short pause in typing so a Mermaid diagram is not redrawn on every keystroke.
+    effect(onCleanup => {
+      const file = this.statementDraft();
+      const content = file?.content ?? '';
+      if (!this.previewTabEnabled() || !file) {
+        this.seededStatementPath = undefined;
+        this.previewSource.set('');
+        return;
+      }
+      if (this.seededStatementPath !== file.path) {
+        this.seededStatementPath = file.path;
+        this.previewSource.set(content);
+        return;
+      }
+      if (content === untracked(this.previewSource)) return;
+      const timer = setTimeout(() => this.previewSource.set(content), PREVIEW_DEBOUNCE_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
     // The browser asks before the tab is closed or reloaded with unsaved changes. In-app
     // navigation is covered by the leave guard; switching tabs loses nothing, because the rubric
     // tab stays mounted.
@@ -1994,6 +2055,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   selectTab(id: string): void {
     if (id === 'content' || id === 'rubric' || id === 'calibration') {
+      this.activeTab.set(id);
+    } else if (id === 'preview' && this.previewTabEnabled()) {
       this.activeTab.set(id);
     } else if (id === 'execution' && this.permissions.can('configureAutoGrading')) {
       this.activeTab.set(id);

@@ -93,7 +93,7 @@ function buildEntries(
   record: Readonly<Record<string, Primitive>>,
   display: ParameterValueDisplay,
 ): ParameterValueEntry[] {
-  return orderKeys(Object.keys(record), display).map(key => ({
+  return orderKeys(Object.keys(record), display, record).map(key => ({
     key,
     label: (display.entryLabels && ownValue(display.entryLabels, key)) ?? humanizeEntryKey(key),
     ...formatPrimitive(record[key], display),
@@ -101,10 +101,24 @@ function buildEntries(
 }
 
 /**
- * Known keys first, in dictionary order; unknown ones keep the order they came in.
+ * Known keys first, in dictionary order; unknown ones keep the order they came in. When the
+ * display sorts by value (difficulties go by the XP they grant) and the record is given, the
+ * entries go from the lowest number to the highest instead, so a new difficulty lands where its
+ * XP puts it. An entry without a number goes last.
  * Shared by the value view and the edit modal so both list an object parameter the same way.
  */
-export function orderKeys(keys: string[], display: ParameterValueDisplay): string[] {
+export function orderKeys(
+  keys: string[],
+  display: ParameterValueDisplay,
+  record?: Readonly<Record<string, unknown>>,
+): string[] {
+  if (display.sortByValue && record) {
+    const rank = (key: string): number => {
+      const value = record[key];
+      return typeof value === 'number' ? value : Number.POSITIVE_INFINITY;
+    };
+    return [...keys].sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1));
+  }
   const dictionaryOrder = display.entryLabels ? Object.keys(display.entryLabels) : [];
   if (dictionaryOrder.length === 0) {
     return keys;
