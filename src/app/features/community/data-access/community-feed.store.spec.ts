@@ -295,6 +295,25 @@ describe('CommunityFeedStore', () => {
     });
   });
 
+  describe('all forums and cards', () => {
+    it('requests without forum_id when in All Forums view', async () => {
+      const store = await createStore('/', null);
+      const request = feedRequest();
+      expect(request.request.params.has('forum_id')).toBe(false);
+      request.flush(page());
+      await settle();
+      expect(store.cards()).toHaveLength(1);
+    });
+
+    it('maps forumTitle on cards when forum exists', async () => {
+      const store = await createStore('/', FORUM);
+      const request = feedRequest();
+      request.flush(page());
+      await settle();
+      expect(store.cards()[0]?.forumTitle).toBe('General');
+    });
+  });
+
   describe('locked resolutions', () => {
     it('defaults lockedCount to 0 and unlocksAt to null when backend omits them', async () => {
       const store = await createStore();

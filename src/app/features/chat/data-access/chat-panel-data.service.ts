@@ -46,6 +46,7 @@ import { normalizeCourseChannel } from './chat.models';
 import { ChatService } from './chat.service';
 import type { DirectoryUser } from './admin-support.models';
 import type { RosterPerson } from './course-people.logic';
+import { PlatformDirectoryService } from './platform-directory.service';
 import {
   chatPhase,
   chatRole,
@@ -81,6 +82,7 @@ export class ChatPanelDataService {
   private readonly http = inject(HttpGenericService);
   private readonly coursesService = inject(CoursesService);
   private readonly directory = inject(ChatPeopleDirectory);
+  private readonly platformDirectory = inject(PlatformDirectoryService);
   private readonly mute = inject(ChatMuteService);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
@@ -520,15 +522,14 @@ export class ChatPanelDataService {
   private loadStaff(): void {
     const role = this.actorRole();
     if (role !== 'ADMIN' && role !== 'PROFESSOR') return;
-    this.http
-      .get<readonly DirectoryUser[]>('/users')
+    this.platformDirectory
+      .users()
       .pipe(
         catchError(() => of<readonly DirectoryUser[]>([])),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(users => {
-        const rows = directoryRows(users);
-        const people = rows.flatMap(user => {
+        const people = users.flatMap(user => {
           const staffRole = chatRole(user.role);
           if (staffRole !== 'ADMIN' && staffRole !== 'PROFESSOR') return [];
           const name = `${user.firstNames ?? ''} ${user.lastNames ?? ''}`.trim();
@@ -648,17 +649,6 @@ export class ChatPanelDataService {
   private loadUnread(): void {
     this.unread$().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
-}
-
-/** `GET /users` is a list, or a page under `content` / `items` / `data`. */
-function directoryRows(value: unknown): readonly DirectoryUser[] {
-  if (Array.isArray(value)) return value as DirectoryUser[];
-  if (!value || typeof value !== 'object') return [];
-  const raw = value as Record<string, unknown>;
-  for (const key of ['content', 'items', 'data']) {
-    if (Array.isArray(raw[key])) return raw[key] as DirectoryUser[];
-  }
-  return [];
 }
 
 /**
