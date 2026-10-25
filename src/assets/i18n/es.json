@@ -7099,6 +7099,7 @@
       "administration": "Administración",
       "adminsLoadErrorTitle": "No pudimos cargar Administración",
       "adminsLoadErrorBody": "No se pudo consultar el directorio. Reintentá para volver a buscar administradores.",
+      "adminsError": "No se pudo cargar la lista de administradores.",
       "noAdmins": "No hay administradores para abrir un chat.",
       "coursesError": "No se pudieron leer los cursos del chat.",
       "notEnabled": "Esa conversación todavía no está habilitada.",

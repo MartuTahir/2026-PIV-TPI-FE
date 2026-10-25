@@ -7099,6 +7099,7 @@
       "administration": "Administration",
       "adminsLoadErrorTitle": "We couldn't load Administration",
       "adminsLoadErrorBody": "We couldn't read the directory. Try again to look for administrators.",
+      "adminsError": "The list of administrators could not be loaded.",
       "noAdmins": "There are no administrators to open a chat with.",
       "coursesError": "The chat courses could not be read.",
       "notEnabled": "That conversation is not enabled yet.",
