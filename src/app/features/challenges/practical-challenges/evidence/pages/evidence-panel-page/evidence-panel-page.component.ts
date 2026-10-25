@@ -323,33 +323,31 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 (closed)="closeQuickMark()"
               />
             </section>
-            @if (!embedded()) {
-              <section
-                class="evidence-tab"
-                role="tabpanel"
-                id="professor-review-panel-challenge"
-                aria-labelledby="professor-review-tab-challenge"
-                [hidden]="activeTab() !== 'challenge'"
-                tabindex="0"
-              >
-                <header class="tab-intro">
-                  <h2>{{ 'evidencePanel.tabs.challenge.title' | t }}</h2>
-                  <p>{{ 'evidencePanel.tabs.challenge.description' | t }}</p>
-                </header>
-                @if (challengeInfoRequested()) {
-                  <app-evidence-challenge-info
-                    [attemptId]="data.attemptId"
-                    [embedded]="embedded()"
-                    [reviewQueryParams]="{
-                      cohortId: cohortId(),
-                      studentId: studentId(),
-                      challengeId: challengeId(),
-                      tab: 'technical',
-                    }"
-                  />
-                }
-              </section>
-            }
+            <section
+              class="evidence-tab"
+              role="tabpanel"
+              id="professor-review-panel-challenge"
+              aria-labelledby="professor-review-tab-challenge"
+              [hidden]="activeTab() !== 'challenge'"
+              tabindex="0"
+            >
+              <header class="tab-intro">
+                <h2>{{ 'evidencePanel.tabs.challenge.title' | t }}</h2>
+                <p>{{ 'evidencePanel.tabs.challenge.description' | t }}</p>
+              </header>
+              @if (challengeInfoRequested()) {
+                <app-evidence-challenge-info
+                  [attemptId]="data.attemptId"
+                  [embedded]="embedded()"
+                  [reviewQueryParams]="{
+                    cohortId: cohortId(),
+                    studentId: studentId(),
+                    challengeId: challengeId(),
+                    tab: 'technical',
+                  }"
+                />
+              }
+            </section>
           }
           <section
             class="evidence-tab"
@@ -533,9 +531,7 @@ export class EvidencePanelPageComponent {
   });
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
-    // Inside the teacher review the challenge and the delivery are already the tab above.
-    const ids = this.embedded() ? ['summary', 'marks'] : ['summary', 'challenge', 'marks'];
-    return ids.map(id => ({
+    return ['summary', 'challenge', 'marks'].map(id => ({
       id,
       label: this.i18n.t(`evidencePanel.tabs.${id}.tab`),
       ...(id === 'marks' ? { count: this.markCount() } : {}),
@@ -661,7 +657,7 @@ export class EvidencePanelPageComponent {
   private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
 
   openTab(id: string): void {
-    if (!this.tabs().some(tab => tab.id === id)) return;
+    if (!['summary', 'challenge', 'marks'].includes(id)) return;
     this.activeTab.set(id);
     this.hostElement.nativeElement
       .querySelector<HTMLElement>(`#professor-review-tab-${id}`)
