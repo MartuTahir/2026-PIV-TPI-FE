@@ -160,9 +160,19 @@ describe('buildAttentionItems', () => {
   });
 
   it('names the silent source by its team name, not by its code', () => {
+    const named = (key: string, params?: Record<string, string | number>): string =>
+      key === 'admin.teamNames.T02' ? 'Courses' : t(key, params);
+
+    const queue = buildAttentionItems(input({ sources: [source('T02', true, 45)] }), named, NOW);
+
+    expect(queue.items[0].title).toContain('"source":"Courses"');
+  });
+
+  it('keeps the Spanish team name, never the key, when the dictionary has no entry', () => {
     const queue = buildAttentionItems(input({ sources: [source('T02', true, 45)] }), t, NOW);
 
     expect(queue.items[0].title).toContain('"source":"Cursos"');
+    expect(queue.items[0].title).not.toContain('admin.teamNames');
   });
 
   it('keeps the most urgent items and counts the rest', () => {
