@@ -1,12 +1,23 @@
-import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericDropdown,
   GenericIcon,
   GenericMenuItem,
+  GenericPopover,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
@@ -14,24 +25,22 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /**
- * Gradebook toolbar, laid out like the participants one: search, the export action and the
- * cards/list toggle on the first row, then the student-level filters. The group filter narrows
- * the roster; the challenge columns are always shown in full.
- *
- * TEMPORARY: while the challenges screen is retired, a professor reaches the manual correction
- * queue and the submission tracking of each challenge from here.
+ * Gradebook toolbar, laid out like the participants one: search, a "Filtros" popover (group and challenge),
+ * the corrections action, submissions dropdown, export button and the cards/list toggle on the first row.
  */
 @Component({
   selector: 'app-cohort-grades-toolbar',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericDropdown,
     GenericIcon,
+    GenericPopover,
     RouterLink,
     GenericSearchField,
     GenericSelect,
@@ -48,6 +57,61 @@ import { TPipe } from '../../../../core/i18n';
           [placeholder]="'courses.grades.toolbar.searchPlaceholder' | t"
           [clearLabel]="'courses.grades.toolbar.clearSearch' | t"
         />
+
+        @if (groupOptions().length > 1 || challengeOptions().length > 1) {
+          <generic-popover
+            [(open)]="filtersOpen"
+            [triggerLabel]="filtersButtonLabel()"
+            [panelLabel]="'courses.grades.toolbar.filtersTitle' | t"
+            placement="bottom"
+            alignment="start"
+            [width]="340"
+          >
+            <span popoverTrigger class="filters-trigger">
+              <generic-icon name="sliders" [size]="14" label="" />
+              {{ 'courses.grades.toolbar.filtersButton' | t }}
+              @if (activeFiltersCount() > 0) {
+                <generic-badge tone="primary" size="sm">{{ activeFiltersCount() }}</generic-badge>
+              }
+            </span>
+
+            <div
+              class="filters-panel"
+              role="group"
+              [attr.aria-label]="'courses.grades.toolbar.filters' | t"
+            >
+              @if (groupOptions().length > 1) {
+                <generic-select
+                  [(value)]="groupId"
+                  [label]="'courses.grades.toolbar.group' | t"
+                  [options]="groupOptions()"
+                />
+              }
+              @if (challengeOptions().length > 1) {
+                <generic-select
+                  [(value)]="challengeId"
+                  (valueChange)="challengeChange.emit($event)"
+                  [label]="'courses.grades.toolbar.challenge' | t"
+                  [options]="challengeOptions()"
+                />
+              }
+              <div class="filters-actions">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="activeFiltersCount() === 0"
+                  (click)="clearFilters()"
+                >
+                  {{ 'courses.grades.states.clearFilters' | t }}
+                </generic-button>
+                <generic-button variant="secondary" size="sm" (click)="filtersOpen.set(false)">
+                  {{ 'courses.grades.toolbar.filtersDone' | t }}
+                </generic-button>
+              </div>
+            </div>
+          </generic-popover>
+        }
+
         <div class="actions">
           @if (correctionsLink(); as link) {
             <a genericButton variant="ghost" size="sm" class="button-content" [routerLink]="link">
@@ -84,25 +148,18 @@ import { TPipe } from '../../../../core/i18n';
           />
         </div>
       </div>
-
-      <div class="filters" role="group" [attr.aria-label]="'courses.grades.toolbar.filters' | t">
-        @if (groupOptions().length > 1) {
-          <generic-select
-            class="filter"
-            [(value)]="groupId"
-            [label]="'courses.grades.toolbar.group' | t"
-            [options]="groupOptions()"
-          />
-        }
-      </div>
     </section>
   `,
   styleUrl: './cohort-grades-toolbar.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortGradesToolbarComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Group options, the first one meaning "every group"; hidden when the cohort has no groups. */
   readonly groupOptions = input.required<GenericSelectOption[]>();
+  /** Challenge options, the first one meaning "every challenge"; hidden when there are no challenges. */
+  readonly challengeOptions = input.required<GenericSelectOption[]>();
   /** Link to the manual correction queue; null hides it (only professors may correct). */
   readonly correctionsLink = input<string | null>(null);
   /** One entry per challenge, to open its submission tracking; empty hides the menu. */
@@ -113,10 +170,38 @@ export class CohortGradesToolbarComponent {
   readonly search = model('');
   /** Selected group id, `''` for every group. */
   readonly groupId = model('');
+  /** Selected challenge id, `''` for every challenge. */
+  readonly challengeId = model('');
   readonly viewMode = model<ViewMode>('list');
 
   /** The CSV of the students the filters leave was requested. */
   readonly exportRequested = output();
   /** The submission tracking of a challenge was requested; emits the challenge id. */
   readonly submissionsRequested = output<string>();
+  /** The challenge filter changed. */
+  readonly challengeChange = output<string>();
+
+  /** Whether the filters panel popover is open. */
+  readonly filtersOpen = signal(false);
+
+  readonly activeFiltersCount = computed(() => {
+    let count = 0;
+    if (this.groupId()) count++;
+    if (this.challengeId()) count++;
+    return count;
+  });
+
+  readonly filtersButtonLabel = computed(() => {
+    this.i18n.lang();
+    const count = this.activeFiltersCount();
+    return count > 0
+      ? this.i18n.t('courses.grades.toolbar.filtersButtonActive', { count })
+      : this.i18n.t('courses.grades.toolbar.filtersButton');
+  });
+
+  clearFilters(): void {
+    this.groupId.set('');
+    this.challengeId.set('');
+    this.challengeChange.emit('');
+  }
 }

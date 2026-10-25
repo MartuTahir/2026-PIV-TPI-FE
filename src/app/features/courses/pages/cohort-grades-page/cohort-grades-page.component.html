@@ -53,14 +53,17 @@
     @default {
       <app-cohort-grades-toolbar
         [groupOptions]="groupOptions()"
+        [challengeOptions]="challengeOptions()"
         [(search)]="search"
         [(groupId)]="groupId"
+        [(challengeId)]="challengeId"
         [(viewMode)]="viewMode"
         [canExport]="visibleRows().length > 0"
         [correctionsLink]="correctionsLink()"
         [submissionItems]="submissionItems()"
         (submissionsRequested)="openSubmissions($event)"
         (exportRequested)="exportCsv()"
+        (challengeChange)="challengeId.set($event)"
       />
 
       <div class="results" #results tabindex="-1">
