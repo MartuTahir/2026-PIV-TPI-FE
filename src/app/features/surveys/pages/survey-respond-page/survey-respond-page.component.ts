@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TPipe } from '../../../core/i18n';
+import { TPipe } from '../../../../core/i18n';
 
 @Component({
   selector: 'app-survey-respond-page',
