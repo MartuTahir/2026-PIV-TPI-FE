@@ -1,11 +1,6 @@
-<main class="dashboards-page">
-  <header>
-    <generic-title [level]="1">
-      {{ 'admin.dashboards.title' | t }}
-    </generic-title>
-    <p class="dashboards-subtitle">{{ 'admin.dashboards.subtitle' | t }}</p>
-  </header>
-
+<!-- The shell's main already holds the screen; app-page gives the header, the group tabs and the
+     "i" with what the screen shows. The tabs below switch panels of this screen, not the URL. -->
+<app-page [title]="'admin.dashboards.title' | t" [subtitle]="'admin.dashboards.subtitle' | t">
   <div class="tabs-container">
     <generic-tabs
       idPrefix="admin-dashboards"
@@ -152,4 +147,4 @@
       </section>
     </div>
   }
-</main>
+</app-page>

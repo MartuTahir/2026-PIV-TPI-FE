@@ -2,13 +2,6 @@
   display: block;
 }
 
-.dashboards-page {
-  display: grid;
-  gap: var(--space-6);
-  padding: var(--space-4);
-  margin: 0 auto;
-}
-
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));

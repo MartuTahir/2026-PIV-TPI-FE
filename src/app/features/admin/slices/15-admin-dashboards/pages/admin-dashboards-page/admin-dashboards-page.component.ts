@@ -9,10 +9,10 @@ import {
   GenericSkeleton,
   GenericTabItem,
   GenericTabs,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { AdminDashboardsService } from '../../data-access/admin-dashboards.service';
 import {
@@ -27,11 +27,11 @@ export type DashboardTab = 'courses' | 'users' | 'accounting';
   selector: 'app-admin-dashboards-page',
   standalone: true,
   imports: [
+    PageComponent,
     GenericCallout,
     GenericCard,
     GenericSkeleton,
     GenericTabs,
-    GenericTitle,
     TPipe,
     DashboardAccessibleChartComponent,
   ],
