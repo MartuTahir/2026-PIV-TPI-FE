@@ -39,4 +39,45 @@ describe('LlmProvidersPageComponent', () => {
     fixture.componentInstance.goToModels();
     expect(navigate).toHaveBeenCalledWith(['../models'], { relativeTo: route });
   });
+
+  it('drawsTheAddActionInThePageHeaderOnceThePanelHasItsScope', () => {
+    // GIVEN protocols that read the panel's scope, as the real resource does
+    const resource = fakeResource<readonly never[]>([]);
+    const protocols = (scope: () => unknown): unknown => ({
+      ...resource,
+      isLoading: (): boolean => {
+        scope();
+        return false;
+      },
+    });
+    TestBed.configureTestingModule({
+      imports: [LlmProvidersPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: LlmProvidersService,
+          useValue: {
+            cardsResource: (): typeof resource => resource,
+            protocolsResource: protocols,
+            statusResource: (): typeof resource => resource,
+          },
+        },
+        { provide: ToastService, useValue: {} },
+        { provide: AiConsumptionService, useValue: { changeKeyFunds: vi.fn() } },
+        provideRouter([]),
+      ],
+    });
+
+    // WHEN
+    const fixture = TestBed.createComponent(LlmProvidersPageComponent);
+    fixture.detectChanges();
+
+    // THEN the header carries the action and the panel does not repeat it
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('app-page [actions] generic-button')?.textContent).toContain(
+      'Agregar proveedor',
+    );
+    expect(element.querySelector('app-llm-providers-panel generic-button.head')).toBeNull();
+    expect(element.querySelector('app-llm-providers-panel .head')).toBeNull();
+  });
 });

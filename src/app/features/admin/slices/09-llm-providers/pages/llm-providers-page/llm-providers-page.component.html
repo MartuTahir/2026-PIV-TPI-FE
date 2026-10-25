@@ -3,7 +3,10 @@
   [subtitle]="'admin.llm.providers.globalNote' | t"
 >
   <app-help-hint help [topic]="help" />
-  <!-- The screen's main action lives in the page header, like every other screen's. -->
+  <app-llm-providers-panel #panel [scope]="scope" [hideIntro]="true" (goToModels)="goToModels()" />
+  <!-- The screen's main action lives in the page header, like every other screen's. It comes after
+       the panel on purpose: bindings update in template order, and the panel needs its scope before
+       the button asks it whether adding is possible. -->
   <div actions>
     <generic-button
       variant="primary"
@@ -15,5 +18,4 @@
       {{ 'admin.llm.providers.add' | t }}
     </generic-button>
   </div>
-  <app-llm-providers-panel #panel [scope]="scope" [hideIntro]="true" (goToModels)="goToModels()" />
 </app-page>
