@@ -17743,6 +17743,8 @@
       "label": "Roadmap",
       "primary": "primary"
     },
+    "noRoadmapTitle": "No roadmap assigned",
+    "noRoadmapDescription": "There is no roadmap visible to you in this course yet.",
     "syncErrorTitle": "The units were not updated from Subjects",
     "retry": "Retry",
     "retiredTitle": "Units retired in Subjects",

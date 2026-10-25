@@ -69,6 +69,7 @@ import {
   type CourseRoadmap,
 } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.models';
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
+import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
@@ -83,6 +84,7 @@ import {
 } from '../../../roadmap/ui/node-creation-wizard/node-creation-wizard.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
+import { sectionLockState } from '../../../roadmap/domain/unlock-rules';
 import { GeneralSectionCardComponent } from './general-section-card.component';
 
 /** Translated message per status; the backend text is never shown, it can carry technical ids. */
@@ -142,7 +144,7 @@ function errorCode(error: unknown): string | undefined {
         </generic-callout>
       }
 
-      @if (sections().length > 0 || canWrite()) {
+      @if (cardSections().length > 0 || canWrite()) {
         <app-course-tab-header
           [heading]="'courses.general.contentTitle' | t"
           [description]="contentSummary()"
@@ -156,11 +158,11 @@ function errorCode(error: unknown): string | undefined {
           </span>
           <div class="content-toolbar">
             @if (
-              canWrite() &&
+              (canWrite() || isStudent()) &&
               (commissionOptions().length > 1 || hasMultipleRoadmaps() || selectedGroupId())
             ) {
               <div class="content-toolbar-filters">
-                @if (commissionOptions().length > 1 || selectedGroupId()) {
+                @if (canWrite() && (commissionOptions().length > 1 || selectedGroupId())) {
                   <generic-select
                     class="commission-select"
                     [ariaLabel]="'courseEditor.commissionSelect.label' | t"
@@ -236,11 +238,10 @@ function errorCode(error: unknown): string | undefined {
       <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
 
       @if (hasNoVisibleRoadmaps()) {
-        <div class="workspace-message">
-          <generic-callout tone="warning" [title]="'courseEditor.commissionSelect.emptyTitle' | t">
-            <p>{{ 'courseEditor.commissionSelect.emptyBody' | t }}</p>
-          </generic-callout>
-        </div>
+        <generic-empty-state
+          [title]="'courses.general.noRoadmapTitle' | t"
+          [description]="'courses.general.noRoadmapDescription' | t"
+        />
       } @else if (isContentLoading()) {
         <div class="loading-state">
           <generic-spinner [label]="'courses.general.loading' | t" />
@@ -497,34 +498,40 @@ export class CohortGeneralPageComponent {
   );
 
   private readonly roadmapCourseIdSignal = computed(() =>
-    this.canWrite() ? (this.cohortId() ?? '') : '',
+    this.canWrite() || this.isStudent() ? (this.cohortId() ?? '') : '',
   );
   readonly roadmapsResource = this.courseRoadmaps.listResource(this.roadmapCourseIdSignal);
 
   readonly roadmaps = computed<CourseRoadmap[]>(() => {
-    if (!this.canWrite() || this.roadmapsResource.error()) return [];
+    if ((!this.canWrite() && !this.isStudent()) || this.roadmapsResource.error()) return [];
     return this.roadmapsResource.value() ?? [];
   });
 
   readonly visibleRoadmaps = computed(() =>
-    roadmapsVisibleToGroup(this.roadmaps(), this.selectedGroupId()),
+    this.isStudent()
+      ? this.roadmaps()
+      : roadmapsVisibleToGroup(this.roadmaps(), this.selectedGroupId()),
   );
 
   readonly hasNoVisibleRoadmaps = computed(
-    () => !!this.selectedGroupId() && this.visibleRoadmaps().length === 0,
+    () =>
+      (this.isStudent() &&
+        !this.roadmapsResource.isLoading() &&
+        this.visibleRoadmaps().length === 0) ||
+      (!!this.selectedGroupId() && this.visibleRoadmaps().length === 0),
   );
 
   readonly hasMultipleRoadmaps = computed(
-    () => this.canWrite() && this.visibleRoadmaps().length > 1,
+    () => (this.canWrite() || this.isStudent()) && this.visibleRoadmaps().length > 1,
   );
 
   readonly primaryRoadmap = computed(() => this.roadmaps().find(r => r.isPrimary));
 
   readonly selectedRoadmapId = computed(() => {
     const visible = this.visibleRoadmaps();
-    const selected = visible.find(r => r.roadmapId === this.roadmapId());
+    if (this.isStudent()) return rankingRoadmapSelection(visible, true, this.roadmapId() ?? '');
     return (
-      selected?.roadmapId ??
+      visible.find(r => r.roadmapId === this.roadmapId())?.roadmapId ??
       visible.find(r => r.isPrimary)?.roadmapId ??
       visible[0]?.roadmapId ??
       ''
@@ -548,7 +555,7 @@ export class CohortGeneralPageComponent {
   ]);
 
   readonly isNonPrimaryRoadmap = computed(() => {
-    if (!this.canWrite()) return false;
+    if (!this.canWrite() && !this.isStudent()) return false;
     const rid = this.selectedRoadmapId();
     if (!rid) return false;
     const primary = this.primaryRoadmap();
@@ -652,6 +659,8 @@ export class CohortGeneralPageComponent {
     const cohortId = this.cohortId() ?? '';
     const responses: SectionResponse[] = [];
     const visit = (section: RoadmapSection, orderIndex: number): void => {
+      const roadmap = this.roadmapStore.roadmap();
+      const progress = this.roadmapStore.progress();
       responses.push({
         id: section.id,
         courseCohortId: cohortId,
@@ -662,6 +671,12 @@ export class CohortGeneralPageComponent {
         isVisible: section.visible !== false,
         isActive: true,
         activeActivityCount: section.activities.length,
+        accessState:
+          roadmap && progress
+            ? sectionLockState(section, roadmap, progress).locked
+              ? 'LOCKED'
+              : 'AVAILABLE'
+            : 'LOCKED',
         settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
         createdAt: '',
         updatedAt: '',
@@ -797,6 +812,12 @@ export class CohortGeneralPageComponent {
   private sectionReorderEpoch = 0;
 
   constructor() {
+    effect(() => {
+      const cohortId = this.cohortId();
+      const roadmapId = this.selectedRoadmapId();
+      if (!this.isStudent() || !cohortId || !roadmapId || !this.isNonPrimaryRoadmap()) return;
+      this.roadmapStore.open(cohortId, roadmapId);
+    });
     effect(() => {
       this.cohortId();
       this.sectionReorderEpoch++;
@@ -1262,7 +1283,9 @@ export class CohortGeneralPageComponent {
     const groupId = this.selectedGroupId();
     const queryParams = {
       ...(groupId ? { group: groupId } : {}),
-      ...(roadmapId && this.isNonPrimaryRoadmap() ? { roadmap: roadmapId } : {}),
+      ...(roadmapId && (this.isNonPrimaryRoadmap() || this.isStudent())
+        ? { roadmap: roadmapId }
+        : {}),
     };
     void this.router.navigate(['/roadmap/play', cohortId, section.id], {
       queryParams: Object.keys(queryParams).length ? queryParams : undefined,

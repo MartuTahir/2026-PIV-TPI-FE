@@ -100,29 +100,14 @@ import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-da
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import type { CourseRoadmap } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.models';
+import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
+export { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 
 const PAGE_SIZE = 10;
 /** Courses of the user offered to pick from when `/ranking` arrives without a course. */
 const MY_COURSES_URL = '/course/course-cohorts/me?page=0&size=100';
 
 type Standing = 'promo' | 'regular' | 'risk';
-
-/** Course ranking is the default for staff; students use their eligible roadmap when one exists. */
-export function rankingRoadmapSelection(
-  choices: readonly CourseRoadmap[],
-  isStudent: boolean,
-  selectedRoadmapId: string,
-): string {
-  if (isStudent) {
-    return (
-      choices.find(roadmap => roadmap.roadmapId === selectedRoadmapId)?.roadmapId ??
-      choices.find(roadmap => roadmap.isPrimary)?.roadmapId ??
-      choices[0]?.roadmapId ??
-      ''
-    );
-  }
-  return choices.some(roadmap => roadmap.roadmapId === selectedRoadmapId) ? selectedRoadmapId : '';
-}
 
 /**
  * Message of each failure (T-45.7). Only the ones that may pass on a second try offer to retry;

@@ -1280,7 +1280,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<Progress> {
     return this.http
       .get<ApiResponse<BackendStudentProgress>>(
-        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/${studentId}/progress`,
+        `${this.roadmapPath(courseCohortId)}/students/${studentId}/progress`,
         // Only students read it, and their screens absorb a failure (the store keeps `undefined`):
         // a 400 asking to pick a group must not also raise the global error toast (T-33.1).
         groupRequestOptions(groupId, true),
@@ -1300,7 +1300,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   override getMyLevel(courseCohortId: string): Observable<StudentLevel> {
     return this.http
       .get<ApiResponse<BackendStudentLevel>>(
-        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/me/level`,
+        `${this.roadmapPath(courseCohortId)}/students/me/level`,
         groupRequestOptions(undefined, true),
       )
       .pipe(
@@ -1319,7 +1319,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     void studentId;
     return this.http
       .get<ApiResponse<SectionReadingProgress>>(
-        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections/${sectionId}/reading-progress`,
+        `${this.roadmapPath(courseCohortId)}/sections/${sectionId}/reading-progress`,
         // The page absorbs 403/404 (not enrolled, section not theirs) as «no reading data» and
         // shows its own retry for the rest, so the interceptor must not add a global toast.
         groupRequestOptions(undefined, true),
@@ -1359,9 +1359,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
    */
   override getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail> {
     return this.http
-      .get<ApiResponse<BackendNodeDetail>>(
-        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/nodes/${nodeId}`,
-      )
+      .get<ApiResponse<BackendNodeDetail>>(`${this.roadmapPath(courseCohortId)}/nodes/${nodeId}`)
       .pipe(
         map((response: ApiResponse<BackendNodeDetail>) =>
           backendNodeDetailToNodeDetail(response.data),
@@ -1377,9 +1375,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
    */
   override getUnitMaterials(courseCohortId: string): Observable<CourseMaterials> {
     return this.http
-      .get<ApiResponse<BackendCourseMaterials>>(
-        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/materials`,
-      )
+      .get<ApiResponse<BackendCourseMaterials>>(`${this.roadmapPath(courseCohortId)}/materials`)
       .pipe(
         map((response: ApiResponse<BackendCourseMaterials>) =>
           backendCourseMaterialsToCourseMaterials(courseCohortId, response.data),
