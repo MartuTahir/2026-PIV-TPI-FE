@@ -12173,11 +12173,10 @@
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
-      "slotsUsed": "{{ count }} of {{ total }} slots used · {{ perRow }} per row",
+      "slotsUsed": "{{ count }} slots used",
+      "slotsUsedOne": "1 slot used",
       "rowHint": "{{ scope }} items or general items",
       "slotWith": "{{ item }} in {{ scope }}",
-      "spareSlot": "{{ slot }}, spare",
-      "spareNote": "Spare: challenges use another item with the same effect first, the one you bought earlier.",
       "remove": "Remove",
       "equip": "Equip",
       "freeUnits": "{{ count }} free",
@@ -12388,7 +12387,7 @@
       "itemUse": {
         "title": "Which ones a challenge uses",
         "step1": "Each challenge sets how many of your equipped items it can use: the professor allows up to {{ max }}, or none.",
-        "step2": "One item of each effect is used, starting with the one you have had the longest. The greyed-out ones are spares."
+        "step2": "One item of each effect is used, starting with the one you have had the longest."
       }
     },
     "carousel": {}
