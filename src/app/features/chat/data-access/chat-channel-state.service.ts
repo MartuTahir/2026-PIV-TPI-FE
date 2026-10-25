@@ -1,27 +1,47 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { Subscription, catchError, of } from 'rxjs';
 
 import { AGENT_ROLE, agentReason } from '../../../shared/agent/agent.models';
 import {
   AgentNotice,
   AgentPendingFeedback,
   AgentUnavailableFeedback,
+  AudioMessageSent,
+  ChannelEvent,
   ChannelMessage,
+  ChatAudioAttachment,
   ChatLiveMessage,
+  ChatPoll,
+  PinnedMessage,
+  SeenReadState,
   LocalChatMessage,
   MessageBlockedFeedback,
   SendStompChatMessagePayload,
 } from './chat.models';
+import {
+  channelEventsTopic,
+  isChannelEvent,
+  mergePollEvent,
+  mergeReadState,
+  typingRemainingMs,
+} from './chat-channel-events';
 import { referenceTo } from './chat-reply.logic';
 import { ChatMessageModeratedEvent } from './chat-reports.models';
 import { ChatSoundService } from './chat-sound.service';
 import { ChatStompService } from './chat-stomp.service';
+import { ChatService } from './chat.service';
 
 /** How long the screen waits for the agent before it says it took too long. */
 export const AGENT_WAIT_MS = 120_000;
 
 /** Identifier the server gives a stored message; a local one cannot be answered yet. */
 const SERVER_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Least time between two "typing" frames: the server note lasts three seconds. */
+export const TYPING_SEND_INTERVAL_MS = 2000;
+
+/** Wait before telling the server that the lines that just arrived were read. */
+export const READ_MARK_DELAY_MS = 1000;
 
 /** Private destination for moderation feedback guaranteed by Spring Security STOMP resolver. */
 export const CHAT_FEEDBACK_DESTINATION = '/user/queue/chat-feedback';
@@ -47,6 +67,7 @@ export class ChatChannelStateService {
   private readonly stomp = inject(ChatStompService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly sound = inject(ChatSoundService, { optional: true });
+  private readonly chat = inject(ChatService, { optional: true });
 
   /** Active channel/room identifier currently loaded in the session. */
   readonly currentChannelId = signal<string | null>(null);
@@ -71,6 +92,18 @@ export class ChatChannelStateService {
 
   /** Why the agent did not answer the last mention of the viewer, until it is dismissed. */
   readonly agentNotice = signal<AgentNotice | null>(null);
+
+  /** Pinned messages of the open course channel, newest pin first as the server orders them. */
+  readonly pinnedMessages = signal<readonly PinnedMessage[]>([]);
+
+  /**
+   * When each member last read the open channel, from `GET /read-state` and the
+   * `READ_STATE_UPDATED` events. Null until the first answer: the views keep the local notes.
+   */
+  readonly readState = signal<SeenReadState | null>(null);
+
+  /** Other members writing in the open channel right now, by user id. */
+  readonly typingUserIds = signal<readonly string[]>([]);
 
   /** Connection status mirrored from the STOMP protocol service. */
   readonly connectionStatus = this.stomp.status;
@@ -104,13 +137,30 @@ export class ChatChannelStateService {
   private feedbackSubscription: Subscription | null = null;
   /** Internal subscription to the public channel broadcast. */
   private channelSubscription: Subscription | null = null;
+  /** Subscription to the channel events (pins, polls, voice notes, reads, typing). */
+  private eventsSubscription: Subscription | null = null;
+  /** Answers about the open channel still in flight (read state, a poll the viewer did not know). */
+  private readonly requests = new Set<Subscription>();
+  /** Signed-in person, learnt from the history seed; their own lines are never "them". */
+  private viewerId: string | null = null;
+  /** Polls and voice notes whose event arrived before their message, by message id. */
+  private readonly pendingPolls = new Map<string, ChatPoll>();
+  private readonly pendingAudio = new Map<string, ChatAudioAttachment>();
+  /** Expiry of each typing note of another member. */
+  private readonly typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** When this tab last told the channel it is typing; 0 when it is not. */
+  private typingSentAt = 0;
+  /** Pending "read" mark of the lines that arrived while the channel is open. */
+  private readTimer: ReturnType<typeof setTimeout> | null = null;
   /** Expiry of each message the agent is answering, so the "thinking" line never stays forever. */
   private readonly agentTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor() {
     this.destroyRef.onDestroy(() => {
+      this.stopTyping();
       this.teardownSubscriptions();
       this.clearWaiting();
+      this.clearChannelEvents();
     });
   }
 
@@ -134,6 +184,7 @@ export class ChatChannelStateService {
     this.clearedReportIds.set(new Set());
     this.clearWaiting();
     this.agentNotice.set(null);
+    this.clearChannelEvents();
 
     // Ensure STOMP is connected
     this.stomp.connect();
@@ -157,6 +208,16 @@ export class ChatChannelStateService {
           this.handlePublicBroadcast(broadcast);
         },
       });
+
+    this.eventsSubscription = this.stomp
+      .subscribe<unknown>(channelEventsTopic(channelId))
+      .subscribe({
+        next: event => {
+          if (isChannelEvent(event)) this.handleChannelEvent(event);
+        },
+      });
+
+    this.loadReadState(channelId);
   }
 
   /**
@@ -174,7 +235,9 @@ export class ChatChannelStateService {
     if (this.currentChannelId() !== channelId) {
       return;
     }
+    this.stopTyping();
     this.teardownSubscriptions();
+    this.clearChannelEvents();
     this.currentChannelId.set(null);
     this.messages.set([]);
     this.latestBlockedFeedback.set(null);
@@ -267,6 +330,8 @@ export class ChatChannelStateService {
     this.stomp.send(`/app/channels/${channelId}/send`, payload);
     // One message answers one message: the next send is plain again.
     this.replyToId.set(null);
+    // The text left the field: the others stop reading "escribiendo…".
+    this.stopTyping();
 
     return clientMessageId;
   }
@@ -276,6 +341,7 @@ export class ChatChannelStateService {
    * Lines already present keep the optimistic copy when it is not delivered yet.
    */
   seedDelivered(items: readonly ChannelMessage[], viewerId: string): void {
+    this.viewerId = viewerId;
     const channelId = this.currentChannelId() ?? '';
     const historical = [...items]
       .reverse()
@@ -633,6 +699,8 @@ export class ChatChannelStateService {
                 status: 'DELIVERED',
                 moderationStatus: 'ALLOWED',
                 isPendingLocal: false,
+                // The server time, so the read marks of the others compare with the same clock.
+                ...(broadcast.createdAt ? { createdAt: broadcast.createdAt } : {}),
                 ...(broadcast.replyTo ? { replyTo: broadcast.replyTo } : {}),
               }
             : message,
@@ -683,25 +751,314 @@ export class ChatChannelStateService {
         this.stopWaiting(answered);
       }
     }
-    const incomingMessage: LocalChatMessage = {
+    // A poll or a voice note sent from this tab over HTTP comes back on the topic too.
+    const own = this.viewerId !== null && broadcast.authorId === this.viewerId;
+    const incomingMessage: LocalChatMessage = this.withAttachments({
       id: broadcast.messageId,
       clientMessageId: broadcast.messageId,
       channelId,
       authorId: broadcast.authorId,
       text: broadcast.body,
       status: 'DELIVERED',
-      from: 'them',
+      from: own ? 'me' : 'them',
       createdAt: broadcast.createdAt,
       ...(broadcast.mentions?.length ? { mentions: broadcast.mentions } : {}),
       ...(broadcast.replyTo ? { replyTo: broadcast.replyTo } : {}),
       ...(agent ? { agent: true, citations: broadcast.citations ?? [] } : {}),
-    };
+    });
 
     this.messages.update(list => [...list, incomingMessage]);
+    if (!own) {
+      this.dropTyping(broadcast.authorId);
+      this.scheduleReadMark();
+    }
     this.sound?.onIncomingMessage(channelId, broadcast.authorId, broadcast.messageId);
   }
 
+  /**
+   * Tells the others that the viewer is writing, at most every {@link TYPING_SEND_INTERVAL_MS}
+   * while it lasts; `false` ends it at once (send, blur, leaving the room).
+   */
+  notifyTyping(typing: boolean): void {
+    const channelId = this.currentChannelId();
+    if (!channelId) return;
+    if (!typing) {
+      this.stopTyping();
+      return;
+    }
+    const now = Date.now();
+    if (this.typingSentAt !== 0 && now - this.typingSentAt < TYPING_SEND_INTERVAL_MS) return;
+    this.typingSentAt = now;
+    this.stomp.send(`/app/channels/${channelId}/typing`, { typing: true });
+  }
+
+  /** Pinned messages of the open course channel. A failure keeps the list it had. */
+  loadPins(): void {
+    const channelId = this.currentChannelId();
+    if (!channelId || !this.chat) return;
+    this.track(
+      this.chat.pins(channelId).subscribe({
+        next: answer => {
+          if (this.currentChannelId() === channelId) {
+            this.pinnedMessages.set(answer.pinnedMessages ?? []);
+          }
+        },
+        error: () => undefined,
+      }),
+    );
+  }
+
+  /** The pins after a change the viewer made, as the server answered it. */
+  setPins(pins: readonly PinnedMessage[]): void {
+    this.pinnedMessages.set(pins);
+  }
+
+  /**
+   * Places a poll in its line: the one the viewer just created or voted, or one read again. The
+   * line is added when the live message has not arrived yet; it then finds it and does not repeat.
+   */
+  upsertPoll(poll: ChatPoll, authorId: string | null = this.viewerId): void {
+    const exists = this.messages().some(message => message.id === poll.messageId);
+    if (!exists) {
+      if (!authorId) {
+        this.pendingPolls.set(poll.messageId, poll);
+        return;
+      }
+      this.messages.update(list => [
+        ...list,
+        {
+          id: poll.messageId,
+          clientMessageId: poll.messageId,
+          channelId: poll.channelId,
+          authorId,
+          text: poll.question,
+          status: 'DELIVERED',
+          from: authorId === this.viewerId ? 'me' : 'them',
+          createdAt: poll.createdAt,
+          kind: 'POLL',
+          poll,
+        },
+      ]);
+      return;
+    }
+    this.messages.update(list =>
+      list.map(message =>
+        message.id === poll.messageId ? { ...message, kind: 'POLL', poll } : message,
+      ),
+    );
+  }
+
+  /**
+   * Places a voice note the viewer just sent. The backend also broadcasts its placeholder line,
+   * which then finds this one and does not repeat.
+   */
+  upsertAudio(sent: AudioMessageSent, authorId: string): void {
+    if (this.messages().some(message => message.id === sent.messageId)) {
+      this.attachAudio(sent.messageId, sent.audio);
+      return;
+    }
+    this.messages.update(list => [
+      ...list,
+      {
+        id: sent.messageId,
+        clientMessageId: sent.messageId,
+        channelId: sent.channelId,
+        authorId,
+        text: '',
+        status: 'DELIVERED',
+        from: 'me',
+        createdAt: new Date().toISOString(),
+        kind: 'AUDIO',
+        audio: sent.audio,
+      },
+    ]);
+  }
+
+  /** Dispatches one event of `/topic/channels/{channelId}/events`. */
+  handleChannelEvent(event: ChannelEvent): void {
+    const channelId = this.currentChannelId();
+    if (!channelId || (event.channelId && event.channelId !== channelId)) return;
+    switch (event.eventType) {
+      case 'PINNED_CHANGED':
+        this.pinnedMessages.set(event.pinnedMessages ?? []);
+        return;
+      case 'POLL_UPDATED':
+        this.handlePollEvent(event.poll);
+        return;
+      case 'AUDIO_MESSAGE':
+        this.attachAudio(event.messageId, event.audio);
+        return;
+      case 'READ_STATE_UPDATED':
+        this.readState.update(current =>
+          mergeReadState(current ?? new Map(), [
+            { userId: event.userId, lastReadAt: event.lastReadAt },
+          ]),
+        );
+        return;
+      case 'TYPING':
+        this.handleTyping(event.userId, event.typing, event.expiresAt);
+        return;
+    }
+  }
+
+  private handlePollEvent(incoming: ChatPoll): void {
+    const line = this.messages().find(message => message.id === incoming.messageId);
+    if (line?.poll) {
+      this.upsertPoll(mergePollEvent(line.poll, incoming));
+      return;
+    }
+    // A poll this tab never read: the event says nothing about the viewer, so it is read once.
+    const pending = mergePollEvent(this.pendingPolls.get(incoming.messageId), incoming);
+    if (line) {
+      this.upsertPoll(pending);
+    } else {
+      this.pendingPolls.set(incoming.messageId, pending);
+    }
+    if (!this.chat) return;
+    const channelId = this.currentChannelId();
+    this.track(
+      this.chat
+        .poll(incoming.pollId)
+        .pipe(catchError(() => of(null)))
+        .subscribe(poll => {
+          if (!poll || this.currentChannelId() !== channelId) return;
+          if (this.messages().some(message => message.id === poll.messageId)) {
+            this.upsertPoll(poll);
+          } else {
+            this.pendingPolls.set(poll.messageId, poll);
+          }
+        }),
+    );
+  }
+
+  private attachAudio(messageId: string, audio: ChatAudioAttachment): void {
+    if (!this.messages().some(message => message.id === messageId)) {
+      this.pendingAudio.set(messageId, audio);
+      return;
+    }
+    this.messages.update(list =>
+      list.map(message =>
+        message.id === messageId ? { ...message, kind: 'AUDIO', audio } : message,
+      ),
+    );
+  }
+
+  /** A line that arrives after its poll or voice note takes them. */
+  private withAttachments(message: LocalChatMessage): LocalChatMessage {
+    const poll = this.pendingPolls.get(message.id);
+    if (poll) {
+      this.pendingPolls.delete(message.id);
+      return { ...message, kind: 'POLL', poll };
+    }
+    const audio = this.pendingAudio.get(message.id);
+    if (audio) {
+      this.pendingAudio.delete(message.id);
+      return { ...message, kind: 'AUDIO', audio };
+    }
+    return message;
+  }
+
+  private handleTyping(userId: string, typing: boolean, expiresAt: string): void {
+    if (!userId || userId === this.viewerId) return;
+    const remaining = typing ? typingRemainingMs(expiresAt, Date.now()) : 0;
+    if (remaining <= 0) {
+      this.dropTyping(userId);
+      return;
+    }
+    clearTimeout(this.typingTimers.get(userId));
+    this.typingTimers.set(
+      userId,
+      setTimeout(() => this.dropTyping(userId), remaining),
+    );
+    if (!this.typingUserIds().includes(userId)) {
+      this.typingUserIds.update(ids => [...ids, userId]);
+    }
+  }
+
+  private dropTyping(userId: string): void {
+    clearTimeout(this.typingTimers.get(userId));
+    this.typingTimers.delete(userId);
+    if (this.typingUserIds().includes(userId)) {
+      this.typingUserIds.update(ids => ids.filter(id => id !== userId));
+    }
+  }
+
+  /** Ends the viewer's typing note, if this tab had started one. */
+  private stopTyping(): void {
+    const channelId = this.currentChannelId();
+    if (!channelId || this.typingSentAt === 0) return;
+    this.typingSentAt = 0;
+    this.stomp.send(`/app/channels/${channelId}/typing`, { typing: false });
+  }
+
+  private loadReadState(channelId: string): void {
+    if (!this.chat) return;
+    this.track(
+      this.chat
+        .readState(channelId)
+        .pipe(catchError(() => of(null)))
+        .subscribe(state => {
+          if (!state || this.currentChannelId() !== channelId) return;
+          this.readState.update(current =>
+            mergeReadState(current ?? new Map(), state.members ?? []),
+          );
+        }),
+    );
+  }
+
+  /**
+   * Lines that arrive while the channel is open count as read: the server is told once they
+   * settle, so the others see "visto" without the viewer leaving and coming back. A hidden tab
+   * reads nothing: the mark waits for the next line that arrives while it is on screen.
+   */
+  private scheduleReadMark(): void {
+    const channelId = this.currentChannelId();
+    if (!channelId || !this.chat || this.readTimer !== null) return;
+    this.readTimer = setTimeout(() => {
+      this.readTimer = null;
+      if (this.currentChannelId() !== channelId || !this.chat) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      this.track(
+        this.chat
+          .markRead(channelId)
+          .pipe(catchError(() => of(null)))
+          .subscribe(),
+      );
+    }, READ_MARK_DELAY_MS);
+  }
+
+  /** Keeps an answer about the open channel, so leaving it cancels what is still in flight. */
+  private track(subscription: Subscription): void {
+    if (subscription.closed) return;
+    this.requests.add(subscription);
+    subscription.add(() => this.requests.delete(subscription));
+  }
+
+  /** Forgets everything the events of the previous channel left. */
+  private clearChannelEvents(): void {
+    this.requests.forEach(subscription => subscription.unsubscribe());
+    this.requests.clear();
+    this.pinnedMessages.set([]);
+    this.readState.set(null);
+    this.typingTimers.forEach(timer => clearTimeout(timer));
+    this.typingTimers.clear();
+    if (this.typingUserIds().length > 0) this.typingUserIds.set([]);
+    this.pendingPolls.clear();
+    this.pendingAudio.clear();
+    this.typingSentAt = 0;
+    if (this.readTimer !== null) {
+      clearTimeout(this.readTimer);
+      this.readTimer = null;
+    }
+  }
+
   private toDelivered(item: ChannelMessage, channelId: string, viewerId: string): LocalChatMessage {
+    const kind =
+      item.kind === 'POLL' && item.poll
+        ? 'POLL'
+        : item.kind === 'AUDIO' && item.audio
+          ? 'AUDIO'
+          : null;
     return {
       id: item.id,
       clientMessageId: item.id,
@@ -716,6 +1073,8 @@ export class ChatChannelStateService {
       ...(item.authorType === 'AGENT' || item.authorRole === AGENT_ROLE
         ? { agent: true, citations: item.citations ?? [] }
         : {}),
+      ...(kind === 'POLL' && item.poll ? { kind, poll: item.poll } : {}),
+      ...(kind === 'AUDIO' && item.audio ? { kind, audio: item.audio } : {}),
     };
   }
 
@@ -767,6 +1126,11 @@ export class ChatChannelStateService {
     if (this.channelSubscription) {
       this.channelSubscription.unsubscribe();
       this.channelSubscription = null;
+    }
+
+    if (this.eventsSubscription) {
+      this.eventsSubscription.unsubscribe();
+      this.eventsSubscription = null;
     }
   }
 }

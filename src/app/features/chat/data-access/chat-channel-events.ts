@@ -1,0 +1,69 @@
+import {
+  CHAT_TYPING_TTL_MS,
+  ChannelEvent,
+  ChatPoll,
+  MemberReadState,
+  SeenReadState,
+} from './chat.models';
+
+/** Topic of the channel events: pins, polls, voice notes, reads and typing. */
+export function channelEventsTopic(channelId: string): string {
+  return `/topic/channels/${channelId}/events`;
+}
+
+const EVENT_TYPES: ReadonlySet<string> = new Set([
+  'PINNED_CHANGED',
+  'POLL_UPDATED',
+  'AUDIO_MESSAGE',
+  'READ_STATE_UPDATED',
+  'TYPING',
+]);
+
+/** A frame of the events topic this client understands. Unknown types are ignored. */
+export function isChannelEvent(value: unknown): value is ChannelEvent {
+  if (!value || typeof value !== 'object') return false;
+  const type = (value as { eventType?: unknown }).eventType;
+  return typeof type === 'string' && EVENT_TYPES.has(type);
+}
+
+/**
+ * How long a typing note of another member stays on screen. The server sets `expiresAt` three
+ * seconds ahead; clocks differ, so a note is never kept longer than that from now.
+ */
+export function typingRemainingMs(expiresAt: string, now: number): number {
+  const until = Date.parse(expiresAt);
+  if (!Number.isFinite(until)) return CHAT_TYPING_TTL_MS;
+  return Math.min(Math.max(until - now, 0), CHAT_TYPING_TTL_MS);
+}
+
+/**
+ * The live poll event carries no caller fields (`myOptionIds` empty, `canClose` false): the
+ * counts come from the event and the caller's vote and rights stay the ones already known.
+ */
+export function mergePollEvent(known: ChatPoll | undefined, incoming: ChatPoll): ChatPoll {
+  if (!known) return incoming;
+  return {
+    ...incoming,
+    myOptionIds: known.myOptionIds,
+    canClose: incoming.status === 'OPEN' && known.canClose,
+  };
+}
+
+/** Last read of each member, keeping the newest one when two answers cross. */
+export function mergeReadState(
+  current: SeenReadState,
+  members: readonly MemberReadState[],
+): SeenReadState {
+  const next = new Map(current);
+  for (const member of members) {
+    if (!member.lastReadAt) {
+      if (!next.has(member.userId)) next.set(member.userId, null);
+      continue;
+    }
+    const known = next.get(member.userId);
+    if (!known || Date.parse(member.lastReadAt) > Date.parse(known)) {
+      next.set(member.userId, member.lastReadAt);
+    }
+  }
+  return next;
+}

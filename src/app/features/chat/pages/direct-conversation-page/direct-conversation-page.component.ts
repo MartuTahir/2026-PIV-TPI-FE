@@ -12,14 +12,17 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, switchMap } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ChatAudioPlaybackService } from '../../data-access/chat-audio-playback.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
+import { ChatRecordedAudio } from '../../ui/chat-audio-recorder/chat-audio-recorder.component';
 import { ReplyQuoteContext, quoteOf, referenceTo } from '../../data-access/chat-reply.logic';
 import { ChatReplyBarTarget } from '../../ui/chat-reply-bar/chat-reply-bar.component';
 import { ChatMuteService } from '../../data-access/chat-mute.service';
@@ -36,6 +39,7 @@ import { ChatBlockConfirmComponent } from '../../ui/chat-block-confirm/chat-bloc
 import { ChatBlockService } from '../../data-access/chat-block.service';
 import {
   BLOCKABLE_KINDS,
+  CHAT_AUDIO_MAX_BYTES,
   ChatBlockState,
   FRIEND_GROUP_MAX_MEMBERS,
 } from '../../data-access/chat.models';
@@ -95,6 +99,13 @@ const PRESENCE_OWNER = 'direct-conversation';
       [blockBusy]="blockBusy()"
       [friendGroup]="isFriendGroup()"
       [replyingTo]="replyingTo()"
+      [readState]="readState()"
+      [typingUserIds]="typingUserIds()"
+      (typingChange)="notifyTyping($event)"
+      [audioBusy]="sendingAudio()"
+      [audioError]="audioError()"
+      (sendAudio)="sendAudio($event)"
+      (loadAudio)="audioPlayback.load($event)"
       (send)="send($event)"
       (reply)="startReply($event)"
       (replyCancel)="cancelReply()"
@@ -334,6 +345,15 @@ export class DirectConversationPageComponent {
   });
 
   /** Who stopped this chat. The viewer's own block wins: it is the one they can lift. */
+  readonly audioPlayback = inject(ChatAudioPlaybackService);
+  readonly sendingAudio = signal(false);
+  readonly audioError = signal<string | null>(null);
+
+  /** When each member last read the room; null until the server answered. */
+  readonly readState = this.channelState.readState;
+  /** Other members writing right now. */
+  readonly typingUserIds = this.channelState.typingUserIds;
+
   readonly blockState = computed<ChatBlockState>(() => {
     if (this.blocks.isBlocked(this.peerId())) {
       return 'BY_ME';
@@ -411,6 +431,13 @@ export class DirectConversationPageComponent {
           ? 'cleared'
           : 'pending'
         : undefined,
+      ...(message.kind === 'AUDIO' && message.audio
+        ? {
+            kind: 'AUDIO' as const,
+            audio: message.audio,
+            audioSource: this.audioPlayback.sources().get(message.audio.attachmentId) ?? null,
+          }
+        : {}),
     }));
   });
 
@@ -471,6 +498,57 @@ export class DirectConversationPageComponent {
 
   cancelReply(): void {
     this.channelState.cancelReply();
+  }
+
+  /**
+   * Uploads a voice note and sends it as a message. The upload is checked against the 16 MB limit
+   * first; the server answers its own limits with 400 or 413.
+   */
+  sendAudio(take: ChatRecordedAudio): void {
+    const roomId = this.roomId();
+    const actorId = this.actorId();
+    if (!roomId || !actorId || this.sendingAudio()) return;
+    if (take.blob.size > CHAT_AUDIO_MAX_BYTES) {
+      this.audioError.set(this.i18n.t('chat.audio.errors.tooLarge'));
+      return;
+    }
+    this.sendingAudio.set(true);
+    this.audioError.set(null);
+    this.chat
+      .uploadAudio(roomId, take.blob, take.durationMs)
+      .pipe(
+        switchMap(attachment =>
+          this.chat.sendAudioMessage(roomId, {
+            attachmentId: attachment.attachmentId,
+            clientMessageId: crypto.randomUUID(),
+            durationMs: Math.round(take.durationMs),
+          }),
+        ),
+        finalize(() => this.sendingAudio.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: sent => this.channelState.upsertAudio(sent, actorId),
+        error: (error: unknown) => {
+          const status = httpStatusOf(error);
+          this.audioError.set(
+            this.i18n.t(
+              status === 413
+                ? 'chat.audio.errors.tooLarge'
+                : status === 400
+                  ? 'chat.audio.errors.rejected'
+                  : status === 403
+                    ? 'chat.audio.errors.forbidden'
+                    : 'chat.audio.errors.generic',
+            ),
+          );
+        },
+      });
+  }
+
+  /** The viewer is writing (or stopped): the state throttles what reaches the others. */
+  notifyTyping(typing: boolean): void {
+    if (!this.readOnly()) this.channelState.notifyTyping(typing);
   }
 
   send(text: string): void {
