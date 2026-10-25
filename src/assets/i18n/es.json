@@ -19730,6 +19730,7 @@
       "clearFilters": "Limpiar filtros",
       "clearFiltersCount": "Limpiar filtros ({{ count }})",
       "back": "Volver",
+      "backTo": "Volver a {{ name }}",
       "close": "Cerrar",
       "confirm": "Confirmar",
       "delete": "Eliminar",

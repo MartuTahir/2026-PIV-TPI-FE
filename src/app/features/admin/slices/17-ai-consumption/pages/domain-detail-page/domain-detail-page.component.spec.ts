@@ -191,7 +191,8 @@ describe('DomainDetailPageComponent', () => {
       DomainDetailPageComponent,
     );
 
-    const backLink = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.back-nav a');
+    const backLink =
+      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('app-back-link a');
     const href = backLink?.getAttribute('href') ?? '';
 
     expect(href).toContain('/admin/ai-consumption/domains?');
@@ -207,7 +208,8 @@ describe('DomainDetailPageComponent', () => {
       DomainDetailPageComponent,
     );
 
-    const backLink = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.back-nav a');
+    const backLink =
+      harness.routeNativeElement!.querySelector<HTMLAnchorElement>('app-back-link a');
     const href = backLink?.getAttribute('href') ?? '';
 
     expect(href).toContain('include_non_ai=false');

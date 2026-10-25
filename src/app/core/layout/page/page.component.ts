@@ -1,0 +1,81 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { Params, UrlTree } from '@angular/router';
+
+import { GenericSubtitle, GenericTitle } from '@2026-p4-fe/ui';
+
+import { I18nPort } from '../../i18n';
+import { BackLinkComponent } from '../../../shared/ui/back-link/back-link.component';
+import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
+
+let nextInstanceId = 0;
+
+/**
+ * Root of a screen (T-06): the back link, the `h1` and the actions in one header that stays in view
+ * under the top bar while the page scrolls, then the content. The back link goes to the parent
+ * crumb by default, so every screen gets one in the same place; pass `backLink` only when the way
+ * back needs something the crumb drops (a tab, filters). See `docs/design/navigation.md`.
+ *
+ * TODO(ui-kit#K15): replace with GenericPageHeader once the kit ships it.
+ */
+@Component({
+  selector: 'app-page',
+  imports: [BackLinkComponent, GenericSubtitle, GenericTitle],
+  template: `
+    <section class="page" [attr.aria-labelledby]="titleId">
+      <header class="head">
+        @if (back(); as back) {
+          <app-back-link
+            [to]="back.to"
+            [queryParams]="back.queryParams"
+            [label]="back.label"
+            [ariaLabel]="back.ariaLabel"
+          />
+        }
+        <div class="title-row">
+          <div class="titles">
+            <generic-title [attr.id]="titleId" [level]="1">{{ title() }}</generic-title>
+            @if (subtitle()) {
+              <generic-subtitle>{{ subtitle() }}</generic-subtitle>
+            }
+          </div>
+          <div class="actions"><ng-content select="[actions]" /></div>
+        </div>
+      </header>
+      <ng-content />
+    </section>
+  `,
+  styleUrl: './page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PageComponent {
+  private readonly breadcrumb = inject(BreadcrumbService);
+  private readonly i18n = inject(I18nPort);
+
+  /** The `h1`, already translated. */
+  readonly title = input.required<string>();
+  readonly subtitle = input<string>();
+  /** Where back goes when the parent crumb is not enough; leave out to use the parent crumb. */
+  readonly backLink = input<string | readonly unknown[] | UrlTree>();
+  /** Name of the `backLink` destination ("Funcionalidades"); leave out to use the parent crumb's. */
+  readonly backLabel = input<string>();
+  /** Query `backLink` keeps (a tab, filters). Leave out when `backLink` is a `UrlTree`. */
+  readonly backQueryParams = input<Params | null>(null);
+
+  protected readonly titleId = `app-page-title-${nextInstanceId++}`;
+
+  /** The link shows the destination's name; its accessible name says the action. */
+  protected readonly back = computed(() => {
+    this.i18n.lang();
+    const parent = this.breadcrumb.parent();
+    const explicit = this.backLink();
+    const to = explicit ?? parent?.path;
+    if (to === undefined) return null;
+    const name = explicit ? (this.backLabel() ?? parent?.label) : parent?.label;
+    return {
+      to,
+      queryParams: explicit ? (this.backQueryParams() ?? null) : null,
+      label: name ?? this.i18n.t('common.actions.back'),
+      ariaLabel: name ? this.i18n.t('common.actions.backTo', { name }) : undefined,
+    };
+  });
+}

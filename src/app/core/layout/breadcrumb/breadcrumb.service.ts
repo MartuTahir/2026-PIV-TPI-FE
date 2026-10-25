@@ -95,6 +95,13 @@ export class BreadcrumbService {
     this.trail().map((crumb, index) => ({ id: String(index), label: crumb.label })),
   );
 
+  /** The crumb before the current page, where the page header's back link goes; null on a section home. */
+  readonly parent = computed<PageCrumb | null>(() => {
+    const trail = this.trail();
+    const crumb = trail.length > 1 ? trail[trail.length - 2] : undefined;
+    return crumb?.path ? crumb : null;
+  });
+
   /**
    * Adds the crumbs of `crumbs` after the route ones, kept in sync and removed when the caller is
    * destroyed. `before` puts them ahead of the route titles; `section` also replaces the shell
