@@ -617,6 +617,14 @@
     "relogin": "Faça login"
   },
   "practicalReview": {
+    "sql": {
+      "loading": "Carregando a consulta enviada…",
+      "failed": "Não foi possível carregar a consulta",
+      "failedBody": "Não foi possível recuperar a consulta. Tente novamente para carregá-la.",
+      "filename": "Consulta enviada.sql",
+      "absent": "Nenhuma consulta enviada",
+      "absentBody": "Esta tentativa não tem uma consulta SQL salva no momento do envio."
+    },
     "tabs": {
       "summary": {
         "title": "Resumo",
@@ -924,6 +932,8 @@
     },
     "delivery": {
       "title": "Sua entrega",
+      "metadataFailed": "Não foi possível carregar os detalhes do desafio",
+      "metadataFailedBody": "A entrega é recuperada separadamente. Tente novamente para carregar os detalhes do desafio e exibir o visualizador correspondente.",
       "submittedAt": "Entregue em",
       "elapsed": "Tempo entre a criação e a entrega da tentativa",
       "version": "Versão entregue"
@@ -5551,7 +5561,21 @@
       "raise": "Melhorar a oferta",
       "withdraw": "Retirar oferta",
       "notEnough": "Saldo insuficiente (disponível: {{ n }} )",
-      "raiseHint": "Mínimo de {{ n }} moedas (já mantidas: {{ held }} )",
+      "raiseHint": "Sua oferta: {{ held }} · Total mín.: {{ n }} (+{{ diff }} do seu saldo)",
+      "raiseActive": "Novo total: {{ total }} (+{{ extra }} do seu saldo)",
+      "bidActive": "Total a ofertar: {{ total }} moedas",
+      "details": {
+        "open": "Ver detalhes do leilão",
+        "lotDescriptionTitle": "Descrição do item",
+        "auctionInfoTitle": "Informações do leilão",
+        "bestBidLabel": "Melhor oferta",
+        "baseAmountLabel": "Preço base",
+        "minIncrementLabel": "Incremento mínimo",
+        "closesLabel": "Encerramento",
+        "rulesTitle": "Regras de lance",
+        "mySituationTitle": "Sua participação",
+        "myBidAmount": "{{ n }} moedas"
+      },
       "minHint": "Mínimo de {{ n }} moedas",
       "errorMin": "O lance mínimo permitido é {{ n }}",
       "errorMax": "O valor máximo com seu saldo é {{ n }}",
@@ -10915,6 +10939,7 @@
         "lastAttemptPrefix": "Último:",
         "noticeSection": "Lembrete pedagógico",
         "composeNotice": "Escrever lembrete",
+        "openProgress": "Ver o progresso completo",
         "noticeHelp": "Envie um aviso pedagógico ou lembrete direto ao aluno sem sair deste painel.",
         "noticeReasonLabel": "Motivo do lembrete",
         "cancel": "Cancelar",
@@ -12614,6 +12639,7 @@
         "classes": "Aulas ministradas",
         "absences": "Faltas",
         "flagged": "Você atingiu o limite de ausência do curso.",
+        "flaggedStaff": "Atingiu o limite de faltas do curso.",
         "empty": "Ainda não há assistências cadastradas.",
         "open": "Veja meu atendimento"
       },
@@ -12630,6 +12656,62 @@
       "agenda": {
         "title": "Próximos desafios",
         "soon": "Muito em breve você poderá ver seus prazos e entregas aqui."
+      },
+      "staff": {
+        "routeTitle": "Progresso do aluno",
+        "practical": {
+          "title": "Entregas práticas",
+          "empty": "Ainda não há entregas práticas deste aluno.",
+          "noAccess": "Somente o professor do curso pode abrir a entrega e a evidência de cada tentativa."
+        },
+        "attendanceClasses": {
+          "title": "Presença por aula",
+          "empty": "Não há presença para mostrar deste aluno.",
+          "cellAria": "Situação do aluno na aula de {{ date }}: {{ status }}"
+        },
+        "title": "Progresso do aluno",
+        "titleNamed": "Progresso de {{ name }}",
+        "subtitle": "Avanço, economia e resultados do aluno neste curso.",
+        "group": {
+          "title": "Escolha um grupo",
+          "hint": "Este aluno está em mais de um grupo. Escolha um para ver o avanço dele no mapa.",
+          "label": "Grupo",
+          "placeholder": "Escolha um grupo",
+          "waiting": "Escolha um grupo para ver o avanço no mapa."
+        },
+        "notInCourse": {
+          "title": "Este aluno não está no curso",
+          "body": "Não o encontramos entre os alunos deste curso, então não há avanço para mostrar."
+        },
+        "risk": {
+          "title": "Risco acadêmico",
+          "empty": "Ainda não há um risco calculado para este aluno.",
+          "level": {
+            "high": "Risco alto",
+            "medium": "Risco médio",
+            "low": "Risco baixo",
+            "none": "Sem cálculo"
+          },
+          "trend": {
+            "worsened": "Piorou desde a medição anterior",
+            "improved": "Melhorou desde a medição anterior",
+            "same": "Igual à medição anterior",
+            "unknown": "Primeira medição"
+          },
+          "factorsLabel": "Motivos do nível de risco",
+          "noFactors": "Não há motivos registrados.",
+          "computedAt": "Calculado em {{ date }}",
+          "factors": {
+            "inactivityOver10Days": "Mais de 10 dias sem atividade",
+            "inactivity5To10Days": "Entre 5 e 10 dias sem atividade",
+            "failureRateOver60": "Mais de 60 % dos desafios reprovados",
+            "failureRate40To60": "Entre 40 % e 60 % dos desafios reprovados",
+            "approvalRate70Plus": "Aprovação de 70 % ou mais",
+            "insufficientSample": "Menos de 3 desafios avaliados",
+            "livesExhausted": "Ficou sem vidas",
+            "moderatePerformanceGap": "Desempenho um pouco abaixo do esperado"
+          }
+        }
       }
     }
   },
@@ -14416,6 +14498,7 @@
       "cohortGroups": "Grupos de cursos",
       "noGroups": "Não há grupos criados neste curso.",
       "withdrawn": "Participante desinscrito",
+      "progress": "Ver progresso",
       "editAria": "Editar {{ name }}",
       "closeEdit": "Fechar edição",
       "editParticipant": "Editar participante",
@@ -17767,6 +17850,7 @@
     "finishReviewOne": "1 resposta aberta precisa ser corrigida: seu professor corrige.",
     "finishReviewMany": "{{ count }} respostas abertas precisam ser corrigidas: seu professor as corrige.",
     "seeDetail": "Ver detalhes",
+    "finishHome": "Ir para o início",
     "tourDone": "Questionário concluído! {{ correct }} de {{ total }} correto.",
     "tourLook": "Veja como você se saiu com cada personagem",
     "prompt": {
@@ -18510,6 +18594,9 @@
     "htmlLoading": "Carregando a página…",
     "htmlFailed": "Não foi possível exibir a página. Tente novamente em alguns instantes."
   },
+  "inventoryLink": {
+    "label": "Inventário"
+  },
   "missingRule": {
     "requires": "Requer:",
     "done": "cumprido",
@@ -18823,6 +18910,17 @@
     "shortcutZoom": "Zoom e redefinir"
   },
   "entityEditor": {
+    "challengeSource": "Origem do desafio",
+    "challengeTabs": {
+      "existing": "Desafio existente",
+      "new": "Desafio novo"
+    },
+    "newChallengeTitle": "O desafio novo é criado no Motor",
+    "newChallengeBody": "O formulário de autoria pertence ao Motor: daqui levamos você até ele com o que já escolheu e, ao salvá-lo, ele volta atribuído a este nó. Este painel não edita o desafio.",
+    "challengeOpening": "Abrindo o editor de desafios…",
+    "challengeAuthoringUnavailable": "Você não pode criar desafios com seu papel atual. Você pode escolher um existente.",
+    "scopeTitle": "Alcance destas alterações",
+    "scopeBody": "Estas alterações se aplicam somente a este nó neste curso. Não modificam a configuração geral do desafio no catálogo.",
     "challengeList": {
       "difficulty": "Dificuldade",
       "allDifficulties": "Todos",
@@ -19253,6 +19351,8 @@
     "editNodeHeading": "Editar nó"
   },
   "roadmapNodes": {
+    "challengeDraftNotSaved": "Não conseguimos conservar os dados do nó. Habilite o armazenamento do site antes de abrir o editor de desafios.",
+    "challengeAuthoringFailed": "Não conseguimos abrir o editor de desafios. Conservamos os dados do nó: tente novamente ou escolha um desafio existente.",
     "unitMissing": "Esta seção não é uma unidade do roteiro do curso, portanto ainda não pode conter desafios.",
     "createdChallengeMissing": "O desafio criado para atribuir ao nó não foi encontrado. Atribua-o na lista quando estiver pronto.",
     "removeResourceConfirmTitle": "Excluir este material?",
@@ -23262,12 +23362,8 @@
         "subtitle": "O aluno poderá moderar a comunidade desta coorte.",
         "closeLabel": "Fechar o painel de atribuição de moderador",
         "requiredText": "Preencha os campos marcados como obrigatórios.",
-        "searchLabel": "Pesquisar aluno",
-        "searchHint": "Escrevi um nome para restringir a lista. Apenas as primeiras 20 partidas são mostradas.",
-        "searchPlaceholder": "Nome do aluno",
-        "studentLabel": "Estudante (obrigatório)",
-        "studentHint": "Somente alunos que ainda não são moderadores ativos aparecem.",
-        "studentPlaceholder": "Eu escolhi um aluno",
+        "studentLabel": "Estudante",
+        "studentPlaceholder": "Procure um estudante pelo nome",
         "reasonLabel": "Razão (opcional)",
         "reasonHint": "Por que você está designando este aluno? Até 1000 caracteres.",
         "reasonPlaceholder": "Por exemplo: participe muito e ajude nos fóruns",
@@ -23280,7 +23376,8 @@
           "studentRequired": "Eu escolhi um aluno.",
           "reasonTooLong": "O motivo pode ter no máximo 1.000 caracteres.",
           "expiresAtPast": "A expiração deve ser uma data e hora futuras."
-        }
+        },
+        "studentNumber": "Matrícula {{ number }}"
       },
       "revoke": {
         "title": "Revogar {{ name }}",
@@ -23319,8 +23416,7 @@
           "assigned": "Moderador designado.",
           "revoked": "Designação revogada."
         },
-        "entryLink": "Gerenciar moderadores",
-        "back": "Voltar à moderação"
+        "entryLink": "Gerenciar moderadores"
       }
     },
     "markdown": {
@@ -23524,7 +23620,8 @@
       "tabs": {
         "pending": "Brincos",
         "resolved": "Resolvido",
-        "dismissed": "Rejeitado"
+        "dismissed": "Rejeitado",
+        "audit": "Auditoria"
       },
       "column": {
         "content": "Conteúdo",
@@ -23628,6 +23725,67 @@
         "visible": "Visível",
         "restored": "Restaurado",
         "gone": "Já não existe"
+      },
+      "audit": {
+        "title": "Auditoria de Moderação",
+        "subtitle": "Histórico imutável de ações de moderação na turma",
+        "emptyTitle": "Nenhum registro de auditoria",
+        "emptyDescription": "Ainda não foram registradas ações de moderação nesta turma.",
+        "filterActionLabel": "Ação",
+        "filterActionAll": "Todas as ações",
+        "filterModeratorLabel": "Moderador",
+        "filterModeratorAll": "Todos os moderadores",
+        "filterReset": "Limpar filtros",
+        "filteredEmptyTitle": "Nenhum resultado para os filtros selecionados",
+        "filteredEmptyDescription": "Tente alterar os filtros de ação ou de moderador.",
+        "table": {
+          "caption": "Histórico de auditoria de moderação",
+          "date": "Data",
+          "moderator": "Moderador",
+          "role": "Papel",
+          "delegated": "Por delegação",
+          "action": "Ação",
+          "target": "Alvo",
+          "reason": "Motivo"
+        },
+        "delegated": {
+          "yes": "Sim",
+          "no": "Não"
+        },
+        "actions": {
+          "HIDE_CONTENT": "Ocultar conteúdo",
+          "RESTORE_CONTENT": "Restaurar conteúdo",
+          "CLOSE_QUESTION": "Fechar pergunta",
+          "REOPEN": "Reabrir pergunta",
+          "LOCK": "Bloquear",
+          "UNLOCK": "Desbloquear",
+          "DUPLICATE": "Marcar como duplicada",
+          "FEATURE": "Destacar",
+          "DISMISS_REPORT": "Descartar denúncia"
+        },
+        "roles": {
+          "STUDENT": "Aluno",
+          "PROFESSOR": "Professor",
+          "PROFESSOR_READ_ONLY": "Professor (somente leitura)",
+          "GESTOR": "Gestor",
+          "ADMIN": "Administrador"
+        },
+        "target": {
+          "viewPost": "Ver pergunta",
+          "viewAnswer": "Ver resposta",
+          "viewComment": "Ver comentário",
+          "unknown": "Ver alvo"
+        },
+        "pagination": {
+          "noun": "registros",
+          "showing": "Mostrando",
+          "of": "de",
+          "pageSize": "Por página",
+          "nav": "Paginação da auditoria",
+          "previous": "Página anterior",
+          "next": "Próxima página",
+          "page": "Página"
+        }
       }
     },
     "postModeration": {
@@ -24375,8 +24533,7 @@
     "management": {
       "title": "Gestão",
       "moderation": "Moderação",
-      "moderators": "Moderadores",
-      "back": "Voltar para a comunidade"
+      "moderators": "Moderadores"
     },
     "tagExplorer": {
       "viewAll": "Ver tudo ( {{ count }} )",

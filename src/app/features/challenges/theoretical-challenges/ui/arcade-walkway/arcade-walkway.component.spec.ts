@@ -1959,11 +1959,11 @@ describe('ArcadeWalkwayComponent', () => {
       };
 
       /** Shows the walkway submitted and waiting for the professor, under reduced motion. */
-      const renderUnderReview = (canGoBack = false): HTMLElement => {
+      const renderUnderReview = (hasRoadmap = false): HTMLElement => {
         setReducedMotion(true);
         const host = render();
         fixture.componentRef.setInput('awaitingReview', true);
-        fixture.componentRef.setInput('canGoBack', canGoBack);
+        fixture.componentRef.setInput('hasRoadmap', hasRoadmap);
         fixture.componentRef.setInput('submitted', true);
         fixture.componentRef.setInput('outcomes', underReview);
         fixture.detectChanges();
@@ -1987,16 +1987,17 @@ describe('ArcadeWalkwayComponent', () => {
         expect(bubbles(host)).toContain('…');
       });
 
-      it('offers the way back to the roadmap only when the attempt came from there', () => {
+      it('always offers the way out: the roadmap when the attempt came from there, else the home', () => {
         const without = renderUnderReview(false);
-        expect(without.querySelector('.finish-back')).toBeNull();
+        expect(without.querySelector('.finish-back')?.textContent).toContain('Ir al inicio');
 
         fixture.destroy();
         const host = renderUnderReview(true);
         const emitted = vi.fn();
-        walkway.backToRoadmap.subscribe(emitted);
+        walkway.leave.subscribe(emitted);
+        expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al roadmap');
 
-        host.querySelector<HTMLElement>('.finish-back button')?.click();
+        host.querySelector<HTMLButtonElement>('.finish-back')?.click();
 
         expect(emitted).toHaveBeenCalledTimes(1);
       });
@@ -2330,6 +2331,56 @@ describe('ArcadeWalkwayComponent', () => {
 
       expect(walkway.direction()).toBe(0);
     });
+  });
+
+  it('keeps the player still once the attempt is submitted, with keys and touch controls', () => {
+    render();
+    fixture.componentRef.setInput('submitted', true);
+    fixture.detectChanges();
+    const still = walkway.playerX();
+    const frames = vi.spyOn(globalThis, 'requestAnimationFrame');
+
+    walkway.onKeyDown(key('ArrowRight'));
+    walkway.onKeyDown(key('ArrowUp'));
+    walkway.setTouchDirection(1);
+    walkway.setTouchClimb(1);
+    walkway.startWalking();
+
+    expect(walkway.direction()).toBe(0);
+    expect(walkway.climb()).toBe(0);
+    expect(frames).not.toHaveBeenCalled();
+    expect(walkway.playerX()).toBe(still);
+    frames.mockRestore();
+  });
+
+  it('shows the sign of a character that stands after a question answered on a machine', () => {
+    const open: StudentQuestion = {
+      itemVersionId: 40,
+      statement: 'Explicá TCP',
+      type: 'OPEN_ANSWER',
+      points: 0,
+      payload: {},
+    };
+    const doors: StudentQuestion = {
+      itemVersionId: 41,
+      statement: '¿Qué puerto?',
+      type: 'MULTIPLE_CHOICE',
+      points: 0,
+      payload: { options: ['80', '443'] },
+    };
+    render('FREE');
+    fixture.componentRef.setInput('questions', [open, doors]);
+    fixture.detectChanges();
+    standAt(1);
+
+    // The machine of the first question has no spots: the reach of its station must not read one.
+    expect(() => {
+      walkway.interact();
+      fixture.detectChanges();
+    }).not.toThrow();
+
+    expect(walkway.signIndex()).toBe(1);
+    expect(walkway.sign()?.index).toBe(1);
   });
 
   it('puts the question sign away when an answer leaves a machine (HU74)', () => {

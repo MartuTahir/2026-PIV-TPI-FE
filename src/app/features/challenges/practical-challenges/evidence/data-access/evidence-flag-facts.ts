@@ -7,7 +7,9 @@ const PERCENT = 100;
 
 function field(flag: EvidenceFlag, name: string): unknown {
   const detail = flag.detail;
-  return detail && typeof detail === 'object' ? (detail as Record<string, unknown>)[name] : undefined;
+  return detail && typeof detail === 'object'
+    ? (detail as Record<string, unknown>)[name]
+    : undefined;
 }
 
 function num(flag: EvidenceFlag, name: string): number | null {

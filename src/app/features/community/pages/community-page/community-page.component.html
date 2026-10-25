@@ -27,7 +27,7 @@
     />
   } @else {
     <!-- The hero spans the page; the three columns start below it. -->
-    @if (!isLoading() && forums().length > 0 && selectedForum(); as forum) {
+    @if (!isLoading() && forums().length > 0) {
       <!-- The cohort color only paints the top strip, as on the feed cards. -->
       <div
         class="forum-hero"
@@ -39,27 +39,31 @@
             <div class="hero-body">
               <div class="hero-text">
                 <div class="hero-heading">
-                  <h2 id="selected-forum-title" class="hero-title">{{ forum.title }}</h2>
-                  @if (forum.isArchived) {
+                  <h2 id="selected-forum-title" class="hero-title">
+                    {{ selectedForum()?.title || ('community.forums.allForums' | t) }}
+                  </h2>
+                  @if (selectedForum()?.isArchived) {
                     <generic-badge tone="neutral">
                       {{ 'community.forums.archivedBadge' | t }}
                     </generic-badge>
                   }
                 </div>
-                @if (forum.description) {
-                  <p class="hero-description">{{ forum.description }}</p>
+                @if (selectedForum()?.description) {
+                  <p class="hero-description">{{ selectedForum()?.description }}</p>
                 }
               </div>
-              <app-community-forum-actions
-                class="hero-actions"
-                part="forum"
-                [canManage]="canManageForums()"
-                [readOnly]="isReadOnly()"
-                [forum]="forum"
-                (editRequested)="openEditForm()"
-                (archiveRequested)="requestArchive()"
-                (restoreRequested)="restoreForum()"
-              />
+              @if (selectedForum(); as forum) {
+                <app-community-forum-actions
+                  class="hero-actions"
+                  part="forum"
+                  [canManage]="canManageForums()"
+                  [readOnly]="isReadOnly()"
+                  [forum]="forum"
+                  (editRequested)="openEditForm()"
+                  (archiveRequested)="requestArchive()"
+                  (restoreRequested)="restoreForum()"
+                />
+              }
             </div>
 
             <app-community-hero-search
@@ -143,6 +147,7 @@
         @if (managementLinks().length > 0) {
           <nav class="management-nav" aria-labelledby="community-management-title">
             <h2 id="community-management-title" class="management-title">
+              <generic-icon name="sliders" [size]="20" aria-hidden="true" />
               {{ 'community.management.title' | t }}
             </h2>
             <div role="list">
