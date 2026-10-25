@@ -19820,6 +19820,19 @@
         },
         "cell": {
           "error": "A célula tem um erro do Excel (#N/A, #DIV/0!, #REF!…): corrija ou escrevi o valor"
+        },
+        "moodle": {
+          "multiple_correct": "Tem mais de uma resposta correta: no banco, uma questão de múltipla escolha tem apenas uma",
+          "multiple_answer_mode": "Está configurada para escolher várias respostas: no banco, o aluno escolhe apenas uma. No Moodle, mude para «Apenas uma resposta»",
+          "partial_credit": "Uma resposta vale parte da pontuação ou desconta pontos: o banco só corrige respostas que valem tudo ou nada",
+          "multiple_numeric": "Tem mais de uma resposta numérica que dá pontos: o banco aceita apenas uma, com sua tolerância",
+          "embedded_file": "Tem uma imagem, um vídeo ou um arquivo do Moodle: o banco ainda não os importa",
+          "case_sensitive": "Diferencia maiúsculas de minúsculas: o banco corrige sem diferenciá-las, então a questão seria corrigida de outro jeito",
+          "wildcard": "Usa o curinga *: o banco corrige sem curingas, então a questão seria corrigida de outro jeito",
+          "malformed": "A questão não pôde ser lida do arquivo Moodle XML"
+        },
+        "gift": {
+          "malformed": "A questão não está no formato GIFT: revise as chaves { } e os símbolos = e ~ das respostas"
         }
       }
     },
@@ -20134,7 +20147,7 @@
     "import": {
       "open": "Importar do arquivo",
       "title": "Importar perguntas de um arquivo",
-      "intro": "Carregue várias perguntas de uma vez neste banco de cursos a partir de uma planilha Excel ou CSV. As linhas com erros são reportadas e o restante é importado; uma pergunta que você já importou antes não é repetida.",
+      "intro": "Carregue várias perguntas de uma vez no banco deste curso a partir de uma planilha do Excel, de um CSV ou de uma exportação do Moodle (Moodle XML ou GIFT). As perguntas com erros são informadas e as demais são importadas; uma pergunta que você já importou antes não se repete.",
       "template": {
         "title": "Baixe o modelo",
         "body": "Possui uma coluna por dado e um exemplo de cada tipo: múltipla escolha, verdadeiro/falso, resposta curta, numérica e aberta.",
@@ -20145,12 +20158,13 @@
         "excel": "Preencha-o no Excel e carregue-o como está. Se preferir CSV, salve-o como \"CSV UTF-8 (delimitado por vírgula)\": o CSV normal quebra os acentos e o arquivo é rejeitado.",
         "downloading": "Baixando…",
         "failedTitle": "O modelo não foi baixado",
-        "failed": "Não foi possível baixar o modelo. Tentarei novamente em alguns minutos."
+        "failed": "Não foi possível baixar o modelo. Tentarei novamente em alguns minutos.",
+        "moodle": "Suas perguntas estão no Moodle? Você não precisa do modelo: exporte-as do banco de questões do Moodle no formato «Moodle XML» ou «GIFT» e envie esse arquivo."
       },
       "file": {
         "title": "Eu escolhi o arquivo completo",
         "choose": "Escolha o arquivo",
-        "hint": "Um arquivo .xlsx ou .csv com até perguntas {{ maxSize }} e {{ maxQuestions }} .",
+        "hint": "Uma planilha .xlsx ou .csv, ou uma exportação do Moodle .xml ou .gift (.txt), de até {{ maxSize }} e {{ maxQuestions }} perguntas.",
         "selected": "Arquivo escolhido:",
         "remove": "Remover",
         "send": "Importar",
@@ -20158,7 +20172,7 @@
       },
       "invalidFile": {
         "title": "Não é possível importar esse arquivo",
-        "extension": "Deve ser um arquivo .xlsx ou .csv.",
+        "extension": "Tem que ser uma planilha .xlsx ou .csv, ou uma exportação do Moodle .xml, .gift ou .txt.",
         "empty": "O arquivo está vazio.",
         "size": "O arquivo passa no máximo {{ maxSize }} ."
       },
@@ -20167,8 +20181,8 @@
         "empty": "O arquivo está vazio.",
         "format": "Esse formato não pode ser importado. Formatos suportados: {{ allowed }} .",
         "tooLarge": "O arquivo passa no máximo de {{ max }} .",
-        "encoding": "O arquivo não está em UTF-8. No Excel, salve-o como “CSV UTF-8 (delimitado por vírgula)” e carregue-o novamente.",
-        "malformed": "Não é possível ler o arquivo. Se for um CSV, verifique se não há aspas abertas ou colunas repetidas; se for do Excel, deve ser salvo como .xlsx (Excel 97-2003 .xls não é suportado).",
+        "encoding": "O arquivo não está em UTF-8. Se for um CSV, no Excel salve-o como «CSV UTF-8 (delimitado por vírgulas)»; se for um GIFT, salve-o com a codificação UTF-8. Depois envie-o novamente.",
+        "malformed": "Não é possível ler o arquivo. Se for um CSV, verifique se não há aspas abertas nem colunas repetidas; se for do Excel, que esteja salvo como .xlsx (o .xls do Excel 97-2003 não é aceito); se for do Moodle, que seja a exportação em Moodle XML ou GIFT, sem alterações.",
         "headerMissing": "Colunas obrigatórias ausentes: {{ columns }} .",
         "headerUnknown": "O arquivo possui colunas que não reconhecemos: {{ columns }} . Use os nomes dos modelos.",
         "tooManyRows": "O arquivo contém mais de {{ max }} perguntas. Divida-o em vários arquivos.",
@@ -20202,7 +20216,17 @@
         "wholeRow": "a fileira inteira",
         "unknownReason": "A linha não pôde ser importada.",
         "another": "Importar outro arquivo",
-        "backToBank": "De volta ao banco"
+        "backToBank": "De volta ao banco",
+        "moodle": {
+          "row": "N.º no arquivo",
+          "name": "Nome no Moodle",
+          "partialTitle": "Importação concluída, com perguntas para revisar",
+          "duplicatesBody": "Estas perguntas do arquivo não criaram uma nova: já estavam no seu banco.",
+          "duplicatesCaption": "Perguntas do arquivo que já estavam no banco, com seu número no arquivo e um botão para vê-las",
+          "errorsBody": "Corrija estas perguntas no Moodle, exporte-as novamente e envie o arquivo: as que já foram importadas não se repetem.",
+          "errorsCaption": "Perguntas que não foram importadas, com seu número e seu nome no arquivo e o motivo de cada erro",
+          "unknownReason": "A pergunta não pôde ser importada."
+        }
       }
     }
   },
