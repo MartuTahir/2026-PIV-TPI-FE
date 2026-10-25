@@ -19,8 +19,8 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
-import { toObservable } from '@angular/core/rxjs-interop';
-import { filter, take } from 'rxjs';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, filter, map, of, Subject, switchMap, take, type Observable } from 'rxjs';
 import { Router } from '@angular/router';
 
 import {
@@ -322,8 +322,20 @@ export class RoadmapSectionNodesComponent {
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly wizardSaving = signal(false);
   readonly rulesNodeId = signal<string | null>(null);
-  /** Retries reported by the Motor for the node being edited (P-23): read-only, never saved. */
-  readonly retriesFromMotor = signal<number | null>(null);
+  /**
+   * Retries reported by the Motor for the node being edited (P-23): read-only, never saved.
+   * Every selection starts a new read and cancels the previous one (`switchMap`), so a late
+   * answer for another challenge never overwrites the one on screen (race condition).
+   */
+  private readonly retriesRequests = new Subject<string | undefined>();
+  readonly retriesFromMotor = toSignal(
+    this.retriesRequests.pipe(
+      switchMap(challengeId =>
+        challengeId ? this.retriesOf(challengeId) : of<number | null>(null),
+      ),
+    ),
+    { initialValue: null },
+  );
 
   /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
   readonly pendingRemoval = signal<NodeRow | null>(null);
@@ -1107,7 +1119,7 @@ export class RoadmapSectionNodesComponent {
       this.editNode(unit.id, row.node);
       return;
     }
-    this.retriesFromMotor.set(null);
+    this.resetRetries();
     const resource = row.resource;
     this.editing.set({
       isNew: true,
@@ -1304,7 +1316,7 @@ export class RoadmapSectionNodesComponent {
     const draft: NodeDraft | null = this.drafts.take(unitId);
     if (!draft) return;
     if (draft.intent === 'resource') this.store.loadMaterials();
-    this.retriesFromMotor.set(null);
+    this.resetRetries();
     this.editing.set({
       isNew: true,
       sectionId: unitId,
@@ -1330,7 +1342,7 @@ export class RoadmapSectionNodesComponent {
     nodeType: NodeType = 'theory',
     heading = 'courseBuilder.newNodeHeading',
   ): void {
-    this.retriesFromMotor.set(null);
+    this.resetRetries();
     this.editing.set({
       isNew: true,
       sectionId,
@@ -1374,32 +1386,37 @@ export class RoadmapSectionNodesComponent {
     this.loadRetriesFromMotor(node.challengeId);
   }
 
-  /** Reads the retries from the Motor (P-23, owner of the data): shown read-only in the panel. */
+  /** Starts the read of the Motor retries for a challenge; `undefined` clears the preview. */
   private loadRetriesFromMotor(challengeId: string | undefined): void {
-    this.retriesFromMotor.set(null);
-    if (!challengeId) return;
+    this.retriesRequests.next(challengeId);
+  }
+
+  /** Clears the retries preview and cancels a read still in flight. */
+  private resetRetries(): void {
+    this.retriesRequests.next(undefined);
+  }
+
+  /** Retries of a challenge: its academic history, or the catalogue when it is not the author's. */
+  private retriesOf(challengeId: string): Observable<number | null> {
     // Retries live in the academic version, and only its author (or an admin) can read
     // the history. A professor editing someone else's node falls back to the catalogue,
     // so that refusal is not worth a toast.
-    this.challenges
+    return this.challenges
       .getChallengeVersions(challengeId, {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
-      .subscribe({
-        next: versions => this.retriesFromMotor.set(versions[0]?.retries ?? null),
-        error: () => this.loadRetriesFromCatalog(challengeId),
-      });
+      .pipe(
+        map(versions => versions[0]?.retries ?? null),
+        catchError(() => this.catalogRetriesOf(challengeId)),
+      );
   }
 
   /** Retries of a foreign challenge, read from the published catalogue instead of its history. */
-  private loadRetriesFromCatalog(challengeId: string): void {
-    this.challenges.getOwnChallenges({ status: 'PUBLISHED', size: CATALOG_PAGE_SIZE }).subscribe({
-      next: page =>
-        this.retriesFromMotor.set(
-          page.content.find(item => item.id === challengeId)?.retries ?? null,
-        ),
-      error: () => this.retriesFromMotor.set(null),
-    });
+  private catalogRetriesOf(challengeId: string): Observable<number | null> {
+    return this.challenges.getOwnChallenges({ status: 'PUBLISHED', size: CATALOG_PAGE_SIZE }).pipe(
+      map(page => page.content.find(item => item.id === challengeId)?.retries ?? null),
+      catchError(() => of(null)),
+    );
   }
 
   /**
@@ -1447,7 +1464,7 @@ export class RoadmapSectionNodesComponent {
   /** Closes the editor discarding the Motor retries preview. */
   cancelEditing(): void {
     this.editing.set(null);
-    this.retriesFromMotor.set(null);
+    this.resetRetries();
   }
 
   /** Opens the node assistant with the unit preselected. */
