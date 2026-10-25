@@ -17765,6 +17765,9 @@
     "moveFailed": "The node could not be moved",
     "moveUnsupported": "The backend does not allow moving a node to another unit yet",
     "moveToUnit": "Move to unit",
+    "moreActions": "More actions",
+    "requirementsSection": "Requirements and rules",
+    "locationSection": "Location",
     "materialHint": "Opens the material linked to this node",
     "edgeOwnLabel": "Own label",
     "edgeOwnLabelHint": "Leave it empty and the edge shows the name of its type.",
@@ -18544,8 +18547,6 @@
     }
   },
   "requirementsPicker": {
-    "headingNode": "Prerequisites of the node “{{ name }}”",
-    "headingUnit": "Prerequisites of the unit “{{ name }}”",
     "subtitleNode": "Pick the nodes the student has to complete first. Only the ones before it in the unit can be a prerequisite.",
     "subtitleUnit": "Pick the units the student has to complete first. Only the units before it can be a prerequisite.",
     "back": "Back",
@@ -18556,7 +18557,13 @@
     "retry": "Try again",
     "notFoundTitle": "The element was not found",
     "notFoundBody": "The node or unit is no longer in the course. Go back to the editor.",
-    "canvasTitle": "Simplified map",
+    "canvasTitle": "Units and nodes",
+    "advancedGroups": "Combine with groups (advanced)",
+    "ruleLead": "The student has to complete:",
+    "headingNodePrefix": "Prerequisites of the node",
+    "headingUnitPrefix": "Prerequisites of the unit",
+    "kindNode": "Node",
+    "kindUnit": "Unit",
     "canvasHintNode": "Units and nodes of the course. Pick the nodes before this one; the ones after it cannot be picked.",
     "canvasHintUnit": "Units of the course in order. Pick the ones the student has to complete first.",
     "noneTitle": "Nothing comes before",
@@ -18595,11 +18602,12 @@
     "saveErrorTitle": "It could not be saved",
     "saveError": "The rule was not saved. Try again; what you picked is still here.",
     "canvas": {
+      "wholeUnit": "Whole unit",
+      "nodesOf": "Nodes of {{ name }}",
+      "itemsCount": "{{ n }} nodes",
       "label": "Elements that can be a prerequisite",
       "self": "This is the element itself: it cannot be a prerequisite",
-      "later": "It comes after: it cannot be a prerequisite",
-      "blocked": "“{{ name }}” comes after the element: it cannot be a prerequisite.",
-      "focus": "Focus on “{{ name }}”."
+      "later": "It comes after: it cannot be a prerequisite"
     },
     "announce": {
       "picked": "“{{ name }}” picked as a prerequisite.",

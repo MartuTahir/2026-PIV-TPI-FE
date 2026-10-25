@@ -17765,6 +17765,9 @@
     "moveFailed": "No pudimos mover el nodo",
     "moveUnsupported": "El backend todavía no permite mover un nodo a otra unidad",
     "moveToUnit": "Mover a la unidad",
+    "moreActions": "Más acciones",
+    "requirementsSection": "Requisitos y reglas",
+    "locationSection": "Ubicación",
     "materialHint": "Abre el material enlazado a este nodo",
     "edgeOwnLabel": "Etiqueta propia",
     "edgeOwnLabelHint": "Si la dejás vacía, la arista muestra el nombre del tipo.",
@@ -18544,8 +18547,6 @@
     }
   },
   "requirementsPicker": {
-    "headingNode": "Prerrequisitos del nodo «{{ name }}»",
-    "headingUnit": "Prerrequisitos de la unidad «{{ name }}»",
     "subtitleNode": "Elegí los nodos que el alumno tiene que completar antes. Solo los que vienen antes en la unidad pueden ser prerrequisito.",
     "subtitleUnit": "Elegí las unidades que el alumno tiene que completar antes. Solo las unidades anteriores pueden ser prerrequisito.",
     "back": "Volver",
@@ -18556,7 +18557,13 @@
     "retry": "Reintentar",
     "notFoundTitle": "No se encontró el elemento",
     "notFoundBody": "El nodo o la unidad ya no está en el curso. Volvé al editor.",
-    "canvasTitle": "Mapa simplificado",
+    "canvasTitle": "Unidades y nodos",
+    "advancedGroups": "Combinar con grupos (avanzado)",
+    "ruleLead": "El alumno tiene que completar:",
+    "headingNodePrefix": "Prerrequisitos del nodo",
+    "headingUnitPrefix": "Prerrequisitos de la unidad",
+    "kindNode": "Nodo",
+    "kindUnit": "Unidad",
     "canvasHintNode": "Unidades y nodos del curso. Marcá los nodos que vienen antes; los que vienen después no se pueden elegir.",
     "canvasHintUnit": "Unidades del curso en orden. Marcá las que el alumno tiene que completar antes.",
     "noneTitle": "No hay nada antes",
@@ -18595,11 +18602,12 @@
     "saveErrorTitle": "No se pudo guardar",
     "saveError": "La regla no se guardó. Volvé a intentar; lo que elegiste sigue acá.",
     "canvas": {
+      "wholeUnit": "Toda la unidad",
+      "nodesOf": "Nodos de {{ name }}",
+      "itemsCount": "{{ n }} nodos",
       "label": "Elementos que pueden ser prerrequisito",
       "self": "Es este mismo: no puede ser prerrequisito",
-      "later": "Va después: no puede ser prerrequisito",
-      "blocked": "«{{ name }}» va después del elemento: no puede ser prerrequisito.",
-      "focus": "Foco en «{{ name }}»."
+      "later": "Va después: no puede ser prerrequisito"
     },
     "announce": {
       "picked": "«{{ name }}» marcado como prerrequisito.",
