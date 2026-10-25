@@ -16,6 +16,7 @@ import { EMPTY, Subscription, catchError } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericButton,
   GenericCallout,
   GenericCard,
   GenericPageLoading,
@@ -170,6 +171,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
     BackLinkComponent,
     StatementViewComponent,
     GenericBadge,
+    GenericButton,
     GenericCallout,
     GenericCard,
     GenericPageLoading,
@@ -231,6 +233,15 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
             </p>
             <p class="muted">{{ 'theoretical.attempt.review.noKeyNote' | t }}</p>
           </section>
+
+          @if (appealsFailed()) {
+            <generic-callout tone="warning" [title]="'theoretical.appeal.loadFailed.title' | t">
+              <p>{{ 'theoretical.appeal.loadFailed.text' | t }}</p>
+              <generic-button action variant="secondary" size="sm" (click)="retryAppeals()">
+                {{ 'theoretical.appeal.loadFailed.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          }
 
           <ol class="questions" [attr.aria-label]="'theoretical.attempt.review.listLabel' | t">
             @for (question of current.questions; track question.itemVersionId) {
@@ -312,7 +323,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                         [appeal]="appealOf(question)"
                         [canAppeal]="canAppeal(question)"
                         [scale]="current.scale === 10 ? 10 : 100"
-                        [busy]="appealing() === question.itemVersionId"
+                        [busy]="appealing().has(question.itemVersionId)"
                         [errorMessage]="appealErrors()[question.itemVersionId] ?? null"
                         (appealed)="appeal(question, $event)"
                       />
@@ -452,8 +463,11 @@ export class AttemptReviewPageComponent {
   private loadRequest: Subscription | null = null;
   private appealsRequest: Subscription | null = null;
 
-  /** HU122: the question whose appeal is being sent. */
-  readonly appealing = signal<number | null>(null);
+  /** HU122: the questions whose appeal is being sent; several can be on their way at once. */
+  readonly appealing = signal<ReadonlySet<number>>(new Set());
+
+  /** HU122: the appeals could not be read, so the page cannot tell which questions were appealed. */
+  readonly appealsFailed = signal(false);
 
   /** HU122: why the last appeal of each question failed, already translated. */
   readonly appealErrors = signal<Record<number, string>>({});
@@ -538,6 +552,7 @@ export class AttemptReviewPageComponent {
     return (
       this.review()?.status === 'GRADED' &&
       !this.appealsClosed() &&
+      !this.appealsFailed() &&
       this.appealOf(question) === null
     );
   }
@@ -550,7 +565,7 @@ export class AttemptReviewPageComponent {
   appeal(question: ReviewQuestion, reason: string): void {
     const id = question.itemVersionId;
     const attemptId = this.attemptId();
-    this.appealing.set(id);
+    this.setAppealing(id, true);
     this.setAppealError(id, null);
     this.appealService
       .appeal(attemptId, id, reason)
@@ -560,14 +575,14 @@ export class AttemptReviewPageComponent {
           if (this.attemptId() !== attemptId) {
             return;
           }
-          this.appealing.set(null);
+          this.setAppealing(id, false);
           this.appeals.update(all => ({ ...all, [id]: appeal }));
         },
         error: (error: unknown) => {
           if (this.attemptId() !== attemptId) {
             return;
           }
-          this.appealing.set(null);
+          this.setAppealing(id, false);
           const failure = appealFailureOf(error, iso => this.formatDate(iso));
           this.setAppealError(id, this.i18n.t(failure.key, failure.params));
           if (failure.closes) {
@@ -591,23 +606,45 @@ export class AttemptReviewPageComponent {
         });
   }
 
+  private setAppealing(itemVersionId: number, sending: boolean): void {
+    this.appealing.update(current => {
+      const next = new Set(current);
+      if (sending) {
+        next.add(itemVersionId);
+      } else {
+        next.delete(itemVersionId);
+      }
+      return next;
+    });
+  }
+
   private setAppealError(itemVersionId: number, message: string | null): void {
     this.appealErrors.update(({ [itemVersionId]: _old, ...rest }) =>
       message ? { ...rest, [itemVersionId]: message } : rest,
     );
   }
 
+  /** Reads the appeals again after a failed read. */
+  protected retryAppeals(): void {
+    this.loadAppeals(this.attemptId());
+  }
+
   /**
-   * Reads the appeals of the attempt; the review opens without them if this fails. A failed read
-   * leaves the appeals already known as they were, and an answer is merged into them instead of
-   * replacing them, so a late list never erases an appeal that was just sent.
+   * Reads the appeals of the attempt; the review opens without them if this fails, but then it
+   * offers no new appeal (it cannot tell which questions were appealed) until a retry works. A
+   * failed read leaves the appeals already known as they were, and an answer is merged into them
+   * instead of replacing them, so a late list never erases an appeal that was just sent.
    */
   private loadAppeals(attemptId: string): void {
     this.appealsRequest?.unsubscribe();
+    this.appealsFailed.set(false);
     this.appealsRequest = this.appealService
       .list(attemptId)
       .pipe(
-        catchError(() => EMPTY),
+        catchError(() => {
+          this.appealsFailed.set(true);
+          return EMPTY;
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(appeals =>
@@ -626,7 +663,8 @@ export class AttemptReviewPageComponent {
     this.source.set(null);
     this.appeals.set({});
     this.appealErrors.set({});
-    this.appealing.set(null);
+    this.appealing.set(new Set());
+    this.appealsFailed.set(false);
     this.appealsClosed.set(false);
     this.loadRequest = this.reviews
       .load(attemptId)

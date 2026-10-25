@@ -6708,6 +6708,11 @@
       }
     },
     "appeal": {
+      "loadFailed": {
+        "title": "We could not load your appeals",
+        "text": "We cannot tell which questions you already appealed, so appealing is off for now. Try again.",
+        "retry": "Try again"
+      },
       "open": "Appeal this grade",
       "send": "Send appeal",
       "sending": "Sending...",

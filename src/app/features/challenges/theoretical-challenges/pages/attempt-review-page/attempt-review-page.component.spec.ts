@@ -438,12 +438,44 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
     expect(text()).not.toContain('Apelar esta nota');
   });
 
-  it('still opens the review when the appeals could not be read', () => {
+  it('still opens the review when the appeals could not be read, without offering to appeal', () => {
     appeals.list.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     render();
 
     expect(text()).toContain('Explica la JVM');
+    expect(text()).toContain('No pudimos cargar tus apelaciones');
+    expect(text()).not.toContain('Apelar esta nota');
+  });
+
+  it('offers the appeal again when reading the appeals works the second time', () => {
+    appeals.list.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+    render();
+
+    click('Reintentar');
+
+    expect(appeals.list).toHaveBeenCalledTimes(2);
+    expect(text()).not.toContain('No pudimos cargar tus apelaciones');
     expect(text()).toContain('Apelar esta nota');
+  });
+
+  it('keeps each question busy on its own while several appeals are on their way', () => {
+    const first = new Subject<unknown>();
+    const second = new Subject<unknown>();
+    appeals.appeal.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    render();
+    const page = fixture.componentInstance;
+    const open = page.review()?.questions[1];
+    if (!open) {
+      throw new Error('the open question is missing');
+    }
+
+    page.appeal(open, 'uno');
+    page.appeal({ ...open, itemVersionId: 5 }, 'dos');
+    expect([...page.appealing()]).toEqual([4, 5]);
+
+    first.next(appealWith('PENDING'));
+    first.complete();
+    expect([...page.appealing()]).toEqual([5]);
   });
 
   it('says the deadline passed, with its date, and stops offering the appeal', () => {
