@@ -15,7 +15,6 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 
 import {
-  AiDomain,
   ConsumptionFilters,
   DomainConsumption,
   isAiDomain,
@@ -27,7 +26,6 @@ import { domainLabel } from '../../data-access/ai-domain-labels';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
-import { DomainDetailDrawerComponent } from '../../ui/domain-detail-drawer/domain-detail-drawer.component';
 import { DomainsRankingCardsComponent } from '../../ui/domains-ranking-cards/domains-ranking-cards.component';
 import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/domains-ranking-table.component';
 
@@ -36,8 +34,7 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
  * Manages query parameters, 1-week default date filters with validations,
  * unified toolbar with search, date filters and view toggle,
  * contextual help-hint ("i") for estimated amounts,
- * domain ranking table/cards,
- * and opening domain details in an accessible drawer.
+ * and the domain ranking table/cards, whose detail opens its own page (`domains/:domain`).
  */
 @Component({
   selector: 'app-domains-ranking-page',
@@ -50,7 +47,6 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
     HelpHintComponent,
     TPipe,
     ConsumptionStateComponent,
-    DomainDetailDrawerComponent,
     DomainsRankingCardsComponent,
     DomainsRankingTableComponent,
   ],
@@ -134,16 +130,6 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
             (detailRequested)="openDetail($event)"
           />
         }
-
-        <app-domain-detail-drawer
-          [open]="isDrawerOpen()"
-          [domain]="selectedDomain()"
-          [detail]="detailData()"
-          [loading]="detailQuery.isLoading()"
-          [problem]="detailProblem()"
-          (closed)="closeDrawer()"
-          (retry)="detailQuery.reload()"
-        />
       </app-consumption-state>
     </section>
   `,
@@ -207,32 +193,16 @@ export class DomainsRankingPageComponent {
     return error ? toConsumptionProblem(error) : null;
   });
 
-  /** Drawer state for domain detail */
-  readonly selectedDomain = signal<AiDomain | null>(null);
-  readonly isDrawerOpen = signal<boolean>(false);
-
-  private readonly targetDomainSignal = computed(() => this.selectedDomain() ?? undefined);
-  readonly detailQuery = this.service.domainDetailResource(this.targetDomainSignal, this.filters);
-
-  readonly detailData = computed(() =>
-    this.detailQuery.hasValue() ? this.detailQuery.value() : null,
-  );
-
-  readonly detailProblem = computed(() => {
-    const error = this.detailQuery.error();
-    return error ? toConsumptionProblem(error) : null;
-  });
-
+  /**
+   * The detail is its own page, so the browser Back button and the page's back link both work. The
+   * query (period, filters, view, search) goes along so the way back restores the ranking as it was.
+   */
   openDetail(domain: string): void {
     if (isAiDomain(domain)) {
-      this.selectedDomain.set(domain);
-      this.isDrawerOpen.set(true);
+      void this.router.navigate(['/admin/ai-consumption/domains', domain], {
+        queryParamsHandling: 'preserve',
+      });
     }
-  }
-
-  closeDrawer(): void {
-    this.isDrawerOpen.set(false);
-    this.selectedDomain.set(null);
   }
 
   onSearchChange(term: string): void {
