@@ -11,12 +11,14 @@
   gap: 1rem;
 }
 
-.plan-side,
+.plan-layout-solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .plan-main {
   min-width: 0;
 }
 
-.side-top,
 .side-bottom {
   display: flex;
   flex-direction: column;
@@ -79,7 +81,7 @@ legend {
   padding: 0.85rem;
   border: 1px solid var(--tpi-border);
   border-radius: var(--tpi-radius-sm);
-  background: var(--tpi-surface-subtle);
+  background: color-mix(in srgb, var(--tpi-border) 18%, var(--tpi-surface));
 }
 
 .criterion-grid {

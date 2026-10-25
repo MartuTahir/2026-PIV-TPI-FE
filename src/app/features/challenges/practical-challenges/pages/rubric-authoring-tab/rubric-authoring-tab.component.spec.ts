@@ -771,24 +771,41 @@ describe('RubricAuthoringTabComponent', () => {
     });
   });
   describe('evaluation plan layout', () => {
-    it('puts the evaluator switch on top of the sidebar of the internal editor', () => {
+    it('puts the evaluator switch above the editor, outside its sidebar', () => {
       evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'INTERNAL' });
 
       render(true);
 
-      expect(
-        host().querySelector('app-rubric-editor app-plan-nav .evaluator generic-segmented'),
-      ).not.toBeNull();
+      expect(host().querySelector('.rubric-tab > .evaluator generic-segmented')).not.toBeNull();
+      expect(host().querySelector('app-rubric-editor .evaluator')).toBeNull();
       expect(host().querySelectorAll('.evaluator').length).toBe(1);
     });
 
-    it('puts the evaluator switch on top of the sidebar of the LLM rubric', () => {
+    it('keeps the same evaluator switch on screen when the editor swaps to the LLM rubric', () => {
+      evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'INTERNAL' });
+      llm.rubric = vi.fn(() => resource(storedLlmRubric));
+      render(true);
+      const before = host().querySelector('.evaluator generic-segmented');
+
+      evaluatorResource.value.mockReturnValue({ challengeId: 'challenge-1', evaluator: 'LLM' });
+      fixture.componentInstance.selection.set('LLM');
+      fixture.componentInstance.chooseEvaluator('LLM');
+      fixture.componentInstance.confirmLlm();
+      fixture.detectChanges();
+
+      expect(host().querySelector('app-llm-grading-rubric-tab')).not.toBeNull();
+      expect(host().querySelectorAll('.evaluator').length).toBe(1);
+      expect(host().querySelector('.evaluator generic-segmented')).toBe(before);
+    });
+
+    it('puts the evaluator switch above the LLM rubric too', () => {
       evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'LLM' });
       llm.rubric = vi.fn(() => resource(storedLlmRubric));
 
       render(true);
 
       expect(host().querySelectorAll('.evaluator').length).toBe(1);
+      expect(host().querySelector('app-llm-grading-rubric-tab .evaluator')).toBeNull();
       expect(host().querySelector('.evaluator generic-segmented')).not.toBeNull();
     });
 

@@ -1,9 +1,7 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  TemplateRef,
   computed,
   inject,
   input,
@@ -69,45 +67,37 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
     GenericInput,
     GenericSkeleton,
     GenericTextarea,
-    NgTemplateOutlet,
     PlanNavComponent,
     PlanTotalComponent,
     TPipe,
   ],
   template: `
     <section class="llm-rubric" [attr.aria-busy]="loading()">
-      <div class="plan-layout">
-        <div class="plan-side">
-          @if (draft(); as form) {
-            <app-plan-nav
-              [items]="planItems()"
-              [selected]="activeKey()"
-              [groupLabel]="'rubricAuthoring.plan.groupAi' | t"
-              (selectItem)="selectedKey.set($event)"
-            >
-              <div planNavTop class="side-top">
-                <ng-container [ngTemplateOutlet]="sidebarTop()" />
-              </div>
-              <div planNavBottom class="side-bottom">
-                <generic-button
-                  variant="secondary"
-                  size="sm"
-                  [disabled]="saving()"
-                  (click)="addCriterion()"
-                >
-                  {{ 'llmGradingRubric.criteria.add' | t }}
-                </generic-button>
-                <app-plan-total
-                  [total]="total()"
-                  [adjustable]="!saving() && form.criteria.length > 0"
-                  (adjust)="adjustWeights()"
-                />
-              </div>
-            </app-plan-nav>
-          } @else {
-            <ng-container [ngTemplateOutlet]="sidebarTop()" />
-          }
-        </div>
+      <div class="plan-layout" [class.plan-layout-solo]="!draft()">
+        @if (draft(); as form) {
+          <app-plan-nav
+            [items]="planItems()"
+            [selected]="activeKey()"
+            [groupLabel]="'rubricAuthoring.plan.groupAi' | t"
+            (selectItem)="selectedKey.set($event)"
+          >
+            <div planNavBottom class="side-bottom">
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="saving()"
+                (click)="addCriterion()"
+              >
+                {{ 'llmGradingRubric.criteria.add' | t }}
+              </generic-button>
+              <app-plan-total
+                [total]="total()"
+                [adjustable]="!saving() && form.criteria.length > 0"
+                (adjust)="adjustWeights()"
+              />
+            </div>
+          </app-plan-nav>
+        }
 
         <div class="plan-main">
           <header class="llm-heading">
@@ -304,8 +294,6 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
 })
 export class LlmGradingRubricTabComponent {
   readonly challengeId = input.required<string>();
-  /** Block of the host (who grades) shown on top of the sidebar. */
-  readonly sidebarTop = input<TemplateRef<unknown> | null>(null);
   /** The backend stored a version; the container may go on with a pending activation. */
   readonly saved = output<LlmGradingRubric>();
 

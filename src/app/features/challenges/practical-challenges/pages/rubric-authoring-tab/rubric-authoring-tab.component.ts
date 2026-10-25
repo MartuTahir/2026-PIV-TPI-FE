@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -27,6 +26,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import { GradingEvaluator, LlmGradingEvaluator } from '../../data-access/llm-grading-rubric.models';
 import { RubricSaveOptions } from '../../data-access/rubric-save-options';
@@ -81,55 +81,53 @@ interface EvaluatorFailure {
     GenericConfirmModal,
     GenericSegmented,
     GenericSpinner,
+    HelpHintComponent,
     LlmGradingRubricTabComponent,
-    NgTemplateOutlet,
     RubricEditorComponent,
     TPipe,
   ],
   template: `
     <div class="rubric-tab" [attr.aria-busy]="isLoading() || evaluatorLoading() || aiPending()">
-      <ng-template #evaluatorBlock>
-        @if (aiEnabled()) {
-          <section class="evaluator" [attr.aria-busy]="evaluatorLoading()">
+      <!-- Outside both editors on purpose: swapping them must not re-create the switch (it keeps focus). -->
+      @if (aiEnabled()) {
+        <section class="evaluator" [attr.aria-busy]="evaluatorLoading()">
+          <div class="evaluator-row">
             <generic-segmented
               [label]="'llmGradingRubric.evaluator.label' | t"
               [options]="evaluatorOptions()"
               [(value)]="selection"
               (valueChange)="chooseEvaluator($event)"
             />
-            <p class="evaluator-hint">{{ 'llmGradingRubric.evaluator.hint' | t }}</p>
-            @if (evaluatorLoading()) {
-              <p class="evaluator-status" role="status">
-                {{ 'llmGradingRubric.evaluator.loading' | t }}
-              </p>
-            } @else if (evaluatorFailure(); as failure) {
-              <generic-callout tone="warning" [title]="failure.title">
-                <p>{{ failure.message }}</p>
-                @if (failure.reason; as reason) {
-                  <p class="backend-reason">
-                    {{ 'llmGradingRubric.evaluator.backendReason' | t }} {{ reason }}
-                  </p>
-                }
-                @if (failure.retry) {
-                  <generic-button action variant="secondary" size="sm" (click)="reloadEvaluator()">
-                    {{ 'llmGradingRubric.errors.retry' | t }}
-                  </generic-button>
-                }
-              </generic-callout>
-            } @else if (preparingLlm()) {
-              <generic-callout
-                tone="info"
-                [title]="'llmGradingRubric.evaluator.preparingTitle' | t"
-              >
-                <p>{{ 'llmGradingRubric.evaluator.preparingBody' | t }}</p>
-              </generic-callout>
-            }
-          </section>
-        }
-      </ng-template>
-
-      @if (!hasSidebar()) {
-        <ng-container [ngTemplateOutlet]="evaluatorBlock" />
+            <app-help-hint
+              placement="bottom"
+              [title]="'llmGradingRubric.evaluator.label' | t"
+              [steps]="['llmGradingRubric.evaluator.hint' | t]"
+            />
+          </div>
+          @if (evaluatorLoading()) {
+            <p class="evaluator-status" role="status">
+              {{ 'llmGradingRubric.evaluator.loading' | t }}
+            </p>
+          } @else if (evaluatorFailure(); as failure) {
+            <generic-callout tone="warning" [title]="failure.title">
+              <p>{{ failure.message }}</p>
+              @if (failure.reason; as reason) {
+                <p class="backend-reason">
+                  {{ 'llmGradingRubric.evaluator.backendReason' | t }} {{ reason }}
+                </p>
+              }
+              @if (failure.retry) {
+                <generic-button action variant="secondary" size="sm" (click)="reloadEvaluator()">
+                  {{ 'llmGradingRubric.errors.retry' | t }}
+                </generic-button>
+              }
+            </generic-callout>
+          } @else if (preparingLlm()) {
+            <generic-callout tone="info" [title]="'llmGradingRubric.evaluator.preparingTitle' | t">
+              <p>{{ 'llmGradingRubric.evaluator.preparingBody' | t }}</p>
+            </generic-callout>
+          }
+        </section>
       }
 
       @if (aiPending() || evaluatorLoading()) {
@@ -140,11 +138,7 @@ interface EvaluatorFailure {
       } @else if (evaluatorUnknown()) {
         <!-- The evaluator could not be read: the callout above offers to try again. -->
       } @else if (showLlm()) {
-        <app-llm-grading-rubric-tab
-          [challengeId]="challengeId()"
-          [sidebarTop]="evaluatorBlock"
-          (saved)="llmRubricSaved()"
-        />
+        <app-llm-grading-rubric-tab [challengeId]="challengeId()" (saved)="llmRubricSaved()" />
       } @else if (isReady()) {
         <app-rubric-editor
           [document]="service.document.value()!"
@@ -153,7 +147,6 @@ interface EvaluatorFailure {
           [languageDescriptor]="languageCatalog.descriptor(service.document.value()!.language)"
           [validation]="validation()"
           [saving]="saving()"
-          [sidebarTop]="evaluatorBlock"
         />
       } @else if (hasError()) {
         <generic-callout tone="danger" [title]="'rubricAuthoring.loadError' | t">
@@ -202,13 +195,14 @@ interface EvaluatorFailure {
     .evaluator {
       display: grid;
       gap: 0.5rem;
-      padding: 0.9rem 1rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--tpi-radius-md);
-      background: var(--tpi-surface-subtle);
     }
 
-    .evaluator-hint,
+    .evaluator-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
     .evaluator-status {
       margin: 0;
       color: var(--tpi-text-secondary);
@@ -320,19 +314,6 @@ export class RubricAuthoringTabComponent {
   );
   /** The LLM rubric is shown when the challenge grades with it or while it is being prepared. */
   readonly showLlm = computed(() => this.aiEnabled() && this.shown() === 'LLM');
-
-  /**
-   * An editor is mounted and carries the evaluator switch on top of its sidebar. Without one (the
-   * evaluator is still being read, could not be read, or the rubric failed to load) the switch is
-   * shown on its own, so it is always on screen when the course has AI.
-   */
-  readonly hasSidebar = computed(
-    () =>
-      !this.aiPending() &&
-      !this.evaluatorLoading() &&
-      !this.evaluatorUnknown() &&
-      (!!this.showLlm() || this.isReady()),
-  );
 
   /** Outcome of the last dry run for the rubric on screen. */
   readonly validation = signal<RubricValidationState>(IDLE_VALIDATION);

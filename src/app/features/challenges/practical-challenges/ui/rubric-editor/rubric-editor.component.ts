@@ -1,8 +1,6 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  TemplateRef,
   computed,
   inject,
   input,
@@ -78,7 +76,6 @@ interface SummaryIssue {
   imports: [
     GenericCallout,
     GenericSelect,
-    NgTemplateOutlet,
     PlanAreaPanelComponent,
     PlanNavComponent,
     PlanTotalComponent,
@@ -95,7 +92,6 @@ interface SummaryIssue {
         (selectItem)="selectedKey.set($event)"
       >
         <div planNavTop class="side-top">
-          <ng-container [ngTemplateOutlet]="sidebarTop()" />
           <generic-select
             [label]="'rubricAuthoring.preset.label' | t"
             [hint]="'rubricAuthoring.preset.hint' | t"
@@ -225,9 +221,6 @@ export class RubricEditorComponent {
   readonly validation = input<RubricValidationState>(IDLE_VALIDATION);
   /** Whether a save is in flight; locks the form. */
   readonly saving = input(false);
-
-  /** Block of the host (who grades) shown on top of the sidebar. */
-  readonly sidebarTop = input<TemplateRef<unknown> | null>(null);
 
   readonly areas = RUBRIC_AREAS;
   /** Key of the plan item whose panel is open. */
