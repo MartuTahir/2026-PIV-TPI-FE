@@ -26,7 +26,7 @@ El **Backoffice (T12)** va a permitir que un ADMIN cree y ajuste desde la pantal
 
 | Dato                                             | Valor                                                                 |
 | ------------------------------------------------ | --------------------------------------------------------------------- |
-| `owner_microservice`                             | `T08_ACCOUNTING`                                                            |
+| `owner_microservice`                             | `T08_ACCOUNTING`                                                      |
 | Prefijo obligatorio de claves                    | `t08.`                                                                |
 | `producer` esperado                              | `tema-08-accounting-service` (`accounting-service-kafka-contract` v2) |
 | Su topic de siempre (no se usa para el catálogo) | `accounting.events`                                                   |
@@ -129,7 +129,7 @@ Es el sobre de seis campos de la plataforma. Aceptamos **`snake_case` o `camelCa
 
 | `snake_case`         | `camelCase`         | Tipo    | Obligatorio | Descripción                                                                      |
 | -------------------- | ------------------- | ------- | :---------: | -------------------------------------------------------------------------------- |
-| `owner_microservice` | `ownerMicroservice` | string  |     Sí      | `T08_ACCOUNTING`. Tiene que ser igual a la clave Kafka.                                |
+| `owner_microservice` | `ownerMicroservice` | string  |     Sí      | `T08_ACCOUNTING`. Tiene que ser igual a la clave Kafka.                          |
 | `catalog_version`    | `catalogVersion`    | integer |     Sí      | Entero creciente. Backoffice ignora una versión menor o igual a la ya procesada. |
 | `parameters`         | `parameters`        | array   |     Sí      | La lista completa. Puede estar vacía (`[]`): significa "no ofrezco ninguno".     |
 
@@ -478,15 +478,15 @@ Es el modelo híbrido acordado con Cursos. Backoffice **no** expone escritura po
 
 ### 7. Pruebas mínimas
 
-| Caso                                                                                 | Qué tiene que pasar                                                                  |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| El catálogo cumple las reglas (clave, prefijo, `default_value` dentro de las reglas) | Un test unitario sobre `ParameterCatalog` pasa.                                      |
-| Cambia la lista sin subir `CATALOG_VERSION`                                          | El test del snapshot falla.                                                          |
+| Caso                                                                                 | Qué tiene que pasar                                                                        |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| El catálogo cumple las reglas (clave, prefijo, `default_value` dentro de las reglas) | Un test unitario sobre `ParameterCatalog` pasa.                                            |
+| Cambia la lista sin subir `CATALOG_VERSION`                                          | El test del snapshot falla.                                                                |
 | Arranca el servicio                                                                  | Se publica un evento con clave `T08_ACCOUNTING` y `producer` `tema-08-accounting-service`. |
-| El evento serializado                                                                | Cumple las tablas de la sección 3 (sin `organization_id`).                           |
-| Llega un `GLOBAL_CONFIGURATION_CHANGED` con una clave que no usan                    | No lanza excepción y el servicio sigue.                                              |
-| Llega una versión menor o igual a la guardada                                        | Se descarta y la caché no cambia.                                                    |
-| Backoffice y Kafka caídos                                                            | El servicio responde con su default, sin llamadas HTTP.                              |
+| El evento serializado                                                                | Cumple las tablas de la sección 3 (sin `organization_id`).                                 |
+| Llega un `GLOBAL_CONFIGURATION_CHANGED` con una clave que no usan                    | No lanza excepción y el servicio sigue.                                                    |
+| Llega una versión menor o igual a la guardada                                        | Se descarta y la caché no cambia.                                                          |
+| Backoffice y Kafka caídos                                                            | El servicio responde con su default, sin llamadas HTTP.                                    |
 
 ### 8. Checklist de entrega (definición de terminado)
 

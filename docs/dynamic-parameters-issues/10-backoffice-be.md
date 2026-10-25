@@ -46,7 +46,7 @@ Semilla de `producer` por dueño:
 | `T03_CHALLENGES`     | `tema-03-challenges-service`                  |
 | `T05_PRACTICES`      | `tema-05-practical-challenge-service`         |
 | `T07_LLM`            | `tema-07-llm-service`                         |
-| `T08_ACCOUNTING`           | `tema-08-accounting-service`                  |
+| `T08_ACCOUNTING`     | `tema-08-accounting-service`                  |
 | `T10_ROADMAP`        | `tema-10-roadmap-service`                     |
 | `T09_MARKET`         | _(a confirmar; sin fila hasta que respondan)_ |
 
