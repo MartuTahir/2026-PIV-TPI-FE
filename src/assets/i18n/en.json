@@ -23138,7 +23138,7 @@
       "theoreticalGradingHint": "In theoretical challenges, the teacher grades open answers.",
       "roundingLabel": "Score rounding",
       "rounding": {
-        "HALF_UP": "Nearest",
+        "HALF_UP": "Half up",
         "DOWN": "Round down",
         "NONE": "No rounding"
       },
@@ -23165,7 +23165,7 @@
       "aiTutor": "Tutor",
       "aiEvaluator": "Evaluator",
       "roundingOption": {
-        "HALF_UP": "Nearest",
+        "HALF_UP": "Half up",
         "DOWN": "Round down",
         "NONE": "No rounding"
       },

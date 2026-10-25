@@ -23138,7 +23138,7 @@
       "theoreticalGradingHint": "En los desafíos teóricos, las respuestas abiertas las corrige el docente.",
       "roundingLabel": "Redondeo de la nota",
       "rounding": {
-        "HALF_UP": "Al más cercano",
+        "HALF_UP": "Mitad hacia arriba",
         "DOWN": "Hacia abajo",
         "NONE": "Sin redondear"
       },
@@ -23165,7 +23165,7 @@
       "aiTutor": "Tutor",
       "aiEvaluator": "Evaluador",
       "roundingOption": {
-        "HALF_UP": "Al más cercano",
+        "HALF_UP": "Mitad hacia arriba",
         "DOWN": "Hacia abajo",
         "NONE": "Sin redondear"
       },
