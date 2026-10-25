@@ -54,6 +54,7 @@ export class ParameterHistoryListComponent {
           this.parameterKey(),
           initial ? undefined : entry.previousValue,
           entry.value,
+          this.i18n,
         ),
         displayReason: isReasonEmpty
           ? this.i18n.t('admin.backoffice.parameters.history.noReason')

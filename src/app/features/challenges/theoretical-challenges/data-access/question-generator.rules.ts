@@ -608,11 +608,49 @@ export const formatWait = (seconds: number, t: TheoryTranslate = key => key): st
 /** What the page shows after a failed call to the generator. */
 export interface GeneratorErrorView {
   message: string;
-  /** Field messages of a `400 validation_error`. */
+  /** Field messages of a `400 validation_error`, in the active language. */
   violations: string[];
   /** Whether the same action can be retried as is. */
   retryable: boolean;
 }
+
+/**
+ * How llm-service words each rejected rule of a `400 validation_error`, by the part of the
+ * request it names. The service answers with free Spanish sentences built at runtime
+ * (`GenerationRequestValidator`), sometimes carrying a document id or name inside, so the
+ * rules recognize them by their stable wording instead of showing that text.
+ */
+const VIOLATION_PATTERNS: readonly [RegExp, string][] = [
+  [/cantidad de preguntas/i, 'theoretical.generator.violations.totalQuestions'],
+  [/porcentajes por tipo|tipo de evaluaci/i, 'theoretical.generator.violations.typePercent'],
+  [/porcentajes por dificultad/i, 'theoretical.generator.violations.difficultyPercent'],
+  // Before the document one: a page range names the document it belongs to.
+  [/p[aá]gina/i, 'theoretical.generator.violations.pages'],
+  [/documento/i, 'theoretical.generator.violations.documents'],
+  [/tema de foco/i, 'theoretical.generator.violations.focusTopic'],
+  [/indicaciones/i, 'theoretical.generator.violations.instructions'],
+];
+
+/**
+ * Explains the violations of a rejected generation in the active language (ERR-062): each one
+ * the rules recognize becomes the copy of the part of the request it names, and any other
+ * wording becomes the generic invitation to review the form. The raw server text is never
+ * listed, as it may carry internal identifiers or the professor's own instructions back at them.
+ * @param violations the raw messages the service answered with
+ * @param t translation function, read in the active language
+ * @returns one message per rule broken, without repeats
+ */
+const localizeViolations = (violations: readonly string[], t: TheoryTranslate): string[] => {
+  const keys = violations.map(
+    violation =>
+      VIOLATION_PATTERNS.find(([pattern]) => pattern.test(violation))?.[1] ??
+      'theoretical.generator.violations.generic',
+  );
+  return [...new Set(keys)].map(key => t(key));
+};
+
+/** The i18n branch with the text of each failure of the generator. */
+export const GENERATOR_ERRORS_KEY = 'theoretical.generator.errors';
 
 /** A failed call to llm-service or to the bank: its status, its body and, when known, its headers. */
 export interface HttpFailure {
@@ -654,17 +692,23 @@ const retryAfterSeconds = (failure: HttpFailure): number | undefined => {
 /**
  * Explains a failed call to the generator, deciding by `status` and `error`
  * (contract with Tema 07, section 6), never by `detail`.
+ * The same contract answers the rubric assistant of the open questions (400, 409 `ai_disabled`,
+ * 429 and 503), so `errorsKey` picks the dictionary branch that words the failure for the
+ * caller: the generator's by default.
  * @param error what the call failed with
+ * @param t translation function, read in the active language
+ * @param errorsKey i18n branch with a text per failure
  * @returns the message, the field violations and whether it can be retried
  */
 export const describeGeneratorError = (
   error: unknown,
   t: TheoryTranslate = key => key,
+  errorsKey = GENERATOR_ERRORS_KEY,
 ): GeneratorErrorView => {
   const failure = httpFailureOf(error);
   if (!failure) {
     return {
-      message: t('theoretical.generator.errors.unexpected'),
+      message: t(`${errorsKey}.unexpected`),
       violations: [],
       retryable: true,
     };
@@ -672,43 +716,43 @@ export const describeGeneratorError = (
   const { problem } = failure;
   const view = (message: string, retryable = false): GeneratorErrorView => ({
     message,
-    violations: problem.violations ?? [],
+    violations: localizeViolations(problem.violations ?? [], t),
     retryable,
   });
   switch (failure.status) {
     case 0:
-      return view(t('theoretical.generator.errors.offline'), true);
+      return view(t(`${errorsKey}.offline`), true);
     case 400:
-      return view(t('theoretical.generator.errors.validation'));
+      return view(t(`${errorsKey}.validation`));
     case 401:
-      return view(t('theoretical.generator.errors.session'));
+      return view(t(`${errorsKey}.session`));
     case 403:
-      return view(t('theoretical.generator.errors.forbidden'));
+      return view(t(`${errorsKey}.forbidden`));
     case 404:
-      return view(t('theoretical.generator.errors.notFound'));
+      return view(t(`${errorsKey}.notFound`));
     case 409:
       // The course does not use AI: sending it again gets the same 409.
       return problem.error === 'ai_disabled'
-        ? view(t('theoretical.generator.errors.aiDisabled'))
-        : view(t('theoretical.generator.errors.generic'), true);
+        ? view(t(`${errorsKey}.aiDisabled`))
+        : view(t(`${errorsKey}.generic`), true);
     case 422:
-      return view(t('theoretical.generator.errors.reused'), true);
+      return view(t(`${errorsKey}.reused`), true);
     case 429: {
       if (problem.error === 'budget_exceeded') {
-        return view(t('theoretical.generator.errors.budget'));
+        return view(t(`${errorsKey}.budget`));
       }
       const wait = retryAfterSeconds(failure);
       return view(
         wait === undefined
-          ? t('theoretical.generator.errors.limit')
-          : t('theoretical.generator.errors.limitWait', { wait: formatWait(wait, t) }),
+          ? t(`${errorsKey}.limit`)
+          : t(`${errorsKey}.limitWait`, { wait: formatWait(wait, t) }),
       );
     }
     case 503:
-      return view(t('theoretical.generator.errors.unavailable'), true);
+      return view(t(`${errorsKey}.unavailable`), true);
     case 504:
-      return view(t('theoretical.generator.errors.timeout'), true);
+      return view(t(`${errorsKey}.timeout`), true);
     default:
-      return view(t('theoretical.generator.errors.generic'), true);
+      return view(t(`${errorsKey}.generic`), true);
   }
 };

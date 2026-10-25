@@ -36,10 +36,12 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
 import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { MonacoEditorComponent } from '../../../challenges/practical-challenges/ui/monaco/monaco-editor.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CONTENT_TITLE_MAX_LENGTH } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
-import { CourseHtmlPageService } from '../../data-access/course-html-page.service';
+import {
+  CourseHtmlPageService,
+  HtmlPageReplaceError,
+} from '../../data-access/course-html-page.service';
 import {
   HTML_PAGE_MAX_BYTES,
   HtmlPageRemovals,
@@ -51,6 +53,14 @@ import {
 } from '../../data-access/html-page';
 import { errorDetail, errorStatus } from '../../data-access/http-error.utils';
 import { SectionsService } from '../../data-access/sections.service';
+
+/**
+ * Height of the visual editor: 65% of the window, between 360 and 720 px, the same `clamp()` the
+ * stylesheet gives the code editor. TinyMCE only takes a fixed height.
+ */
+function workspaceHeightPx(): number {
+  return Math.min(720, Math.max(360, Math.round(window.innerHeight * 0.65)));
+}
 
 /**
  * "Código HTML" of a section: the professor writes or loads an HTML page with the same editor as
@@ -143,15 +153,8 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
         this.savedSource.status() === 'error' ||
         (this.sectionContents.hasValue() && !this.editedContent())),
   );
-  readonly courseName = computed(() => {
-    this.i18n.lang();
-    const cohort = this.facade.cohort();
-    return cohort ? cohortDisplayName(cohort) : '';
-  });
-  /** Where the page goes: «Course · Section», above the title. */
-  readonly context = computed(() =>
-    [this.courseName(), this.section()?.title ?? ''].filter(part => !!part.trim()).join(' · '),
-  );
+  /** Where the page goes: its section, above the title (the course layout already names the course). */
+  readonly context = computed(() => (this.section()?.title ?? '').trim());
   /** The back link: the same place Cancel goes to, as a route without its query. */
   readonly backLink = computed(() => this.exitUrl().split(/[?#]/)[0]);
 
@@ -220,7 +223,7 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
     suffix: '.min',
     skin: 'oxide-dark',
     content_css: 'default',
-    height: 560,
+    height: workspaceHeightPx(),
     min_height: 360,
     menubar: 'edit view insert format tools table help',
     plugins: [
@@ -362,8 +365,18 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
       .subscribe({ next: () => done(true), error: fail });
   }
 
-  /** Why the page was not saved, in the professor's words. */
+  /** Why the page was not saved, in the professor's words, and what a failed undo left behind. */
   private saveErrorMessage(error: unknown): string {
+    if (error instanceof HtmlPageReplaceError) {
+      const reason = this.saveErrorMessage(error.failure);
+      if (!error.nodesRestored) {
+        return `${reason} ${this.i18n.t('courses.htmlPage.errors.nodesNotRestored')}`;
+      }
+      if (!error.newVersionRemoved) {
+        return `${reason} ${this.i18n.t('courses.htmlPage.errors.newVersionNotRemoved')}`;
+      }
+      return reason;
+    }
     const status = errorStatus(error);
     if (status === 403) return this.i18n.t('courses.htmlPage.errors.forbidden');
     if (status === 400 || status === 415) {

@@ -98,6 +98,8 @@ export interface PracticalChallengeDetail {
   readonly language: ProgrammingLanguage | string;
   readonly repositoryUrl: string;
   readonly versionCommitSha: string;
+  /** Frontend enum next to Java (`NONE`, `ANGULAR`, ...); absent means `NONE`. */
+  readonly frontendKind?: string;
 }
 
 /**
@@ -264,14 +266,26 @@ export interface SubmitResult {
 export const SUPPORTED_PRACTICAL_MODALITIES: readonly ChallengeType[] = [
   ChallengeType.AlgorithmsWithAutomaticTests,
   ChallengeType.BugFixing,
+  ChallengeType.ArchitectureAndMicroservicesModeling,
 ];
 
 /**
- * Workspace modalities a professor can create from the challenge form: both are authored as a
- * project with hidden tests. A bug-fixing challenge ships the code with the bug, and the
- * backend runs its tests against that code to know which ones the student has to make pass.
+ * Workspace modalities a professor can create from the challenge form: all of them are authored as
+ * a Maven project with hidden tests. Bug fixing ships the code with the bug, and the backend runs
+ * its tests against that code to know which ones the student has to make pass. Refactoring ships a
+ * working starter whose hidden tests already pass, and the backend freezes its metrics as the
+ * baseline the student has to improve.
+ *
+ * It is deliberately not the same list as {@link SUPPORTED_PRACTICAL_MODALITIES}: the deprecated
+ * browser workspace does not host refactoring, which is solved in Desktop like the other workspace
+ * modalities.
  */
-export const CREATABLE_WORKSPACE_TYPES = SUPPORTED_PRACTICAL_MODALITIES;
+export const CREATABLE_WORKSPACE_TYPES: readonly ChallengeType[] = [
+  ChallengeType.AlgorithmsWithAutomaticTests,
+  ChallengeType.BugFixing,
+  ChallengeType.Refactoring,
+  ChallengeType.ArchitectureAndMicroservicesModeling,
+];
 
 /**
  * Every type the challenge form can create: the workspace ones plus the SQL query, which is
@@ -283,15 +297,27 @@ export const CREATABLE_PRACTICAL_TYPES: readonly ChallengeType[] = [
 ];
 
 /**
+ * Workspace types that can only be created in Java: bug fixing and refactoring are validated
+ * against Java tests, and the architecture modeling tests are written with ArchUnit, which runs on
+ * the JVM only. The backend rejects them in any other language.
+ */
+const JAVA_ONLY_TYPES: readonly ChallengeType[] = [
+  ChallengeType.BugFixing,
+  ChallengeType.Refactoring,
+  ChallengeType.ArchitectureAndMicroservicesModeling,
+];
+
+/**
  * Types the chosen language can create. SQL belongs to the SQL query alone (and the SQL query to
- * SQL alone); bug fixing is validated for Java tests only; the other languages author algorithms.
+ * SQL alone); bug fixing, refactoring and architecture modeling are Java only; the other languages
+ * author algorithms.
  * @param language language code chosen in the form
  * @returns the types the form offers for it
  */
 export const creatableTypesFor = (language: string): readonly ChallengeType[] => {
   if (language === String(ProgrammingLanguage.Sql)) return [ChallengeType.SqlQuery];
   return CREATABLE_WORKSPACE_TYPES.filter(
-    type => language === String(ProgrammingLanguage.Java) || type !== ChallengeType.BugFixing,
+    type => language === String(ProgrammingLanguage.Java) || !JAVA_ONLY_TYPES.includes(type),
   );
 };
 

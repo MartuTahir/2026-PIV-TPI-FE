@@ -14,10 +14,7 @@ import { GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import {
-  CohortParametersPatchRequest,
-  CourseParameterKey,
-} from '../../data-access/cohort-parameters.models';
+import { CohortParametersPatchRequest } from '../../data-access/cohort-parameters.models';
 import { cohortReadOnlyReasonKey } from '../../data-access/cohort-read-only';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortParametersEditorComponent } from '../../ui/cohort-parameters-editor/cohort-parameters-editor.component';
@@ -104,7 +101,7 @@ export class CohortParametersPageComponent {
       });
   }
 
-  restoreParameter(key: CourseParameterKey): void {
+  restoreParameter(key: string): void {
     const cohortId = this.cohort()?.id;
     const revision = this.parametersConfiguration()?.revision;
     if (!cohortId || revision === undefined || this.readOnlyReason() || this.isSavingParameters())

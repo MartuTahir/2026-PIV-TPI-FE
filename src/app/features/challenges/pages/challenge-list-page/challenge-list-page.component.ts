@@ -65,6 +65,11 @@ import {
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
 import { canManageChallenge } from '../../utils/challenge-authoring.util';
+import {
+  QuizEditAvailability,
+  offersQuizEdit,
+  quizEditAvailability,
+} from '../../utils/quiz-edit-availability.util';
 import { TeachingDestination } from '../../data-access/teaching-options.models';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
 import {
@@ -222,6 +227,16 @@ export class ChallengeListPageComponent {
   readonly versionsList = computed(() =>
     this.versionsResource.error() ? undefined : this.versionsResource.value(),
   );
+
+  /**
+   * State of the "Editar preguntas" action in the side panel; null hides it for the selection. Attempts
+   * do not close it: the composer tells how many there are, and they keep their version.
+   */
+  readonly selectedQuizEdit = computed<QuizEditAvailability | null>(() => {
+    const challenge = this.selectedChallenge();
+    if (!challenge || !this.offersQuizEditTo(challenge)) return null;
+    return quizEditAvailability(challenge);
+  });
 
   readonly selectedDeleteChallenge = signal<Challenge | null>(null);
   readonly isDeleteModalOpen = signal(false);
@@ -748,6 +763,23 @@ export class ChallengeListPageComponent {
   /** Opens the shared authoring form with the selected challenge loaded for editing. */
   openPanelEdit(challenge: Challenge): void {
     void this.router.navigate(['/challenges', challenge.id, 'edit'], { state: { challenge } });
+  }
+
+  /**
+   * Opens the quiz composer on the questions the challenge already has. Saving creates a new version: the
+   * attempts already open or submitted keep theirs, and the composer says how many there are.
+   */
+  openQuestionsEditor(challenge: Challenge): void {
+    void this.router.navigate(['/challenges/theoretical/authoring', challenge.id], {
+      queryParams: { edit: 1, returnUrl: '/challenges' },
+    });
+  }
+
+  private offersQuizEditTo(challenge: Challenge): boolean {
+    return offersQuizEdit(
+      challenge,
+      canManageChallenge(challenge, this.currentUserId(), this.isAdmin()),
+    );
   }
 
   /**

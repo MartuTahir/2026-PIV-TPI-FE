@@ -3,7 +3,7 @@
   <div class="row-actions">
     <a
       genericButton
-      variant="secondary"
+      variant="primary"
       size="sm"
       [routerLink]="mapLink()"
       [queryParams]="{ roadmap: roadmap.roadmapId }"
@@ -11,14 +11,6 @@
     >
       {{ 'courseRoadmaps.actions.openMap' | t }}
     </a>
-    <generic-button
-      variant="ghost"
-      size="sm"
-      [ariaLabel]="'courseRoadmaps.actions.cloneOf' | t: { name: roadmap.name }"
-      (click)="clone.emit(roadmap)"
-    >
-      {{ 'courseRoadmaps.actions.clone' | t }}
-    </generic-button>
     @if (!readOnly()) {
       <generic-button
         variant="ghost"
@@ -28,7 +20,17 @@
       >
         {{ 'courseRoadmaps.actions.edit' | t }}
       </generic-button>
-      @if (!roadmap.isPrimary) {
+    }
+    <generic-button
+      variant="ghost"
+      size="sm"
+      [ariaLabel]="'courseRoadmaps.actions.cloneOf' | t: { name: roadmap.name }"
+      (click)="clone.emit(roadmap)"
+    >
+      {{ 'courseRoadmaps.actions.clone' | t }}
+    </generic-button>
+    @if (!readOnly()) {
+      @if (!roadmap.isPrimary && roadmap.sectionSource !== 'OWN') {
         <generic-button
           variant="ghost"
           size="sm"
@@ -36,15 +38,6 @@
           (click)="makePrimary.emit(roadmap)"
         >
           {{ 'courseRoadmaps.actions.makePrimary' | t }}
-        </generic-button>
-        <generic-button
-          variant="ghost"
-          size="sm"
-          destructive
-          [ariaLabel]="'courseRoadmaps.actions.archiveOf' | t: { name: roadmap.name }"
-          (click)="archive.emit(roadmap)"
-        >
-          {{ 'courseRoadmaps.actions.archive' | t }}
         </generic-button>
       }
     }
@@ -72,7 +65,7 @@
     <ng-template genericTableCell="progressScope" let-row>
       {{ 'courseRoadmaps.scope.' + row['progressScope'] | t }}
     </ng-template>
-    <!-- ui-review: per-row actions; the table's [actions] are the same for every row (no per-row hidden), and the primary roadmap must not offer "Make primary" or "Archive". -->
+    <!-- ui-review: the primary roadmap badge appears only in the primary column; row actions are the same ordered set in both views. -->
     <ng-template genericTableCell="actions" let-row>
       @if (roadmapOf(row); as roadmap) {
         <ng-container

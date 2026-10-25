@@ -16,7 +16,7 @@ import {
 } from '../../data-access/course-ai-consumption.models';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { CohortParticipantPageResponse } from '../../data-access/cohort-participant.models';
+import type { CourseAiRoster } from '../../data-access/course-ai-consumption.models';
 import { CohortAiConsumptionPageComponent } from './cohort-ai-consumption-page.component';
 
 describe('CohortAiConsumptionPageComponent', () => {
@@ -31,7 +31,7 @@ describe('CohortAiConsumptionPageComponent', () => {
   const domains = fakeResource<CourseAiDomains | undefined>(undefined);
   const budget = fakeResource<CourseAiBudget | undefined>(undefined);
   const assignments = fakeResource<CourseStudentBudgets | undefined>(undefined);
-  const roster = fakeResource<CohortParticipantPageResponse | undefined>(undefined);
+  const roster = fakeResource<CourseAiRoster | undefined>(undefined);
   const resources = [summary, domains, budget, assignments, roster];
   const service = {
     summaryResource: vi.fn(() => summary),
@@ -85,11 +85,11 @@ describe('CohortAiConsumptionPageComponent', () => {
       ],
     });
     roster.value.set({
-      page: 0,
-      size: 10,
-      totalPages: 1,
-      totalElements: 3,
-      content: [
+      complete: true,
+      pendingPages: 0,
+      failedPages: [],
+      expectedCount: 3,
+      students: [
         {
           id: 'membership-1',
           userId: 's1',
@@ -247,7 +247,7 @@ describe('CohortAiConsumptionPageComponent', () => {
   });
 
   it('renders the empty roster and no-consumption state honestly', () => {
-    roster.value.update(value => value && { ...value, content: [], totalElements: 0 });
+    roster.value.update(value => value && { ...value, students: [], expectedCount: 0 });
     assignments.value.update(value => value && { ...value, items: [] });
     summary.value.update(value => value && { ...value, providers: [] });
     expect(text()).toContain('No se encontraron alumnos');
@@ -453,7 +453,7 @@ describe('CohortAiConsumptionPageComponent', () => {
       if (!current) throw new Error('Roster fixture missing');
       roster.value.set({
         ...current,
-        content: current.content.map(student =>
+        students: current.students.map(student =>
           student.userId === 's1' ? { ...student, status } : student,
         ),
       });
@@ -470,7 +470,7 @@ describe('CohortAiConsumptionPageComponent', () => {
       if (!current) throw new Error('Roster fixture missing');
       roster.value.set({
         ...current,
-        content: current.content.map(student =>
+        students: current.students.map(student =>
           student.userId === 's1' ? { ...student, status } : student,
         ),
       });
@@ -489,7 +489,7 @@ describe('CohortAiConsumptionPageComponent', () => {
       value =>
         value && {
           ...value,
-          content: value.content.map(student =>
+          students: value.students.map(student =>
             student.userId === 's1' ? { ...student, ...names } : student,
           ),
         },
@@ -537,18 +537,18 @@ describe('CohortAiConsumptionPageComponent', () => {
   });
 
   it('sorts through real kit header clicks across pages while preserving exact monetary strings', () => {
-    const students = roster.value()!.content;
+    const students = roster.value()!.students;
     roster.value.update(
       value =>
         value && {
           ...value,
-          content: Array.from({ length: 12 }, (_, index) => ({
+          students: Array.from({ length: 12 }, (_, index) => ({
             ...students[0],
             id: `membership-${index}`,
             userId: `s${index}`,
             fullName: `Alumno ${index}`,
           })),
-          totalElements: 12,
+          expectedCount: 12,
         },
     );
     assignments.value.update(
@@ -645,8 +645,8 @@ describe('CohortAiConsumptionPageComponent', () => {
     if (!current) throw new Error('Roster fixture missing');
     roster.value.set({
       ...current,
-      content: [
-        ...current.content,
+      students: [
+        ...current.students,
         {
           id: 'membership-4',
           userId: 's4',
@@ -745,20 +745,45 @@ describe('CohortAiConsumptionPageComponent', () => {
     expect(page.describeError(wrapped)).toBe(page.t(expected));
   });
 
+  it('names what a 422 refused instead of a fixed message', () => {
+    const below = new HttpErrorResponse({
+      status: 422,
+      error: { error: 'invalid_amount', minimumUsd: '2.5000' },
+    });
+    expect(page.describeError(below)).toContain(page.money('2.5000'));
+    expect(page.describeError(below)).not.toBe(page.t('minimum'));
+
+    const invalid = new HttpErrorResponse({ status: 422, error: { error: 'invalid_amount' } });
+    expect(page.describeError(invalid)).toBe(
+      page.i18n.t('admin.aiConsumption.errors.invalidAmount'),
+    );
+
+    // Without a code the screen keeps its own explanation.
+    expect(page.describeError(new HttpErrorResponse({ status: 422 }))).toBe(page.t('minimum'));
+
+    // The interceptor may wrap the problem in an ApiError: it reads the same.
+    const extension = { error: 'invalid_amount', minimumUsd: '2.5000' };
+    const wrapped = new ApiError(
+      { type: '', title: '', detail: '', status: 422, instance: '', requestId: '', ...extension },
+      null,
+    );
+    expect(page.describeError(wrapped)).toBe(page.describeError(below));
+  });
+
   it.each([500, 501])(
     'enforces the documented bulk recipient limit for %s active students',
     count => {
-      const template = roster.value()!.content[0];
+      const template = roster.value()!.students[0];
       roster.value.update(
         value =>
           value && {
             ...value,
-            content: Array.from({ length: count }, (_, index) => ({
+            students: Array.from({ length: count }, (_, index) => ({
               ...template,
               id: `m-${index}`,
               userId: `u-${index}`,
             })),
-            totalElements: count,
+            expectedCount: count,
           },
       );
       assignments.value.update(value => value && { ...value, items: [] });
@@ -771,4 +796,83 @@ describe('CohortAiConsumptionPageComponent', () => {
       expect(service.assignBulk).not.toHaveBeenCalled();
     },
   );
+  it.each([0, 2])(
+    'shows loaded students but blocks allocations while the roster is incomplete (pending=%s)',
+    pendingPages => {
+      const current = roster.value()!;
+      roster.value.set({
+        ...current,
+        complete: false,
+        students: current.students.slice(0, 1),
+        pendingPages,
+        failedPages: pendingPages ? [] : [1],
+      });
+      expect(text()).toContain('Ana Pérez');
+      expect(text()).toContain('Se muestran 1 de 3 alumnos');
+      expect(page.canAssign()).toBe(false);
+      expect(page.historicalCount()).toBe(0);
+      page.edit('single', 's1');
+      expect(page.editing()).toBeNull();
+      page.edit('replace');
+      expect(page.editing()).toBeNull();
+      page.edit('add');
+      expect(page.editing()).toBeNull();
+      expect(service.assign).not.toHaveBeenCalled();
+      expect(service.assignBulk).not.toHaveBeenCalled();
+      expect(service.topUpAll).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not classify an allocated student from a missing page as a former student', () => {
+    const current = roster.value()!;
+    roster.value.set({ ...current, complete: false, students: [], pendingPages: 1 });
+    expect(page.allRows()).toEqual([]);
+    expect(text()).not.toContain(page.t('formerStudent'));
+    roster.value.set(current);
+    expect(page.canAssign()).toBe(true);
+    expect(page.rows().find(row => row.id === 's1')?.name).toBe('Ana Pérez');
+  });
+
+  it('offers retry beside the partial roster without hiding its valid rows', () => {
+    roster.value.update(value => value && { ...value, complete: false, failedPages: [1] });
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(
+      host.querySelector('section[aria-labelledby="students"] generic-table')?.textContent,
+    ).toContain('Ana Pérez');
+    expect(text()).toContain(page.t('rosterIncompleteTitle'));
+    const retry = [...host.querySelectorAll<HTMLButtonElement>('generic-callout button')].find(
+      button => button.textContent?.trim() === page.t('retry'),
+    );
+    expect(retry).toBeDefined();
+    page.page.set(2);
+    retry!.click();
+    expect(page.page()).toBe(0);
+    expect(roster.reload).toHaveBeenCalled();
+    expect(assignments.reload).toHaveBeenCalled();
+  });
+
+  it('does not submit an already-open editor if the roster becomes incomplete', () => {
+    page.edit('single', 's1');
+    page.amount.set('6');
+    roster.value.update(value => value && { ...value, complete: false, pendingPages: 1 });
+    page.review();
+    page.save();
+    expect(page.confirm()).toBe(false);
+    expect(service.assign).not.toHaveBeenCalled();
+    expect(page.amount()).toBe('6');
+  });
+  it('does not read the throwing value of an errored native roster resource', () => {
+    roster.error.set(new HttpErrorResponse({ status: 503 }));
+    const value = vi.spyOn(roster, 'value').mockImplementation(() => {
+      throw new Error('Resource is in error state');
+    });
+    try {
+      expect(() => text()).not.toThrow();
+      expect(page.canAssign()).toBe(false);
+      expect(text()).toContain(page.t('loadError'));
+    } finally {
+      value.mockRestore();
+    }
+  });
 });

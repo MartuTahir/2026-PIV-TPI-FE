@@ -11,14 +11,9 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { formatIsoDay } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StudentEnrollment } from '../../data-access/profile.service';
-
-/** `yyyy-MM-dd` → `dd/MM/yyyy`, without going through the local time zone. */
-function formatDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-');
-  return year && month && day ? `${day}/${month}/${year}` : isoDate;
-}
 
 /**
  * "My active courses" of the student profile, as in the redesign mock: a collapsible
@@ -108,9 +103,13 @@ export class ProfileCoursesPanelComponent {
     (this.enrollments() ?? []).map(enrollment => ({
       cohortId: enrollment.cohortId,
       course: enrollment.courseBaseName,
-      period: `${formatDate(enrollment.startDate)} – ${formatDate(enrollment.endDate)}`,
+      period: `${this.formatDate(enrollment.startDate)} – ${this.formatDate(enrollment.endDate)}`,
     })),
   );
+
+  private formatDate(isoDate: string): string {
+    return formatIsoDay(isoDate, this.i18n.locale()) ?? isoDate;
+  }
 
   protected onEnter(row: GenericTableRow): void {
     this.enter.emit(String(row['cohortId']));

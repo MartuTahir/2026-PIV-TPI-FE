@@ -742,17 +742,53 @@ describe('OfferFormComponent', () => {
       expect(text()).toContain('Cómo la ven tus alumnos');
     });
 
-    it('requires the description on create, with its N/500 counter', () => {
+    it('keeps the description optional on create, with its N/500 counter', () => {
       pickType('tpl-shield-base');
       click('Siguiente');
       type('Nombre de la oferta', 'Escudo');
       expect(text()).toContain('0/500');
+
+      const description = control('Descripción') as HTMLTextAreaElement;
+      expect(description.required).toBe(false);
+      expect(host().querySelector(`label[for="${description.id}"]`)?.classList).not.toContain(
+        'tpi-req',
+      );
+      expect(text()).toContain('Opcional');
+
       click('Siguiente');
 
-      expect(control('Descripción').getAttribute('aria-invalid')).toBe('true');
-      expect(text()).toContain('La descripción es obligatoria.');
-      type('Descripción', 'Protege');
-      expect(text()).toContain('7/500');
+      expect(footerLabels()).toEqual(['Volver a información', 'Siguiente: mecánica']);
+      expect(text()).not.toContain('La descripción es obligatoria.');
+    });
+
+    it('still flags a description over 500 characters on create', () => {
+      pickType('tpl-shield-base');
+      component.customName.set('Escudo');
+      component.customDescription.set('x'.repeat(501));
+
+      expect(component.customDescriptionRawError()).toBe(
+        'La descripción puede tener hasta 500 caracteres.',
+      );
+      expect(component.isGeneralStepValid()).toBe(false);
+      expect(component.isValid()).toBe(false);
+    });
+
+    it('emits the publish payload without a description when it is left empty', () => {
+      const payloads: Record<string, unknown>[] = [];
+      component.formSubmit.subscribe(p => payloads.push(p as unknown as Record<string, unknown>));
+      pickType('tpl-shield-base');
+      click('Siguiente');
+      type('Nombre de la oferta', 'Escudo Rúnico');
+      type('Descripción', '   ');
+      click('Siguiente');
+      type('Unidades a la venta', '10');
+      click('Siguiente');
+      click('Publicar oferta');
+
+      expect(payloads.length).toBe(1);
+      expect(payloads[0]?.['customDescription']).toBeUndefined();
+      expect('customDescription' in JSON.parse(JSON.stringify(payloads[0]))).toBe(false);
+      expect(host().querySelector('.offer-preview .desc')).toBeNull();
     });
 
     it('lets a done step be revisited and keeps the later ones locked', () => {
@@ -983,7 +1019,7 @@ describe('OfferFormComponent', () => {
         const radio = host().querySelector<HTMLInputElement>('input[type="radio"]');
         expect(host().querySelectorAll('input[type="radio"]').length).toBe(1);
         expect(radio?.checked).toBe(true);
-        expect(radio?.disabled).toBe(true);
+        expect(radio?.getAttribute('aria-disabled')).toBe('true');
       });
 
       it('offers Cancelar, not a way back to the locked type, on the first reachable step', () => {

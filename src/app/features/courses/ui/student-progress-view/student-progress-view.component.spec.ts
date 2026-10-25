@@ -150,6 +150,11 @@ describe('StudentProgressViewComponent', () => {
     expect(text()).toContain('Mejor racha: 7 días');
     expect(text()).toContain('1 nodos bloqueados');
     expect(text()).toContain('Faltan 50 XP para el siguiente nivel.');
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.level-xp [role="progressbar"]')
+        ?.getAttribute('aria-label'),
+    ).toBe('50 de 100 XP para completar el nivel.');
     expect(text()).toContain('Loops');
     expect(text()).toContain('Desafío sin título');
     expect(text()).toContain('Corrección pendiente');
@@ -241,7 +246,9 @@ describe('StudentProgressViewComponent', () => {
       }),
     );
     expect(text()).toContain('Nivel máximo');
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-xp-bar')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.level-xp generic-progress'),
+    ).toBeNull();
   });
 
   it('render_whenLevelHasNoNextLevel_showsNoHint', () => {

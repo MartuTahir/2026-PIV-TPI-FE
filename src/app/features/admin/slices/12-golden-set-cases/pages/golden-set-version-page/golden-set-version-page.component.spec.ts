@@ -194,6 +194,20 @@ describe('GoldenSetVersionPageComponent', () => {
     expect(page.problem()).toBe('admin.goldenSetCases.errors.nextConflict');
   });
 
+  it('offers one add-case action: the empty state one until the version has cases', () => {
+    const host = render(detail('DRAFT', []));
+    const addCase = `a[href="${page.casesBase()}/new"]`;
+
+    expect(host.querySelectorAll(addCase).length).toBe(1);
+    expect(host.querySelector(`generic-empty-state ${addCase}`)).not.toBeNull();
+
+    resource.value.set(detail('DRAFT', [goldenCase(0)]));
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll(addCase).length).toBe(1);
+    expect(host.querySelector(`.actions ${addCase}`)).not.toBeNull();
+  });
+
   it('a failed load offers a retry', () => {
     const host = render(detail('DRAFT', []));
     resource.value.set(undefined);

@@ -333,4 +333,14 @@ describe('LlmProviderCardComponent', () => {
       expect(follows & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
   });
+  it('switchingToRowsClosesTheActionsMenuOverlay', () => {
+    const host = render(GROQ_CARD);
+    host.querySelector<HTMLButtonElement>('generic-dropdown button')!.click();
+    fixture.detectChanges();
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    fixture.componentRef.setInput('layout', 'row');
+    fixture.detectChanges();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(document.querySelector('.cdk-overlay-backdrop-showing')).toBeNull();
+  });
 });

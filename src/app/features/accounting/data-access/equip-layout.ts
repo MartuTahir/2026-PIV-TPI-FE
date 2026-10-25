@@ -9,8 +9,19 @@ export type BagRow = 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS';
 
 export const BAG_ROWS: readonly BagRow[] = ['PRACTICAL_ONLY', 'THEORETICAL_ONLY', 'NO_EXAMS'];
 
-/** Slots of each row; one unit of an item per slot. */
-export const SLOTS_PER_ROW = 3;
+/**
+ * Effects of the items a student can equip, as Mercado sends them in `item_effect`
+ * (`ItemConfirmedPayloadDto.effectCodeFor`; lives are credited, not equipped). No service a
+ * student can call lists them, so this is the one place to add a new effect.
+ */
+export const EQUIPPABLE_EFFECTS = ['ABSORB_FAILURE', 'BOOST_XP', 'BOOST_COINS'] as const;
+
+/**
+ * Slots of each row, one unit of an item per slot: one per effect, since a challenge reserves at
+ * most one equipped item of each effect (Accounting `ChallengeItemSelector`). The help of the
+ * suitcase reads it too, so a new effect grows both.
+ */
+export const SLOTS_PER_ROW = EQUIPPABLE_EFFECTS.length;
 
 /** Instance id in each slot of each row; `null` is a free slot. */
 export type BagLayout = Readonly<Record<BagRow, readonly (string | null)[]>>;

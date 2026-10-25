@@ -7,13 +7,11 @@ import {
   inject,
   input,
 } from '@angular/core';
-import { Router } from '@angular/router';
 
 import { GenericCodeBlock } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 
-import { fragmentTarget, internalNavigationTarget } from '../../data-access/internal-link';
 import { type MarkdownHeadingLevel, renderMarkdown } from '../../data-access/markdown-renderer';
 
 /**
@@ -35,12 +33,9 @@ import { type MarkdownHeadingLevel, renderMarkdown } from '../../data-access/mar
   // attribute to it. Every rule in the stylesheet starts with the host selector instead.
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // One delegated listener: the links arrive inside [innerHTML], so they cannot carry `routerLink`.
-  host: { '(click)': 'onClick($event)' },
 })
 export class CommunityMarkdownComponent {
   private readonly document = inject(DOCUMENT);
-  private readonly router = inject(Router);
   private readonly newTabLabel = inject(I18nPort).translate('community.markdown.opensInNewTab');
 
   /** The Markdown as the backend stores it. Empty or missing shows nothing. */
@@ -52,28 +47,18 @@ export class CommunityMarkdownComponent {
    */
   readonly topHeadingLevel = input<MarkdownHeadingLevel>(2);
 
+  /**
+   * The body is a written document (a challenge statement), not a chat post: a line break inside
+   * a paragraph reads as a space, so text wrapped by hand in the editor flows to the width of the
+   * page, and the headings keep a visible hierarchy even when they sit deep in the page.
+   */
+  readonly asDocument = input(false);
+
   protected readonly segments = computed(() =>
     renderMarkdown(this.source(), {
       topHeadingLevel: this.topHeadingLevel(),
+      hardLineBreaks: !this.asDocument(),
       links: { baseUrl: this.document.baseURI, newTabLabel: this.newTabLabel() },
     }),
   );
-
-  /**
-   * Sends a plain click on a link to a route of the app through the router, and one on a
-   * fragment-only link to its element, so neither reloads the document. Any other click on a link
-   * is left to the browser.
-   */
-  protected onClick(event: MouseEvent): void {
-    const fragment = fragmentTarget(event);
-    if (fragment !== null) {
-      event.preventDefault();
-      this.document.getElementById(fragment)?.scrollIntoView();
-      return;
-    }
-    const url = internalNavigationTarget(event, this.document.baseURI);
-    if (url === null) return;
-    event.preventDefault();
-    void this.router.navigateByUrl(url);
-  }
 }

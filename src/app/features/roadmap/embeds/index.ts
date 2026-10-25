@@ -5,9 +5,12 @@
 export { RoadmapCourseStatusComponent } from './course-status/roadmap-course-status.component';
 export { provideRoadmapEditor } from './roadmap-editor.providers';
 export {
-  type CourseSectionAncestor,
   RoadmapSectionNodesComponent,
   type ResourceTarget,
 } from './section-nodes/roadmap-section-nodes.component';
+export {
+  nodeRequirementsOf,
+  type NodeRequirementsSummary,
+} from './section-nodes/node-requirements';
 export type { SectionResource } from './section-nodes/section-resource';
 export { RoadmapUnitSettingsComponent } from './unit-settings/roadmap-unit-settings.component';

@@ -336,7 +336,16 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 <p>{{ 'evidencePanel.tabs.challenge.description' | t }}</p>
               </header>
               @if (challengeInfoRequested()) {
-                <app-evidence-challenge-info [attemptId]="data.attemptId" />
+                <app-evidence-challenge-info
+                  [attemptId]="data.attemptId"
+                  [embedded]="embedded()"
+                  [reviewQueryParams]="{
+                    cohortId: cohortId(),
+                    studentId: studentId(),
+                    challengeId: challengeId(),
+                    tab: 'technical',
+                  }"
+                />
               }
             </section>
           }
@@ -863,23 +872,45 @@ export class EvidencePanelPageComponent {
     }
     const t = (key: string, params?: Record<string, number>): string =>
       this.i18n.t('courses.grades.breakdown.' + key, params);
-    return [...challenge.attempts]
-      .sort(
-        (a, b) =>
-          (a.attemptNumber ?? Number.MAX_SAFE_INTEGER) -
-          (b.attemptNumber ?? Number.MAX_SAFE_INTEGER),
-      )
-      .map(attempt => {
-        const title =
+    const numbers = challenge.attempts
+      .map(attempt => attempt.attemptNumber)
+      .filter((number): number is number => number !== null);
+    // The same number on two attempts cannot tell them apart: they are numbered by when they
+    // started, and each tab says when, instead of showing "Intento 1" over and over.
+    const repeated = new Set(numbers).size !== numbers.length;
+    const started = (attempt: (typeof challenge.attempts)[number]): number =>
+      Date.parse(attempt.startedAt ?? attempt.submittedAt ?? '') || Number.MAX_SAFE_INTEGER;
+    const ordered = [...challenge.attempts].sort(
+      repeated
+        ? (a, b) => started(a) - started(b)
+        : (a, b) =>
+            (a.attemptNumber ?? Number.MAX_SAFE_INTEGER) -
+            (b.attemptNumber ?? Number.MAX_SAFE_INTEGER),
+    );
+    const clock = new Intl.DateTimeFormat(this.i18n.locale(), {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    return ordered.map((attempt, index) => {
+      let title: string;
+      if (repeated) {
+        title = t('attempt', { number: index + 1 });
+        const at = Date.parse(attempt.startedAt ?? attempt.submittedAt ?? '');
+        if (!Number.isNaN(at)) title = `${title} · ${clock.format(at)}`;
+      } else {
+        title =
           attempt.attemptNumber === null
             ? t('attemptOther')
             : t('attempt', { number: attempt.attemptNumber });
-        return {
-          id: attempt.attemptId,
-          label:
-            attempt.attemptId === challenge.countedAttemptId ? `${title} · ${t('counted')}` : title,
-        };
-      });
+      }
+      return {
+        id: attempt.attemptId,
+        label:
+          attempt.attemptId === challenge.countedAttemptId ? `${title} · ${t('counted')}` : title,
+      };
+    });
   });
   /** Historical windows end at closure, not at an empty current-time window. */
   readonly telemetryRange = computed(() => {

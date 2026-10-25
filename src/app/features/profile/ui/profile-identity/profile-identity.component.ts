@@ -227,7 +227,7 @@ export class ProfileIdentityComponent {
     if (me.createdAt) {
       facts.push({
         labelKey: 'profile.identity.memberSince',
-        value: new Date(me.createdAt).toLocaleDateString('es-AR'),
+        value: new Date(me.createdAt).toLocaleDateString(this.i18n.locale()),
       });
     }
     return facts;

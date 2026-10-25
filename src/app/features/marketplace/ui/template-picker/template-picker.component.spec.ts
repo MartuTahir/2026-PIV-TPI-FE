@@ -66,6 +66,6 @@ describe('TemplatePickerComponent', () => {
     fixture.componentRef.setInput('disabled', true);
     fixture.detectChanges();
 
-    expect(radios().every(radio => radio.disabled)).toBe(true);
+    expect(radios().every(radio => radio.getAttribute('aria-disabled') === 'true')).toBe(true);
   });
 });

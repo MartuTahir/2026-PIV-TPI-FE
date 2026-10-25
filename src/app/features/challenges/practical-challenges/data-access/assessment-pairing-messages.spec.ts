@@ -73,7 +73,7 @@ describe('describePairingFailure', () => {
 describe('describeSessionStatus (SWF-005)', () => {
   it('shows a linked and connected app', () => {
     expect(describeSessionStatus(i18n, { session: 'ACTIVE', connection: 'ONLINE' })).toEqual({
-      label: 'La app está vinculada y conectada.',
+      label: 'App conectada',
       tone: 'success',
       closed: false,
     });
@@ -82,7 +82,7 @@ describe('describeSessionStatus (SWF-005)', () => {
   it('shows offline without alarm and says the deadline keeps running', () => {
     const view = describeSessionStatus(i18n, { session: 'ACTIVE', connection: 'OFFLINE' });
     expect(view.tone).toBe('gold');
-    expect(view.label).toContain('El plazo sigue corriendo');
+    expect(view.label).toContain('el plazo corre');
   });
 
   it.each([null, undefined])(
@@ -90,15 +90,15 @@ describe('describeSessionStatus (SWF-005)', () => {
     connection => {
       const view = describeSessionStatus(i18n, { session: 'ACTIVE', connection });
       expect(view.tone).toBe('neutral');
-      expect(view.label).not.toContain('vinculada y conectada');
-      expect(view.label).toContain('Todavía no se sabe');
+      expect(view.label).not.toContain('conectada');
+      expect(view.label).toBe('App vinculada');
     },
   );
 
   it('marks a closed attempt, by submit or by deadline', () => {
     expect(
       describeSessionStatus(i18n, { session: 'ENDED', closedAt: 'x', closeReason: 'SUBMIT' }),
-    ).toMatchObject({ closed: true, label: 'El intento fue entregado desde la app.' });
+    ).toMatchObject({ closed: true, label: 'Intento entregado' });
     expect(
       describeSessionStatus(i18n, { session: 'ENDED', closedAt: 'x', closeReason: 'EXPIRED' })
         .label,
@@ -117,8 +117,8 @@ describe('describeSessionStatus (SWF-005)', () => {
         acceptingPendingActivityUntil: null,
       }),
     ).toEqual({
-      label: 'Todavía no vinculaste la app con este intento.',
-      tone: 'neutral',
+      label: 'App sin vincular',
+      tone: 'gold',
       closed: false,
     });
   });

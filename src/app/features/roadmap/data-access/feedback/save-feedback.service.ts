@@ -13,9 +13,10 @@ export type FeedbackType = 'ok' | 'error';
  * bespoke toast of its own.
  *
  * Only one success message is on screen at a time: a new one replaces the previous, so a run of
- * quick saves (moving a node several times) does not stack a toast per click. Errors keep their
- * own API here; the application `ToastService` collapses repeated copies of a message and caps the
- * visible toasts (K-04), so a row of failures never becomes a wall.
+ * quick saves (moving a node several times) does not stack a toast per click, and a success never
+ * closes an error. Errors are not deduplicated here: {@link ToastService#show} shows a message once
+ * while it is on screen and keeps at most two toasts, so a third one drops the oldest, an error
+ * included.
  */
 @Injectable({ providedIn: 'root' })
 export class SaveFeedbackService {

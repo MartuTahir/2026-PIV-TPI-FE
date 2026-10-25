@@ -1,17 +1,19 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
   computed,
   effect,
   inject,
   input,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
-import { EMPTY, Subject, catchError, concatMap, exhaustMap, map, of, switchMap, timer } from 'rxjs';
+import { Subject, Subscription, catchError, concatMap, map, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -33,6 +35,7 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { pollEvery } from '../../../../../core/utils/poll-every';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
 import {
   AttendanceMark,
@@ -568,6 +571,7 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   private readonly toast = inject(ToastService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
 
   /** Class to run, bound from the route parameter. */
   readonly classId = input<string | undefined>(undefined);
@@ -783,36 +787,39 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
         : undefined;
     });
 
-    // While the class is open the panel asks for the live state every 3 seconds. exhaustMap skips
-    // a tick when the previous request is still pending, and switchMap stops everything when the
-    // class closes (one last read replaces the poll), the filters change (a new poll starts at
-    // once) or the page is destroyed.
-    toObservable(pollKey)
-      .pipe(
-        switchMap(key => {
-          if (!key) return EMPTY;
-          // A closed class has no polling, but its live state is still read once (and again when
-          // the filters change) so the counters and the alert list match the saved marks.
-          if (!key.open) {
-            const requestedAt = this.actionCount;
-            return this.service.live(key.classId).pipe(
-              map(live => ({ live, requestedAt })),
-              catchError(() => this.onLiveFailure()),
-            );
-          }
-          return timer(0, ATTENDANCE_LIVE_POLL_SECONDS * 1000).pipe(
-            exhaustMap(() => {
-              const requestedAt = this.actionCount;
-              return this.service.live(key.classId).pipe(
-                map(live => ({ live, requestedAt })),
-                catchError(() => this.onLiveFailure()),
-              );
-            }),
-          );
-        }),
-        takeUntilDestroyed(),
-      )
-      .subscribe(({ live, requestedAt }) => this.applyLive(live, requestedAt));
+    // While the class is open the panel asks for the live state every 3 seconds, through pollEvery:
+    // no reads while the tab is hidden (one read when it comes back) and a tick is skipped when the
+    // previous request is still pending. A new key stops everything, pending request included:
+    // when the class closes (one last read replaces the poll), the filters change (a new poll
+    // starts at once) or the page is destroyed.
+    effect(onCleanup => {
+      const key = pollKey();
+      if (!key) return;
+      untracked(() => {
+        let pending: Subscription | undefined;
+        const read = (): void => {
+          const requestedAt = this.actionCount;
+          pending = this.service.live(key.classId).subscribe({
+            next: live => this.applyLive(live, requestedAt),
+            error: () => this.onLiveFailure(),
+          });
+        };
+        // A closed class has no polling, but its live state is still read once (and again when
+        // the filters change) so the counters and the alert list match the saved marks.
+        read();
+        const stop = key.open
+          ? pollEvery(read, {
+              intervalMs: ATTENDANCE_LIVE_POLL_SECONDS * 1000,
+              isBusy: () => pending !== undefined && !pending.closed,
+              injector: this.injector,
+            })
+          : undefined;
+        onCleanup(() => {
+          stop?.();
+          pending?.unsubscribe();
+        });
+      });
+    });
   }
 
   protected nameOf(studentId: string): string {
@@ -995,12 +1002,11 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   }
 
   /** Counts a failed live read; the poll keeps going and the next success clears the warning. */
-  private onLiveFailure(): typeof EMPTY {
+  private onLiveFailure(): void {
     this.liveFailures.update(failures => failures + 1);
     if (this.liveFailures() >= LIVE_FAILURES_BEFORE_WARNING) {
       this.liveSyncError.set(true);
     }
-    return EMPTY;
   }
 
   private showError(error: unknown): void {

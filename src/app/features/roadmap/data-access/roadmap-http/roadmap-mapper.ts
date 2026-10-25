@@ -304,7 +304,7 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     xpThreshold: 0,
     order: section.sortOrder,
     biome: fromBackendBiome(section.biome),
-    visible: section.visible ?? true,
+    visible: section.isVisible ?? section.visible ?? true,
     ...(section.parentSectionId ? { parentSectionId: section.parentSectionId } : {}),
     ...(section.courseSectionId ? { courseSectionId: section.courseSectionId } : {}),
     ...(mode ? { prerequisiteMode: mode } : {}),
@@ -484,10 +484,7 @@ export function toBackendRule(rule: RuleNode): BackendRuleNode {
         operands: rule.operands.map(toBackendRule),
         ...(rule.minXp !== undefined ? { minXp: rule.minXp } : {}),
       }
-    : {
-        elementId: rule.elementId,
-        ...(rule.elementType !== undefined ? { elementType: rule.elementType } : {}),
-      };
+    : { elementId: rule.elementId };
 }
 
 /**
@@ -509,10 +506,7 @@ function readRule(dto: unknown): RuleNode | undefined {
     !('operands' in candidate) &&
     !('minXp' in candidate)
   ) {
-    const elementType = candidate['elementType'];
-    return elementType === 'NODE' || elementType === 'SECTION'
-      ? { elementId: candidate['elementId'], elementType }
-      : { elementId: candidate['elementId'] };
+    return { elementId: candidate['elementId'] };
   }
   const op = candidate['op'];
   const operands = candidate['operands'];
