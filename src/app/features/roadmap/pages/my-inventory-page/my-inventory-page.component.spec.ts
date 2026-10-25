@@ -1,5 +1,6 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { DebugElement } from '@angular/core';
+import { DebugElement, type ResourceRef } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -11,6 +12,8 @@ import { AccountingApiService } from '../../../accounting/data-access/accounting
 import type {
   BackendAccountState,
   BackendEquipSelection,
+  BackendInventory,
+  BackendInventoryItem,
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { MyInventoryPageComponent } from './my-inventory-page.component';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
@@ -44,6 +47,39 @@ function account(over: Partial<BackendAccountState> = {}): BackendAccountState {
   };
 }
 
+/** The units of a Roadmap view as Accounting reports them in `GET .../me/items`. */
+function backendItems(source: InventoryView): BackendInventoryItem[] {
+  return source.items.map(item => ({
+    itemInstanceId: item.itemInstanceId,
+    itemName: item.itemName,
+    itemType: item.itemType,
+    status: item.status as BackendInventoryItem['status'],
+    createdDatetime: '2026-10-01T00:00:00Z',
+    catalogItemId: item.catalogItemId,
+    itemEffect: item.itemEffect,
+    applicableChallengeScope:
+      item.applicableChallengeScope as BackendInventoryItem['applicableChallengeScope'],
+    maxCharges: item.maxCharges,
+    remainingUses: item.remainingUses,
+  }));
+}
+
+/** A unit that Accounting has equipped and the Roadmap read does not know about. */
+function equippedElsewhere(id: string): BackendInventoryItem {
+  return {
+    itemInstanceId: id,
+    itemName: `Equipado desde otro lado ${id}`,
+    itemType: 'SHIELD',
+    status: 'EQUIPPED',
+    createdDatetime: '2026-10-01T00:00:00Z',
+    catalogItemId: `catalog-${id}`,
+    itemEffect: 'ABSORB_FAILURE',
+    applicableChallengeScope: 'ALL',
+    maxCharges: 1,
+    remainingUses: 1,
+  };
+}
+
 /** Port stub answering whatever the test needs; no HTTP, no TestBed indirection. */
 class StubPort extends InventoryDataPort {
   reads = 0;
@@ -66,6 +102,8 @@ describe('MyInventoryPageComponent', () => {
   let accountCourseIds: string[];
   let saveAnswer: Observable<BackendEquipSelection>;
   let saves: { courseId: string; itemInstanceIds: string[] }[];
+  let freshAnswer: Observable<BackendInventory>;
+  let freshReads: string[];
 
   beforeEach(async () => {
     port = new StubPort();
@@ -75,6 +113,8 @@ describe('MyInventoryPageComponent', () => {
     accountCourseIds = [];
     saveAnswer = of({ equipped: [], unequipped: [], rejected: [] });
     saves = [];
+    freshAnswer = of({ items: backendItems(view()) });
+    freshReads = [];
     queryParams = new BehaviorSubject(convertToParamMap({ course: ROUTED_COURSE_ID }));
     await TestBed.configureTestingModule({
       imports: [MyInventoryPageComponent],
@@ -85,9 +125,20 @@ describe('MyInventoryPageComponent', () => {
         {
           provide: AccountingApiService,
           useValue: {
-            getMyAccount: (courseId: string): Observable<BackendAccountState> => {
-              accountCourseIds.push(courseId);
-              return accountAnswer;
+            // The real one is an httpResource; an rxResource has the same shape for the page.
+            myAccountResource: (
+              courseId: () => string | undefined,
+            ): ResourceRef<BackendAccountState | undefined> =>
+              rxResource({
+                params: courseId,
+                stream: ({ params }) => {
+                  accountCourseIds.push(params);
+                  return accountAnswer;
+                },
+              }),
+            getMyItems: (courseId: string): Observable<BackendInventory> => {
+              freshReads.push(courseId);
+              return freshAnswer;
             },
             replaceMyEquipment: (
               courseId: string,
@@ -392,6 +443,42 @@ describe('MyInventoryPageComponent', () => {
       button?.click();
       await settle(fixture);
       expect(saves).toHaveLength(1);
+    });
+
+    it('reads what Accounting has equipped before saving, for the routed course', async () => {
+      const fixture = await render();
+      await pickFirstAndEquip(fixture);
+      expect(freshReads).toEqual([ROUTED_COURSE_ID]);
+    });
+
+    it('keeps what was equipped from somewhere else while the screen was open', async () => {
+      freshAnswer = of({ items: [...backendItems(view()), equippedElsewhere('other-tab')] });
+      saveAnswer = of({ equipped: [LIFE, HINT, 'other-tab'], unequipped: [], rejected: [] });
+      const fixture = await render();
+      await pickFirstAndEquip(fixture);
+      expect([...saves[0].itemInstanceIds].sort()).toEqual([HINT, LIFE, 'other-tab'].sort());
+    });
+
+    it('does not save, and says so, when what was equipped elsewhere leaves no room', async () => {
+      const nine = Array.from({ length: 9 }, (_, i) => equippedElsewhere(`other-${i}`));
+      freshAnswer = of({ items: [...backendItems(view()), ...nine] });
+      port.inventory = defer(() => of(view()));
+      const fixture = await render();
+      await pickFirstAndEquip(fixture);
+      expect(saves).toHaveLength(0);
+      expect(text(fixture)).toContain('Mientras tanto se equipó algo desde otro lado');
+      // The inventory is read again to show what is really equipped.
+      expect(port.reads).toBe(2);
+    });
+
+    it('does not save, and explains it, when reading what Accounting has equipped fails', async () => {
+      freshAnswer = throwError(() => new Error('accounting down'));
+      port.inventory = defer(() => of(view()));
+      const fixture = await render();
+      await pickFirstAndEquip(fixture);
+      expect(saves).toHaveLength(0);
+      expect(text(fixture)).toContain('No pudimos guardar tu equipamiento');
+      expect(port.reads).toBe(2);
     });
   });
 });

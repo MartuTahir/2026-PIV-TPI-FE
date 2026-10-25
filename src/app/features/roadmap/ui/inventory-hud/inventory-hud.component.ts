@@ -24,6 +24,7 @@ import {
   isBackpackFull,
   pickedUnits,
   pressStack,
+  sameSelection,
   type EquipmentFilter,
   type EquipmentSelection,
 } from '../../data-access/inventory/inventory-equipment';
@@ -71,6 +72,12 @@ export class InventoryHudComponent {
   /** True while the picks are being saved. */
   readonly saving = input(false);
 
+  /**
+   * How many saves have ended, whatever each one answered. The page counts them: a save can end
+   * as fast as it began, so the end cannot be told from `saving` going down.
+   */
+  readonly savesEnded = input(0);
+
   /** Dictionary key of the reason the last save failed, or `null`. */
   readonly equipError = input<string | null>(null);
 
@@ -89,10 +96,23 @@ export class InventoryHudComponent {
   /** Items that can be equipped, with their units. */
   protected readonly stacks = computed(() => equippableStacks(this.view().items));
 
-  private readonly equipped = computed(() => equippedIds(this.view().items));
+  /** What is equipped now. It only changes when its content does, not with every new view. */
+  private readonly equipped = computed(() => equippedIds(this.view().items), {
+    equal: sameSelection,
+  });
 
-  /** Instances picked: what is equipped, until the student changes it. A new view resets it. */
-  protected readonly selection = linkedSignal<EquipmentSelection>(() => this.equipped());
+  /**
+   * Instances picked: what is equipped, until the student changes it. They start again when what
+   * is equipped really changes or when a save ends, whatever it answered; a new read with the same
+   * equipped (a retry of the read, for example) keeps what the student picked and did not save.
+   */
+  protected readonly selection = linkedSignal<
+    { equipped: EquipmentSelection; saves: number },
+    EquipmentSelection
+  >({
+    source: () => ({ equipped: this.equipped(), saves: this.savesEnded() }),
+    computation: source => source.equipped,
+  });
 
   /** Out-of-date data cannot be the base of a save: the whole selection would replace the real one. */
   protected readonly locked = computed(() => this.view().stale);

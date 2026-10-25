@@ -165,6 +165,49 @@ export function differsFrom(selection: EquipmentSelection, equipped: EquipmentSe
   return selection.size !== equipped.size || [...selection].some(id => !equipped.has(id));
 }
 
+/** True when both selections hold the same instances, whatever their order. */
+export function sameSelection(a: EquipmentSelection, b: EquipmentSelection): boolean {
+  return !differsFrom(a, b);
+}
+
+/**
+ * The selection to save, built on what Accounting has equipped right now and not on what this
+ * screen read earlier: only what the student changed here is applied (the units added and the
+ * units taken out). A save replaces everything that is equipped, so building it from an older
+ * read would unequip, without a word, what was equipped from another tab in the meantime.
+ *
+ * `fits` is false when the team that results would not fit the backpack because of units added
+ * on this screen (something else was equipped elsewhere meanwhile). A save that only takes units
+ * out always fits.
+ *
+ * @param fresh every unit of the student as Accounting reports them now
+ * @param shown the instances that were equipped when this screen read the inventory
+ * @param selection the instances the student wants equipped
+ */
+export function onTopOfEquipped(
+  fresh: readonly BackendEquipSummaryItem[],
+  shown: EquipmentSelection,
+  selection: EquipmentSelection,
+): { ids: string[]; fits: boolean } {
+  const removed = new Set([...shown].filter(id => !selection.has(id)));
+  const added = [...selection].filter(id => !shown.has(id));
+  const equippedNow = fresh
+    .filter(item => item.status === 'EQUIPPED')
+    .map(item => item.itemInstanceId);
+  const ids = new Set([...equippedNow.filter(id => !removed.has(id)), ...added]);
+
+  const scopeById = new Map<string, ItemScope>();
+  const pickable = fresh.filter(item => PICKABLE_STATUSES.includes(item.status));
+  for (const stack of backendItemsToAccountingItems(pickable)) {
+    for (const id of unitIds(stack)) scopeById.set(id, stack.scope);
+  }
+  const scopes = [...ids].flatMap(id => {
+    const scope = scopeById.get(id);
+    return scope && isEquippable(scope) ? [scope] : [];
+  });
+  return { ids: [...ids], fits: added.length === 0 || fitsBackpack(scopes) };
+}
+
 /**
  * The inventory after Accounting says which instances are equipped now: those become EQUIPPED
  * and an equipped one left out goes back to AVAILABLE. Reserved and consumed units do not change.

@@ -1,5 +1,5 @@
 <section class="sec">
-  <h3 class="label ui-font">{{ 'inventoryRm.dock.lives' | t }}</h3>
+  <h2 class="label ui-font">{{ 'inventoryRm.dock.lives' | t }}</h2>
   <div class="lives">
     @if (maxLives(); as max) {
       <app-lives [current]="view().currentLives" [max]="max" [size]="18" />
@@ -27,7 +27,7 @@
 </section>
 
 <section class="sec">
-  <h3 class="label ui-font">{{ 'inventoryRm.dock.team' | t: { count: total() } }}</h3>
+  <h2 class="label ui-font">{{ 'inventoryRm.dock.team' | t: { count: total() } }}</h2>
   @if (groups().length > 0) {
     @for (group of groups(); track group.section.scope) {
       <div class="group">

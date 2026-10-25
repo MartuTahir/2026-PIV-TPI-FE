@@ -97,7 +97,7 @@
   right: calc(var(--space-2) * -1);
   min-width: 1.5rem;
   padding: 0 var(--space-1);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--accent-primary-fill);
   color: var(--bg-surface);
   font-size: var(--fs-micro);

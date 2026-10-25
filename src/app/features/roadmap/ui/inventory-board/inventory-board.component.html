@@ -23,6 +23,7 @@
 @if (stacks().length > 0) {
   <ul class="grid">
     @for (stack of stacks(); track stack.id) {
+      <!-- ui-review: UI-080 false positive, `@let` declares a value; it is not visible text -->
       @let count = picked(stack);
       <li>
         <generic-tooltip position="top" appearance="surface">

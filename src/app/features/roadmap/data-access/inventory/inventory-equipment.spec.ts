@@ -9,11 +9,34 @@ import {
   equippedStrays,
   fitsFilter,
   isBackpackFull,
+  onTopOfEquipped,
   pickedUnits,
   pressStack,
+  sameSelection,
   withEquipped,
 } from './inventory-equipment';
 import type { InventoryItemView } from './inventory.models';
+import type { BackendEquipSummaryItem } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
+
+/** A unit as Accounting reports it now: the same fields of the Roadmap read, typed for Accounting. */
+function fresh(
+  id: string,
+  status: BackendEquipSummaryItem['status'],
+  over: Partial<BackendEquipSummaryItem> = {},
+): BackendEquipSummaryItem {
+  return {
+    itemInstanceId: id,
+    catalogItemId: `catalog-${id}`,
+    itemName: id,
+    itemType: 'SHIELD',
+    itemEffect: 'ABSORB_FAILURE',
+    applicableChallengeScope: 'ALL',
+    status,
+    maxCharges: 1,
+    remainingUses: 1,
+    ...over,
+  };
+}
 
 function unit(id: string, over: Partial<InventoryItemView> = {}): InventoryItemView {
   return {
@@ -92,6 +115,69 @@ describe('inventory equipment', () => {
 
       expect(strays.flatMap(stack => stack.instanceIds ?? [])).toEqual(['odd']);
     });
+  });
+
+  describe('onTopOfEquipped', () => {
+    it('keeps what was equipped from another place while the screen was open', () => {
+      const result = onTopOfEquipped(
+        [fresh('a', 'EQUIPPED'), fresh('elsewhere', 'EQUIPPED'), fresh('b', 'AVAILABLE')],
+        ids('a'),
+        ids('a', 'b'),
+      );
+
+      expect([...result.ids].sort()).toEqual(['a', 'b', 'elsewhere']);
+      expect(result.fits).toBe(true);
+    });
+
+    it('applies only what the student took out, not the whole old read', () => {
+      const result = onTopOfEquipped(
+        [fresh('a', 'EQUIPPED'), fresh('c', 'EQUIPPED'), fresh('elsewhere', 'EQUIPPED')],
+        ids('a', 'c'),
+        ids('a'),
+      );
+
+      expect([...result.ids].sort()).toEqual(['a', 'elsewhere']);
+    });
+
+    it('asks for what the student added even when Accounting does not list it as equipped', () => {
+      const result = onTopOfEquipped([fresh('b', 'AVAILABLE')], ids(), ids('b'));
+
+      expect(result.ids).toEqual(['b']);
+    });
+
+    it('does not fit when what was equipped elsewhere leaves no room for what was added', () => {
+      const nine = Array.from({ length: 9 }, (_, i) => fresh(`e${i}`, 'EQUIPPED'));
+      const result = onTopOfEquipped([...nine, fresh('b', 'AVAILABLE')], ids(), ids('b'));
+
+      expect(result.ids).toHaveLength(10);
+      expect(result.fits).toBe(false);
+    });
+
+    it('always fits a save that only takes units out, even over nine', () => {
+      const ten = Array.from({ length: 10 }, (_, i) => fresh(`e${i}`, 'EQUIPPED'));
+      const result = onTopOfEquipped(ten, ids('e0'), ids());
+
+      expect(result.ids).toHaveLength(9);
+      expect(result.fits).toBe(true);
+    });
+
+    it('does not count against the nine a unit whose scope has no row', () => {
+      const eight = Array.from({ length: 8 }, (_, i) => fresh(`e${i}`, 'EQUIPPED'));
+      // A scope the front does not know: Accounting types it as a closed set, the wire does not.
+      const odd = fresh('odd', 'EQUIPPED', {
+        applicableChallengeScope:
+          'SOMETHING_NEW' as BackendEquipSummaryItem['applicableChallengeScope'],
+      });
+      const result = onTopOfEquipped([...eight, odd, fresh('b', 'AVAILABLE')], ids(), ids('b'));
+
+      expect(result.ids).toHaveLength(10);
+      expect(result.fits).toBe(true);
+    });
+  });
+
+  it('compares two selections by content, not by order or identity', () => {
+    expect(sameSelection(ids('a', 'b'), ids('b', 'a'))).toBe(true);
+    expect(sameSelection(ids('a'), ids('a', 'b'))).toBe(false);
   });
 
   it('knows which instances are equipped now', () => {

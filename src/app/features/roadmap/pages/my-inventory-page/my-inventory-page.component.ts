@@ -6,9 +6,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, map, of } from 'rxjs';
+import { map, of, switchMap } from 'rxjs';
 
 import { GenericButton, GenericButtonStyle, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -21,7 +21,11 @@ import {
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { roadmapFailureStatus } from '../../data-access/load-failure';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
-import { withEquipped } from '../../data-access/inventory/inventory-equipment';
+import {
+  equippedIds,
+  onTopOfEquipped,
+  withEquipped,
+} from '../../data-access/inventory/inventory-equipment';
 import {
   InventoryApiError,
   inventoryErrorKindFor,
@@ -44,11 +48,14 @@ import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.comp
  * asks Accounting for it (`maxLives` of the own account). If that call fails the HUD shows the
  * current lives without a maximum: the inventory itself is still worth showing.
  *
- * The student equips from here too. The HUD hands over the whole selection and the page saves it
- * through Accounting (`PUT .../me/items/equipped`, which replaces what is equipped), then shows
- * what Accounting says is equipped now. The inventory is not read again after a save: the answer
- * already says it, and the Roadmap read could still hold the previous state. Only a failed save
- * reads it again, to show what is really equipped.
+ * The student equips from here too. The HUD hands over the selection and the page saves it
+ * through Accounting (`PUT .../me/items/equipped`, which replaces everything that is equipped).
+ * Because of that replacement, the save is not built from the Roadmap read, which may be old or
+ * may miss what was equipped from another tab: the page first reads what Accounting has equipped
+ * now and applies on top of it only what the student changed here (see `onTopOfEquipped`).
+ * After a save it shows what Accounting answers is equipped and does not read the inventory
+ * again, since the Roadmap read could still hold the previous state. A failed save, or a team
+ * that no longer fits the backpack, reads it again to show what is really equipped.
  */
 @Component({
   selector: 'app-my-inventory-page',
@@ -101,28 +108,30 @@ export class MyInventoryPageComponent {
     return INVENTORY_ERROR_COPY[kind];
   });
 
-  /** Maximum lives of the own account; any failure leaves it unknown instead of failing the page. */
-  private readonly maxLivesRead = rxResource({
-    params: () => (this.blocked() ? undefined : this.courseId()),
-    stream: ({ params }) =>
-      this.accounting.getMyAccount(params).pipe(
-        map(account =>
-          Number.isInteger(account.maxLives) && account.maxLives > 0 ? account.maxLives : null,
-        ),
-        catchError(() => of(null)),
-      ),
-  });
-
-  /** Maximum lives of the course, or `null` while Accounting has not said it. */
-  protected readonly maxLives = computed(() =>
-    !this.blocked() && this.maxLivesRead.hasValue() ? (this.maxLivesRead.value() ?? null) : null,
+  /**
+   * The own account in Accounting, for the maximum lives. Its failure is not shown on purpose:
+   * the inventory is worth showing without the maximum, and the HUD then drops it.
+   */
+  private readonly account = this.accounting.myAccountResource(() =>
+    this.blocked() ? undefined : this.courseId(),
   );
+
+  /** Maximum lives of the course, or `null` while Accounting has not said it or says nonsense. */
+  protected readonly maxLives = computed(() => {
+    const max = !this.blocked() && this.account.hasValue() ? this.account.value()?.maxLives : null;
+    return typeof max === 'number' && Number.isInteger(max) && max > 0 ? max : null;
+  });
 
   private readonly _saving = signal(false);
   private readonly _equipError = signal<string | null>(null);
 
+  private readonly _savesEnded = signal(0);
+
   /** True while the equipment is being saved. */
   protected readonly saving = this._saving.asReadonly();
+
+  /** Saves that have ended, whatever each answered: the HUD starts its picks again after each. */
+  protected readonly savesEnded = this._savesEnded.asReadonly();
 
   /** Dictionary key of why the last save did not work, or `null`. */
   protected readonly equipError = this._equipError.asReadonly();
@@ -132,29 +141,54 @@ export class MyInventoryPageComponent {
   }
 
   /**
-   * Saves the whole selection. Units Accounting rejected are said in a message and stay as
-   * Accounting has them; a failed save is never retried here, the student decides.
+   * Saves the selection on top of what Accounting has equipped right now, so a save never
+   * unequips what the student did not touch here. Units Accounting rejected are said in a
+   * message and stay as Accounting has them; a failed save is never retried here, the student
+   * decides.
    */
   protected equip(itemInstanceIds: readonly string[]): void {
     const courseId = this.courseId();
-    if (!courseId || this.blocked() || !this.view() || this._saving()) return;
+    const view = this.view();
+    if (!courseId || this.blocked() || !view || this._saving()) return;
+    const shown = equippedIds(view.items);
+    const selection = new Set(itemInstanceIds);
     this._saving.set(true);
     this._equipError.set(null);
     this.accounting
-      .replaceMyEquipment(courseId, itemInstanceIds)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .getMyItems(courseId)
+      .pipe(
+        switchMap(fresh => {
+          const next = onTopOfEquipped(fresh.items, shown, selection);
+          return next.fits
+            ? this.accounting
+                .replaceMyEquipment(courseId, next.ids)
+                .pipe(map(result => ({ result })))
+            : of(null);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
-        next: result => {
+        next: saved => {
           this._saving.set(false);
-          if (result.rejected.length > 0) {
-            this._equipError.set(equipmentRejectionKey(result.rejected));
+          this._savesEnded.update(count => count + 1);
+          if (!saved) {
+            // Something was equipped elsewhere meanwhile and the team no longer fits.
+            this._equipError.set('inventoryRm.equipTooMany');
+            this.load();
+            return;
           }
-          this.inventory.update(view =>
-            view ? { ...view, items: withEquipped(view.items, result.equipped) } : view,
+          if (saved.result.rejected.length > 0) {
+            this._equipError.set(equipmentRejectionKey(saved.result.rejected));
+          }
+          this.inventory.update(current =>
+            current
+              ? { ...current, items: withEquipped(current.items, saved.result.equipped) }
+              : current,
           );
         },
         error: (error: unknown) => {
           this._saving.set(false);
+          this._savesEnded.update(count => count + 1);
           this._equipError.set(equipmentSaveErrorKey(error));
           this.load();
         },

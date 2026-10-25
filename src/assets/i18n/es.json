@@ -19421,6 +19421,7 @@
       "saving": "Guardando..."
     },
     "equipErrorTitle": "No se pudo equipar",
+    "equipTooMany": "Mientras tanto se equipó algo desde otro lado y tu equipo ya no entra en la mochila. No se cambió nada: sacá un ítem y probá de nuevo.",
     "noneToEquipTitle": "No tenés ítems para equipar ahora",
     "noneToEquipBody": "Los ítems que están en uso o que ya se gastaron no aparecen acá.",
     "staleTitle": "Datos desactualizados",

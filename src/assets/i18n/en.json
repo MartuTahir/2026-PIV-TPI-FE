@@ -19421,6 +19421,7 @@
       "saving": "Saving..."
     },
     "equipErrorTitle": "Could not equip",
+    "equipTooMany": "Something was equipped from somewhere else in the meantime and your team no longer fits the backpack. Nothing was changed: take an item out and try again.",
     "noneToEquipTitle": "You have no items to equip right now",
     "noneToEquipBody": "Items that are in use or already spent do not show up here.",
     "staleTitle": "Outdated data",

@@ -315,11 +315,37 @@ describe('InventoryHudComponent', () => {
       expect(equipButton(fixture).disabled).toBe(true);
     });
 
-    it('starts again from what is equipped when a new view arrives', () => {
+    it('keeps what the student picked when the inventory is read again with the same equipped', () => {
       const fixture = render(view());
       press(fixture, tiles(fixture)[0]);
       expect(text(fixture)).toContain('Tu equipo · 2');
+      // A retry of the read brings a new view of the same state.
       fixture.componentRef.setInput('view', view());
+      fixture.detectChanges();
+      expect(text(fixture)).toContain('Tu equipo · 2');
+      expect(equipButton(fixture).disabled).toBe(false);
+    });
+
+    it('starts again from what is equipped when what is equipped really changes', () => {
+      const fixture = render(view());
+      press(fixture, tiles(fixture)[0]);
+      expect(text(fixture)).toContain('Tu equipo · 2');
+      // Accounting now says nothing is equipped (the equipped hint was taken out elsewhere).
+      const items = view().items.map(item => ({
+        ...item,
+        status: item.status === 'EQUIPPED' ? 'AVAILABLE' : item.status,
+      }));
+      fixture.componentRef.setInput('view', view({ items }));
+      fixture.detectChanges();
+      expect(text(fixture)).toContain('Tu equipo · 0');
+    });
+
+    it('starts again from what is equipped when a save ends, whatever it answered', () => {
+      const fixture = render(view());
+      press(fixture, tiles(fixture)[0]);
+      expect(text(fixture)).toContain('Tu equipo · 2');
+      // The page counts the saves that ended: even one that ends as it begins is told.
+      fixture.componentRef.setInput('savesEnded', 1);
       fixture.detectChanges();
       expect(text(fixture)).toContain('Tu equipo · 1');
     });
