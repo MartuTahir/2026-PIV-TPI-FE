@@ -28,6 +28,13 @@ describe('validateCards', () => {
     expect(countCardErrors(errors['u1'])).toBe(0);
   });
 
+  it('marksAnIdOfAnEarlierSaveThatARemovedCardUsed', () => {
+    const errors = validateCards([card({ id: 'Old-Suite' })], AVAILABLE_TYPES, ['old-suite']);
+
+    expect(errors['u1']).toEqual({ id: 'retired' });
+    expect(validateCards([card()], AVAILABLE_TYPES, ['old-suite'])['u1']).toEqual({});
+  });
+
   it('requires a name that is not blank', () => {
     expect(validateCards([card({ name: '   ' })], AVAILABLE_TYPES)['u1']).toEqual({
       name: 'required',

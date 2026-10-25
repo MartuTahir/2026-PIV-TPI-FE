@@ -21270,7 +21270,8 @@
         "pointsMin": "El puntaje mínimo es 1.",
         "scoringRequired": "Elegí un modo de puntaje.",
         "scoringInvalid": "Elegí un modo de puntaje válido.",
-        "typeUnavailable": "Tipo no disponible: el perfil elegido ya no ofrece este tipo de prueba. Cambiá el perfil o eliminá la prueba."
+        "typeUnavailable": "Tipo no disponible: el perfil elegido ya no ofrece este tipo de prueba. Cambiá el perfil o eliminá la prueba.",
+        "idRetired": "Ese id lo usó una prueba eliminada y no se puede reutilizar."
       }
     },
     "cardUi": {

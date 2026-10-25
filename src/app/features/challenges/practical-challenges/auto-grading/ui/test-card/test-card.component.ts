@@ -58,6 +58,7 @@ const ERROR_KEYS: {
     format: 'idFormat',
     trailingDot: 'idTrailingDot',
     duplicate: 'idDuplicate',
+    retired: 'idRetired',
   },
   points: { required: 'pointsRequired', notInteger: 'pointsNotInteger', min: 'pointsMin' },
   scoring: { required: 'scoringRequired', invalid: 'scoringInvalid' },

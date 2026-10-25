@@ -74,6 +74,7 @@ describe('AutoGradingPageComponent', () => {
   const memoryOptionsSignal = signal<number[]>([]);
   const yamlInvalidSignal = signal<boolean>(false);
   const cardsSignal = signal<TestCard[]>([]);
+  const retiredIdsSignal = signal<string[]>([]);
   const cardErrorsSignal = signal<Record<string, Record<string, string>>>({});
   const suitesUnsupportedSignal = signal<boolean>(false);
   const validationSignal = signal<GradingValidationState>(initialGradingValidationState);
@@ -102,6 +103,7 @@ describe('AutoGradingPageComponent', () => {
   const gradingYamlChangedMock = vi.fn();
   const clearServerErrorsMock = vi.fn();
   const markAllTouchedMock = vi.fn();
+  const markSavedMock = vi.fn();
 
   const storeMock = {
     profiles: profilesSignal,
@@ -113,6 +115,8 @@ describe('AutoGradingPageComponent', () => {
     memoryOptions: memoryOptionsSignal,
     yamlInvalid: yamlInvalidSignal,
     cards: cardsSignal,
+    retiredIds: retiredIdsSignal,
+    markSaved: markSavedMock,
     suitesUnsupported: suitesUnsupportedSignal,
     setLanguage: vi.fn(),
     compiledYaml: compiledYamlSignal,
@@ -141,6 +145,7 @@ describe('AutoGradingPageComponent', () => {
     memoryOptionsSignal.set([]);
     yamlInvalidSignal.set(false);
     cardsSignal.set([]);
+    retiredIdsSignal.set([]);
     suitesUnsupportedSignal.set(false);
     validationSignal.set(initialGradingValidationState);
     compiledYamlSignal.set('schemaVersion: 1\nprofile: java21-junit\n');
@@ -939,6 +944,29 @@ suites: []
       expect(emitted[0]).toContain('id: base-tests');
     });
 
+    it('writesTheRetiredIdsInTheSameDraftAsTheSuites', () => {
+      open([LOADED_CARD]);
+
+      cardsSignal.set([]);
+      retiredIdsSignal.set(['base-tests']);
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([`${FILE_YAML}retiredIds:\n  - base-tests\n`]);
+    });
+
+    it('writesTheRetiredIdsWhenCompilingAWholeNewFile', () => {
+      open();
+      fixture.componentRef.setInput('gradingYaml', null);
+      fixture.detectChanges();
+      emitted.length = 0;
+
+      retiredIdsSignal.set(['gone']);
+      cardsSignal.set([LOADED_CARD]);
+      fixture.detectChanges();
+
+      expect(emitted[0]).toContain('retiredIds:\n  - gone\n');
+    });
+
     it('writesOnlyTheSuitesAndKeepsTheRestOfTheFile', () => {
       open();
       const handWritten =
@@ -1337,6 +1365,47 @@ suites: []
       expect(component.justSaved()).toBe(true);
       expect(component.saveBarStatus()).toBe('saved');
       expect(component.isDirty()).toBe(false);
+    });
+
+    it('recordsWhatWasSavedOnlyWhenTheEditorSaved', () => {
+      let finish: ((saved: boolean) => void) | null = null;
+      component.saveRequested.subscribe(done => {
+        finish = done;
+      });
+      editSoItIsReadyToSave();
+
+      component.onSave();
+      expect(markSavedMock).not.toHaveBeenCalled();
+
+      finish!(false);
+      expect(markSavedMock).not.toHaveBeenCalled();
+
+      component.onSave();
+      finish!(true);
+      expect(markSavedMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('savesByPatchingTheFileSoItKeepsWhatTheFormDoesNotEdit', () => {
+      const emitted: string[] = [];
+      component.gradingYamlChange.subscribe(yaml => emitted.push(yaml));
+      fixture.componentRef.setInput(
+        'gradingYaml',
+        '# Challenge 3\nschemaVersion: 1\nprofile: java21-junit\nimage: custom@sha256:1\n' +
+          'limits:\n  timeoutSec: 120\n  memoryMb: 1024\nsuites: []\n',
+      );
+      fixture.detectChanges();
+      editSoItIsReadyToSave();
+      retiredIdsSignal.set(['gone']);
+      fixture.detectChanges();
+      emitted.length = 0;
+
+      component.onSave();
+
+      expect(emitted).toEqual([
+        '# Challenge 3\nschemaVersion: 1\nprofile: java21-junit\nimage: custom@sha256:1\n' +
+          `limits:\n  timeoutSec: 120\n  memoryMb: 1024\n${compileSuitesYaml([validCard()])}` +
+          'retiredIds:\n  - gone\n',
+      ]);
     });
 
     it('stays unsaved and ready to try again when the editor could not save', () => {

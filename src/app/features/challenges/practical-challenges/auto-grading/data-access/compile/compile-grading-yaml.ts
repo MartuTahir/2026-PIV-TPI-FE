@@ -41,14 +41,20 @@ export function compileGradingYaml(model: GradingFormModel): string {
     }
   }
 
-  let yaml = `${lines.join('\n')}\n${compileSuitesYaml(model.cards)}`;
+  return `${lines.join('\n')}\n${compileSuitesYaml(model.cards)}${compileRetiredIdsYaml(model.retiredIds ?? [])}`;
+}
 
-  if (model.retiredIds && model.retiredIds.length > 0) {
-    const retiredLines = ['retiredIds:', ...model.retiredIds.map(id => `  - ${plainOrQuoted(id)}`)];
-    yaml = `${yaml}${retiredLines.join('\n')}\n`;
+/**
+ * Compiles the retired ids to the `retiredIds` block of `grading.yml`, the same text
+ * `compileGradingYaml` writes. The form writes it into an existing file with `patchGradingRetiredIds`.
+ * @param retiredIds ids that earlier saves had and that cannot be reused
+ * @returns the `retiredIds` key and its list with a trailing newline, or '' when there are none
+ */
+export function compileRetiredIdsYaml(retiredIds: readonly string[]): string {
+  if (retiredIds.length === 0) {
+    return '';
   }
-
-  return yaml;
+  return `${['retiredIds:', ...retiredIds.map(id => `  - ${plainOrQuoted(id)}`)].join('\n')}\n`;
 }
 
 /**

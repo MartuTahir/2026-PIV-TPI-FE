@@ -62,6 +62,7 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
         validateCards(
           store.cards(),
           (selectedProfile()?.cardTypes ?? []).map(cardType => cardType.id),
+          store.retiredIds(),
         ),
       ),
     })),
@@ -95,6 +96,19 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
             cards: drafts.map(draft => ({ ...draft, uid: newUid() })),
             retiredIds: [...retiredIds],
             savedCardIds: drafts.map(draft => draft.id).filter(id => id.length > 0),
+          });
+        },
+
+        /**
+         * Records the current cards as the saved version, so a card added in this session and
+         * removed after a save retires its id like one that came from the file.
+         */
+        markSaved(): void {
+          patchState(store, {
+            savedCardIds: store
+              .cards()
+              .map(card => card.id)
+              .filter(id => id.length > 0),
           });
         },
 

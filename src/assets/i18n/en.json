@@ -21270,7 +21270,8 @@
         "pointsMin": "The minimum score is 1.",
         "scoringRequired": "Choose a scoring mode.",
         "scoringInvalid": "Choose a valid scoring mode.",
-        "typeUnavailable": "Type not available: the chosen profile no longer offers this test type. Change the profile or remove the test."
+        "typeUnavailable": "Type not available: the chosen profile no longer offers this test type. Change the profile or remove the test.",
+        "idRetired": "A deleted test used that ID and it cannot be reused."
       }
     },
     "cardUi": {

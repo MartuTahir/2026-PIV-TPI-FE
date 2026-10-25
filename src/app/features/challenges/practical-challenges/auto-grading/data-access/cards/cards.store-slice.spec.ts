@@ -261,6 +261,25 @@ describe('withTestCards (without TestBed)', () => {
     expect(store.retiredIds()).toEqual([]);
   });
 
+  it('retiresTheIdOfACardAddedThenSavedThenRemovedInTheSameSession', () => {
+    store.addCard('class', 'Prueba nueva');
+    store.markSaved();
+
+    store.removeCard(store.cards()[0].uid);
+
+    expect(store.retiredIds()).toEqual(['prueba-nueva']);
+  });
+
+  it('doesNotRetireTheIdOfACardAddedAfterTheLastSave', () => {
+    store.addCard('class', 'Primera');
+    store.markSaved();
+    store.addCard('class', 'Segunda');
+
+    store.removeCard(store.cards()[1].uid);
+
+    expect(store.retiredIds()).toEqual([]);
+  });
+
   it('addCard and duplicateCard never generate a retired id (case-insensitive)', () => {
     store.loadCards([], ['prueba-1', 'PRUEBA-1-2']);
 

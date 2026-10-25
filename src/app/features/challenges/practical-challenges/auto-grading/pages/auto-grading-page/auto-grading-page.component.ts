@@ -38,11 +38,13 @@ import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import { TestCard } from '../../data-access/cards/test-card.model';
 import {
   compileGradingYaml,
+  compileRetiredIdsYaml,
   compileSuitesYaml,
 } from '../../data-access/compile/compile-grading-yaml';
 import {
   GradingYamlParseError,
   patchGradingExecution,
+  patchGradingRetiredIds,
   patchGradingSuites,
 } from '../../data-access/grading-yaml.util';
 import { computeTotals } from '../../data-access/totals/grading-totals';
@@ -293,6 +295,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
             errorMsg = this.i18n.t('autoGrading.cards.errors.idFormat');
           } else if (rule === 'trailingDot') {
             errorMsg = this.i18n.t('autoGrading.cards.errors.idTrailingDot');
+          } else if (rule === 'retired') {
+            errorMsg = this.i18n.t('autoGrading.cards.errors.idRetired');
           } else {
             errorMsg = this.i18n.t('autoGrading.cards.errors.idRequired');
           }
@@ -624,12 +628,14 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     this.isSaving.set(true);
     this.applyTarget(() => {
       this.limitsSnapshot.set(null);
-      const compiled = this.store.compiledYaml();
+      const compiled = this.yamlToSave();
       this.lastEmittedYaml = compiled;
       this.gradingYamlChange.emit(compiled);
       this.saveRequested.emit(saved => {
         this.isSaving.set(false);
         if (saved) {
+          // What was just saved is the base to retire ids from, also for cards added this session.
+          this.store.markSaved();
           this.savedYaml.set(compiled);
           this.justSaved.set(true);
         }
@@ -756,9 +762,37 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     }
   }
 
+  /**
+   * The text to save: the current file with the execution, the suites and the retired ids written
+   * into it, so comments, order and keys the form does not edit (like `image`) stay. A file that
+   * does not exist or cannot be patched is compiled whole.
+   * @returns the `grading.yml` text
+   */
+  private yamlToSave(): string {
+    const current = this.gradingYaml();
+    if (current === null || current.trim() === '') {
+      return this.store.compiledYaml();
+    }
+    try {
+      const profile = this.store.selectedProfileId();
+      const timeoutSec = this.store.timeoutSec();
+      const memoryMb = this.store.memoryMb();
+      const withExecution =
+        profile && timeoutSec !== null && memoryMb !== null
+          ? patchGradingExecution(current, { profile, timeoutSec, memoryMb })
+          : current;
+      return patchCardsAndRetiredIds(withExecution, this.store.cards(), this.store.retiredIds());
+    } catch (error) {
+      if (error instanceof GradingYamlParseError) {
+        return this.store.compiledYaml();
+      }
+      throw error;
+    }
+  }
+
   private applyGradingYaml(yaml: string | null): void {
     this.store.applyGradingYaml(yaml);
-    this.writtenSuites = suitesOf(this.store.cards());
+    this.writtenSuites = suitesOf(this.store.cards(), this.store.retiredIds());
   }
 
   /**
@@ -770,20 +804,22 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
    */
   private emitCards(cards: readonly TestCard[]): void {
     const profileId = this.store.selectedProfileId();
-    const suites = suitesOf(cards);
+    const retiredIds = this.store.retiredIds();
+    const suites = suitesOf(cards, retiredIds);
     if (suites === this.writtenSuites || this.isYamlInvalid() || this.store.suitesUnsupported()) {
       return;
     }
     const current = this.gradingYaml();
     let compiled: string;
     if (current !== null && current.trim() !== '') {
-      compiled = patchGradingSuites(current, compileSuitesYaml(cards));
+      compiled = patchCardsAndRetiredIds(current, cards, retiredIds);
     } else if (profileId) {
       compiled = compileGradingYaml({
         profileId,
         timeoutSec: this.store.timeoutSec(),
         memoryMb: this.store.memoryMb(),
         cards,
+        retiredIds,
       });
     } else {
       // Compiling a new file needs a profile; patching an existing one does not.
@@ -833,12 +869,15 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 }
 
 /**
- * The fields of the cards that `grading.yml` stores, in card order; client-only state is left out.
+ * The fields of the cards and the retired ids that `grading.yml` stores, in card order; client-only
+ * state is left out.
  * @param cards cards of the store
- * @returns a comparable text of their suites
+ * @param retiredIds ids that cannot be reused
+ * @returns a comparable text of what the file keeps of them
  */
-function suitesOf(cards: readonly TestCard[]): string {
-  return JSON.stringify(
+function suitesOf(cards: readonly TestCard[], retiredIds: readonly string[]): string {
+  return JSON.stringify([
+    retiredIds,
     cards.map(card => [
       card.typeId,
       card.name,
@@ -849,5 +888,24 @@ function suitesOf(cards: readonly TestCard[]): string {
       card.className,
       card.methods,
     ]),
+  ]);
+}
+
+/**
+ * Writes the suites and the retired ids into the text of the file and keeps the rest of it.
+ * @param text current `grading.yml` text
+ * @param cards cards of the store
+ * @param retiredIds ids that cannot be reused
+ * @returns the patched text
+ * @throws GradingYamlParseError when the text is not a valid YAML mapping
+ */
+function patchCardsAndRetiredIds(
+  text: string,
+  cards: readonly TestCard[],
+  retiredIds: readonly string[],
+): string {
+  return patchGradingRetiredIds(
+    patchGradingSuites(text, compileSuitesYaml(cards)),
+    compileRetiredIdsYaml(retiredIds),
   );
 }

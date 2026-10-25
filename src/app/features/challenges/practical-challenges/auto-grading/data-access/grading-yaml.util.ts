@@ -184,24 +184,28 @@ export function patchGradingExecution(
 }
 
 /**
- * Replaces the `suites` of `grading.yml` with the given block and keeps every other byte of the file
- * (comments, formatting, `profile`, `limits` and any other key), so editing a card only rewrites
- * the suites. Appends the block when the file has no `suites`.
+ * Replaces the top-level `key` of `grading.yml` with the given block and keeps every other byte of
+ * the file. An empty block removes the key; a missing key is appended at the end.
  * @param text current `grading.yml` text
- * @param suitesYaml the `suites` block from `compileSuitesYaml`, with LF line endings
+ * @param key top-level key to write
+ * @param block the key and its value, with LF line endings, or '' to remove the key
  * @returns the patched text, keeping the line endings of the file
  * @throws GradingYamlParseError when the text is not a valid YAML mapping
  */
-export function patchGradingSuites(text: string, suitesYaml: string): string {
+function patchTopLevelBlock(text: string, key: string, block: string): string {
   const doc = parseOrThrow(text);
-  const block = text.includes('\r\n') ? suitesYaml.replace(/\n/g, '\r\n') : suitesYaml;
+  const crlf = text.includes('\r\n');
+  const newline = crlf ? '\r\n' : '\n';
+  const body = crlf ? block.replace(/\n/g, newline) : block;
   const pair = isMap(doc.contents)
-    ? doc.contents.items.find(item => isScalar(item.key) && item.key.value === 'suites')
+    ? doc.contents.items.find(item => isScalar(item.key) && item.key.value === key)
     : undefined;
   if (!pair || !isScalar(pair.key) || !pair.key.range) {
-    const newline = text.includes('\r\n') ? '\r\n' : '\n';
+    if (body === '') {
+      return text;
+    }
     const head = text.trim() === '' || /\r?\n$/.test(text) ? text : `${text}${newline}`;
-    return `${head}${block}`;
+    return `${head}${body}`;
   }
   const start = pair.key.range[0];
   const node = pair.value as { range?: [number, number, number] } | null;
@@ -211,5 +215,30 @@ export function patchGradingSuites(text: string, suitesYaml: string): string {
     const lineEnd = text.indexOf('\n', end);
     end = lineEnd === -1 ? text.length : lineEnd + 1;
   }
-  return `${text.slice(0, start)}${block}${text.slice(end)}`;
+  return `${text.slice(0, start)}${body}${text.slice(end)}`;
+}
+
+/**
+ * Replaces the `suites` of `grading.yml` with the given block and keeps every other byte of the file
+ * (comments, formatting, `profile`, `limits` and any other key), so editing a card only rewrites
+ * the suites. Appends the block when the file has no `suites`.
+ * @param text current `grading.yml` text
+ * @param suitesYaml the `suites` block from `compileSuitesYaml`, with LF line endings
+ * @returns the patched text, keeping the line endings of the file
+ * @throws GradingYamlParseError when the text is not a valid YAML mapping
+ */
+export function patchGradingSuites(text: string, suitesYaml: string): string {
+  return patchTopLevelBlock(text, 'suites', suitesYaml);
+}
+
+/**
+ * Writes the `retiredIds` of `grading.yml` and keeps every other byte of the file. The form keeps
+ * them in the same draft as the suites, so validating or saving from any tab sees the same ids.
+ * @param text current `grading.yml` text
+ * @param retiredYaml the block from `compileRetiredIdsYaml`, or '' when no id is retired
+ * @returns the patched text, with the key removed when no id is retired
+ * @throws GradingYamlParseError when the text is not a valid YAML mapping
+ */
+export function patchGradingRetiredIds(text: string, retiredYaml: string): string {
+  return patchTopLevelBlock(text, 'retiredIds', retiredYaml);
 }
