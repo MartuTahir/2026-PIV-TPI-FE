@@ -1,7 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { describe, expect, it } from 'vitest';
+
+import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { GoalSummary } from '../../data-access/course-goals-manage.models';
@@ -59,6 +62,28 @@ describe('GoalRowComponent', () => {
     const root = await render({ benefitType: 'EXTERNAL', contributionMode: 'FIXED' });
 
     expect(badges(root)).toEqual(['Abierta', 'Beneficio externo', 'Cuota fija']);
+  });
+
+  it('makes the status stand out as the only solid chip, all of them compact', async () => {
+    await render({ closesAt: '2026-11-01T14:00:00' });
+
+    const chips = fixture.debugElement
+      .queryAll(By.directive(GenericBadge))
+      .map(badge => badge.componentInstance as GenericBadge);
+    expect(chips.map(chip => chip.appearance())).toEqual(['solid', 'soft', 'outline', 'outline']);
+    expect(chips.every(chip => chip.size() === 'sm')).toBe(true);
+  });
+
+  // The goal statuses dimmed are local to the row, so a failed and a funded goal are covered too.
+  it.each([
+    ['CANCELLED', true],
+    ['FAILED', true],
+    ['OPEN', false],
+    ['FUNDED', false],
+  ] as const)('dims the art of a %s goal: %s', async (status, dimmed) => {
+    const root = await render({ status });
+
+    expect(root.querySelector('article')?.classList.contains('is-inactive')).toBe(dimmed);
   });
 
   it('flags a goal that closes soon or passed its target, like the card', async () => {
