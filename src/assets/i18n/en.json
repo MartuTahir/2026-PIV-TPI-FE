@@ -12505,6 +12505,10 @@
           "placeholder": "Pick a group",
           "waiting": "Pick a group to see the progress on the map."
         },
+        "notInCourse": {
+          "title": "This student is not in the course",
+          "body": "We could not find them among the students of this course, so there is no progress to show."
+        },
         "risk": {
           "title": "Academic risk",
           "empty": "There is no risk computed for this student yet.",

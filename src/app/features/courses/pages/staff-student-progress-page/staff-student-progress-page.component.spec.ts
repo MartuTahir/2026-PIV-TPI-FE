@@ -352,6 +352,36 @@ describe('StaffStudentProgressPageComponent', () => {
     expect(page.groups()).toEqual([]);
   });
 
+  describe('a student who is not in the course', () => {
+    it('says so, draws no section and reads nothing', async () => {
+      await open('', null);
+
+      expect(text()).toContain('dashboard.studentProgress.staff.notInCourse.title');
+      expect(harness.routeNativeElement!.querySelector('app-student-progress-view')).toBeNull();
+      expect(progressRef()).toBeUndefined();
+      expect(levelRef()).toBeUndefined();
+      expect(accountRef()).toBeUndefined();
+      expect(gradeRef()).toBeUndefined();
+    });
+
+    it('does not say it while the roster is still loading', async () => {
+      studentInRoster.isLoading.set(true);
+      await open('', null);
+
+      expect(text()).not.toContain('dashboard.studentProgress.staff.notInCourse.title');
+      expect(levelRef()).toEqual({ courseId: 'cohort-1', studentId: 'u1' });
+    });
+
+    it('does not say it when the roster could not be read', async () => {
+      studentInRoster.value.set(undefined);
+      studentInRoster.error.set(new Error('503'));
+      await open('', null);
+
+      expect(text()).not.toContain('dashboard.studentProgress.staff.notInCourse.title');
+      expect(levelRef()).toEqual({ courseId: 'cohort-1', studentId: 'u1' });
+    });
+  });
+
   describe('back link', () => {
     const href = (): string | null =>
       harness.routeNativeElement!.querySelector('app-back-link a')?.getAttribute('href') ?? null;

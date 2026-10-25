@@ -12505,6 +12505,10 @@
           "placeholder": "Elegí un grupo",
           "waiting": "Elegí un grupo para ver el avance en el mapa."
         },
+        "notInCourse": {
+          "title": "Este alumno no está en el curso",
+          "body": "No lo encontramos entre los alumnos de este curso, así que no hay un avance para mostrar."
+        },
         "risk": {
           "title": "Riesgo académico",
           "empty": "Todavía no hay un riesgo calculado para este alumno.",

@@ -4,7 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { map } from 'rxjs';
 
-import { GenericCallout, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericCallout, GenericEmptyState, GenericSelect } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -66,6 +66,7 @@ function valueOf<T>(resource: Resource<T>): Exclude<T, undefined> | undefined {
   selector: 'app-staff-student-progress-page',
   imports: [
     GenericCallout,
+    GenericEmptyState,
     GenericSelect,
     PageComponent,
     StudentProgressViewComponent,
@@ -138,6 +139,23 @@ export class StaffStudentProgressPageComponent {
     return cohortId && userId ? { cohortId, userId } : undefined;
   });
 
+  /**
+   * Whether the roster answered and the student is not in it. It is different from a roster that is
+   * still loading or failed: then the student is not known to be missing and the sections load as
+   * usual.
+   */
+  readonly notInCourse = computed<boolean>(
+    () =>
+      !this.participant.isLoading() &&
+      this.participant.hasValue() &&
+      this.participant.value() === null,
+  );
+
+  /** Cohort the cohort-wide reads ask for; none when the student is not in it, so nothing is read. */
+  private readonly readCohortId = computed<string | undefined>(() =>
+    this.notInCourse() ? undefined : this.cohortId(),
+  );
+
   /** Name of the student for the title; empty while unknown. */
   readonly studentName = computed<string>(() => {
     const participant = valueOf(this.participant);
@@ -186,7 +204,7 @@ export class StaffStudentProgressPageComponent {
 
   /** Student and course every explicit-student read needs. */
   private readonly studentRef = computed<StudentCourseRef | undefined>(() => {
-    const courseId = this.cohortId();
+    const courseId = this.readCohortId();
     const studentId = this.studentId();
     return courseId && studentId ? { courseId, studentId } : undefined;
   });
@@ -217,19 +235,19 @@ export class StaffStudentProgressPageComponent {
   });
 
   /** Attendance of the whole cohort; the student's row is picked from it. */
-  readonly attendance = this.attendanceService.history(() => this.cohortId());
+  readonly attendance = this.attendanceService.history(() => this.readCohortId());
 
   /** Statuses of the cohort: the history leaves them out and the per-class marks need them. */
-  readonly attendanceSettings = this.attendanceService.settings(() => this.cohortId());
+  readonly attendanceSettings = this.attendanceService.settings(() => this.readCohortId());
 
   /** Course ranking; the port returns the staff view for a professor session. */
   readonly ranking = rxResource({
-    params: () => this.cohortId(),
+    params: () => this.readCohortId(),
     stream: ({ params }) => this.rankingPort.getRanking(params),
   });
 
   /** Teacher panel of the course, where Backoffice publishes the risk of each student. */
-  readonly panel = this.teacherPanel.panelResource(() => this.cohortId());
+  readonly panel = this.teacherPanel.panelResource(() => this.readCohortId());
 
   /** Row of the student in the teacher panel. */
   private readonly panelStudent = computed(
