@@ -109,6 +109,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isStudent]="isStudent()"
           [aiEnabled]="currentCohort.aiEnabled === true"
           [isArchived]="isArchived()"
+          [canViewDashboard]="canViewDashboard()"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
@@ -215,6 +216,7 @@ export class CohortLayoutPageComponent {
   readonly isLoading = this.facade.isLoading;
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
+  readonly canViewDashboard = this.facade.canViewDashboard;
   readonly isStudent = this.facade.isStudent;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
