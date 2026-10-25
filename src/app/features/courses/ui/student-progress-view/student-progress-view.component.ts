@@ -70,9 +70,6 @@ export class StudentProgressViewComponent {
    */
   readonly audience = input<'student' | 'staff'>('student');
 
-  /** Name of the student, shown in the title when a professor reads someone else's progress. */
-  readonly studentName = input<string>('');
-
   /** Whether the roadmap section is waiting for the user to pick a group. */
   readonly awaitingGroup = input<boolean>(false);
 
