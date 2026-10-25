@@ -1601,6 +1601,11 @@ export class CourseMapPageComponent {
     return `/roadmap/teacher/course/${course}/requirements?owner=${owner}&id=${id}&returnUrl=${returnUrl}`;
   }
 
+  /** The learning map of this course; the node to open travels as the `node` query param. */
+  graphEditorLink(): string {
+    return `/roadmap/teacher/course/${this.store.courseCohortId() ?? ''}/graph`;
+  }
+
   /**
    * The rule of a node or a unit in words, for the side panel: the same text the requirements
    * picker shows, so the teacher sees what was saved without opening it.

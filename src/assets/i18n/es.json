@@ -17496,6 +17496,8 @@
     "positionEnd": "Último de la unidad (después de «{{ name }}»)"
   },
   "courseMap": {
+    "openGraphEditor": "Editar en el mapa de aprendizaje",
+    "openGraphEditorAria": "Editar la regla de «{{ name }}» en el mapa de aprendizaje",
     "zoneRules": "Reglas",
     "zoneRulesOf": "Reglas de la zona {{ name }}",
     "newZone": "+ Zona",
