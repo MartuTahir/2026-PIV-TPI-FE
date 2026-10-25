@@ -530,7 +530,6 @@
       "close": "Close the help",
       "previous": "Previous",
       "next": "Next",
-      "done": "Got it",
       "step": "Step {{ current }} of {{ total }}"
     },
     "searchableSelect": {
