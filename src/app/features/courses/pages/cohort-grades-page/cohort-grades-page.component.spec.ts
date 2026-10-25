@@ -242,6 +242,7 @@ describe('CohortGradesPageComponent', () => {
     expect(fixture.componentInstance.page()).toBe(2);
     expect(fixture.componentInstance.selectedStudentId()).toBe('u24');
     expect(fixture.componentInstance.challengeId()).toBe('c1');
+    expect(fixture.componentInstance.challengeFilter()).toBe('c1');
   });
 
   it('narrows the displayed grade details to the selected challenge without dropping students', async () => {
@@ -270,7 +271,7 @@ describe('CohortGradesPageComponent', () => {
     expect(page.shownPageRows()[0].passedChallenges).toBe(1);
     expect(page.columns()).toHaveLength(2);
 
-    page.challengeId.set('c2');
+    page.challengeFilter.set('c2');
     fixture.detectChanges();
     expect(page.visibleRows()).toHaveLength(2);
     expect(page.shownColumns().map(column => column.challengeId)).toEqual(['c2']);

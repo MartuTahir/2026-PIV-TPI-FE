@@ -148,6 +148,27 @@ describe('SectionResourcesContainerComponent', () => {
     expect(service.getDownloadUrl).not.toHaveBeenCalled();
   });
 
+  it('opens an http(s) link in a new tab and never a script or data URL', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const link = (externalUrl: string): CourseContent => ({
+      ...FILE_CONTENT,
+      type: 'LINK',
+      externalUrl,
+      fileName: null,
+      contentType: null,
+      size: null,
+    });
+
+    fixture.componentInstance.openFile(link('https://example.test/guide'));
+    fixture.componentInstance.openFile(link('javascript:alert(1)'));
+    fixture.componentInstance.openFile(link('data:text/html,<script>alert(1)</script>'));
+
+    expect(open.mock.calls).toEqual([
+      ['https://example.test/guide', '_blank', 'noopener,noreferrer'],
+    ]);
+    open.mockRestore();
+  });
+
   it('lists the resources as reading nodes, with their node actions, for whoever edits', () => {
     fixture.componentRef.setInput('editNodes', true);
     fixture.componentRef.setInput('sectionTitle', 'Unidad sin roadmap');

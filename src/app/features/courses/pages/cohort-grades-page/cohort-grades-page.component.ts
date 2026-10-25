@@ -7,7 +7,6 @@ import {
   inject,
   input,
   linkedSignal,
-  model,
   signal,
   untracked,
   viewChild,
@@ -164,8 +163,10 @@ export class CohortGradesPageComponent {
 
   readonly search = signal('');
   readonly groupId = signal('');
-  /** Challenge filter; the telemetry back link sets it through the `challengeId` query param. */
-  readonly challengeId = model('');
+  /** `challengeId` query param of the telemetry back link, absent on a normal visit. */
+  readonly challengeId = input<string>();
+  /** Challenge filter of the toolbar. It starts from the query param, which expands that challenge. */
+  readonly challengeFilter = linkedSignal(() => this.challengeId() ?? '');
   readonly viewMode = signal<ViewMode>(readGradesView());
   /** Fixed by the screen: the kit's pager no longer offers a page size select. */
   readonly pageSize = PAGE_SIZE;
@@ -176,12 +177,12 @@ export class CohortGradesPageComponent {
   private readonly filters = computed<GradebookFilters>(() => ({
     search: this.search(),
     groupId: this.groupId() ?? null,
-    challengeId: this.challengeId() ?? '',
+    challengeId: this.challengeFilter(),
   }));
 
   /** Changing a filter goes back to the first page; toggling the view does not. */
   readonly page = linkedSignal<GradebookFilters, number>({
-    source: computed(() => ({ ...this.filters(), challengeId: this.challengeId() })),
+    source: computed(() => ({ ...this.filters(), challengeId: this.challengeFilter() })),
     computation: () => 0,
   });
 
@@ -206,14 +207,14 @@ export class CohortGradesPageComponent {
 
   /** A chosen challenge narrows the grade detail while student/group filters narrow the roster. */
   readonly shownColumns = computed(() => {
-    const challengeId = this.challengeId();
+    const challengeId = this.challengeFilter();
     return challengeId
       ? this.columns().filter(column => column.challengeId === challengeId)
       : this.columns();
   });
 
   readonly shownRows = computed<GradebookRow[]>(() => {
-    const challengeId = this.challengeId();
+    const challengeId = this.challengeFilter();
     if (!challengeId) return this.visibleRows();
     return this.visibleRows().map(row => {
       const cells = row.cells.filter(cell => cell.challengeId === challengeId);
@@ -482,7 +483,7 @@ export class CohortGradesPageComponent {
   clearFilters(): void {
     this.search.set(NO_GRADEBOOK_FILTERS.search);
     this.groupId.set('');
-    this.challengeId.set('');
+    this.challengeFilter.set('');
   }
 
   /** A page change keeps keyboard and screen reader users at the top of the new results. */

@@ -314,6 +314,8 @@ describe('Chat panel (student, end to end)', () => {
     expect(rows()).toHaveLength(1);
     const ana = rows().find(row => row.textContent?.includes('Ana'));
     expect(ana?.textContent).toContain('3');
+    // Only accepted rooms are listed: Bruno, a classmate without a chat yet, is reached by search.
+    expect(rows().some(row => row.textContent?.includes('Bruno'))).toBe(false);
     expect(element.textContent).not.toContain('Luis');
     expect(TestBed.inject(ChatPanelStateService).tab()).toBe('individual');
     expect(polling.total()).toBe(3);

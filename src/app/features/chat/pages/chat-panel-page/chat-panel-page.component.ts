@@ -123,7 +123,7 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
   // The hosted conversation views were drawn for a full page: tell them they live in the panel.
   providers: [{ provide: CHAT_COMPACT_LAYOUT, useValue: true }],
   templateUrl: './chat-panel-page.component.html',
-  styleUrl: './chat-panel-page.component.css',
+  styleUrls: ['./chat-panel-page.component.css', './chat-panel-page.forms.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatPanelPageComponent {

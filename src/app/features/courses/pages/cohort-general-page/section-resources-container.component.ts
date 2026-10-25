@@ -24,7 +24,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
-import { CourseContent } from '../../data-access/course-content.models';
+import { CourseContent, validateExternalUrl } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { isHtmlPage } from '../../data-access/html-page';
@@ -436,7 +436,8 @@ export class SectionResourcesContainerComponent {
   readonly resources = computed<SectionResource[]>(() => {
     this.i18n.lang();
     return this.contents().map(content => {
-      const richContentFormat = isHtmlPage(content)
+      const htmlPage = isHtmlPage(content);
+      const richContentFormat = htmlPage
         ? 'html'
         : contentPreviewKindOf(content) === 'markdown'
           ? 'markdown'
@@ -446,7 +447,7 @@ export class SectionResourcesContainerComponent {
         title: content.title,
         kind: content.type === 'FILE' ? 'FILE' : content.type === 'LINK' ? 'LINK' : 'VIDEO',
         icon: contentIconName(content),
-        detail: isHtmlPage(content)
+        detail: htmlPage
           ? this.i18n.t('courses.htmlPage.kind')
           : contentDetails(this.i18n, content),
         url: content.type === 'FILE' ? null : content.externalUrl,
@@ -586,8 +587,9 @@ export class SectionResourcesContainerComponent {
     const rows = this.resourceEntries().filter(entry => entry.content.id === content.id);
     if (rows.length && rows.every(entry => entry.info?.state === 'blocked')) return;
     if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') {
+      // Only plain http(s) addresses open: a `javascript:` or `data:` URL would run as the user.
       const externalUrl = content.externalUrl;
-      if (!externalUrl) return;
+      if (!externalUrl || validateExternalUrl(externalUrl)) return;
       window.open(externalUrl, '_blank', 'noopener,noreferrer');
       return;
     }

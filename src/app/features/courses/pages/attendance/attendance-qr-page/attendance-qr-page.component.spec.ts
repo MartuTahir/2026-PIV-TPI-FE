@@ -253,6 +253,16 @@ describe('AttendanceQrPageComponent', () => {
     expect(text()).not.toContain('No se pudo actualizar la asistencia en vivo.');
   });
 
+  it('does not retry a failed read of a closed class nor warn below the threshold', async () => {
+    liveCall.mockReturnValue(throwError(() => new Error('request failed')));
+    create('CLOSED');
+    await advance(0);
+    await advance(9000);
+
+    expect(liveCall).toHaveBeenCalledTimes(1);
+    expect(text()).not.toContain('No se pudo actualizar la asistencia en vivo.');
+  });
+
   it('reads a class that is closed once instead of polling it', async () => {
     liveCall.mockReturnValue(of(live({ classStatus: 'CLOSED' })));
     create('CLOSED');
