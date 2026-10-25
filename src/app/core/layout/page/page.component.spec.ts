@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { provideSpanishI18n } from '../../i18n/i18n-testing';
 import { BreadcrumbService, PageCrumb } from '../breadcrumb/breadcrumb.service';
 import { PageComponent } from './page.component';
+import { PAGE_TABS_HOST, PageTabsView } from './page-tabs';
 
 @Component({
   imports: [PageComponent],
@@ -144,5 +145,70 @@ describe('PageComponent', () => {
     const body = element.querySelector('p.test-body');
     expect(body).not.toBeNull();
     expect(body?.textContent?.trim()).toBe('Contenido principal');
+  });
+});
+
+@Component({
+  imports: [PageComponent],
+  template: `
+    <app-page title="Parámetros de cursos" tabsInHeader><p>Contenido</p></app-page>
+  `,
+})
+class TabsHostComponent {}
+
+describe('PageComponent with the tabs of its layout', () => {
+  const tabs = signal<PageTabsView | null>({
+    items: [
+      { id: '/admin/parameters', href: '/admin/parameters', label: 'Parámetros de cursos' },
+      { id: '/admin/settings', href: '/admin/settings', label: 'Configuración del sistema' },
+    ],
+    activeId: '/admin/parameters',
+    navLabel: 'Secciones',
+  });
+  const taken = signal(0);
+
+  const render = (): { fixture: ComponentFixture<TabsHostComponent>; element: HTMLElement } => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [TabsHostComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        // The parent crumb exists, so a missing back link is the tabs' doing
+        {
+          provide: BreadcrumbService,
+          useValue: { parent: signal({ label: 'Configuración', path: '/admin/parameters' }) },
+        },
+        { provide: PAGE_TABS_HOST, useValue: { tabs, taken } },
+      ],
+    });
+    const fixture = TestBed.createComponent(TabsHostComponent);
+    fixture.detectChanges();
+    return { fixture, element: fixture.nativeElement as HTMLElement };
+  };
+
+  it('draws the tabs under the title, inside the header, and takes them from the layout', () => {
+    // GIVEN a layout with two URL tabs
+    // WHEN
+    const { fixture, element } = render();
+
+    // THEN
+    const header = element.querySelector('header.head');
+    expect(header?.querySelectorAll('app-route-tabs a.tpi-tab')).toHaveLength(2);
+    expect(header?.querySelector('[aria-current="page"]')?.textContent).toContain(
+      'Parámetros de cursos',
+    );
+    expect(taken()).toBe(1);
+
+    fixture.destroy();
+    expect(taken()).toBe(0);
+  });
+
+  it('shows no back link, since a screen with tabs is a section home', () => {
+    // GIVEN / WHEN
+    const { element } = render();
+
+    // THEN
+    expect(element.querySelector('app-back-link')).toBeNull();
   });
 });

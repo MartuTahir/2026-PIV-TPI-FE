@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
@@ -6,6 +13,7 @@ import { filter, map, startWith } from 'rxjs';
 import { GenericNavTabItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_TABS_HOST, PageTabsHost } from '../../../../core/layout/page/page-tabs';
 import { RouteTabsComponent } from '../../../../core/layout/route-tabs/route-tabs.component';
 import {
   BreadcrumbService,
@@ -41,9 +49,18 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
   selector: 'app-backoffice-shell',
   standalone: true,
   imports: [RouteTabsComponent, RouterOutlet, TPipe, AdminNotificationCenterComponent],
-  providers: [BackofficeStatusService, CourseLookupService],
+  providers: [
+    BackofficeStatusService,
+    CourseLookupService,
+    {
+      provide: PAGE_TABS_HOST,
+      // Runs when a screen asks for it, so the class is already defined.
+      useFactory: (): PageTabsHost => inject(BackofficeShellComponent).tabsHost,
+    },
+  ],
   template: `
-    @if (activeGroup() && !onDetail() && tabs().length > 1) {
+    <!-- A screen whose app-page draws the tabs in its header takes them; the rest keep them here. -->
+    @if (tabsHost.tabs() && !tabsHost.taken()) {
       <header class="section-header">
         <app-route-tabs
           [items]="tabs()"
@@ -163,6 +180,20 @@ export class BackofficeShellComponent {
       };
     });
   });
+
+  /** The tabs the routed screen gets: none on a detail screen or in a group with one section. */
+  readonly tabsHost: PageTabsHost = {
+    tabs: computed(() =>
+      this.activeGroup() && !this.onDetail() && this.tabs().length > 1
+        ? {
+            items: this.tabs(),
+            activeId: this.activeRoute(),
+            navLabel: this.i18n.t('admin.backoffice.nav.sections'),
+          }
+        : null,
+    ),
+    taken: signal(0),
+  };
 
   /**
    * Crumbs after the group, which the top bar already derives from the rail: the section the tabs

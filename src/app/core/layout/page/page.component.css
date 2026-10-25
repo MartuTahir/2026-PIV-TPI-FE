@@ -60,7 +60,7 @@
   }
 
   @container scroll-state(stuck: top) {
-    .title-row {
+    .title-row:not(:has(+ app-route-tabs)) {
       padding-bottom: var(--space-2);
       border-bottom: var(--border-width) solid var(--border-subtle);
     }
