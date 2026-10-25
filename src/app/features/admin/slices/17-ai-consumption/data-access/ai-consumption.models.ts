@@ -101,6 +101,11 @@ export interface FundsBalance {
   fundedUsd: DecimalUsd;
   consumedUsd: DecimalUsd;
   remainingUsd: DecimalUsd;
+  /**
+   * Providers with usage that never had their funds declared [4.26.0]. Optional: a service older
+   * than 4.26.0 does not send it, and an absent value means none.
+   */
+  undeclaredProviders?: number;
 }
 
 /** `GET /api/llm/admin/consumption/summary` [3.6.0]. */

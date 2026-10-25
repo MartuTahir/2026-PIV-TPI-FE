@@ -204,7 +204,7 @@ describe('AiConsumptionSummaryComponent', () => {
       expect(balance).toEqual([
         'Suma los proveedores que tuvieron uso. Aportado es lo declarado; Consumido, el gasto estimado; Restante, la diferencia.',
         'Son totales acumulados, no del mes que elijas. Consumido no incluye los cursos con la IA desactivada.',
-        'Si el consumo supera lo aportado, el restante queda negativo; si lo aportado es cero, se lee "Sin fondos aportados".',
+        'Si el consumo supera lo aportado, el restante queda negativo; si lo aportado es cero, se lee "Sin fondos aportados". Los proveedores con uso y sin fondos declarados no suman a Aportado y se avisan aparte.',
       ]);
     });
 
@@ -270,7 +270,7 @@ describe('AiConsumptionSummaryComponent', () => {
         expect(balance).toEqual([
           'It adds up the providers that had usage. Funded is what was declared; Consumed, the estimated spend; Remaining, the difference.',
           'They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.',
-          'If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads "No funds provided".',
+          'If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads "No funds provided". Providers with usage and no declared funds do not add to Funded and are reported apart.',
         ]);
       });
     });

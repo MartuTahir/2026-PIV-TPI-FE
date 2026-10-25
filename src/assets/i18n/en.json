@@ -8817,7 +8817,7 @@
           "title": "Total balance of the providers",
           "step1": "It adds up the providers that had usage. Funded is what was declared; Consumed, the estimated spend; Remaining, the difference.",
           "step2": "They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.",
-          "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\"."
+          "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\". Providers with usage and no declared funds do not add to Funded and are reported apart."
         },
         "systems": {
           "title": "Systems",
@@ -8918,7 +8918,9 @@
           "funded": "Funded",
           "consumed": "Consumed",
           "remaining": "Remaining",
-          "noFunds": "No funds provided"
+          "noFunds": "No funds provided",
+          "undeclaredOne": "1 provider with usage has no declared funds: its spend has no balance to come off.",
+          "undeclaredMany": "{{ count }} providers with usage have no declared funds: their spend has no balance to come off."
         },
         "empty": {
           "title": "No usage in this month",
