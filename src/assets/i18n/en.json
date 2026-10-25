@@ -5946,10 +5946,6 @@
           "VISIBLE": "Visible bidding",
           "BLIND": "Blind bidding"
         },
-        "modeShort": {
-          "VISIBLE": "Visible",
-          "BLIND": "Blind"
-        },
         "sort": {
           "schedule": "Next to open or close",
           "updated": "Last edited",
@@ -5989,7 +5985,6 @@
           "hidden": "Hidden until the end",
           "hiddenShort": "Hidden",
           "none": "No bids yet",
-          "noneShort": "No bids",
           "deserted": "Nobody bid"
         },
         "base": "Base: {{ amount }}",
@@ -6001,15 +5996,6 @@
         "notScheduled": "Not scheduled",
         "countdown": "Time left",
         "countdownEnded": "Closing",
-        "table": {
-          "caption": "Auctions",
-          "lot": "Lot",
-          "status": "Status",
-          "mode": "Bidding",
-          "best": "Best bid",
-          "ends": "Closes",
-          "actions": "Actions"
-        },
         "actions": {
           "openNow": "Open now",
           "schedule": "Schedule",
@@ -6017,7 +6003,8 @@
           "discard": "Discard draft",
           "detail": "View details",
           "cancel": "Cancel auction",
-          "cancelShort": "Cancel"
+          "cancelShort": "Cancel",
+          "rowLabel": "{{ action }}: {{ name }}"
         },
         "modals": {
           "openTitle": "Open the auction now?",

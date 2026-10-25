@@ -58,6 +58,12 @@ generic-card {
   flex: none;
 }
 
+/* Ended or cancelled: the lot loses its colour, like a paused offer (ui/catalog-offer). */
+.is-inactive .lot generic-item-icon {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
 .lot-text {
   display: grid;
   gap: var(--space-1);

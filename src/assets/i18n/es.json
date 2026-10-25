@@ -5946,10 +5946,6 @@
           "VISIBLE": "Puja visible",
           "BLIND": "Puja ciega"
         },
-        "modeShort": {
-          "VISIBLE": "Visible",
-          "BLIND": "Ciega"
-        },
         "sort": {
           "schedule": "Próxima a abrir o cerrar",
           "updated": "Última edición",
@@ -5989,7 +5985,6 @@
           "hidden": "Oculta hasta el cierre",
           "hiddenShort": "Oculta",
           "none": "Todavía sin ofertas",
-          "noneShort": "Sin ofertas",
           "deserted": "Nadie ofertó"
         },
         "base": "Base: {{ amount }}",
@@ -6001,15 +5996,6 @@
         "notScheduled": "Sin programar",
         "countdown": "Tiempo restante",
         "countdownEnded": "Cerrando",
-        "table": {
-          "caption": "Subastas",
-          "lot": "Lote",
-          "status": "Estado",
-          "mode": "Modalidad",
-          "best": "Mejor oferta",
-          "ends": "Cierre",
-          "actions": "Acciones"
-        },
         "actions": {
           "openNow": "Abrir ahora",
           "schedule": "Programar",
@@ -6017,7 +6003,8 @@
           "discard": "Descartar borrador",
           "detail": "Ver detalle",
           "cancel": "Cancelar subasta",
-          "cancelShort": "Cancelar"
+          "cancelShort": "Cancelar",
+          "rowLabel": "{{ action }}: {{ name }}"
         },
         "modals": {
           "openTitle": "¿Abrir la subasta ahora?",
