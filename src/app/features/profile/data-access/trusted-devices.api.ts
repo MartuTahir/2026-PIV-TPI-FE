@@ -44,7 +44,7 @@ export class TrustedDevicesApi {
     });
   }
 
-  /** Names a device; a blank or null name clears it. Answers with the updated item. */
+  /** Sends the name unchanged; the server trims it, clears null/empty/blank names and returns the updated item. */
   rename(id: string, name: string | null): Observable<TrustedDevice> {
     return this.http.patch<TrustedDevice, { name: string | null }>(API.trustedDevice(id), { name });
   }

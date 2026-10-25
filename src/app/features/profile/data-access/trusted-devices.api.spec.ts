@@ -75,43 +75,54 @@ describe('TrustedDevicesApi', () => {
     expect(item?.lastUsedAt).toBe('2026-10-02T10:00:00Z');
   });
 
-  it('sends a null name to clear it', () => {
-    api.rename('d1', null).subscribe();
-
-    const req = http.expectOne('/api/users/auth/trusted-devices/d1');
-    expect(req.request.body).toEqual({ name: null });
-    req.flush({ id: 'd1', name: null });
-  });
-
   it('revokes one device by id', () => {
-    const next = vi.fn();
     const complete = vi.fn();
-    api.revoke('d1').subscribe({ next, complete });
+    const error = vi.fn();
+    api.revoke('d1').subscribe({ complete, error });
 
     const req = http.expectOne('/api/users/auth/trusted-devices/d1');
     expect(req.request.method).toBe('DELETE');
     expect(req.request.body).toBeNull();
     expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
     req.flush(null, { status: 204, statusText: 'No Content' });
-    expect(next).toHaveBeenCalledExactlyOnceWith(null);
     expect(complete).toHaveBeenCalledOnce();
+    expect(error).not.toHaveBeenCalled();
   });
 
   it('revokes every device', () => {
-    api.revokeAll().subscribe();
+    const complete = vi.fn();
+    const error = vi.fn();
+    api.revokeAll().subscribe({ complete, error });
 
     const req = http.expectOne('/api/users/auth/trusted-devices');
     expect(req.request.method).toBe('DELETE');
     expect(req.request.body).toBeNull();
     expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
     req.flush(null, { status: 204, statusText: 'No Content' });
+    expect(complete).toHaveBeenCalledOnce();
+    expect(error).not.toHaveBeenCalled();
   });
 
-  it('passes a blank name through without trimming or replacing it', () => {
-    api.rename('d1', '  ').subscribe();
+  it.each([null, '', '  '])('reads the server-cleared name for input %j', name => {
+    let item: TrustedDevice | undefined;
+    api.rename('d1', name).subscribe(value => (item = value));
     const req = http.expectOne('/api/users/auth/trusted-devices/d1');
-    expect(req.request.body).toEqual({ name: '  ' });
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ name });
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
     req.flush({ id: 'd1', name: null });
+
+    expect(item?.name).toBeNull();
+  });
+
+  it('reads the server-trimmed name while preserving the rename payload', () => {
+    let item: TrustedDevice | undefined;
+    api.rename('d1', '  Work laptop  ').subscribe(value => (item = value));
+    const req = http.expectOne('/api/users/auth/trusted-devices/d1');
+    expect(req.request.body).toEqual({ name: '  Work laptop  ' });
+    req.flush({ id: 'd1', name: 'Work laptop' });
+
+    expect(item?.name).toBe('Work laptop');
   });
 
   it.each([

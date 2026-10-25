@@ -105,11 +105,14 @@ export const API = {
   whitelistRequests: `${API_BASE}/api/users/whitelist/requests`,
   whitelistRequestById: (id: string) => `${API_BASE}/api/users/whitelist/requests/${id}`,
   // Git provider linking (SPEC-git-provider-linking §9.5). The provider in the
-  // URL is the enum name: GITHUB.
+  // URL is an encoded enum name: GITHUB, BITBUCKET or GITLAB.
   gitLinks: `${API_BASE}/api/users/me/git-links`,
-  gitLinkStart: (provider: string) => `${API_BASE}/api/users/me/git-links/${provider}/start`,
-  gitLinkCallback: (provider: string) => `${API_BASE}/api/users/me/git-links/${provider}/callback`,
-  gitLinkByProvider: (provider: string) => `${API_BASE}/api/users/me/git-links/${provider}`,
+  gitLinkStart: (provider: string) =>
+    `${API_BASE}/api/users/me/git-links/${encodeURIComponent(provider)}/start`,
+  gitLinkCallback: (provider: string) =>
+    `${API_BASE}/api/users/me/git-links/${encodeURIComponent(provider)}/callback`,
+  gitLinkByProvider: (provider: string) =>
+    `${API_BASE}/api/users/me/git-links/${encodeURIComponent(provider)}`,
   // Market auctions of one course (tpi-market). Staff reads drafts and scheduled ones on
   // `/drafts`, open ones on the collection, and any one with its version on `/{id}`.
   marketAuctions: (courseId: string) =>

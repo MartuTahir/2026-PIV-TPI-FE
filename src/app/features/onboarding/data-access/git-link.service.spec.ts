@@ -17,6 +17,7 @@ describe('GitLinkService (wire contract)', () => {
   let controller: HttpTestingController;
 
   beforeEach(() => {
+    sessionStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
@@ -27,10 +28,13 @@ describe('GitLinkService (wire contract)', () => {
     controller = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => controller.verify());
-
-  beforeEach(() => sessionStorage.clear());
-  afterEach(() => sessionStorage.clear());
+  afterEach(() => {
+    try {
+      controller.verify();
+    } finally {
+      sessionStorage.clear();
+    }
+  });
 
   it('reads authorization_url from the start response as camelCase', () => {
     let authorizationUrl: string | undefined;
@@ -151,16 +155,43 @@ describe('GitLinkService (wire contract)', () => {
       callback.flush({ provider, username: 'ada' });
       expect(next).toHaveBeenCalledExactlyOnceWith({ provider, username: 'ada' });
 
-      const removed = vi.fn();
-      service.unlink(provider).subscribe(removed);
+      const complete = vi.fn();
+      const error = vi.fn();
+      service.unlink(provider).subscribe({ complete, error });
       const unlink = controller.expectOne(`/api/users/me/git-links/${provider}`);
       expect(unlink.request.method).toBe('DELETE');
       expect(unlink.request.body).toBeNull();
       expect(unlink.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
       unlink.flush(null, { status: 204, statusText: 'No Content' });
-      expect(removed).toHaveBeenCalledExactlyOnceWith(null);
+      expect(complete).toHaveBeenCalledOnce();
+      expect(error).not.toHaveBeenCalled();
     },
   );
+
+  it.each([
+    { provider: 'GIT/HUB?mode=link#section', encoded: 'GIT%2FHUB%3Fmode%3Dlink%23section' },
+    { provider: 'BITBUCKET%2Fother', encoded: 'BITBUCKET%252Fother' },
+    { provider: 'GIT LAB', encoded: 'GIT%20LAB' },
+  ])('keeps $provider inside the provider path segment on the wire', ({ provider, encoded }) => {
+    service.start(provider).subscribe();
+    const start = controller.expectOne(`/api/users/me/git-links/${encoded}/start`);
+    expect(start.request.method).toBe('POST');
+    expect(start.request.body).toEqual({});
+    start.flush({ authorization_url: 'https://provider.example/authorize' });
+
+    const body = { code: 'opaque+code/=', state: 'opaque.state' };
+    service.callback(provider, body).subscribe();
+    const callback = controller.expectOne(`/api/users/me/git-links/${encoded}/callback`);
+    expect(callback.request.method).toBe('POST');
+    expect(callback.request.body).toEqual(body);
+    callback.flush({ provider, username: 'ada' });
+
+    service.unlink(provider).subscribe();
+    const unlink = controller.expectOne(`/api/users/me/git-links/${encoded}`);
+    expect(unlink.request.method).toBe('DELETE');
+    expect(unlink.request.body).toBeNull();
+    unlink.flush(null, { status: 204, statusText: 'No Content' });
+  });
 
   it.each([
     { options: undefined, quiet: false },
@@ -302,8 +333,6 @@ describe('GitLinkService (wire contract)', () => {
   });
 
   describe('remembered provider', () => {
-    beforeEach(() => sessionStorage.clear());
-
     for (const provider of ['GITHUB', 'BITBUCKET', 'GITLAB'] as const) {
       it(`gives back ${provider} once`, () => {
         service.rememberProvider(provider);
