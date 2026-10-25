@@ -115,20 +115,208 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.hasErrors()).toBe(false);
   });
 
-  it('renders the unavailable AI block inert and does not change any settings', () => {
-    const before = component.settings();
-    const aiBlock = (fixture.nativeElement as HTMLElement).querySelector('.ai-ctl');
-    const uses = aiBlock?.querySelectorAll<HTMLButtonElement>('generic-filter-chips button');
-
-    expect(aiBlock?.querySelector('[role="switch"]')).toBeNull();
-    expect(uses?.length).toBe(2);
-    uses?.forEach(use => {
-      expect(use.disabled).toBe(true);
-      expect(use.getAttribute('aria-pressed')).toBe('true');
+  describe('AI usage block', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('settings', settings({ llmAllowed: false }));
+      fixture.detectChanges();
     });
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.visually-hidden')?.textContent,
-    ).toContain('Esta función todavía no está disponible.');
-    expect(component.settings()).toEqual(before);
+
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const chips = (): HTMLButtonElement[] =>
+      Array.from(root().querySelectorAll<HTMLButtonElement>('generic-filter-chips button'));
+    const aiTutor = (): HTMLButtonElement => chips()[0];
+    const aiEval = (): HTMLButtonElement => chips()[1];
+    const chipsDescribedBy = (): string | null =>
+      root().querySelector('generic-filter-chips')?.getAttribute('aria-describedby') ?? null;
+    const evalReason = (): string | null =>
+      root().querySelector<HTMLElement>('#aiEvalReason')?.textContent?.trim() ?? null;
+    const aiHint = (): HTMLElement => root().querySelector<HTMLElement>('#aiHint')!;
+
+    it('renders disabled state and correct hint for each permission', () => {
+      // Default: 'none'
+      expect(component.aiPermission()).toBe('none');
+      expect(aiTutor().disabled).toBe(true);
+      expect(aiTutor().getAttribute('aria-pressed')).toBe('false');
+      expect(aiEval().disabled).toBe(true);
+      expect(aiEval().getAttribute('aria-pressed')).toBe('false');
+      expect(aiHint().textContent).toContain(
+        'El uso de IA se habilita al crear el desafío desde un curso.',
+      );
+
+      // 'checking'
+      fixture.componentRef.setInput('aiPermission', 'checking');
+      fixture.detectChanges();
+      expect(aiTutor().disabled).toBe(true);
+      expect(aiEval().disabled).toBe(true);
+      expect(aiHint().textContent).toContain('Verificando si el curso permite IA…');
+
+      // 'denied'
+      fixture.componentRef.setInput('aiPermission', 'denied');
+      fixture.detectChanges();
+      expect(aiTutor().disabled).toBe(true);
+      expect(aiEval().disabled).toBe(true);
+      expect(aiHint().textContent).toContain('Este curso no tiene habilitado el uso de IA.');
+      expect(aiHint().classList).toContain('hint-notice');
+
+      // 'unknown'
+      fixture.componentRef.setInput('aiPermission', 'unknown');
+      fixture.detectChanges();
+      expect(aiTutor().disabled).toBe(true);
+      expect(aiEval().disabled).toBe(true);
+      expect(aiHint().textContent).toContain('No se pudo verificar si el curso permite IA.');
+
+      // 'allowed'
+      fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.detectChanges();
+      expect(aiTutor().disabled).toBe(false);
+      // Evaluator still disabled because evaluatorAvailable is false by default
+      expect(aiEval().disabled).toBe(true);
+      expect(aiHint().textContent).toContain(
+        'Tutor durante el intento y variante LLM para la consigna.',
+      );
+      expect(aiHint().classList).not.toContain('hint-notice');
+    });
+
+    it('disables the AI block when card disabled is true', () => {
+      fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.componentRef.setInput('evaluatorAvailable', true);
+      fixture.componentRef.setInput('disabled', true);
+      fixture.detectChanges();
+
+      expect(aiTutor().disabled).toBe(true);
+      expect(aiEval().disabled).toBe(true);
+    });
+
+    it('locks AI block when aiLocked is true and displays the edit locked hint', () => {
+      fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
+      fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.componentRef.setInput('aiLocked', true);
+      fixture.detectChanges();
+
+      expect(aiTutor().disabled).toBe(true);
+      expect(aiTutor().getAttribute('aria-pressed')).toBe('true');
+      expect(aiEval().disabled).toBe(true);
+      expect(aiHint().textContent).toContain('El uso de IA no se puede cambiar al editar.');
+
+      // Clicking does not change settings
+      expect(component.settings().llmAllowed).toBe(true);
+      aiTutor().click();
+      expect(component.settings().llmAllowed).toBe(true);
+    });
+
+    it('turns the Tutor and the Evaluator on and off independently', () => {
+      fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.componentRef.setInput('evaluatorAvailable', true);
+      fixture.detectChanges();
+
+      expect(aiTutor().getAttribute('aria-pressed')).toBe('false');
+      expect(aiEval().getAttribute('aria-pressed')).toBe('false');
+
+      aiEval().click();
+      fixture.detectChanges();
+      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.aiEvaluator()).toBe(true);
+      expect(aiEval().getAttribute('aria-pressed')).toBe('true');
+
+      aiTutor().click();
+      fixture.detectChanges();
+      expect(component.settings().llmAllowed).toBe(true);
+      expect(component.aiEvaluator()).toBe(true);
+      expect(aiTutor().getAttribute('aria-pressed')).toBe('true');
+
+      aiEval().click();
+      fixture.detectChanges();
+      expect(component.settings().llmAllowed).toBe(true);
+      expect(component.aiEvaluator()).toBe(false);
+
+      aiTutor().click();
+      fixture.detectChanges();
+      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.aiEvaluator()).toBe(false);
+    });
+
+    it('handles Evaluator chip disabled states and translated reasons as visible text', () => {
+      fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.componentRef.setInput('evaluatorAvailable', false);
+
+      // Theoretical reason
+      fixture.componentRef.setInput('evaluatorReason', 'theoretical');
+      fixture.detectChanges();
+      expect(aiEval().disabled).toBe(true);
+      expect(chipsDescribedBy()).toBe('aiEvalReason');
+      expect(evalReason()).toBe(
+        'En teóricos la IA solo sugiere la corrección de respuestas abiertas.',
+      );
+
+      // Inline practical reason
+      fixture.componentRef.setInput('evaluatorReason', 'inlinePractical');
+      fixture.detectChanges();
+      expect(aiEval().disabled).toBe(true);
+      expect(evalReason()).toBe('La nota con IA solo está disponible en prácticos de repositorio.');
+
+      // Manual grading reason
+      fixture.componentRef.setInput('evaluatorReason', 'manual');
+      fixture.detectChanges();
+      expect(aiEval().disabled).toBe(true);
+      expect(evalReason()).toBe('Con corrección manual no se usa la nota con IA.');
+
+      // Clicking disabled evaluator chip does not toggle aiEvaluator
+      aiEval().click();
+      fixture.detectChanges();
+      expect(component.aiEvaluator()).toBe(false);
+
+      // When available, enabled and title removed
+      fixture.componentRef.setInput('evaluatorAvailable', true);
+      fixture.componentRef.setInput('evaluatorReason', '');
+      fixture.detectChanges();
+      expect(aiEval().disabled).toBe(false);
+      expect(chipsDescribedBy()).toBeNull();
+      expect(evalReason()).toBeNull();
+    });
+
+    it('announces the notice once and skips the evaluator reason while editing', () => {
+      fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.componentRef.setInput('evaluatorAvailable', false);
+      fixture.componentRef.setInput('evaluatorReason', 'manual');
+      fixture.detectChanges();
+      expect(aiHint().querySelectorAll('[aria-live]').length).toBe(1);
+      expect(root().textContent?.split(aiHint().textContent?.trim() ?? '\u0000').length).toBe(2);
+      expect(evalReason()).not.toBeNull();
+
+      fixture.componentRef.setInput('aiLocked', true);
+      fixture.detectChanges();
+      expect(evalReason()).toBeNull();
+      expect(chipsDescribedBy()).toBeNull();
+    });
+
+    it('offers a real retry button only when the permission could not be verified', () => {
+      let retryCount = 0;
+      component.aiRetry.subscribe(() => {
+        retryCount++;
+      });
+      const retry = (): HTMLButtonElement | null =>
+        aiHint().querySelector<HTMLButtonElement>('button.ai-retry');
+
+      for (const state of ['allowed', 'denied', 'checking', 'none'] as const) {
+        fixture.componentRef.setInput('aiPermission', state);
+        fixture.detectChanges();
+        expect(retry()).toBeNull();
+        expect(aiHint().getAttribute('tabindex')).toBeNull();
+      }
+
+      fixture.componentRef.setInput('aiPermission', 'unknown');
+      fixture.detectChanges();
+      expect(aiHint().getAttribute('role')).toBeNull();
+      expect(retry()?.type).toBe('button');
+      expect(retry()?.textContent?.trim()).toBe('Reintentar');
+      retry()!.click();
+      expect(retryCount).toBe(1);
+
+      // Editing never verifies the permission, so there is nothing to retry.
+      fixture.componentRef.setInput('aiLocked', true);
+      fixture.detectChanges();
+      expect(retry()).toBeNull();
+      expect(retryCount).toBe(1);
+    });
   });
 });

@@ -23161,9 +23161,20 @@
       "itemsLabel": "Store items",
       "itemsHint": "Hints, extra time and other items during the attempt.",
       "aiLabel": "AI use",
-      "aiUnavailable": "This feature is not available yet.",
+      "aiChecking": "Checking whether the course allows AI…",
+      "aiHelp": "Tutor during the attempt and LLM variant for the prompt.",
+      "aiDenied": "This course does not have AI use enabled.",
+      "aiUnknown": "Could not verify whether the course allows AI.",
+      "aiRetry": "Retry",
+      "aiNoCourse": "AI use is enabled when creating the challenge from a course.",
+      "aiEditLocked": "AI use cannot be changed when editing.",
       "aiTutor": "Tutor",
       "aiEvaluator": "Evaluator",
+      "aiEvaluatorReason": {
+        "theoretical": "In theoretical challenges AI only suggests grading for open answers.",
+        "inlinePractical": "AI grading is only available in repository practical challenges.",
+        "manual": "With manual grading AI scoring is not used."
+      },
       "roundingOption": {
         "HALF_UP": "Half up",
         "DOWN": "Round down",

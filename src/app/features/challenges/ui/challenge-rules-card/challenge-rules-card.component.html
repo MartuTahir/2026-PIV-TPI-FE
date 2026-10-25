@@ -170,24 +170,40 @@
 
     <div class="field">
       <div class="lbl">{{ 'challengeCreate.rules.aiLabel' | t }}</div>
-      <div
-        class="ai-ctl"
-        aria-disabled="true"
-        [attr.title]="'challengeCreate.rules.aiUnavailable' | t"
-      >
+      <div class="ai-ctl">
         <generic-filter-chips
           class="ai-uses"
           [label]="'challengeCreate.rules.aiGroupLabel' | t"
           [options]="aiUseOptions()"
-          [(value)]="aiUses"
+          [value]="aiUses()"
+          (valueChange)="setAiUses($event)"
           [multiple]="true"
-          [disabled]="true"
+          [disabled]="disabled() || aiLocked()"
+          [attr.aria-describedby]="evaluatorReasonText() ? 'aiEvalReason' : null"
         />
       </div>
-      <div class="hint" id="aiHint" role="tooltip">
-        {{ 'challengeCreate.rules.aiUnavailable' | t }}
+      <div
+        class="hint"
+        id="aiHint"
+        [class.hint-notice]="aiLocked() || aiPermission() !== 'allowed'"
+        [attr.role]="aiLocked() || aiPermission() !== 'allowed' ? null : 'tooltip'"
+      >
+        <span aria-live="polite">{{ aiHintText() }}</span>
+        @if (canRetryAi()) {
+          <button
+            genericButton
+            variant="link"
+            type="button"
+            class="ai-retry"
+            (click)="retryAiPermission()"
+          >
+            {{ 'challengeCreate.rules.aiRetry' | t }}
+          </button>
+        }
       </div>
-      <span class="visually-hidden">{{ 'challengeCreate.rules.aiUnavailable' | t }}</span>
+      @if (evaluatorReasonText(); as reason) {
+        <div class="hint" id="aiEvalReason">{{ reason }}</div>
+      }
     </div>
   </div>
 </section>

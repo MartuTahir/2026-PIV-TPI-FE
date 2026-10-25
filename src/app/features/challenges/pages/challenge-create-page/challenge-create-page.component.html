@@ -107,6 +107,12 @@
             approvalThreshold: approvalThresholdError(),
             retries: retriesError(),
           }"
+          [aiPermission]="aiPermission()"
+          [aiLocked]="isEditing()"
+          [(aiEvaluator)]="aiEvaluator"
+          [evaluatorAvailable]="evaluatorAvailable()"
+          [evaluatorReason]="evaluatorReason()"
+          (aiRetry)="retryAiPermission()"
         />
       </div>
     </div>

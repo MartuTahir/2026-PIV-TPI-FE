@@ -1828,6 +1828,27 @@
   display: none;
 }
 
+/* While AI cannot be turned on, its reason stays visible under the switch instead of a hover tooltip. */
+.create-page .grid2 .hint.hint-notice {
+  position: static;
+  width: auto;
+  max-width: none;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--tpi-text-secondary);
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+}
+
+.create-page .grid2 .hint.hint-notice::after {
+  content: none;
+}
+
 /* The kit tooltip of the description toolbar takes the same dark bubble as the field hints. */
 .create-page .rt-bar generic-tooltip .bubble {
   border: 1px solid var(--tpi-border-strong);
