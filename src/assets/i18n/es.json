@@ -22538,7 +22538,8 @@
         "SOLVED": "Resuelta",
         "CLOSED": "Cerrada",
         "LOCKED": "Bloqueada",
-        "DUPLICATE": "Duplicada"
+        "DUPLICATE": "Duplicada",
+        "HIDDEN": "OCULTO"
       },
       "badgeFeatured": "Destacada",
       "attachments": {
