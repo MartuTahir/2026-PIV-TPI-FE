@@ -83,3 +83,12 @@ the rendered title input. This latest change still needs its runtime rerun and a
 browser roundtrip; the previous passing suites do not certify this correction.
 
 Latest editor rerun after ngOnInit correction: one file, 66 tests passed. Focused template compilation and ESLint passed. Browser confirmation remains pending.
+
+## Develop integration for the PR
+
+The human confirmed that the node general fields persist and the challenge is
+selected on return. Full verify passed on the previous base (152 warnings, zero
+errors). Before publishing, origin/develop advanced to 9dea3a0a0 and was integrated;
+its new content-upload flow is preserved. The wizard import conflict was resolved
+without restoring reverted features. Focused tests must be rerun on this combined
+base; prior runtime evidence applies to the previous base.

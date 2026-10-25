@@ -237,11 +237,12 @@ export class SurveyRespondPageComponent implements OnInit {
   readonly answers = signal<Record<string, AnswerSubmission>>({});
 
   readonly steps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
     const f = this.form();
     if (!f?.sections) return [];
     return f.sections.map((s, idx) => ({
       id: s.sectionId,
-      label: s.title || `Sección ${idx + 1}`,
+      label: s.title || this.i18n.t('surveys.respond.sectionLabel', { n: idx + 1 }),
     }));
   });
 
@@ -312,7 +313,7 @@ export class SurveyRespondPageComponent implements OnInit {
   loadForm(): void {
     const id = this.cohortId();
     if (!id) {
-      this.loadError.set('Identificador de cohorte no especificado.');
+      this.loadError.set(this.i18n.t('surveys.respond.noCohort'));
       this.loading.set(false);
       return;
     }
@@ -409,8 +410,8 @@ export class SurveyRespondPageComponent implements OnInit {
     this.surveysService.submitResponses(this.cohortId(), { answers: answersList }).subscribe({
       next: () => {
         this.toast.success(
-          '¡Encuesta enviada con éxito!',
-          'Muchas gracias por tu evaluación. Has completado todas las encuestas obligatorias.',
+          this.i18n.t('surveys.respond.successToastTitle'),
+          this.i18n.t('surveys.respond.successAllToastBody'),
         );
         void this.router.navigate(['/dashboard']);
       },

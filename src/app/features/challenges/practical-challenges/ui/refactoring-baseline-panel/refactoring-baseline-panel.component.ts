@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericCallout, GenericDataList, GenericText, GenericTitle } from '@2026-p4-fe/ui';
@@ -43,7 +44,7 @@ const KEY = 'practicalAuthoringV2.refactoringBaseline';
  */
 @Component({
   selector: 'app-refactoring-baseline-panel',
-  imports: [GenericCallout, GenericDataList, GenericText, GenericTitle, TPipe],
+  imports: [GenericCallout, GenericDataList, GenericText, GenericTitle, NgTemplateOutlet, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="refactoring-details" data-testid="refactoring-baseline">
@@ -70,6 +71,15 @@ const KEY = 'practicalAuthoringV2.refactoringBaseline';
           data-testid="refactoring-preview-stale"
         >
           <p>{{ 'practicalAuthoringV2.refactoringBaseline.staleBody' | t }}</p>
+        </generic-callout>
+      }
+      @if (noValidBaseline()) {
+        <generic-callout
+          tone="warning"
+          [title]="'practicalAuthoringV2.refactoringBaseline.noBaselineTitle' | t"
+          data-testid="refactoring-no-baseline"
+        >
+          <p>{{ 'practicalAuthoringV2.refactoringBaseline.noBaselineBody' | t }}</p>
         </generic-callout>
       }
       @if (comparison().hasMetrics) {
@@ -121,38 +131,22 @@ const KEY = 'practicalAuthoringV2.refactoringBaseline';
           <generic-title [level]="3" id="refactoring-baseline-tests">
             {{ 'practicalAuthoringV2.refactoringBaseline.testsBaselineTitle' | t }}
           </generic-title>
-          <h4 class="tests-subtitle">
-            {{ 'practicalAuthoringV2.refactoringBaseline.testsFailing' | t }}
-          </h4>
-          @if (tests.failing.length) {
-            <ul class="tests-list" data-testid="refactoring-baseline-failing">
-              @for (test of tests.failing; track test) {
-                <li>
-                  <code>{{ test }}</code>
-                </li>
-              }
-            </ul>
-          } @else {
-            <generic-text size="sm" [muted]="true">
-              {{ 'practicalAuthoringV2.refactoringBaseline.testsNone' | t }}
-            </generic-text>
-          }
-          <h4 class="tests-subtitle">
-            {{ 'practicalAuthoringV2.refactoringBaseline.testsPassing' | t }}
-          </h4>
-          @if (tests.passing.length) {
-            <ul class="tests-list" data-testid="refactoring-baseline-passing">
-              @for (test of tests.passing; track test) {
-                <li>
-                  <code>{{ test }}</code>
-                </li>
-              }
-            </ul>
-          } @else {
-            <generic-text size="sm" [muted]="true">
-              {{ 'practicalAuthoringV2.refactoringBaseline.testsNone' | t }}
-            </generic-text>
-          }
+          <ng-container
+            [ngTemplateOutlet]="testOutcome"
+            [ngTemplateOutletContext]="{
+              $implicit: tests.failing,
+              titleKey: 'practicalAuthoringV2.refactoringBaseline.testsFailing',
+              testId: 'refactoring-baseline-failing',
+            }"
+          />
+          <ng-container
+            [ngTemplateOutlet]="testOutcome"
+            [ngTemplateOutletContext]="{
+              $implicit: tests.passing,
+              titleKey: 'practicalAuthoringV2.refactoringBaseline.testsPassing',
+              testId: 'refactoring-baseline-passing',
+            }"
+          />
         </section>
       }
 
@@ -161,40 +155,41 @@ const KEY = 'practicalAuthoringV2.refactoringBaseline';
           <generic-title [level]="3" id="refactoring-preview-tests">
             {{ 'practicalAuthoringV2.refactoringBaseline.testsPreviewTitle' | t }}
           </generic-title>
-          <h4 class="tests-subtitle">
-            {{ 'practicalAuthoringV2.refactoringBaseline.testsFailing' | t }}
-          </h4>
-          @if (tests.failing.length) {
-            <ul class="tests-list" data-testid="refactoring-preview-failing">
-              @for (test of tests.failing; track test) {
-                <li>
-                  <code>{{ test }}</code>
-                </li>
-              }
-            </ul>
-          } @else {
-            <generic-text size="sm" [muted]="true">
-              {{ 'practicalAuthoringV2.refactoringBaseline.testsNone' | t }}
-            </generic-text>
-          }
-          <h4 class="tests-subtitle">
-            {{ 'practicalAuthoringV2.refactoringBaseline.testsPassing' | t }}
-          </h4>
-          @if (tests.passing.length) {
-            <ul class="tests-list" data-testid="refactoring-preview-passing">
-              @for (test of tests.passing; track test) {
-                <li>
-                  <code>{{ test }}</code>
-                </li>
-              }
-            </ul>
-          } @else {
-            <generic-text size="sm" [muted]="true">
-              {{ 'practicalAuthoringV2.refactoringBaseline.testsNone' | t }}
-            </generic-text>
-          }
+          <ng-container
+            [ngTemplateOutlet]="testOutcome"
+            [ngTemplateOutletContext]="{
+              $implicit: tests.failing,
+              titleKey: 'practicalAuthoringV2.refactoringBaseline.testsFailing',
+              testId: 'refactoring-preview-failing',
+            }"
+          />
+          <ng-container
+            [ngTemplateOutlet]="testOutcome"
+            [ngTemplateOutletContext]="{
+              $implicit: tests.passing,
+              titleKey: 'practicalAuthoringV2.refactoringBaseline.testsPassing',
+              testId: 'refactoring-preview-passing',
+            }"
+          />
         </section>
       }
+
+      <ng-template #testOutcome let-tests let-titleKey="titleKey" let-testId="testId">
+        <h4 class="tests-subtitle">{{ titleKey | t }}</h4>
+        @if (tests.length) {
+          <ul class="tests-list" [attr.data-testid]="testId">
+            @for (test of tests; track test) {
+              <li>
+                <code>{{ test }}</code>
+              </li>
+            }
+          </ul>
+        } @else {
+          <generic-text size="sm" [muted]="true">
+            {{ 'practicalAuthoringV2.refactoringBaseline.testsNone' | t }}
+          </generic-text>
+        }
+      </ng-template>
     </section>
   `,
   styleUrl: './refactoring-baseline-panel.component.css',
@@ -210,6 +205,12 @@ export class RefactoringBaselinePanelComponent {
   readonly comparison = computed<RefactoringMetricsComparison>(() =>
     refactoringMetricsComparison(this.baseline(), this.preview()),
   );
+  /** A draft or a rejected run exists, but there is no frozen READY baseline to compare against. */
+  readonly noValidBaseline = computed(() => {
+    if (this.comparison().hasBaseline) return false;
+    const baseline = this.baseline();
+    return !!this.preview() || baseline?.status === 'INVALID' || baseline?.status === 'FAILED';
+  });
   readonly baselineTests = computed<TestOutcome | null>(() => {
     const baseline = this.baseline();
     return baseline && (baseline.status === 'READY' || baseline.status === 'INVALID')
@@ -272,7 +273,7 @@ export class RefactoringBaselinePanelComponent {
 
   private formatMetric(value: number | null): string {
     if (value === null) return this.i18n.t(`${KEY}.metrics.unavailable`);
-    return Number.isInteger(value) ? String(value) : value.toFixed(1);
+    return this.formatDecimal(value, Number.isInteger(value) ? 0 : 1);
   }
 
   private formatDelta(
@@ -282,10 +283,19 @@ export class RefactoringBaselinePanelComponent {
     thresholdLabel: string,
   ): string {
     if (value === null) return this.i18n.t(`${KEY}.metrics.unavailable`);
-    const percentage = `${value.toFixed(2)} %`;
+    const percentage = `${this.formatDecimal(value, 2)} %`;
     if (threshold === null || met === null) return percentage;
-    const comparison = this.i18n.t(thresholdLabel, { value: threshold });
+    const comparison = this.i18n.t(thresholdLabel, {
+      value: this.formatDecimal(threshold, Number.isInteger(threshold) ? 0 : 2),
+    });
     const verdict = this.i18n.t(met ? `${KEY}.metrics.met` : `${KEY}.metrics.notMet`);
     return `${percentage} (${comparison}) — ${verdict}`;
+  }
+
+  private formatDecimal(value: number, digits: number): string {
+    return new Intl.NumberFormat(this.i18n.locale(), {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(value);
   }
 }

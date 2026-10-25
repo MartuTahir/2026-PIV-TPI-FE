@@ -75,6 +75,12 @@ export interface CourseContentDraft {
   url?: string;
 }
 
+/** Content and destination selected in a presentation component and handled by its container. */
+export interface SectionContentPublishRequest {
+  draft: CourseContentDraft;
+  courseSectionId: string;
+}
+
 /** Largest file the backend accepts, in bytes. */
 export const MAX_CONTENT_FILE_BYTES = 20 * 1024 * 1024;
 

@@ -50,6 +50,7 @@ export interface ChatMessageReportSubmitPayload {
   ],
   template: `
     <generic-modal
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="'chat.report.title' | t"
       [subtitle]="'chat.report.subtitle' | t"

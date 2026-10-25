@@ -10,6 +10,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
@@ -55,11 +56,14 @@ const METRIC_LABEL_KEYS: Readonly<Record<RefactoringMetricKey, string>> = {
 })
 export class RefactoringEvidenceComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   readonly evidence = input<RefactoringEvidenceView | null>(null);
   readonly loading = input(false);
   readonly error = input(false);
   readonly showAudit = input(false);
+  /** Whether the published grade is the LLM one: its gates cap nothing, unlike the internal one. */
+  readonly llmGraded = input(false);
 
   readonly retry = output<void>();
 
@@ -86,9 +90,11 @@ export class RefactoringEvidenceComponent {
     return this.i18n.t(`${KEY}.behavior.tests`, { passed, total });
   });
 
-  readonly maintainabilityTone = computed<'success' | 'gold' | 'neutral'>(() => {
+  readonly maintainabilityTone = computed<'success' | 'gold' | 'danger' | 'neutral'>(() => {
     const improved = this.evidence()?.maintainability?.improved;
-    return improved === true ? 'success' : improved === false ? 'gold' : 'neutral';
+    if (improved === true) return 'success';
+    if (improved === false) return this.llmGraded() ? 'gold' : 'danger';
+    return 'neutral';
   });
 
   readonly maintainabilityLabelKey = computed(() => {
@@ -180,9 +186,6 @@ export class RefactoringEvidenceComponent {
   }
 
   private formatDecimal(value: number, digits: number): string {
-    return new Intl.NumberFormat(this.i18n.locale(), {
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    }).format(value);
+    return this.regional.number(value, `1.${digits}-${digits}`);
   }
 }

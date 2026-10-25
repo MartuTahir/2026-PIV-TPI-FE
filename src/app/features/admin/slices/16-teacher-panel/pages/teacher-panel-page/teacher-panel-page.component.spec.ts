@@ -447,13 +447,17 @@ describe('TeacherPanelPageComponent', () => {
       await fixture.whenStable();
       fixture.detectChanges();
 
+      // It goes forward with the right arrow and the last step closes with the cross.
       const steps: string[] = [];
       for (let index = 0; index < 3; index++) {
         steps.push(document.querySelector('[role="dialog"] .step')?.textContent?.trim() ?? '');
         const navigation = document.querySelectorAll<HTMLButtonElement>(
           '[role="dialog"] .nav button',
         );
-        navigation[navigation.length - 1]?.click();
+        const closeCross = document.querySelector<HTMLButtonElement>(
+          '[role="dialog"] button[aria-label="Cerrar la ayuda"]',
+        );
+        (index < 2 ? navigation[navigation.length - 1] : closeCross)?.click();
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();

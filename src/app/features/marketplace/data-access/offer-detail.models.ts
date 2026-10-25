@@ -1,3 +1,4 @@
+import { formatInstantDay, formatIsoDay } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
 
 /** Item types offered by the Market base templates. */
@@ -67,17 +68,10 @@ export function formatPublicationExpiry(
   if (!match) {
     return null;
   }
-  let day = match[3];
-  let month = match[2];
-  let year = match[1];
-  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(expiresAt)) {
-    const time = Date.parse(expiresAt);
-    if (!Number.isNaN(time)) {
-      const d = new Date(time);
-      day = String(d.getDate()).padStart(2, '0');
-      month = String(d.getMonth() + 1).padStart(2, '0');
-      year = String(d.getFullYear());
-    }
-  }
-  return i18n.t('marketplace.shop.availableUntil', { date: `${day}/${month}/${year}` });
+  const locale = i18n.locale();
+  // An instant with a zone is the day it is for the user; a zoneless value keeps its own day.
+  const zoned = /(Z|[+-]\d{2}:?\d{2})$/i.test(expiresAt);
+  const date =
+    (zoned ? formatInstantDay(expiresAt, locale) : null) ?? formatIsoDay(expiresAt, locale);
+  return date ? i18n.t('marketplace.shop.availableUntil', { date }) : null;
 }

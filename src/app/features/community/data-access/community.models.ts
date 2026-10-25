@@ -536,6 +536,8 @@ export interface UpdateForumRequest {
 export interface CohortModerator {
   readonly id: string;
   readonly studentUserId: string;
+  /** Display name of the student; absent until the backend sends it. */
+  readonly studentName?: string | null;
   readonly assignedByUserId: string;
   readonly assignedAt: string;
   /** End of the assignment, or `null` when it does not expire. */

@@ -15,6 +15,7 @@ import { courseMarketContextDouble } from '../../../../testing/course-market-con
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { AuctionFormValue, emptyAuctionForm } from '../../data-access/auction-form';
+import { toMarketDateTime } from '../../data-access/goal-closes-at';
 import { AuctionFormComponent } from '../../ui/auction-form/auction-form.component';
 import { MARKETPLACE_ROUTES } from '../../marketplace.routes';
 import { unsavedChangesGuard } from '../../../../core/guards/unsaved-changes.guard';
@@ -145,7 +146,7 @@ describe('AuctionFormPageComponent', () => {
       .flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 0 });
     const schedule = http.expectOne(`${BASE}/a1/schedule`);
     expect(schedule.request.body).toEqual({
-      scheduled_start_at: '2030-10-28T09:00:00',
+      scheduled_start_at: toMarketDateTime('2030-10-28T09:00'),
       version: 0,
     });
     schedule.flush({ id: 'a1', status: 'SCHEDULED', mode: 'VISIBLE', version: 1 });
@@ -174,7 +175,7 @@ describe('AuctionFormPageComponent', () => {
     patch.flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 1 });
     const schedule = http.expectOne(`${BASE}/a1/schedule`);
     expect(schedule.request.body).toEqual({
-      scheduled_start_at: '2030-10-28T09:00:00',
+      scheduled_start_at: toMarketDateTime('2030-10-28T09:00'),
       version: 1,
     });
     schedule.flush({ id: 'a1', status: 'SCHEDULED', mode: 'VISIBLE', version: 2 });

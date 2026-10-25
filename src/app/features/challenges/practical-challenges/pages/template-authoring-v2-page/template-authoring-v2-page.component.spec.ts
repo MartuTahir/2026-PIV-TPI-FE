@@ -29,7 +29,9 @@ import {
   BUG_FIX_BASELINE_TIMEOUT_MS,
 } from '../../data-access/bug-fix-baseline-notice';
 import {
+  REFACTORING_BASELINE_DELAY_MS,
   REFACTORING_BASELINE_POLL_MS,
+  REFACTORING_BASELINE_SLOW_POLL_MS,
   REFACTORING_BASELINE_TIMEOUT_MS,
 } from '../../data-access/refactoring-baseline-notice';
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
@@ -251,7 +253,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     retryProvisioning: vi.fn(),
     readTemplateBaseline: vi.fn(),
     adoptBaselineRefs: vi.fn(),
-    templateResourceRefs: vi.fn(() => []),
+    templateResourceRefs: vi.fn((): readonly { ref: string; sha: string | null }[] => []),
     syncTemplate: vi.fn(
       (_files: readonly { path: string; content: string }[], _deleted: readonly string[] = []) =>
         of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
@@ -280,6 +282,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     rubric: vi.fn(() => resource()),
     evaluator: vi.fn(() => resource()),
     attemptCriteria: vi.fn(() => resource()),
+    readRubric: vi.fn(() => of(null)),
     save: vi.fn((): Observable<unknown> => of(undefined)),
     selectEvaluator: vi.fn((): Observable<unknown> => of(undefined)),
   };
@@ -346,6 +349,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.retryStoredBugFixBaseline.mockClear();
     api.rerunRefactoringBaseline.mockClear();
     api.retryStoredRefactoringBaseline.mockClear();
+    api.templateResourceRefs.mockReset();
+    api.templateResourceRefs.mockReturnValue([]);
     toast.error.mockClear();
     toast.show.mockClear();
     api.syncTemplate.mockClear();
@@ -1497,10 +1502,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
       page().querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
     const previewButton = (): HTMLButtonElement | undefined =>
       page().querySelector<HTMLButtonElement>('button.preview-draft') ?? undefined;
-    const retryButton = (): HTMLButtonElement | undefined =>
-      Array.from(page().querySelectorAll<HTMLButtonElement>('button')).find(button =>
-        button.textContent?.includes('Reintentar validación guardada'),
-      );
+    const retryRunButton = (): HTMLButtonElement | undefined =>
+      page().querySelector<HTMLButtonElement>('[data-testid="refactoring-retry-run"]') ?? undefined;
+    const retryReadButton = (): HTMLButtonElement | undefined =>
+      page().querySelector<HTMLButtonElement>('[data-testid="refactoring-retry-read"]') ??
+      undefined;
 
     it('shows the starter panel for a refactoring challenge and not the bug-fixing one', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -1745,6 +1751,76 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
     });
 
+    it('retries a failed read without starting a new run', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.refactoringBaseline.error = (): unknown => ({ status: 503 });
+      renderRefactoring();
+      const reloads = api.refactoringBaseline.reload.mock.calls.length;
+
+      expect(retryRunButton()).toBeUndefined();
+      retryReadButton()?.click();
+
+      expect(api.refactoringBaseline.reload.mock.calls.length).toBe(reloads + 1);
+      expect(api.retryStoredRefactoringBaseline).not.toHaveBeenCalled();
+    });
+
+    it('does not offer a read retry when the caller is not the creator', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.refactoringBaseline.error = (): unknown => ({ status: 403 });
+      renderRefactoring();
+
+      expect(fixture.componentInstance.refactoringBaselineForbidden()).toBe(true);
+      expect(retryReadButton()).toBeUndefined();
+      expect(retryRunButton()).toBeUndefined();
+      expect(toast.show).toHaveBeenCalledWith(
+        'warning',
+        'No tenés permiso para ver esta validación',
+        'Solo el creador del desafío puede ver y validar la línea base.',
+        6000,
+      );
+    });
+
+    it('marks a saved run for other commits as outdated and blocks the preview', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      api.templateResourceRefs.mockReturnValue([
+        { ref: 'refs/heads/main', sha: 'other-sha' },
+        { ref: 'refs/heads/tests', sha: 'tests-sha' },
+      ]);
+      renderRefactoring();
+
+      expect(fixture.componentInstance.refactoringBaselineStale()).toBe(true);
+      expect(text('[data-testid="refactoring-run-status"]')).toBe(
+        'Validación guardada: Desactualizada',
+      );
+      expect(previewButton()?.disabled).toBe(true);
+    });
+
+    it('tells about the refactoring policy when the save is refused as incomplete', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+      api.syncTemplate.mockReturnValueOnce(
+        throwError(
+          () =>
+            new ChallengeAuthoringWriteError(400, 'Incomplete content', {
+              code: 'PRACTICAL_CHALLENGE_CONTENT_INCOMPLETE',
+              type: undefined,
+              title: undefined,
+              detail: undefined,
+              retryAfter: undefined,
+            }),
+        ),
+      );
+
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      fixture.componentInstance.save();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.saveError()).toContain('tests/refactoring.yml');
+      expect(fixture.componentInstance.saveError()).not.toContain('tests/grading.yml');
+    });
+
     it('keeps the saved baseline badge apart from a draft preview that passed', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'INVALID' });
@@ -1835,7 +1911,38 @@ describe('TemplateAuthoringV2PageComponent', () => {
       }
     });
 
-    it('expires an old baseline, stops polling, and allows retrying the saved baseline', () => {
+    it('keeps the run pending and slows down when it takes longer than usual', () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        givenChangingBaseline({ status: 'READY', templateCommitSha: 'sha-0' });
+        renderRefactoring();
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        fixture.componentInstance.save();
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(REFACTORING_BASELINE_DELAY_MS);
+        fixture.detectChanges();
+        expect(text('[data-testid="refactoring-run-status"]')).toContain('En ejecución (demorada)');
+
+        vi.advanceTimersByTime(REFACTORING_BASELINE_TIMEOUT_MS - REFACTORING_BASELINE_DELAY_MS);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(true);
+        expect(fixture.componentInstance.refactoringBaselineLoadFailed()).toBe(false);
+
+        const reloads = api.refactoringBaseline.reload.mock.calls.length;
+        vi.advanceTimersByTime(REFACTORING_BASELINE_SLOW_POLL_MS);
+        fixture.detectChanges();
+        expect(api.refactoringBaseline.reload.mock.calls.length).toBeGreaterThan(reloads);
+        expect(text('[data-testid="refactoring-run-status"]')).toContain('En ejecución (demorada)');
+        expect(retryRunButton()).not.toBeUndefined();
+      } finally {
+        fixture.destroy();
+        vi.useRealTimers();
+      }
+    });
+
+    it('offers a new run, not a read retry, when the saved run ends FAILED', () => {
       vi.useFakeTimers();
       try {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -1845,42 +1952,20 @@ describe('TemplateAuthoringV2PageComponent', () => {
         fixture.componentInstance.save();
         fixture.detectChanges();
 
-        vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS);
-        fixture.detectChanges();
-        api.syncTemplate.mockReturnValueOnce(
-          of({ commitSha: 'sha-2', branch: 'main', timestamp: '' }),
-        );
-        fixture.componentInstance.editContent('class Main { int changedAgain; }');
-        fixture.componentInstance.save();
-        fixture.detectChanges();
-        vi.advanceTimersByTime(REFACTORING_BASELINE_TIMEOUT_MS - REFACTORING_BASELINE_POLL_MS);
-        fixture.detectChanges();
-        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(true);
-        vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS);
-        fixture.detectChanges();
+        next({ baselineId: 'failed-run', templateCommitSha: 'sha-1', status: 'FAILED' });
         expect(fixture.componentInstance.refactoringBaselinePending()).toBe(false);
-        expect(text('[data-testid="refactoring-run-status"]')).toContain('Estado no disponible');
-        const retry = retryButton();
-        expect(retry?.textContent).toContain('Reintentar validación guardada');
-        const reloads = api.refactoringBaseline.reload.mock.calls.length;
-        vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS * 2);
-        expect(api.refactoringBaseline.reload.mock.calls.length).toBe(reloads);
+        expect(retryRunButton()).not.toBeUndefined();
+        expect(retryReadButton()).toBeUndefined();
 
-        retry?.click();
-        fixture.detectChanges();
+        retryRunButton()?.click();
         expect(api.retryStoredRefactoringBaseline).toHaveBeenCalledTimes(1);
-        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(true);
-        expect(text('[data-testid="refactoring-run-status"]')).toContain('En ejecución');
-        next({ baselineId: 'retried-run', templateCommitSha: 'sha-2', status: 'READY' });
-        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(false);
-        expect(text('[data-testid="refactoring-run-status"]')).toContain('Válida');
       } finally {
         fixture.destroy();
         vi.useRealTimers();
       }
     });
 
-    it('polls a missing baseline without reading its throwing value and stops at the deadline', () => {
+    it('keeps polling a missing baseline without reading its throwing value', () => {
       vi.useFakeTimers();
       try {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -1902,10 +1987,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(api.refactoringBaseline.reload.mock.calls.length).toBeGreaterThan(2);
         vi.advanceTimersByTime(REFACTORING_BASELINE_TIMEOUT_MS);
         fixture.detectChanges();
-        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(false);
+        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(true);
         expect(fixture.componentInstance.refactoringBaselineNotRun()).toBe(false);
-        expect(text('[data-testid="refactoring-run-status"]')).toContain('Estado no disponible');
-        expect(retryButton()).not.toBeUndefined();
+        expect(fixture.componentInstance.refactoringBaselineLoadFailed()).toBe(false);
+        expect(text('[data-testid="refactoring-run-status"]')).toContain('En ejecución (demorada)');
+        expect(retryRunButton()).not.toBeUndefined();
+        expect(retryReadButton()).toBeUndefined();
       } finally {
         api.refactoringBaseline.reload.mockReset();
         fixture.destroy();
@@ -1923,6 +2010,46 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.rerunRefactoringBaseline).not.toHaveBeenCalled();
       expect(toast.error).toHaveBeenCalledWith(
         'El borrador necesita al menos un archivo .java para probarlo.',
+      );
+    });
+
+    it('names a production file under a tests folder before sending it', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'src/main/java/app/tests/Helper.java', content: 'class Helper {}' },
+      ]);
+
+      fixture.componentInstance.rerunRefactoringBaseline();
+
+      expect(api.rerunRefactoringBaseline).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith(
+        'El archivo src/main/java/app/tests/Helper.java está dentro de una carpeta tests, que el backend reserva para los tests. Movelo fuera de tests/ antes de probar el borrador.',
+      );
+    });
+
+    it('explains when the preview needs the template saved first', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.rerunRefactoringBaseline.mockReturnValueOnce(
+        throwError(
+          () =>
+            new ChallengeAuthoringWriteError(409, 'Save the template first', {
+              code: 'PRACTICAL_REFACTORING_BASELINE_NOT_READY',
+              type: undefined,
+              title: undefined,
+              detail: undefined,
+              retryAfter: undefined,
+            }),
+        ),
+      );
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+
+      fixture.componentInstance.rerunRefactoringBaseline();
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'Primero guardá el contenido del desafío, incluidos los tests privados, para poder probar el borrador.',
       );
     });
 
@@ -3159,6 +3286,119 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
     });
+
+    describe('evaluator intention from creation query param', () => {
+      /** The rubric tab asks only once it knows the evaluator in force: INTERNAL here. */
+      const internalEvaluator = (): void => {
+        llmRubricApi.evaluator.mockImplementationOnce(() => ({
+          ...resource(),
+          hasValue: (): boolean => true,
+          value: (): unknown => ({ challengeId: 'challenge-1', evaluator: 'INTERNAL' }),
+        }));
+      };
+
+      it('reads aiEvaluator=LLM query param and passes it as intention to the rubric tab', () => {
+        internalEvaluator();
+        params.next(
+          convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, aiEvaluator: 'LLM' }),
+        );
+        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+        expect(fixture.componentInstance.evaluatorIntention()).toBe('LLM');
+
+        fixture.componentInstance.selectTab('rubric');
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
+          .componentInstance as RubricAuthoringTabComponent;
+        expect(tab.evaluatorIntention()).toBe('LLM');
+        // The intention asks for the cost confirmation; nothing is prepared before it.
+        expect(tab.costOpen()).toBe(true);
+        expect(tab.preparingLlm()).toBe(false);
+      });
+
+      it('ignores intention when the course cohort does not allow AI', () => {
+        params.next(
+          convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, aiEvaluator: 'LLM' }),
+        );
+        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: false }));
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+        expect(fixture.componentInstance.evaluatorIntention()).toBe('LLM');
+
+        fixture.componentInstance.selectTab('rubric');
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
+
+        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
+          .componentInstance as RubricAuthoringTabComponent;
+        expect(tab.aiEnabled()).toBe(false);
+        expect(tab.preparingLlm()).toBe(false);
+      });
+
+      it('asks once per load and keeps INTERNAL when the teacher cancels', () => {
+        internalEvaluator();
+        params.next(
+          convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, aiEvaluator: 'LLM' }),
+        );
+        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+        fixture.componentInstance.selectTab('rubric');
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
+          .componentInstance as RubricAuthoringTabComponent;
+        expect(tab.costOpen()).toBe(true);
+
+        tab.cancelLlm();
+        fixture.detectChanges();
+        expect(tab.costOpen()).toBe(false);
+        expect(tab.preparingLlm()).toBe(false);
+        expect(tab.selection()).toBe('INTERNAL');
+
+        // Navigating back and forth between tabs does not ask again
+        fixture.componentInstance.selectTab('content');
+        fixture.detectChanges();
+        fixture.componentInstance.selectTab('rubric');
+        fixture.detectChanges();
+
+        expect(tab.costOpen()).toBe(false);
+        expect(tab.preparingLlm()).toBe(false);
+        expect(tab.selection()).toBe('INTERNAL');
+      });
+
+      it('does not set intention and maintains default behavior without query param', () => {
+        params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
+        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+        expect(fixture.componentInstance.evaluatorIntention()).toBeUndefined();
+
+        fixture.componentInstance.selectTab('rubric');
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
+          .componentInstance as RubricAuthoringTabComponent;
+        expect(tab.evaluatorIntention()).toBeUndefined();
+        expect(tab.preparingLlm()).toBe(false);
+        expect(tab.selection()).toBe('INTERNAL');
+      });
+    });
   });
 
   describe('calibration write permission', () => {
@@ -3696,6 +3936,164 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(component.draftFiles().some(file => file.path === 'tests/grading.yml')).toBe(true);
       expect(component.isDirty()).toBe(true);
       expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('frontend authoring support (Fase 4)', () => {
+    const renderWithChallenge = (
+      challengeData: Record<string, unknown>,
+      files: { path: string; content: string }[],
+    ): void => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        id: 'challenge-1',
+        title: 'Java con Angular',
+        ...challengeData,
+      });
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => files;
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+    };
+
+    it('shows the badge with "Frontend: Angular" when challenge has frontendKind angular', () => {
+      renderWithChallenge({ frontendKind: 'angular' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+
+      const badge = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="frontend-badge"]',
+      );
+      expect(badge).not.toBeNull();
+      expect(badge?.textContent?.trim()).toBe('Frontend: Angular');
+    });
+
+    it('does not show the badge when frontendKind is none or omitted', () => {
+      renderWithChallenge({ frontendKind: 'none' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+
+      let badge = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="frontend-badge"]',
+      );
+      expect(badge).toBeNull();
+
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        id: 'challenge-1',
+        title: 'Java puro',
+        frontendKind: undefined,
+      });
+      fixture.detectChanges();
+
+      badge = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="frontend-badge"]',
+      );
+      expect(badge).toBeNull();
+    });
+
+    it('shows the empty folder callout when frontendKind is angular and no files exist under frontend/', () => {
+      renderWithChallenge({ frontendKind: 'angular' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+
+      const callout = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="empty-frontend-callout"]',
+      );
+      expect(callout).not.toBeNull();
+      expect(callout?.textContent).toContain(
+        'El desafío usa Angular pero todavía no tiene archivos en frontend/.',
+      );
+    });
+
+    it('does not show the empty folder callout when files exist under frontend/', () => {
+      renderWithChallenge({ frontendKind: 'angular' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'frontend/package.json', content: '{\n  "name": "frontend"\n}' },
+      ]);
+
+      const callout = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="empty-frontend-callout"]',
+      );
+      expect(callout).toBeNull();
+    });
+
+    it('keeps the empty frontend warning for placeholders and empty files', () => {
+      renderWithChallenge({ frontendKind: 'ANGULAR' }, [
+        { path: 'frontend/.gitkeep', content: '' },
+        { path: 'frontend/src/main.ts', content: '  ' },
+      ]);
+      expect(fixture.componentInstance.frontendBadgeText()).toBe('Frontend: Angular');
+      expect(fixture.componentInstance.hasFrontendFiles()).toBe(false);
+      expect(fixture.componentInstance.emptyFrontendWarning()).not.toBeNull();
+    });
+
+    it('normalizes the current NONE response without showing a frontend badge', () => {
+      renderWithChallenge({ frontendKind: 'NONE' }, [{ path: 'README.md', content: '# Java' }]);
+      expect(fixture.componentInstance.frontendBadgeText()).toBeNull();
+      expect(fixture.componentInstance.emptyFrontendWarning()).toBeNull();
+    });
+
+    it('creates, edits and resolves the Monaco language for frontend files', () => {
+      renderWithChallenge({ frontendKind: 'angular' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+
+      const page = fixture.componentInstance;
+      expect(page.languageForPath('frontend/src/main.ts')).toBe('typescript');
+      expect(page.languageForPath('frontend/index.html')).toBe('html');
+      expect(page.languageForPath('frontend/styles.scss')).toBe('scss');
+      expect(page.languageForPath('frontend/styles.css')).toBe('css');
+      expect(page.languageForPath('frontend/package.json')).toBe('json');
+
+      // Create folder frontend
+      page.beginCreation('folder', '');
+      page.newName.set('frontend');
+      page.createEntry();
+      expect(page.draftFiles().some(f => f.path === 'frontend/.gitkeep')).toBe(true);
+
+      // Create file frontend/src/main.ts
+      page.beginCreation('file', 'frontend/src');
+      page.newName.set('main.ts');
+      page.createEntry();
+      expect(page.draftFiles().some(f => f.path === 'frontend/src/main.ts')).toBe(true);
+
+      // Select and edit
+      page.selectFile('frontend/src/main.ts');
+      expect(page.selectedPath()).toBe('frontend/src/main.ts');
+      expect(page.languageForPath(page.selectedPath()!)).toBe('typescript');
+
+      page.editContent('const greeting: string = "hello";', 'frontend/src/main.ts');
+      expect(page.draftFiles().find(f => f.path === 'frontend/src/main.ts')?.content).toBe(
+        'const greeting: string = "hello";',
+      );
+    });
+
+    it('keeps the frontend badge when reloading the challenge from persistence', () => {
+      renderWithChallenge({ frontendKind: 'angular' }, [
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+
+      let badge = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="frontend-badge"]',
+      );
+      expect(badge?.textContent?.trim()).toBe('Frontend: Angular');
+
+      // Simulate reload
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        id: 'challenge-1',
+        title: 'Java con Angular (recargado)',
+        frontendKind: 'angular',
+      });
+      fixture.detectChanges();
+
+      badge = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="frontend-badge"]',
+      );
+      expect(badge?.textContent?.trim()).toBe('Frontend: Angular');
     });
   });
 });
