@@ -17767,6 +17767,7 @@
     "finishReviewOne": "1 resposta aberta precisa ser corrigida: seu professor corrige.",
     "finishReviewMany": "{{ count }} respostas abertas precisam ser corrigidas: seu professor as corrige.",
     "seeDetail": "Ver detalhes",
+    "finishHome": "Ir para o início",
     "tourDone": "Questionário concluído! {{ correct }} de {{ total }} correto.",
     "tourLook": "Veja como você se saiu com cada personagem",
     "prompt": {
