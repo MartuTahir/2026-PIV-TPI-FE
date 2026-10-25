@@ -80,12 +80,17 @@ export class BreadcrumbService {
     const section = [...menu.primary, ...menu.secondary].find(item => isNavItemActive(item, url));
     // The home shortcut already is the role's first destination: do not say it twice.
     const sources = this.sources();
-    if (section && !HOME_PATHS.has(section.path) && !sources.some(s => s.replacesSection))
+    const replaced = sources.some(s => s.replacesSection);
+    if (section && !HOME_PATHS.has(section.path) && !replaced)
       trail.push({ label: this.i18n.t(section.labelKey), path: section.path });
 
     trail.push(...sources.filter(s => s.leading).flatMap(s => s.crumbs()));
 
-    trail.push(...this.withPageParent(this.routeCrumbs(this.router.routerState.snapshot.root)));
+    const routes = this.withPageParent(this.routeCrumbs(this.router.routerState.snapshot.root));
+    // A page that replaces the shell section also replaces the route titled like it, or the
+    // section would come back after the page's own crumbs.
+    const sectionLabel = section ? this.i18n.t(section.labelKey) : undefined;
+    trail.push(...(replaced ? routes.filter(crumb => crumb.label !== sectionLabel) : routes));
     trail.push(...sources.filter(s => !s.leading).flatMap(s => s.crumbs()));
 
     // A crumb titled like the one before it (a route named like its section) would repeat it.
