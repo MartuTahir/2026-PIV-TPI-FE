@@ -129,6 +129,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
           [courseCohortId]="subsection().courseCohortId"
           [courseSectionId]="subsection().id"
           [roadmapOnly]="roadmapOnly()"
+          [roadmapUnitId]="roadmapOnly() ? subsection().id : null"
           [editNodes]="canWrite()"
           [sectionTitle]="subsection().title"
           [showCompletion]="canToggleCompletion(subsection())"
