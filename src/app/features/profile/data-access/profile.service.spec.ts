@@ -3,15 +3,18 @@ import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { PublicProfile } from '../../../core/models/auth.model';
 import { ProfileService } from './profile.service';
 import { NotificationPreferencesService } from './notification-preferences.service';
 
 class HttpGenericServiceStub {
   getEndpoint = '';
+  getOptions?: RequestOptions;
 
-  get<T>(endpoint: string, _options?: RequestOptions): Observable<T> {
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.getEndpoint = endpoint;
+    this.getOptions = options;
     return of({ id: 'u-1' } as T);
   }
 
@@ -64,6 +67,13 @@ describe('ProfileService', () => {
 
     expect(httpService.getEndpoint).toBe('/api/users/profile/u-1');
     expect(response?.id).toBe('u-1');
+  });
+
+  it('reads the student courses without the global toast, since the profile explains a failure itself', () => {
+    service.myEnrollments();
+
+    expect(httpService.getEndpoint).toBe('/course/enrollments/me');
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('reads the extended profile as a resource on /me/profile-details without a bypass', () => {
