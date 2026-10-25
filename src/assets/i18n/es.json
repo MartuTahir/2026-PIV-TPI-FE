@@ -8993,7 +8993,8 @@
         "kpis": "KPIs de encuestas",
         "reportBuilder": "Constructor de reportes",
         "audit": "Auditoría",
-        "settings": "Configuración del sistema"
+        "settings": "Configuración del sistema",
+        "dashboards": "Dashboards"
       },
       "screens": {
         "parameterHistory": "Historial de {{ name }}",
@@ -10862,6 +10863,48 @@
       "GREEN": "Riesgo bajo",
       "YELLOW": "Riesgo medio",
       "RED": "Riesgo alto"
+    },
+    "dashboards": {
+      "title": "Dashboards",
+      "subtitle": "Visualización integral de indicadores académicos, usuarios y economía",
+      "tabs": {
+        "courses": "Cursos",
+        "users": "Usuarios",
+        "accounting": "Economía"
+      },
+      "courses": {
+        "title": "Métricas de Cursos",
+        "caption": "Distribución y estado general de los cursos y cohortes",
+        "totalCourses": "Total de cursos",
+        "activeCourses": "Cursos activos",
+        "plannedCourses": "Cursos planificados",
+        "finishedCourses": "Cursos finalizados",
+        "statusChart": "Distribución por estado de cohorte",
+        "statusCol": "Estado",
+        "countCol": "Cantidad de cursos"
+      },
+      "users": {
+        "title": "Métricas de Usuarios",
+        "caption": "Distribución de cuentas por rol institucional y estado de actividad",
+        "totalUsers": "Total de usuarios registrados",
+        "activeUsers": "Usuarios activos",
+        "roleDistribution": "Usuarios por rol institucional",
+        "statusDistribution": "Usuarios por estado de cuenta",
+        "roleCol": "Rol",
+        "statusCol": "Estado",
+        "countCol": "Total usuarios"
+      },
+      "accounting": {
+        "title": "Métricas de Economía",
+        "caption": "Resumen consolidado de balances, circulación de monedas y vidas",
+        "totalCoins": "Monedas totales en circulación",
+        "totalLives": "Vidas disponibles",
+        "avgCoinsPerAccount": "Promedio de monedas por cuenta",
+        "distributionChart": "Comparativa de saldos y vidas por curso",
+        "courseCol": "Curso",
+        "coinsCol": "Monedas disponibles",
+        "livesCol": "Vidas"
+      }
     }
   },
   "onboarding": {
