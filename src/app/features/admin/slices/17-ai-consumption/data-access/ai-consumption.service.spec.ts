@@ -1,3 +1,4 @@
+import { expect, it } from 'vitest';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -9,6 +10,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { firstValueFrom } from 'rxjs';
 
+import { toConsumptionProblem } from './consumption-error';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
@@ -23,7 +25,6 @@ import {
   IDEMPOTENCY_KEY_HEADER,
   toFilterParams,
 } from './ai-consumption.service';
-import { it } from 'vitest';
 
 const BASE = '/api/llm/admin/consumption';
 
@@ -399,4 +400,35 @@ describe('AiConsumptionService', () => {
 
     expect((await result).version).toBe(3);
   });
+
+  it.each([
+    {
+      error: 'invalid_amount',
+      minimum_usd: '20.0000',
+      expected: { code: 'invalid_amount', minimumUsd: '20.0000' },
+    },
+    {
+      error: 'invalid_parameter',
+      parameter: 'reason',
+      expected: { code: 'invalid_parameter', parameter: 'reason' },
+    },
+  ])(
+    'preserves structured budget validation through the HTTP case converter: $error',
+    async problem => {
+      const response = firstValueFrom(
+        service.setCourseBudget('c-1', { totalUsd: '15.0000', reason: 'Asignación' }),
+      ).catch((failure: unknown) => toConsumptionProblem(failure));
+      const request = controller.expectOne('/api/llm/admin/courses/c-1/ai-budget');
+      request.flush(
+        {
+          error: problem.error,
+          ...('minimum_usd' in problem
+            ? { minimum_usd: problem.minimum_usd }
+            : { parameter: problem.parameter }),
+        },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+      expect(await response).toMatchObject({ status: 422, ...problem.expected });
+    },
+  );
 });
