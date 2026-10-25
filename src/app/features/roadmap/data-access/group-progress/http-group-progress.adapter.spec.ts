@@ -29,6 +29,8 @@ function envelope(group: string, students: object[]): object {
 describe('HttpGroupProgressAdapter', () => {
   let http: HttpTestingController;
   let groupId: WritableSignal<string>;
+  let page: WritableSignal<number>;
+  let pageSize: WritableSignal<number>;
   let progress: HttpResourceRef<GroupProgress | undefined>;
 
   /** Lets the resource react to its signals or to a flushed answer. */
@@ -47,11 +49,15 @@ describe('HttpGroupProgressAdapter', () => {
     });
     http = TestBed.inject(HttpTestingController);
     groupId = signal('');
+    page = signal(0);
+    pageSize = signal(10);
     const adapter = TestBed.inject(HttpGroupProgressAdapter);
     progress = TestBed.runInInjectionContext(() =>
       adapter.groupProgress(
         () => COURSE,
         () => groupId() || undefined,
+        () => page(),
+        () => pageSize(),
       ),
     );
   });
@@ -69,8 +75,10 @@ describe('HttpGroupProgressAdapter', () => {
     groupId.set(GROUP);
     TestBed.tick();
 
-    const request = http.expectOne(urlOf(GROUP));
+    const request = http.expectOne(request => request.url === urlOf(GROUP));
     expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('page')).toBe('0');
+    expect(request.request.params.get('size')).toBe('10');
     expect(progress.isLoading()).toBe(true);
     request.flush(
       envelope(GROUP, [{ student_id: 's-1', xp_total: 900, completed_nodes: 5, total_nodes: 6 }]),
@@ -87,14 +95,14 @@ describe('HttpGroupProgressAdapter', () => {
   it('cancels the request in flight when the group changes and keeps only the new answer', async () => {
     groupId.set(GROUP);
     TestBed.tick();
-    const first = http.expectOne(urlOf(GROUP));
+    const first = http.expectOne(request => request.url === urlOf(GROUP));
 
     groupId.set(OTHER_GROUP);
     TestBed.tick();
 
     expect(first.cancelled).toBe(true);
     http
-      .expectOne(urlOf(OTHER_GROUP))
+      .expectOne(request => request.url === urlOf(OTHER_GROUP))
       .flush(
         envelope(OTHER_GROUP, [
           { student_id: 's-2', xp_total: 10, completed_nodes: 0, total_nodes: 3 },
@@ -108,15 +116,33 @@ describe('HttpGroupProgressAdapter', () => {
   it('asks again on reload', async () => {
     groupId.set(GROUP);
     TestBed.tick();
-    http.expectOne(urlOf(GROUP)).flush(envelope(GROUP, []));
+    http.expectOne(request => request.url === urlOf(GROUP)).flush(envelope(GROUP, []));
     await settle();
 
     progress.reload();
     TestBed.tick();
 
-    http.expectOne(urlOf(GROUP)).flush(envelope(GROUP, []));
+    http.expectOne(request => request.url === urlOf(GROUP)).flush(envelope(GROUP, []));
     await settle();
     expect(progress.value()?.students).toEqual([]);
+  });
+
+  it('asks the next page when the page signal changes and cancels the previous read', async () => {
+    groupId.set(GROUP);
+    TestBed.tick();
+    const first = http.expectOne(request => request.url === urlOf(GROUP));
+    first.flush(envelope(GROUP, []));
+    await settle();
+
+    page.set(1);
+    TestBed.tick();
+
+    const second = http.expectOne(
+      request => request.url === urlOf(GROUP) && request.params.get('page') === '1',
+    );
+    expect(second.request.params.get('size')).toBe('10');
+    second.flush(envelope(GROUP, []));
+    await settle();
   });
 
   it('keeps the HTTP error in the resource, so the page shows its error state', async () => {
@@ -124,7 +150,7 @@ describe('HttpGroupProgressAdapter', () => {
     TestBed.tick();
 
     http
-      .expectOne(urlOf(GROUP))
+      .expectOne(request => request.url === urlOf(GROUP))
       .flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
     await settle();
 
