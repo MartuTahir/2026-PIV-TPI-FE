@@ -25,4 +25,38 @@ describe('translation dictionaries', () => {
       expect(values).toBeNull();
     }
   });
+
+  describe('practical frontend authoring keys', () => {
+    const requiredKeys = [
+      'practicalFrontend.label',
+      'practicalFrontend.options.none',
+      'practicalFrontend.options.angular',
+      'practicalFrontend.options.typescript',
+      'practicalFrontend.options.javascript',
+      'practicalFrontend.options.static',
+      'practicalFrontend.rejected',
+      'practicalFrontend.badge',
+      'practicalFrontend.emptyFolder',
+      'contentPage.missing.frontendFile',
+    ];
+
+    it('exist in both Spanish and English dictionaries', () => {
+      for (const key of requiredKeys) {
+        expect(esKeys).toContain(key);
+        expect(enKeys).toContain(key);
+      }
+    });
+
+    it('interpolates {{ path }} in contentPage.missing.frontendFile for both languages', () => {
+      expect(es.contentPage.missing.frontendFile).toContain('{{ path }}');
+      expect(en.contentPage.missing.frontendFile).toContain('{{ path }}');
+    });
+
+    it('interpolates {{ kind }} in practicalFrontend.badge and practicalFrontend.emptyFolder for both languages', () => {
+      expect(es.practicalFrontend.badge).toContain('{{ kind }}');
+      expect(en.practicalFrontend.badge).toContain('{{ kind }}');
+      expect(es.practicalFrontend.emptyFolder).toContain('{{ kind }}');
+      expect(en.practicalFrontend.emptyFolder).toContain('{{ kind }}');
+    });
+  });
 });

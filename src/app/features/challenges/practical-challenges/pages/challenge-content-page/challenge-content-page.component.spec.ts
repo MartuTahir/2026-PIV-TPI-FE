@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import {
   ActivatedRoute,
   convertToParamMap,
@@ -11,11 +12,17 @@ import {
 import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
 import { it, vi } from 'vitest';
 
+import { GenericSelect } from '@2026-p4-fe/ui';
+
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
 
-import { languageDefinition } from '../../data-access/language-registry';
+import {
+  JAVA_LANGUAGE,
+  LanguageDescriptor,
+  languageDefinition,
+} from '../../data-access/language-registry';
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import {
   ChallengeAuthoringService,
@@ -93,6 +100,18 @@ describe('ChallengeContentPageComponent', () => {
   };
 
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  const setFrontendCatalog = (entries: readonly LanguageDescriptor[]): void => {
+    const catalog = fixture.componentInstance.languageCatalog as unknown as {
+      readonly languages: { set(entries: readonly LanguageDescriptor[]): void };
+    };
+    catalog.languages.set(entries);
+  };
+
+  const javaWithFrontend: LanguageDescriptor = {
+    ...JAVA_LANGUAGE,
+    availableFrontendKinds: ['none', 'angular'],
+  };
 
   const setChallenge = (
     id = 'challenge-1',
@@ -186,6 +205,60 @@ describe('ChallengeContentPageComponent', () => {
     );
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
+  });
+
+  it('renders the frontend selector with the catalog options for Java', () => {
+    setFrontendCatalog([javaWithFrontend]);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    const selects = fixture.debugElement.queryAll(By.directive(GenericSelect));
+    expect(selects.length).toBe(2);
+    expect((selects[1].componentInstance as GenericSelect).options()).toEqual([
+      { value: 'none', label: 'Sin frontend' },
+      { value: 'angular', label: 'Angular' },
+    ]);
+  });
+
+  it('hides the frontend selector when the language only offers none', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.queryAll(By.directive(GenericSelect)).length).toBe(1);
+  });
+
+  it('sends the frontend selected for Java to the Motor hand-off', () => {
+    setFrontendCatalog([javaWithFrontend]);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.debugElement
+      .queryAll(By.directive(GenericSelect))[1]
+      .triggerEventHandler('valueChange', 'angular');
+    fixture.componentInstance.courseForm.controls.course.setValue('course-1');
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor.mock.calls.at(-1)).toEqual([
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      undefined,
+      undefined,
+      'angular',
+    ]);
+  });
+
+  it('resets the frontend to none when the language changes', () => {
+    setFrontendCatalog([
+      javaWithFrontend,
+      { ...JAVA_LANGUAGE, code: 'PYTHON', name: 'Python', availableFrontendKinds: ['none'] },
+    ]);
+    fixture.detectChanges();
+    fixture.componentInstance.courseForm.controls.frontendKind.setValue('angular');
+    fixture.componentInstance.courseForm.controls.language.setValue('PYTHON');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.courseForm.controls.frontendKind.value).toBe('none');
   });
 
   it('keeps an imported inline challenge on this page, where its answer key editor lives', () => {
@@ -499,6 +572,33 @@ describe('ChallengeContentPageComponent', () => {
     expect(serviceStub.reload).toHaveBeenCalled();
   });
 
+  it('shows the frontend recovery copy when the backend rejects the selected combination', () => {
+    setFrontendCatalog([javaWithFrontend]);
+    serviceStub.ensureFromMotor.mockReturnValue(
+      throwError(
+        () =>
+          new ChallengeAuthoringWriteError(400, 'backend frontend detail', {
+            code: 'FRONTEND_KIND_REQUIRES_JAVA',
+            type: 'https://tpi.utn.frc/errors/frontend-kind-requires-java',
+            title: 'Invalid frontend kind',
+            detail: 'This detail must not reach the professor',
+            retryAfter: undefined,
+          }),
+      ),
+    );
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.componentInstance.courseForm.controls.frontendKind.setValue('angular');
+    fixture.componentInstance.courseForm.controls.course.setValue('course-1');
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.ensureError()).toBe(
+      'El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».',
+    );
+    expect(nativeText()).not.toContain('This detail must not reach the professor');
+  });
+
   it('seeds the statement draft from the loaded challenge', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
@@ -609,6 +709,18 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.missingHint()).toContain('Falta completar');
     expect(fixture.componentInstance.missingHint()).toContain('tests privados obligatorios');
     expect(nativeText()).not.toContain('Contenido incompleto');
+  });
+
+  it('names a missing frontend file in the friendly content hint', () => {
+    serviceStub.contentStatus.hasValue = (): boolean => true;
+    serviceStub.contentStatus.value = (): unknown => ({
+      complete: false,
+      missing: ['frontend/angular.json'],
+    });
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.missingHint()).toContain('frontend/angular.json');
   });
 
   it('shows the files as tabs grouped by code and tests', () => {
@@ -1189,6 +1301,7 @@ describe('ChallengeContentPageComponent', () => {
       'ALGORITHMS_WITH_AUTOMATIC_TESTS',
       'BUG_FIXING',
       'REFACTORING',
+      'ARCHITECTURE_AND_MICROSERVICES_MODELING',
       'BUG_HUNTING',
       'CODE_COMPLETION',
     ]);
@@ -1235,6 +1348,7 @@ describe('ChallengeContentPageComponent', () => {
       'ALGORITHMS_WITH_AUTOMATIC_TESTS',
       'BUG_FIXING',
       'REFACTORING',
+      'ARCHITECTURE_AND_MICROSERVICES_MODELING',
       'BUG_HUNTING',
       'CODE_COMPLETION',
     ]);
@@ -1941,6 +2055,108 @@ describe('ChallengeContentPageComponent', () => {
         undefined,
         'SQL',
       );
+    });
+  });
+
+  describe('statement preview', () => {
+    const architectureChallenge = {
+      ...readyChallenge,
+      type: 'ARCHITECTURE_AND_MICROSERVICES_MODELING',
+      statement: '# Capas',
+    };
+
+    const seedChallenge = (challenge: typeof readyChallenge): void => {
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => challenge;
+      serviceStub.templateFiles.hasValue = (): boolean => true;
+      serviceStub.templateFiles.value = (): unknown => [];
+      setChallenge();
+    };
+
+    const previewElement = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-markdown-viewer');
+
+    const typeStatement = (value: string): void => {
+      const textarea = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
+        'generic-textarea textarea',
+      );
+      if (!textarea) {
+        throw new Error('statement textarea not found');
+      }
+      textarea.value = value;
+      textarea.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('shows the preview of the loaded statement right away for the architecture type', () => {
+      seedChallenge(architectureChallenge);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('Vista previa');
+      expect(previewElement()?.querySelector('h1')?.textContent).toBe('Capas');
+    });
+
+    it('does not render the preview for a type without preview support', () => {
+      seedChallenge({ ...readyChallenge, type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS' });
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(nativeText()).not.toContain('Vista previa');
+      expect(previewElement()).toBeNull();
+    });
+
+    it('shows a hint instead of the viewer when the draft is empty', () => {
+      seedChallenge(architectureChallenge);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      typeStatement('');
+      vi.advanceTimersByTime(400);
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('Escribí el enunciado para ver la vista previa.');
+      expect(previewElement()).toBeNull();
+    });
+
+    it('updates the preview only after the debounce when the textarea changes', () => {
+      seedChallenge(architectureChallenge);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      typeStatement('## Microservicios');
+      vi.advanceTimersByTime(399);
+      fixture.detectChanges();
+      expect(previewElement()?.querySelector('h1')?.textContent).toBe('Capas');
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(previewElement()?.querySelector('h2')?.textContent).toBe('Microservicios');
+    });
+
+    it('keeps only the last keystroke of a burst', () => {
+      seedChallenge(architectureChallenge);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      typeStatement('## Uno');
+      vi.advanceTimersByTime(300);
+      typeStatement('## Dos');
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(previewElement()?.querySelector('h1')?.textContent).toBe('Capas');
+
+      vi.advanceTimersByTime(100);
+      fixture.detectChanges();
+      expect(previewElement()?.querySelector('h2')?.textContent).toBe('Dos');
     });
   });
 });

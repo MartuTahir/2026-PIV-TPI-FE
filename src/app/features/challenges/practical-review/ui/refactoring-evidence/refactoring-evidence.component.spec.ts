@@ -1,4 +1,5 @@
-﻿import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -41,7 +42,7 @@ describe('RefactoringEvidenceComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [RefactoringEvidenceComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSystemSettingsTesting(), provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(RefactoringEvidenceComponent);
   });
@@ -52,12 +53,14 @@ describe('RefactoringEvidenceComponent', () => {
       loading: boolean;
       error: boolean;
       showAudit: boolean;
+      llmGraded: boolean;
     }> = {},
   ): void => {
     fixture.componentRef.setInput('evidence', 'evidence' in patch ? patch.evidence : view());
     fixture.componentRef.setInput('loading', patch.loading ?? false);
     fixture.componentRef.setInput('error', patch.error ?? false);
     fixture.componentRef.setInput('showAudit', patch.showAudit ?? false);
+    fixture.componentRef.setInput('llmGraded', patch.llmGraded ?? false);
     fixture.detectChanges();
   };
 
@@ -85,6 +88,18 @@ describe('RefactoringEvidenceComponent', () => {
     const root = elementOf(fixture);
     expect(root.textContent).toContain('Sin evaluar');
     expect(root.textContent).not.toContain('No preservado');
+  });
+
+  it('uses danger for a failed deterministic gate and gold for the LLM grade', () => {
+    const failed = refactoringEvidenceView({
+      maintainability: { improved: false },
+    })!;
+    fixture.componentRef.setInput('evidence', failed);
+    fixture.componentRef.setInput('llmGraded', false);
+    expect(fixture.componentInstance.maintainabilityTone()).toBe('danger');
+
+    fixture.componentRef.setInput('llmGraded', true);
+    expect(fixture.componentInstance.maintainabilityTone()).toBe('gold');
   });
 
   it('shows the audit identifiers only when asked', () => {

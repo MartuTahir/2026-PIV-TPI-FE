@@ -29,6 +29,7 @@ import { GoalDetailManagePageComponent } from './pages/goal-detail-manage-page/g
 import { EditGoalPageComponent } from './pages/edit-goal-page/edit-goal-page.component';
 import { CourseGoalsStudentPageComponent } from './pages/course-goals-student-page/course-goals-student-page.component';
 import { GoalDetailStudentPageComponent } from './pages/goal-detail-student-page/goal-detail-student-page.component';
+import { CourseAuctionsStudentPageComponent } from './pages/course-auctions-student-page/course-auctions-student-page.component';
 import { AuctionsManagePageComponent } from './pages/auctions-manage-page/auctions-manage-page.component';
 import { AuctionDetailManagePageComponent } from './pages/auction-detail-manage-page/auction-detail-manage-page.component';
 import { AuctionFormPageComponent } from './pages/auction-form-page/auction-form-page.component';
@@ -152,12 +153,8 @@ export const MARKETPLACE_ROUTES: Routes = [
   { path: 'course/:courseId/inventory', component: CourseInventoryPageComponent },
   {
     path: 'course/:courseId/auctions',
-    component: CourseMarketComingSoonPageComponent,
-    data: {
-      title: 'marketplace.misc.comingSoon.auctionsTitle',
-      description: 'marketplace.misc.comingSoon.auctionsDescription',
-      icon: 'clock',
-    },
+    title: () => inject(I18nPort).t('marketplace.studentAuctions.title'),
+    component: CourseAuctionsStudentPageComponent,
   },
   { path: 'course/:courseId/goals', component: CourseGoalsStudentPageComponent },
   {

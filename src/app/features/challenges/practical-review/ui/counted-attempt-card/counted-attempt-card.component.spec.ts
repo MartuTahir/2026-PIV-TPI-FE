@@ -1,3 +1,4 @@
+import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -18,7 +19,9 @@ const view = (patch: Partial<CountedAttemptView> = {}): CountedAttemptView => ({
 
 describe('CountedAttemptCardComponent', () => {
   beforeEach(() =>
-    TestBed.configureTestingModule({ providers: [provideSpanishI18n(), provideRouter([])] }),
+    TestBed.configureTestingModule({
+      providers: [provideSystemSettingsTesting(), provideSpanishI18n(), provideRouter([])],
+    }),
   );
 
   const render = (counted: CountedAttemptView | null): HTMLElement => {
