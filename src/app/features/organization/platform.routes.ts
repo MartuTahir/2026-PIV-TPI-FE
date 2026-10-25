@@ -75,6 +75,15 @@ export const PLATFORM_ROUTES: Routes = [
             data: { scope: 'platform' },
           },
           {
+            path: 'base-packs',
+            title: () => inject(I18nPort).t('organization.basePacks.title'),
+            canMatch: [permissionGuard('readPlatformAccess', '/platform/access-denied')],
+            loadComponent: () =>
+              import('./pages/platform-base-packs-page/platform-base-packs-page.component').then(
+                m => m.PlatformBasePacksPageComponent,
+              ),
+          },
+          {
             path: 'audit',
             title: () => inject(I18nPort).t('admin.backoffice.sections.audit'),
             canMatch: [permissionGuard('readPlatformAccess', '/platform/access-denied')],

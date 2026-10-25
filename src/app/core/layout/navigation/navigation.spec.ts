@@ -115,6 +115,14 @@ describe('shell navigation', () => {
     expect(withAccess.primary.map(item => item.path)).toContain('/platform/audit');
   });
 
+  it('offers the base packs only with platform access capability', () => {
+    const withoutAccess = platformNavigation(() => false);
+    const withAccess = platformNavigation(capability => capability === 'readPlatformAccess');
+
+    expect(withoutAccess.primary.map(item => item.path)).not.toContain('/platform/base-packs');
+    expect(withAccess.primary.map(item => item.path)).toContain('/platform/base-packs');
+  });
+
   it('keeps platform navigation inside the platform consoles with no course destination', () => {
     const paths = platformNavigation(() => true).primary.map(item => item.path);
 

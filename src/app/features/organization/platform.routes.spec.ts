@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { MainLayoutComponent } from '../../core/layout/main-layout/main-layout.component';
 import { AdminAuditPageComponent } from '../admin/slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component';
+import { PlatformBasePacksPageComponent } from './pages/platform-base-packs-page/platform-base-packs-page.component';
 import { PLATFORM_ROUTES } from './platform.routes';
 
 describe('platform feature routes', () => {
@@ -28,6 +29,7 @@ describe('platform feature routes', () => {
       'accounts/:accountId/access',
       'accounts',
       'permissions',
+      'base-packs',
       'audit',
       '',
     ]);
@@ -35,6 +37,13 @@ describe('platform feature routes', () => {
       'platform',
     );
     expect(pages.find(route => route.path === 'permissions')?.data?.['scope']).toBe('platform');
+  });
+
+  it('exposes the base packs screen to platform access readers', async () => {
+    const route = pages.find(candidate => candidate.path === 'base-packs');
+
+    expect(route?.canMatch).toBeDefined();
+    expect(await route?.loadComponent?.()).toBe(PlatformBasePacksPageComponent);
   });
 
   it('exposes the reused global audit page to platform access readers', async () => {

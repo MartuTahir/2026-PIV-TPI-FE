@@ -206,6 +206,8 @@ const RULES = {
   readPlatformAccess: ['ADMIN'],
   managePlatformAccess: ['ADMIN'],
   managePlatformPacks: ['ADMIN'],
+  /** Editing the platform-wide base packs (`platform.base-packs.write`). */
+  manageBasePacks: ['ADMIN'],
   managePlatformOrganizationDomains: ['ADMIN'],
 } satisfies Record<string, Role[]>;
 
@@ -221,6 +223,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'readPlatformAccess',
   'managePlatformAccess',
   'managePlatformPacks',
+  'manageBasePacks',
   'managePlatformOrganizationDomains',
   'viewPlatformUserStats',
 ];
@@ -279,6 +282,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readPlatformAccess: ['platform.access.read'],
   managePlatformAccess: ['platform.access.write'],
   managePlatformPacks: ['platform.pack.write'],
+  manageBasePacks: ['platform.base-packs.write'],
   managePlatformOrganizationDomains: ['platform.organization.write'],
   requestWhitelist: ['users.whitelist-requests.write'],
   managePersonalAiKeys: ['llm.provider-credential.write'],

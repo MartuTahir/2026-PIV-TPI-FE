@@ -158,6 +158,11 @@ export const API = {
     `${API_BASE}/api/users/platform/packs/${encodeURIComponent(id)}/default`,
   platformPermissionRole: (role: string) =>
     `${API_BASE}/api/users/platform/permissions/roles/${encodeURIComponent(role)}`,
+  platformBasePacks: `${API_BASE}/api/users/platform/base-packs`,
+  platformBasePackCatalogue: `${API_BASE}/api/users/platform/base-packs/catalogue`,
+  platformBasePackHistory: `${API_BASE}/api/users/platform/base-packs/history`,
+  platformBasePackPermission: (key: string, code: string) =>
+    `${API_BASE}/api/users/platform/base-packs/${encodeURIComponent(key)}/permissions/${encodeURIComponent(code)}`,
   organizationAccountAccess: (id: string) =>
     `${API_BASE}/api/users/access/${encodeURIComponent(id)}`,
   organizationAccountEffectivePermissions: (id: string) =>

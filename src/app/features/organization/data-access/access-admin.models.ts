@@ -136,3 +136,17 @@ export interface PlatformAccountsQuery {
   readonly page: number;
   readonly size: number;
 }
+
+/** What happened to a base pack permission: by a platform administrator, or seeded from the registry. */
+export type BasePackHistoryAction = 'ADDED' | 'REMOVED' | 'SEEDED';
+
+/** One change to a base pack, newest first in the history. */
+export interface BasePackHistoryEntry {
+  readonly id: string;
+  readonly packKey: string | null;
+  readonly code: string;
+  readonly action: BasePackHistoryAction;
+  readonly actorId: string | null;
+  readonly actorName: string | null;
+  readonly createdAt: string;
+}

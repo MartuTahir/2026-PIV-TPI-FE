@@ -476,6 +476,15 @@ describe('PermissionsService · resource-level rules', () => {
     expect(platform.can('managePlatformPacks')).toBe(true);
   });
 
+  it('maps base pack editing to its dedicated platform permission only', () => {
+    const platform = permissionsFor('STUDENT', 'ready', ['platform.base-packs.write'], null);
+    expect(platform.can('manageBasePacks')).toBe(true);
+    expect(platform.can('managePlatformPacks')).toBe(false);
+
+    const packWriter = permissionsFor('STUDENT', 'ready', ['platform.pack.write'], null);
+    expect(packWriter.can('manageBasePacks')).toBe(false);
+  });
+
   it('does not map organization pack write to platform pack administration', () => {
     const organization = permissionsFor('STUDENT', 'ready', ['users.pack.write']);
     expect(organization.can('managePlatformPacks')).toBe(false);

@@ -132,7 +132,12 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
         path: '/platform',
         labelKey: 'organization.platform.navigation.organizations',
         icon: 'home',
-        excludes: ['/platform/accounts', '/platform/permissions', '/platform/access-denied'],
+        excludes: [
+          '/platform/accounts',
+          '/platform/permissions',
+          '/platform/base-packs',
+          '/platform/access-denied',
+        ],
       },
       capability: 'readPlatformOrganizations',
     },
@@ -149,6 +154,14 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
         path: '/platform/permissions',
         labelKey: 'organization.platform.navigation.permissions',
         icon: 'sliders',
+      },
+      capability: 'readPlatformAccess',
+    },
+    {
+      item: {
+        path: '/platform/base-packs',
+        labelKey: 'organization.platform.navigation.basePacks',
+        icon: 'key',
       },
       capability: 'readPlatformAccess',
     },

@@ -24353,7 +24353,8 @@
         "label": "Platform administration",
         "brand": "Platform",
         "permissions": "Roles and permissions",
-        "accounts": "Platform accounts"
+        "accounts": "Platform accounts",
+        "basePacks": "Base packs"
       },
       "readDeniedDescription": "You can return to the list when a platform administrator grants you read access.",
       "actionFailed": "We could not apply the change",
@@ -24651,6 +24652,55 @@
       "effectTooltip": "Grant enables this permission for the account; Deny blocks it even when it comes from a role or pack; Reset removes the exception.",
       "createPack": "Create pack",
       "packNameUnavailable": "Unnamed pack"
+    },
+    "basePacks": {
+      "title": "Base packs",
+      "subtitle": "The permissions each role starts with in every organization.",
+      "scopeTitle": "Scope of a change",
+      "scopeDescription": "Adding or removing a permission changes the base pack of every organization that did not customize it. Administrator and Organization admin change together. New registry permissions are added once on their own: if you remove one, it does not come back.",
+      "packLabel": "Base pack",
+      "permissionCount": "{{ count }} permissions",
+      "addLabel": "Permission to add",
+      "addPlaceholder": "Choose a permission from the catalogue",
+      "addAction": "Add permission",
+      "removeAction": "Remove",
+      "removeAria": "Remove {{ permission }}",
+      "saving": "Saving…",
+      "locked": "Cannot be removed",
+      "added": "The permission was added to the base pack.",
+      "removed": "The permission was removed from the base pack.",
+      "emptyTitle": "This pack has no permissions",
+      "emptyDescription": "Add permissions from the catalogue so the role can use the platform.",
+      "confirmAddTitle": "Add “{{ permission }}” to {{ pack }}?",
+      "confirmRemoveTitle": "Remove “{{ permission }}” from {{ pack }}?",
+      "confirmDescription": "The change applies right away to every organization that uses this pack without customizing it, and is recorded in the history.",
+      "confirmAdminDescription": "The change applies right away to Administrator and Organization admin in every organization that did not customize them, and is recorded in the history.",
+      "packs": {
+        "STUDENT": "Student",
+        "PROFESSOR": "Professor",
+        "GESTOR": "Manager",
+        "ADMIN": "Administrator",
+        "ORG_ADMIN": "Organization admin",
+        "PLATFORM_SUPER_ADMIN": "Platform super admin"
+      },
+      "history": {
+        "title": "Recent changes",
+        "empty": "There are no changes to the base packs yet.",
+        "loadError": "We could not load the history. Refresh the page to try again.",
+        "system": "Service registry",
+        "actions": {
+          "ADDED": "Added",
+          "REMOVED": "Removed",
+          "SEEDED": "Seeded"
+        }
+      },
+      "errors": {
+        "generic": "We could not save the change. Check your connection and try again.",
+        "unknownPermission": "That permission is no longer in the catalogue. Refresh the page and try again.",
+        "wrongScope": "That permission does not belong to this pack: platform permissions only go to the platform pack.",
+        "locked": "That permission cannot be removed: without it nobody could manage packs or access again.",
+        "denied": "You are not allowed to edit the base packs."
+      }
     },
     "platformAccounts": {
       "view": {

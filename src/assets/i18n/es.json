@@ -24353,7 +24353,8 @@
         "label": "Administración de plataforma",
         "brand": "Plataforma",
         "permissions": "Roles y permisos",
-        "accounts": "Cuentas de plataforma"
+        "accounts": "Cuentas de plataforma",
+        "basePacks": "Paquetes base"
       },
       "readDeniedDescription": "Podés volver a la lista cuando una persona administradora te asigne el permiso de lectura.",
       "actionFailed": "No pudimos aplicar el cambio",
@@ -24651,6 +24652,55 @@
       "effectTooltip": "Otorgar habilita este permiso para la cuenta; Denegar lo bloquea aunque venga de un rol o pack; Restablecer elimina la excepción.",
       "createPack": "Crear pack",
       "packNameUnavailable": "Pack sin nombre"
+    },
+    "basePacks": {
+      "title": "Paquetes base",
+      "subtitle": "Los permisos con los que arranca cada rol en todas las organizaciones.",
+      "scopeTitle": "Alcance del cambio",
+      "scopeDescription": "Agregar o quitar un permiso cambia el paquete base de todas las organizaciones que no lo personalizaron. Administrador y Administrador de organización cambian juntos. Los permisos nuevos del registro se suman solos una única vez: si quitás uno, no vuelve.",
+      "packLabel": "Paquete base",
+      "permissionCount": "{{ count }} permisos",
+      "addLabel": "Permiso para agregar",
+      "addPlaceholder": "Elegí un permiso del catálogo",
+      "addAction": "Agregar permiso",
+      "removeAction": "Quitar",
+      "removeAria": "Quitar {{ permission }}",
+      "saving": "Guardando…",
+      "locked": "No se puede quitar",
+      "added": "Agregamos el permiso al paquete base.",
+      "removed": "Quitamos el permiso del paquete base.",
+      "emptyTitle": "Este paquete no tiene permisos",
+      "emptyDescription": "Agregá permisos del catálogo para que el rol pueda usar la plataforma.",
+      "confirmAddTitle": "¿Agregar “{{ permission }}” a {{ pack }}?",
+      "confirmRemoveTitle": "¿Quitar “{{ permission }}” de {{ pack }}?",
+      "confirmDescription": "El cambio aplica enseguida a todas las organizaciones que usan este paquete sin personalizarlo y queda registrado en el historial.",
+      "confirmAdminDescription": "El cambio aplica enseguida a Administrador y a Administrador de organización en todas las organizaciones que no lo personalizaron, y queda registrado en el historial.",
+      "packs": {
+        "STUDENT": "Estudiante",
+        "PROFESSOR": "Profesor",
+        "GESTOR": "Gestor",
+        "ADMIN": "Administrador",
+        "ORG_ADMIN": "Administrador de organización",
+        "PLATFORM_SUPER_ADMIN": "Superadministrador de plataforma"
+      },
+      "history": {
+        "title": "Cambios recientes",
+        "empty": "Todavía no hay cambios en los paquetes base.",
+        "loadError": "No pudimos cargar el historial. Actualizá la página para reintentar.",
+        "system": "Registro de servicios",
+        "actions": {
+          "ADDED": "Agregado",
+          "REMOVED": "Quitado",
+          "SEEDED": "Agregado por el registro"
+        }
+      },
+      "errors": {
+        "generic": "No pudimos guardar el cambio. Revisá la conexión e intentá de nuevo.",
+        "unknownPermission": "Ese permiso ya no está en el catálogo. Actualizá la página e intentá de nuevo.",
+        "wrongScope": "Ese permiso no corresponde a este paquete: los de plataforma van solo al paquete de plataforma.",
+        "locked": "Ese permiso no se puede quitar: sin él nadie podría volver a administrar los paquetes o los accesos.",
+        "denied": "No tenés permiso para editar los paquetes base."
+      }
     },
     "platformAccounts": {
       "view": {
