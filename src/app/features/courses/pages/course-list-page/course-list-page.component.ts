@@ -151,7 +151,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       <app-survey-modal
         [(open)]="isSurveyModalOpen"
         [survey]="pendingSurvey()"
-        [form]="surveyForm.hasValue() ? (surveyForm.value() ?? null) : null"
+        [form]="surveyForm.hasValue() ? surveyForm.value() : null"
         [loading]="surveyForm.isLoading()"
         [loadError]="surveyFormError()"
         [submitting]="surveySubmitting()"
