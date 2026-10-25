@@ -20470,6 +20470,8 @@
     "pageStatus": "Página {{ page }} de {{ pages }}",
     "generate": "Generar con IA",
     "newQuestion": "Nueva pregunta",
+    "newQuestionByHand": "Escribirla a mano",
+    "newQuestionMenu": "Cómo crear la pregunta",
     "created": "Pregunta creada",
     "close": "Cerrar",
     "searchLabel": "Buscar por enunciado",

@@ -20470,6 +20470,8 @@
     "pageStatus": "Page {{ page }} of {{ pages }}",
     "generate": "Generate with AI",
     "newQuestion": "New question",
+    "newQuestionByHand": "Write it by hand",
+    "newQuestionMenu": "How to create the question",
     "created": "Question created",
     "close": "Close",
     "searchLabel": "Search by statement",
