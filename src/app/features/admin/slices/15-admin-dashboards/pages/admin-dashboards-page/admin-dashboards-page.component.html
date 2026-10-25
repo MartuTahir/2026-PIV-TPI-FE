@@ -33,7 +33,7 @@
           {{ 'admin.courseCatalog.loadError' | t }}
         </generic-callout>
       } @else {
-        <section class="kpi-grid" aria-label="Course KPIs">
+        <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.courses.title' | t">
           <generic-card class="kpi-card">
             <div class="kpi-header">{{ 'admin.dashboards.courses.totalCourses' | t }}</div>
             <div class="kpi-value">{{ courseMetrics().totalCourses }}</div>
@@ -85,7 +85,7 @@
           {{ usersError() }}
         </generic-callout>
       } @else {
-        <section class="kpi-grid" aria-label="User KPIs">
+        <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.users.title' | t">
           <generic-card class="kpi-card">
             <div class="kpi-header">{{ 'admin.dashboards.users.totalUsers' | t }}</div>
             <div class="kpi-value">{{ userMetrics().totalUsers }}</div>
@@ -128,7 +128,7 @@
       tabindex="0"
       class="tab-panel"
     >
-      <section class="kpi-grid" aria-label="Economy KPIs">
+      <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.accounting.title' | t">
         <generic-card class="kpi-card">
           <div class="kpi-header">{{ 'admin.dashboards.accounting.totalCoins' | t }}</div>
           <div class="kpi-value">{{ accountingMetrics().totalCoins }}</div>
