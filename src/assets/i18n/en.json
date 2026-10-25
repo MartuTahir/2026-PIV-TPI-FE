@@ -8977,7 +8977,10 @@
           "retry": "Retry",
           "rowActionsAria": "Actions for {{ key }}",
           "title": "Global parameters",
-          "dynamicBadge": "Dynamic"
+          "dynamicBadge": "Dynamic",
+          "noMicroBadge": "No microservice support",
+          "plannedBadge": "Pending in {{ micro }}",
+          "driftBadge": "Differs from declared"
         },
         "create": {
           "button": "Create parameter",
@@ -9080,7 +9083,21 @@
           "minItemsLabel": "Minimum number of items",
           "minItemsPlaceholder": "E.g. 1",
           "maxItemsLabel": "Maximum number of items",
-          "maxItemsPlaceholder": "E.g. 10"
+          "maxItemsPlaceholder": "E.g. 10",
+          "capabilitySelectLabel": "Microservice capability",
+          "capabilitySelectHint": "Choose a declared capability or enter a custom definition",
+          "freeEntryOption": "Custom free entry",
+          "plannedSuffix": "Pending in microservice",
+          "emptyCapabilitiesHint": "This microservice has no declared capabilities in the catalog. You can create a custom parameter.",
+          "capabilitiesOwnerRequired": "Select a microservice to look up its capabilities.",
+          "capabilitiesLoading": "Loading microservice capabilities…",
+          "capabilitiesLoadErrorTitle": "Couldn't load capabilities",
+          "capabilitiesLoadErrorBody": "The microservice catalog did not respond. You can retry or continue with a custom definition.",
+          "capabilitiesRetry": "Retry lookup",
+          "rejectedCalloutTitle": "Parameters rejected by microservice",
+          "rejectedReason": "This definition could not be loaded. You can register it manually.",
+          "plannedCalloutTitle": "Planned capability",
+          "plannedCalloutMessage": "This capability is declared as PLANNED in {{ micro }}. You can register the parameter, but the microservice does not have it ready yet."
         },
         "help": {
           "catalog": {
@@ -13360,6 +13377,8 @@
       "publishing": "Publishing resource",
       "uploadingHint": "We're uploading and confirming the resource. Don't close this page.",
       "addTitle": "Add a resource",
+      "urlLabel": "Web address",
+      "urlPlaceholder": "https://…",
       "type": "Resource type",
       "chooseFile": "Choose file",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, PNG, JPG or WEBP. Up to 20 MB.",
@@ -17762,6 +17781,9 @@
     "url": "Material link",
     "urlPlaceholder": "https://… (YouTube, Drive, PDF)…",
     "mandatoryLabel": "Mandatory reading",
+    "theorySourceExisting": "Choose existing",
+    "theorySourceUpload": "Upload new file or link",
+    "theoryUploadedSuccess": "Material uploaded and linked: {{ title }}",
     "mandatoryHint": "Students have to read it before moving on.",
     "challengeMandatoryLabel": "Mandatory challenge",
     "challengeMandatoryHint": "It counts to complete the unit and to promote in the ranking.",
