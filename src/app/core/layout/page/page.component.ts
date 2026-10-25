@@ -15,7 +15,7 @@ let nextInstanceId = 0;
  * crumb by default, so every screen gets one in the same place; pass `backLink` only when the way
  * back needs something the crumb drops (a tab, filters). See `docs/design/navigation.md`.
  *
- * TODO(ui-kit#K15): replace with GenericPageHeader once the kit ships it.
+ * TODO(ui-kit#251): replace with GenericPageHeader once the kit ships it.
  */
 @Component({
   selector: 'app-page',

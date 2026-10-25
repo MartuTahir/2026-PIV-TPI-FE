@@ -14,7 +14,7 @@ import {
  * Shared tab bar for tabs that change the URL (T-06 / SPEC-navigation-page-header §4).
  * Renders nothing when there are fewer than two tabs.
  *
- * TODO(ui-kit#K13): GenericNavTabs in-app routes (routerLink + queryParams per item and active state).
+ * TODO(ui-kit#252): GenericNavTabs in-app routes (routerLink + queryParams per item and active state).
  */
 @Component({
   selector: 'app-route-tabs',
