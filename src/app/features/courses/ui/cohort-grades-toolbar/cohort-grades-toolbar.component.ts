@@ -7,6 +7,7 @@ import {
   model,
   output,
   signal,
+  ViewEncapsulation,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -25,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { SearchableSelectComponent } from '../../../../shared/ui/searchable-select/searchable-select.component';
 
 /**
  * Gradebook toolbar, laid out like the participants one: search, a "Filtros" popover (group and challenge),
@@ -33,6 +35,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 @Component({
   selector: 'app-cohort-grades-toolbar',
   standalone: true,
+  encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     GenericBadge,
     GenericButton,
@@ -43,6 +47,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
     GenericSearchField,
     GenericSelect,
     GenericViewToggle,
+    SearchableSelectComponent,
     TPipe,
   ],
   template: `
@@ -86,57 +91,14 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
                 />
               }
               @if (challengeOptions().length > 1) {
-                <div class="challenge-filter-box">
-                  <span class="filter-field-label">
-                    {{ 'courses.grades.toolbar.challenge' | t }}
-                  </span>
-                  <generic-search-field
-                    [value]="challengeFilterSearch()"
-                    (valueChange)="onChallengeSearchChange($event)"
-                    (keydown)="onChallengeSearchKeydown($event)"
-                    [label]="'courses.grades.toolbar.searchChallenge' | t"
-                    [placeholder]="'courses.grades.toolbar.searchChallengePlaceholder' | t"
-                    role="combobox"
-                    aria-autocomplete="list"
-                    [attr.aria-expanded]="true"
-                    [attr.aria-controls]="'challenge-filter-list'"
-                    [attr.aria-activedescendant]="activeChallengeFilterOptionId()"
-                  />
-                  <div
-                    id="challenge-filter-list"
-                    class="searchable-options-list challenge-filter-list"
-                    role="listbox"
-                    [attr.aria-label]="'courses.grades.toolbar.challenge' | t"
-                  >
-                    @for (
-                      option of filteredChallengeOptions();
-                      track option.value;
-                      let i = $index
-                    ) {
-                      <!-- ui-kit#162: searchable filter listbox gap in UI kit -->
-                      <button
-                        type="button"
-                        genericButton
-                        variant="ghost"
-                        role="option"
-                        class="searchable-option-item"
-                        [id]="'challenge-filter-opt-' + i"
-                        [class.is-selected]="challengeId() === option.value"
-                        [class.is-active]="i === activeChallengeFilterIndex()"
-                        [attr.aria-selected]="challengeId() === option.value"
-                        (click)="onSelectChallengeFilter(option.value)"
-                        (mouseenter)="activeChallengeFilterIndex.set(i)"
-                        (keydown)="onChallengeOptionKeydown($event, option.value)"
-                      >
-                        {{ option.label }}
-                      </button>
-                    } @empty {
-                      <p class="searchable-empty" role="status">
-                        {{ 'courses.grades.toolbar.noChallengesFound' | t }}
-                      </p>
-                    }
-                  </div>
-                </div>
+                <app-searchable-select
+                  class="challenge-searchable"
+                  [label]="'courses.grades.toolbar.challenge' | t"
+                  [placeholder]="'courses.grades.toolbar.allChallenges' | t"
+                  [options]="challengeOptions()"
+                  [value]="challengeId()"
+                  (valueChange)="onSelectChallengeFilter($event)"
+                />
               }
               <div class="filters-actions">
                 <generic-button
@@ -296,27 +258,6 @@ export class CohortGradesToolbarComponent {
   /** Whether the filters panel popover is open. */
   readonly filtersOpen = signal(false);
 
-  /** Search text for challenge filter inside Filtros panel. */
-  readonly challengeFilterSearch = signal('');
-
-  /** Index of keyboard-highlighted challenge filter option. */
-  readonly activeChallengeFilterIndex = signal(0);
-
-  readonly filteredChallengeOptions = computed(() => {
-    const q = this.challengeFilterSearch().trim().toLowerCase();
-    const options = this.challengeOptions();
-    if (!q) return options;
-    return options.filter(option => option.label.toLowerCase().includes(q) || option.value === '');
-  });
-
-  readonly activeChallengeFilterOptionId = computed(() => {
-    const options = this.filteredChallengeOptions();
-    const idx = this.activeChallengeFilterIndex();
-    return options.length > 0 && idx >= 0 && idx < options.length
-      ? `challenge-filter-opt-${idx}`
-      : null;
-  });
-
   /** Whether the submissions dropdown popover is open. */
   readonly submissionsOpen = signal(false);
 
@@ -441,87 +382,6 @@ export class CohortGradesToolbarComponent {
     this.submissionsRequested.emit(id);
   }
 
-  onChallengeSearchChange(query: string): void {
-    this.challengeFilterSearch.set(query);
-    this.activeChallengeFilterIndex.set(0);
-  }
-
-  onChallengeSearchKeydown(event: KeyboardEvent): void {
-    const options = this.filteredChallengeOptions();
-    if (options.length === 0) return;
-
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      this.activeChallengeFilterIndex.update(i => (i + 1) % options.length);
-      this.scrollActiveChallengeFilterIntoView();
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      this.activeChallengeFilterIndex.update(i => (i - 1 + options.length) % options.length);
-      this.scrollActiveChallengeFilterIntoView();
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      this.activeChallengeFilterIndex.set(0);
-      this.scrollActiveChallengeFilterIntoView();
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      this.activeChallengeFilterIndex.set(options.length - 1);
-      this.scrollActiveChallengeFilterIntoView();
-    } else if (event.key === 'Enter') {
-      const activeOption = options[this.activeChallengeFilterIndex()];
-      if (activeOption) {
-        event.preventDefault();
-        this.onSelectChallengeFilter(activeOption.value);
-      }
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      this.filtersOpen.set(false);
-    }
-  }
-
-  onChallengeOptionKeydown(event: KeyboardEvent, value: string): void {
-    const options = this.filteredChallengeOptions();
-    if (options.length === 0) return;
-
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      const next = (this.activeChallengeFilterIndex() + 1) % options.length;
-      this.activeChallengeFilterIndex.set(next);
-      this.focusChallengeOption(next);
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      const prev = (this.activeChallengeFilterIndex() - 1 + options.length) % options.length;
-      this.activeChallengeFilterIndex.set(prev);
-      this.focusChallengeOption(prev);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      this.activeChallengeFilterIndex.set(0);
-      this.focusChallengeOption(0);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      const last = options.length - 1;
-      this.activeChallengeFilterIndex.set(last);
-      this.focusChallengeOption(last);
-    } else if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      this.onSelectChallengeFilter(value);
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      this.filtersOpen.set(false);
-    }
-  }
-
-  private focusChallengeOption(index: number): void {
-    const el = document.getElementById(`challenge-filter-opt-${index}`);
-    el?.focus();
-    el?.scrollIntoView({ block: 'nearest' });
-  }
-
-  private scrollActiveChallengeFilterIntoView(): void {
-    const idx = this.activeChallengeFilterIndex();
-    const el = document.getElementById(`challenge-filter-opt-${idx}`);
-    el?.scrollIntoView({ block: 'nearest' });
-  }
-
   onSelectChallengeFilter(value: string): void {
     this.challengeId.set(value);
     this.challengeChange.emit(value);
@@ -530,7 +390,6 @@ export class CohortGradesToolbarComponent {
   clearFilters(): void {
     this.groupId.set('');
     this.challengeId.set('');
-    this.challengeFilterSearch.set('');
     this.challengeChange.emit('');
   }
 }

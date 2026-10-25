@@ -58,6 +58,7 @@ describe('CohortGradesToolbarComponent', () => {
     const filters = host.querySelector('.filters');
 
     expect(filters?.querySelectorAll('generic-select')).toHaveLength(1);
+    expect(filters?.querySelector('app-searchable-select')).not.toBeNull();
     expect(filters?.textContent).toContain('Grupo');
     expect(filters?.textContent).toContain('Desafío');
   });
