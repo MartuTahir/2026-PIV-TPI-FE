@@ -176,6 +176,12 @@ export class BadgesCatalogPageComponent {
       (!this.courseCohortId() || (!this.catalog.isLoading() && !!this.catalog.error())),
   );
   protected readonly loadSessionFailed = computed(() => isSessionFailure(this.catalog.error()));
+  protected readonly nodeOptionsFailed = computed(
+    () => !this.isStudent() && !!this.courseCohortId() && this.store.roadmapStatus() === 'error',
+  );
+  protected readonly nodeOptionsLoading = computed(
+    () => !this.isStudent() && !!this.courseCohortId() && this.store.roadmapStatus() === 'loading',
+  );
 
   constructor() {
     effect(() => {

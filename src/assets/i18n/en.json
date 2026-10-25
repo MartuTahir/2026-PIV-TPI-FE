@@ -617,6 +617,14 @@
     "relogin": "Sign in"
   },
   "practicalReview": {
+    "sql": {
+      "loading": "Loading the submitted query…",
+      "failed": "Could not load the query",
+      "failedBody": "The query could not be retrieved. Retry to load it again.",
+      "filename": "Submitted query.sql",
+      "absent": "No submitted query",
+      "absentBody": "This attempt has no SQL query saved at submission."
+    },
     "tabs": {
       "summary": {
         "title": "Summary",
@@ -924,6 +932,8 @@
     },
     "delivery": {
       "title": "Your submission",
+      "metadataFailed": "Could not load the challenge details",
+      "metadataFailedBody": "The submission is retrieved separately. Retry to load the challenge details and identify the correct submission viewer.",
       "submittedAt": "Submitted on",
       "elapsed": "Time between attempt creation and submission",
       "version": "Submitted version"
@@ -3204,6 +3214,9 @@
       "loadErrorTitle": "Could not load the catalog",
       "loadErrorDescription": "We could not get the course badge catalog. Check your connection and tap Retry.",
       "loadErrorSession": "Your session expired or you do not have permission to see the badges. Sign in again.",
+      "nodesLoadErrorTitle": "Could not load the course nodes",
+      "nodesLoadErrorDescription": "You can still browse badges. Retry to recover the nodes needed by the form.",
+      "nodesLoading": "Loading course nodes…",
       "retry": "Retry",
       "emptyTitle": "No badges created yet",
       "emptyDescription": "Create the first badge for this course using the button above.",
@@ -3626,6 +3639,9 @@
       "reLogin": "Sign in again",
       "checking": "Checking…",
       "check": "Check status",
+      "checkErrorTitle": "We couldn't check the status",
+      "checkErrorDescription": "Please try again in a few seconds.",
+      "retry": "Try again",
       "logout": "Sign out",
       "logoutConfirm": {
         "title": "Sign out?",
@@ -5551,7 +5567,21 @@
       "raise": "Raise bid",
       "withdraw": "Withdraw bid",
       "notEnough": "Insufficient balance (available: {{ n }})",
-      "raiseHint": "Minimum {{ n }} coins (already held: {{ held }})",
+      "raiseHint": "Your bid: {{ held }} · Min. total: {{ n }} (+{{ diff }} from balance)",
+      "raiseActive": "New total: {{ total }} (+{{ extra }} from balance)",
+      "bidActive": "Total to bid: {{ total }} coins",
+      "details": {
+        "open": "View auction details",
+        "lotDescriptionTitle": "Item description",
+        "auctionInfoTitle": "Auction information",
+        "bestBidLabel": "Best bid",
+        "baseAmountLabel": "Starting price",
+        "minIncrementLabel": "Minimum increment",
+        "closesLabel": "Closes in",
+        "rulesTitle": "Bidding rules",
+        "mySituationTitle": "Your participation",
+        "myBidAmount": "{{ n }} coins"
+      },
       "minHint": "Minimum {{ n }} coins",
       "errorMin": "Minimum bid allowed is {{ n }}",
       "errorMax": "Maximum bid allowed with your balance is {{ n }}",
@@ -7754,6 +7784,16 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "teamNames": {
+      "T01": "Users",
+      "T02": "Courses",
+      "T03": "Challenges",
+      "T05": "Practicals",
+      "T07": "AI evaluation",
+      "T08": "Bank",
+      "T10": "Roadmap",
+      "T12": "Backoffice"
+    },
     "placeholder": {
       "title": "Section under construction",
       "description": "This section is under construction. The team will complete it soon."
@@ -8412,6 +8452,9 @@
       }
     },
     "parameterEditor": {
+      "reasonTooLong": "The reason cannot exceed {{ max }} characters.",
+      "lowXpLine": "“{{ name }}” grants {{ xp }}, less than {{ bases }}.",
+      "discardMessage": "If you leave now, your changes will be lost. To keep them, go back to the form and press “Save change”.",
       "removeAria": "Delete {{ name }}",
       "newOption": "the new option",
       "frequencyLabel": "Update frequency",
@@ -9448,6 +9491,187 @@
     },
     "backoffice": {
       "ingestion": {
+        "freshnessBadge": {
+          "notUpdated": "Not updated",
+          "refreshFailed": "We could not refresh the freshness. Last known status: {{ status }}.",
+          "noData": "No freshness data",
+          "noSources": "No ingestion sources are registered yet.",
+          "synced": "✓ Data in sync",
+          "syncedDetail": "Every source received events in the last {{ minutes }} min.",
+          "stale": "⚠ Outdated data: {{ minutes }} min ago",
+          "staleNoEvents": "⚠ Outdated data: no events received",
+          "staleDetail": "No recent data from {{ sources }}. Threshold: {{ minutes }} min.",
+          "more": "{{ listed }} and {{ remaining }} more",
+          "delay": "{{ name }} ({{ minutes }} min ago)",
+          "delayNoEvents": "{{ name }} (no events)"
+        },
+        "eventTypes": {
+          "ROSTER_UPDATED": "Student list updated",
+          "STUDENT_ENROLLED": "Student enrolled",
+          "STUDENT_UNENROLLED": "Student unenrolled",
+          "STUDENT_ASSIGNED": "Student assigned",
+          "STUDENT_REMOVED": "Student removed",
+          "ENROLLMENT_REQUESTED": "Enrollment requested",
+          "ENROLLMENT_ACCEPTED": "Enrollment accepted",
+          "ENROLLMENT_REJECTED": "Enrollment rejected",
+          "SURVEY_SUBMITTED": "Survey answered",
+          "COURSE_CREATED": "Course created",
+          "COURSE_ACTIVATED": "Course activated",
+          "COURSE_ARCHIVED": "Course archived",
+          "COURSE_UPDATED": "Course updated",
+          "COURSE_DELETED": "Course deleted",
+          "COURSE_BASE_CREATED": "Base course created",
+          "COURSE_BASE_UPDATED": "Base course updated",
+          "COURSE_MATERIAL_PUBLISHED": "Course material published",
+          "COURSE_MATERIAL_RETIRED": "Course material retired",
+          "COURSE_MATERIAL_UPDATED": "Course material updated",
+          "COURSE_MATERIAL_INGESTION_FAILED": "Material ingestion failed",
+          "COHORT_INVITATIONS_REQUESTED": "Cohort invitations requested",
+          "COHORT_INVITATIONS_SENT": "Cohort invitations sent",
+          "COHORT_CREATED": "Cohort created",
+          "COHORT_ACTIVATED": "Cohort activated",
+          "COHORT_ARCHIVED": "Cohort archived",
+          "COHORT_UPDATED": "Cohort updated",
+          "PROFESSOR_ASSIGNED": "Professor assigned",
+          "PROFESSOR_UNASSIGNED": "Professor unassigned",
+          "PROFESSOR_REMOVED": "Professor removed",
+          "TEACHER_ASSIGNED": "Professor assigned",
+          "TEACHER_UNASSIGNED": "Professor unassigned",
+          "TEACHER_REMOVED": "Professor removed",
+          "CHALLENGE_CREATED": "Challenge created",
+          "CHALLENGE_UPDATED": "Challenge updated",
+          "CHALLENGE_PUBLISHED": "Challenge published",
+          "CHALLENGE_ARCHIVED": "Challenge archived",
+          "CHALLENGE_COMPLETED": "Challenge completed",
+          "CHALLENGE_ABORTED": "Challenge aborted",
+          "ATTEMPT_STARTED": "Attempt started",
+          "ATTEMPT_SUBMITTED": "Submission sent",
+          "ATTEMPT_EVALUATED": "Attempt evaluated",
+          "ATTEMPT_CLOSED": "Attempt closed",
+          "ATTEMPT_EXPIRED": "Attempt expired",
+          "ATTEMPT_CANCELED": "Attempt canceled",
+          "ATTEMPT_CANCELLED": "Attempt canceled",
+          "ATTEMPT_ABANDONED": "Attempt abandoned",
+          "SUBMISSION_RECEIVED": "Submission received",
+          "SUBMISSION_EVALUATED": "Submission evaluated",
+          "SCORE_CALCULATED": "Score calculated",
+          "SCORE_DEFERRED": "Score deferred",
+          "SCORE_DEFERRED_RETRY_EXHAUSTED": "Score retries exhausted",
+          "EVALUATOR_UNAVAILABLE": "Evaluator unavailable",
+          "EVALUATOR_RECOVERED": "Evaluator recovered",
+          "MESSAGE_UNBLOCKED": "Message unblocked",
+          "MODERATION_DECISION_RESOLVED": "Moderation resolved",
+          "CALIBRATION_APPROVED": "Calibration approved",
+          "CALIBRATION_OUT_OF_TOLERANCE": "Calibration out of tolerance",
+          "JAILBREAK_INCIDENT_DETECTED": "Jailbreak incident detected",
+          "BALANCE_CREDITED": "Balance credited",
+          "BALANCE_DEBITED": "Balance debited",
+          "MOVEMENT_REVERSED": "Movement reversed",
+          "LIFE_CREDITED": "Life credited",
+          "LIFE_DEBITED": "Life deducted",
+          "NODE_COMPLETED": "Node completed",
+          "NODE_UNLOCKED": "Node unlocked",
+          "ROADMAP_CREATED": "Roadmap created",
+          "ROADMAP_UPDATED": "Roadmap updated",
+          "MANUAL_STUDENT_NOTICE_REQUESTED": "Manual notice requested",
+          "STUDENT_NOTICE_SENT": "Student notice sent",
+          "NOTIFICATION_SENT": "Notification sent",
+          "GLOBAL_CONFIGURATION_CHANGED": "Global configuration changed",
+          "MODEL_CHANGED": "AI model changed",
+          "STUDENT_AT_HIGH_RISK": "Student at high risk",
+          "EXPORT_READY": "Export ready"
+        },
+        "vocabulary": {
+          "ABANDONED": "abandoned",
+          "ABORTED": "aborted",
+          "ACCEPTED": "accepted",
+          "ACTIVATED": "activated",
+          "APPROVED": "approved",
+          "ARCHIVED": "archived",
+          "ASSIGNED": "assigned",
+          "ATTEMPT": "attempt",
+          "BALANCE": "balance",
+          "BASE": "base",
+          "CALCULATED": "calculated",
+          "CALIBRATION": "calibration",
+          "CANCELED": "canceled",
+          "CANCELLED": "canceled",
+          "CHANGED": "changed",
+          "CHALLENGE": "challenge",
+          "CLOSED": "closed",
+          "COHORT": "cohort",
+          "COMPLETED": "completed",
+          "CONFIGURATION": "configuration",
+          "COURSE": "course",
+          "CREATED": "created",
+          "CREDITED": "credited",
+          "DEBITED": "debited",
+          "DECISION": "decision",
+          "DEFERRED": "deferred",
+          "DELETED": "deleted",
+          "DETECTED": "detected",
+          "ENROLLED": "enrolled",
+          "ENROLLMENT": "enrollment",
+          "EVALUATED": "evaluated",
+          "EVALUATOR": "evaluator",
+          "EVENT": "event",
+          "EXHAUSTED": "exhausted",
+          "EXPIRED": "expired",
+          "EXPORT": "export",
+          "FAILED": "failed",
+          "GLOBAL": "global",
+          "HIGH": "high",
+          "INCIDENT": "incident",
+          "INGESTION": "ingestion",
+          "INVITATIONS": "invitations",
+          "JAILBREAK": "jailbreak",
+          "LIFE": "life",
+          "LIVES": "lives",
+          "MANUAL": "manual",
+          "MATERIAL": "material",
+          "MESSAGE": "message",
+          "MODEL": "model",
+          "MODERATION": "moderation",
+          "MOVEMENT": "movement",
+          "NEW": "new",
+          "NODE": "node",
+          "NOTICE": "notice",
+          "NOTIFICATION": "notification",
+          "OUT": "out",
+          "OF": "of",
+          "PROFESSOR": "professor",
+          "PUBLISHED": "published",
+          "READY": "ready",
+          "RECEIVED": "received",
+          "RECOVERED": "recovered",
+          "REJECTED": "rejected",
+          "REMOVED": "removed",
+          "REQUESTED": "requested",
+          "RESOLVED": "resolved",
+          "RETIRED": "retired",
+          "RETRY": "retry",
+          "REVERSED": "reversed",
+          "RISK": "risk",
+          "ROADMAP": "roadmap",
+          "ROSTER": "roster",
+          "SCORE": "score",
+          "SENT": "sent",
+          "STARTED": "started",
+          "STUDENT": "student",
+          "SUBMISSION": "submission",
+          "SUBMITTED": "submitted",
+          "SURVEY": "survey",
+          "TEACHER": "professor",
+          "TOLERANCE": "tolerance",
+          "UNAVAILABLE": "unavailable",
+          "UNBLOCKED": "unblocked",
+          "UNENROLLED": "unenrolled",
+          "UNKNOWN": "unknown",
+          "UNLOCKED": "unlocked",
+          "UNASSIGNED": "unassigned",
+          "UPDATED": "updated",
+          "USER": "user"
+        },
         "eventsCaption": "Latest ingestion events of the topic",
         "noEventsTitle": "No ingestion events",
         "noEventsDescription": "No events have been recorded for this selection yet.",
@@ -10031,6 +10255,15 @@
         "updatedAt": "Updated {{ time }}"
       },
       "audit": {
+        "errors": {
+          "invalidFilter": "One of the search filters is not valid. Check the dates and the other filters, and search again.",
+          "invalidSession": "Your session is not valid. Sign in again.",
+          "forbidden": "You do not have permission to see the administrative audit.",
+          "network": "We could not reach the Backoffice. Check your internet connection and try again.",
+          "unavailable": "The Backoffice is not available. Try again in a few minutes.",
+          "timeout": "The Backoffice could not return the audit history in time. Try again in a few moments.",
+          "generic": "The administrative audit could not be loaded. Try again in a few moments; if it keeps happening, tell the Backoffice team."
+        },
         "events": {
           "parameterChanged": "Parameter change",
           "parameterConfirmed": "Parameter confirmed",
@@ -10087,6 +10320,7 @@
           "navLabel": "Audit pagination"
         },
         "export": {
+          "truncated": "The first {{ max }} records were exported. Narrow the filters to export the rest.",
           "label": "Export",
           "exporting": "Exporting…",
           "groupLabel": "Export the filtered audit; JSON and CSV up to {{ max }} records",
@@ -10096,6 +10330,8 @@
         "table": {
           "caption": "Administrative audit history",
           "loading": "Loading the audit history…",
+          "range": "Showing {{ from }}–{{ to }} of {{ total }}",
+          "rangeOpen": "Showing {{ from }}–{{ to }}",
           "columns": {
             "occurredAt": "When",
             "user": "User",
@@ -13449,6 +13685,7 @@
       "myProgress": "My progress",
       "myAttempts": "My attempts",
       "general": "General",
+      "dashboard": "Summary",
       "chat": "Chat",
       "participants": "Participants",
       "attendance": "Attendance",
@@ -13485,6 +13722,10 @@
       "calibrationWizard": {
         "title": "Calibrate with a draft",
         "description": "Pick the resources, add skills and start a calibration"
+      },
+      "dashboard": {
+        "title": "Summary",
+        "description": "Enrollment, attendance, progress and XP of the whole cohort."
       },
       "participants": {
         "title": "Participants",
@@ -17042,7 +17283,8 @@
         "subtitle": "Its code replaces what is in the editor.",
         "dropzoneLabel": "Drag the .html file",
         "dropzoneHint": "or click to choose it",
-        "maxSize": "Up to {{ mb }} MB"
+        "maxSize": "Up to {{ mb }} MB",
+        "rejectionMessage": "File {{ name }} exceeds the {{ mb }} MB limit. Select a smaller file or compress it before continuing."
       }
     }
   },
@@ -17826,6 +18068,7 @@
     "finishReviewOne": "1 open answer is left to grade: your professor grades it.",
     "finishReviewMany": "{{ count }} open answers are left to grade: your professor grades them.",
     "seeDetail": "See details",
+    "finishHome": "Go to home",
     "tourDone": "Quiz completed! {{ correct }} of {{ total }} correct.",
     "tourLook": "See how you did with each character",
     "prompt": {
@@ -18568,6 +18811,9 @@
     "downloadNamed": "Download material: {{ title }}",
     "htmlLoading": "Loading the page…",
     "htmlFailed": "We could not show the page. Try again in a moment."
+  },
+  "inventoryLink": {
+    "label": "Inventory"
   },
   "missingRule": {
     "requires": "Requires:",
@@ -23298,7 +23544,8 @@
         "conflict": "{{ filename }}: the post or community does not accept attachments.",
         "serverRejected": "{{ filename }}: the server rejected this file."
       },
-      "success": "Attachments uploaded."
+      "success": "Attachments uploaded.",
+      "rejectionMessage": "File {{ name }} exceeds the {{ maxSizeMb }} MB limit. Select a smaller file or compress it before continuing."
     },
     "moderators": {
       "status": {
@@ -23331,12 +23578,9 @@
         "subtitle": "The student will be able to moderate this cohort's community.",
         "closeLabel": "Close assign moderator panel",
         "requiredText": "Fields marked as required must be completed.",
-        "searchLabel": "Search student",
-        "searchHint": "Type a name to narrow the list. Only the first 20 matches are shown.",
-        "searchPlaceholder": "Student name",
-        "studentLabel": "Student (required)",
-        "studentHint": "Only students who are not already active moderators are listed.",
-        "studentPlaceholder": "Select a student",
+        "studentLabel": "Student",
+        "studentPlaceholder": "Search a student by name",
+        "studentNumber": "Student ID {{ number }}",
         "reasonLabel": "Reason (optional)",
         "reasonHint": "Why this student is being assigned. Up to 1000 characters.",
         "reasonPlaceholder": "For example: active and helpful in the forums",
@@ -23388,8 +23632,7 @@
           "assigned": "Moderator assigned.",
           "revoked": "Assignment revoked."
         },
-        "entryLink": "Manage moderators",
-        "back": "Back to moderation"
+        "entryLink": "Manage moderators"
       }
     },
     "markdown": {
@@ -23448,6 +23691,13 @@
         "tags": "Tags",
         "filterByTag": "Filter by the tag {{ tag }}",
         "moreTags": "{{ count }} more tags",
+        "votes": "votes",
+        "answers": "answers",
+        "noAnswers": "no answers",
+        "oneAnswer": "1 answer",
+        "multipleAnswers": "{{ count }} answers",
+        "oneVote": "1 vote",
+        "multipleVotes": "{{ count }} votes",
         "answersCount": "{{ count }} answers",
         "answersCountOne": "1 answer",
         "feature": "Feature",
@@ -23593,7 +23843,69 @@
       "tabs": {
         "pending": "Pending",
         "resolved": "Resolved",
-        "dismissed": "Dismissed"
+        "dismissed": "Dismissed",
+        "audit": "Audit"
+      },
+      "audit": {
+        "title": "Moderation Audit",
+        "subtitle": "Immutable history of moderation actions in the cohort",
+        "emptyTitle": "No audit records",
+        "emptyDescription": "No moderation actions have been recorded in this cohort yet.",
+        "filterActionLabel": "Action",
+        "filterActionAll": "All actions",
+        "filterModeratorLabel": "Moderator",
+        "filterModeratorAll": "All moderators",
+        "filterReset": "Clear filters",
+        "filteredEmptyTitle": "No results for selected filters",
+        "filteredEmptyDescription": "Try changing the action or moderator filters.",
+        "table": {
+          "caption": "Moderation audit history",
+          "date": "Date",
+          "moderator": "Moderator",
+          "role": "Role",
+          "delegated": "Delegated",
+          "action": "Action",
+          "target": "Target",
+          "reason": "Reason"
+        },
+        "delegated": {
+          "yes": "Yes",
+          "no": "No"
+        },
+        "actions": {
+          "HIDE_CONTENT": "Hide content",
+          "RESTORE_CONTENT": "Restore content",
+          "CLOSE_QUESTION": "Close question",
+          "REOPEN": "Reopen question",
+          "LOCK": "Lock",
+          "UNLOCK": "Unlock",
+          "DUPLICATE": "Mark as duplicate",
+          "FEATURE": "Feature",
+          "DISMISS_REPORT": "Dismiss report"
+        },
+        "roles": {
+          "STUDENT": "Student",
+          "PROFESSOR": "Professor",
+          "PROFESSOR_READ_ONLY": "Professor (read-only)",
+          "GESTOR": "Manager",
+          "ADMIN": "Administrator"
+        },
+        "target": {
+          "viewPost": "View question",
+          "viewAnswer": "View answer",
+          "viewComment": "View comment",
+          "unknown": "View target"
+        },
+        "pagination": {
+          "noun": "records",
+          "showing": "Showing",
+          "of": "of",
+          "pageSize": "Per page",
+          "nav": "Audit pagination",
+          "previous": "Previous page",
+          "next": "Next page",
+          "page": "Page"
+        }
       },
       "column": {
         "content": "Content",
@@ -24050,8 +24362,13 @@
         "edit": "Edit",
         "archive": "Archive",
         "restore": "Restore",
-        "readOnlyHint": "This community is archived, so forums cannot be created or changed."
+        "readOnlyHint": "This community is archived, so forums cannot be created or changed.",
+        "createShort": "+ New forum",
+        "editShort": "Edit forum",
+        "archiveShort": "Archive"
       },
+      "allForums": "All forums",
+      "sectionLabel": "Community forums",
       "listTitle": "Forums",
       "archivedBadge": "Archived",
       "archivedNotice": "This forum is archived: you can read what is there, but no new questions can be asked.",
@@ -24074,7 +24391,8 @@
         "message": "\"{{ title }}\" will stay visible and readable, but nobody will be able to ask new questions. You can restore it whenever you want.",
         "confirm": "Archive",
         "cancel": "Cancel"
-      }
+      },
+      "selectLabel": "Forum"
     },
     "thread": {
       "answersCount": "Answers ({{ count }})",
@@ -24258,7 +24576,7 @@
     "postEditor": {
       "titleQuestion": "Ask a Question",
       "titleResolution": "Publish Challenge Resolution",
-      "subtitle": "Share your question or challenge resolution with your cohort",
+      "subtitle": "Questions and answers from your cohort · {{ course }}",
       "typeLabel": "Post type",
       "typeQuestion": "Question",
       "typeResolution": "Challenge Resolution",
@@ -24444,8 +24762,7 @@
     "management": {
       "title": "Management",
       "moderation": "Moderation",
-      "moderators": "Moderators",
-      "back": "Back to the community"
+      "moderators": "Moderators"
     },
     "tagExplorer": {
       "viewAll": "View all ({{ count }})",
@@ -25026,6 +25343,101 @@
       "title": "Course Dashboard",
       "subtitle": "Academic metrics, performance, and overall cohort activity",
       "cohortSelector": "Selected Cohort",
+      "summary": {
+        "loading": "Loading the cohort summary…",
+        "updatedAt": "Courses data as of {{ date }}",
+        "progress": {
+          "title": "Progress and activity",
+          "loading": "Loading the cohort progress…",
+          "updatedAt": "Roadmap data as of {{ date }}",
+          "averageProgress": "Average progress",
+          "averageXp": "Average XP",
+          "active": "Active in the last 7 days",
+          "activeHint": "Out of {{ total }} students of the roadmap. It counts learning activity, not logins.",
+          "notAvailable": "Not available",
+          "reason": {
+            "noData": "This cohort has no activity or completed nodes yet.",
+            "insufficientSample": "Statistics not available because of the minimum sample rule.",
+            "unavailable": "The service did not report this figure."
+          },
+          "error": {
+            "title": "We couldn't load the progress",
+            "description": "The progress service didn't respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You don't have access to this progress",
+            "description": "It's available to whoever manages the course and to the teacher who owns the cohort."
+          }
+        },
+        "xp": {
+          "title": "XP generated per week",
+          "loading": "Loading the weekly XP…",
+          "updatedAt": "Roadmap data as of {{ date }}",
+          "period": "Last {{ weeks }} weeks, up to {{ to }}. It doesn't change the cards above.",
+          "caption": "XP generated per week in the last {{ weeks }} weeks, up to {{ to }}",
+          "weekColumn": "Week",
+          "xpColumn": "XP generated",
+          "activeColumn": "Active students",
+          "weekLabel": "Week {{ week }} ({{ range }})",
+          "notAvailable": "Not available",
+          "noData": {
+            "title": "There is no XP in these weeks yet",
+            "description": "Once students start earning XP, you will see it here week by week."
+          },
+          "insufficientSample": {
+            "title": "Series not available because of the minimum sample rule",
+            "description": "With few students the weekly XP is not shown, as it would be one person's."
+          },
+          "unavailable": {
+            "title": "We couldn't read the series",
+            "description": "The progress service sent weeks that can't be shown."
+          },
+          "error": {
+            "title": "We couldn't load the weekly XP",
+            "description": "The progress service didn't respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You don't have access to the weekly XP",
+            "description": "It's available to whoever manages the course and to the teacher who owns the cohort."
+          }
+        },
+        "error": {
+          "title": "We couldn't load the summary",
+          "description": "The courses service didn't respond. Try again in a few minutes."
+        },
+        "forbidden": {
+          "title": "You don't have access to this summary",
+          "description": "It's available to whoever manages the course and to teaching staff with edit permission."
+        },
+        "enrollment": {
+          "title": "Enrollment",
+          "validated": "Validated enrollments",
+          "pending": "Pending",
+          "rejected": "Rejected",
+          "withdrawn": "Withdrawals",
+          "withdrawnHint": "Counted apart: they are not part of the enrollments.",
+          "empty": "This cohort has no enrollments, withdrawals or invitations yet.",
+          "unfinished": "Invitations not completed past the deadline",
+          "unfinishedHint": "The cohort has no alert period configured.",
+          "unfinishedHintDays": "Cohort alert days: {{ days }}. They have not finished enrolling.",
+          "groups": "Groups",
+          "team": "Assigned team members",
+          "teamHint": "Includes whoever manages the course."
+        },
+        "attendance": {
+          "title": "Attendance",
+          "average": "Average attendance",
+          "classes": "Classes given",
+          "flagged": "Students flagged for attendance",
+          "flaggedHint": "They reached the cohort's absence threshold.",
+          "notAvailable": "Not available",
+          "reason": {
+            "noData": "No classes have been given yet.",
+            "insufficientSample": "Average not available because of the minimum sample rule.",
+            "unavailable": "The service did not report the average."
+          }
+        }
+      },
       "kpis": {
         "enrollment": "Total Enrollment",
         "activeStudents": "Active Students",

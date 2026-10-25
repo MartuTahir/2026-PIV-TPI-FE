@@ -44,6 +44,7 @@ import {
 } from '../../domain/world-gen/unit-route';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
+import { InventoryLinkComponent } from '../../ui/inventory-link/inventory-link.component';
 import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { StreakComponent } from '../../ui/streak/streak.component';
 import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.component';
@@ -92,6 +93,7 @@ function supportsWebgl(): boolean {
     RouterLink,
     IslandHoverCardComponent,
     IslandDockCardComponent,
+    InventoryLinkComponent,
     LevelHudComponent,
     StreakComponent,
     UnlockBannerComponent,
@@ -162,6 +164,9 @@ function supportsWebgl(): boolean {
                 <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
               }
             </div>
+            @if (studentSession()) {
+              <app-inventory-link [courseId]="courseId" />
+            }
           </div>
         </header>
 
@@ -319,6 +324,8 @@ export class WorldsPageComponent implements OnDestroy {
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   readonly store = inject(RoadmapStore);
   protected readonly student = computed(() => this.auth.currentUser()?.role === 'STUDENT');
+  /** Same check as the inventory page, so the link shows only where that page has an inventory. */
+  protected readonly studentSession = computed(() => this.auth.roles() === 'student');
   protected readonly activeRoadmapId = signal('');
   protected readonly roadmapChoicesResource = this.courseRoadmaps.listResource(() =>
     this.student() ? this.courseId : '',

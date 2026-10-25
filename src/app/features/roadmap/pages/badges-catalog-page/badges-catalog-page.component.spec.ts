@@ -253,7 +253,7 @@ describe('BadgesCatalogPageComponent', () => {
     expect(badgesDataMock.getCatalog).toHaveBeenCalledTimes(1);
   });
 
-  it('recovers failed node options without reloading a healthy catalog', async () => {
+  it('recovers failed node options through the rendered retry without hiding a healthy catalog', async () => {
     await setup();
     component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
     await harness.fixture.whenStable();
@@ -263,14 +263,45 @@ describe('BadgesCatalogPageComponent', () => {
     openRoadmap.mockClear();
     badgesDataMock.getCatalog.mockClear();
     status.set('error');
+    harness.detectChanges();
+    const root = harness.routeNativeElement!;
+    const retry = root.querySelector<HTMLButtonElement>('#badge-node-options-error button');
+    expect(retry?.textContent).toContain('Reintentar');
+    expect(root.textContent).toContain('Pionero');
+    expect(root.textContent).not.toContain('No se pudo cargar el catálogo');
     openRoadmap.mockImplementation(() => status.set('loading'));
-    const page = component as unknown as BadgesCatalogInternals;
-    page.retry();
-    page.retry();
-    TestBed.tick();
+
+    retry!.click();
+    retry!.click();
+    harness.detectChanges();
     expect(openRoadmap).toHaveBeenCalledTimes(1);
+    expect(openRoadmap).toHaveBeenCalledWith(COURSE_ID);
     expect(badgesDataMock.getCatalog).not.toHaveBeenCalled();
-    expect(page.badges()).toEqual([SAMPLE_BADGE]);
+    expect(root.querySelector('#badge-node-options-error')).toBeNull();
+    expect(root.querySelector('#badge-node-options-loading[aria-busy="true"]')).not.toBeNull();
+    expect(root.textContent).toContain('Pionero');
+
+    status.set('ready');
+    harness.detectChanges();
+    expect(root.querySelector('#badge-node-options-error')).toBeNull();
+    expect(root.querySelector('#badge-node-options-loading')).toBeNull();
+    expect((component as unknown as BadgesCatalogInternals).badges()).toEqual([SAMPLE_BADGE]);
+  });
+
+  it('offers the node retry again after another failed graph read', async () => {
+    await setup();
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    await harness.fixture.whenStable();
+    const status = TestBed.inject(RoadmapStore).roadmapStatus as WritableSignal<string>;
+    status.set('loading');
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.querySelector('#badge-node-options-error')).toBeNull();
+    status.set('error');
+    harness.detectChanges();
+    expect(
+      harness.routeNativeElement!.querySelector('#badge-node-options-error button'),
+    ).not.toBeNull();
+    expect(harness.routeNativeElement!.textContent).toContain('Pionero');
   });
 
   it.each(['success', 'error'] as const)(

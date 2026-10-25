@@ -860,10 +860,10 @@ app.patch('/api/users/whitelist/requests/:id', (req, res) => {
 await loadDb();
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
+registerCommunityMock(app, { requireSession });
 registerAiConsumptionMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
-registerCommunityMock(app);
 registerMarketAuctionsMock(app);
 // Opt-in: PRACTICAL_AUTHORING_MOCK=1 (see mock-server/practical-authoring-api.md).
 if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {

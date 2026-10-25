@@ -43,6 +43,9 @@
             } @else if (comment.contentText === null) {
               <p class="comment-note">{{ 'community.thread.comments.hidden' | t }}</p>
             } @else {
+              @if (comment.isHidden) {
+                <p class="comment-note">{{ 'community.hidden.reason' | t }}</p>
+              }
               <p class="comment-text">{{ comment.contentText }}</p>
             }
 

@@ -21,6 +21,7 @@ import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
+import { catalogPage } from '../../data-access/catalog-page.testing';
 import { EditOfferPageComponent } from './edit-offer-page.component';
 
 /** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
@@ -396,7 +397,7 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
     await renderAs('PROFESSOR');
 
     http
-      .expectOne(CATALOG_URL)
+      .expectOne(`${CATALOG_URL}?page=0&size=100`)
       .flush(
         { status: 403, detail: 'No estás asignado a esta cohorte.' },
         { status: 403, statusText: 'Forbidden' },
@@ -411,7 +412,8 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
   it('loads the catalog for a GESTOR', async () => {
     await renderAs('GESTOR');
 
-    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(catalogPage([RAW_OFFER]));
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
@@ -420,7 +422,8 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
   it('shows the forbidden state when the update submission answers 403', async () => {
     await renderAs('PROFESSOR');
 
-    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(catalogPage([RAW_OFFER]));
+    await fixture.whenStable();
     fixture.detectChanges();
 
     fixture.componentInstance.onSubmit({ customName: 'x', totalStock: 1 });
@@ -439,7 +442,8 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
   it('resets the forbidden state when the route navigates to a different offer', async () => {
     await renderAs('PROFESSOR');
 
-    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(catalogPage([RAW_OFFER]));
+    await fixture.whenStable();
     fixture.detectChanges();
 
     fixture.componentInstance.onSubmit({ customName: 'x', totalStock: 1 });
@@ -464,7 +468,8 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
   it('resets the forbidden state when the route navigates to a different course', async () => {
     await renderAs('PROFESSOR');
 
-    http.expectOne(CATALOG_URL).flush([RAW_OFFER]);
+    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(catalogPage([RAW_OFFER]));
+    await fixture.whenStable();
     fixture.detectChanges();
 
     fixture.componentInstance.onSubmit({ customName: 'x', totalStock: 1 });
@@ -480,7 +485,9 @@ describe('EditOfferPageComponent · forbidden state (professor-catalog-entry ext
 
     fixture.componentRef.setInput('courseId', 'c-2');
     fixture.detectChanges();
-    http.expectOne('/api/market/courses/c-2/catalog/manage').flush([RAW_OFFER]);
+    http
+      .expectOne('/api/market/courses/c-2/catalog/manage?page=0&size=100')
+      .flush(catalogPage([RAW_OFFER]));
     await fixture.whenStable();
     fixture.detectChanges();
 

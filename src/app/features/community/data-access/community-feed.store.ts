@@ -67,15 +67,14 @@ export class CommunityFeedStore {
   readonly feed = this.http.resource<FeedPage>(() => {
     const cohortId = this.community.currentCohortId();
     const forumId = this.community.selectedForum()?.id;
-    if (!cohortId || !forumId || this.isDiscovery()) return undefined;
+    if (!cohortId || this.isDiscovery()) return undefined;
     const query = this.query();
-    // The case converter only maps bodies: these names go as the backend expects them.
     const params: Record<string, string | number> = {
-      forum_id: forumId,
       tab: query.tab,
       page: query.page,
       size: query.size,
     };
+    if (forumId) params['forum_id'] = forumId;
     if (query.q) params['q'] = query.q;
     if (query.tag) params['tag'] = query.tag;
     return { url: `/community/cohorts/${cohortId}/posts`, params };
@@ -89,7 +88,11 @@ export class CommunityFeedStore {
   readonly cards = computed(() => {
     const now = new Date();
     const locale = this.i18n.locale();
-    return (this.lastPage()?.items ?? []).map(post => toFeedCard(post, now, locale));
+    const forums = this.community.forums();
+    return (this.lastPage()?.items ?? []).map(post => {
+      const forum = forums.find(f => f.id === post.forumId);
+      return toFeedCard(post, now, locale, forum?.title);
+    });
   });
 
   readonly total = computed(() => this.lastPage()?.total ?? 0);
