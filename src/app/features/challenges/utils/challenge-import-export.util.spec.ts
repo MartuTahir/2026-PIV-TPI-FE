@@ -49,16 +49,17 @@ const formValues: ChallengeCreateFormValues = {
   itemsAllowed: true,
   scoreRounding: 'HALF_UP',
   coins: 50,
-  xpMultiplier: 1,
+  xp: null,
+  xpSemantics: 'FLAT',
   tutorEnabled: false,
   evaluatorEnabled: false,
 };
 
 describe('challenge import/export', () => {
-  it('imports valid data and converts XP points to a multiplier', () => {
+  it('imports valid data and keeps the XP points as the maximum XP', () => {
     const result = parseImport(JSON.stringify(file), catalogs);
     expect(result.ok).toBe(true);
-    expect(result.values?.xpMultiplier).toBe(2);
+    expect(result.values?.xp).toBe(500);
     expect(result.values?.frontendKind).toBe('none');
   });
 
@@ -126,26 +127,130 @@ describe('challenge import/export', () => {
     expect(result.warnings).toContain('challengeCreate.io.warnings.unknownLanguage');
   });
 
-  it('imports back every two-decimal XP multiplier it exports', () => {
+  it('imports back every XP of the difficulty range it exports', () => {
+    const refused: number[] = [];
+    for (let xp = 250; xp <= 500; xp++) {
+      const exported = exportChallenge({ ...formValues, xp });
+      const result = parseImport(exported.json, catalogs);
+      if (!result.ok || result.values?.xp !== xp) refused.push(xp);
+    }
+    expect(refused).toEqual([]);
+    expect(parseImport(exportChallenge(formValues).json, catalogs).values?.xp).toBeNull();
+  });
+
+  it('preserves flat XP semantics on export and import', () => {
+    const flatValues = { ...formValues, xp: 300, xpSemantics: 'FLAT' as const };
+    const imported = parseImport(exportChallenge(flatValues).json, catalogs);
+
+    expect(imported.values).toMatchObject({ xp: 300, xpSemantics: 'FLAT' });
+  });
+
+  it('imports legacy multiplier rewards as flat XP', () => {
+    const legacyFile = {
+      ...file,
+      settings: { ...file.settings, xpPoints: null, xpMultiplier: 1.5 },
+    };
+    const imported = parseImport(JSON.stringify(legacyFile), catalogs);
+
+    expect(imported.values).toMatchObject({ xp: 375, xpSemantics: 'FLAT' });
+  });
+
+  it('recognizes a legacy multiplier when xpPoints is omitted', () => {
+    const legacyFile = {
+      ...file,
+      settings: { ...file.settings, xpPoints: undefined, xpMultiplier: 1.5 },
+    };
+    const imported = parseImport(JSON.stringify(legacyFile), catalogs);
+
+    expect(imported.values).toMatchObject({ xp: 375, xpSemantics: 'FLAT' });
+  });
+
+  it('refuses XP outside the range of the difficulty', () => {
+    for (const xpPoints of [249, 501, 300.5]) {
+      const result = parseImport(
+        JSON.stringify({ ...file, settings: { ...file.settings, xpPoints } }),
+        catalogs,
+      );
+      expect(result.errors).toContain('challengeCreate.io.errors.xpPoints');
+    }
+  });
+
+  it('turns the multiplier of an older file into points', () => {
+    const legacy = (xpMultiplier: number): string =>
+      JSON.stringify({ ...file, settings: { ...file.settings, xpPoints: null, xpMultiplier } });
+
+    expect(parseImport(legacy(1.5), catalogs).values?.xp).toBe(375);
+    expect(parseImport(legacy(1), catalogs).values?.xp).toBeNull();
+  });
+
+  it('clamps legacy XP to the difficulty range and warns when adjusted', () => {
+    const legacy = (difficulty: string, xpMultiplier: number): string =>
+      JSON.stringify({
+        ...file,
+        difficulty,
+        settings: { ...file.settings, xpPoints: null, xpMultiplier },
+      });
+    const cases = [
+      ['MEDIUM', 0.5, 250],
+      ['MEDIUM', 3, 500],
+      ['ADVANCED', 0.5, 500],
+      ['BASIC', 3, 250],
+    ] as const;
+
+    for (const [difficulty, multiplier, expectedXp] of cases) {
+      const result = parseImport(legacy(difficulty, multiplier), catalogs);
+      expect(result.ok).toBe(true);
+      expect(result.values?.xp).toBe(expectedXp);
+      expect(result.warnings).toContain('challengeCreate.io.warnings.xpAdjusted');
+    }
+
+    const zeroMedium = parseImport(legacy('MEDIUM', 0), catalogs);
+    expect(zeroMedium.values?.xp).toBe(250);
+    expect(zeroMedium.warnings).toContain('challengeCreate.io.warnings.xpZeroAdjusted');
+    expect(zeroMedium.warnings).not.toContain('challengeCreate.io.warnings.xpAdjusted');
+
+    const zeroAdvanced = parseImport(legacy('ADVANCED', 0), catalogs);
+    expect(zeroAdvanced.values?.xp).toBe(500);
+    expect(zeroAdvanced.warnings).toContain('challengeCreate.io.warnings.xpZeroAdjusted');
+    expect(zeroAdvanced.warnings).not.toContain('challengeCreate.io.warnings.xpAdjusted');
+
+    const zeroBasic = parseImport(legacy('BASIC', 0), catalogs);
+    expect(zeroBasic.values?.xp).toBe(0);
+    expect(zeroBasic.warnings).not.toContain('challengeCreate.io.warnings.xpZeroAdjusted');
+    expect(zeroBasic.warnings).not.toContain('challengeCreate.io.warnings.xpAdjusted');
+
+    const inRange = parseImport(legacy('MEDIUM', 1.5), catalogs);
+    expect(inRange.values?.xp).toBe(375);
+    expect(inRange.warnings).not.toContain('challengeCreate.io.warnings.xpAdjusted');
+
+    const standard = parseImport(legacy('MEDIUM', 1), catalogs);
+    expect(standard.values?.xp).toBeNull();
+    expect(standard.warnings).not.toContain('challengeCreate.io.warnings.xpAdjusted');
+  });
+
+  it('accepts every two-decimal multiplier an older export could write', () => {
     const refused: number[] = [];
     for (let hundredths = 0; hundredths <= 1000; hundredths++) {
       const xpMultiplier = hundredths / 100;
-      const exported = exportChallenge({ ...formValues, xpMultiplier });
-      const result = parseImport(exported.json, catalogs);
-      if (!result.ok || result.values?.xpMultiplier !== xpMultiplier) refused.push(xpMultiplier);
+      const result = parseImport(
+        JSON.stringify({ ...file, settings: { ...file.settings, xpPoints: null, xpMultiplier } }),
+        catalogs,
+      );
+      if (!result.ok) refused.push(xpMultiplier);
     }
     expect(refused).toEqual([]);
   });
 
-  it('still refuses an XP multiplier with three decimals', () => {
-    const result = parseImport(
-      JSON.stringify({
-        ...file,
-        settings: { ...file.settings, xpPoints: null, xpMultiplier: 1.115 },
-      }),
-      catalogs,
-    );
-    expect(result.errors).toContain('challengeCreate.io.errors.xpMultiplier');
+  it('rejects legacy XP multipliers outside the old format domain', () => {
+    for (const xpMultiplier of [10.5, 1.234]) {
+      const result = parseImport(
+        JSON.stringify({ ...file, settings: { ...file.settings, xpPoints: null, xpMultiplier } }),
+        catalogs,
+      );
+      expect(result.ok).toBe(false);
+      expect(result.values).toBeNull();
+      expect(result.errors).toContain('challengeCreate.io.errors.xpConversion');
+    }
   });
 
   it('ignores the opening and due dates of an older file, even invalid ones', () => {

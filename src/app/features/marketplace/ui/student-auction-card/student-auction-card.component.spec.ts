@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericItemIcon } from '@2026-p4-fe/ui';
+import { GenericButton, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
@@ -163,11 +163,17 @@ describe('StudentAuctionCardComponent', () => {
     expect(el.textContent).not.toContain('marketplace.studentAuctions.withdraw');
   });
 
-  it('renders in row layout mode without errors', () => {
+  it('renders in row layout mode without errors and uses sm button size', () => {
+    const firstButton = (): GenericButton =>
+      fixture.debugElement.query(By.directive(GenericButton)).componentInstance as GenericButton;
+
+    expect(firstButton().size()).toBe('md');
+
     fixture.componentRef.setInput('layout', 'row');
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.auction.is-row')).toBeTruthy();
+    expect(firstButton().size()).toBe('sm');
   });
 });
