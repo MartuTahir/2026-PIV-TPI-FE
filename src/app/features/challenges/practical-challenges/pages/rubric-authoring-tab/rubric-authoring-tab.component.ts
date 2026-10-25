@@ -421,6 +421,7 @@ export class RubricAuthoringTabComponent {
     // The LLM intention from the create page is only a request: once per challenge, and once the
     // evaluator in force is known, it opens the same cost confirmation as choosing LLM by hand.
     effect(() => {
+      if (this.planMode) return;
       const challengeId = this.challengeId();
       const ai = this.aiEnabled();
       if (ai === undefined || this.handledChallengeId === challengeId) return;
