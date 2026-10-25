@@ -927,6 +927,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.saveError()).toContain('No se');
       expect(fixture.componentInstance.saveError()).toContain('compilaci');
       expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+      fixture.componentInstance.selectTab('execution');
+      fixture.detectChanges();
+      const alert = page().querySelector<HTMLElement>('generic-callout[role="alert"]');
+      expect(alert?.textContent).toContain('No se guardó');
+      expect(alert?.closest('.tab-panel')).toBeNull();
     });
 
     it('tells nothing and offers no new run for an algorithms challenge', () => {
@@ -1073,10 +1078,51 @@ describe('TemplateAuthoringV2PageComponent', () => {
       renderBugFixing();
 
       expect(text('[data-testid="bug-fix-preview-status"]')).toBe('Borrador: Estado no disponible');
-      expect(toast.error).toHaveBeenCalledWith(
-        'No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.',
+      expect(toast.error.mock.lastCall?.[0]).toContain(
+        'El servicio no pudo completar la solicitud',
       );
+      expect(text('[data-testid="bug-fix-preview-error"]')).toContain('Conservamos tu borrador');
       expect(rerunButton()?.disabled).toBe(false);
+    });
+
+    it('bounds a pending draft preview and keeps its timeout visible until a new result', async () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        givenRun({ status: 'READY' });
+        givenPreview({ status: 'PENDING' });
+        renderBugFixing(COMPLETE_DRAFT);
+
+        await vi.advanceTimersByTimeAsync(300_001);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.bugFixPreviewPending()).toBe(false);
+        expect(rerunButton()?.disabled).toBe(false);
+        expect(text('[data-testid="bug-fix-preview-error"]')).toContain('tiempo de espera');
+        expect(fixture.componentInstance.draftFiles().length).toBe(COMPLETE_DRAFT.length);
+
+        givenPreview({ previewId: 'preview-2', status: 'READY' });
+        fixture.detectChanges();
+        expect(page().querySelector('[data-testid="bug-fix-preview-error"]')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('shows stable compilation feedback persistently without exposing backend diagnostics', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'READY' });
+      givenPreview({
+        status: 'FAILED',
+        errorCode: 'PRACTICAL_BUG_FIX_PREVIEW_COMPILATION_FAILED',
+        reason: 'internal compiler diagnostics',
+      });
+      renderBugFixing(COMPLETE_DRAFT);
+
+      const message = text('[data-testid="bug-fix-preview-error"]');
+      expect(message).toContain('no compilan');
+      expect(message).not.toContain('internal compiler diagnostics');
+      expect(fixture.componentInstance.draftFiles().length).toBe(COMPLETE_DRAFT.length);
     });
 
     it('lists the tests of the saved validation outside the editor', () => {
