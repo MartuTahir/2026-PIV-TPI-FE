@@ -13,6 +13,7 @@ import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
+import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -29,6 +30,7 @@ interface WorldsInternals {
   lockMessage(sectionId: string): string | null;
   docking: WritableSignal<boolean>;
   enter(): void;
+  selectRoadmap(roadmapId: string): void;
 }
 
 /** Callbacks the page hands to the 3D engine on `init`. */
@@ -647,6 +649,53 @@ describe('WorldsComponent (island map)', () => {
       expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', COURSE_SEED_ID, open.id], {
         queryParams: { roadmap: 'r-practice' },
       });
+    });
+
+    /** Student roadmap list with two choices, so the selector can switch between them. */
+    function twoRoadmapChoices(): void {
+      vi.spyOn(TestBed.inject(CourseRoadmapsService), 'listResource').mockReturnValue({
+        value: signal([
+          { roadmapId: 'r-a', name: 'A' },
+          { roadmapId: 'r-b', name: 'B' },
+        ]),
+      } as unknown as ReturnType<CourseRoadmapsService['listResource']>);
+    }
+
+    it('enters a unit of the roadmap picked in the selector, not of the initial one', async () => {
+      routeRoadmapId = 'r-a';
+      const fixture = await create({ beforeCreate: twoRoadmapChoices });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+      const callbacks = mock3d.init.mock.calls[0][2] as EngineCallbacks;
+
+      comp.selectRoadmap('r-b');
+      await fixture.whenStable();
+      const [open] = comp.store.sections();
+      callbacks.onSelect(open.id);
+      comp.enter();
+
+      expect(navigateSpy).toHaveBeenLastCalledWith(['/roadmap/play', COURSE_SEED_ID, open.id], {
+        queryParams: { roadmap: 'r-b' },
+      });
+    });
+
+    it('reloads the roadmap picked in the selector when the course is updated', async () => {
+      routeRoadmapId = 'r-a';
+      const fixture = await create({ beforeCreate: twoRoadmapChoices });
+      await fixture.whenStable();
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+      comp.selectRoadmap('r-b');
+      const openSpy = vi.spyOn(comp.store, 'open');
+
+      TestBed.inject(SyncChannelService).broadcast({
+        type: 'course_updated',
+        courseId: COURSE_SEED_ID,
+      });
+
+      expect(openSpy).toHaveBeenCalledWith(COURSE_SEED_ID, 'r-b');
     });
 
     it('defaults to primary roadmap (null) when query param is absent', async () => {
