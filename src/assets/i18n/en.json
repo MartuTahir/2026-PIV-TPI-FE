@@ -396,7 +396,10 @@
       "PENDING_BLOCKING_QUIZZES": "Some students haven't submitted a quiz marked as blocking yet.",
       "OPEN_CHALLENGE_ATTEMPTS": "Some challenges still have open or ungraded attempts. Wait until they are closed and graded before archiving.",
       "PENDING_LLM_EVALUATIONS": "The evaluator still has attempts without a published grade. Wait until they are graded before archiving.",
-      "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "That invitation is no longer available: the teacher paused or changed the group. Refresh the list."
+      "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "That invitation is no longer available: the teacher paused or changed the group. Refresh the list.",
+      "ENGINE_CHALLENGE_UNAVAILABLE": "This challenge is not available to start an attempt right now.",
+      "PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED": "This challenge is not enabled yet: its author still has to approve the automatic grading.",
+      "ROADMAP_UNAVAILABLE": "We could not check whether you can start this challenge right now. Try again in a few minutes."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -1372,7 +1375,8 @@
         "correctionErrorBody": "No correction is available to inspect with your current access yet. This does not mean the student failed.",
         "technicalQuality": "Technical quality out of 100",
         "pending": "No result published",
-        "rubricScope": "Criteria stored with this correction, not the current challenge configuration"
+        "rubricScope": "Criteria stored with this correction, not the current challenge configuration",
+        "statementRegion": "Challenge statement"
       }
     },
     "help": {
@@ -1776,7 +1780,6 @@
         "factOne": "{{ count }} cited fact",
         "factMany": "{{ count }} cited facts",
         "confirm": "Affirm",
-        "appeal": "Mark as appealed",
         "discard": "Discard",
         "viewEvidence": "See the evidence"
       },
@@ -9470,7 +9473,8 @@
         "kpis": "Survey KPIs",
         "reportBuilder": "Report builder",
         "audit": "Audit",
-        "settings": "System settings"
+        "settings": "System settings",
+        "dashboards": "Dashboards"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -11225,6 +11229,68 @@
       "GREEN": "Low risk",
       "YELLOW": "Medium risk",
       "RED": "High risk"
+    },
+    "dashboards": {
+      "title": "Dashboards",
+      "subtitle": "Comprehensive visualization of academic, user, and economic indicators",
+      "tabs": {
+        "courses": "Courses",
+        "users": "Users",
+        "accounting": "Economy"
+      },
+      "courses": {
+        "title": "Course Metrics",
+        "caption": "Distribution and general status of courses and cohorts",
+        "totalCourses": "Total courses",
+        "activeCourses": "Active courses",
+        "plannedCourses": "Planned courses",
+        "finishedCourses": "Finished courses",
+        "statusChart": "Distribution by course status",
+        "statusCol": "Status",
+        "countCol": "Number of courses"
+      },
+      "userStatuses": {
+        "ACTIVE": "Active",
+        "PENDING_COURSE": "Pending course",
+        "PENDING_EMAIL": "Pending email",
+        "DEACTIVATED": "Deactivated",
+        "UNKNOWN": "Unknown"
+      },
+      "roles": {
+        "STUDENT": "Student",
+        "PROFESSOR": "Professor",
+        "GESTOR": "Manager",
+        "ADMIN": "Administrator",
+        "OTHER": "Other"
+      },
+      "courseStatuses": {
+        "ACTIVE": "Active",
+        "DRAFT": "Planned",
+        "ARCHIVED": "Finished"
+      },
+      "users": {
+        "title": "User Metrics",
+        "caption": "Account distribution by institutional role and activity status",
+        "totalUsers": "Total registered users",
+        "activeUsers": "Active users",
+        "roleDistribution": "Users by institutional role",
+        "statusDistribution": "Users by account status",
+        "roleCol": "Role",
+        "statusCol": "Status",
+        "countCol": "Total users",
+        "error": "Could not load user metrics."
+      },
+      "accounting": {
+        "title": "Economy Metrics",
+        "caption": "Consolidated summary of balances, currency circulation, and lives",
+        "totalCoins": "Total coins in circulation",
+        "totalLives": "Available lives",
+        "avgCoinsPerAccount": "Average coins per account",
+        "distributionChart": "Comparison of balances and lives by course",
+        "courseCol": "Course",
+        "coinsCol": "Available coins",
+        "livesCol": "Lives"
+      }
     }
   },
   "onboarding": {
@@ -16018,6 +16084,8 @@
         "loadTitle": "Could not load",
         "load": "Check the connection and try again.",
         "generic": "The operation could not be completed. Try again.",
+        "startFailed": "We could not start the calibration. Check the chosen rubric and Golden Set and try again.",
+        "activationFailed": "We could not activate this calibration. Check the state of the run and try again.",
         "versionsNotPublished": "The chosen rubric or Golden Set are not published versions of the course. Choose others.",
         "modelNotSelected": "There is no model for the Evaluator yet. Choose it in Course AI or ask an administrator.",
         "goldenSetIncomplete": "The Golden Set needs at least 3 cases with a teacher score in every rubric dimension.",
@@ -16546,7 +16614,9 @@
           "invalid": "The server rejected the rubric: {{ detail }}",
           "stale": "The rubric changed on another device or is no longer a draft. Reload it before going on.",
           "notPublishable": "The rubric is no longer a draft that can be published. Reload it.",
-          "nextConflict": "The next version could not be created: this is no longer the published version or someone just created another one. Reload to see its state."
+          "nextConflict": "The next version could not be created: this is no longer the published version or someone just created another one. Reload to see its state.",
+          "createInvalid": "The server rejected the challenge rubric. Check the details and try again.",
+          "createFailed": "Could not create the challenge rubric. Try again in a few minutes."
         }
       }
     },
@@ -17030,15 +17100,16 @@
   "practicalFrontend": {
     "label": "Frontend",
     "options": {
-      "none": "No frontend",
+      "none": "None",
       "angular": "Angular",
       "typescript": "TypeScript",
       "javascript": "JavaScript",
-      "static": "Static (HTML/CSS)"
+      "static": "Static"
     },
     "rejected": "The selected frontend can only be used with Java challenges. Choose Java or \"No frontend\".",
     "badge": "Frontend: {{ kind }}",
-    "emptyFolder": "The challenge uses {{ kind }} but does not have any files in frontend/ yet. Create the frontend files inside that folder."
+    "emptyFolder": "The challenge uses {{ kind }} but does not have any files in frontend/ yet. Create the frontend files inside that folder.",
+    "hint": "Frontend framework or technology used with the selected language."
   },
   "writeError": {
     "http": "{{ action }} failed (HTTP {{ status }}).",
@@ -18435,9 +18506,23 @@
     "positionEnd": "Last in the unit (after “{{ name }}”)"
   },
   "courseMap": {
+    "zoneInCourses": "This subsection comes from General: its name is edited and it is deleted there.",
+    "newNodeHereZone": "+ Node in this subsection",
+    "subsectionBadge": "Subsection",
+    "backToSection": "Back to {{ name }}",
+    "subsectionsTitle": "Subsections ({{ n }})",
+    "subsectionsAria": "Subsections of {{ name }}",
+    "subsectionsEmpty": "It has no subsections yet.",
+    "subsectionMeta": "Nodes: {{ nodes }} · Subsections: {{ zones }}",
+    "renameZone": "Edit name",
+    "renameZoneOf": "Edit the name of {{ name }}",
+    "saveZoneName": "Save name",
+    "zoneDeleteTitle": "Delete the subsection?",
+    "zoneDeleteMessage": "«{{ name }}» and its nodes are removed.",
+    "zoneDeleteInnerFirst": "To delete it, first delete the subsections inside it.",
     "zoneRules": "Rules",
     "zoneRulesOf": "Rules of the zone {{ name }}",
-    "newZone": "+ Zone",
+    "newZone": "+ Subsection",
     "newZoneOf": "New zone of {{ name }}",
     "zoneName": "Zone name",
     "zoneNameHint": "Between {{ min }} and {{ max }} characters",
@@ -18560,11 +18645,7 @@
     "shortcutsButton": "Keyboard shortcuts",
     "mentorAdvice": "Complete activities in order to reinforce your knowledge before the next challenge.",
     "nodesBadgeLabel": "{{ n }} nodes",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}",
-    "subsections": "Subsections of the unit",
-    "subsectionNodes": "{{ name }} · Nodes: {{ n }}",
-    "newNodeInSubsection": "+ Challenge",
-    "newNodeInSubsectionOf": "Add a challenge to the subsection {{ name }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}"
   },
   "entityEditor": {
     "challengeList": {
@@ -19495,7 +19576,8 @@
       "cooldown": "You cannot open another attempt yet. Wait a few minutes and try again.",
       "unavailable": "The challenge service is not responding right now. Try again in a few seconds.",
       "generic": "There was a problem preparing your attempt. Try again in a few moments.",
-      "gitNotConfigured": "You must set up your {{ provider }} account first."
+      "gitNotConfigured": "You must set up your {{ provider }} account first.",
+      "preparing": "This challenge is still being prepared. Try again in a minute or two."
     }
   },
   "workspaceStatus": {
@@ -24358,7 +24440,7 @@
       "backendReason": "Backend reason:",
       "needsRubric": "The LLM evaluator needs a saved rubric for this challenge. Save the criteria first and try again.",
       "preparingTitle": "Review the LLM rubric before turning it on",
-      "preparingBody": "The evaluator stays on the internal engine. Adjust the criteria and save the rubric: saving it turns the LLM evaluator on for new attempts.",
+      "preparingBody": "The evaluator is still the internal engine. Adjust the criteria and save the rubric: then you will review and approve the prompt, and only then is the LLM evaluator activated for new attempts.",
       "activated": "LLM evaluator enabled for new attempts.",
       "deactivated": "The challenge is back on the internal engine.",
       "unsavedTitle": "Save or discard the rubric changes first",
@@ -24443,6 +24525,13 @@
       "chartSummary": "{{ count }} values, maximum {{ max }}",
       "labelColumn": "Category",
       "valueColumn": "Value",
+      "views": {
+        "donut": "Pie",
+        "barVertical": "Vertical",
+        "barHorizontal": "Horizontal",
+        "line": "Line",
+        "table": "Accessible table"
+      },
       "actions": {
         "exportCsv": "Download CSV",
         "refresh": "Refresh data",
@@ -24887,7 +24976,8 @@
         "retiredLanguage": "The imported language is retired; choose a current one before saving.",
         "retiredModality": "The imported modality is retired; choose a current one before saving.",
         "unknownLanguage": "The imported language is not in the catalog; choose a current language before saving.",
-        "unknownModality": "The imported modality is not in the catalog; choose a current modality before saving."
+        "unknownModality": "The imported modality is not in the catalog; choose a current modality before saving.",
+        "unknownFrontend": "The imported frontend is not available for this language; no frontend was selected."
       },
       "dropTitle": "Drop the .json here",
       "dropOrChoose": "or choose it",
@@ -25183,6 +25273,68 @@
     "table": {
       "actions": "Actions",
       "empty": "No results"
+    }
+  },
+  "llmPromptApproval": {
+    "title": "Review and approve the grading prompt",
+    "subtitle": "This is what is sent to the AI to grade the submissions of this challenge.",
+    "close": "Close",
+    "later": "Not now",
+    "approve": "Approve this prompt",
+    "approving": "Approving…",
+    "approved": "Prompt approved. The LLM evaluator can now be used on this challenge.",
+    "confirm": "I read the full prompt and I agree with it",
+    "confirmHint": "You approve this exact version. If you change the rubric, you will have to approve it again.",
+    "private": "Only you can see this",
+    "template": "Template: {{ version }}",
+    "fingerprint": "Fingerprint: {{ value }}…",
+    "why": {
+      "title": "Why you have to approve it",
+      "body": "The LLM evaluator grades with this prompt. Until you approve it, it cannot be activated and no new LLM attempts can start. Approving changes neither your rubric nor the attempts that already exist."
+    },
+    "stale": {
+      "title": "The rubric changed while you were reviewing",
+      "body": "We loaded the latest version. Review it again before approving: nothing was approved from the previous one."
+    },
+    "empty": {
+      "title": "There is no saved rubric yet",
+      "body": "Save the LLM evaluator criteria first. Then you can review and approve the prompt."
+    },
+    "document": {
+      "label": "Full prompt",
+      "intro": "This is the full prompt, written in Markdown, as the AI reads it. The only thing that changes in each grading is the data in the last section.",
+      "rules": "Platform rules",
+      "criteria": "What it has to evaluate",
+      "guidance": "Your private instructions",
+      "data": "Data of each grading",
+      "dataBody": "Each grading adds this data, which the system fills in with what the student submitted and the result of their tests:"
+    },
+    "criteria": {
+      "weight": "Weight {{ weight }} %"
+    },
+    "placeholders": {
+      "attempt_language": "Student language",
+      "attempt_frozen_statement": "Challenge statement",
+      "attempt_file_path": "Name of each file",
+      "attempt_file_content": "Code of each file",
+      "sandbox_tests_total": "Tests run",
+      "sandbox_case_outcomes_reported": "Test cases reported",
+      "sandbox_case_outcomes_passed": "Cases that passed",
+      "sandbox_case_outcomes_timed_out": "Cases that exceeded the time limit",
+      "refactoring": "Refactoring measure"
+    },
+    "errors": {
+      "loadTitle": "We could not load the prompt",
+      "loadBody": "The saved prompt could not be read. Try again.",
+      "retry": "Retry",
+      "approve": "The prompt could not be approved. Try again.",
+      "forbidden": "Only the creator of the challenge can approve its prompt."
+    },
+    "pending": {
+      "title": "The prompt still needs approval",
+      "activateBody": "The LLM evaluator is not activated until you approve the prompt. Meanwhile the challenge keeps using the internal engine.",
+      "keepBody": "New attempts of this challenge cannot start until you approve the prompt of the saved rubric.",
+      "review": "Review and approve"
     }
   }
 }

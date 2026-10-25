@@ -396,7 +396,10 @@
       "PENDING_BLOCKING_QUIZZES": "Hay alumnos que todavía no entregaron un cuestionario marcado como bloqueante.",
       "OPEN_CHALLENGE_ATTEMPTS": "Hay desafíos con intentos abiertos o sin calificar. Esperá a que se cierren y se califiquen antes de archivar.",
       "PENDING_LLM_EVALUATIONS": "El evaluador todavía tiene intentos sin nota publicada. Esperá a que se califiquen antes de archivar.",
-      "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "Esa invitación ya no está disponible: el docente pausó o cambió el grupo. Actualizá la lista."
+      "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "Esa invitación ya no está disponible: el docente pausó o cambió el grupo. Actualizá la lista.",
+      "ENGINE_CHALLENGE_UNAVAILABLE": "Este desafío no está disponible para empezar un intento en este momento.",
+      "PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED": "Este desafío todavía no está habilitado: falta que su autor apruebe la corrección automática.",
+      "ROADMAP_UNAVAILABLE": "No pudimos comprobar si podés empezar este desafío ahora. Probá de nuevo en unos minutos."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -1372,7 +1375,8 @@
         "correctionErrorBody": "Todavía no hay una corrección disponible para consultar con tu acceso actual. Esto no indica que el alumno haya fallado.",
         "technicalQuality": "Puntaje técnico sobre 100",
         "pending": "Sin resultado publicado",
-        "rubricScope": "Criterios guardados con esta corrección, no la configuración actual del desafío"
+        "rubricScope": "Criterios guardados con esta corrección, no la configuración actual del desafío",
+        "statementRegion": "Consigna del desafío"
       }
     },
     "help": {
@@ -1776,7 +1780,6 @@
         "factOne": "{{ count }} hecho citado",
         "factMany": "{{ count }} hechos citados",
         "confirm": "Afirmar",
-        "appeal": "Marcar apelada",
         "discard": "Descartar",
         "viewEvidence": "Ver evidencia"
       },
@@ -9470,7 +9473,8 @@
         "kpis": "KPIs de encuestas",
         "reportBuilder": "Constructor de reportes",
         "audit": "Auditoría",
-        "settings": "Configuración del sistema"
+        "settings": "Configuración del sistema",
+        "dashboards": "Dashboards"
       },
       "screens": {
         "parameterHistory": "Historial de {{ name }}",
@@ -11225,6 +11229,68 @@
       "GREEN": "Riesgo bajo",
       "YELLOW": "Riesgo medio",
       "RED": "Riesgo alto"
+    },
+    "dashboards": {
+      "title": "Dashboards",
+      "subtitle": "Visualización integral de indicadores académicos, usuarios y economía",
+      "tabs": {
+        "courses": "Cursos",
+        "users": "Usuarios",
+        "accounting": "Economía"
+      },
+      "courses": {
+        "title": "Métricas de Cursos",
+        "caption": "Distribución y estado general de los cursos y cohortes",
+        "totalCourses": "Total de cursos",
+        "activeCourses": "Cursos activos",
+        "plannedCourses": "Cursos planificados",
+        "finishedCourses": "Cursos finalizados",
+        "statusChart": "Distribución por estado de cursos",
+        "statusCol": "Estado",
+        "countCol": "Cantidad de cursos"
+      },
+      "userStatuses": {
+        "ACTIVE": "Activo",
+        "PENDING_COURSE": "Pendiente de curso",
+        "PENDING_EMAIL": "Pendiente de email",
+        "DEACTIVATED": "Desactivado",
+        "UNKNOWN": "Desconocido"
+      },
+      "roles": {
+        "STUDENT": "Estudiante",
+        "PROFESSOR": "Profesor",
+        "GESTOR": "Gestor",
+        "ADMIN": "Administrador",
+        "OTHER": "Otro"
+      },
+      "courseStatuses": {
+        "ACTIVE": "Activo",
+        "DRAFT": "Planificado",
+        "ARCHIVED": "Finalizado"
+      },
+      "users": {
+        "title": "Métricas de Usuarios",
+        "caption": "Distribución de cuentas por rol institucional y estado de actividad",
+        "totalUsers": "Total de usuarios registrados",
+        "activeUsers": "Usuarios activos",
+        "roleDistribution": "Usuarios por rol institucional",
+        "statusDistribution": "Usuarios por estado de cuenta",
+        "roleCol": "Rol",
+        "statusCol": "Estado",
+        "countCol": "Total usuarios",
+        "error": "No se pudieron cargar las métricas de usuarios."
+      },
+      "accounting": {
+        "title": "Métricas de Economía",
+        "caption": "Resumen consolidado de balances, circulación de monedas y vidas",
+        "totalCoins": "Monedas totales en circulación",
+        "totalLives": "Vidas disponibles",
+        "avgCoinsPerAccount": "Promedio de monedas por cuenta",
+        "distributionChart": "Comparativa de saldos y vidas por curso",
+        "courseCol": "Curso",
+        "coinsCol": "Monedas disponibles",
+        "livesCol": "Vidas"
+      }
     }
   },
   "onboarding": {
@@ -16018,6 +16084,8 @@
         "loadTitle": "No se pudo cargar",
         "load": "Revisá la conexión e intentá de nuevo.",
         "generic": "No se pudo completar la operación. Intentá de nuevo.",
+        "startFailed": "No pudimos iniciar la calibración. Revisá la rúbrica y el Golden Set elegidos e intentá de nuevo.",
+        "activationFailed": "No pudimos activar esta calibración. Revisá el estado de la corrida e intentá de nuevo.",
         "versionsNotPublished": "La rúbrica o el Golden Set elegidos no son versiones publicadas del curso. Elegí otras.",
         "modelNotSelected": "Todavía no hay un modelo para el Evaluador. Elegilo en IA del curso o pedíselo a un administrador.",
         "goldenSetIncomplete": "El Golden Set necesita al menos 3 casos con nota del docente en todas las dimensiones de la rúbrica.",
@@ -16546,7 +16614,9 @@
           "invalid": "El servidor rechazó la rúbrica: {{ detail }}",
           "stale": "La rúbrica cambió en otro dispositivo o ya no es un borrador. Recargala antes de seguir.",
           "notPublishable": "La rúbrica ya no es un borrador que se pueda publicar. Recargala.",
-          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado."
+          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado.",
+          "createInvalid": "El servidor rechazó la rúbrica del desafío. Revisá los datos e intentá de nuevo.",
+          "createFailed": "No se pudo crear la rúbrica del desafío. Probá de nuevo en unos minutos."
         }
       }
     },
@@ -17030,15 +17100,16 @@
   "practicalFrontend": {
     "label": "Frontend",
     "options": {
-      "none": "Sin frontend",
+      "none": "Ninguno",
       "angular": "Angular",
       "typescript": "TypeScript",
       "javascript": "JavaScript",
-      "static": "Estático (HTML/CSS)"
+      "static": "Estático"
     },
     "rejected": "El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».",
     "badge": "Frontend: {{ kind }}",
-    "emptyFolder": "El desafío usa {{ kind }} pero todavía no tiene archivos en frontend/. Creá los archivos del frontend dentro de esa carpeta."
+    "emptyFolder": "El desafío usa {{ kind }} pero todavía no tiene archivos en frontend/. Creá los archivos del frontend dentro de esa carpeta.",
+    "hint": "Framework o tecnología de frontend que se usa con el lenguaje seleccionado."
   },
   "writeError": {
     "http": "{{ action }} falló (HTTP {{ status }}).",
@@ -18435,9 +18506,23 @@
     "positionEnd": "Último de la unidad (después de «{{ name }}»)"
   },
   "courseMap": {
+    "zoneInCourses": "Esta subsección viene de General: su nombre se edita y se borra allá.",
+    "newNodeHereZone": "+ Nodo en esta subsección",
+    "subsectionBadge": "Subsección",
+    "backToSection": "Volver a {{ name }}",
+    "subsectionsTitle": "Subsecciones ({{ n }})",
+    "subsectionsAria": "Subsecciones de {{ name }}",
+    "subsectionsEmpty": "Todavía no tiene subsecciones.",
+    "subsectionMeta": "Nodos: {{ nodes }} · Subsecciones: {{ zones }}",
+    "renameZone": "Editar nombre",
+    "renameZoneOf": "Editar el nombre de {{ name }}",
+    "saveZoneName": "Guardar nombre",
+    "zoneDeleteTitle": "¿Borrar la subsección?",
+    "zoneDeleteMessage": "Se dan de baja «{{ name }}» y sus nodos.",
+    "zoneDeleteInnerFirst": "Para borrarla, primero borrá las subsecciones que tiene adentro.",
     "zoneRules": "Reglas",
     "zoneRulesOf": "Reglas de la zona {{ name }}",
-    "newZone": "+ Zona",
+    "newZone": "+ Subsección",
     "newZoneOf": "Nueva zona de {{ name }}",
     "zoneName": "Nombre de la zona",
     "zoneNameHint": "Entre {{ min }} y {{ max }} caracteres",
@@ -18560,11 +18645,7 @@
     "shortcutsButton": "Atajos de teclado",
     "mentorAdvice": "Completá las actividades en orden para consolidar tus conocimientos antes del próximo desafío.",
     "nodesBadgeLabel": "{{ n }} nodos",
-    "unitFlowLabel": "U{{ from }} → U{{ to }}",
-    "subsections": "Subsecciones de la unidad",
-    "subsectionNodes": "{{ name }} · Nodos: {{ n }}",
-    "newNodeInSubsection": "+ Desafío",
-    "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}"
+    "unitFlowLabel": "U{{ from }} → U{{ to }}"
   },
   "entityEditor": {
     "challengeList": {
@@ -19495,7 +19576,8 @@
       "cooldown": "Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.",
       "unavailable": "El servicio de desafíos no responde en este momento. Probá de nuevo en unos segundos.",
       "generic": "Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.",
-      "gitNotConfigured": "Debés configurar tu cuenta de {{ provider }} primero."
+      "gitNotConfigured": "Debés configurar tu cuenta de {{ provider }} primero.",
+      "preparing": "Este desafío todavía se está preparando. Probá de nuevo en uno o dos minutos."
     }
   },
   "workspaceStatus": {
@@ -24358,7 +24440,7 @@
       "backendReason": "Motivo del backend:",
       "needsRubric": "El evaluador LLM necesita una rúbrica guardada para este desafío. Guardá los criterios primero y volvé a intentar.",
       "preparingTitle": "Revisá la rúbrica LLM antes de activarla",
-      "preparingBody": "El evaluador sigue en el motor interno. Ajustá los criterios y guardá la rúbrica: al guardarla se activa el evaluador LLM para los intentos nuevos.",
+      "preparingBody": "El evaluador sigue en el motor interno. Ajustá los criterios y guardá la rúbrica: después vas a revisar y aprobar el prompt, y recién ahí se activa el evaluador LLM para los intentos nuevos.",
       "activated": "Evaluador LLM activado para los intentos nuevos.",
       "deactivated": "El desafío vuelve al motor interno.",
       "unsavedTitle": "Guardá o descartá los cambios de la rúbrica primero",
@@ -24443,6 +24525,13 @@
       "chartSummary": "{{ count }} valores, máximo {{ max }}",
       "labelColumn": "Categoría",
       "valueColumn": "Valor",
+      "views": {
+        "donut": "Torta",
+        "barVertical": "Barras",
+        "barHorizontal": "Horizontal",
+        "line": "Línea",
+        "table": "Tabla accesible"
+      },
       "actions": {
         "exportCsv": "Descargar CSV",
         "refresh": "Actualizar datos",
@@ -24887,7 +24976,8 @@
         "retiredLanguage": "El lenguaje importado está retirado; elegí uno vigente antes de guardar.",
         "retiredModality": "La modalidad importada está retirada; elegí una vigente antes de guardar.",
         "unknownLanguage": "El lenguaje importado no está en el catálogo; elegí uno vigente antes de guardar.",
-        "unknownModality": "La modalidad importada no está en el catálogo; elegí una vigente antes de guardar."
+        "unknownModality": "La modalidad importada no está en el catálogo; elegí una vigente antes de guardar.",
+        "unknownFrontend": "El frontend importado no está disponible para este lenguaje; se seleccionó «Ninguno»."
       },
       "dropTitle": "Arrastrá el .json acá",
       "dropOrChoose": "o elegilo",
@@ -25183,6 +25273,68 @@
     "table": {
       "actions": "Acciones",
       "empty": "Sin resultados"
+    }
+  },
+  "llmPromptApproval": {
+    "title": "Revisá y aprobá el prompt de corrección",
+    "subtitle": "Esto es lo que se le envía a la IA para corregir las entregas de este desafío.",
+    "close": "Cerrar",
+    "later": "Ahora no",
+    "approve": "Aprobar este prompt",
+    "approving": "Aprobando…",
+    "approved": "Prompt aprobado. El evaluador LLM ya puede usarse en este desafío.",
+    "confirm": "Leí el prompt completo y estoy de acuerdo",
+    "confirmHint": "Aprobás esta versión exacta. Si cambiás la rúbrica, vas a tener que aprobarla de nuevo.",
+    "private": "Solo lo ves vos",
+    "template": "Plantilla: {{ version }}",
+    "fingerprint": "Huella: {{ value }}…",
+    "why": {
+      "title": "Por qué tenés que aprobarlo",
+      "body": "El evaluador LLM corrige con este prompt. Hasta que lo apruebes no se puede activar ni empezar intentos nuevos con LLM. Aprobar no cambia tu rúbrica ni los intentos que ya existen."
+    },
+    "stale": {
+      "title": "La rúbrica cambió mientras revisabas",
+      "body": "Cargamos la versión más reciente. Revisala de nuevo antes de aprobar: no se aprobó nada de la anterior."
+    },
+    "empty": {
+      "title": "Todavía no hay una rúbrica guardada",
+      "body": "Guardá los criterios del evaluador LLM primero. Después vas a poder revisar y aprobar el prompt."
+    },
+    "document": {
+      "label": "Prompt completo",
+      "intro": "Este es el prompt completo, escrito en Markdown, tal como lo lee la IA. Lo único que cambia en cada corrección son los datos de la última sección.",
+      "rules": "Reglas de la plataforma",
+      "criteria": "Qué tiene que evaluar",
+      "guidance": "Tus instrucciones privadas",
+      "data": "Datos de cada corrección",
+      "dataBody": "A cada corrección se le suman estos datos, que completa el sistema con lo que entregó el alumno y con el resultado de sus pruebas:"
+    },
+    "criteria": {
+      "weight": "Peso {{ weight }} %"
+    },
+    "placeholders": {
+      "attempt_language": "Lenguaje del alumno",
+      "attempt_frozen_statement": "Consigna del desafío",
+      "attempt_file_path": "Nombre de cada archivo",
+      "attempt_file_content": "Código de cada archivo",
+      "sandbox_tests_total": "Pruebas ejecutadas",
+      "sandbox_case_outcomes_reported": "Casos de prueba informados",
+      "sandbox_case_outcomes_passed": "Casos que pasaron",
+      "sandbox_case_outcomes_timed_out": "Casos que excedieron el tiempo",
+      "refactoring": "Medida de refactorización"
+    },
+    "errors": {
+      "loadTitle": "No pudimos cargar el prompt",
+      "loadBody": "No se pudo leer el prompt guardado. Probá de nuevo.",
+      "retry": "Reintentar",
+      "approve": "No se pudo aprobar el prompt. Probá de nuevo.",
+      "forbidden": "Solo quien creó el desafío puede aprobar su prompt."
+    },
+    "pending": {
+      "title": "Falta aprobar el prompt",
+      "activateBody": "El evaluador LLM no se activa hasta que apruebes el prompt. Mientras tanto el desafío sigue con el motor interno.",
+      "keepBody": "Los intentos nuevos de este desafío no pueden empezar hasta que apruebes el prompt de la rúbrica guardada.",
+      "review": "Revisar y aprobar"
     }
   }
 }

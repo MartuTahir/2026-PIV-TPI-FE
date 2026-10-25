@@ -5,6 +5,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -88,6 +89,7 @@ import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help
 import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { PickTileDirective } from './pick-tile.directive';
 
 /**
  * Available items shown at once when the list cannot measure the room it has (a test, a phone with
@@ -137,6 +139,7 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     AnnouncePaginationDirective,
     TPipe,
     CdkConnectedOverlay,
+    PickTileDirective,
     CdkDrag,
     CdkDropList,
     CdkDropListGroup,
@@ -175,6 +178,12 @@ export class EconomyInventoryComponent {
 
   constructor() {
     afterNextRender(() => this.fitPageToList());
+    // A picked item whose tile is not drawn (another page, also when a resized window changes the
+    // page size) is let go: it would hide its popup and still go to the next free slot pressed.
+    // Checked after rendering, once the tiles of the new page are there.
+    afterRenderEffect(() => {
+      if (this.picked() && !this.popupAnchor()) untracked(() => this.picked.set(null));
+    });
   }
 
   /** A computed so the resets below only follow the id, not every refresh of the course. */
@@ -202,10 +211,16 @@ export class EconomyInventoryComponent {
   });
 
   /** Every tile drawn in the list, each marked with the item it picks. */
-  private readonly poolTiles = viewChildren('pickTile', { read: ElementRef<HTMLElement> });
+  private readonly poolTiles = viewChildren(PickTileDirective);
 
   /** The backpack, which draws the tiles of the slots. */
   private readonly suitcase = viewChild(InventorySuitcaseComponent);
+
+  /** Each drawn tile by the item it picks; it follows the keys, so a reused tile is found again. */
+  private readonly tileByKey = computed(() => {
+    const tiles = [...this.poolTiles(), ...(this.suitcase()?.tiles() ?? [])];
+    return new Map(tiles.map(tile => [tile.key(), tile.element] as const));
+  });
 
   /**
    * Tile of the picked item drawn now; the popup hangs from it and focus returns to it. It follows
@@ -215,10 +230,7 @@ export class EconomyInventoryComponent {
     const picked = this.picked();
     if (!picked) return null;
     const key = picked.from === 'pool' ? `pool:${picked.itemId}` : `slot:${picked.instanceId}`;
-    const tiles = [...this.poolTiles(), ...(this.suitcase()?.tiles() ?? [])].map(
-      tile => tile.nativeElement as HTMLElement,
-    );
-    return tiles.find(tile => tile.getAttribute('data-pick') === key) ?? null;
+    return this.tileByKey().get(key) ?? null;
   });
 
   /** Popup of the picked item, to move the focus into it. */
