@@ -61,6 +61,18 @@ export interface MessageRequestPage {
   readonly totalElements: number;
 }
 
+/**
+ * Body of `POST /api/notifications/chat/requests`.
+ * Opens a request for someone the caller has not written to yet. The room stays closed
+ * until that person accepts.
+ */
+export interface CreateMessageRequest {
+  readonly peerId: string;
+  readonly courseId: string | null;
+  /** Optional first line shown before the other person accepts. */
+  readonly preview: string | null;
+}
+
 /** Answer to accepting a message request: the room both people may now write in. */
 export interface MessageRequestOutcome {
   readonly requestId: string;
@@ -75,6 +87,22 @@ export const FRIEND_GROUP_TITLE_MAX_LENGTH = 120;
  * backend refuses more.
  */
 export const FRIEND_GROUP_MAX_MEMBERS = 50;
+
+/** One person a broadcast reaches, in the course room that person shares with the sender. */
+export interface BroadcastRecipient {
+  readonly userId: string;
+  readonly courseId: string;
+}
+
+/**
+ * Body of `POST /api/notifications/chat/broadcasts`.
+ * Sends the same private text to each recipient and stores it in the history.
+ */
+export interface CreateBroadcastRequest {
+  readonly name: string;
+  readonly body: string;
+  readonly recipients: readonly BroadcastRecipient[];
+}
 
 /** Body of `POST /api/notifications/chat/groups`: a name and the people to invite (HU-06). */
 export interface CreateFriendGroupRequest {

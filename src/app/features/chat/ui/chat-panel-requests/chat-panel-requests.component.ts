@@ -20,33 +20,29 @@ import {
   template: `
     <div class="requests">
       <div class="requests-folders" role="group" [attr.aria-label]="'chat.requests.folders' | t">
-        <div class="requests-folder-track">
-          <generic-button
-            class="folder-chip folder-inbox"
-            variant="ghost"
-            size="sm"
-            type="button"
-            [attr.aria-pressed]="folder() === 'INBOX'"
-            (click)="pickFolder('INBOX')"
-          >
-            {{ 'chat.requests.inbox' | t }}
-          </generic-button>
-          <generic-button
-            class="folder-chip folder-spam"
-            variant="ghost"
-            size="sm"
-            type="button"
-            [attr.aria-pressed]="folder() === 'SPAM'"
-            (click)="pickFolder('SPAM')"
-          >
-            {{ 'chat.requests.spam' | t }}
-            @if (spamCount() > 0) {
-              <span class="folder-count">{{ spamCount() }}</span>
-            }
-          </generic-button>
-          <span class="requests-folder-slot" aria-hidden="true"></span>
-        </div>
-        <span class="requests-folder-plus" aria-hidden="true"></span>
+        <generic-button
+          class="folder-chip folder-inbox"
+          variant="ghost"
+          size="sm"
+          type="button"
+          [attr.aria-pressed]="folder() === 'INBOX'"
+          (click)="pickFolder('INBOX')"
+        >
+          {{ 'chat.requests.inbox' | t }}
+        </generic-button>
+        <generic-button
+          class="folder-chip folder-spam"
+          variant="ghost"
+          size="sm"
+          type="button"
+          [attr.aria-pressed]="folder() === 'SPAM'"
+          (click)="pickFolder('SPAM')"
+        >
+          {{ 'chat.requests.spam' | t }}
+          @if (spamCount() > 0) {
+            <span class="folder-count">{{ spamCount() }}</span>
+          }
+        </generic-button>
       </div>
 
       <div class="requests-heading">
@@ -154,32 +150,20 @@ import {
       padding: var(--space-2);
     }
 
-    /* Recibidas lines up with Individuales and SPAM with Grupales. The spacer matches the +. */
+    /* Recibidas and SPAM share the whole row. */
     .requests-folders {
       display: flex;
-      align-items: center;
+      align-items: stretch;
+      width: 100%;
       gap: var(--space-2);
       border: 0;
       background: transparent;
     }
 
-    .requests-folder-track {
-      display: flex;
-      flex: 1 1 auto;
-      gap: var(--space-1);
-      min-width: 0;
-    }
-
-    .folder-chip,
-    .requests-folder-slot {
+    .folder-chip {
       display: block;
       flex: 1 1 0;
       min-width: 0;
-    }
-
-    .requests-folder-plus {
-      flex: 0 0 2rem;
-      width: 2rem;
     }
 
     .folder-chip {

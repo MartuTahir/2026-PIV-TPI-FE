@@ -87,9 +87,7 @@ export class NotificationMuteComponent {
   }
 
   protected label(): string {
-    const key = this.muted()
-      ? 'notifications.mute.unmute'
-      : 'notifications.mute.mute';
+    const key = this.muted() ? 'notifications.mute.unmute' : 'notifications.mute.mute';
     return this.i18n.t(key);
   }
 

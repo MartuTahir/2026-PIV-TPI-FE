@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -9,7 +9,6 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericSkeleton,
-  GenericText,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -25,7 +24,6 @@ import { WellbeingService } from '../../data-access/wellbeing.service';
 import { componentIsWeak, feedbackView, localeOf } from '../../data-access/wellbeing.view';
 import { WellbeingFeedbackCardComponent } from '../../ui/wellbeing-feedback-card/wellbeing-feedback-card.component';
 import { WellbeingHeroComponent } from '../../ui/wellbeing-hero/wellbeing-hero.component';
-import { WellbeingInfoDrawerComponent } from '../../ui/wellbeing-info-drawer/wellbeing-info-drawer.component';
 import { WellbeingPillarCardComponent } from '../../ui/wellbeing-pillar-card/wellbeing-pillar-card.component';
 import { WellbeingRadarComponent } from '../../ui/wellbeing-radar/wellbeing-radar.component';
 import { WellbeingTrendComponent } from '../../ui/wellbeing-trend/wellbeing-trend.component';
@@ -52,12 +50,10 @@ function httpStatus(error: unknown): number | null {
     GenericEmptyState,
     GenericIcon,
     GenericSkeleton,
-    GenericText,
     GenericTitle,
     TPipe,
     WellbeingFeedbackCardComponent,
     WellbeingHeroComponent,
-    WellbeingInfoDrawerComponent,
     WellbeingPillarCardComponent,
     WellbeingRadarComponent,
     WellbeingTrendComponent,
@@ -68,30 +64,6 @@ function httpStatus(error: unknown): number | null {
         <div class="page-titles">
           <p class="eyebrow">{{ 'wellbeing.eyebrow' | t }}</p>
           <generic-title [level]="1">{{ 'wellbeing.title' | t }}</generic-title>
-          <generic-text [muted]="true">{{ 'wellbeing.subtitle' | t }}</generic-text>
-        </div>
-
-        <div class="head-actions">
-          <generic-button
-            variant="ghost"
-            size="lg"
-            type="button"
-            iconOnly
-            [ariaLabel]="'wellbeing.info.open' | t"
-            [ariaExpanded]="infoOpen()"
-            (click)="infoOpen.set(true)"
-          >
-            <span class="info-trigger" aria-hidden="true">!</span>
-          </generic-button>
-          <generic-button
-            variant="ghost"
-            size="lg"
-            type="button"
-            [disabled]="isRefreshing()"
-            (click)="refresh()"
-          >
-            {{ (isRefreshing() ? 'wellbeing.refreshing' : 'wellbeing.refresh') | t }}
-          </generic-button>
         </div>
       </header>
 
@@ -190,8 +162,6 @@ function httpStatus(error: unknown): number | null {
         </div>
       }
     </section>
-
-    <app-wellbeing-info-drawer [(open)]="infoOpen" />
   `,
   styles: `
     :host {
@@ -226,21 +196,6 @@ function httpStatus(error: unknown): number | null {
       font-weight: 700;
       letter-spacing: 0.12em;
       text-transform: uppercase;
-    }
-
-    .head-actions {
-      display: flex;
-      align-items: stretch;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-
-    .info-trigger {
-      display: block;
-      font-family: var(--font-display);
-      font-size: var(--fs-h3);
-      font-weight: 800;
-      line-height: 1;
     }
 
     .dashboard {
@@ -349,10 +304,6 @@ function httpStatus(error: unknown): number | null {
         flex-direction: column;
       }
 
-      .head-actions {
-        flex-direction: column;
-      }
-
       .dashboard__feedback,
       .skeleton-row {
         grid-template-columns: minmax(0, 1fr);
@@ -374,8 +325,6 @@ function httpStatus(error: unknown): number | null {
 })
 export class WellbeingPageComponent {
   readonly cohortId = input.required<string>();
-  readonly infoOpen = signal(false);
-
   private readonly service = inject(WellbeingService);
   private readonly petService = inject(WellbeingPetService);
   private readonly cohortContext = inject(CohortContextFacade);
@@ -388,7 +337,6 @@ export class WellbeingPageComponent {
   );
   readonly isArchived = this.cohortContext.isArchived;
   readonly locale = computed(() => localeOf(this.i18n.lang()));
-  readonly isRefreshing = computed(() => this.resource.isLoading());
   readonly initialLoading = computed(() => this.resource.isLoading() && !this.raw());
   readonly failure = computed<'forbidden' | 'error' | null>(() => {
     const error = this.resource.error();

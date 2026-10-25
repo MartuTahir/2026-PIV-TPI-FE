@@ -6510,6 +6510,10 @@
       "sent": "Le enviaste una solicitud a {{ name }}",
       "empty": "No hay participantes con ese nombre."
     },
+    "difusion": {
+      "sent": "Enviaste la difusión a {{ count }} personas",
+      "sendFailed": "La difusión quedó en el historial de este navegador. El servidor todavía no la guardó."
+    },
     "newGroup": {
       "action": "Nuevo grupo",
       "title": "Nuevo grupo",
@@ -20532,6 +20536,11 @@
         "codeHelp": "Hacé clic en el botón para abrir el bot institucional en Telegram y completar la vinculación nominal. Este enlace expira en unos minutos.",
         "how": "Tocá Vincular Telegram y después Abrir en Telegram. Se abre la app del bot: presioná Iniciar antes de que venza el enlace.",
         "howLabel": "Cómo vincular Telegram",
+        "manualTitle": "Cómo usarlo",
+        "step1": "Tocá Vincular Telegram. Se arma un enlace que vence en unos minutos.",
+        "step2": "Tocá Abrir en Telegram. Se abre el chat del bot de la facultad, no un grupo.",
+        "step3": "En ese chat presioná Iniciar. Cuando vuelvas a la web, el estado pasa a Vinculado.",
+        "step4": "Más abajo marcá qué avisos querés en Telegram. La campanita de la web los recibe igual.",
         "botMissing": "El bot institucional no está configurado, así que el enlace no abre un chat.",
         "expires": "Expira: {{ time }}"
       },
@@ -20543,6 +20552,11 @@
         "bind": "Vincular Discord",
         "how": "Tocá Vincular Discord, autorizá tu cuenta y pegá la URL a la que Discord te redirige. Tiene que incluir state y code.",
         "howLabel": "Cómo vincular Discord",
+        "manualTitle": "Cómo usarlo",
+        "step1": "Tocá Vincular Discord. Se abre la pantalla para autorizar tu cuenta.",
+        "step2": "Aceptá con la cuenta de Discord donde querés recibir los avisos.",
+        "step3": "Discord te manda a una página de la facultad. Copiá la dirección completa del navegador, con state y code, y pegala en el cuadro de confirmación.",
+        "step4": "Más abajo marcá qué avisos querés en Discord. Esto es un chat privado, no el servidor del curso.",
         "generating": "Abriendo Discord…",
         "unlink": "Desvincular",
         "unlinkConfirmTitle": "¿Desvincular Discord?",
@@ -22893,7 +22907,6 @@
   "wellbeing": {
     "title": "Estado de Salud del Alumno",
     "eyebrow": "Analíticas personales",
-    "subtitle": "Tu progreso, constancia y bienestar académico en un solo lugar.",
     "course": {
       "label": "Curso actual",
       "fallback": "Curso",
@@ -22917,7 +22930,6 @@
       "heading": "Tu salud académica",
       "outOf": "de 100",
       "weeklyDelta": "{{ points }} esta semana",
-      "caption": "Tu bienestar académico en un solo lugar.",
       "next": {
         "sad": "Te faltan {{ points }} puntos para llegar a Neutro.",
         "sadOne": "Te falta 1 punto para llegar a Neutro.",

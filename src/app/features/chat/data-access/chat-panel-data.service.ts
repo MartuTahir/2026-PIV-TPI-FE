@@ -446,6 +446,11 @@ export class ChatPanelDataService {
     return this.chat.openConversation(request);
   }
 
+  /** Cohort phase the chat stored. Unknown courses count as active. */
+  coursePhase(courseId: string): string {
+    return this.phaseOf(courseId);
+  }
+
   /** The category phase of a course, defaulting to `'ACTIVE'` when it is unknown. */
   private phaseOf(courseId: string): string {
     return this.coursePhasesState().get(courseId) ?? 'ACTIVE';

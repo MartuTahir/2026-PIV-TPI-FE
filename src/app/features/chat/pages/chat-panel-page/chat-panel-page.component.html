@@ -313,6 +313,37 @@
                 </li>
               }
             </ul>
+            <section class="difusion-history" aria-label="Historial de difusiones">
+              <h3 class="difusion-card-title">Historial</h3>
+              @if (difusionHistory().length === 0) {
+                <p class="difusion-empty">Todavía no enviaste una difusión.</p>
+              } @else {
+                <ul class="difusion-history-list">
+                  @for (item of difusionHistory(); track item.id) {
+                    <li>
+                      <button
+                        genericButton
+                        variant="quiet"
+                        type="button"
+                        class="difusion-history-item"
+                        [class.difusion-history-item-active]="
+                          difusionSelectedHistory()?.id === item.id
+                        "
+                        (click)="reuseHistoryItem(item)"
+                      >
+                        <span class="difusion-person-name">{{ item.name }}</span>
+                        <span class="difusion-person-role">
+                          {{ item.sentAt | date: 'dd/MM HH:mm' }} ·
+                          {{ item.recipientCount }} destinatario{{
+                            item.recipientCount === 1 ? '' : 's'
+                          }}
+                        </span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+            </section>
           </div>
         } @else if (expandedTab() === 'requests') {
           <app-chat-panel-requests

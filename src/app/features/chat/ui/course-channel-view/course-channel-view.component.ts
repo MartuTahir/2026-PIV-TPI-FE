@@ -276,6 +276,7 @@ let nextMentionListId = 0;
       min-width: 0;
       min-height: 100%;
       padding: 0.75rem 1rem 1rem;
+      font-family: var(--font-ui);
     }
 
     .channel {

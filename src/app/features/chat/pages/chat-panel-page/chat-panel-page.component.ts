@@ -81,6 +81,26 @@ export interface DifusionRecipient {
   readonly courseTag: string;
 }
 
+const DIFUSION_HISTORY_KEY = 'tpi.chat.difusion-history';
+
+function readDifusionHistory(): DifusionHistoryItem[] {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DIFUSION_HISTORY_KEY) ?? '[]') as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is DifusionHistoryItem =>
+        !!item &&
+        typeof item === 'object' &&
+        typeof (item as DifusionHistoryItem).id === 'string' &&
+        typeof (item as DifusionHistoryItem).name === 'string' &&
+        typeof (item as DifusionHistoryItem).message === 'string',
+    );
+  } catch {
+    return [];
+  }
+}
+
 export interface DifusionHistoryItem {
   readonly id: string;
   readonly name: string;
@@ -333,6 +353,12 @@ export class ChatPanelPageComponent {
   private reloadedForPending = false;
 
   constructor() {
+    effect(() => {
+      const history = this.difusionHistory();
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(DIFUSION_HISTORY_KEY, JSON.stringify(history));
+    });
+
     // A notification asked for a conversation: once the data is loaded, select its course and
     // tab and open it. A direct chat the list does not know yet triggers one reload before giving up.
     effect(() => {
@@ -484,16 +510,20 @@ export class ChatPanelPageComponent {
       return;
     }
     this.opening.set(true);
-    return this.data
-      .openWith(result, result.courseId ?? this.state.courseId())
+    return this.chat
+      .createMessageRequest({
+        peerId: result.userId,
+        courseId: result.courseId ?? this.state.courseId(),
+        preview: null,
+      })
       .pipe(
         finalize(() => this.opening.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: conversation => {
+        next: () => {
           if (isCurrent())
-            this.state.openTarget({ kind: 'direct', conversationId: conversation.id });
+            this.toast.success(this.i18n.t('chat.compose.sent', { name: result.name }));
         },
         error: (error: unknown) => {
           if (isCurrent()) this.toast.error(this.openErrorText(error));
@@ -554,8 +584,12 @@ export class ChatPanelPageComponent {
       return;
     }
     this.opening.set(true);
-    this.data
-      .openWith(person, person.courseId ?? null)
+    this.chat
+      .createMessageRequest({
+        peerId: person.userId,
+        courseId: person.courseId ?? null,
+        preview: null,
+      })
       .pipe(
         finalize(() => this.opening.set(false)),
         takeUntilDestroyed(this.destroyRef),
@@ -640,19 +674,26 @@ export class ChatPanelPageComponent {
   readonly difusionName = signal('');
   readonly difusionDraft = signal('');
   readonly difusionQuery = signal('');
-  /** Course ids included in the broadcast. Empty means every course. */
+  /** Course ids included in the broadcast. Empty means every active course. */
   readonly difusionCourseIds = signal<string[]>([]);
+  /** Only cohorts the platform still marks as active. */
+  readonly difusionCourses = computed(() =>
+    this.data.courses().filter(course => this.data.coursePhase(course.id) === 'ACTIVE'),
+  );
   readonly difusionCourseOptions = computed<MultiSelectOption[]>(() =>
-    this.data.courses().map(course => ({ value: course.id, label: course.name })),
+    this.difusionCourses().map(course => ({ value: course.id, label: course.name })),
   );
   readonly difusionSelectedRecipients = signal<ReadonlySet<string>>(new Set());
-  readonly difusionHistory = signal<readonly DifusionHistoryItem[]>([]);
+  readonly difusionHistory = signal<readonly DifusionHistoryItem[]>(readDifusionHistory());
   readonly difusionSelectedHistory = signal<DifusionHistoryItem | null>(null);
 
-  /** People of the selected courses. An empty selection keeps every course. */
+  /** People of the selected active courses. An empty selection keeps every active course. */
   readonly difusionFilteredPeople = computed<readonly DifusionRecipient[]>(() => {
+    const active = new Set(this.difusionCourses().map(course => course.id));
     const selected = new Set(this.difusionCourseIds());
-    const all = this.directoryPeople();
+    const all = this.directoryPeople().filter(
+      person => !!person.courseId && active.has(person.courseId),
+    );
     const people = selected.size === 0 ? all : all.filter(p => selected.has(p.courseId ?? ''));
     const query = this.difusionQuery().trim().toLocaleLowerCase();
     return people
@@ -731,6 +772,21 @@ export class ChatPanelPageComponent {
     this.difusionName.set('');
     this.difusionSelectedRecipients.set(new Set());
     this.difusionSelectedHistory.set(null);
+    this.chat
+      .createBroadcast({
+        name,
+        body: message,
+        recipients: recipients.map(person => ({
+          userId: person.userId,
+          courseId: person.courseId,
+        })),
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () =>
+          this.toast.success(this.i18n.t('chat.difusion.sent', { count: recipients.length })),
+        error: () => this.toast.error(this.i18n.t('chat.difusion.sendFailed')),
+      });
   }
 
   selectExpandedTab(value: string): void {

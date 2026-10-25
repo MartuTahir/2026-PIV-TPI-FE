@@ -6510,6 +6510,10 @@
       "sent": "You sent a request to {{ name }}",
       "empty": "No participants match that name."
     },
+    "difusion": {
+      "sent": "You sent the broadcast to {{ count }} people",
+      "sendFailed": "The broadcast stayed in this browser's history. The server has not stored it yet."
+    },
     "newGroup": {
       "action": "New group",
       "title": "New group",
@@ -20532,6 +20536,11 @@
         "codeHelp": "Click the button to open the institutional bot in Telegram and complete the nominal linking. This link expires in a few minutes.",
         "how": "Tap Link Telegram, then Open in Telegram. The bot opens in the app: press Start before the link expires.",
         "howLabel": "How to link Telegram",
+        "manualTitle": "How to use it",
+        "step1": "Tap Link Telegram. That builds a link that expires in a few minutes.",
+        "step2": "Tap Open in Telegram. It opens the faculty bot chat, not a group.",
+        "step3": "Press Start in that chat. When you come back to the web, the status turns to Linked.",
+        "step4": "Further down, choose which notices you want on Telegram. The web bell still receives them.",
         "botMissing": "The institutional bot is not configured, so the link does not open a chat.",
         "expires": "Expires: {{ time }}"
       },
@@ -20543,6 +20552,11 @@
         "bind": "Link Discord",
         "how": "Tap Link Discord, authorize your account and paste the URL Discord redirected you to. It has to include state and code.",
         "howLabel": "How to link Discord",
+        "manualTitle": "How to use it",
+        "step1": "Tap Link Discord. The screen to authorize your account opens.",
+        "step2": "Accept with the Discord account where you want the notices.",
+        "step3": "Discord sends you to a faculty page. Copy the full address from the browser, including state and code, and paste it in the confirmation box.",
+        "step4": "Further down, choose which notices you want on Discord. This is a private chat, not the course server.",
         "generating": "Opening Discord…",
         "unlink": "Unlink",
         "unlinkConfirmTitle": "Unlink Discord?",
@@ -22893,7 +22907,6 @@
   "wellbeing": {
     "title": "Student Health Status",
     "eyebrow": "Personal analytics",
-    "subtitle": "Your progress, consistency and academic wellbeing in one place.",
     "course": {
       "label": "Current course",
       "fallback": "Course",
@@ -22917,7 +22930,6 @@
       "heading": "Your academic health",
       "outOf": "out of 100",
       "weeklyDelta": "{{ points }} this week",
-      "caption": "Your academic wellbeing in one place.",
       "next": {
         "sad": "You need {{ points }} more points to reach Neutral.",
         "sadOne": "You need 1 more point to reach Neutral.",

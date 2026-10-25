@@ -13,9 +13,12 @@ import {
   Conversation,
   ConversationOffer,
   CourseChannel,
+  CreateBroadcastRequest,
   CreateFriendGroupRequest,
+  CreateMessageRequest,
   DirectoryRequest,
   GroupInvitation,
+  MessageRequest,
   MessageRequestFolder,
   MessageRequestOutcome,
   MessageRequestPage,
@@ -216,6 +219,14 @@ export class ChatService {
     );
   }
 
+  /**
+   * Asks someone the caller has never written to (`POST /api/notifications/chat/requests`).
+   * The room opens for both only after that person accepts.
+   */
+  createMessageRequest(request: CreateMessageRequest): Observable<MessageRequest> {
+    return this.http.post<MessageRequest, CreateMessageRequest>(`${CHAT_API}/requests`, request);
+  }
+
   /** Declines a message request. The requester is never told. */
   declineMessageRequest(requestId: string): Observable<void> {
     return this.http.post<void, Record<string, never>>(
@@ -252,6 +263,11 @@ export class ChatService {
    * Creates a friend group (`POST /api/notifications/chat/groups`, HU-06): the caller joins it
    * and every person named gets an invitation. A blank title is stored as "Grupo".
    */
+  /** Sends one private text to many people (`POST /api/notifications/chat/broadcasts`). */
+  createBroadcast(request: CreateBroadcastRequest): Observable<void> {
+    return this.http.post<void, CreateBroadcastRequest>(`${CHAT_API}/broadcasts`, request);
+  }
+
   createFriendGroup(request: CreateFriendGroupRequest): Observable<Conversation> {
     return this.http.post<Conversation, CreateFriendGroupRequest>(`${CHAT_API}/groups`, request);
   }

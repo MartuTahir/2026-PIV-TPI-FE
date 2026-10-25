@@ -264,6 +264,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       min-width: 0;
       min-height: 100%;
       padding: 0.75rem 1rem 1rem;
+      font-family: var(--font-ui);
     }
 
     .conversation {

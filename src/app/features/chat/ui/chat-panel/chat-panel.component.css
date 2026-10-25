@@ -6,7 +6,7 @@
   overflow: hidden;
   background: var(--bg-surface);
   color: var(--text-primary);
-  font-family: var(--font-body);
+  font-family: var(--font-ui);
 }
 
 /*

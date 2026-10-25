@@ -140,20 +140,6 @@ describe('WellbeingPageComponent', () => {
     expect(text()).toContain('Todavía no hay historial suficiente.');
   });
 
-  it('opens the calculation guide from the header', () => {
-    show(WELLBEING_FIGMA);
-
-    const button = host().querySelector<HTMLButtonElement>(
-      'button[aria-label="Cómo se calcula tu estado"]',
-    );
-    expect(button).not.toBeNull();
-
-    button?.click();
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.infoOpen()).toBe(true);
-  });
-
   it('renders the student pet with the roadmap sprite', () => {
     show(WELLBEING_FIGMA);
 

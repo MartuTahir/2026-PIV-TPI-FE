@@ -19,7 +19,7 @@ import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { chatRoleLabelKey } from '../../data-access/course-people.logic';
 import { LocalMessageDeliveryStatus } from '../../data-access/chat.models';
-import { mentionSegments } from '../../data-access/chat-mentions.logic';
+import { linkSegments, mentionSegments } from '../../data-access/chat-mentions.logic';
 import { ReplyQuote } from '../../data-access/chat-reply.logic';
 import { AgentCitation } from '../../../../shared/agent/agent.models';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
@@ -183,6 +183,10 @@ export interface CourseChannelMessage {
                 </span>
                 <span aria-hidden="true">{{ segment.text }}</span>
               </mark>
+            } @else if (segment.href; as href) {
+              <a class="message__link" [href]="href" target="_blank" rel="noopener noreferrer">
+                {{ segment.text }}
+              </a>
             } @else {
               <!-- Wrapped so the template's line breaks do not add spaces around the text. -->
               <span>{{ segment.text }}</span>
@@ -255,6 +259,7 @@ export interface CourseChannelMessage {
       min-width: 0;
       max-width: 100%;
       box-sizing: border-box;
+      font-family: var(--font-ui);
     }
 
     :host:has(.message--me) {
@@ -321,6 +326,21 @@ export interface CourseChannelMessage {
     .message--review:not(.message--blocked) ::ng-deep .trigger,
     .message--review .message__status--reported {
       color: #111 !important;
+    }
+
+    :host-context(:root:not([data-appearance='sober']))
+      .message:not(.message--blocked):not(.message--review),
+    :host-context(:root:not([data-appearance='sober']))
+      .message--me:not(.message--blocked):not(.message--review) {
+      border-radius: var(--radius-card);
+      box-shadow: var(--press-offset) var(--press-offset) 0 #000;
+    }
+
+    :host-context([data-appearance='sober']) .message:not(.message--blocked):not(.message--review),
+    :host-context([data-appearance='sober'])
+      .message--me:not(.message--blocked):not(.message--review) {
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card, none);
     }
 
     .message__meta {
@@ -512,7 +532,16 @@ export interface CourseChannelMessage {
       text-underline-offset: 0.2em;
     }
 
+    .message__link {
+      color: inherit;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+      overflow-wrap: anywhere;
+    }
+
     .message__mention:focus-visible,
+    .message__link:focus-visible,
     .message:focus-visible {
       outline: 2px solid var(--tpi-primary);
       outline-offset: 2px;
@@ -671,7 +700,9 @@ export class ChannelMessageItemComponent {
   readonly showInstitutional = computed(() => this.institutional() && this.isTeacher());
 
   readonly segments = computed(() =>
-    mentionSegments(this.message().text, this.message().mentions ?? []),
+    mentionSegments(this.message().text, this.message().mentions ?? []).flatMap(segment =>
+      segment.mention ? [segment] : linkSegments(segment.text),
+    ),
   );
 
   /** Role announced to assistive tech. The visible heading stays the person's name. */

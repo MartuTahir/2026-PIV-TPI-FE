@@ -378,6 +378,12 @@ export class NotificationChannelsComponent {
     });
   }
 
+  channelManual(channel: 'telegram' | 'discord'): string {
+    return [1, 2, 3, 4]
+      .map(step => this.i18n.t(`notifications.personalPreferences.${channel}.step${step}`))
+      .join(' ');
+  }
+
   formatExpiresAt(iso: string): string {
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return iso;

@@ -53,7 +53,6 @@ import { WellbeingPetComponent } from '../wellbeing-pet/wellbeing-pet.component'
           @if (nextMessageKey(); as key) {
             <p class="next">{{ key | t: nextMessageParams() }}</p>
           }
-          <p class="caption">{{ 'wellbeing.summary.caption' | t }}</p>
         </section>
 
         <div class="hero__figure">
@@ -206,12 +205,6 @@ import { WellbeingPetComponent } from '../wellbeing-pet/wellbeing-pet.component'
       color: var(--tpi-text);
       font-size: 0.9rem;
       font-weight: 600;
-    }
-
-    .caption {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-      font-size: 0.85rem;
     }
 
     .hero__figure {

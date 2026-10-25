@@ -21,7 +21,7 @@ function fold(text: string): string {
 
 /**
  * People the "+" of the chat opens: everyone the caller can reach, filtered by the panel search.
- * One person gets a 1:1 request. Two or more turn on "Crear grupo", which asks for a name.
+ * One person gets a 1:1 request. Marking at least one turns on "Crear grupo", which asks for a name.
  */
 @Component({
   selector: 'app-chat-compose-list',
@@ -47,7 +47,12 @@ function fold(text: string): string {
               [value]="name()"
               (valueChange)="name.set($event)"
             />
-            <generic-button type="submit" size="sm" [disabled]="busy() || selectedCount() < 2">
+            <generic-button
+              type="button"
+              size="sm"
+              [disabled]="busy() || selectedCount() < 1"
+              (click)="confirmGroup()"
+            >
               {{ 'chat.compose.createGroup' | t }}
             </generic-button>
           </form>
@@ -56,7 +61,7 @@ function fold(text: string): string {
             variant="secondary"
             size="sm"
             type="button"
-            [disabled]="selectedCount() < 2 || busy()"
+            [disabled]="selectedCount() < 1 || busy()"
             (click)="askingName.set(true)"
           >
             {{ 'chat.compose.createGroup' | t }}
@@ -195,11 +200,11 @@ export class ChatComposeListComponent {
     if (checked) next.add(person.userId);
     else next.delete(person.userId);
     this.selected.set(next);
-    if (next.size < 2) this.askingName.set(false);
+    if (next.size < 1) this.askingName.set(false);
   }
 
   protected confirmGroup(): void {
-    if (this.busy() || this.selected().size < 2) return;
+    if (this.busy() || this.selected().size < 1) return;
     this.create.emit({ title: this.name().trim(), memberIds: [...this.selected()] });
   }
 }
