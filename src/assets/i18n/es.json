@@ -5376,8 +5376,8 @@
       "searchPlaceholder": "Buscar subasta o ítem…",
       "viewToggle": {
         "group": "Vista de subastas",
-        "cards": "Cards",
-        "cardsTitle": "Ver como cards",
+        "cards": "Tarjetas",
+        "cardsTitle": "Ver como tarjetas",
         "list": "Lista",
         "listTitle": "Ver como lista"
       },
@@ -5518,10 +5518,10 @@
         "retry": "Reintentar",
         "viewToggle": {
           "group": "Vista de metas colectivas",
-          "cards": "Cards",
-          "cardsTitle": "Ver como cards",
-          "list": "Grilla",
-          "listTitle": "Ver como grilla"
+          "cards": "Tarjetas",
+          "cardsTitle": "Ver como tarjetas",
+          "list": "Lista",
+          "listTitle": "Ver como lista"
         },
         "units": {
           "coins": "monedas",
