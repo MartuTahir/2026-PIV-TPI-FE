@@ -313,13 +313,14 @@ describe('CohortGeneralPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
     expect(compiled.textContent).toContain('Expandir todas');
-    expect(compiled.textContent).toContain('Contraer todas');
     component.setAllSectionsExpanded(true);
     fixture.detectChanges();
+    expect(compiled.textContent).toContain('Contraer todas');
     expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(true);
 
     component.setAllSectionsExpanded(false);
     fixture.detectChanges();
+    expect(compiled.textContent).toContain('Expandir todas');
     expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(false);
   });
 

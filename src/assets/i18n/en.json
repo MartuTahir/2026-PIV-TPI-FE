@@ -11964,7 +11964,8 @@
       "emptyTitle": "No subjects",
       "emptyDescription": "No subjects match your search.",
       "cardMode": {
-        "label": "Open courses in Adventure Mode"
+        "label": "Open courses in Adventure Mode",
+        "hint": "Adventure Mode opens the interactive 3D map; turned off shows the syllabus."
       }
     },
     "studentCard": {
@@ -12578,7 +12579,17 @@
         "cancel": "Keep editing"
       },
       "aiRequested": "AI request recorded. AI turns on by itself once the calibration is active.",
-      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active."
+      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active.",
+      "activationReadiness": {
+        "title": "Activation readiness status",
+        "description": "Review the conditions before setting this cohort to Active.",
+        "datesValid": "Course date range configured",
+        "datesInvalid": "Valid start and end dates are required",
+        "calibrationApproved": "AI calibration approved",
+        "calibrationPending": "AI calibration pending approval",
+        "calibrationNotRequired": "AI calibration not required (AI disabled)",
+        "rosterInfo": "Student roster (optional to activate)"
+      }
     },
     "settingsForm": {
       "identification": "Identification",
@@ -13551,7 +13562,9 @@
       "memberCount": "{{ count }} members",
       "memberCountOne": "1 member",
       "addNoCount": "← Add",
-      "removeNoCount": "Remove →"
+      "removeNoCount": "Remove →",
+      "inOtherGroup": "Already in: {{ groups }}",
+      "selectAll": "All"
     },
     "professorAssignment": {
       "title": "Assign professor",

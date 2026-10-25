@@ -11964,7 +11964,8 @@
       "emptyTitle": "Sin materias",
       "emptyDescription": "No se encontraron materias con el criterio ingresado.",
       "cardMode": {
-        "label": "Abrir cursos en Modo Aventura"
+        "label": "Abrir cursos en Modo Aventura",
+        "hint": "El Modo Aventura abre el mapa 3D interactivo; desactivado muestra el temario directo."
       }
     },
     "studentCard": {
@@ -12578,7 +12579,17 @@
         "cancel": "Seguir editando"
       },
       "aiRequested": "Pedido de IA registrado. La IA se enciende sola cuando la calibración quede activa.",
-      "aiRequestOnSave": "Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa."
+      "aiRequestOnSave": "Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.",
+      "activationReadiness": {
+        "title": "Estado de requisitos para activar",
+        "description": "Revisá las condiciones previas antes de pasar la cohorte a estado Activo.",
+        "datesValid": "Rango de fechas de cursada configurado",
+        "datesInvalid": "Falta definir fechas de inicio y fin válidas",
+        "calibrationApproved": "Calibración de IA aprobada",
+        "calibrationPending": "Calibración de IA pendiente de aprobación",
+        "calibrationNotRequired": "Calibración de IA no requerida (IA desactivada)",
+        "rosterInfo": "Padrón de estudiantes (opcional para activar)"
+      }
     },
     "settingsForm": {
       "identification": "Identificación",
@@ -13551,7 +13562,9 @@
       "memberCount": "{{ count }} integrantes",
       "memberCountOne": "1 integrante",
       "addNoCount": "← Añadir",
-      "removeNoCount": "Quitar →"
+      "removeNoCount": "Quitar →",
+      "inOtherGroup": "Ya en: {{ groups }}",
+      "selectAll": "Todos"
     },
     "professorAssignment": {
       "title": "Asignar profesor",

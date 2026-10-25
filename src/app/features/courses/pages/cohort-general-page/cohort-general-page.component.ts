@@ -150,17 +150,12 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
               variant="ghost"
               size="sm"
               [disabled]="sections().length === 0"
-              (click)="setAllSectionsExpanded(true)"
+              (click)="toggleAllSectionsExpanded()"
             >
-              {{ 'courses.general.expandAll' | t }}
-            </generic-button>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="sections().length === 0"
-              (click)="setAllSectionsExpanded(false)"
-            >
-              {{ 'courses.general.collapseAll' | t }}
+              <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
+              {{
+                (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
+              }}
             </generic-button>
           </ng-container>
         </app-course-tab-header>
@@ -975,6 +970,13 @@ export class CohortGeneralPageComponent {
 
   onSectionDragEnded(): void {
     this.isDraggingSection.set(false);
+  }
+
+  readonly allExpanded = computed(() => this.bulkExpanded() === true);
+
+  toggleAllSectionsExpanded(): void {
+    const next = !this.allExpanded();
+    this.setAllSectionsExpanded(next);
   }
 
   setAllSectionsExpanded(expanded: boolean): void {

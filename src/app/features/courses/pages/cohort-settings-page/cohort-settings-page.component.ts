@@ -300,6 +300,55 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
         </generic-callout>
       }
 
+      @if (isDraft() && canActivate()) {
+        <generic-callout tone="info" [title]="'courses.settings.activationReadiness.title' | t">
+          <p class="activation-readiness-desc">
+            {{ 'courses.settings.activationReadiness.description' | t }}
+          </p>
+          <ul
+            class="activation-readiness-list"
+            [attr.aria-label]="'courses.settings.activationReadiness.title' | t"
+          >
+            <li class="readiness-item" [class.is-valid]="datesValid()">
+              <generic-status-icon [tone]="datesValid() ? 'success' : 'warning'" [size]="16" />
+              <span>
+                {{
+                  (datesValid()
+                    ? 'courses.settings.activationReadiness.datesValid'
+                    : 'courses.settings.activationReadiness.datesInvalid'
+                  ) | t
+                }}
+              </span>
+            </li>
+            @if (aiEnabled()) {
+              <li class="readiness-item" [class.is-valid]="calibrationRequirement() === 'met'">
+                <generic-status-icon
+                  [tone]="calibrationRequirement() === 'met' ? 'success' : 'warning'"
+                  [size]="16"
+                />
+                <span>
+                  {{
+                    (calibrationRequirement() === 'met'
+                      ? 'courses.settings.activationReadiness.calibrationApproved'
+                      : 'courses.settings.activationReadiness.calibrationPending'
+                    ) | t
+                  }}
+                </span>
+              </li>
+            } @else {
+              <li class="readiness-item is-valid">
+                <generic-status-icon tone="success" [size]="16" />
+                <span>{{ 'courses.settings.activationReadiness.calibrationNotRequired' | t }}</span>
+              </li>
+            }
+            <li class="readiness-item is-info">
+              <generic-status-icon tone="info" [size]="16" />
+              <span>{{ 'courses.settings.activationReadiness.rosterInfo' | t }}</span>
+            </li>
+          </ul>
+        </generic-callout>
+      }
+
       @if (cohort(); as current) {
         <app-cohort-settings-form
           [settings]="settings()"
@@ -664,6 +713,11 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
 
   readonly isDraft = computed(() => this.cohort()?.status === 'DRAFT');
   readonly isActive = computed(() => this.cohort()?.status === 'ACTIVE');
+
+  readonly datesValid = computed(() => {
+    const c = this.cohort();
+    return !!c?.startDate && !!c?.endDate && endsAfter(c.endDate, c.startDate);
+  });
 
   /** Entries of the header's "Más acciones" menu. */
   readonly headerMenuItems = computed<GenericMenuItem[]>(() => {

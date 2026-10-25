@@ -171,7 +171,7 @@ const DELETE_GROUP_ACTION = 'delete';
               <p class="tpi-sr-only" role="status">
                 {{ studentsResource.isLoading() ? ('courses.groups.loadingStudents' | t) : '' }}
               </p>
-              @if (studentsResource.isLoading()) {
+              @if (studentsResource.isLoading() && participants().length === 0) {
                 <div class="loading-skeleton workspace-state">
                   <generic-skeleton variant="title" aria-hidden="true" />
                   <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
@@ -385,6 +385,8 @@ export class CohortGroupsPageComponent {
   readonly selectedGroupId = signal('');
   readonly pendingCreatedGroupId = signal('');
   readonly search = signal('');
+  readonly appliedSearch = signal('');
+  private searchTimer?: ReturnType<typeof setTimeout>;
   readonly page = signal(0);
   readonly pageSize = PARTICIPANTS_PAGE_SIZE;
   readonly participantOverrides = signal<ReadonlyMap<string, CohortParticipant>>(new Map());
@@ -397,7 +399,7 @@ export class CohortGroupsPageComponent {
   readonly studentsResource = this.service.listStudents(
     () => (this.selectedGroupId() ? this.activeCohortId() : undefined),
     () => this.page(),
-    () => this.search(),
+    () => this.appliedSearch(),
   );
   readonly participants = computed(() => {
     const overrides = this.participantOverrides();
@@ -606,6 +608,12 @@ export class CohortGroupsPageComponent {
   setSearch(search: string): void {
     this.search.set(search);
     this.page.set(0);
+    clearTimeout(this.searchTimer);
+    if (!search.trim()) {
+      this.appliedSearch.set('');
+    } else {
+      this.searchTimer = setTimeout(() => this.appliedSearch.set(search.trim()), 300);
+    }
   }
 
   /** Moves to a zero-based page, ignoring indexes outside the available pages. */
