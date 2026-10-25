@@ -180,7 +180,6 @@
       "ROADMAP_MULTIPLE_NOT_ALLOWED": "Este curso no admite varios roadmaps. Activá «Permitir varios roadmaps» y probá de nuevo.",
       "ROADMAP_NAME_TAKEN": "Ya hay un roadmap con ese nombre en el curso. Elegí otro.",
       "ROADMAP_NAME_REQUIRED": "Escribí un nombre para el roadmap.",
-      "ROADMAP_PRIMARY_ARCHIVE": "El roadmap principal no se puede archivar. Primero elegí otro como principal.",
       "ROADMAP_PRIMARY_UNSET": "El principal se cambia eligiendo otro roadmap como principal.",
       "ROADMAP_NOT_FOUND_BY_ID": "Ese roadmap ya no existe o fue archivado. Actualizá la lista.",
       "ROADMAP_CONFLICT": "Otro cambio en los roadmaps del curso se hizo al mismo tiempo. Revisá la lista y probá de nuevo.",
@@ -11617,6 +11616,10 @@
         "badges": "Insignias especiales obtenidas en el curso.",
         "level": "Nivel alcanzado según la experiencia acumulada.",
         "percentile": "Porcentaje del curso que está en este puesto o por debajo. La zona P90 es el 10 % superior: un percentil 90 justo queda afuera."
+      },
+      "roadmap": {
+        "label": "Alcance del ranking",
+        "course": "Todo el curso"
       }
     },
     "detail": {
@@ -13631,9 +13634,11 @@
       "created": "La {{ entity }} “{{ title }}” se creó correctamente.",
       "createdStatus": "Se creó la {{ entity }} {{ title }}.",
       "createError": "No se pudo crear la sección. Intentá nuevamente.",
+      "saved": "Se guardaron los cambios de la sección “{{ title }}”.",
       "visibleStatus": "Sección {{ title }} visible para estudiantes.",
       "hiddenStatus": "Sección {{ title }} oculta para estudiantes.",
       "visibilityError": "No se pudo modificar la visibilidad de la sección. Comprobá tu conexión o reintentá.",
+      "visibilityFromCoursesError": "Esta unidad depende de una sección del curso. Cambiá su visibilidad desde Cursos.",
       "deleted": "La sección “{{ title }}” fue dada de baja.",
       "deletedStatus": "Se dio de baja la sección {{ title }}.",
       "deleteError": "No se pudo dar de baja la sección.",
@@ -13687,7 +13692,8 @@
       "sectionActions": "Acciones de la sección {{ title }}",
       "menu": {
         "view": "Ver",
-        "settings": "Editar",
+        "settings": "Configuración",
+        "edit": "Editar",
         "unitRules": "Reglas de la unidad",
         "hide": "Ocultar",
         "show": "Mostrar",
@@ -14390,7 +14396,12 @@
       "memberCount": "{{ count }} integrantes",
       "memberCountOne": "1 integrante",
       "moreActions": "Más acciones de {{ name }}",
-      "layoutAria": "Grupos e integrantes"
+      "layoutAria": "Grupos e integrantes",
+      "moveConfirmTitle": "¿Mover estudiantes a otra comisión?",
+      "moveConfirmBody": "{{ students }} ya pertenece a otra comisión. ¿Querés moverlo a “{{ group }}”? La XP que ya ganó se mantiene.",
+      "moveConfirmBodyMultiple": "Estos estudiantes ya pertenecen a otras comisiones: {{ students }}. ¿Querés moverlos a “{{ group }}”? La XP que ya ganaron se mantiene.",
+      "moveConfirmAction": "Mover estudiantes",
+      "moveStudentDescription": "“{{ name }}” (comisión “{{ commission }}”)"
     },
     "groupCreate": {
       "subtitle": "Definí un nombre para organizar estudiantes dentro de este curso.",
@@ -16007,6 +16018,8 @@
         "loadTitle": "No se pudo cargar",
         "load": "Revisá la conexión e intentá de nuevo.",
         "generic": "No se pudo completar la operación. Intentá de nuevo.",
+        "startFailed": "No pudimos iniciar la calibración. Revisá la rúbrica y el Golden Set elegidos e intentá de nuevo.",
+        "activationFailed": "No pudimos activar esta calibración. Revisá el estado de la corrida e intentá de nuevo.",
         "versionsNotPublished": "La rúbrica o el Golden Set elegidos no son versiones publicadas del curso. Elegí otras.",
         "modelNotSelected": "Todavía no hay un modelo para el Evaluador. Elegilo en IA del curso o pedíselo a un administrador.",
         "goldenSetIncomplete": "El Golden Set necesita al menos 3 casos con nota del docente en todas las dimensiones de la rúbrica.",
@@ -16535,7 +16548,9 @@
           "invalid": "El servidor rechazó la rúbrica: {{ detail }}",
           "stale": "La rúbrica cambió en otro dispositivo o ya no es un borrador. Recargala antes de seguir.",
           "notPublishable": "La rúbrica ya no es un borrador que se pueda publicar. Recargala.",
-          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado."
+          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado.",
+          "createInvalid": "El servidor rechazó la rúbrica del desafío. Revisá los datos e intentá de nuevo.",
+          "createFailed": "No se pudo crear la rúbrica del desafío. Probá de nuevo en unos minutos."
         }
       }
     },
@@ -18743,6 +18758,12 @@
     "unitsBadge": "{{ n }} unidades",
     "nodesBadge": "{{ n }} nodos",
     "prereqBadge": "{{ n }} prerrequisitos",
+    "roadmapSelect": {
+      "label": "Roadmap",
+      "primary": "principal"
+    },
+    "noRoadmapTitle": "No tenés un roadmap asignado",
+    "noRoadmapDescription": "Todavía no hay un roadmap visible para vos en esta materia.",
     "syncErrorTitle": "No se actualizaron las unidades desde Materias",
     "retry": "Reintentar",
     "retiredTitle": "Unidades dadas de baja en Materias",
@@ -18758,6 +18779,12 @@
       "title": "Estás editando un roadmap que no es el principal",
       "body": "Los cambios de unidades y nodos van a este roadmap. Las unidades no se sincronizan con Materias: eso solo pasa en el principal.",
       "back": "Volver a los roadmaps"
+    },
+    "commissionSelect": {
+      "label": "Grupo",
+      "all": "Todos los grupos",
+      "emptyTitle": "Este grupo no tiene roadmaps visibles",
+      "emptyBody": "Este grupo todavía no puede ver ningún roadmap. Asignale al menos uno desde la configuración de visibilidad de los roadmaps."
     }
   },
   "courseRoadmaps": {
@@ -18768,7 +18795,6 @@
         "create": "No pudimos confirmar la creación del roadmap",
         "update": "No pudimos confirmar los cambios del roadmap",
         "primary": "No pudimos confirmar el cambio de roadmap principal",
-        "archive": "No pudimos confirmar el archivado del roadmap",
         "clone": "No pudimos confirmar la copia del roadmap en el curso destino",
         "courses": "No pudimos cargar los cursos destino"
       },
@@ -18781,11 +18807,10 @@
       "limited": "Se hicieron demasiadas solicitudes. Esperá unos minutos y actualizá la lista antes de volver a intentarlo.",
       "server": "El servicio no está disponible por ahora. Actualizá la lista para comprobar si el cambio se aplicó antes de volver a intentarlo. Si continúa, contactá al administrador.",
       "unknown": "Actualizá la lista para comprobar el estado antes de volver a intentarlo. Si continúa, contactá al administrador.",
-      "archiveCheck": "Revisá la lista actualizada. Solo podés volver a archivar si el roadmap sigue disponible y no es el principal.",
       "refresh": "Actualizar lista"
     },
     "title": "Roadmaps del curso",
-    "lead": "El principal es el que ven los alumnos por defecto. Podés sumar otros roadmaps, elegir cómo cuentan su XP y archivar los que ya no uses.",
+    "lead": "El principal es el que ven los alumnos por defecto. Podés sumar otros roadmaps y elegir cómo cuentan su XP.",
     "retry": "Reintentar",
     "cancel": "Cancelar",
     "close": "Cerrar",
@@ -18815,9 +18840,7 @@
       "edit": "Editar",
       "editOf": "Editar {{ name }}",
       "makePrimary": "Hacer principal",
-      "makePrimaryOf": "Hacer principal {{ name }}",
-      "archive": "Archivar",
-      "archiveOf": "Archivar {{ name }}"
+      "makePrimaryOf": "Hacer principal {{ name }}"
     },
     "view": {
       "group": "Vista de los roadmaps",
@@ -18848,13 +18871,6 @@
     "edit": {
       "title": "Editar roadmap"
     },
-    "archive": {
-      "title": "¿Archivar «{{ name }}»?",
-      "body": "Deja de verse en el curso y en este listado, junto con sus unidades y nodos. El progreso y el XP de los alumnos se conservan.",
-      "noUndo": "No se puede deshacer.",
-      "confirm": "Archivar",
-      "saving": "Archivando…"
-    },
     "columns": {
       "name": "Nombre",
       "primary": "Principal",
@@ -18876,8 +18892,7 @@
       "multipleOff": "El curso ya no admite crear más roadmaps. Los que existen siguen igual.",
       "created": "Se creó «{{ name }}».",
       "saved": "Se guardó «{{ name }}».",
-      "primary": "«{{ name }}» es ahora el roadmap principal.",
-      "archived": "Se archivó «{{ name }}». El progreso de los alumnos se conserva."
+      "primary": "«{{ name }}» es ahora el roadmap principal."
     },
     "clone": {
       "title": "Clonar «{{ name }}»",
@@ -18911,15 +18926,17 @@
       "nameTaken": "Ya hay un roadmap con ese nombre en el curso. Elegí otro.",
       "nameRequired": "Escribí un nombre para el roadmap.",
       "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
-      "primaryArchive": "El roadmap principal no se puede archivar. Primero elegí otro como principal.",
+      "primaryOwn": "El roadmap principal debe seguir el contenido del curso. Elegí otro roadmap para hacerlo independiente.",
       "primaryUnset": "El principal se cambia eligiendo otro roadmap como principal.",
       "courseArchived": "El curso está archivado: sus roadmaps son de solo lectura.",
       "notOwner": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
       "notFound": "Ese roadmap ya no existe o fue archivado. Actualizamos la lista.",
       "conflict": "Otro cambio en los roadmaps del curso se hizo al mismo tiempo. Revisá la lista y probá de nuevo.",
       "unknown": "No se pudo confirmar el cambio. Actualizá la lista para comprobar su estado antes de volver a intentarlo. Si continúa, contactá al administrador.",
-      "groupsRequired": "Elegí al menos una comisión o marcá el roadmap para todos los alumnos del curso.",
-      "groupUnknown": "Una de las comisiones ya no existe en el curso. Actualizamos la lista."
+      "groupsRequired": "Elegí al menos un grupo o marcá el roadmap para todos los alumnos del curso.",
+      "groupUnknown": "Uno de los grupos ya no existe en el curso. Actualizamos la lista.",
+      "groupUncovered": "Cada grupo tiene que ver al menos un roadmap. Uno o más grupos quedarían sin roadmap.",
+      "groupUncoveredWithNames": "Cada grupo tiene que ver al menos un roadmap. Quedarían sin roadmap: {{ groups }}."
     },
     "audience": {
       "all": "Todos los alumnos",
@@ -18936,6 +18953,32 @@
       "withDeleted": "{{ names }} (borradas: {{ count }})",
       "onlyDeleted": "Comisiones borradas: {{ count }}",
       "deletedNote": "Comisiones asignadas que ya no existen en el curso: {{ count }}. Se quitan al guardar."
+    },
+    "groupAssignment": {
+      "title": "Elegí un roadmap para este grupo",
+      "description": "Elegí cómo accederá {{ group }} a los roadmaps.",
+      "modeLabel": "Acceso al roadmap",
+      "share": "Compartir un roadmap existente",
+      "new": "Crear un roadmap desde cero",
+      "clone": "Clonar un roadmap existente",
+      "roadmap": "Roadmap",
+      "cloneSource": "Roadmap para clonar",
+      "name": "Nombre del nuevo roadmap",
+      "unassignedWarning": "Los estudiantes sin grupo pueden dejar de ver los roadmaps compartidos mientras esté activo el filtro por grupo.",
+      "confirm": "Continuar",
+      "saving": "Guardando…",
+      "failure": "No se pudo completar la configuración. Podés reintentar los pasos pendientes.",
+      "partialFailure": "Falló una operación; no se repetirá la creación o clonación ya completada.",
+      "pending": "Se reintentarán los pasos pendientes.",
+      "steps": {
+        "share": "Se actualizó el acceso al roadmap compartido",
+        "settings": "Se habilitaron varios roadmaps",
+        "create": "Se creó el roadmap nuevo",
+        "clone": "Se clonó el roadmap",
+        "scope": "Se configuró el progreso por roadmap",
+        "assignment": "Se asignó el roadmap nuevo al grupo",
+        "sharedRoadmaps": "Se restringieron los roadmaps compartidos"
+      }
     }
   },
   "courseBuilder": {
@@ -20171,7 +20214,14 @@
     "title": "Mis desafíos teóricos",
     "searching": "Buscando tus desafíos teóricos...",
     "loadFailedTitle": "No pudimos traer tus desafíos teóricos",
-    "loadFailedBody": "El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.",
+    "errors": {
+      "sessionExpired": "Tu sesión venció. Iniciá sesión de nuevo para ver tus desafíos teóricos.",
+      "forbidden": "No tenés permiso para ver estos desafíos teóricos. Si creés que es un error, consultalo con un administrador.",
+      "invalidFilters": "No pudimos procesar la consulta de la lista. Recargá la página y volvé a intentar.",
+      "unavailable": "El servicio de desafíos teóricos no está respondiendo. Volvé a intentar en unos minutos.",
+      "network": "No pudimos conectarnos para traer tus desafíos teóricos. Revisá tu conexión y volvé a intentar.",
+      "generic": "No pudimos traer tus desafíos teóricos. Volvé a intentar en unos momentos."
+    },
     "retry": "Reintentar",
     "emptyTitle": "Todavía no tenés desafíos teóricos",
     "emptyDescription": "Creá un desafío teórico desde el catálogo para verlo acá.",
@@ -23961,7 +24011,86 @@
     }
   },
   "iaGovernance": {
+    "calibration": {
+      "title": "Calibración del curso",
+      "seeAll": "Ver todas las alertas",
+      "seeAllAria": "Ver el listado completo de alertas de gobernanza",
+      "loading": "Cargando el estado de calibración...",
+      "restrictedTitle": "Consola restringida",
+      "restrictedText": "La consola de calibración está reservada a los administradores de la plataforma. Si sos el docente titular del curso, pedile a un administrador que revise la calibración.",
+      "notFoundRegion": "Curso sin proyección de calibración",
+      "noDataTitle": "Sin datos de calibración",
+      "noDataText": "Todavía no se proyectó ninguna calibración para este curso.",
+      "errorTitle": "Error al cargar la calibración",
+      "retry": "Reintentar",
+      "retryAria": "Reintentar la carga del estado de calibración",
+      "cardAria": "Estado de calibración del curso",
+      "statusAria": "Estado de calibración: {{ status }}",
+      "lastDeviation": "Último desvío medido",
+      "noMeasurements": "Sin mediciones",
+      "courseStart": "Inicio del curso",
+      "noProjectedDate": "Sin fecha proyectada",
+      "approvedOn": "Aprobada el",
+      "notApproved": "Sin aprobar",
+      "approvedBy": "Aprobada por",
+      "titular": "Docente titular",
+      "unassigned": "Sin asignar",
+      "lastUpdate": "Última actualización",
+      "unnamedTeacher": "Docente sin nombre",
+      "status": {
+        "NO_CALIBRADA": "Sin calibrar",
+        "EN_PROCESO": "En proceso",
+        "APROBADA": "Aprobada"
+      },
+      "courseStatus": {
+        "DRAFT": "En preparación",
+        "ACTIVE": "En curso",
+        "CLOSED": "Finalizado"
+      },
+      "errors": {
+        "offline": "No pudimos conectar con el servidor de calibración. Comprobá tu conexión a internet y presioná Reintentar.",
+        "server": "El servidor de calibración no responde o tuvo un problema interno. Probá nuevamente en unos instantes.",
+        "generic": "No fue posible obtener el estado de calibración del curso. Verificá tu conexión y reintentá."
+      }
+    },
     "alerts": {
+      "title": "Gobernanza de IA",
+      "subtitle": "Alertas de calibración de los cursos sobre los que tenés responsabilidad.",
+      "filterLabel": "Filtrar por curso",
+      "filterPlaceholder": "Identificador del curso",
+      "loading": "Cargando alertas de gobernanza...",
+      "loadErrorTitle": "Error al cargar las alertas",
+      "retry": "Reintentar",
+      "retryAria": "Reintentar la carga de alertas de gobernanza",
+      "emptyRegion": "Sin alertas de gobernanza",
+      "emptyTitle": "No hay alertas de gobernanza",
+      "unread": "Alerta sin leer",
+      "course": "Curso",
+      "detected": "Detectada",
+      "deviation": "Desvío",
+      "openConsole": "Abrir consola",
+      "openConsoleAria": "Abrir la consola de calibración del curso {{ course }}",
+      "markRead": "Marcar como leída",
+      "markReadAria": "Marcar como leída la alerta del curso {{ course }}",
+      "event": {
+        "CURSO_SIN_CALIBRACION": "Curso sin calibración aprobada",
+        "DESVIO_RECALIBRACION": "Desvío en la recalibración"
+      },
+      "severity": {
+        "ADVERTENCIA": "Advertencia",
+        "CRITICA": "Crítica",
+        "label": "Severidad: {{ severity }}"
+      },
+      "loadErrors": {
+        "forbidden": "No tenés permisos para consultar las alertas de gobernanza de la plataforma.",
+        "offline": "No pudimos conectar con el servidor. Comprobá tu conexión a internet e intentá de nuevo.",
+        "server": "El servidor no pudo procesar la solicitud de alertas. Por favor, reintentá en unos momentos.",
+        "generic": "No fue posible obtener las alertas de gobernanza desde el servidor. Reintentá en unos instantes."
+      },
+      "empty": {
+        "filtered": "Ningún curso coincide con el filtro aplicado.",
+        "none": "No hay cursos con problemas de calibración pendientes."
+      },
       "noun": "alertas",
       "errors": {
         "markAsReadTitle": "No pudimos actualizar la alerta",
@@ -24454,6 +24583,36 @@
       "valueAxisLabel": "Eje de valores",
       "categoryAxisLabel": "Categorías"
     }
+  },
+  "roadmapSetup": {
+    "title": "Configurar roadmaps",
+    "lead": "Elegí quién ve cada roadmap del curso.",
+    "back": "Volver a roadmaps",
+    "open": "Configurar roadmaps",
+    "noGroupsTitle": "Todavía no hay grupos",
+    "noGroupsBody": "Podés crear un roadmap compartido y agregar grupos más adelante.",
+    "groupsLink": "Ir a Grupos",
+    "modeLabel": "Distribución de roadmaps",
+    "shared": "Uno compartido",
+    "perGroup": "Uno por grupo",
+    "adding": "El curso ya tiene roadmaps. Agregá los que necesites.",
+    "primary": "Roadmap principal",
+    "roadmap": "Roadmap",
+    "name": "Nombre",
+    "assignment": "Grupos que lo ven",
+    "allGroups": "Todos los grupos",
+    "uncoveredTitle": "Hay grupos sin roadmap",
+    "failure": "No se completó todo. Se conservaron los avances; reintentá para completar lo pendiente.",
+    "done": "asignado",
+    "pendingAssignment": "pendiente de asignación",
+    "pendingCreate": "pendiente de creación",
+    "add": "Agregar roadmap",
+    "saving": "Guardando…",
+    "confirm": "Confirmar",
+    "confirmTitle": "¿Configurar estos roadmaps?",
+    "confirmMessage": "Se crearán los roadmaps seleccionados para el curso.",
+    "loadErrorTitle": "No pudimos cargar los roadmaps y los grupos",
+    "loadErrorBody": "Probá de nuevo en unos segundos."
   },
   "wellbeing": {
     "title": "Estado de Salud del Alumno",

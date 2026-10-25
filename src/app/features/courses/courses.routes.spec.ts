@@ -122,6 +122,14 @@ describe('COURSES_ROUTES', () => {
     expect((await settings.loadComponent()) as Type<unknown>).toBe(SectionSettingsPageComponent);
   });
 
+  it('guards cohort-level material creation as a professor route', () => {
+    const route = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'general/resources/new',
+    );
+
+    expect(route?.canActivate).toEqual([cohortProfessorGuard]);
+  });
+
   it('leaves the course list and the access denied page unguarded', () => {
     expect(routeAt('').canActivate).toBeUndefined();
     expect(routeAt('access-denied').canActivate).toBeUndefined();

@@ -87,6 +87,7 @@
               <app-general-subsection-card
                 [subsection]="subsection"
                 [depth]="2"
+                [roadmapOnly]="roadmapOnly()"
                 [resourceCounts]="resourceCounts()"
                 [subsectionsByParent]="subsectionsByParent()"
                 [canWrite]="canWrite()"
@@ -156,7 +157,7 @@
                 {{ visibilityConfig(section()).label | t }}
               </generic-badge>
             }
-            @if (!section().settings.navigation.displayInCourseIndex) {
+            @if (!roadmapOnly() && !section().settings.navigation.displayInCourseIndex) {
               <generic-badge tone="gold" appearance="outline" size="sm">
                 {{ 'courses.sectionCard.outOfIndex' | t }}
               </generic-badge>
@@ -168,7 +169,7 @@
               [html]="section().description || ('courses.sectionCard.noDescription' | t)"
             />
           }
-          @if (restrictionsOf(section()).length > 0) {
+          @if (!roadmapOnly() && restrictionsOf(section()).length > 0) {
             <section
               class="section-restrictions"
               [attr.aria-label]="
@@ -266,6 +267,8 @@
                 #rootResources
                 [courseCohortId]="section().courseCohortId"
                 [courseSectionId]="section().id"
+                [roadmapOnly]="roadmapOnly()"
+                [roadmapUnitId]="roadmapOnly() ? section().id : null"
                 [editNodes]="canWrite()"
                 [sectionTitle]="section().title"
                 [showCompletion]="canToggleCompletion(section())"
@@ -298,6 +301,7 @@
                     <app-general-subsection-card
                       [subsection]="subsection"
                       [depth]="2"
+                      [roadmapOnly]="roadmapOnly()"
                       [resourceCounts]="resourceCounts()"
                       [subsectionsByParent]="subsectionsByParent()"
                       [canWrite]="canWrite()"
