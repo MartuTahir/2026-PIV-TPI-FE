@@ -18,9 +18,12 @@ import {
   AttendanceStatus,
 } from './attendance/attendance.models';
 import {
+  AttemptCategory,
   ChallengeProgressStatus,
   CourseGradeBreakdown,
   CourseGradeStatus,
+  GradeAttemptStatus,
+  GradeClosureReason,
   GradeVerdict,
 } from './cohort-grades.models';
 
@@ -339,10 +342,41 @@ export interface AttendanceClassMark {
   readonly observation: string;
 }
 
+/** One attempt of a practical challenge, as a professor reads it in the list of deliveries. */
+export interface PracticalAttemptRow {
+  readonly attemptId: string;
+  /** Position of the attempt among the ones of the student; `null` when Motor did not number it. */
+  readonly number: number | null;
+  readonly category: AttemptCategory | null;
+  readonly status: GradeAttemptStatus;
+  readonly score: number | null;
+  readonly verdict: GradeVerdict | null;
+  readonly late: boolean;
+  /** Why the attempt was closed without a grade (expired, annulled, abandoned), if it was. */
+  readonly closureReason: GradeClosureReason | null;
+  readonly submittedAt: string | null;
+  /** Whether this is the attempt that counts for the grade of the challenge. */
+  readonly counted: boolean;
+}
+
+/** A practical challenge with every attempt the student made at it. */
+export interface PracticalChallengeAttempts {
+  readonly challengeId: string;
+  readonly title: string | null;
+  readonly mandatory: boolean;
+  /** Newest first. */
+  readonly attempts: readonly PracticalAttemptRow[];
+}
+
 /** What the staff screen shows: the student's progress plus what only staff can see. */
 export interface StaffStudentProgressView extends StudentProgressView {
   readonly risk: RiskProgress | null;
   readonly riskState: ProgressBlockState;
+  /**
+   * The practical challenges the student has attempts at, from the same grade breakdown the grade
+   * card uses, so it adds no read. Its state is the one of the grade.
+   */
+  readonly practicalAttempts: readonly PracticalChallengeAttempts[] | null;
   /** Every class of the course with what the student got in it, newest first. */
   readonly attendanceClasses: readonly AttendanceClassMark[] | null;
   readonly attendanceClassesState: ProgressBlockState;
@@ -499,6 +533,42 @@ export function staffAttendanceClasses(
     });
 }
 
+/**
+ * The practical challenges a student has attempts at, newest attempt first. Theoretical challenges
+ * are left out (they have no evidence to review) and so are challenges the student never tried.
+ *
+ * @param breakdown grade breakdown of the student.
+ * @returns the challenges, in the order of the breakdown; `null` when there is no breakdown.
+ */
+export function staffPracticalAttempts(
+  breakdown: CourseGradeBreakdown | null | undefined,
+): readonly PracticalChallengeAttempts[] | null {
+  if (!breakdown) {
+    return null;
+  }
+  return breakdown.challenges
+    .filter(challenge => challenge.contentType === 'PRACTICAL' && challenge.attempts.length > 0)
+    .map((challenge): PracticalChallengeAttempts => ({
+      challengeId: challenge.challengeId,
+      title: challenge.title,
+      mandatory: challenge.mandatory ?? false,
+      attempts: [...challenge.attempts]
+        .sort((a, b) => (b.attemptNumber ?? -1) - (a.attemptNumber ?? -1))
+        .map((attempt): PracticalAttemptRow => ({
+          attemptId: attempt.attemptId,
+          number: attempt.attemptNumber,
+          category: attempt.category,
+          status: attempt.status,
+          score: attempt.score,
+          verdict: attempt.verdict,
+          late: attempt.late === true,
+          closureReason: attempt.closureReason,
+          submittedAt: attempt.submittedAt,
+          counted: attempt.attemptId === challenge.countedAttemptId,
+        })),
+    }));
+}
+
 /** Joins the mapped sections of a student read by staff into the screen model. */
 export function staffStudentProgressView(
   sources: StaffStudentProgressSources,
@@ -517,6 +587,7 @@ export function staffStudentProgressView(
     ranking: staffRankingProgress(sources.rankingView, sources.studentId),
     risk: riskProgress(sources.student),
     riskState,
+    practicalAttempts: staffPracticalAttempts(sources.grade),
     attendanceClasses: staffAttendanceClasses(
       sources.attendanceHistory,
       sources.attendanceStatuses,

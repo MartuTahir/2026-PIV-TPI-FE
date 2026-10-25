@@ -7,6 +7,7 @@ import { map } from 'rxjs';
 import { GenericBackLink, GenericCallout, GenericSelect } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { TeacherPanelService } from '../../../admin/slices/16-teacher-panel/data-access/teacher-panel.service';
@@ -33,6 +34,7 @@ import {
 } from '../../data-access/student-progress.view';
 import { StudentProgressViewComponent } from '../../ui/student-progress-view/student-progress-view.component';
 import { StudentStaffAttendanceComponent } from '../../ui/student-staff-attendance/student-staff-attendance.component';
+import { StudentStaffPracticalComponent } from '../../ui/student-staff-practical/student-staff-practical.component';
 import { StudentStaffRiskComponent } from '../../ui/student-staff-risk/student-staff-risk.component';
 
 /** Query parameter that carries the group a professor picked for a student with several. */
@@ -58,6 +60,7 @@ function nonBlank(value: string | null): string | undefined {
     GenericSelect,
     StudentProgressViewComponent,
     StudentStaffAttendanceComponent,
+    StudentStaffPracticalComponent,
     StudentStaffRiskComponent,
     TPipe,
   ],
@@ -76,6 +79,14 @@ export class StaffStudentProgressPageComponent {
   private readonly rankingPort = inject(RankingDataPort);
   private readonly roster = inject(CohortRosterService);
   private readonly teacherPanel = inject(TeacherPanelService);
+  private readonly permissions = inject(PermissionsService);
+
+  /**
+   * Whether the caller may open the delivery and the evidence of an attempt. The practical backend
+   * reserves it for the professor, so an admin or a manager reads the attempts (they come from
+   * Motor) but gets no button.
+   */
+  readonly canReviewEvidence = computed<boolean>(() => this.permissions.can('viewAttemptEvidence'));
 
   /** Cohort of the route, resolved by the course shell. */
   readonly cohortId = computed<string | undefined>(() => {

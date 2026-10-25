@@ -7,6 +7,7 @@ import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { TeacherPanelService } from '../../../admin/slices/16-teacher-panel/data-access/teacher-panel.service';
@@ -163,6 +164,8 @@ describe('StaffStudentProgressPageComponent', () => {
   let gradeRef: () => unknown;
   let rosterRef: () => unknown;
 
+  let canReviewEvidence: boolean;
+
   let harness: RouterTestingHarness;
 
   const open = async (
@@ -182,6 +185,7 @@ describe('StaffStudentProgressPageComponent', () => {
     level = fakeResource<unknown>();
     account = fakeResource<unknown>();
     grade = fakeResource<unknown>();
+    canReviewEvidence = true;
     attendance = fakeResource<unknown>(attendanceHistory);
     attendanceSettings = fakeResource<unknown>({ statuses: attendanceStatuses });
     studentInRoster = fakeResource<unknown>();
@@ -231,6 +235,7 @@ describe('StaffStudentProgressPageComponent', () => {
             }),
           },
         },
+        { provide: PermissionsService, useValue: { can: vi.fn(() => canReviewEvidence) } },
         {
           provide: AttendanceService,
           useValue: {
@@ -399,6 +404,106 @@ describe('StaffStudentProgressPageComponent', () => {
       await harness.fixture.whenStable();
 
       expect(TestBed.inject(Router).url).not.toContain('group=');
+    });
+  });
+
+  describe('practical deliveries', () => {
+    const practicalBreakdown = {
+      studentId: 'u1',
+      finalScore: 75,
+      status: 'APPROVED',
+      rule: 'AVERAGE_MANDATORY',
+      approvalThreshold: 60,
+      calculatedAt: null,
+      challenges: [
+        {
+          challengeId: 'p1',
+          title: 'Proyecto integrador',
+          contentType: 'PRACTICAL',
+          mandatory: true,
+          weight: 1,
+          approvalThreshold: 60,
+          bestScore: 80,
+          countedScore: 80,
+          countedAttemptId: 'a2',
+          verdict: 'PASSED',
+          status: 'COMPLETED',
+          attemptsUsed: 2,
+          attemptsLeft: 1,
+          pendingCorrection: false,
+          attempts: [
+            { attemptId: 'a1', attemptNumber: 1, status: 'COMPLETED', score: 40 },
+            { attemptId: 'a2', attemptNumber: 2, status: 'COMPLETED', score: 80 },
+          ],
+        },
+        {
+          challengeId: 't1',
+          title: 'Cuestionario',
+          contentType: 'THEORETICAL',
+          mandatory: false,
+          attempts: [{ attemptId: 'a3', attemptNumber: 1, status: 'COMPLETED', score: 90 }],
+        },
+      ],
+    };
+
+    const entryLinks = (): number =>
+      harness.routeNativeElement!.querySelectorAll('app-evidence-entry-link').length;
+
+    it('lists the practical attempts of the same breakdown the grade uses', async () => {
+      grade.value.set(practicalBreakdown);
+      const page = await open();
+
+      expect(page.view().states.grade).toBe('ready');
+      expect(page.view().practicalAttempts?.map(item => item.challengeId)).toEqual(['p1']);
+      expect(page.view().practicalAttempts?.[0].attempts.map(item => item.attemptId)).toEqual([
+        'a2',
+        'a1',
+      ]);
+    });
+
+    it('shows the section in the page, with practical challenges only', async () => {
+      grade.value.set(practicalBreakdown);
+      await open();
+      const section =
+        harness.routeNativeElement!.querySelector('app-student-staff-practical')?.textContent ?? '';
+
+      expect(section).toContain('dashboard.studentProgress.staff.practical.title');
+      expect(section).toContain('Proyecto integrador');
+      // The grade card lists every challenge, but the deliveries are practical ones only.
+      expect(section).not.toContain('Cuestionario');
+    });
+
+    it('gives the professor a way into the delivery of every attempt', async () => {
+      grade.value.set(practicalBreakdown);
+      const page = await open();
+
+      expect(page.canReviewEvidence()).toBe(true);
+      expect(entryLinks()).toBe(2);
+    });
+
+    it('lists the attempts but gives no way in to someone who is not the professor', async () => {
+      canReviewEvidence = false;
+      grade.value.set(practicalBreakdown);
+      const page = await open();
+
+      expect(page.canReviewEvidence()).toBe(false);
+      expect(entryLinks()).toBe(0);
+      expect(text()).toContain('dashboard.studentProgress.staff.practical.noAccess');
+      expect(text()).toContain('Proyecto integrador');
+    });
+
+    it('is empty, not an empty list, while there is no breakdown', async () => {
+      const page = await open();
+
+      expect(page.view().practicalAttempts).toBeNull();
+      expect(page.view().states.grade).toBe('empty');
+    });
+
+    it('fails with the grade, since the attempts come from it', async () => {
+      grade.error.set(new Error('503'));
+      const page = await open();
+
+      expect(page.view().states.grade).toBe('error');
     });
   });
 

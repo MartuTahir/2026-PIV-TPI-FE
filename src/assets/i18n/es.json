@@ -12485,6 +12485,11 @@
       },
       "staff": {
         "routeTitle": "Progreso del alumno",
+        "practical": {
+          "title": "Entregas prácticas",
+          "empty": "Todavía no hay entregas prácticas de este alumno.",
+          "noAccess": "Solo el profesor del curso puede abrir la entrega y la evidencia de cada intento."
+        },
         "attendanceClasses": {
           "title": "Asistencia por clase",
           "empty": "No hay asistencia para mostrar de este alumno.",

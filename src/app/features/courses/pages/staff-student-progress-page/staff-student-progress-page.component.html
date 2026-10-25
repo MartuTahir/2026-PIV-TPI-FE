@@ -32,6 +32,15 @@
     (retry)="retry()"
   />
 
+  <app-student-staff-practical
+    [challenges]="view().practicalAttempts"
+    [state]="view().states.grade"
+    [cohortId]="cohortId() ?? ''"
+    [studentName]="studentName()"
+    [canReviewEvidence]="canReviewEvidence()"
+    (retry)="grade.reload()"
+  />
+
   <app-student-staff-risk
     [risk]="view().risk"
     [state]="view().riskState"

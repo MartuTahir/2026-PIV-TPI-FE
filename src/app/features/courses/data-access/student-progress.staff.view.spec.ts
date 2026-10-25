@@ -6,12 +6,18 @@ import { RankingRow, RankingView } from '../../ranking/data-access/ranking.model
 
 import { AttendanceHistory, AttendanceStatus } from './attendance/attendance.models';
 import {
+  CourseGradeAttempt,
+  CourseGradeBreakdown,
+  CourseGradeChallenge,
+} from './cohort-grades.models';
+import {
   ProgressBlockState,
   StudentProgressBlock,
   riskProgress,
   staffAccountProgress,
   staffAttendanceClasses,
   staffAttendanceProgress,
+  staffPracticalAttempts,
   staffRankingProgress,
   staffStudentProgressView,
 } from './student-progress.view';
@@ -337,6 +343,178 @@ describe('staffAttendanceClasses', () => {
   });
 });
 
+const attempt = (overrides: Partial<CourseGradeAttempt> = {}): CourseGradeAttempt => ({
+  attemptId: 'a1',
+  attemptNumber: 1,
+  category: 'NORMAL',
+  status: 'COMPLETED',
+  score: 80,
+  verdict: 'PASSED',
+  late: false,
+  closureReason: null,
+  startedAt: null,
+  submittedAt: '2026-10-20T10:30:00',
+  completedAt: null,
+  evaluatedAt: null,
+  durationMinutes: null,
+  resolutionDurationSeconds: null,
+  ...overrides,
+});
+
+const gradedChallenge = (overrides: Partial<CourseGradeChallenge> = {}): CourseGradeChallenge => ({
+  challengeId: 'p1',
+  title: 'Proyecto integrador',
+  contentType: 'PRACTICAL',
+  mandatory: true,
+  weight: 1,
+  approvalThreshold: 60,
+  bestScore: 80,
+  countedScore: 80,
+  countedAttemptId: 'a1',
+  verdict: 'PASSED',
+  status: 'COMPLETED',
+  attemptsUsed: 1,
+  attemptsLeft: 2,
+  pendingCorrection: false,
+  attempts: [attempt()],
+  ...overrides,
+});
+
+const breakdownOf = (challenges: CourseGradeChallenge[]): CourseGradeBreakdown => ({
+  studentId: 'u1',
+  finalScore: 75,
+  status: 'APPROVED',
+  rule: 'AVERAGE_MANDATORY',
+  approvalThreshold: 60,
+  calculatedAt: null,
+  challenges,
+});
+
+describe('staffPracticalAttempts', () => {
+  it('answers null when there is no breakdown', () => {
+    expect(staffPracticalAttempts(null)).toBeNull();
+    expect(staffPracticalAttempts(undefined)).toBeNull();
+  });
+
+  it('keeps the practical challenges the student has attempts at, and nothing else', () => {
+    const challenges = staffPracticalAttempts(
+      breakdownOf([
+        gradedChallenge({ challengeId: 'p1' }),
+        gradedChallenge({ challengeId: 't1', contentType: 'THEORETICAL' }),
+        gradedChallenge({ challengeId: 'p2', attempts: [] }),
+        gradedChallenge({ challengeId: 'x1', contentType: null }),
+      ]),
+    );
+
+    expect(challenges?.map(item => item.challengeId)).toEqual(['p1']);
+  });
+
+  it('answers an empty list when the student has no practical attempts', () => {
+    expect(
+      staffPracticalAttempts(breakdownOf([gradedChallenge({ contentType: 'THEORETICAL' })])),
+    ).toEqual([]);
+  });
+
+  it('lists the attempts newest first, and the ones Motor did not number last', () => {
+    const challenges = staffPracticalAttempts(
+      breakdownOf([
+        gradedChallenge({
+          attempts: [
+            attempt({ attemptId: 'first', attemptNumber: 1 }),
+            attempt({ attemptId: 'unnumbered', attemptNumber: null }),
+            attempt({ attemptId: 'third', attemptNumber: 3 }),
+            attempt({ attemptId: 'second', attemptNumber: 2 }),
+          ],
+        }),
+      ]),
+    );
+
+    expect(challenges?.[0].attempts.map(item => item.attemptId)).toEqual([
+      'third',
+      'second',
+      'first',
+      'unnumbered',
+    ]);
+  });
+
+  it('marks only the attempt that counts for the grade of the challenge', () => {
+    const challenges = staffPracticalAttempts(
+      breakdownOf([
+        gradedChallenge({
+          countedAttemptId: 'second',
+          attempts: [
+            attempt({ attemptId: 'first', attemptNumber: 1 }),
+            attempt({ attemptId: 'second', attemptNumber: 2 }),
+          ],
+        }),
+      ]),
+    );
+
+    expect(challenges?.[0].attempts.map(item => [item.attemptId, item.counted])).toEqual([
+      ['second', true],
+      ['first', false],
+    ]);
+  });
+
+  it('marks none as counted when the challenge has no counted attempt', () => {
+    const challenges = staffPracticalAttempts(
+      breakdownOf([gradedChallenge({ countedAttemptId: null })]),
+    );
+
+    expect(challenges?.[0].attempts.every(item => !item.counted)).toBe(true);
+  });
+
+  it('carries what the professor reads about each attempt', () => {
+    const challenges = staffPracticalAttempts(
+      breakdownOf([
+        gradedChallenge({
+          attempts: [
+            attempt({
+              attemptId: 'a9',
+              attemptNumber: 2,
+              category: 'RECOVERY',
+              status: 'FAILED',
+              score: null,
+              verdict: null,
+              late: true,
+              closureReason: 'CANCELLED',
+              submittedAt: null,
+            }),
+          ],
+        }),
+      ]),
+    );
+
+    expect(challenges?.[0].attempts[0]).toEqual({
+      attemptId: 'a9',
+      number: 2,
+      category: 'RECOVERY',
+      status: 'FAILED',
+      score: null,
+      verdict: null,
+      late: true,
+      closureReason: 'CANCELLED',
+      submittedAt: null,
+      counted: false,
+    });
+  });
+
+  it('reads a missing lateness or mandatory flag as false', () => {
+    const challenges = staffPracticalAttempts(
+      breakdownOf([gradedChallenge({ mandatory: null, attempts: [attempt({ late: null })] })]),
+    );
+
+    expect(challenges?.[0].mandatory).toBe(false);
+    expect(challenges?.[0].attempts[0].late).toBe(false);
+  });
+
+  it('keeps a challenge without a title as it arrives, for the screen to name', () => {
+    const challenges = staffPracticalAttempts(breakdownOf([gradedChallenge({ title: null })]));
+
+    expect(challenges?.[0].title).toBeNull();
+  });
+});
+
 describe('staffStudentProgressView', () => {
   it('joins the explicit-student reads and the risk, and carries the states', () => {
     const view = staffStudentProgressView(
@@ -360,6 +538,23 @@ describe('staffStudentProgressView', () => {
     expect(view.roadmap).toBeNull();
     expect(view.level).toBeNull();
     expect(view.grade).toBeNull();
+  });
+
+  it('takes the practical attempts from the same breakdown as the grade', () => {
+    const view = staffStudentProgressView(
+      { studentId: 'u1', grade: breakdownOf([gradedChallenge()]) },
+      states,
+      'ready',
+    );
+
+    expect(view.practicalAttempts?.map(item => item.challengeId)).toEqual(['p1']);
+    expect(view.grade?.finalScore).toBe(75);
+  });
+
+  it('has no practical attempts without a breakdown', () => {
+    expect(
+      staffStudentProgressView({ studentId: 'u1' }, states, 'ready').practicalAttempts,
+    ).toBeNull();
   });
 
   it('carries the attendance by class and the state the page gave it', () => {

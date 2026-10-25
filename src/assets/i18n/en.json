@@ -12485,6 +12485,11 @@
       },
       "staff": {
         "routeTitle": "Student progress",
+        "practical": {
+          "title": "Practical deliveries",
+          "empty": "This student has no practical deliveries yet.",
+          "noAccess": "Only the professor of the course can open the delivery and the evidence of each attempt."
+        },
         "attendanceClasses": {
           "title": "Attendance by class",
           "empty": "There is no attendance to show for this student.",
