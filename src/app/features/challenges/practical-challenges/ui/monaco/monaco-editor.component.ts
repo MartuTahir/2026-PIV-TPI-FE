@@ -14,6 +14,7 @@ import {
 
 import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../core/i18n';
 import monaco from './monaco-setup';
 
 /** A text selection of the editor, as offsets of the whole text. */
@@ -101,12 +102,12 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
   selector: 'app-monaco-editor',
   standalone: true,
   host: { '[class.pick-lines]': 'pickLineNumbers()' },
-  imports: [GenericButton, GenericEmptyState],
+  imports: [GenericButton, GenericEmptyState, TPipe],
   template: `
     @if (editorUnavailable()) {
       <generic-empty-state
-        title="No se pudo cargar el editor"
-        description="Refrescá la página y volvé a intentar. La resolución se habilita únicamente en el IDE embebido."
+        [title]="'monaco.unavailableTitle' | t"
+        [description]="'monaco.unavailableBody' | t"
       />
     } @else {
       <div class="monaco-host" #editorHost [style.height.px]="hostHeight()"></div>

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import { GenericBadge, GenericSpinner, GenericStatusIcon } from '@2026-p4-fe/ui';
 
-import { I18nPort } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { OrderStatusEvent } from '../../data-access/order-status.models';
 import { translateOrderStatus } from '../../data-access/order-status.text';
@@ -21,7 +21,7 @@ import { translateOrderStatus } from '../../data-access/order-status.text';
 @Component({
   selector: 'app-order-status',
   standalone: true,
-  imports: [GenericBadge, GenericSpinner, GenericStatusIcon],
+  imports: [GenericBadge, GenericSpinner, GenericStatusIcon, TPipe],
   template: `
     <div class="order-status" aria-live="polite" aria-atomic="true">
       @if (view(); as v) {
@@ -45,7 +45,7 @@ import { translateOrderStatus } from '../../data-access/order-status.text';
               {{ v.label }}
             </generic-badge>
             @if (v.busy) {
-              <generic-spinner size="sm" />
+              <generic-spinner [label]="'kit.loading' | t" size="sm" />
             }
             <p [title]="v.detail">{{ v.detail }}</p>
           </div>
@@ -59,7 +59,7 @@ import { translateOrderStatus } from '../../data-access/order-status.text';
                 {{ v.label }}
               </generic-badge>
               @if (v.busy) {
-                <generic-spinner size="sm" />
+                <generic-spinner [label]="'kit.loading' | t" size="sm" />
               }
             </div>
             @if (!v.busy) {

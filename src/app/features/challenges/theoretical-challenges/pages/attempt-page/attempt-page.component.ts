@@ -192,7 +192,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
   imports: [
     OverlayFocusDirective,
     ArcadeWalkwayComponent,
-    OverlayFocusDirective,
     AttemptResultComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
@@ -204,11 +203,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericConfirmModal,
     GenericIcon,
     GenericModal,
-    OverlayFocusDirective,
     GenericSegmented,
     GenericPageLoading,
     GenericTooltip,
-    OverlayFocusDirective,
     PresentationModePickerComponent,
     SentCheckComponent,
     TPipe,
@@ -1242,7 +1239,7 @@ export class AttemptPageComponent {
       return null;
     }
     const scale = gradeScaleOf(result.gradeScale);
-    return `${formatInScale(result.grade ?? 0, scale)} / ${scale}`;
+    return `${formatInScale(result.grade ?? 0, scale, this.i18n.locale())} / ${scale}`;
   });
 
   /**
