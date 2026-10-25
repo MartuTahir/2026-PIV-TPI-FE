@@ -790,20 +790,141 @@
       "PERFORMANCE": "Desempenho",
       "COMPLEXITY": "Complexidade",
       "STYLE": "Estilo",
-      "GENERAL": "Geral"
+      "GENERAL": "Geral",
+      "CUSTOM_CRITERIA": "Critérios do professor"
     },
     "dimensionState": {
       "PENDING_SANDBOX": "Execução pendente",
       "NOT_APPLICABLE": "Não aplicável",
-      "NOT_GRADED": "Sem classificação"
+      "NOT_GRADED": "Sem classificação",
+      "PENDING_REVIEW": "Aguardando revisão docente"
     },
     "breakdown": {
-      "title": "Divisão por dimensão",
-      "scope": "Cada dimensão possui uma pontuação parcial, um peso e uma contribuição para a qualidade técnica.",
+      "title": "Como seu resultado foi calculado",
+      "scope": "Cada avaliação tem um peso, um desempenho e uma contribuição para o resultado.",
       "partialScore": "{{ score }} de 100",
       "score": "Pontuação parcial",
       "weight": "Peso",
       "contribution": "Contribuição para a qualidade"
+    },
+    "resultBreakdown": {
+      "hint": "Abra uma avaliação para ver o que a correção encontrou e como ela soma ao seu resultado.",
+      "caption": "Divisão do resultado por avaliação",
+      "columns": {
+        "name": "Avaliação",
+        "weight": "Peso",
+        "score": "Desempenho",
+        "contribution": "Pontuação que soma"
+      },
+      "percent": "{{ value }} %",
+      "scoreOf": "{{ score }} / 100",
+      "belowMinimum": "Abaixo do mínimo",
+      "meetsMinimumMarker": "Atinge o mínimo:",
+      "capped": "Não soma",
+      "state": {
+        "graded": "Corrigida",
+        "pending": "Pendente",
+        "pendingReview": "Em revisão docente",
+        "notApplicable": "Não se aplica",
+        "notGraded": "Sem nota"
+      },
+      "found": "O que encontramos",
+      "noEvidence": "A correção não informou detalhes para esta avaliação.",
+      "showMore": "Ver mais {{ count }}",
+      "lines": {
+        "tests": "{{ passed }} de {{ total }} casos de teste aprovados.",
+        "failedCases": "Não passaram: {{ cases }}.",
+        "suite": "Suíte {{ id }}: {{ detail }}.",
+        "suitePoints": "{{ earned }} de {{ max }} pontos",
+        "suiteApproved": "aprovada",
+        "suiteNotApproved": "não aprovada",
+        "avgTime": "Tempo médio de execução: {{ value }} ms.",
+        "avgRam": "Memória média: {{ value }}.",
+        "timeouts": "{{ count }} casos esgotaram o tempo."
+      },
+      "grader": {
+        "automatic": "Automática",
+        "automaticHelp": "O sistema corrige com regras fixas: a mesma entrega sempre dá o mesmo resultado.",
+        "ai": "Com IA",
+        "aiHelp": "Uma IA corrige seguindo os critérios do seu professor; por isso vem com o que encontrou no seu código."
+      },
+      "measuredBy": {
+        "SANDBOX": "Executando seu código com casos de teste",
+        "STATIC": "Lendo seu código, sem executá-lo"
+      },
+      "facts": {
+        "grader": "Correção",
+        "measuredBy": "Como é medido",
+        "criterion": "Critério",
+        "minimum": "Mínimo",
+        "minimumValue": "{{ value }} / 100",
+        "minimumCorrectness": "{{ value }} / 100 para que as outras avaliações somem",
+        "configuredWeight": "Peso configurado",
+        "styleChecks": "Critérios de estilo",
+        "contribution": "Soma"
+      },
+      "account": {
+        "graded": "{{ score }} × {{ weight }} % = {{ contribution }} pontos",
+        "notGraded": "{{ state }} · vale {{ weight }} % do resultado",
+        "capped": "Não soma porque a correção ficou abaixo do seu mínimo."
+      },
+      "description": {
+        "CORRECTNESS": "Quantos casos de teste sua solução passa. É a avaliação principal: abaixo do seu mínimo, as outras não somam.",
+        "PERFORMANCE": "Tempo de execução e memória da sua solução nos casos de teste.",
+        "COMPLEXITY": "Complexidade estrutural do seu código: aninhamento e ramificações.",
+        "STYLE": "Convenções de nomes e tamanho dos métodos.",
+        "CUSTOM_CRITERIA": "Critérios que seu professor configurou para este desafio."
+      },
+      "total": {
+        "quality": "Qualidade técnica",
+        "criteria": "Resultado da correção"
+      },
+      "rectified": {
+        "title": "A nota foi retificada depois desta correção",
+        "body": "A divisão mostra a correção original; a nota vigente é a do cabeçalho."
+      }
+    },
+    "resultSummary": {
+      "checksLabel": "Motivos do resultado",
+      "status": {
+        "pass": "Cumprido:",
+        "fail": "Não cumprido:",
+        "pending": "Pendente:",
+        "off": "Não soma:"
+      },
+      "result": "Resultado do desafio",
+      "pending": "Pendente",
+      "notCourseGrade": "Não é sua nota da disciplina",
+      "experience": "Experiência",
+      "experienceEarned": "XP ganha",
+      "noExperience": "Sem XP",
+      "thisAttempt": "nesta tentativa",
+      "whenDone": "ao terminar",
+      "coins": "+{{ value }} moedas",
+      "verdict": {
+        "passed": "Você foi aprovado no desafio.",
+        "passedOver": "Você superou os {{ value }} pontos e cumpriu todas as condições.",
+        "failed": "Você não foi aprovado no desafio.",
+        "failedUnder": "Seu resultado não chegou aos {{ value }} pontos.",
+        "failedMinimum": "Seu resultado supera os {{ value }} pontos, mas {{ names }} ficou abaixo do seu mínimo.",
+        "failedMinimumOnly": "{{ names }} ficou abaixo do seu mínimo.",
+        "pending": "A correção ainda não terminou."
+      },
+      "check": {
+        "over": "Mais de {{ value }} pontos",
+        "atLeast": "{{ value }} pontos ou mais",
+        "minimum": "{{ name }}: pelo menos {{ value }}",
+        "percent": "{{ value }} %",
+        "pending": "Pendente",
+        "capped": "{{ name }} não soma (correção abaixo do mínimo)"
+      },
+      "segmentPending": "pendente",
+      "marker": {
+        "over": "Para aprovar: mais de {{ value }}",
+        "atLeast": "Para aprovar: {{ value }} ou mais"
+      },
+      "gateFlag": "{{ name }} abaixo do mínimo",
+      "barTotal": "Total {{ value }} de 100"
     },
     "telemetry": {
       "title": "Telemetria de correção",

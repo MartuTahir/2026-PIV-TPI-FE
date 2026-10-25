@@ -1010,7 +1010,7 @@ describe('PracticalReviewPageComponent', () => {
     await tick();
     expect(text()).toContain('practicalReview.breakdown.title');
     expect(text()).toContain('practicalReview.telemetry.title');
-    expect(text()).toContain('practicalReview.findings.title');
+    expect(text()).toContain('practicalReview.resultBreakdown.found');
     expect(text()).not.toContain('practicalReview.rubric.title');
     expect(text()).toContain('practicalReview.technical.evaluatedAt');
   });
@@ -1710,7 +1710,7 @@ describe('PracticalReviewPageComponent', () => {
         await tick();
         expect(text()).toContain(key);
         expect(text()).toContain('practicalReview.metrics.verdict.PASSED');
-        expect(text()).toContain('practicalReview.findings.title');
+        expect(text()).toContain('practicalReview.resultBreakdown.found');
       });
     }
   });
@@ -1723,11 +1723,11 @@ describe('PracticalReviewPageComponent', () => {
       .flush({ attempt_id: 'a1', files_available: true });
     http.match(req => req.url.includes('/courses/')).forEach(req => req.flush({ content: [] }));
     await tick();
-    expect(text()).toContain('practicalReview.findings.title');
+    expect(text()).toContain('practicalReview.resultBreakdown.found');
 
     attemptParam.next(convertToParamMap({ attemptId: 'a2' }));
     await tick();
-    expect(text()).not.toContain('practicalReview.findings.title');
+    expect(text()).not.toContain('practicalReview.resultBreakdown.found');
     http.expectOne(REVIEW('a2')).flush(review({ attempt_id: 'a2', attempt_number: 2, score: 9 }));
     await tick();
     // A new result brings its own history and progress reads.
@@ -1737,13 +1737,13 @@ describe('PracticalReviewPageComponent', () => {
       .expectOne(PRACTICAL('a2', 'submission'))
       .flush({ attempt_id: 'a2', files_available: true });
     await tick();
-    expect(text()).toContain('practicalReview.findings.title');
+    expect(text()).toContain('practicalReview.resultBreakdown.found');
     http.expectNone(PRACTICAL('a1', 'correction'));
 
     attemptParam.next(convertToParamMap({ attemptId: 'a1' }));
     await tick();
     expect(fixture.componentInstance.current()?.attemptId).toBe('a1');
-    expect(text()).toContain('practicalReview.findings.title');
+    expect(text()).toContain('practicalReview.resultBreakdown.found');
     http
       .expectOne(PRACTICAL('a1', 'review-mark'))
       .flush(null, { status: 204, statusText: 'No Content' });
@@ -1787,7 +1787,7 @@ describe('PracticalReviewPageComponent', () => {
 
     attemptParam.next(convertToParamMap({ attemptId: 'a2' }));
     await tick();
-    expect(text()).not.toContain('practicalReview.findings.title');
+    expect(text()).not.toContain('practicalReview.resultBreakdown.found');
     expect(host.querySelector('app-review-metrics')).toBeNull();
     http.expectOne(REVIEW('a2')).flush(
       review({
@@ -1835,7 +1835,7 @@ describe('PracticalReviewPageComponent', () => {
       http.expectOne(REVIEW('a1')).flush(review());
       await tick();
       expect(text()).not.toContain('practicalReview.technical.failed');
-      expect(text()).toContain('practicalReview.findings.title');
+      expect(text()).toContain('practicalReview.resultBreakdown.found');
       await drain();
     });
 
