@@ -119,13 +119,16 @@ export class SectionResourcesContainerComponent {
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
 
-  /** Own-roadmap cards map by id; primary/Courses sections retain the existing name pairing. */
+  /**
+   * Own-roadmap cards map by id; primary/Courses sections pair by `courseSectionId`, and by name
+   * only when the id is missing (same rule as the editor's node list).
+   */
   readonly unit = computed(() => {
     if (this.roadmapOnly()) {
       const unitId = this.roadmapUnitId();
       return unitId ? this.store?.sectionById(unitId) : undefined;
     }
-    return this.store?.unitOfCourseSection(this.sectionTitle());
+    return this.store?.unitOfCourseSection(this.sectionTitle(), this.courseSectionId());
   });
 
   /** Challenge nodes of the unit, in order: the student's direct entry to each one. */

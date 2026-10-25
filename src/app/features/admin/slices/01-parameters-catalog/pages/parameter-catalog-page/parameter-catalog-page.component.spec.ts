@@ -154,7 +154,7 @@ describe('ParameterCatalogPageComponent', () => {
     resource = stubResource(state);
     historyResource = stubResource<ParameterHistoryEntry[]>({ value: historyEntries });
     capabilitiesResource = stubResource<MicroserviceCapabilitiesResponse>({
-      value: { owner_microservice: 'T12_BACKOFFICE', parameters: [] },
+      value: { owner_microservice: 'T12_BACKOFFICE', catalog_version: null, parameters: [] },
     });
     await TestBed.configureTestingModule({
       imports: [ParameterCatalogPageComponent],
@@ -325,6 +325,7 @@ describe('ParameterCatalogPageComponent', () => {
     await createFixture();
     capabilitiesResource.setValue({
       owner_microservice: 'T12_BACKOFFICE',
+      catalog_version: 1,
       parameters: [
         {
           param_key: 'backoffice.legacy',
@@ -348,6 +349,48 @@ describe('ParameterCatalogPageComponent', () => {
     expect(page.capabilities()).toEqual([]);
     expect(page.capabilitiesLoading()).toBe(true);
     expect(page.capabilitiesFailed()).toBe(false);
+  });
+
+  it('offers only current capabilities and preserves the snapshot state', async () => {
+    await createFixture();
+    const page = fixture.componentInstance;
+    page.openCreateDrawer();
+    capabilitiesResource.setValue({
+      owner_microservice: 'T12_BACKOFFICE',
+      catalog_version: 2,
+      parameters: [
+        {
+          param_key: 't12.current',
+          name: 'Current',
+          parameter_type: 'SYSTEM',
+          value_type: 'INTEGER',
+          default_value: 1,
+          readiness: 'READY',
+          status: 'OFFERED',
+          drift: false,
+        },
+        {
+          param_key: 't12.old',
+          name: 'Old',
+          parameter_type: 'SYSTEM',
+          value_type: 'INTEGER',
+          default_value: 1,
+          readiness: 'READY',
+          status: 'DEPRECATED',
+          drift: false,
+        },
+      ],
+    });
+
+    expect(page.capabilities().map(capability => capability.param_key)).toEqual(['t12.current']);
+    expect(page.capabilityCatalogVersion()).toBe(2);
+
+    capabilitiesResource.setValue({
+      owner_microservice: 'T12_BACKOFFICE',
+      catalog_version: null,
+      parameters: [],
+    });
+    expect(page.capabilityCatalogVersion()).toBeNull();
   });
 
   it('reports a capabilities lookup failure when the transport fails', async () => {

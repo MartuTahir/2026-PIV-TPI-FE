@@ -107,8 +107,11 @@
                   (addComment)="addFeedbackComment($event)"
                   (discardDraft)="discardFeedbackDraft()"
                 />
+              } @else {
+                <!-- The technical block measures what the internal grader found. When the LLM
+                     evaluator graded the attempt, its own feedback above is the feedback. -->
+                <ng-container [ngTemplateOutlet]="feedbackContent" />
               }
-              <ng-container [ngTemplateOutlet]="feedbackContent" />
               <ng-container [ngTemplateOutlet]="evaluationContent" />
             }
           }

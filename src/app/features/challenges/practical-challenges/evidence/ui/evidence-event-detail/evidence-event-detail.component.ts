@@ -24,6 +24,7 @@ import {
 import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-event-help.component';
 import { ConfidenceLabel, ErasureAuditPayload, TimelineItem } from '../../evidence-panel.models';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
+import { cleanTerminalText } from '../../data-access/terminal-text';
 
 /** Translation key suffixes for confidence labels (same keys as the timeline). */
 const CONFIDENCE_LABEL_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
@@ -234,12 +235,12 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   }
                 </dl>
                 @if (d.command; as command) {
-                  <generic-code-block [code]="command" />
+                  <generic-code-block [code]="terminalText(command)" />
                 }
               }
               @case ('terminal-output') {
                 @if (d.chunk; as chunk) {
-                  <generic-code-block [code]="chunk" />
+                  <generic-code-block [code]="terminalText(chunk)" />
                 }
                 @if (d.truncated) {
                   <p class="detail__note" role="note">
@@ -257,7 +258,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   }
                 </dl>
                 @if (d.command; as command) {
-                  <generic-code-block [code]="command" />
+                  <generic-code-block [code]="terminalText(command)" />
                 }
               }
               @case ('run-finished') {
@@ -313,7 +314,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   }
                 </dl>
                 @if (d.command; as command) {
-                  <generic-code-block [code]="command" />
+                  <generic-code-block [code]="terminalText(command)" />
                 }
               }
               @case ('ai-request') {
@@ -732,6 +733,9 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
 })
 export class EvidenceEventDetailComponent {
   private readonly i18n = inject(I18nPort);
+
+  /** What a terminal command or its output says, without the control sequences of the shell. */
+  protected readonly terminalText = cleanTerminalText;
 
   /** The timeline item whose detail is open. */
   readonly item = input.required<TimelineItem>();
