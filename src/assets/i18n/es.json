@@ -13230,8 +13230,8 @@
       "contentTitle": "Contenido del curso",
       "contentSubtitle": "Secciones ordenadas como las verá el equipo docente.",
       "contentSummary": "{{ units }} unidades · {{ activities }} actividades",
-      "expandAll": "Expandir todas",
-      "collapseAll": "Contraer todas",
+      "expandAll": "Expandir todo",
+      "collapseAll": "Cerrar todo",
       "moreActions": "Más acciones",
       "dragHandle": "Arrastrá para reordenar",
       "exitReorder": "Salir de ordenar",
@@ -13322,7 +13322,7 @@
       "sectionActions": "Acciones de la sección {{ title }}",
       "menu": {
         "view": "Ver",
-        "settings": "Configuración",
+        "settings": "Editar",
         "unitRules": "Reglas de la unidad",
         "hide": "Ocultar",
         "show": "Mostrar",
@@ -13442,7 +13442,7 @@
       }
     },
     "sectionSettings": {
-      "title": "Configuración de la sección",
+      "title": "Editar sección",
       "nodeDraftTitle": "Estás creando un contenido nuevo",
       "nodeDraftBody": "Subí el recurso acá. Al volver, el contenido se abre de nuevo con lo que cargaste y el recurso nuevo ya elegido.",
       "nodeDraftBack": "Volver al nuevo contenido",
@@ -13460,7 +13460,7 @@
       "loadingRestrictions": "Cargando restricciones...",
       "restrictionsLoadErrorTitle": "No se pudieron cargar las restricciones",
       "courseFallback": "Curso",
-      "breadcrumbSettings": "Configuración",
+      "breadcrumbSettings": "Editar",
       "contentLoadError": "No se pudieron cargar los recursos publicados. Podés intentar publicar uno igualmente.",
       "groupsLoadError": "No se pudieron cargar los grupos disponibles. Reintentá abriendo nuevamente el editor.",
       "sectionsLoadError": "No se pudieron cargar las secciones disponibles. Reintentá abriendo nuevamente el editor.",
@@ -13514,7 +13514,7 @@
       }
     },
     "sectionEditor": {
-      "aria": "Configuración de la sección",
+      "aria": "Editar sección",
       "more": "Más",
       "saveErrorTitle": "No se pudo guardar la sección",
       "identification": "Identificación",
@@ -13541,7 +13541,7 @@
       "showDescription": "Mostrar resumen",
       "showActivityCount": "Mostrar cantidad de actividades",
       "tabs": {
-        "settings": "Configuración",
+        "settings": "Editar",
         "resources": "Subir recursos"
       },
       "moreItems": {
@@ -13793,7 +13793,9 @@
       "filtersButton": "Filtros",
       "filtersButtonActive": "Filtros ({{ count }} activos)",
       "filtersTitle": "Filtros de participantes",
-      "filtersDone": "Listo"
+      "filtersDone": "Listo",
+      "activeAndPendingFilter": "Activos y pendientes",
+      "pendingFilter": "Pendientes"
     },
     "participantsTable": {
       "paginationNoun": "participantes",
@@ -14924,7 +14926,12 @@
         "activeFilters": "Filtros activos",
         "removeFilter": "Quitar filtro {{ filter }}",
         "clearAll": "Limpiar todo",
-        "submissionsOf": "Ver entregas: {{ challenge }}"
+        "submissionsOf": "Ver entregas: {{ challenge }}",
+        "challenge": "Desafío",
+        "allChallenges": "Todos los desafíos",
+        "searchChallenge": "Buscar desafío",
+        "searchChallengePlaceholder": "Buscar por nombre...",
+        "noChallengesFound": "No se encontraron desafíos"
       },
       "table": {
         "caption": "Calificaciones de los alumnos por desafío",

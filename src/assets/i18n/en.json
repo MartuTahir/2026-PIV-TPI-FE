@@ -13322,7 +13322,7 @@
       "sectionActions": "Actions for section {{ title }}",
       "menu": {
         "view": "View",
-        "settings": "Settings",
+        "settings": "Edit",
         "unitRules": "Unit rules",
         "hide": "Hide",
         "show": "Show",
@@ -13442,7 +13442,7 @@
       }
     },
     "sectionSettings": {
-      "title": "Section settings",
+      "title": "Edit section",
       "nodeDraftTitle": "You are creating new content",
       "nodeDraftBody": "Upload the resource here. When you go back, the content opens again with what you typed and the new resource already chosen.",
       "nodeDraftBack": "Back to the new content",
@@ -13460,7 +13460,7 @@
       "loadingRestrictions": "Loading restrictions...",
       "restrictionsLoadErrorTitle": "Couldn't load the restrictions",
       "courseFallback": "Course",
-      "breadcrumbSettings": "Settings",
+      "breadcrumbSettings": "Edit",
       "contentLoadError": "Couldn't load the published resources. You can still try to publish one.",
       "groupsLoadError": "Couldn't load the available groups. Try reopening the editor.",
       "sectionsLoadError": "Couldn't load the available sections. Try reopening the editor.",
@@ -13514,7 +13514,7 @@
       }
     },
     "sectionEditor": {
-      "aria": "Section settings",
+      "aria": "Edit section",
       "more": "More",
       "saveErrorTitle": "Couldn't save the section",
       "identification": "Identification",
@@ -13541,7 +13541,7 @@
       "showDescription": "Show summary",
       "showActivityCount": "Show number of activities",
       "tabs": {
-        "settings": "Settings",
+        "settings": "Edit",
         "resources": "Upload resources"
       },
       "moreItems": {
@@ -13793,7 +13793,9 @@
       "filtersButton": "Filters",
       "filtersButtonActive": "Filters ({{ count }} active)",
       "filtersTitle": "Participant filters",
-      "filtersDone": "Done"
+      "filtersDone": "Done",
+      "activeAndPendingFilter": "Active and pending",
+      "pendingFilter": "Pending"
     },
     "participantsTable": {
       "paginationNoun": "participants",
@@ -14924,7 +14926,12 @@
         "activeFilters": "Active filters",
         "removeFilter": "Remove filter {{ filter }}",
         "clearAll": "Clear all",
-        "submissionsOf": "View submissions: {{ challenge }}"
+        "submissionsOf": "View submissions: {{ challenge }}",
+        "challenge": "Challenge",
+        "allChallenges": "All challenges",
+        "searchChallenge": "Search challenge",
+        "searchChallengePlaceholder": "Search by title...",
+        "noChallengesFound": "No challenges found"
       },
       "table": {
         "caption": "Student grades per challenge",

@@ -69,9 +69,11 @@
   font-weight: 600;
 }
 
+/* The popover adds no inner padding: the fields keep their distance from its edge. */
 .filters-panel {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-4);
+  padding: var(--space-5);
 }
 
 .filters-actions {

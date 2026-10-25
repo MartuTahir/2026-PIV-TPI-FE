@@ -102,7 +102,8 @@
   user-select: none;
 }
 
-.locked-node .section-summary {
+.locked-node .section-summary,
+.section-summary.not-collapsible {
   cursor: default;
 }
 
