@@ -113,3 +113,143 @@ test('the course reads ai_enabled true unless PRACTICAL_RUBRIC_AI is off', async
     }
   });
 });
+
+const PLAN = `${BASE}/challenges/p1/grading-plan`;
+
+const planItem = (itemId, weight, extra = {}) => ({
+  item_id: itemId,
+  source: 'DETERMINISTIC',
+  ref_type: 'DIMENSION',
+  ref_id: itemId.toUpperCase(),
+  weight,
+  priority: 1,
+  minimum: null,
+  configuration: { label: '', description: '', params: {} },
+  ...extra,
+});
+
+const llmItem = (itemId, weight) =>
+  planItem(itemId, weight, {
+    source: 'NON_DETERMINISTIC',
+    ref_type: 'LLM_CRITERION',
+    ref_id: itemId,
+    configuration: { label: 'Names', description: 'Clear names', params: {} },
+  });
+
+const planOf = (items, extra = {}) => ({
+  schema_version: 1,
+  language: 'JAVA',
+  passing_threshold: 60,
+  items,
+  instruction_sections: [],
+  ...extra,
+});
+
+test('the grading plan is empty until saved and a plan without AI items activates at once', async () => {
+  await withMock(async ({ call }) => {
+    assert.deepEqual(await (await call(PLAN)).json(), {
+      candidate: null,
+      active: null,
+      pending_prompt_item_ids: [],
+    });
+    const saved = await call(PLAN, 'PUT', {
+      expected_candidate_version_id: null,
+      document: planOf([planItem('correctness', 100)]),
+    });
+    assert.equal(saved.status, 200);
+    const body = await saved.json();
+    assert.equal(body.candidate.version, 1);
+    assert.equal(body.active.plan_version_id, body.candidate.plan_version_id);
+    assert.deepEqual(body.pending_prompt_item_ids, []);
+    assert.ok(body.candidate.document.items[0].configuration.label);
+  });
+});
+
+test('the grading plan answers 409 for a stale candidate id', async () => {
+  await withMock(async ({ call }) => {
+    const document = planOf([planItem('correctness', 100)]);
+    await call(PLAN, 'PUT', { expected_candidate_version_id: null, document });
+    const stale = await call(PLAN, 'PUT', { expected_candidate_version_id: null, document });
+    assert.equal(stale.status, 409);
+    assert.equal((await stale.json()).code, 'CONFLICT');
+  });
+});
+
+test('the grading plan rejects a weight out of range per field and a wrong total as a whole', async () => {
+  await withMock(async ({ call }) => {
+    const range = await call(PLAN, 'PUT', {
+      expected_candidate_version_id: null,
+      document: planOf([planItem('correctness', 50), planItem('style', 150)]),
+    });
+    assert.equal(range.status, 400);
+    const problem = await range.json();
+    assert.equal(problem.code, 'VALIDATION_ERROR');
+    assert.deepEqual(problem.errors[0].field, 'document.items[1].weight');
+    assert.equal(problem.errors[0].code, 'VALIDATION_OUT_OF_RANGE');
+
+    const total = await call(PLAN, 'PUT', {
+      expected_candidate_version_id: null,
+      document: planOf([planItem('correctness', 50), planItem('style', 40)]),
+    });
+    assert.equal(total.status, 400);
+    const generic = await total.json();
+    assert.equal(generic.code, 'PRACTICAL_EVALUATION_RUBRIC_INVALID');
+    assert.equal(generic.errors, undefined);
+  });
+});
+
+test('an AI item keeps the plan as candidate until its prompt is approved', async () => {
+  await withMock(async ({ call }) => {
+    const saved = await (
+      await call(PLAN, 'PUT', {
+        expected_candidate_version_id: null,
+        document: planOf([planItem('correctness', 60), llmItem('names', 40)]),
+      })
+    ).json();
+    assert.equal(saved.active, null);
+    assert.deepEqual(saved.pending_prompt_item_ids, ['names']);
+
+    const version = saved.candidate.plan_version_id;
+    const [entry] = await (await call(`${PLAN}/versions/${version}/prompts`)).json();
+    assert.equal(entry.item_id, 'names');
+    assert.equal(entry.prompt.approval_status, 'PENDING');
+    assert.ok(entry.prompt.system_instructions);
+
+    const wrong = await call(`${PLAN}/versions/${version}/items/names/prompt/approval`, 'PUT', {
+      rubric_version_id: entry.prompt.rubric_version_id,
+      preview_sha256: 'stale',
+    });
+    assert.equal(wrong.status, 400);
+
+    const approval = {
+      rubric_version_id: entry.prompt.rubric_version_id,
+      preview_sha256: entry.prompt.preview_sha256,
+    };
+    const approved = await call(
+      `${PLAN}/versions/${version}/items/names/prompt/approval`,
+      'PUT',
+      approval,
+    );
+    assert.equal(approved.status, 200);
+    assert.equal((await approved.json()).prompt.approval_status, 'APPROVED');
+    assert.equal(
+      (await call(`${PLAN}/versions/${version}/items/names/prompt/approval`, 'PUT', approval))
+        .status,
+      200,
+    );
+
+    const after = await (await call(PLAN)).json();
+    assert.deepEqual(after.pending_prompt_item_ids, []);
+    assert.equal(after.active.plan_version_id, version);
+  });
+});
+
+test('the catalog leaves out the criteria a language cannot grade when asked with one', async () => {
+  await withMock(async ({ call }) => {
+    const ids = body => body.categories.flatMap(c => c.criteria.map(item => item.id));
+    const all = ids(await (await call(`${BASE}/criteria-catalog`)).json());
+    const js = ids(await (await call(`${BASE}/criteria-catalog?language=JAVASCRIPT`)).json());
+    assert.ok(all.includes('inheritance_polymorphism'));
+    assert.ok(!js.includes('inheritance_polymorphism'));
+  });
+});

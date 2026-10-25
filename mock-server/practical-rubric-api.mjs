@@ -12,10 +12,13 @@
  * - GET|PUT /api/practical-challenge/challenges/:id/llm-grading-evaluator
  * - GET|PUT /api/practical-challenge/challenges/:id/llm-grading-rubric   (204 while none is stored)
  * - GET  /api/practical-challenge/llm-grading-rubric-template
+ * - the hybrid grading plan (see practical-grading-plan-api.mjs)
  *
  * `PRACTICAL_RUBRIC_AI=off` makes the course answer `ai_enabled: false` (no evaluator switch).
  */
 import { randomUUID } from 'node:crypto';
+
+import { registerGradingPlanMock } from './practical-grading-plan-api.mjs';
 
 const BASE = '/api/practical-challenge';
 const LANGUAGES = ['JAVA', 'JAVASCRIPT'];
@@ -323,7 +326,7 @@ export function registerPracticalRubricMock(app, { requireSession }) {
   const evaluators = new Map();
   let documentVersion = 0;
 
-  const problem = (res, status, slug, detail, errors) =>
+  const problem = (res, status, slug, detail, errors, code) =>
     res
       .status(status)
       .type('application/problem+json')
@@ -334,8 +337,17 @@ export function registerPracticalRubricMock(app, { requireSession }) {
         detail,
         instance: '',
         request_id: randomUUID(),
+        ...(code ? { code } : {}),
         ...(errors ? { errors } : {}),
       });
+
+  registerGradingPlanMock(app, {
+    BASE,
+    requireSession,
+    problem,
+    criteria: CRITERIA,
+    styleChecks: STYLE_CHECKS,
+  });
 
   app.get('/api/course/course-cohorts/:id', (req, res) => {
     if (!requireSession(req, res)) return;
@@ -354,7 +366,26 @@ export function registerPracticalRubricMock(app, { requireSession }) {
   });
 
   app.get(`${BASE}/criteria-catalog`, (req, res) => {
-    if (requireSession(req, res)) res.json(CATALOG);
+    if (!requireSession(req, res)) return;
+    const language = req.query.language;
+    // Asked WITH a language, the backend leaves out the criteria that language cannot grade.
+    res.json(
+      language
+        ? {
+            language,
+            categories: CATALOG.categories
+              .map(category => ({
+                ...category,
+                criteria: category.criteria.filter(
+                  item =>
+                    item.support.find(entry => entry.language === language)?.applicability !==
+                    'NOT_APPLICABLE',
+                ),
+              }))
+              .filter(category => category.criteria.length > 0),
+          }
+        : CATALOG,
+    );
   });
 
   app.get(`${BASE}/criteria-presets`, (req, res) => {
