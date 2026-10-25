@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { GenericButton, GenericCallout, GenericEmptyState } from '@2026-p4-fe/ui';
 
-import { MAX_LIVES } from '../../data-access/mocks/inventory.seed';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
 import { InventoryItemCardComponent } from '../inventory-item-card/inventory-item-card.component';
 import { LivesComponent } from '../lives/lives.component';
@@ -35,10 +34,15 @@ import { LivesComponent } from '../lives/lives.component';
 export class InventoryHudComponent {
   readonly view = input.required<InventoryView>();
 
+  /**
+   * Maximum lives of the course, as Accounting reports it (PAR-12, set by Backoffice). `null`
+   * while it is unknown: the HUD then shows the current lives without a maximum instead of
+   * inventing one.
+   */
+  readonly maxLives = input<number | null>(null);
+
   /** Re-read the inventory, offered inside the stale notice. */
   readonly refresh = output<void>();
-
-  protected readonly maxLives = MAX_LIVES;
 
   private readonly i18n = inject(I18nPort);
 

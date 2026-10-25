@@ -1,10 +1,17 @@
 <header class="head">
   <h2 class="title title-font">{{ 'inventoryRm.title' | t }}</h2>
   <div class="lives-block">
-    <app-lives [current]="view().currentLives" [max]="maxLives" [size]="18" />
-    <span class="lives-label ui-font">
-      {{ 'inventoryRm.lives' | t: { current: view().currentLives, max: maxLives } }}
-    </span>
+    @if (maxLives(); as max) {
+      <app-lives [current]="view().currentLives" [max]="max" [size]="18" />
+      <span class="lives-label ui-font">
+        {{ 'inventoryRm.lives' | t: { current: view().currentLives, max } }}
+      </span>
+    } @else {
+      <app-lives [current]="view().currentLives" [max]="view().currentLives" [size]="18" />
+      <span class="lives-label ui-font">
+        {{ 'inventoryRm.livesCurrent' | t: { current: view().currentLives } }}
+      </span>
+    }
   </div>
 </header>
 

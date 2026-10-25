@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { InventoryHudComponent } from './inventory-hud.component';
 import { InventoryItemCardComponent } from '../inventory-item-card/inventory-item-card.component';
 import { LivesComponent } from '../lives/lives.component';
-import { MAX_LIVES, inventorySeed } from '../../data-access/mocks/inventory.seed';
+import { inventorySeed } from '../../data-access/mocks/inventory.seed';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
 
@@ -22,9 +22,13 @@ describe('InventoryHudComponent', () => {
     }).compileComponents();
   });
 
-  function render(value: InventoryView): ComponentFixture<InventoryHudComponent> {
+  function render(
+    value: InventoryView,
+    maxLives: number | null = null,
+  ): ComponentFixture<InventoryHudComponent> {
     const fixture = TestBed.createComponent(InventoryHudComponent);
     fixture.componentRef.setInput('view', value);
+    fixture.componentRef.setInput('maxLives', maxLives);
     fixture.detectChanges();
     return fixture;
   }
@@ -53,14 +57,29 @@ describe('InventoryHudComponent', () => {
     return debug.componentInstance as LivesComponent;
   }
 
-  it('shows the current lives, never the reserved ones', () => {
-    const fixture = render(view({ currentLives: 2, reservedLives: 1, freeLives: 1 }));
+  it('shows the current lives over the maximum of the course, never the reserved ones', () => {
+    const fixture = render(view({ currentLives: 2, reservedLives: 1, freeLives: 1 }), 5);
     // `app-lives` receives currentLives only.
     const lives = livesOf(fixture);
     expect(lives.current()).toBe(2);
-    expect(lives.max()).toBe(MAX_LIVES);
-    expect(text(fixture)).toContain('2 de 3 vidas');
-    expect(text(fixture)).toContain('1 libres');
+    expect(lives.max()).toBe(5);
+    expect(text(fixture)).toContain('2 de 5 vidas');
+    expect(text(fixture)).toContain('1 disponibles');
+    expect(text(fixture)).not.toContain('libres');
+  });
+
+  it('follows the maximum of the course instead of a fixed one', () => {
+    const fixture = render(view({ currentLives: 3 }), 7);
+    expect(livesOf(fixture).max()).toBe(7);
+    expect(text(fixture)).toContain('3 de 7 vidas');
+  });
+
+  it('shows the current lives without a maximum while the maximum is unknown', () => {
+    const fixture = render(view({ currentLives: 3 }), null);
+    expect(livesOf(fixture).current()).toBe(3);
+    const livesBlock = sel(fixture, '.lives-block')?.textContent ?? '';
+    expect(livesBlock).toContain('3 vidas');
+    expect(livesBlock).not.toContain(' de ');
   });
 
   it('renders one card per item, keyed by instance', () => {

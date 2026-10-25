@@ -7,6 +7,8 @@ import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import type { BackendAccountState } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { MyInventoryPageComponent } from './my-inventory-page.component';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
 import { InventoryApiError } from '../../data-access/inventory/inventory-error';
@@ -38,21 +40,48 @@ class StubPort extends InventoryDataPort {
   }
 }
 
+function account(over: Partial<BackendAccountState> = {}): BackendAccountState {
+  return {
+    availableBalance: 100,
+    totalBalance: 100,
+    reservedBalance: 0,
+    currentLives: 3,
+    maxLives: 5,
+    reservedLives: 0,
+    totalLivesLost: 0,
+    isActive: true,
+    ...over,
+  };
+}
+
 describe('MyInventoryPageComponent', () => {
   let port: StubPort;
   let routeCourseId: string | null;
   let sessionRole: string | undefined;
+  let accountAnswer: Observable<BackendAccountState>;
+  let accountCourseIds: string[];
 
   beforeEach(async () => {
     port = new StubPort();
     routeCourseId = ROUTED_COURSE_ID;
     sessionRole = 'student';
+    accountAnswer = of(account());
+    accountCourseIds = [];
     await TestBed.configureTestingModule({
       imports: [MyInventoryPageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: InventoryDataPort, useValue: port },
+        {
+          provide: AccountingApiService,
+          useValue: {
+            getMyAccount: (courseId: string): Observable<BackendAccountState> => {
+              accountCourseIds.push(courseId);
+              return accountAnswer;
+            },
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -93,6 +122,32 @@ describe('MyInventoryPageComponent', () => {
     render();
     expect(port.reads).toBe(1);
     expect(port.lastCourseId).toBe(ROUTED_COURSE_ID);
+  });
+
+  it('gives the HUD the maximum lives that Accounting reports for the routed course', () => {
+    accountAnswer = of(account({ maxLives: 5 }));
+    const fixture = render();
+    expect(accountCourseIds).toEqual([ROUTED_COURSE_ID]);
+    expect((hudOf(fixture).componentInstance as InventoryHudComponent).maxLives()).toBe(5);
+  });
+
+  it('leaves the maximum unknown when Accounting fails, and still shows the inventory', () => {
+    accountAnswer = throwError(() => new Error('accounting down'));
+    const fixture = render();
+    expect((hudOf(fixture).componentInstance as InventoryHudComponent).maxLives()).toBeNull();
+    expect(sel(fixture, 'app-inventory-hud')).not.toBeNull();
+  });
+
+  it('does not trust a maximum that is not a positive whole number', () => {
+    accountAnswer = of(account({ maxLives: 0 }));
+    const fixture = render();
+    expect((hudOf(fixture).componentInstance as InventoryHudComponent).maxLives()).toBeNull();
+  });
+
+  it('does not ask Accounting for lives when nothing was requested', () => {
+    routeCourseId = null;
+    render();
+    expect(accountCourseIds).toEqual([]);
   });
 
   it('follows the course id from the route instead of the mock seed', () => {

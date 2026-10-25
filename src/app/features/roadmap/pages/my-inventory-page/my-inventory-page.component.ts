@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { catchError, map, of } from 'rxjs';
 
 import { GenericButton, GenericButtonStyle, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
 import {
   InventoryApiError,
@@ -25,8 +27,12 @@ import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.comp
  * what is missing (a course to choose, a student account) instead of a load error that a
  * retry could never fix.
  *
- * Read-only: Roadmap never equips or unequips, so the screen only calls
- * {@link InventoryDataPort.getInventory} and exposes a manual refresh.
+ * The maximum lives of the course is not part of the inventory the port returns, so the page
+ * asks Accounting for it (`maxLives` of the own account). If that call fails the HUD shows the
+ * current lives without a maximum: the inventory itself is still worth showing.
+ *
+ * Read-only for now: the screen calls {@link InventoryDataPort.getInventory} and exposes a
+ * manual refresh.
  */
 @Component({
   selector: 'app-my-inventory-page',
@@ -47,6 +53,7 @@ export class MyInventoryPageComponent {
   private readonly data = inject(InventoryDataPort);
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
+  private readonly accounting = inject(AccountingApiService);
 
   /**
    * Same rule as the world HUD: only a real student session reads the endpoint.
@@ -57,6 +64,10 @@ export class MyInventoryPageComponent {
   private readonly _view = signal<InventoryView | undefined>(undefined);
   private readonly _errorKind = signal<InventoryErrorKind | undefined>(undefined);
   private readonly _blocked = signal<'no-course' | 'not-student' | undefined>(undefined);
+  private readonly _maxLives = signal<number | null>(null);
+
+  /** Maximum lives of the course, or `null` while Accounting has not said it. */
+  protected readonly maxLives = this._maxLives.asReadonly();
 
   /** Why the inventory cannot be requested at all (not a failure: nothing was asked). */
   protected readonly blocked = this._blocked.asReadonly();
@@ -90,5 +101,19 @@ export class MyInventoryPageComponent {
         this._errorKind.set(error instanceof InventoryApiError ? error.kind : 'unknown');
       },
     });
+    this.loadMaxLives(courseId);
+  }
+
+  /** Reads the course maximum from the own Accounting account; any failure leaves it unknown. */
+  private loadMaxLives(courseId: string): void {
+    this.accounting
+      .getMyAccount(courseId)
+      .pipe(
+        map(account =>
+          Number.isInteger(account.maxLives) && account.maxLives > 0 ? account.maxLives : null,
+        ),
+        catchError(() => of(null)),
+      )
+      .subscribe(max => this._maxLives.set(max));
   }
 }

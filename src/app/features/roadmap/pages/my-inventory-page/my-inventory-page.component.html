@@ -30,5 +30,5 @@
     }
   </generic-callout>
 } @else if (view(); as v) {
-  <app-inventory-hud [view]="v" (refresh)="load()" />
+  <app-inventory-hud [view]="v" [maxLives]="maxLives()" (refresh)="load()" />
 }
