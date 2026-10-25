@@ -1586,6 +1586,42 @@ describe('CohortGeneralPageComponent', () => {
       expect(root.querySelector('.section-list')).toBeNull();
     });
 
+    it('tells a student with no visible roadmap only after the list loads', () => {
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      roadmapsList.set([]);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('generic-empty-state')).toBeTruthy();
+      expect(root.querySelector('generic-callout[tone="red"]')).toBeNull();
+    });
+
+    it('shows a failed roadmap list as an error with a retry, not as an empty state', () => {
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      roadmapsList.set(undefined);
+      roadmapsError.set(new Error('403'));
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const component = fixture.componentInstance;
+
+      expect(component.hasNoVisibleRoadmaps()).toBe(false);
+      expect(root.querySelector('generic-empty-state')).toBeNull();
+      expect(root.querySelector('generic-callout[tone="red"]')).toBeTruthy();
+
+      root.querySelector<HTMLElement>('generic-callout[tone="red"] generic-button')?.click();
+      expect(component.roadmapsResource.reload).toHaveBeenCalled();
+    });
+
     it('does not show a commission selector when the course has no commissions', () => {
       groupsService.groupsValue.set([]);
       fixture.detectChanges();

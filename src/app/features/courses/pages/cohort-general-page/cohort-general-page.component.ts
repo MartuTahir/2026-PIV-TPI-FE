@@ -517,12 +517,18 @@ export class CohortGeneralPageComponent {
       : roadmapsVisibleToGroup(this.roadmaps(), this.selectedGroupId()),
   );
 
+  /** Students and a commission filter depend on the roadmap list to know what to show. */
+  private readonly dependsOnRoadmapList = computed(
+    () => this.isStudent() || !!this.selectedGroupId(),
+  );
+
+  /** Only a successful list can say there is no roadmap; a failed one is an error, not empty. */
   readonly hasNoVisibleRoadmaps = computed(
     () =>
-      (this.isStudent() &&
-        !this.roadmapsResource.isLoading() &&
-        this.visibleRoadmaps().length === 0) ||
-      (!!this.selectedGroupId() && this.visibleRoadmaps().length === 0),
+      this.dependsOnRoadmapList() &&
+      !this.roadmapsResource.isLoading() &&
+      !this.roadmapsResource.error() &&
+      this.visibleRoadmaps().length === 0,
   );
 
   readonly hasMultipleRoadmaps = computed(
@@ -714,6 +720,7 @@ export class CohortGeneralPageComponent {
   });
 
   readonly contentError = computed(() => {
+    if (this.dependsOnRoadmapList() && this.roadmapsResource.error()) return true;
     if (this.isNonPrimaryRoadmap()) {
       return this.roadmapStore.roadmapStatus() === 'error';
     }
@@ -980,7 +987,9 @@ export class CohortGeneralPageComponent {
     this.subsectionsByParent().get(sectionId) ?? [];
 
   reloadContent(): void {
-    if (this.isNonPrimaryRoadmap()) {
+    if (this.roadmapsResource.error()) {
+      this.roadmapsResource.reload();
+    } else if (this.isNonPrimaryRoadmap()) {
       this.roadmapStore.reload();
     } else {
       this.sectionsResource.reload();
