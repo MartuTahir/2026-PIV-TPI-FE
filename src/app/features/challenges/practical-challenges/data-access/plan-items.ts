@@ -22,12 +22,15 @@ export interface PlanItem {
   readonly share: number | null;
   readonly applicable: boolean;
   readonly hasIssues: boolean;
-  /** 0 to 4, picks the tint of the row (`[data-tone]`). */
+  /** 0 to 8, picks the colour of the row (`[data-tone]`); every item of the plan has its own. */
   readonly tone: number;
+  /** Private instruction sections, only for the instructions row. */
+  readonly count?: number;
 }
 
 const AREA_PREFIX = 'area:';
-const TONES = 5;
+/** Colours the sidebar tells the items apart with; the ninth repeats the first. */
+const TONES = 9;
 
 /** Scopes of an issue that belong to one area; `areas` belongs to all that weigh, `global` to none. */
 const AREA_SCOPES: Partial<Record<RubricArea, readonly IssueLocation['scope'][]>> = {
@@ -98,6 +101,7 @@ export function aiPlanItems(
       applicable: true,
       hasIssues: issues.some(issue => issue.field === 'sections'),
       tone: 0,
+      count: draft.sections.length,
     },
   ];
 }

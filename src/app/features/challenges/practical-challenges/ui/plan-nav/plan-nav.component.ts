@@ -6,6 +6,7 @@ import {
   computed,
   inject,
   input,
+  model,
   output,
   signal,
   viewChildren,
@@ -66,7 +67,11 @@ const NARROW_QUERY = '(width <= 1000px)';
       }
       <div class="body" [hidden]="shut()">
         <ng-content select="[planNavTop]" />
-        <h3 class="group">{{ groupLabel() }} · {{ weighted() }} · {{ format()(sum()) }} %</h3>
+        <h3 class="group">
+          <span class="group-name">{{ groupLabel() }}</span>
+          <span class="sr-only">{{ ' · ' }}</span>
+          <span class="group-sum">{{ weighted() }} · {{ format()(sum()) }} %</span>
+        </h3>
         <ul class="list">
           @for (item of items(); track item.key) {
             <li>
@@ -77,42 +82,47 @@ const NARROW_QUERY = '(width <= 1000px)';
                 #row
                 class="row"
                 [attr.data-key]="item.key"
+                [attr.data-tone]="item.tone"
                 [attr.aria-current]="item.key === selected() ? 'true' : null"
                 [attr.data-applicable]="item.applicable"
                 (click)="selectItem.emit(item.key)"
               >
-                <span class="line">
-                  <span class="name">
-                    @if (isKey(item)) {
-                      {{ item.label | t }}
-                    } @else if (item.label) {
-                      {{ item.label }}
-                    } @else {
-                      {{ 'rubricAuthoring.plan.untitled' | t }}
+                @if (item.share === null) {
+                  <span class="prompt-icon" aria-hidden="true">
+                    <generic-icon name="bot" [size]="16" />
+                  </span>
+                }
+                <span class="main">
+                  <span class="line">
+                    <span class="name" [attr.title]="nameOf(item)">{{ nameOf(item) }}</span>
+                    @if (item.hasIssues) {
+                      <span class="flag">
+                        <generic-icon name="alert" [size]="12" />
+                        {{ 'rubricAuthoring.plan.review' | t }}
+                      </span>
                     }
                   </span>
                   @if (item.share !== null) {
-                    <span class="share">{{ format()(item.share) }} %</span>
+                    <span class="weight">
+                      <span class="pill">{{ format()(item.share) }} %</span>
+                      <span class="track" aria-hidden="true">
+                        <span class="fill" [style.width.%]="item.share"></span>
+                      </span>
+                    </span>
+                  }
+                  @if (!item.applicable) {
+                    <span class="meta">{{ 'rubricAuthoring.plan.notApplicable' | t }}</span>
+                  } @else if (item.count !== undefined) {
+                    <span class="meta" [class.meta-missing]="item.count === 0">
+                      {{
+                        (item.count === 0
+                          ? 'rubricAuthoring.plan.noSections'
+                          : 'rubricAuthoring.plan.sections'
+                        ) | t: { count: item.count }
+                      }}
+                    </span>
                   }
                 </span>
-                @if (item.share !== null) {
-                  <span class="bar" aria-hidden="true">
-                    <span
-                      class="fill"
-                      [attr.data-tone]="item.tone"
-                      [style.width.%]="item.share"
-                    ></span>
-                  </span>
-                }
-                @if (!item.applicable) {
-                  <span class="meta">{{ 'rubricAuthoring.plan.notApplicable' | t }}</span>
-                }
-                @if (item.hasIssues) {
-                  <span class="meta meta-flag">
-                    <generic-icon name="alert" [size]="14" />
-                    {{ 'rubricAuthoring.plan.review' | t }}
-                  </span>
-                }
               </button>
             </li>
           }
@@ -140,7 +150,8 @@ export class PlanNavComponent {
     const numbers = new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 });
     return (value: number): string => numbers.format(value);
   });
-  readonly collapsed = signal(false);
+  /** Whether the person folded the plan into the rail (two-way, so the host can give the width back). */
+  readonly collapsed = model(false);
   /** Narrow screens have no toggle, so the list is always open there whatever `collapsed` says. */
   private readonly narrow = signal(false);
   readonly shut = computed(() => this.collapsed() && !this.narrow());
@@ -170,8 +181,10 @@ export class PlanNavComponent {
       ?.nativeElement.focus();
   }
 
-  /** System areas and the instructions row carry a translation key; AI criteria carry free text. */
-  isKey(item: PlanItem): boolean {
-    return item.family === 'system' || item.key === 'instructions';
+  /** Name of a row: system areas and the instructions row carry a key, AI criteria free text. */
+  nameOf(item: PlanItem): string {
+    this.i18n.lang(); // read so the template follows a language change
+    if (item.family === 'system' || item.key === 'instructions') return this.i18n.t(item.label);
+    return item.label || this.i18n.t('rubricAuthoring.plan.untitled');
   }
 }

@@ -19157,7 +19157,20 @@
       "expand": "Expand the plan",
       "looksAt": "What it looks at",
       "untitled": "Untitled criterion",
-      "addCriterion": "Add criterion"
+      "sections": "{{ count }} sections",
+      "noSections": "No sections yet",
+      "weightLabel": "Weight in the result",
+      "relative": "Relative weight {{ position }}",
+      "weightDown": "Lower the weight of {{ name }}",
+      "weightUp": "Raise the weight of {{ name }}",
+      "whenTitle": "When it counts",
+      "always": "Always",
+      "never": "Not applicable",
+      "whenAlways": "It always counts towards the grade: there is no condition.",
+      "minimumTitle": "Minimum to pass",
+      "minimumNote": "It comes from the base of the rubric and cannot be changed here.",
+      "approveTitle": "To pass",
+      "approveNote": "It is measured on correctness. Each area adds its share of the grade."
     },
     "notApplicable": "This language does not evaluate this dimension. It contributes no weight to the grade.",
     "style": {

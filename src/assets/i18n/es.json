@@ -19157,7 +19157,20 @@
       "expand": "Expandir el plan",
       "looksAt": "Qué mira",
       "untitled": "Criterio sin nombre",
-      "addCriterion": "Agregar criterio"
+      "sections": "{{ count }} secciones",
+      "noSections": "Sin secciones todavía",
+      "weightLabel": "Peso en el resultado",
+      "relative": "Peso relativo {{ position }}",
+      "weightDown": "Bajar el peso de {{ name }}",
+      "weightUp": "Subir el peso de {{ name }}",
+      "whenTitle": "Cuándo suma",
+      "always": "Siempre",
+      "never": "No aplica",
+      "whenAlways": "Siempre suma a la nota: no hay ninguna condición.",
+      "minimumTitle": "Mínimo para aprobar",
+      "minimumNote": "Lo define la base de la rúbrica y acá no se cambia.",
+      "approveTitle": "Para aprobar",
+      "approveNote": "Se mide sobre la corrección. Cada área aporta su % de la nota."
     },
     "notApplicable": "Este lenguaje no evalúa esta dimensión. No aporta peso a la nota.",
     "style": {
