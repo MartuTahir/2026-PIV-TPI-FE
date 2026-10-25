@@ -14,15 +14,22 @@ export const TEAM_NAMES: Readonly<Partial<Record<string, string>>> = {
   T12: 'Backoffice',
 };
 
+/** Turns a dictionary key into the text of the active language (`I18nPort.t` fits). */
+export type NameTranslator = (key: string) => string;
+
 /**
  * Name of a team, or undefined for a code with no name yet. Only the map's own entries count, so a
  * code named like a prototype member (`toString`) has none.
+ *
+ * @param code `sourceTeam` code as the backend sends it.
+ * @param translate dictionary lookup of the active language; without it the Spanish name is used.
  */
-export function knownTeamName(code: string): string | undefined {
-  return Object.hasOwn(TEAM_NAMES, code) ? TEAM_NAMES[code] : undefined;
+export function knownTeamName(code: string, translate?: NameTranslator): string | undefined {
+  if (!Object.hasOwn(TEAM_NAMES, code)) return undefined;
+  return translate ? translate(`admin.teamNames.${code}`) : TEAM_NAMES[code];
 }
 
 /** Name of a team, or its code as the backend sent it when it has no name yet. */
-export function teamName(code: string): string {
-  return knownTeamName(code) ?? code;
+export function teamName(code: string, translate?: NameTranslator): string {
+  return knownTeamName(code, translate) ?? code;
 }

@@ -7,7 +7,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../../../../core/services/export.service';
 import {
@@ -18,6 +18,7 @@ import {
   AuditPage,
   AuditQuery,
   EMPTY_AUDIT_FILTERS,
+  MAX_EXPORT_ROWS,
 } from '../../data-access/admin-audit.models';
 import { AdminAuditService, toExportFilters } from '../../data-access/admin-audit.service';
 import { ReportExportJob } from '../../../07-admin-dashboard-shell/services/report-export.models';
@@ -30,9 +31,12 @@ import { AUDIT_CSV_COLUMNS, toAuditExportRow } from '../../data-access/audit-ent
 import {
   AdminAuditPageComponent,
   EXPORT_NAMES_TIMEOUT_MS,
-  TRUNCATED_EXPORT_NOTICE,
   auditExportFileName,
 } from './admin-audit-page.component';
+
+const TRUNCATED_EXPORT_NOTICE = spanishI18n().t('admin.backoffice.audit.export.truncated', {
+  max: MAX_EXPORT_ROWS,
+});
 
 interface FakeResourceState<T> {
   value?: T;

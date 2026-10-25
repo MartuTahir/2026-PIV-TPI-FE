@@ -57,7 +57,6 @@ import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-c
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
 
 /** Shown when the export stopped at the cap: the file does not hold every match. */
-export const TRUNCATED_EXPORT_NOTICE = `Se exportaron los primeros ${MAX_EXPORT_ROWS} registros. Acotá los filtros para exportar el resto.`;
 
 /** How long a CSV export waits for the names of its accounts before going on with the ones it has. */
 export const EXPORT_NAMES_TIMEOUT_MS = 10_000;
@@ -171,7 +170,8 @@ export class AdminAuditPageComponent {
 
   readonly failure = computed<AuditErrorView | null>(() => {
     const error: unknown = this.auditResource.error();
-    return error ? describeAuditError(error) : null;
+    this.i18n.lang();
+    return error ? describeAuditError(error, this.i18n) : null;
   });
 
   /** `eventId` of the entry whose before/after comparison is open in the drawer (S3-15). */
@@ -318,11 +318,15 @@ export class AdminAuditPageComponent {
       .subscribe({
         next: result => {
           this.saveExport(result, format);
-          this.exportNotice.set(result.truncated ? TRUNCATED_EXPORT_NOTICE : null);
+          this.exportNotice.set(
+            result.truncated
+              ? this.i18n.t('admin.backoffice.audit.export.truncated', { max: MAX_EXPORT_ROWS })
+              : null,
+          );
           this.exporting.set(false);
         },
         error: (error: unknown) => {
-          this.exportFailure.set(describeAuditError(error));
+          this.exportFailure.set(describeAuditError(error, this.i18n));
           this.exporting.set(false);
         },
       });
@@ -372,7 +376,7 @@ export class AdminAuditPageComponent {
         retryable: false,
       };
     }
-    return describeAuditError(error);
+    return describeAuditError(error, this.i18n);
   }
 
   /**

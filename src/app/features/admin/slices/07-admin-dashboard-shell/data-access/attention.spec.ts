@@ -162,7 +162,7 @@ describe('buildAttentionItems', () => {
   it('names the silent source by its team name, not by its code', () => {
     const queue = buildAttentionItems(input({ sources: [source('T02', true, 45)] }), t, NOW);
 
-    expect(queue.items[0].title).toContain('"source":"Cursos"');
+    expect(queue.items[0].title).toContain('"source":"admin.teamNames.T02"');
   });
 
   it('keeps the most urgent items and counts the rest', () => {
