@@ -1,13 +1,7 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
-import {
-  GenericButton,
-  GenericCallout,
-  GenericCard,
-  GenericConfirmModal,
-  GenericSpinner,
-} from '@2026-p4-fe/ui';
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -16,18 +10,10 @@ import {
   GitLinkService,
   GitProviderLinkView,
 } from '../../../onboarding/data-access/git-link.service';
-import { I18nPort, TPipe } from '../../../../core/i18n';
-
-interface ProviderRow {
-  id: GitLinkProvider;
-  label: string;
-}
-
-const PROVIDERS: ProviderRow[] = [
-  { id: 'GITHUB', label: 'GitHub' },
-  { id: 'BITBUCKET', label: 'Bitbucket' },
-  { id: 'GITLAB', label: 'GitLab' },
-];
+import {
+  LinkedProvidersListComponent,
+  providerLabel,
+} from '../../ui/linked-providers/linked-providers-list.component';
 
 /** The message of each error the link endpoints answer; any other slug gets the generic one. */
 const ERROR_KEYS: ReadonlyMap<string, string> = new Map([
@@ -37,27 +23,42 @@ const ERROR_KEYS: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * GitHub, Bitbucket and GitLab rows for the profile and the onboarding step.
- * All providers are always shown, in that order (DEC-BB-10).
+ * Owns the Git provider links for the profile and the onboarding step: reads
+ * them, starts the OAuth redirect, confirms and sends the unlink, and shows the
+ * notice the OAuth callback left. The rows are drawn by
+ * `app-linked-providers-list`, which has no requests of its own.
  */
 @Component({
   selector: 'app-linked-providers',
   standalone: true,
-  imports: [
-    NgTemplateOutlet,
-    GenericCallout,
-    GenericCard,
-    GenericButton,
-    GenericConfirmModal,
-    GenericSpinner,
-    TPipe,
-  ],
+  imports: [LinkedProvidersListComponent, GenericConfirmModal, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:pageshow)': 'onPageShow($event)' },
-  templateUrl: './linked-providers.component.html',
-  styleUrl: './linked-providers.component.css',
+  styles: ':host { display: block; }',
+  template: `
+    <app-linked-providers-list
+      [links]="links()"
+      [loadFailed]="loadFailed()"
+      [busyProvider]="busyProvider()"
+      [framed]="framed()"
+      (linkRequested)="link($event)"
+      (unlinkRequested)="askUnlink($event)"
+      (retry)="retry()"
+    />
+
+    <generic-confirm-modal
+      [(open)]="confirmOpen"
+      [title]="'profile.linkedProviders.unlinkTitle' | t"
+      [message]="'profile.linkedProviders.unlinkText' | t: { provider: confirmLabel() }"
+      [confirmLabel]="'profile.linkedProviders.unlink' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
+      destructive
+      (confirmed)="confirmUnlink()"
+      (cancelled)="cancelUnlink()"
+    />
+  `,
 })
-export class LinkedProvidersComponent {
+export class LinkedProvidersPanelComponent {
   private readonly gitLinks = inject(GitLinkService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
@@ -74,7 +75,6 @@ export class LinkedProvidersComponent {
   /** That provider answered provider-not-supported. */
   readonly unavailable = output<GitLinkProvider>();
 
-  protected readonly providers = PROVIDERS;
   protected readonly links = signal<GitProviderLinkView[] | null>(null);
   /** The list could not be read: an empty list would wrongly say no account is linked. */
   protected readonly loadFailed = signal(false);
@@ -85,10 +85,6 @@ export class LinkedProvidersComponent {
   constructor() {
     const holdEntry = this.consumeNotice();
     this.reload(holdEntry);
-  }
-
-  protected usernameOf(provider: GitLinkProvider): string | null {
-    return this.links()?.find(link => link.provider === provider)?.username ?? null;
   }
 
   protected link(provider: GitLinkProvider): void {
@@ -138,13 +134,13 @@ export class LinkedProvidersComponent {
   }
 
   protected confirmLabel(): string {
-    return (
-      PROVIDERS.find(row => row.id === this.confirmProvider())?.label ??
-      this.i18n.t('profile.linkedProviders.fallbackProvider')
-    );
+    const provider = this.confirmProvider();
+    return provider
+      ? providerLabel(provider)
+      : this.i18n.t('profile.linkedProviders.fallbackProvider');
   }
 
-  protected unlink(provider: GitLinkProvider): void {
+  private unlink(provider: GitLinkProvider): void {
     if (this.busyProvider()) return;
     this.busyProvider.set(provider);
     this.gitLinks.unlink(provider).subscribe({
@@ -186,8 +182,9 @@ export class LinkedProvidersComponent {
   }
 
   private messageFor(provider: GitLinkProvider, error: unknown): string {
-    const label = PROVIDERS.find(row => row.id === provider)?.label ?? provider;
     const key = error instanceof ApiError && error.slug ? ERROR_KEYS.get(error.slug) : undefined;
-    return this.i18n.t(key ?? 'profile.linkedProviders.genericError', { provider: label });
+    return this.i18n.t(key ?? 'profile.linkedProviders.genericError', {
+      provider: providerLabel(provider),
+    });
   }
 }
