@@ -308,8 +308,8 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle();
 
-      // 3 open alerts + the students at risk + 1 stale source
-      expect(text()).toContain('5 cosas necesitan tu atención');
+      // 3 open alerts + the students at risk + 1 stale source; the count is in the help beside the title
+      expect(fixture.componentInstance.lede()).toContain('5 cosas necesitan tu atención');
       const rows = Array.from(host().querySelectorAll('app-attention-queue .row'));
       expect(rows.length).toBe(5);
       expect(rows[0].textContent).toContain('Tasa de reprobación fuera del umbral');

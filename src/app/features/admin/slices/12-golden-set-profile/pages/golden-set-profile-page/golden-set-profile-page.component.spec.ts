@@ -310,13 +310,13 @@ describe('GoldenSetProfilePageComponent', () => {
       'Cargando el perfil de calibración…',
     );
     expect(host(fixture).querySelector('dl')).toBeNull();
-    expect(host(fixture).querySelector('section')?.getAttribute('aria-busy')).toBe('true');
+    expect(host(fixture).querySelector('app-page')?.getAttribute('aria-busy')).toBe('true');
   });
 
   it('does not mark the section as busy once it has loaded', () => {
     const { fixture } = setup();
 
-    expect(host(fixture).querySelector('section')?.getAttribute('aria-busy')).toBe('false');
+    expect(host(fixture).querySelector('app-page')?.getAttribute('aria-busy')).toBe('false');
   });
 
   it('says there is no profile yet when llm-service answers 409 for it, without a failure', () => {

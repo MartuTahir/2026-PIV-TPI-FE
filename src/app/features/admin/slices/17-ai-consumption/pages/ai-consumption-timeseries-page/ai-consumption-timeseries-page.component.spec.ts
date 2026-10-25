@@ -642,7 +642,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
   /** Text of the live region read by a screen reader. */
   // The page's own region: the kit's form fields carry live regions of their own.
   const liveRegion = (): HTMLElement | null =>
-    host().querySelector<HTMLElement>('.timeseries-page > p[aria-live="polite"]');
+    host().querySelector<HTMLElement>('app-page p[aria-live="polite"]');
   const announcement = (): string => liveRegion()?.textContent?.trim() ?? '';
 
   describe('screen reader announcements', () => {

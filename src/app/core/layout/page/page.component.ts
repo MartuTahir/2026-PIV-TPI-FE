@@ -115,6 +115,9 @@ export class PageComponent {
           `${top + band.offsetHeight}px`,
         );
       };
+      publish();
+      // Without ResizeObserver (old browsers, test DOMs) the first measure stays.
+      if (typeof ResizeObserver === 'undefined') return;
       const observer = new ResizeObserver(publish);
       observer.observe(band);
       destroyRef.onDestroy(() => observer.disconnect());

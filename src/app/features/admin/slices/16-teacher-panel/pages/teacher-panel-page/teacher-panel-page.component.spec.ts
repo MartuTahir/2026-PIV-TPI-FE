@@ -37,6 +37,7 @@ import { AdminUser } from '../../../../data-access/admin-users.model';
 import { SourceFreshness, StudentActivitySummary } from '../../../../data-access/reports.models';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
+import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { BackofficeStatusService } from '../../../07-admin-dashboard-shell/data-access/backoffice-status.service';
 import { Alert } from '../../../14-alerts/data-access/alerts.models';
 import { CsatKpi } from '../../../15-kpi-dashboard/data-access/csat-kpi.models';
@@ -193,6 +194,8 @@ describe('TeacherPanelPageComponent', () => {
           ),
         ),
         { provide: Router, useValue: { navigate } },
+        // The page header reads its back link from the breadcrumb, which needs a real router
+        { provide: BreadcrumbService, useValue: { parent: signal(null) } },
         { provide: BackofficeStatusService, useValue: { alerts: dashboardAlerts } },
         { provide: KpiDashboardService, useValue: { courseKpis: dashboardKpis } },
       ],

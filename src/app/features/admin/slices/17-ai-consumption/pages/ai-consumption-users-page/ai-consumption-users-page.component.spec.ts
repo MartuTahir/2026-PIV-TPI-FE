@@ -197,7 +197,7 @@ describe('AiConsumptionUsersPageComponent', () => {
     // the estimated amounts note
     const page = host().querySelector('app-page');
     expect(page?.querySelector('generic-title')?.textContent?.trim()).toBe('Consumo por curso');
-    expect(page?.querySelector('[actions] app-help-hint')).not.toBeNull();
+    expect(page?.querySelector('.heading app-help-hint')).not.toBeNull();
     expect(page?.querySelector('generic-title app-help-hint')).toBeNull();
     expect(host().querySelector('.lede')).toBeNull();
     expect(host().querySelector('app-estimated-amounts-note')).toBeNull();
