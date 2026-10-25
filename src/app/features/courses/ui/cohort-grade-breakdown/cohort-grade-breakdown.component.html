@@ -209,26 +209,8 @@
                       </a>
                     }
                   } @else if (challenge.practical && cohortId()) {
-                    <!-- The delivery opens the teacher review (code, comments and grade); the
-                         telemetry stays one click away for the resolution process. -->
+                    <!-- The delivery opens the teacher review (code, comments and grade). -->
                     <div class="attempt-actions">
-                      <a
-                        genericButton
-                        variant="secondary"
-                        size="sm"
-                        [routerLink]="['/challenges/practical', 'attempts', attempt.id, 'evidence']"
-                        [queryParams]="{
-                          cohortId: cohortId(),
-                          studentId: grade.studentId,
-                          challengeId: challenge.id,
-                        }"
-                        [attr.aria-label]="
-                          'courses.grades.breakdown.telemetryNamed'
-                            | t: { attempt: attempt.title, challenge: challenge.title }
-                        "
-                      >
-                        {{ 'courses.grades.breakdown.telemetry' | t }}
-                      </a>
                       <a
                         genericButton
                         variant="primary"
