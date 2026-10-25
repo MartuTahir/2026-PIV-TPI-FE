@@ -30,6 +30,8 @@ docker-compose.yml
 # Local AI tool outputs
 .impeccable/
 graphify-out/
+playwright-report/
+test-results/
 .skill-hub/
 .harness/bypass.log
 .harness/status.log
