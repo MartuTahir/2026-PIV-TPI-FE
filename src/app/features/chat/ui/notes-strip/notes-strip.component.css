@@ -7,6 +7,9 @@
   display: block;
   min-width: 0;
   max-width: 100%;
+
+  --note-bubble-fill: color-mix(in srgb, var(--accent-secondary) 58%, white);
+  --note-bubble-ink: #111;
 }
 
 .notes-track {
@@ -64,15 +67,10 @@
   padding: calc(var(--space-1) * 0.5) calc(var(--space-1) * 0.7);
   flex-shrink: 0;
   border-radius: var(--radius-pill);
-  background: var(--bg-surface-alt);
-  color: var(--tpi-text);
+  background: var(--note-bubble-fill);
+  color: var(--note-bubble-ink);
   font-size: var(--fs-micro);
   line-height: 1.15;
-}
-
-.note-preview.note-placeholder {
-  background: var(--tpi-surface);
-  color: var(--tpi-text-secondary);
 }
 
 .note-avatar {
