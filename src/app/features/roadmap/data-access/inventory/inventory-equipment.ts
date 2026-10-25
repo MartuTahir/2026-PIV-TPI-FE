@@ -1,0 +1,165 @@
+import type { AccountingItem, ItemScope } from '../../../accounting/data-access/accounting.models';
+import { backendItemsToAccountingItems } from '../../../accounting/data-access/accounting-http/accounting-mapper';
+import type {
+  BackendChallengeScope,
+  BackendEquipSummaryItem,
+  BackendItemStatus,
+} from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
+import {
+  canEquipIn,
+  fitsBackpack,
+  isEquippable,
+  unitIds,
+  type BagRow,
+} from '../../../accounting/data-access/equip-layout';
+import type { InventoryItemView } from './inventory.models';
+
+/**
+ * Equipment rules of the Roadmap inventory. The rules are the ones of the backpack of Accounting
+ * (rows by scope, at most nine units), read from its own code so both screens always agree.
+ *
+ * The student picks units into a selection and the whole selection is saved at once: Accounting
+ * keeps EQUIPPED exactly the instances it is given.
+ */
+
+/** Type of challenge the student equips for; `ANY` shows every item. */
+export type EquipmentFilter = 'ANY' | BagRow;
+
+/** Instance ids picked to be equipped. Never mutated: a change builds a new set. */
+export type EquipmentSelection = ReadonlySet<string>;
+
+/** States a unit can be picked in: a reserved one is in an attempt and a consumed one is spent. */
+const PICKABLE_STATUSES: readonly string[] = ['AVAILABLE', 'EQUIPPED'];
+
+/** Reads a unit of the Roadmap inventory as Accounting's own item, so both group alike. */
+function asAccountingUnit(item: InventoryItemView): BackendEquipSummaryItem {
+  return {
+    itemInstanceId: item.itemInstanceId,
+    catalogItemId: item.catalogItemId,
+    itemName: item.itemName,
+    itemType: item.itemType,
+    itemEffect: item.itemEffect,
+    // The mapper reads a scope it does not know as `OTHER`, so the cast loses nothing.
+    applicableChallengeScope: item.applicableChallengeScope as BackendChallengeScope,
+    // Narrowed by the status filter of `equippableStacks`.
+    status: item.status as BackendItemStatus,
+    maxCharges: item.maxCharges,
+    remainingUses: item.remainingUses,
+  };
+}
+
+/**
+ * Items the student can equip, one per catalog item and charges left, each with its units.
+ * Units in an attempt or already consumed are left out, and so are items whose scope has no row
+ * in the backpack: no challenge would take them.
+ */
+export function equippableStacks(items: readonly InventoryItemView[]): AccountingItem[] {
+  const pickable = items.filter(item => PICKABLE_STATUSES.includes(item.status));
+  return backendItemsToAccountingItems(pickable.map(asAccountingUnit)).filter(stack =>
+    isEquippable(stack.scope),
+  );
+}
+
+/** Instances that are equipped now. */
+export function equippedIds(items: readonly InventoryItemView[]): EquipmentSelection {
+  return new Set(items.filter(item => item.status === 'EQUIPPED').map(item => item.itemInstanceId));
+}
+
+/** True when an item is used in a challenge of this type. */
+export function fitsFilter(stack: AccountingItem, filter: EquipmentFilter): boolean {
+  return filter === 'ANY' || canEquipIn(stack.scope, filter);
+}
+
+/** Units of an item that are picked. */
+export function pickedUnits(stack: AccountingItem, selection: EquipmentSelection): number {
+  return unitIds(stack).filter(id => selection.has(id)).length;
+}
+
+/**
+ * Scopes of the picked units, for the nine-unit limit. It counts every picked unit, also those
+ * the screen does not show for the chosen type of challenge. A picked id that is not an item
+ * of the list (a unit whose scope has no row) is left out so it never blocks the others.
+ */
+function pickedScopes(
+  selection: EquipmentSelection,
+  stacks: readonly AccountingItem[],
+): ItemScope[] {
+  const scopeById = new Map<string, ItemScope>();
+  for (const stack of stacks) {
+    for (const id of unitIds(stack)) scopeById.set(id, stack.scope);
+  }
+  return [...selection].flatMap(id => {
+    const scope = scopeById.get(id);
+    return scope ? [scope] : [];
+  });
+}
+
+/** True when one more unit of the item can be picked: it has one left and the backpack has room. */
+export function canPickMore(
+  stack: AccountingItem,
+  selection: EquipmentSelection,
+  stacks: readonly AccountingItem[],
+): boolean {
+  return (
+    pickedUnits(stack, selection) < unitIds(stack).length &&
+    fitsBackpack([...pickedScopes(selection, stacks), stack.scope])
+  );
+}
+
+/** True when nothing else fits, whatever the item: the student has to take one out first. */
+export function isBackpackFull(
+  selection: EquipmentSelection,
+  stacks: readonly AccountingItem[],
+): boolean {
+  return !stacks.some(stack => canPickMore(stack, selection, stacks));
+}
+
+/**
+ * What pressing an item does: it picks one more unit while there is a unit left and room in the
+ * backpack, and takes all its units out when there is not, so repeated presses cycle through
+ * 0, 1, 2... and back. `blocked` is true when nothing was picked because the backpack is full.
+ */
+export function pressStack(
+  stack: AccountingItem,
+  selection: EquipmentSelection,
+  stacks: readonly AccountingItem[],
+): { selection: EquipmentSelection; blocked: boolean } {
+  const units = unitIds(stack);
+  if (canPickMore(stack, selection, stacks)) {
+    const next = units.find(id => !selection.has(id));
+    return { selection: new Set([...selection, ...(next ? [next] : [])]), blocked: false };
+  }
+  const own = new Set(units);
+  const picked = units.some(id => selection.has(id));
+  return {
+    selection: picked ? new Set([...selection].filter(id => !own.has(id))) : selection,
+    blocked: !picked,
+  };
+}
+
+/** Removes one unit of an item from the selection. */
+export function dropUnit(stack: AccountingItem, selection: EquipmentSelection): EquipmentSelection {
+  const last = [...unitIds(stack)].reverse().find(id => selection.has(id));
+  return last ? new Set([...selection].filter(id => id !== last)) : selection;
+}
+
+/** True when the selection is not what is equipped now. */
+export function differsFrom(selection: EquipmentSelection, equipped: EquipmentSelection): boolean {
+  return selection.size !== equipped.size || [...selection].some(id => !equipped.has(id));
+}
+
+/**
+ * The inventory after Accounting says which instances are equipped now: those become EQUIPPED
+ * and an equipped one left out goes back to AVAILABLE. Reserved and consumed units do not change.
+ */
+export function withEquipped(
+  items: readonly InventoryItemView[],
+  equipped: readonly string[],
+): InventoryItemView[] {
+  const on = new Set(equipped);
+  return items.map(item => {
+    if (!PICKABLE_STATUSES.includes(item.status)) return item;
+    const status = on.has(item.itemInstanceId) ? 'EQUIPPED' : 'AVAILABLE';
+    return status === item.status ? item : { ...item, status };
+  });
+}
