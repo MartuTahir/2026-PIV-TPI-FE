@@ -13039,6 +13039,8 @@
       "publishing": "Publishing resource",
       "uploadingHint": "We're uploading and confirming the resource. Don't close this page.",
       "addTitle": "Add a resource",
+      "urlLabel": "Web address",
+      "urlPlaceholder": "https://…",
       "type": "Resource type",
       "chooseFile": "Choose file",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, PNG, JPG or WEBP. Up to 20 MB.",

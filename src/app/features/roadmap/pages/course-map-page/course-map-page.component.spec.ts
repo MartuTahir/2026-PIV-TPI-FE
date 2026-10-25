@@ -6,6 +6,11 @@ import { inject, signal } from '@angular/core';
 import { Observable, map, of, throwError } from 'rxjs';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import type {
+  CourseContent,
+  CourseContentDraft,
+} from '../../../courses/data-access/course-content.models';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
 
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
@@ -48,6 +53,26 @@ let wireSections: BackendGraphViewSection[] | null = null;
 /** Makes the next graph read fail, to exercise the map's fallback to the section DTOs. */
 let graphFails = false;
 let graphReads = 0;
+let publishResult: Observable<CourseContent>;
+let publishCourseContent: (
+  courseCohortId: string,
+  draft: CourseContentDraft,
+  courseSectionId?: string,
+) => Observable<CourseContent>;
+
+const uploadedCourseContent: CourseContent = {
+  id: 'content-uploaded-1',
+  courseCohortId: COURSE_SEED_ID,
+  courseSectionId: 'section-1',
+  type: 'FILE',
+  title: 'apunte.pdf',
+  externalUrl: null,
+  fileName: 'apunte.pdf',
+  contentType: 'application/pdf',
+  size: 1024,
+  status: 'READY',
+  createdDatetime: '2026-10-24T10:00:00Z',
+};
 
 /**
  * The open roadmap as `GET /roadmaps/{id}/graph` carries it, with the positions the teacher saved
@@ -134,6 +159,8 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     wireSections = null;
     graphFails = false;
     graphReads = 0;
+    publishResult = of(uploadedCourseContent);
+    publishCourseContent = vi.fn(() => publishResult);
   });
   afterEach(() => {
     localStorage.clear();
@@ -156,6 +183,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
           useValue: {
             getCohortById: (): Observable<object> => of({ courseBaseName: 'Programación IV' }),
           },
+        },
+        {
+          provide: CourseContentService,
+          useValue: { publish: publishCourseContent },
         },
         {
           provide: ChallengePoolStore,
@@ -193,6 +224,35 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(kinds).toContain('section');
     expect(kinds).toContain('node');
     expect(component.edges().length).toBeGreaterThan(0);
+  });
+
+  it('publishes uploaded content in the page container and returns the confirmed content', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const file = new File(['content'], 'apunte.pdf', { type: 'application/pdf' });
+    const draft: CourseContentDraft = { type: 'FILE', title: 'apunte.pdf', file };
+
+    component.onAssistantContentUpload({ draft, courseSectionId: 'section-1' });
+    fixture.detectChanges();
+
+    expect(publishCourseContent).toHaveBeenCalledWith(COURSE_SEED_ID, draft, 'section-1');
+    expect(component.uploadedContent()).toEqual(uploadedCourseContent);
+    expect(component.contentUploadPending()).toBe(false);
+  });
+
+  it('keeps raw backend details out of content upload errors', async () => {
+    publishResult = throwError(() => ({ status: 500, error: { detail: 'internal stack trace' } }));
+    const fixture = await create();
+    const component = fixture.componentInstance;
+
+    component.onAssistantContentUpload({
+      draft: { type: 'LINK', title: 'Guía', url: 'https://example.test' },
+      courseSectionId: 'section-1',
+    });
+
+    expect(component.contentUploadError()).not.toContain('internal stack trace');
+    expect(component.contentUploadError()).not.toBeNull();
+    expect(component.contentUploadPending()).toBe(false);
   });
 
   it('leaves the units to Courses: none is created, edited or removed from the map (T-37.1)', async () => {

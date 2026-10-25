@@ -2,11 +2,13 @@ import {
   Component,
   ChangeDetectionStrategy,
   computed,
+  effect,
   inject,
   input,
   OnInit,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -57,7 +59,11 @@ import { type RuleCandidate } from '../../domain/unlock-rules';
 import { BIOME_LABEL } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { SectionContentUploaderComponent } from '../../../courses/ui/section-content-uploader/section-content-uploader.component';
-import { CourseContent } from '../../../courses/data-access/course-content.models';
+import type {
+  CourseContent,
+  CourseContentDraft,
+  SectionContentPublishRequest,
+} from '../../../courses/data-access/course-content.models';
 import {
   CREATABLE_NODE_TYPES,
   insertionNodesOf,
@@ -188,7 +194,7 @@ const NODE_NAME_MIN = 2;
         (stepClick)="onStepClick($event.index)"
       />
 
-      <!-- Paso 1: qué crear (nodo o unidad) -->
+      <!-- Step 1: what to create (node or unit) -->
       @if (activeStepId() === 'kind') {
         <div class="pane">
           <h3>{{ 'nodeWizard.kindQuestion' | t }}</h3>
@@ -210,7 +216,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 2 (unidad): unidad destino -->
+      <!-- Step 2 (unit): destination unit -->
       @if (activeStepId() === 'section') {
         <div class="pane">
           <h3>{{ 'nodeWizard.sectionQuestion' | t }}</h3>
@@ -255,7 +261,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 2 (unidad): datos de la unidad -->
+      <!-- Step 2 (unit): unit details -->
       @if (activeStepId() === 'sectionForm') {
         <div class="pane">
           <h3>{{ 'nodeWizard.sectionFormTitle' | t }}</h3>
@@ -324,7 +330,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 3: tipo de nodo -->
+      <!-- Step 3: node type -->
       @if (activeStepId() === 'type') {
         <div class="pane">
           <h3>{{ 'nodeWizard.typeQuestion' | t }}</h3>
@@ -349,7 +355,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 3: detalle según el tipo -->
+      <!-- Step 3: details by node type -->
       @if (activeStepId() === 'detail') {
         <div class="pane">
           <h3>{{ 'nodeWizard.detailIntro' | t }}</h3>
@@ -389,9 +395,10 @@ const NODE_NAME_MIN = 2;
                   </generic-callout>
                 }
                 <app-section-content-uploader
-                  [courseCohortId]="effectiveCourseCohortId()"
-                  [courseSectionId]="effectiveCourseSectionId()"
-                  (contentCreated)="onContentUploaded($event)"
+                  [publishing]="contentUploading()"
+                  [publishError]="contentUploadError()"
+                  [publishedContent]="uploadedContent()"
+                  (publishRequested)="onContentUploadRequested($event)"
                 />
               </div>
             } @else {
@@ -567,7 +574,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 4: revisión y guardado -->
+      <!-- Step 4: review and save -->
       @if (activeStepId() === 'review') {
         <div class="pane">
           <h3>{{ 'nodeWizard.reviewTitle' | t }}</h3>
@@ -658,6 +665,10 @@ export class NodeCreationWizardComponent implements OnInit {
   /** Cohort and section IDs for uploading content directly from the wizard (HU-69, #582). */
   readonly courseCohortId = input<string>('');
   readonly courseSectionId = input<string>('');
+  readonly contentUploading = input(false);
+  readonly contentUploadError = input<string | null>(null);
+  readonly uploadedContent = input<CourseContent | null>(null);
+  readonly contentUploadRequested = output<SectionContentPublishRequest>();
 
   /** Units to choose the destination from. */
   readonly sections = input.required<Section[]>();
@@ -980,7 +991,15 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly isChallenge = computed(() => !this.isTheory());
 
   readonly theorySource = signal<'existing' | 'upload'>('existing');
-  readonly uploadedContent = signal<CourseContent | null>(null);
+
+  private readonly selectUploadedContent = effect(() => {
+    const content = this.uploadedContent();
+    if (!content) return;
+    untracked(() => {
+      this.contentId.set(content.id);
+      if (!this.name().trim()) this.name.set(content.title);
+    });
+  });
 
   readonly effectiveCourseCohortId = computed(() => this.courseCohortId());
   readonly effectiveCourseSectionId = computed(() => this.courseSectionId() || this.sectionId());
@@ -1000,12 +1019,10 @@ export class NodeCreationWizardComponent implements OnInit {
     this.theorySource.set(value as 'existing' | 'upload');
   }
 
-  onContentUploaded(content: CourseContent): void {
-    this.uploadedContent.set(content);
-    this.contentId.set(content.id);
-    if (!this.name().trim()) {
-      this.name.set(content.title);
-    }
+  onContentUploadRequested(draft: CourseContentDraft): void {
+    const courseSectionId = this.effectiveCourseSectionId();
+    if (!this.canUploadDirectly() || !courseSectionId) return;
+    this.contentUploadRequested.emit({ draft, courseSectionId });
   }
 
   /** Files and links of the chosen unit, as read from Courses (a reading node links to one). */
@@ -1044,7 +1061,8 @@ export class NodeCreationWizardComponent implements OnInit {
     this.i18n.lang();
     const current = this.contentId();
     if (!current) return this.i18n.t('entityEditor.noMaterial');
-    if (this.uploadedContent()?.id === current) return this.uploadedContent()!.title;
+    const uploaded = this.uploadedContent();
+    if (uploaded?.id === current) return uploaded.title;
     return (
       this.materials().materials.find(m => m.contentId === current)?.title ??
       this.i18n.t('entityEditor.materialMissing')

@@ -13039,6 +13039,8 @@
       "publishing": "Publicando recurso",
       "uploadingHint": "Estamos subiendo y confirmando el recurso. No cierres esta página.",
       "addTitle": "Agregar un recurso",
+      "urlLabel": "Dirección web",
+      "urlPlaceholder": "https://…",
       "type": "Tipo de recurso",
       "chooseFile": "Elegir archivo",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, PNG, JPG o WEBP. Máximo 20 MB.",

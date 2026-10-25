@@ -1,11 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { CourseContent } from '../../data-access/course-content.models';
-import { CourseContentService } from '../../data-access/course-content.service';
+import type { CourseContent, CourseContentDraft } from '../../data-access/course-content.models';
 import { SectionContentUploaderComponent } from './section-content-uploader.component';
 
 const CONFIRMED_CONTENT: CourseContent = {
@@ -25,128 +23,121 @@ const CONFIRMED_CONTENT: CourseContent = {
 describe('SectionContentUploaderComponent (HU-69, #582)', () => {
   let fixture: ComponentFixture<SectionContentUploaderComponent>;
   let component: SectionContentUploaderComponent;
-  let contentService: {
-    publish: ReturnType<typeof vi.fn>;
-  };
 
   beforeEach(async () => {
-    contentService = {
-      publish: vi.fn(() => of(CONFIRMED_CONTENT)),
-    };
-
     await TestBed.configureTestingModule({
       imports: [SectionContentUploaderComponent],
-      providers: [
-        provideSpanishI18n(),
-        { provide: CourseContentService, useValue: contentService },
-      ],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(SectionContentUploaderComponent);
     component = fixture.componentInstance;
-    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
-    fixture.componentRef.setInput('courseSectionId', 'section-1');
     fixture.detectChanges();
   });
 
-  it('renders type selector with allowed types and defaults to FILE', () => {
+  it('renders the allowed type selector and defaults to FILE', () => {
     expect(component.selectedType()).toBe('FILE');
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('generic-segmented')).not.toBeNull();
     expect(host.querySelector('generic-import-button')).not.toBeNull();
   });
 
-  it('does not render modal dialogs (usable inside existing modals/drawers, CA1/CA2)', () => {
+  it('does not render modal dialogs and can be composed inside an existing drawer', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('generic-modal')).toBeNull();
     expect(host.querySelector('generic-drawer')).toBeNull();
   });
 
-  it('publishes a valid file and emits contentCreated', () => {
-    const file = new File(['dummy content'], 'apunte.pdf', { type: 'application/pdf' });
-    const emitted: CourseContent[] = [];
-    component.contentCreated.subscribe(c => emitted.push(c));
-
-    component.selectFiles([file]);
+  it('renders one primary publish action for each active content type', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    component.onTypeChange('LINK');
     fixture.detectChanges();
+    expect(host.querySelectorAll('generic-button')).toHaveLength(1);
 
-    component.submitFile();
-
-    expect(contentService.publish).toHaveBeenCalledWith(
-      'cohort-1',
-      { type: 'FILE', title: 'apunte.pdf', file },
-      'section-1',
-    );
-    expect(emitted).toEqual([CONFIRMED_CONTENT]);
-    expect(component.selectedFiles()).toEqual([]);
+    component.onTypeChange('FILE');
+    component.selectFiles([new File(['content'], 'apunte.pdf', { type: 'application/pdf' })]);
+    fixture.detectChanges();
+    expect(host.querySelectorAll('generic-button')).toHaveLength(1);
   });
 
-  it('shows error and emits uploadError when file validation fails', () => {
+  it('emits a valid file draft for the container to publish', () => {
+    const file = new File(['dummy content'], 'apunte.pdf', { type: 'application/pdf' });
+    const emitted: CourseContentDraft[] = [];
+    component.publishRequested.subscribe(draft => emitted.push(draft));
+
+    component.selectFiles([file]);
+    component.submitFile();
+
+    expect(emitted).toEqual([{ type: 'FILE', title: 'apunte.pdf', file }]);
+    expect(component.lastDraft()).toEqual({ type: 'FILE', title: 'apunte.pdf', file });
+  });
+
+  it('shows a local validation error without emitting an invalid file draft', () => {
     const emptyFile = new File([], 'empty.pdf', { type: 'application/pdf' });
-    const errors: string[] = [];
-    component.uploadError.subscribe(err => errors.push(err));
+    const emitted = vi.fn();
+    component.publishRequested.subscribe(emitted);
 
     component.selectFiles([emptyFile]);
     component.submitFile();
     fixture.detectChanges();
 
-    expect(contentService.publish).not.toHaveBeenCalled();
-    expect(errors.length).toBe(1);
+    expect(emitted).not.toHaveBeenCalled();
     expect(component.requestError()).not.toBe('');
   });
 
-  it('switches to external link mode, validates title and URL, and publishes', () => {
-    const emitted: CourseContent[] = [];
-    component.contentCreated.subscribe(c => emitted.push(c));
-
-    const linkContent: CourseContent = {
-      ...CONFIRMED_CONTENT,
-      id: 'link-1',
-      type: 'LINK',
-      title: 'Documentación Oficial',
-      externalUrl: 'https://angular.dev',
-    };
-    contentService.publish.mockReturnValue(of(linkContent));
+  it('validates external details and emits a link draft', () => {
+    const emitted: CourseContentDraft[] = [];
+    component.publishRequested.subscribe(draft => emitted.push(draft));
 
     component.onTypeChange('LINK');
-    fixture.detectChanges();
-
-    // Submit with empty fields
     component.submitExternal();
     expect(component.requestError()).toContain('título');
 
-    // Provide title and valid URL
     component.title.set('Documentación Oficial');
     component.externalUrl.set('https://angular.dev');
     component.submitExternal();
 
-    expect(contentService.publish).toHaveBeenCalledWith(
-      'cohort-1',
+    expect(emitted).toEqual([
       { type: 'LINK', title: 'Documentación Oficial', url: 'https://angular.dev' },
-      'section-1',
-    );
-    expect(emitted).toEqual([linkContent]);
+    ]);
   });
 
-  it('shows error and allows retry when publishing fails (CA3)', () => {
-    contentService.publish.mockReturnValue(
-      throwError(() => ({ status: 500, error: { message: 'Upload error' } })),
-    );
+  it('lets the container-owned error retry the last submitted draft', () => {
+    const file = new File(['content'], 'apunte.pdf', { type: 'application/pdf' });
+    const emitted: CourseContentDraft[] = [];
+    component.publishRequested.subscribe(draft => emitted.push(draft));
 
+    component.selectFiles([file]);
+    component.submitFile();
+    fixture.componentRef.setInput('publishError', 'No se pudo publicar el contenido.');
+    fixture.detectChanges();
+    component.retry();
+
+    expect(emitted).toEqual([
+      { type: 'FILE', title: 'apunte.pdf', file },
+      { type: 'FILE', title: 'apunte.pdf', file },
+    ]);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'No se pudo publicar el contenido.',
+    );
+  });
+
+  it('shows container-owned progress and clears the draft after confirmed publication', () => {
     const file = new File(['content'], 'apunte.pdf', { type: 'application/pdf' });
     component.selectFiles([file]);
     component.submitFile();
+
+    fixture.componentRef.setInput('publishing', true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Estamos subiendo y confirmando el recurso. No cierres esta página.',
+    );
+
+    fixture.componentRef.setInput('publishing', false);
+    fixture.componentRef.setInput('publishedContent', CONFIRMED_CONTENT);
     fixture.detectChanges();
 
-    expect(component.requestError()).not.toBe('');
-    expect(component.lastDraft()).not.toBeNull();
-
-    // Now mock success and retry
-    contentService.publish.mockReturnValue(of(CONFIRMED_CONTENT));
-    component.retry();
-
-    expect(contentService.publish).toHaveBeenCalledTimes(2);
-    expect(component.requestError()).toBe('');
     expect(component.lastDraft()).toBeNull();
+    expect(component.selectedFiles()).toEqual([]);
   });
 });

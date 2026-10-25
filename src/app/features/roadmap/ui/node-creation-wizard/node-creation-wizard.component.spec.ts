@@ -1,7 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe, expect, it, vi } from 'vitest';
-import { CourseContentService } from '../../../courses/data-access/course-content.service';
-import type { CourseContent } from '../../../courses/data-access/course-content.models';
+import { describe, expect, it } from 'vitest';
+import type {
+  CourseContent,
+  CourseContentDraft,
+  SectionContentPublishRequest,
+} from '../../../courses/data-access/course-content.models';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
@@ -52,10 +55,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
   ): Promise<ComponentFixture<NodeCreationWizardComponent>> {
     await TestBed.configureTestingModule({
       imports: [NodeCreationWizardComponent],
-      providers: [
-        provideSpanishI18n(),
-        { provide: CourseContentService, useValue: { publish: vi.fn() } },
-      ],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     const fixture = TestBed.createComponent(NodeCreationWizardComponent);
     fixture.componentRef.setInput('sections', sections);
@@ -379,10 +379,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
   it('preselects the section that opened the assistant', async () => {
     await TestBed.configureTestingModule({
       imports: [NodeCreationWizardComponent],
-      providers: [
-        provideSpanishI18n(),
-        { provide: CourseContentService, useValue: { publish: vi.fn() } },
-      ],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     const fixture = TestBed.createComponent(NodeCreationWizardComponent);
     fixture.componentRef.setInput('sections', UNITS);
@@ -690,7 +687,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
         createdDatetime: '2026-10-24T10:00:00Z',
       };
 
-      component.onContentUploaded(uploaded);
+      fixture.componentRef.setInput('uploadedContent', uploaded);
       fixture.detectChanges();
 
       expect(component.contentId()).toBe('new-uploaded-content-1');
@@ -712,6 +709,25 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
 
       expect(emitted?.node.contentId).toBe('new-uploaded-content-1');
       expect(emitted?.node.name).toBe('Teoría de grafos.pdf');
+    });
+
+    it('emits the upload request with the selected course section', async () => {
+      const fixture = await readingOfU1();
+      fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+      fixture.componentRef.setInput('courseSectionId', 'section-1');
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      const draft: CourseContentDraft = {
+        type: 'LINK',
+        title: 'Reference',
+        url: 'https://example.com',
+      };
+      let emitted: SectionContentPublishRequest | undefined;
+      component.contentUploadRequested.subscribe(request => (emitted = request));
+
+      component.onContentUploadRequested(draft);
+
+      expect(emitted).toEqual({ draft, courseSectionId: 'section-1' });
     });
   });
 });
