@@ -47,6 +47,35 @@ describe('AuctionFormComponent', () => {
     fixture.detectChanges();
   }
 
+  it('puts the opening error on the time field when the time is the part missing', () => {
+    const form = fixture.componentInstance;
+    form.patch({
+      templateId: 'shield',
+      itemType: 'SHIELD',
+      days: '1',
+      finalPhase: '30',
+      launch: 'SCHEDULED',
+      start: '',
+    });
+    form.step.set(3);
+    fixture.detectChanges();
+    const date = elementOf(fixture).querySelector<HTMLInputElement>(
+      'generic-date-field input.tpi-control',
+    )!;
+    date.value = '01/01/2030';
+    date.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    button('Programar subasta')?.click();
+    fixture.detectChanges();
+
+    expect(submitted).toEqual([]);
+    const time = elementOf(fixture).querySelector<HTMLElement>('generic-time-field')!;
+    expect(time.querySelector('[aria-invalid="true"]')).not.toBeNull();
+    expect(textOf(time)).toContain('Elegí una apertura en el futuro.');
+    expect(date.getAttribute('aria-invalid')).toBeNull();
+  });
+
   it('walks the four steps of the prototype', () => {
     const steps = Array.from(elementOf(fixture).querySelectorAll('generic-stepper li')).map(step =>
       textOf(step as HTMLElement).trim(),

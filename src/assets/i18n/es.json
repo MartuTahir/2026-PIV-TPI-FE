@@ -312,7 +312,7 @@
       "BACKOFFICE_PARAMETER_VALUE_REQUIRED": "El parámetro necesita un valor. Completalo e intentá de nuevo.",
       "BACKOFFICE_PARAMETER_DIFFICULTIES_INVALID": "La lista de dificultades no es válida: tienen que estar las dificultades base y no se puede superar la cantidad máxima.",
       "BACKOFFICE_PARAMETER_XP_NOT_INCREASING": "Cada dificultad tiene que dar una XP distinta, y las dificultades base tienen que dar más XP a medida que son más difíciles.",
-      "BACKOFFICE_PARAMETER_LEVEL_CURVE_INVALID": "La curva de niveles no es válida: tiene que tener hasta 10 niveles y la XP tiene que aumentar de un nivel al siguiente.",
+      "BACKOFFICE_PARAMETER_LEVEL_CURVE_INVALID": "La curva de niveles no es válida: tiene que tener entre 1 y 10 niveles y la XP tiene que aumentar de un nivel al siguiente.",
       "BACKOFFICE_ALERT_THRESHOLD_INVALID": "El umbral de alerta no es válido. Revisá los valores ingresados.",
       "BACKOFFICE_ALERT_THRESHOLD_IMMUTABLE_FIELD": "Ese dato del umbral no se puede cambiar. Para cambiarlo, eliminá el umbral y creá uno nuevo.",
       "BACKOFFICE_COURSE_ID_RESERVED": "Ese curso no se puede usar acá. Elegí otro curso de la lista.",
@@ -512,6 +512,14 @@
     }
   },
   "core": {
+    "accentPresets": {
+      "cyber": "Cyber Clan",
+      "neon": "Neón",
+      "hacker": "Hacker",
+      "gold": "Oro Épico",
+      "violet": "Violeta",
+      "crimson": "Carmesí"
+    },
     "helpHint": {
       "trigger": "Ayuda: {{ topic }}",
       "close": "Cerrar la ayuda",
@@ -1350,6 +1358,9 @@
         "contextErrorBody": "La consigna no está disponible o no se pudo cargar. Podés reintentar sin perder el resto de la revisión.",
         "delivered": "La entrega",
         "submissionScope": "Los archivos se leen de la entrega guardada, nunca del espacio de trabajo actual del alumno.",
+        "openReview": "Ver entrega y corregir",
+        "openReviewHint": "La entrega se revisa como en GitHub: los cambios de cada archivo, comentarios en las líneas y el ajuste de la nota.",
+        "reviewInTab": "Los cambios, los comentarios y la nota de esta entrega están en la pestaña Entrega.",
         "submissionError": "Entrega no disponible",
         "submissionErrorBody": "No hay una entrega disponible para consultar con tu acceso actual.",
         "correction": "Puntaje técnico",
@@ -3502,6 +3513,11 @@
       }
     },
     "changePassword": {
+      "title": "Cambiar contraseña",
+      "subtitle": "Actualizá tu contraseña de acceso",
+      "subtitleForced": "Tenés que cambiar tu contraseña antes de continuar",
+      "forcedTitle": "Cambio obligatorio",
+      "forcedBody": "Tu cuenta requiere un cambio de contraseña obligatorio antes de seguir.",
       "sessionNoticeTitle": "Tu sesión se cerrará",
       "sessionNoticeText": "Al cambiar la contraseña se cierra tu sesión actual. Vas a tener que volver a iniciar sesión.",
       "currentPassword": "Contraseña actual",
@@ -3638,6 +3654,13 @@
       "action": "Solicitar habilitación"
     },
     "whitelistRequest": {
+      "title": "Solicitar lista blanca",
+      "lead": "Pedí que se habilite un email para que un profesor pueda registrarse.",
+      "emailLabel": "Email a habilitar",
+      "reasonLabel": "Motivo",
+      "reasonPlaceholder": "ej. designación de cátedra",
+      "sending": "Enviando…",
+      "submit": "Enviar solicitud",
       "sent": "Enviamos la solicitud. Un administrador o gestor la va a revisar.",
       "sentTitle": "Solicitud enviada",
       "errorTitle": "No se pudo enviar la solicitud",
@@ -4082,7 +4105,7 @@
       }
     },
     "totp": {
-      "title": "Authenticator",
+      "title": "App autenticadora",
       "loading": "Cargando…",
       "on": "Activada",
       "off": "Desactivada",
@@ -4190,6 +4213,9 @@
       "intro": "Tus keys de API personales. Solo vos las ves. Se usan únicamente en los cursos donde las actives, para lo que generás vos y para el tutor de tus alumnos."
     },
     "publicProfile": {
+      "detailsSubtitle": "Información de perfil del usuario.",
+      "activitySubtitle": "Registro de actividad e inicios de sesión del usuario.",
+      "noActivity": "Sin actividad registrada",
       "hint": "Este es el perfil público: solo muestra nombre, apellido, usuario de GitHub y foto.",
       "adminDataFailed": "No pudimos cargar todos los datos de este usuario. Puede que falten algunos; recargá la página para volver a intentarlo."
     }
@@ -4878,7 +4904,8 @@
         "overCutoff": "El plazo supera el tiempo restante de la cohorte. Revisá los días, las horas y los minutos; el servidor confirma el límite al guardar.",
         "reviewTitle": "Revisá la duración",
         "unavailableTitle": "La cohorte está por finalizar",
-        "unavailable": "Queda menos de un minuto de cohorte. Ya no se puede configurar una publicación."
+        "unavailable": "Queda menos de un minuto de cohorte. Ya no se puede configurar una publicación.",
+        "hint": "Opcional. Si lo dejás en blanco, la publicación dura hasta el fin de la cohorte."
       },
       "icon": {
         "label": "Ícono",
@@ -6201,7 +6228,13 @@
             "finalPhase": "Ingresá los minutos de la fase final; tiene que ser menor que la duración.",
             "start": "Elegí una apertura en el futuro."
           },
-          "requiredNote": "Los campos con * son obligatorios."
+          "requiredNote": "Los campos con * son obligatorios.",
+          "timingGroup": "Duración y cierre",
+          "amountsGroup": "Montos de la puja",
+          "startDate": "Fecha",
+          "startTime": "Hora (24 h)",
+          "hourLabel": "Hora",
+          "minuteLabel": "Minutos"
         },
         "viewLabel": "Vista de las subastas"
       },
@@ -7609,7 +7642,12 @@
       "removeAria": "Eliminar {{ name }}",
       "newOption": "la opción nueva",
       "frequencyLabel": "Frecuencia de actualización",
-      "levelCurveHint": "La curva debe tener exactamente {{ count }} niveles.",
+      "levelCurveHint": "La curva debe tener entre {{ min }} y {{ max }} niveles.",
+      "sortedByValueHint": "Las dificultades se ordenan solas por el XP que dan: una nueva queda en su lugar al guardar.",
+      "deleteBlocked": {
+        "baseDifficulty": "Las dificultades base (con el botón Eliminar deshabilitado) no se pueden eliminar porque los desafíos las usan para calcular el XP. Sí podés cambiar su XP.",
+        "firstLevel": "El nivel 1 arranca en 0 XP y no se puede eliminar ni cambiar: Roadmap lo necesita para calcular el nivel de cada alumno."
+      },
       "newOptionNameLabel": "Nombre de la opción nueva",
       "newOptionNamePlaceholder": "Nombre, ej. Muy fácil",
       "optionValue": "Valor de {{ name }}",
@@ -8829,9 +8867,9 @@
           },
           "difficultiesAndLevels": {
             "title": "Dificultades y niveles",
-            "step1": "En PAR-01 y PAR-02 podés sumar dificultades nuevas además de las de base.",
+            "step1": "En PAR-01 y PAR-02 podés sumar dificultades nuevas además de las de base. Las de base (Fácil, Medio y Difícil) no se pueden eliminar porque los desafíos las usan para calcular el XP; las que sumaste sí, y todas se ordenan solas por el XP que dan.",
             "step2": "Si una nueva da menos XP que alguna de base, se te pide confirmarlo antes de guardar.",
-            "step3": "La curva de niveles (PAR-09) tiene siempre 10 niveles: se cambia el XP de cada uno, no la cantidad."
+            "step3": "La curva de niveles (PAR-09) puede tener de 1 a 10 niveles. El nivel 1 arranca siempre en 0 XP y no se puede eliminar ni cambiar; el XP de los demás lo definís vos, y al eliminar un nivel los siguientes se renumeran."
           }
         }
       },
@@ -12047,6 +12085,9 @@
         "enrollment": "3. Cupos y Confirmación"
       },
       "errorTitle": "Error al procesar el curso",
+      "loadErrorTitle": "No pudimos cargar algunas opciones",
+      "professorsLoadError": "La lista de docentes no se pudo cargar, así que por ahora no podés elegirlos acá.",
+      "optionsLoadError": "La lista de materias o de docentes no se pudo cargar. Para clonar el curso no hace falta.",
       "modeNew": "Nueva desde cero",
       "modeClone": "Clonar curso existente",
       "originLabel": "Curso de Origen a Clonar *",
@@ -12905,7 +12946,9 @@
       "externalVideo": "Video externo",
       "file": "Archivo · {{ size }}",
       "sizeUnavailable": "Tamaño no disponible",
-      "openVideoAria": "Ver el video {{ title }}"
+      "openVideoAria": "Ver el video {{ title }}",
+      "read": "Leído",
+      "blocked": "Bloqueado"
     },
     "content": {
       "types": {
@@ -13278,6 +13321,7 @@
       "filtersDone": "Listo"
     },
     "participantsTable": {
+      "paginationNoun": "participantes",
       "aria": "Nómina de participantes",
       "name": "Participante",
       "role": "Rol",
@@ -14501,6 +14545,8 @@
         "previousAttempts": "Intentos anteriores ({{ count }})",
         "telemetry": "Ver telemetría",
         "telemetryNamed": "Ver telemetría de {{ attempt }} en {{ challenge }}",
+        "delivery": "Ver entrega",
+        "deliveryNamed": "Ver entrega de {{ attempt }} en {{ challenge }}",
         "correct": "Corregir entrega",
         "correctNamed": "Corregir {{ attempt }} en {{ challenge }}",
         "type": {
@@ -15762,7 +15808,9 @@
         "forbidden": "No tenés permiso para agregar contenido en esta sección.",
         "rejected": "El servidor no aceptó la página. Revisá el contenido y probá de nuevo.",
         "generic": "Ocurrió un error al guardar. Probá de nuevo en un momento.",
-        "typeNotAllowed": "El servidor de cursos todavía no acepta páginas HTML. Ya está pedido al equipo de cursos; mientras tanto la página no se puede guardar."
+        "typeNotAllowed": "El servidor de cursos todavía no acepta páginas HTML. Ya está pedido al equipo de cursos; mientras tanto la página no se puede guardar.",
+        "nodesNotRestored": "Además, algunos nodos de lectura quedaron mostrando la versión nueva y las dos versiones siguen en la unidad: revisá el roadmap antes de borrar alguna.",
+        "newVersionNotRemoved": "Además, la versión nueva quedó en la unidad como una página aparte: eliminala desde la unidad."
       },
       "leave": {
         "title": "¿Salir sin guardar?",
@@ -16403,6 +16451,9 @@
     "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta."
   },
   "contentPage": {
+    "statementPreviewLabel": "Vista previa de la consigna",
+    "statementPreviewTitle": "Vista previa",
+    "statementPreviewEmpty": "Escribí el enunciado para ver la vista previa.",
     "back": "← Volver al catálogo",
     "courseQuestion": "¿En qué curso se dicta este desafío?",
     "courseHint": "Elegí el curso y, si ya lo sabés, la comisión en la que se va a resolver, así preparamos la plantilla de trabajo del desafío.",
@@ -17993,8 +18044,17 @@
     "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad, o usá Subir y Bajar en su menú de acciones (o Alt + ↑ / Alt + ↓ desde el nodo).",
     "movedTo": "«{{ name }}» quedó en la posición {{ position }} de {{ total }}.",
     "moveMenuAria": "Mover el nodo {{ name }}",
+    "studentStatus": {
+      "resolved": "Resuelto",
+      "blocked": "Bloqueado"
+    },
     "dependency": {
       "title": "Depende de",
+      "goTo": "Ir al nodo {{ name }}",
+      "goToStatus": "Ir al nodo {{ name }}. Estado: {{ status }}",
+      "pending": "Pendiente",
+      "showMore": "Ver {{ count }} más",
+      "showLess": "Ver menos",
       "modeAll": "todos",
       "modeAny": "alguno",
       "modeCombined": "regla combinada",
@@ -19400,6 +19460,10 @@
     "keepMine": "Mantener mis cambios",
     "useRepository": "Usar la versión del repositorio"
   },
+  "markdownViewer": {
+    "diagramLabel": "Diagrama {{ index }}",
+    "diagramError": "No se pudo mostrar el diagrama."
+  },
   "practicalAuthoringV2": {
     "validatingSave": "Validando y guardando…",
     "invalidLanguageTestPath": "Ubicá los tests en la carpeta pública o privada del lenguaje y usá un nombre .test.js o .spec.js.",
@@ -19667,7 +19731,9 @@
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar.",
     "loadingTitle": "Cargando desafío…",
     "untitledChallenge": "Desafío sin título",
-    "tabFocusHint": "Tab mueve el foco · Ctrl+M para volver a indentar"
+    "tabFocusHint": "Tab mueve el foco · Ctrl+M para volver a indentar",
+    "statementPreviewTab": "Vista previa",
+    "statementPreviewEmpty": "Escribí la consigna en Contenido para ver la vista previa."
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",
@@ -19801,6 +19867,14 @@
     },
     "clipboard": {
       "copyFailed": "No pudimos copiar al portapapeles. Revisá los permisos de tu navegador o copiá el texto manualmente."
+    },
+    "dateField": {
+      "placeholder": "dd/mm/aaaa",
+      "picker": "Abrir calendario",
+      "previousMonth": "Mes anterior",
+      "nextMonth": "Mes siguiente",
+      "invalid": "Escribí una fecha real con el formato dd/mm/aaaa.",
+      "outOfRange": "Elegí una fecha dentro del rango permitido."
     }
   },
   "groupProgress": {

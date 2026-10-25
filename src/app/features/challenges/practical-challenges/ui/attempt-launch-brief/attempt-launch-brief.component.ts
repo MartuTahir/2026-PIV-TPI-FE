@@ -3,16 +3,18 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { MarkdownViewerComponent } from '../markdown-viewer/markdown-viewer.component';
 
 /**
  * Presentational statement of the challenge: what the student has to solve, shown whole and never
- * truncated, and the deadline as a sentence. While the statement loads a skeleton stands in, and
+ * truncated (rendered as Markdown when the challenge type authors it so), and the deadline as a
+ * sentence. While the statement loads a skeleton stands in, and
  * when it could not be read a non-blocking notice takes its place, because the launch flow must
  * work without it. The title and the facts of the challenge live in the launch hero above.
  */
 @Component({
   selector: 'app-attempt-launch-brief',
-  imports: [GenericCallout, GenericSkeleton, TPipe],
+  imports: [GenericCallout, GenericSkeleton, MarkdownViewerComponent, TPipe],
   template: `
     <section class="brief" aria-labelledby="launch-brief-title">
       <h2 id="launch-brief-title" class="brief-eyebrow">
@@ -27,7 +29,15 @@ import { TPipe } from '../../../../../core/i18n';
           <p>{{ 'attemptLaunch.statementErrorBody' | t }}</p>
         </generic-callout>
       } @else if (statement()) {
-        <p class="brief-statement" data-testid="statement">{{ statement() }}</p>
+        @if (markdown()) {
+          <app-markdown-viewer
+            class="brief-statement brief-statement-markdown"
+            data-testid="statement"
+            [source]="statement() ?? ''"
+          />
+        } @else {
+          <p class="brief-statement" data-testid="statement">{{ statement() }}</p>
+        }
       }
       @if (deadlineText(); as deadline) {
         <!-- Plain text on purpose: it is never inside a live region. -->
@@ -44,8 +54,10 @@ import { TPipe } from '../../../../../core/i18n';
 export class AttemptLaunchBriefComponent {
   /** When the deadline falls and the time left, or null without a deadline. */
   readonly deadlineText = input<string | null>(null);
-  /** Statement of the challenge, plain text. */
+  /** Statement of the challenge, plain text unless `markdown` is set. */
   readonly statement = input<string | null>(null);
+  /** The statement is Markdown (with Mermaid diagrams) and is rendered instead of shown as typed. */
+  readonly markdown = input(false);
   /** The statement is still loading. */
   readonly loading = input(false);
   /** The statement could not be read. */

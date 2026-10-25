@@ -43,3 +43,9 @@
   font-variant-numeric: tabular-nums;
   color: var(--tpi-text);
 }
+
+/* A Markdown statement is laid out by its own blocks, not by the line breaks of the source. */
+.brief-statement-markdown {
+  display: block;
+  white-space: normal;
+}
