@@ -104,6 +104,7 @@ const SENSITIVE_FIELDS: readonly (keyof SystemSettingsDraft)[] = ['language', 't
 /** Translation key of the name of each setting, as the pending-changes summary lists it. */
 const FIELD_LABEL_KEYS: Record<keyof SystemSettingsDraft, string> = {
   organizationLogo: 'admin.settings.fields.organizationLogo.label',
+  organizationFavicon: 'admin.settings.fields.organizationFavicon.label',
   language: 'admin.settings.fields.language.label',
   timeZone: 'admin.settings.fields.timeZone.label',
   dateTimeFormat: 'admin.settings.fields.dateTimeFormat.label',
