@@ -141,6 +141,10 @@ export interface Correction {
   dimensions?: DimensionResult[] | null;
   /** Deterministic refactoring evidence, absent for other modalities. */
   refactoring?: RefactoringEvidence | null;
+  /** Published LLM feedback; present when the final grade is the LLM one. */
+  gradingFeedback?: unknown;
+  /** Grading plan pinned to the attempt, also part of the LLM path. */
+  gradingPlan?: unknown;
   profileVersion?: number | null;
   rubric?: CorrectionRubric | null;
   engineVersion?: string | null;

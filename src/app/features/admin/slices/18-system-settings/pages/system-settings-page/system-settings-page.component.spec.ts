@@ -1115,6 +1115,17 @@ describe('SystemSettingsPageComponent', () => {
     expect(saveErrorKey(new Error('boom'))).toBe('admin.settings.errors.unexpected');
   });
 
+  it('maps the ApiError the interceptor throws the same way as the HttpErrorResponse', () => {
+    const apiError = (status: number) => new ApiError({ status } as ProblemDetails, null);
+
+    expect(saveErrorKey(apiError(400))).toBe('admin.settings.errors.rejected');
+    expect(saveErrorKey(apiError(403))).toBe('admin.settings.errors.forbidden');
+    expect(saveErrorKey(apiError(0))).toBe('admin.settings.errors.network');
+    for (const status of [404, 409, 500]) {
+      expect(saveErrorKey(apiError(status))).toBe('admin.settings.errors.unexpected');
+    }
+  });
+
   it('falls back to the generic message for a status without its own message', () => {
     for (const status of [404, 409, 500]) {
       expect(saveErrorKey(new HttpErrorResponse({ status }))).toBe(

@@ -399,6 +399,34 @@ describe('ParameterCatalogPageComponent', () => {
     ]);
   });
 
+  it('should keep PAR-26 out of the table and CSV/JSON exports while retaining other parameters', async () => {
+    await createFixture({
+      value: [
+        ...apiParameters,
+        {
+          key: 'PAR-26',
+          name: 'Institutional email domains',
+          value: ['utn.edu.ar'],
+          version: 1,
+          status: 'CONFIRMED',
+        },
+      ],
+    });
+
+    expect(rowKeys()).not.toContain('PAR-26');
+    expect(rowKeys()).toEqual(expect.arrayContaining(['PAR-01', 'PAR-19']));
+
+    fixture.componentInstance.exportCatalog('json');
+    fixture.componentInstance.exportCatalog('csv');
+
+    const jsonRows = exportService.exportToJson.mock.calls[0]?.[0] as { key: string }[];
+    const csvRows = exportService.exportToCsv.mock.calls[0]?.[0] as { key: string }[];
+    expect(jsonRows.map(row => row.key)).not.toContain('PAR-26');
+    expect(jsonRows.map(row => row.key)).toEqual(expect.arrayContaining(['PAR-01', 'PAR-19']));
+    expect(csvRows.map(row => row.key)).not.toContain('PAR-26');
+    expect(csvRows.map(row => row.key)).toEqual(expect.arrayContaining(['PAR-01', 'PAR-19']));
+  });
+
   it('should show the key as title when the backend sends no name', async () => {
     await createFixture();
 
