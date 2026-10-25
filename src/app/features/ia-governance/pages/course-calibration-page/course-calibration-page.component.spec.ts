@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
 import { UserLookup, UserLookupService } from '../../../admin/data-access/user-lookup.service';
@@ -102,7 +103,11 @@ describe('CourseCalibrationPageComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [CourseCalibrationPageComponent],
-      providers: [provideRouter([]), { provide: IaGovernanceService, useValue: serviceStub }],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: IaGovernanceService, useValue: serviceStub },
+      ],
     })
       .overrideComponent(CourseCalibrationPageComponent, {
         set: {
