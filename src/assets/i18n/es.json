@@ -6822,8 +6822,8 @@
       },
       "errors": {
         "forwardOnly": "Este cuestionario es de solo avanzar: una respuesta ya fijada no se puede cambiar ni borrar.",
-        "save": "No se pudo guardar el borrador.",
-        "submit": "No se pudo entregar el intento.",
+        "save": "No pudimos guardar tus respuestas. Revisá tu conexión y volvé a intentar.",
+        "submit": "No pudimos entregar el intento. Revisá tu conexión y volvé a intentar; lo que ya guardaste no se pierde.",
         "notFound": "Este intento no existe. Volvé a entrar desde el desafío.",
         "forbidden": "Este intento no es tuyo.",
         "generic": "El servicio de desafíos teóricos no respondió.",
