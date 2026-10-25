@@ -12,9 +12,9 @@ import {
 } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericDropdown } from '@2026-p4-fe/ui';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   BankPage,
@@ -171,6 +171,8 @@ describe('TheoryBankPageComponent', () => {
     (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
 
   beforeEach(() => {
+    // HU120: every test starts in a course with AI unless it says otherwise.
+    courseCohort.set({ id: 'course-1', aiEnabled: true });
     selectedType.set(undefined);
     currentPage.set(0);
     value.set(bankPage([]));
@@ -228,6 +230,7 @@ describe('TheoryBankPageComponent', () => {
       render();
 
       expect(menu()?.label()).toBe('Nueva pregunta');
+      expect(menu()?.menuLabel()).toBe('Cómo crear la pregunta');
       expect(
         menu()
           ?.items()
@@ -547,6 +550,21 @@ describe('TheoryBankPageComponent', () => {
     const page = render();
 
     expect(page.rowActions().find(action => action.id === 'duplicate')?.hidden).toBeFalsy();
+  });
+
+  it('HU108 - inside a course it offers importing questions from a file into that bank', () => {
+    const page = render();
+
+    expect(pageText()).toContain('Importar desde archivo');
+    expect(page.importQuestionsLink()).toEqual(['/courses', 'course-1', 'question-bank', 'import']);
+  });
+
+  it('HU108 - outside a course it offers no import, like it offers no creation', () => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: courseRoute(null) });
+    const page = render();
+
+    expect(pageText()).not.toContain('Importar desde archivo');
+    expect(page.importQuestionsLink()).toEqual(['/courses']);
   });
 
   it('keeps the header to the title, the count and the actions', () => {

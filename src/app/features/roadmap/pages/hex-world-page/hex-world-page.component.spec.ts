@@ -31,23 +31,9 @@ import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
-import type { InventoryView } from '../../data-access/inventory/inventory.models';
-import { inventorySeed } from '../../data-access/mocks/inventory.seed';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-
-/**
- * Port for the specs that exercise the world and not the inventory: it answers with a seeded
- * student reading so the resource settles and the world renders exactly as it did before
- * T-40.3 added it to the page.
- */
-class NoopInventoryPort extends InventoryDataPort {
-  getInventory(): Observable<InventoryView> {
-    return of(inventorySeed(COURSE_SEED_ID, 'student-1'));
-  }
-}
 
 /**
  * Engine double shared by the inventory specs. It has to answer `toggleView`, because the page
@@ -56,6 +42,7 @@ class NoopInventoryPort extends InventoryDataPort {
  */
 function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
   return {
+    setSelectedNode: vi.fn(),
     init: vi.fn().mockResolvedValue(undefined),
     applyTheme: vi.fn(),
     setEffectsEnabled: vi.fn(),
@@ -87,6 +74,7 @@ function html(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
 
 async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageComponent>> {
   const mockWorld3d = {
+    setSelectedNode: vi.fn(),
     init: vi.fn().mockResolvedValue(undefined),
     setView: vi.fn(),
     applyTheme: vi.fn(),
@@ -101,7 +89,6 @@ async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageCom
     providers: [
       provideSpanishI18n(),
       provideRouter([]),
-      { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
       { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
       {
         provide: AuthService,
@@ -203,11 +190,15 @@ describe('PlayComponent', () => {
     expect(objective?.status).toBe('ready');
   });
 
-  async function mountStudentWorld(init: () => Promise<void>): Promise<{
+  async function mountStudentWorld(
+    init: () => Promise<void>,
+    role = 'student',
+  ): Promise<{
     fixture: ComponentFixture<HexWorldPageComponent>;
     init: MockInstance;
   }> {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn(init),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -224,13 +215,12 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: AuthService,
           useValue: {
-            currentUser: signal({ id: 'student-1', role: 'student' }),
-            roles: computed(() => 'student'),
+            currentUser: signal({ id: 'student-1', role }),
+            roles: computed(() => role),
           },
         },
         {
@@ -294,6 +284,25 @@ describe('PlayComponent', () => {
     expect(init).toHaveBeenCalledTimes(1);
   });
 
+  it('treats an expected 403 reading-progress answer as no data, not as a failed read', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve());
+    const port = TestBed.inject(RoadmapDataPort);
+    vi.spyOn(port, 'getSectionReadingProgress').mockReturnValueOnce(
+      throwError(() => ({ status: 403, code: 'student.not-enrolled' })),
+    );
+    fixture.componentInstance.retryReadingProgress();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    expect(html(fixture).textContent).not.toContain('No pudimos consultar tu progreso de lectura');
+  });
+
+  it('does not ask the student-only reading-progress endpoint in a teacher preview', async () => {
+    const read = vi.spyOn(InMemoryRoadmapAdapter.prototype, 'getSectionReadingProgress');
+    await mountStudentWorld(() => Promise.resolve(), 'teacher');
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it('shows a spinner, announced as a status, while the world loads', async () => {
     const { fixture } = await mountStudentWorld(() => new Promise<void>(() => undefined));
     const el = fixture.nativeElement as HTMLElement;
@@ -316,6 +325,7 @@ describe('PlayComponent', () => {
 
   it('says that the challenge is opening while the attempt service is busy', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
@@ -332,7 +342,6 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: ChallengeAttemptService,
@@ -396,7 +405,6 @@ describe('PlayComponent', () => {
           provideRouter([]),
           provideHttpClient(),
           provideHttpClientTesting(),
-          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
           {
             provide: AuthService,
@@ -494,6 +502,7 @@ describe('PlayComponent', () => {
 
   it('refreshes progress when the world opens, so returning from an attempt updates the island', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -510,7 +519,6 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: AuthService,
@@ -550,6 +558,7 @@ describe('PlayComponent', () => {
 
   it('forces the biome from ?biome= (preview while the backend does not store it, D4)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -567,7 +576,6 @@ describe('PlayComponent', () => {
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -597,7 +605,6 @@ describe('PlayComponent', () => {
 
     const comp = fixture.componentInstance;
     expect(comp.currentBiome()).toBe('space');
-    expect(comp.biomeEmoji()).toBe('🚀');
     expect(mockWorld3d.init).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ biome: 'space' }),
@@ -609,6 +616,7 @@ describe('PlayComponent', () => {
 
   it('rebuilds the world when the biome input changes (component input binding)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -625,7 +633,6 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: AuthService,
@@ -670,6 +677,7 @@ describe('PlayComponent', () => {
 
   it('retries a failed world build in place without reloading the document', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi
         .fn()
         .mockRejectedValueOnce(new Error('WebGL context lost'))
@@ -689,7 +697,6 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: AuthService,
@@ -732,6 +739,7 @@ describe('PlayComponent', () => {
 
   it('uses the name and look the course gave its guide, in every biome (T-69.2)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -757,7 +765,6 @@ describe('PlayComponent', () => {
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: CourseMentorService, useValue: mentors },
         {
           provide: ActivatedRoute,
@@ -812,6 +819,7 @@ describe('PlayComponent', () => {
 
   it('space: the librarian talk works with the keyboard only (T-69.1)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -835,7 +843,6 @@ describe('PlayComponent', () => {
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -909,6 +916,7 @@ describe('PlayComponent', () => {
 
   it('resolves section by numeric index if the id is not an exact id', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -925,7 +933,6 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: AuthService,
@@ -967,6 +974,7 @@ describe('PlayComponent', () => {
 
   it('plays a section of a course created in the node model (not in the legacy model)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -985,7 +993,6 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: AuthService,
@@ -1033,6 +1040,7 @@ describe('PlayComponent', () => {
 
   it('the way back from the world points to My courses, not to the 3D city', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -1049,7 +1057,6 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: AuthService,
@@ -1091,6 +1098,7 @@ describe('PlayComponent', () => {
 
   it('has one level 1 heading and the HUD panels below it at level 2 (a11y, T-26.2)', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
       applyTheme: vi.fn(),
@@ -1107,7 +1115,6 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: AuthService,
@@ -1153,6 +1160,7 @@ describe('PlayComponent', () => {
 
   it('toggles the visual effects when clicking the FX button', async () => {
     const mockWorld3d = {
+      setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
@@ -1170,7 +1178,6 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: AuthService,
@@ -1247,7 +1254,6 @@ describe('PlayComponent', () => {
         imports: [HexWorldPageComponent],
         providers: [
           provideRouter([]),
-          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: adapter },
           {
             provide: AuthService,
@@ -1276,6 +1282,7 @@ describe('PlayComponent', () => {
               {
                 provide: World3dService,
                 useValue: {
+                  setSelectedNode: vi.fn(),
                   init: vi.fn().mockResolvedValue(undefined),
                   setView: vi.fn(),
                   applyTheme: vi.fn(),
@@ -1659,18 +1666,34 @@ describe('PlayComponent', () => {
       open.mockRestore();
     });
 
-    it('shows how many nodes of the whole unit are done, and the percentage', async () => {
+    it('shows the bar over the count of done nodes under the title, with no percentage', async () => {
       const fixture = await openSection('u1');
       fixture.detectChanges();
-      const progress = (fixture.nativeElement as HTMLElement).querySelector('.hud-unit-progress');
+      const panel = (fixture.nativeElement as HTMLElement).querySelector('#unit-contents-panel');
+      const progress = panel?.querySelector('.hud-unit-progress');
 
-      expect(progress?.textContent).toMatch(
-        new RegExp(`0/${roadmapSeed().sections[0].activities.length}`),
+      expect(progress?.previousElementSibling?.classList).toContain('hud-contents-head');
+      expect(progress?.firstElementChild?.tagName.toLowerCase()).toBe('generic-progress');
+      expect(progress?.lastElementChild?.textContent?.trim()).toBe(
+        `0/${roadmapSeed().sections[0].activities.length} nodos`,
       );
-      expect(progress?.textContent).toContain('0%');
-      // The bar carries no visible label: the count above it already says what it measures.
+      expect(progress?.textContent).not.toContain('%');
+      // The bar carries no visible label: the count under it already says what it measures.
       expect(progress?.textContent).not.toContain('Progreso de la unidad');
       expect(progress?.querySelector('generic-progress')?.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('titles the node list "Contenidos", next to its close control', async () => {
+      const fixture = await openSection('u1');
+      fixture.detectChanges();
+      const panel = (fixture.nativeElement as HTMLElement).querySelector('#unit-contents-panel')!;
+      const head = panel.querySelector('.hud-contents-head')!;
+
+      expect(head.firstElementChild?.tagName.toLowerCase()).toBe('generic-title');
+      expect(head.firstElementChild?.textContent?.trim()).toBe('Contenidos');
+      expect(head.querySelector('button[aria-label="Ocultar la lista de nodos"]')).toBeTruthy();
+      expect(panel.textContent).not.toContain('Nodos de la unidad');
+      expect(panel.getAttribute('aria-label')).toBe('Contenidos');
     });
   });
 
@@ -1687,7 +1710,6 @@ describe('PlayComponent', () => {
         imports: [HexWorldPageComponent],
         providers: [
           provideRouter([]),
-          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
           {
             provide: AuthService,
@@ -1716,6 +1738,7 @@ describe('PlayComponent', () => {
               {
                 provide: World3dService,
                 useValue: {
+                  setSelectedNode: vi.fn(),
                   init: vi.fn().mockResolvedValue(undefined),
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
@@ -1739,9 +1762,7 @@ describe('PlayComponent', () => {
     }
 
     function panelOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
-      return (fixture.nativeElement as HTMLElement).querySelector(
-        'aside[aria-label="Nodos de la unidad"]',
-      );
+      return (fixture.nativeElement as HTMLElement).querySelector('aside[aria-label="Contenidos"]');
     }
 
     it('lists the unit content with its status and a link to each chest (CA1, CA3)', async () => {
@@ -1880,6 +1901,9 @@ describe('PlayComponent', () => {
       await settle();
 
       expect(goToNode).toHaveBeenCalledWith('u1-a1');
+      expect(
+        fixture.debugElement.injector.get(World3dService).setSelectedNode,
+      ).toHaveBeenCalledWith('u1-a1');
     });
 
     it('takes the character to a challenge too, not only to chests', async () => {
@@ -1965,7 +1989,7 @@ describe('PlayComponent', () => {
       expect(info).not.toHaveBeenCalled();
     });
 
-    it('toggles the unit list from progress and closes it with the close control', async () => {
+    it('toggles the unit list from "Contenidos" and closes it with the close control', async () => {
       const fixture = await openSection('u1');
 
       fixture.componentInstance.contentsOpen.set(false);
@@ -1973,13 +1997,13 @@ describe('PlayComponent', () => {
 
       expect(panelOf(fixture)).toBeNull();
 
-      const progress = html(fixture).querySelector('.hud-unit-progress')!;
-      const toggle = progress.querySelector<HTMLButtonElement>('generic-button button')!;
-      // The count is the kit's link button, with no fill of its own; the bar sits below it.
+      const where = html(fixture).querySelector('.hex-hud .hud-where')!;
+      const toggle = where.querySelector<HTMLButtonElement>('generic-button button')!;
+      // Only the kit's link button and its arrow: the progress lives in the list it opens.
       expect(toggle.classList.contains('tpi-linkbtn')).toBe(true);
-      expect(toggle.textContent).toMatch(/\d+\/\d+ completados/);
-      expect(toggle.contains(progress.querySelector('generic-progress'))).toBe(false);
-      expect(progress.textContent).toContain('%');
+      expect(toggle.textContent?.trim()).toBe('Contenidos');
+      expect(toggle.querySelector('generic-icon')).toBeTruthy();
+      expect(where.querySelector('generic-progress')).toBeNull();
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
       toggle.click();
       fixture.detectChanges();
@@ -1990,6 +2014,10 @@ describe('PlayComponent', () => {
       expect(heading.lastElementChild?.tagName.toLowerCase()).toBe('generic-tooltip');
       expect(heading.lastElementChild?.contains(close)).toBe(true);
       expect(close.getAttribute('aria-label')).toBe('Ocultar la lista de nodos');
+      // Its tooltip opens toward the inside of the panel, which clips what leaves it.
+      close.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      expect(heading.querySelector('[role="tooltip"]')?.classList).toContain('pos-left');
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       expect(panel.id).toBe(toggle.getAttribute('aria-controls'));
 
@@ -2009,7 +2037,6 @@ describe('PlayComponent', () => {
         imports: [HexWorldPageComponent],
         providers: [
           provideRouter([]),
-          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
           {
             provide: AuthService,
@@ -2038,6 +2065,7 @@ describe('PlayComponent', () => {
               {
                 provide: World3dService,
                 useValue: {
+                  setSelectedNode: vi.fn(),
                   init: vi.fn().mockResolvedValue(undefined),
                   setView: vi.fn(),
                   applyTheme: vi.fn(),
@@ -2058,6 +2086,7 @@ describe('PlayComponent', () => {
               {
                 provide: DungeonShop3dService,
                 useValue: {
+                  setSelectedNode: vi.fn(),
                   init: vi.fn().mockResolvedValue(undefined),
                   resize: vi.fn(),
                   destroy: vi.fn(),
@@ -2119,6 +2148,26 @@ describe('PlayComponent', () => {
         (fixture.nativeElement as HTMLElement).querySelector('app-shop-interior'),
       ).toBeTruthy();
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('opens this course market showcase from the shop, not every course showcase', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      const html = await walkUpToMarket(fixture);
+      html.querySelector<HTMLElement>('.market-access-cta')!.click();
+      await settle();
+      fixture.detectChanges();
+
+      const shop = (fixture.nativeElement as HTMLElement).querySelector('app-shop-interior');
+      const openMarket = shop?.querySelector<HTMLElement>('.market-access-cta');
+      expect(openMarket).toBeTruthy();
+
+      openMarket!.click();
+      await settle();
+
+      expect(navigate).toHaveBeenCalledWith(['/marketplace', 'course', COURSE_SEED_ID]);
     });
 
     it('leaves no simulated purchase anywhere in the world (criterion of T-40.4)', async () => {
@@ -2340,7 +2389,6 @@ describe('PlayComponent', () => {
           provideRouter([]),
           provideSpanishI18n(),
           { provide: RoadmapDataPort, useClass: roadmapClass },
-          { provide: InventoryDataPort, useClass: NoopInventoryPort },
           {
             provide: AuthService,
             useValue: {
@@ -2388,28 +2436,60 @@ describe('PlayComponent', () => {
       expect(hud.querySelector('app-streak')).toBeNull();
     });
 
-    it('opens the backpack from an icon button of the kit, named for screen readers', async () => {
+    it('puts "Contenidos" where the unit name was, with no progress bar in the bar', async () => {
       const fixture = await openWorldAs('student', 'stu-01');
-      const toggle = hudOf(fixture).querySelector<HTMLButtonElement>(
-        'button[aria-controls="inventory-panel"]',
-      )!;
+      const where = hudOf(fixture).querySelector('.hud-where')!;
+      const unitName = fixture.componentInstance.title();
 
-      expect(toggle).toBeTruthy();
-      expect(toggle.querySelector('generic-icon')).toBeTruthy();
-      expect(toggle.getAttribute('aria-label')).toBeTruthy();
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-
-      toggle.click();
-      fixture.detectChanges();
-
-      expect(toggle.getAttribute('aria-expanded')).toBe('true');
-      expect(html(fixture).querySelector('#inventory-panel')).toBeTruthy();
+      expect(unitName).not.toBe('');
+      expect(where.textContent).toContain('Contenidos');
+      expect(where.textContent).not.toContain(unitName);
+      expect(hudOf(fixture).querySelector('generic-progress')).toBeNull();
     });
 
-    it('shows no backpack to a teacher, who has no inventory of their own', async () => {
-      const fixture = await openWorldAs('teacher', 'stu-01');
+    it('leaves only settings and help on the right: no camera buttons and no backpack', async () => {
+      const fixture = await openWorldAs('student', 'stu-01');
+      const actions = hudOf(fixture).querySelector('.hud-actions')!;
 
+      expect(actions.querySelector('generic-dropdown')).toBeTruthy();
+      expect(actions.querySelector('generic-popover')).toBeTruthy();
+      expect(actions.querySelectorAll('button[aria-pressed]')).toHaveLength(0);
       expect(hudOf(fixture).querySelector('button[aria-controls="inventory-panel"]')).toBeNull();
+      expect(html(fixture).querySelector('#inventory-panel')).toBeNull();
+    });
+
+    it('names the camera options in settings without their key in brackets', async () => {
+      const fixture = await openWorldAs('student', 'stu-01');
+      const items = (
+        fixture.componentInstance as unknown as {
+          settingsItems: () => { id: string; label: string }[];
+        }
+      ).settingsItems();
+      const cameras = items.filter(item => item.id.startsWith('camera:'));
+
+      expect(cameras).toHaveLength(3);
+      expect(cameras.map(item => item.label.replace('✓ ', ''))).toEqual([
+        'Cámara 1: Primera persona',
+        'Cámara 2: Tercera persona',
+        'Cámara 3: Libre orbital',
+      ]);
+    });
+
+    it('does not show the mandatory reading pill in the middle of the bar', async () => {
+      const fixture = await openWorldAs('student', 'stu-01');
+
+      expect(hudOf(fixture).textContent).not.toContain('📖');
+      expect(hudOf(fixture).querySelector('.hud-progress-secondary')?.children).toHaveLength(0);
+    });
+
+    it('opens the tooltip of "Contenidos" below it, where the world does not clip it', async () => {
+      const fixture = await openWorldAs('student', 'stu-01');
+      const tip = hudOf(fixture).querySelector('.hud-where generic-tooltip')!;
+
+      tip.querySelector('button')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(tip.querySelector('[role="tooltip"]')?.classList).toContain('pos-bottom');
     });
 
     it('keeps the bar alive when the progress request fails, instead of breaking the world', async () => {
@@ -2445,7 +2525,6 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: AuthService,
@@ -2517,7 +2596,6 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
         providers: [
           provideSpanishI18n(),
           provideRouter([]),
-          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
           {
             provide: AuthService,
@@ -2571,7 +2649,6 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
         providers: [
           provideSpanishI18n(),
           provideRouter([]),
-          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
           {
             provide: AuthService,
@@ -2619,7 +2696,6 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
         providers: [
           provideSpanishI18n(),
           provideRouter([]),
-          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
           {
             provide: AuthService,
@@ -3181,6 +3257,131 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       expect(openSpy).not.toHaveBeenCalled();
     });
   });
+
+  describe('non-primary roadmap selection (T-62.5 / D-2)', () => {
+    it('opens RoadmapStore with roadmapId from query param and computes unitQuery', async () => {
+      const mockWorld3d = {
+        setSelectedNode: vi.fn(),
+        init: vi.fn().mockResolvedValue(undefined),
+        setView: vi.fn(),
+        applyTheme: vi.fn(),
+        setEffectsEnabled: vi.fn(),
+        refreshVisibility: vi.fn(),
+        destroy: vi.fn(),
+        dispose: vi.fn(),
+      };
+
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideSpanishI18n(),
+          provideRouter([]),
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'teacher-1', role: 'teacher' }),
+              roles: computed(() => 'teacher'),
+            },
+          },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                queryParamMap: {
+                  get: (key: string): string | null =>
+                    key === 'roadmap' ? 'r-practice' : key === 'group' ? 'group-1' : null,
+                },
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [{ provide: World3dService, useValue: mockWorld3d }],
+          },
+        })
+        .compileComponents();
+
+      const store = TestBed.inject(RoadmapStore);
+      const openSpy = vi.spyOn(store, 'open');
+
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(openSpy).toHaveBeenCalledWith(COURSE_SEED_ID, 'r-practice');
+      expect(fixture.componentInstance.unitQuery()).toEqual({
+        roadmap: 'r-practice',
+        group: 'group-1',
+      });
+      expect(fixture.componentInstance.roadmapId()).toBe('r-practice');
+    });
+
+    it('defaults to primary roadmap (null) when ?roadmap is absent', async () => {
+      const mockWorld3d = {
+        setSelectedNode: vi.fn(),
+        init: vi.fn().mockResolvedValue(undefined),
+        setView: vi.fn(),
+        applyTheme: vi.fn(),
+        setEffectsEnabled: vi.fn(),
+        refreshVisibility: vi.fn(),
+        destroy: vi.fn(),
+        dispose: vi.fn(),
+      };
+
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideSpanishI18n(),
+          provideRouter([]),
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'teacher-1', role: 'teacher' }),
+              roles: computed(() => 'teacher'),
+            },
+          },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                queryParamMap: {
+                  get: (): string | null => null,
+                },
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [{ provide: World3dService, useValue: mockWorld3d }],
+          },
+        })
+        .compileComponents();
+
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      const comp = fixture.componentInstance;
+      expect(comp.roadmapId()).toBeNull();
+      expect(comp.unitQuery()).toBeUndefined();
+    });
+  });
 });
 
 describe('HexWorldPageComponent — unit lookup failures (audit ERR-303, ERR-304)', () => {
@@ -3202,7 +3403,6 @@ describe('HexWorldPageComponent — unit lookup failures (audit ERR-303, ERR-304
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: AuthService,

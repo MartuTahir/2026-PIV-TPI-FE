@@ -84,6 +84,8 @@ export type ErrorTypeSlug =
   | 'student-not-eligible'
   | 'practical-content-not-ready'
   | 'theoretical-content-not-ready'
+  | 'refactoring-baseline-not-ready'
+  | 'bug-fix-baseline-not-ready'
   | 'resource-not-found'
   | 'attempt-not-found'
   | 'attempt-already-closed'
@@ -263,6 +265,10 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'student-not-eligible': 'Todavía no cumplís los requisitos para rendir este desafío.',
   'practical-content-not-ready': 'El contenido del desafío todavía no está confirmado.',
   'theoretical-content-not-ready': 'El contenido del desafío todavía no está confirmado.',
+  'refactoring-baseline-not-ready':
+    'El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.',
+  'bug-fix-baseline-not-ready':
+    'El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.',
   'resource-not-found': 'No encontramos lo que buscabas.',
   'attempt-not-found': 'No encontramos el intento.',
   'attempt-already-closed': 'El intento ya está cerrado.',

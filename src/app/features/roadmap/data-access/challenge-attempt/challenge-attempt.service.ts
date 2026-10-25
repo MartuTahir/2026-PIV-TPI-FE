@@ -103,9 +103,20 @@ function failureKey(
   | 'forbidden'
   | 'limited'
   | 'validation'
-  | 'missing' {
+  | 'missing'
+  | 'contentPending'
+  | 'preparing' {
   if (error.slug === 'attempts-exhausted') return 'exhausted';
   if (error.slug === 'attempt-cooldown-active') return 'cooldown';
+  if (
+    error.slug === 'refactoring-baseline-not-ready' ||
+    error.slug === 'bug-fix-baseline-not-ready'
+  ) {
+    return 'contentPending';
+  }
+  // The Motor answers this while a challenge that was just saved or synced is not open to
+  // attempts yet; it opened on its own within minutes every time it was observed.
+  if (error.problem.code === 'ENGINE_CHALLENGE_UNAVAILABLE') return 'preparing';
   if (error.problem.status === 401) return 'session';
   if (error.problem.status === 403) return 'forbidden';
   if (error.problem.status === 429) return 'limited';

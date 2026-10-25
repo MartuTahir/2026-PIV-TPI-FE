@@ -17,6 +17,7 @@ import { CourseListPageComponent } from './pages/course-list-page/course-list-pa
 import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
+import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
 import { MANAGE_MARKET_BASE } from '../marketplace/data-access/manage-market-link';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
@@ -85,6 +86,15 @@ export const COURSES_ROUTES: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       {
+        path: 'general/resources/new',
+        title: titleOf('courses.resourcesEditor.addTitle'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-material-create-page/cohort-material-create-page.component').then(
+            m => m.CohortMaterialCreatePageComponent,
+          ),
+      },
+      {
         path: 'general/sections/:sectionId/settings',
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
@@ -145,6 +155,18 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/student-progress-page/student-progress-page.component').then(
             m => m.StudentProgressPageComponent,
+          ),
+      },
+      {
+        // A professor, manager or admin of the course reads the progress of one student. The id is
+        // the user id of the student, the one Roadmap, Accounting and Motor call `studentId`.
+        path: 'students/:studentId/progress',
+        title: titleOf('dashboard.studentProgress.staff.routeTitle'),
+        canActivate: [cohortProfessorGuard],
+        providers: RANKING_PROVIDERS,
+        loadComponent: () =>
+          import('./pages/staff-student-progress-page/staff-student-progress-page.component').then(
+            m => m.StaffStudentProgressPageComponent,
           ),
       },
       {
@@ -294,6 +316,15 @@ export const COURSES_ROUTES: Routes = [
         ],
       },
       {
+        path: 'wellbeing',
+        title: () => inject(I18nPort).t('wellbeing.title'),
+        canActivate: [cohortStudentGuard],
+        loadComponent: () =>
+          import('../notifications/wellbeing/pages/wellbeing-page/wellbeing-page.component').then(
+            m => m.WellbeingPageComponent,
+          ),
+      },
+      {
         path: 'grades',
         title: titleOf('courses.routes.grades.title'),
         canActivate: [cohortProfessorGuard],
@@ -355,6 +386,15 @@ export const COURSES_ROUTES: Routes = [
             loadComponent: () =>
               import('../challenges/theoretical-challenges/pages/question-editor-page/question-editor-page.component').then(
                 m => m.QuestionEditorPageComponent,
+              ),
+          },
+          {
+            // HU108: import questions into this course's bank from a file. Same constant as the bank button.
+            path: IMPORT_QUESTIONS_PATH,
+            title: () => inject(I18nPort).t('theoryBankUi.import.title'),
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/question-import-page/question-import-page.component').then(
+                m => m.QuestionImportPageComponent,
               ),
           },
         ],

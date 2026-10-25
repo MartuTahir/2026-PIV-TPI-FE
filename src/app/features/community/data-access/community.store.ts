@@ -36,7 +36,7 @@ export class CommunityStore {
 
   /**
    * Whether the viewer teaches the cohort (professor, gestor or admin). A student moderator may
-   * hold moderation permissions, but forum and management tools stay with the teaching staff.
+   * hold moderation permissions, but forum tools stay with the teaching staff.
    */
   readonly isStaff = computed(() => {
     const role = this.me()?.cohortRole;

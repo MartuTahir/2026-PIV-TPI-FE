@@ -6,8 +6,31 @@
 }
 
 .card {
+  position: relative;
   height: 100%;
   overflow-wrap: anywhere;
+}
+
+/* The name of a buyable offer opens the purchase; its hit area covers the whole card, so a click
+   anywhere on the item opens it. The other controls stay above that area. */
+.open-buy::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.card:has(.open-buy) {
+  cursor: pointer;
+}
+
+.card:has(.open-buy):hover {
+  border-color: var(--border-highlight);
+}
+
+.tpi-offer-cta,
+.tpi-offer-name a {
+  position: relative;
+  z-index: 1;
 }
 
 .is-deal {
@@ -38,14 +61,17 @@
 
 /* The name as a link to the detail page keeps the heading's type: the kit link is semibold, which
    would fake-bold the pixel font. */
-.tpi-offer-name a {
-  padding-block: 0;
+.tpi-offer-name a,
+.tpi-offer-name button {
+  padding: 0;
   font-weight: inherit;
+  text-align: start;
 }
 
 /* The compact name is clamped with overflow: hidden, which would clip an outer focus ring: draw it
    inside the link instead. */
-.tpi-offer-name a:focus-visible {
+.tpi-offer-name a:focus-visible,
+.tpi-offer-name button:focus-visible {
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
@@ -123,9 +149,9 @@
 
 /* Fixed list tracks isolate long names and amounts from neighbouring columns. */
 .is-row.tpi-offer-card {
-  --offer-art-size: 56px;
+  --offer-art-size: 40px;
 
-  grid-template-columns: 6rem minmax(0, 1fr);
+  grid-template-columns: 4.5rem minmax(0, 1fr);
   min-height: 5.75rem;
   overflow: hidden;
   border-color: var(--border-subtle);
@@ -277,11 +303,15 @@
   }
 }
 
-/* A full-height category strip and a shared footer keep cards aligned. */
+/* A narrow art strip: the object reads at 48px and leaves the width to the name and the price. */
 .is-compact.tpi-offer-card {
-  --offer-art-size: 76px;
+  --offer-art-size: 48px;
 
-  grid-template-columns: 30% minmax(0, 1fr);
+  grid-template-columns: 5rem minmax(0, 1fr);
+}
+
+.is-compact .type {
+  align-self: flex-start;
 }
 
 .is-compact .tpi-offer-body {
@@ -299,14 +329,35 @@
   flex-shrink: 0;
 }
 
+/* A plain heading, not a coloured link: the name reads as the title of the item. Two lines of
+   body type instead of the large pixel font, which made long names hard to scan. */
 .is-compact .tpi-offer-name {
   min-height: 2lh;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  line-height: 1.35;
 }
 
-.is-compact .tpi-offer-name a {
+.is-compact .tpi-offer-effect {
+  font-size: var(--fs-small);
+}
+
+.is-compact .tpi-offer-name a,
+.is-compact .tpi-offer-name button {
   display: inline;
+  color: var(--text-primary);
+  text-decoration: none;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.is-compact:hover .tpi-offer-name a,
+.is-compact:hover .tpi-offer-name button,
+.is-compact .tpi-offer-name a:focus-visible,
+.is-compact .tpi-offer-name button:focus-visible {
+  color: var(--accent-primary);
+  text-decoration: underline;
 }
 
 .card-notes {
@@ -372,9 +423,9 @@
 
 @container (width < 20rem) {
   .is-compact.tpi-offer-card {
-    --offer-art-size: 56px;
+    --offer-art-size: 40px;
 
-    grid-template-columns: 26% minmax(0, 1fr);
+    grid-template-columns: 4rem minmax(0, 1fr);
   }
 
   .is-compact .tpi-offer-body {

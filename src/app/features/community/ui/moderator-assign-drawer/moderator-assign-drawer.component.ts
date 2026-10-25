@@ -20,6 +20,7 @@ import {
   GenericCallout,
   GenericDateTimeField,
   GenericDrawer,
+  GenericInput,
   GenericSelect,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -54,6 +55,7 @@ const ERROR_PREFIX = 'community.moderators.assign.errors.';
     GenericCallout,
     GenericDateTimeField,
     GenericDrawer,
+    GenericInput,
     GenericSelect,
     GenericTextarea,
     OverlayFocusDirective,
@@ -76,13 +78,22 @@ const ERROR_PREFIX = 'community.moderators.assign.errors.';
           <generic-callout tone="danger" [live]="true">{{ actionMessage() }}</generic-callout>
         }
 
+        <generic-input
+          [label]="'community.moderators.assign.searchLabel' | t"
+          [hint]="'community.moderators.assign.searchHint' | t"
+          [placeholder]="'community.moderators.assign.searchPlaceholder' | t"
+          [disabled]="saving()"
+          [value]="search()"
+          (valueChange)="onSearch($event)"
+        />
+
         <generic-select
           [label]="'community.moderators.assign.studentLabel' | t"
           [hint]="'community.moderators.assign.studentHint' | t"
           [placeholder]="'community.moderators.assign.studentPlaceholder' | t"
           [required]="true"
           [disabled]="saving()"
-          [options]="studentOptions()"
+          [options]="pickerOptions()"
           [error]="errorText('student')"
           [value]="student()"
           (valueChange)="onStudent($event)"
@@ -160,11 +171,25 @@ export class ModeratorAssignDrawerComponent {
   /** The user asked to close the drawer (cancel, Esc, backdrop or close button). */
   readonly closed = output<void>();
 
+  /** The user typed in the student search; the host narrows `studentOptions` by it. */
+  readonly studentSearch = output<string>();
+
   /** The user changed a field, so the host can drop the server errors. */
   readonly edited = output<void>();
 
   protected readonly maxReasonLength = MAX_ASSIGN_REASON_LENGTH;
   protected readonly student = signal('');
+  protected readonly search = signal('');
+
+  /** The chosen student, kept apart because a new search can drop it from `studentOptions`. */
+  private readonly chosen = signal<StudentOption | null>(null);
+
+  /** Options of the picker: the search results plus the chosen student, so it stays selected. */
+  protected readonly pickerOptions = computed(() => {
+    const options = this.studentOptions();
+    const chosen = this.chosen();
+    return chosen && !options.some(o => o.value === chosen.value) ? [chosen, ...options] : options;
+  });
   protected readonly reason = signal('');
   protected readonly expiresAt = signal('');
 
@@ -229,7 +254,13 @@ export class ModeratorAssignDrawerComponent {
 
   protected onStudent(value: string): void {
     this.student.set(value);
+    this.chosen.set(this.pickerOptions().find(o => o.value === value) ?? null);
     this.touch('student');
+  }
+
+  protected onSearch(term: string): void {
+    this.search.set(term);
+    this.studentSearch.emit(term);
   }
 
   protected onReason(value: string): void {
@@ -271,6 +302,9 @@ export class ModeratorAssignDrawerComponent {
   private reset(): void {
     this.attempted.set(false);
     this.student.set('');
+    this.chosen.set(null);
+    this.search.set('');
+    this.studentSearch.emit('');
     this.reason.set('');
     this.expiresAt.set('');
   }

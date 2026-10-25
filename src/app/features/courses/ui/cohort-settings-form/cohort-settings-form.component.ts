@@ -916,7 +916,9 @@ export class CohortSettingsFormComponent {
     const color = this.color().trim();
     if (!color) return [this.i18n.t('courses.settings.sections.appearance.colorNone')];
     const preset = ACCENT_PRESETS.find(item => item.hex.toLowerCase() === color.toLowerCase());
-    const name = preset?.label ?? this.i18n.t('courses.settings.sections.appearance.custom');
+    const name = preset
+      ? this.i18n.t(preset.labelKey)
+      : this.i18n.t('courses.settings.sections.appearance.custom');
     return [
       this.i18n.t('courses.settings.sections.appearance.color', {
         value: `${name} (${color.toUpperCase()})`,

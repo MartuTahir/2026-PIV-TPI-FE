@@ -209,24 +209,26 @@
                       </a>
                     }
                   } @else if (challenge.practical && cohortId()) {
-                    <a
-                      class="attempt-action"
-                      genericButton
-                      variant="primary"
-                      size="sm"
-                      [routerLink]="['/challenges/practical', 'attempts', attempt.id, 'evidence']"
-                      [queryParams]="{
-                        cohortId: cohortId(),
-                        studentId: grade.studentId,
-                        challengeId: challenge.id,
-                      }"
-                      [attr.aria-label]="
-                        'courses.grades.breakdown.telemetryNamed'
-                          | t: { attempt: attempt.title, challenge: challenge.title }
-                      "
-                    >
-                      {{ 'courses.grades.breakdown.telemetry' | t }}
-                    </a>
+                    <!-- The delivery opens the teacher review (code, comments and grade). -->
+                    <div class="attempt-actions">
+                      <a
+                        genericButton
+                        variant="primary"
+                        size="sm"
+                        [routerLink]="['/challenges/practical', 'attempts', attempt.id, 'review']"
+                        [queryParams]="{
+                          cohortId: cohortId(),
+                          studentId: grade.studentId,
+                          challengeId: challenge.id,
+                        }"
+                        [attr.aria-label]="
+                          'courses.grades.breakdown.deliveryNamed'
+                            | t: { attempt: attempt.title, challenge: challenge.title }
+                        "
+                      >
+                        {{ 'courses.grades.breakdown.delivery' | t }}
+                      </a>
+                    </div>
                   } @else if (challenge.theoretical && attempt.pendingManual && cohortId()) {
                     <a
                       class="attempt-action"

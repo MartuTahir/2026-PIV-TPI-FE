@@ -154,49 +154,51 @@ type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
         </generic-button>
       </generic-modal>
 
-      <section
-        class="list"
-        aria-labelledby="published-resources-title"
-        [attr.aria-busy]="loading()"
-      >
-        <h3 id="published-resources-title">{{ 'courses.resourcesEditor.published' | t }}</h3>
-        @if (loading()) {
-          <div class="loading">
-            <generic-spinner [label]="'courses.resourcesEditor.loading' | t" />
-          </div>
-        } @else if (contents().length === 0) {
-          <generic-empty-state
-            [title]="'courses.resourcesEditor.emptyTitle' | t"
-            [description]="'courses.resourcesEditor.emptyDescription' | t"
-          />
-        } @else {
-          <ul>
-            @for (content of contents(); track content.id) {
-              <li>
-                <div>
-                  <strong>{{ content.title }}</strong>
-                  <span>{{ contentLabel(content) | t }} · {{ content.status }}</span>
-                </div>
-                <div class="resource-actions">
-                  @if (content.externalUrl; as url) {
-                    <a [href]="url" target="_blank" rel="noopener noreferrer">
-                      {{ 'courses.resourcesEditor.open' | t }}
-                      <span class="sr-only">{{ content.title }}</span>
-                    </a>
-                  }
-                  <generic-button
-                    variant="danger"
-                    size="sm"
-                    (click)="deleteRequested.emit(content.id)"
-                  >
-                    {{ 'courses.links.delete' | t }}
-                  </generic-button>
-                </div>
-              </li>
-            }
-          </ul>
-        }
-      </section>
+      @if (!creationOnly()) {
+        <section
+          class="list"
+          aria-labelledby="published-resources-title"
+          [attr.aria-busy]="loading()"
+        >
+          <h3 id="published-resources-title">{{ 'courses.resourcesEditor.published' | t }}</h3>
+          @if (loading()) {
+            <div class="loading">
+              <generic-spinner [label]="'courses.resourcesEditor.loading' | t" />
+            </div>
+          } @else if (contents().length === 0) {
+            <generic-empty-state
+              [title]="'courses.resourcesEditor.emptyTitle' | t"
+              [description]="'courses.resourcesEditor.emptyDescription' | t"
+            />
+          } @else {
+            <ul>
+              @for (content of contents(); track content.id) {
+                <li>
+                  <div>
+                    <strong>{{ content.title }}</strong>
+                    <span>{{ contentLabel(content) | t }} · {{ content.status }}</span>
+                  </div>
+                  <div class="resource-actions">
+                    @if (content.externalUrl; as url) {
+                      <a [href]="url" target="_blank" rel="noopener noreferrer">
+                        {{ 'courses.resourcesEditor.open' | t }}
+                        <span class="sr-only">{{ content.title }}</span>
+                      </a>
+                    }
+                    <generic-button
+                      variant="danger"
+                      size="sm"
+                      (click)="deleteRequested.emit(content.id)"
+                    >
+                      {{ 'courses.links.delete' | t }}
+                    </generic-button>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
     </section>
   `,
   styles: `
@@ -310,6 +312,10 @@ export class SectionResourcesEditorComponent {
   readonly loading = input(false);
   readonly uploading = input(false);
   readonly requestError = input('');
+  /** Hides the cohort resource catalogue when this editor is used to finish a roadmap draft. */
+  readonly creationOnly = input(false);
+  /** HTML pages require a Courses section and are unavailable for cohort-level materials. */
+  readonly allowHtmlPage = input(true);
   readonly fileSelected = output<File>();
   readonly externalSubmitted = output<ExternalContentFormValue>();
   readonly deleteRequested = output<string>();
@@ -330,7 +336,9 @@ export class SectionResourcesEditorComponent {
         value,
         label: this.i18n.t(contentTypeLabel(value)),
       })),
-      { value: 'HTML_PAGE', label: this.i18n.t('courses.resourcesEditor.htmlType') },
+      ...(this.allowHtmlPage()
+        ? [{ value: 'HTML_PAGE', label: this.i18n.t('courses.resourcesEditor.htmlType') }]
+        : []),
     ];
   });
 

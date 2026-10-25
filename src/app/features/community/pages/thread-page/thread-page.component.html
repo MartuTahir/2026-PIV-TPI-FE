@@ -70,7 +70,7 @@
 
                   <span class="meta-dot" aria-hidden="true">·</span>
 
-                  <generic-tooltip [text]="(p.createdAt | date: 'medium') ?? ''">
+                  <generic-tooltip [text]="p.createdAt | appDateTime">
                     <time [attr.datetime]="p.createdAt" class="post-time">
                       {{ p.createdAt | relativeTime }}
                     </time>
@@ -86,6 +86,13 @@
                     <generic-badge tone="gold" size="sm">
                       <generic-icon name="star" [size]="12" />
                       <span>{{ 'community.thread.badgeFeatured' | t }}</span>
+                    </generic-badge>
+                  }
+
+                  @if (p.isTeacherValidated) {
+                    <generic-badge tone="primary" size="sm">
+                      <generic-icon name="medal" [size]="12" />
+                      <span>{{ 'community.thread.teacherValidatedBadge' | t }}</span>
                     </generic-badge>
                   }
                 </div>
@@ -229,7 +236,7 @@
                     (click)="submitEditPost()"
                   >
                     @if (isUpdatingPost()) {
-                      <generic-spinner size="sm" />
+                      <generic-spinner [label]="'kit.loading' | t" size="sm" />
                       <span>{{ 'community.thread.edit.saving' | t }}</span>
                     } @else {
                       <span>{{ 'community.thread.edit.save' | t }}</span>
@@ -326,6 +333,28 @@
             <span>{{ p.viewsCount }}</span>
           </div>
         </div>
+
+        @if (canValidatePost()) {
+          <div class="actions-right">
+            <button
+              genericButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              [disabled]="isValidatingPost()"
+              (click)="onToggleValidatePost()"
+            >
+              <generic-icon [name]="p.isTeacherValidated ? 'close' : 'medal'" [size]="14" />
+              <span>
+                {{
+                  p.isTeacherValidated
+                    ? ('community.thread.unvalidateOfficially' | t)
+                    : ('community.thread.validateOfficially' | t)
+                }}
+              </span>
+            </button>
+          </div>
+        }
       </footer>
 
       @if (!p.isDeleted) {
@@ -432,7 +461,7 @@
               (click)="onSubmitAnswer()"
             >
               @if (isSubmitting()) {
-                <generic-spinner size="sm" />
+                <generic-spinner [label]="'kit.loading' | t" size="sm" />
                 <span>{{ 'community.thread.submitting' | t }}</span>
               } @else {
                 <span>{{ 'community.thread.submitAnswer' | t }}</span>
@@ -492,7 +521,7 @@
 
                       <span class="meta-dot" aria-hidden="true">·</span>
 
-                      <generic-tooltip [text]="(answer.createdAt | date: 'medium') ?? ''">
+                      <generic-tooltip [text]="answer.createdAt | appDateTime">
                         <time [attr.datetime]="answer.createdAt" class="post-time">
                           {{ answer.createdAt | relativeTime }}
                         </time>
@@ -506,7 +535,7 @@
                           </generic-badge>
                         }
                         @if (answer.isTeacherValidated) {
-                          <generic-badge tone="gold" size="sm">
+                          <generic-badge tone="primary" size="sm">
                             <generic-icon name="medal" [size]="12" />
                             <span>{{ 'community.thread.teacherValidatedBadge' | t }}</span>
                           </generic-badge>
@@ -580,7 +609,7 @@
                             (click)="submitEditAnswer()"
                           >
                             @if (isUpdatingAnswer()) {
-                              <generic-spinner size="sm" />
+                              <generic-spinner [label]="'kit.loading' | t" size="sm" />
                               <span>{{ 'community.thread.edit.saving' | t }}</span>
                             } @else {
                               <span>{{ 'community.thread.edit.save' | t }}</span>
@@ -649,6 +678,28 @@
                           </span>
                         </button>
                       }
+                      @if (canValidateOfficially() && p.status !== 'LOCKED' && !isReadOnly()) {
+                        <button
+                          genericButton
+                          variant="secondary"
+                          size="sm"
+                          type="button"
+                          [disabled]="isValidatingAnswer(answer.id)"
+                          (click)="onToggleValidateAnswer(answer)"
+                        >
+                          <generic-icon
+                            [name]="answer.isTeacherValidated ? 'close' : 'medal'"
+                            [size]="14"
+                          />
+                          <span>
+                            {{
+                              answer.isTeacherValidated
+                                ? ('community.thread.unvalidateOfficially' | t)
+                                : ('community.thread.validateOfficially' | t)
+                            }}
+                          </span>
+                        </button>
+                      }
                       @if (canReport(answer.authorUserId)) {
                         <app-community-report-button
                           [cohortId]="cohortId()"
@@ -702,7 +753,7 @@
               (click)="onLoadMoreAnswers()"
             >
               @if (isLoadingMore()) {
-                <generic-spinner size="sm" />
+                <generic-spinner [label]="'kit.loading' | t" size="sm" />
                 <span>{{ 'community.thread.loadingMore' | t }}</span>
               } @else {
                 <span>{{ 'community.thread.loadMore' | t }}</span>

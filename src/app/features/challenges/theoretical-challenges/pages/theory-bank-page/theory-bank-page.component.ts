@@ -21,15 +21,15 @@ import { Router, RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericButtonStyle,
-  GenericDropdown,
-  GenericMenuItem,
   GenericCallout,
   GenericConfirmModal,
   GenericDataItem,
   GenericDataList,
   GenericDrawer,
+  GenericDropdown,
   GenericEmptyState,
   GenericFitPage,
+  GenericMenuItem,
   GenericPageCapacity,
   GenericPagination,
   GenericSearchField,
@@ -45,6 +45,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { ToastService } from '../../../../../core/services/toast.service';
 
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import {
   BANK_LIST_PAGE_SIZE,
   BANK_SORT_FIELDS,
@@ -68,10 +69,10 @@ import {
   bankUrl,
   editQuestionUrl,
   generatorUrl,
+  importQuestionsUrl,
   newQuestionUrl,
   routeCohortId,
 } from '../../data-access/course-bank';
-import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import {
@@ -164,15 +165,15 @@ export const SORT_OPTIONS: readonly { value: string; key: string }[] = [
   { value: 'statement,asc', key: 'statementAsc' },
 ];
 
+/** HU120: the options of the "Nueva pregunta" menu of a course with AI. */
+const NEW_QUESTION_BY_HAND = 'by-hand';
+const NEW_QUESTION_WITH_AI = 'with-ai';
+
 /**
  * Reads a sort option value.
  * @param value a `field,dir` value
  * @returns the order, or undefined for the default or an unknown value
  */
-/** HU120: the options of the "Nueva pregunta" menu of a course with AI. */
-const NEW_QUESTION_BY_HAND = 'by-hand';
-const NEW_QUESTION_WITH_AI = 'with-ai';
-
 export const parseSortOption = (value: string): BankSort | undefined => {
   const [field, direction] = value.split(',');
   if (value === DEFAULT_SORT || (direction !== 'asc' && direction !== 'desc')) {
@@ -244,11 +245,17 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           </button>
           <!-- HU111: the bank is always that of a course, read from the route. -->
           @if (cohortId(); as course) {
+            <!-- HU108: questions can also be imported from a file, into this course's bank. -->
+            <a genericButton variant="secondary" size="sm" [routerLink]="importQuestionsLink()">
+              {{ 'theoryBankUi.import.open' | t }}
+            </a>
             <!-- HU120: with AI, a new question is written by hand or generated; without it, only by hand. -->
             @if (generatorEnabled && courseHasAi()) {
+              <!-- ui-kit#268: the menu trigger is ghost until the kit has a primary variant. -->
               <generic-dropdown
                 align="right"
                 [label]="'theoryBankUi.newQuestion' | t"
+                [menuLabel]="'theoryBankUi.newQuestionMenu' | t"
                 [items]="newQuestionMenu()"
                 (itemSelect)="createQuestion($event)"
               />
@@ -355,9 +362,11 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               </generic-button>
             } @else if (cohortId()) {
               @if (generatorEnabled && courseHasAi()) {
+                <!-- ui-kit#268: the menu trigger is ghost until the kit has a primary variant. -->
                 <generic-dropdown
                   action
                   [label]="'theoryBankUi.newQuestion' | t"
+                  [menuLabel]="'theoryBankUi.newQuestionMenu' | t"
                   [items]="newQuestionMenu()"
                   (itemSelect)="createQuestion($event)"
                 />
@@ -1045,6 +1054,12 @@ export class TheoryBankPageComponent implements OnInit {
   readonly newQuestionLink = computed(() => {
     const cohortId = this.cohortId();
     return cohortId ? newQuestionUrl(cohortId) : bankUrl(undefined);
+  });
+
+  /** HU108: where questions are imported from a file; like creating one, only inside a course. */
+  readonly importQuestionsLink = computed(() => {
+    const cohortId = this.cohortId();
+    return cohortId ? importQuestionsUrl(cohortId) : bankUrl(undefined);
   });
 
   /** One placeholder row per question of a page while the first page loads. */

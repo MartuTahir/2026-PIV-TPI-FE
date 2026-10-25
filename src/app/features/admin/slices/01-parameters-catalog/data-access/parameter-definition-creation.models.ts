@@ -63,3 +63,28 @@ export const VALUE_TYPE_KEYS: readonly LocalizedOption[] = [
   { value: 'OBJECT', labelKey: 'admin.backoffice.parameters.create.valueTypes.object' },
   { value: 'ARRAY', labelKey: 'admin.backoffice.parameters.create.valueTypes.array' },
 ];
+
+export interface ParameterCapability {
+  param_key: string;
+  name: string;
+  description?: string;
+  parameter_type: ParameterClassification;
+  value_type: ParameterValueType;
+  default_value: unknown;
+  validation_rules?: Record<string, unknown> | null;
+  readiness: 'READY' | 'PLANNED';
+  status: string;
+  drift: boolean;
+}
+
+export interface ParameterRejection {
+  param_key: string;
+  code: string;
+}
+
+export interface MicroserviceCapabilitiesResponse {
+  owner_microservice: string;
+  catalog_version: number | null;
+  parameters: ParameterCapability[];
+  rejected?: ParameterRejection[];
+}

@@ -1,3 +1,4 @@
+import { formatIsoDay } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
 import {
   BackendInventoryItem,
@@ -101,6 +102,5 @@ export function formatDay(dateTime: string | null | undefined, locale = 'es-AR')
       }).format(new Date(time));
     }
   }
-  const [, year, month, day] = match;
-  return `${day}/${month}/${year}`;
+  return formatIsoDay(dateTime, locale) ?? '';
 }

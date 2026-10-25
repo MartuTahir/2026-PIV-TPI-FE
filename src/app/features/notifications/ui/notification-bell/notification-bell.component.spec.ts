@@ -1,3 +1,4 @@
+import { untracked } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
@@ -8,9 +9,12 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../core/i18n';
+import { provideSpanishI18n, provideSwitchableI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
+import { ExternalInvitationsService } from '../../data-access/services/external-invitations.service';
 import type {
   ExecuteActionResponse,
   NotificationCategoriesResponse,
@@ -164,6 +168,18 @@ describe('NotificationBellComponent', () => {
           },
         },
         { provide: ToastService, useValue: toastSpy },
+        { provide: TokenStoreService, useValue: { roles: (): string[] => [] } },
+        {
+          provide: ExternalInvitationsService,
+          useValue: {
+            pending: (): Record<string, unknown> => ({
+              value: (): unknown[] => [],
+              isLoading: (): boolean => false,
+              error: (): undefined => undefined,
+              reload: (): void => undefined,
+            }),
+          },
+        },
         provideSpanishI18n(),
       ],
     }).compileComponents();
@@ -174,6 +190,22 @@ describe('NotificationBellComponent', () => {
 
     const badge = host().querySelector('generic-badge');
     expect(badge?.textContent).toContain('3');
+  });
+
+  it('renames the bell when the language changes', async () => {
+    // Like Transloco, `t()` answers for the current language without subscribing to it.
+    const switchable = (provideSwitchableI18n() as { useValue: I18nPort }).useValue;
+    const port = Object.create(switchable) as I18nPort;
+    port.t = (key, params): string => untracked(() => switchable.t(key, params));
+    TestBed.overrideProvider(I18nPort, { useValue: port });
+    await create();
+    expect(host().querySelector('[aria-label^="Centro de notificaciones"]')).not.toBeNull();
+
+    await port.setLang('en');
+    fixture.detectChanges();
+
+    expect(host().querySelector('[aria-label^="Notification center"]')).not.toBeNull();
+    expect(host().querySelector('[aria-label^="Centro de notificaciones"]')).toBeNull();
   });
 
   it('hides the badge when nothing is unread', async () => {
@@ -225,7 +257,8 @@ describe('NotificationBellComponent', () => {
     await create();
     await clickTrigger();
 
-    expect(panel().querySelector('.bell-eyebrow')?.textContent).toContain('Centro de actividad');
+    expect(panel().querySelector('.bell-eyebrow')).toBeNull();
+    expect(panel().querySelector('.bell-title')?.textContent).toContain('Notificaciones');
     expect(panel().querySelector('.bell-new')?.textContent).toContain('3 nuevas');
   });
 
@@ -441,11 +474,9 @@ describe('NotificationBellComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(panel().textContent).toContain('Ninguna notificación coincide');
-    const clear = [...panel().querySelectorAll('generic-empty-state generic-button[action]')].find(
-      element => element.textContent?.includes('Limpiar filtros'),
-    );
-    (clear as HTMLElement).click();
+    expect(panel().textContent).toContain('No tienen notificaciones sin leer');
+    expect(panel().textContent).not.toContain('Limpiar filtros');
+    fixture.componentInstance.clearFilters();
     fixture.detectChanges();
 
     expect(http.params.at(-1)).toEqual({ page: 0, size: 10 });

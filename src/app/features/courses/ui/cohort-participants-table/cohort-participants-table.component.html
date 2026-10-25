@@ -4,6 +4,16 @@
   } @else {
     <div class="table-wrapper">
       <table class="participants-table">
+        <colgroup>
+          <col class="name-col" />
+          <col class="role-col" />
+          <col class="group-col" />
+          <col class="status-col" />
+          <col class="connection-col" />
+          @if (showActions()) {
+            <col class="actions-col" />
+          }
+        </colgroup>
         <thead>
           <tr>
             <th scope="col" class="name-col tpi-sortable-th" [attr.aria-sort]="ariaSort('name')">
@@ -63,7 +73,7 @@
                 </svg>
               </button>
             </th>
-            @if (canEdit()) {
+            @if (showActions()) {
               <th scope="col" class="actions-col">
                 <span class="tpi-sr-only">{{ 'courses.participantsTable.actions' | t }}</span>
               </th>
@@ -81,15 +91,26 @@
                 @if (participant.userId) {
                   <app-user-mini-profile
                     [userId]="participant.userId"
+                    [openOnHover]="true"
                     [name]="getDisplayName(participant)"
                   >
-                    <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+                    <generic-tooltip [text]="getDisplayName(participant)" position="top">
+                      <span class="user-fullname">
+                        {{ getDisplayName(participant) }}
+                      </span>
+                    </generic-tooltip>
                   </app-user-mini-profile>
                 } @else {
-                  <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+                  <generic-tooltip [text]="getDisplayName(participant)" position="top">
+                    <span class="user-fullname">
+                      {{ getDisplayName(participant) }}
+                    </span>
+                  </generic-tooltip>
                 }
                 <!-- Name and email identify the person together: one column. -->
-                <span class="email-text">{{ participant.email }}</span>
+                <generic-tooltip [text]="participant.email" position="top">
+                  <span class="email-text">{{ participant.email }}</span>
+                </generic-tooltip>
               </td>
               <td class="role-cell">
                 @if (activeEditId() === participant.id && !isInactive(participant)) {
@@ -225,7 +246,9 @@
                     @if (getParticipantGroups(participant).length > 0) {
                       <div class="groups-tag-list">
                         @for (grp of getParticipantGroups(participant); track grp.id) {
-                          <span class="group-tag">{{ grp.name }}</span>
+                          <generic-tooltip [text]="grp.name" position="top">
+                            <span class="group-tag">{{ grp.name }}</span>
+                          </generic-tooltip>
                         }
                       </div>
                     } @else {
@@ -246,13 +269,16 @@
                   {{ formatTime(participant) }}
                 </span>
               </td>
-              @if (canEdit()) {
+              @if (showActions()) {
                 <td class="actions-cell">
                   <app-participant-row-actions
                     [name]="getDisplayName(participant)"
+                    [canEdit]="canEdit()"
+                    [canViewProgress]="canViewProgress(participant)"
                     [editing]="activeEditId() === participant.id"
                     [inactive]="isInactive(participant)"
                     [canWithdraw]="canManage(participant)"
+                    (viewProgress)="viewProgress.emit(participant)"
                     (toggleEdit)="toggleEditRow(participant)"
                     (withdraw)="onDeactivateClick(participant)"
                     (reactivate)="onReactivateClick(participant)"
@@ -273,6 +299,14 @@
           [pageSize]="pageSize()"
           [total]="total()"
           (pageChange)="onPageChange($event)"
+          [noun]="'courses.participantsTable.paginationNoun' | t"
+          [showingLabel]="'common.pagination.showing' | t"
+          [ofLabel]="'common.pagination.of' | t"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
+          [navLabel]="'common.pagination.nav' | t"
+          [previousLabel]="'common.pagination.previous' | t"
+          [nextLabel]="'common.pagination.next' | t"
+          [pageLabel]="'common.pagination.page' | t"
         />
       </div>
     }

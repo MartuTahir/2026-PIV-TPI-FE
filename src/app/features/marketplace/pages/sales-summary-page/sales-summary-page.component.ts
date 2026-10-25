@@ -13,7 +13,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericIcon,
-  GenericInput,
+  GenericDateField,
   GenericItemIcon,
   GenericProgress,
   GenericSelect,
@@ -22,6 +22,7 @@ import {
   ItemKind,
 } from '@2026-p4-fe/ui';
 
+import { formatIsoDay } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -64,11 +65,6 @@ function isoDay(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-/** `dd/MM/yyyy` of a `yyyy-MM-dd` day. */
-function displayDay(iso: string): string {
-  return iso.split('-').reverse().join('/');
-}
-
 /**
  * Análisis section of the professor market: the catalog of today (offers, active ones, units
  * sold and coins spent, apart from any period) and the sales of a period (coins spent, confirmed
@@ -84,7 +80,7 @@ function displayDay(iso: string): string {
     GenericButton,
     GenericCallout,
     GenericIcon,
-    GenericInput,
+    GenericDateField,
     GenericItemIcon,
     GenericProgress,
     GenericSelect,
@@ -110,18 +106,31 @@ function displayDay(iso: string): string {
           </div>
           <div class="period">
             @if (preset() === 'custom') {
-              <generic-input
-                type="date"
+              <generic-date-field
                 [label]="'salesSummary.period.from' | t"
+                [placeholder]="'common.dateField.placeholder' | t"
+                [pickerLabel]="'common.dateField.picker' | t"
+                [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                [invalidLabel]="'common.dateField.invalid' | t"
+                [outOfRangeLabel]="'common.dateField.outOfRange' | t"
+                [locale]="i18n.locale()"
                 [(value)]="from"
               />
-              <generic-input
-                type="date"
+              <generic-date-field
                 [label]="'salesSummary.period.to' | t"
+                [placeholder]="'common.dateField.placeholder' | t"
+                [pickerLabel]="'common.dateField.picker' | t"
+                [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                [invalidLabel]="'common.dateField.invalid' | t"
+                [outOfRangeLabel]="'common.dateField.outOfRange' | t"
+                [locale]="i18n.locale()"
                 [error]="periodError()"
                 [(value)]="to"
               />
-              <generic-button variant="ghost" size="sm" (click)="clearPeriod()">
+              <!-- Default size: the same height as the date fields and the period select beside it. -->
+              <generic-button variant="ghost" (click)="clearPeriod()">
                 {{ 'salesSummary.period.clear' | t }}
               </generic-button>
             }
@@ -261,7 +270,7 @@ function displayDay(iso: string): string {
 export class SalesSummaryPageComponent {
   private readonly salesService = inject(SalesSummaryService);
   private readonly permissions = inject(PermissionsService);
-  private readonly i18n = inject(I18nPort);
+  protected readonly i18n = inject(I18nPort);
   private readonly catalogService = inject(CatalogManageService);
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
@@ -294,8 +303,12 @@ export class SalesSummaryPageComponent {
     const { from, to } = this.applied();
     if (!from && !to) return this.i18n.t('marketplace.professor.analysis.wholeCourse');
     return this.i18n.t('marketplace.professor.analysis.range', {
-      from: from ? displayDay(from) : this.i18n.t('marketplace.professor.analysis.start'),
-      to: to ? displayDay(to) : this.i18n.t('marketplace.professor.analysis.today'),
+      from: from
+        ? (formatIsoDay(from, this.i18n.locale()) ?? from)
+        : this.i18n.t('marketplace.professor.analysis.start'),
+      to: to
+        ? (formatIsoDay(to, this.i18n.locale()) ?? to)
+        : this.i18n.t('marketplace.professor.analysis.today'),
     });
   });
 
