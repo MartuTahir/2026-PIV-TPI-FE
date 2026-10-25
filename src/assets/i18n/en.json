@@ -3091,7 +3091,7 @@
       "emptyTitle": "No badges created yet",
       "emptyDescription": "Create the first badge for this course using the button above.",
       "errors": {
-        "session": "Your session expired. Sign in again and refresh the catalog before trying to remove the badge again.",
+        "session": "Your session expired. Sign in again and refresh the catalog before trying to delete the badge again.",
         "limited": "Too many requests were made. Wait a few minutes and refresh the catalog before trying again.",
         "title": "The badge could not be created",
         "titleEdit": "The badge could not be saved",
@@ -3101,8 +3101,8 @@
         "invalidEdit": "The name, description or icon are not valid. Check them and try again.",
         "genericEdit": "We could not save the badge. Check the fields and try again in a moment.",
         "generic": "We could not create the badge. Check the fields and try again in a moment.",
-        "deleteTitle": "The badge could not be removed",
-        "deleteGeneric": "We could not remove the badge. Check your connection and try again.",
+        "deleteTitle": "The badge could not be deleted",
+        "deleteGeneric": "We could not delete the badge. Check your connection and try again.",
         "notFound": "The badge is no longer in the catalog: the list was reloaded.",
         "notFoundTitle": "The badge is no longer in the catalog"
       },
@@ -3114,17 +3114,16 @@
       "edit": "Edit",
       "editAria": "Edit the badge {{ name }}",
       "editBlocked": "It cannot be edited: its rule has no criterion.",
-      "delete": "Remove",
-      "deleteAria": "Remove the badge {{ name }}",
-      "deleteDialogTitle": "Remove this badge?",
+      "delete": "Delete",
+      "deleteAria": "Delete the badge {{ name }}",
+      "deleteDialogTitle": "Delete this badge?",
       "deleteDialogMessage": "“{{ name }}” will stop being awarded to students. Badges they already earned are kept.",
-      "deleteConfirm": "Remove",
+      "deleteConfirm": "Delete",
       "description": "Description",
-      "save": "save changes",
-      "saving": "saving…",
+      "save": "Save changes",
+      "saving": "Saving…",
       "name": "Name",
       "icon": "Icon",
-      "iconPending": "pending",
       "type": "Type",
       "typeCross": "Cross-cutting",
       "typePerNode": "Per node",
@@ -3134,17 +3133,22 @@
       "valueStreakDays": "Streak days (for example, 7).",
       "node": "Node",
       "pickNode": "Pick a node…",
-      "creating": "creating…",
-      "create": "create",
-      "cancel": "cancel",
+      "creating": "Creating…",
+      "create": "Create",
+      "cancel": "Cancel",
       "new": "＋ New badge",
       "loading": "Loading...",
-      "pendingIcon": "icon pending",
       "typePerNodeLabel": "per node",
       "typeCrossLabel": "cross-cutting",
       "origin": {
         "SYSTEM": "System",
         "TEACHER": "Teacher"
+      },
+      "help": {
+        "teacherBadge": {
+          "title": "Editable badge",
+          "step1": "This badge was created by a teacher and can be edited."
+        }
       }
     },
     "mine": {

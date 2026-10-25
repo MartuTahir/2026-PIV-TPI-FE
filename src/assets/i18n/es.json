@@ -3091,7 +3091,7 @@
       "emptyTitle": "Todavía no hay insignias creadas",
       "emptyDescription": "Creá la primera insignia para este curso con el botón de arriba.",
       "errors": {
-        "session": "Tu sesión venció. Volvé a iniciar sesión y actualizá el catálogo antes de volver a dar de baja la insignia.",
+        "session": "Tu sesión venció. Volvé a iniciar sesión y actualizá el catálogo antes de volver a eliminar la insignia.",
         "limited": "Se hicieron demasiadas solicitudes. Esperá unos minutos y actualizá el catálogo antes de volver a intentarlo.",
         "title": "No se pudo crear la insignia",
         "titleEdit": "No se pudo guardar la insignia",
@@ -3101,8 +3101,8 @@
         "invalidEdit": "El nombre, la descripción o el ícono no son válidos. Revisalos y volvé a intentar.",
         "genericEdit": "No pudimos guardar la insignia. Revisá los campos e intentá de nuevo en unos instantes.",
         "generic": "No pudimos crear la insignia. Revisá los campos e intentá de nuevo en unos instantes.",
-        "deleteTitle": "No se pudo dar de baja la insignia",
-        "deleteGeneric": "No pudimos dar de baja la insignia. Revisá tu conexión e intentá de nuevo.",
+        "deleteTitle": "No se pudo eliminar la insignia",
+        "deleteGeneric": "No pudimos eliminar la insignia. Revisá tu conexión e intentá de nuevo.",
         "notFound": "La insignia ya no está en el catálogo: se recargó la lista.",
         "notFoundTitle": "La insignia ya no está en el catálogo"
       },
@@ -3114,17 +3114,16 @@
       "edit": "Editar",
       "editAria": "Editar la insignia {{ name }}",
       "editBlocked": "No se puede editar: a su regla le falta el criterio.",
-      "delete": "Dar de baja",
-      "deleteAria": "Dar de baja la insignia {{ name }}",
-      "deleteDialogTitle": "¿Dar de baja esta insignia?",
+      "delete": "Eliminar",
+      "deleteAria": "Eliminar la insignia {{ name }}",
+      "deleteDialogTitle": "¿Eliminar esta insignia?",
       "deleteDialogMessage": "«{{ name }}» dejará de otorgarse a los alumnos. Las insignias que ya ganaron se conservan.",
-      "deleteConfirm": "Dar de baja",
+      "deleteConfirm": "Eliminar",
       "description": "Descripción",
-      "save": "guardar cambios",
-      "saving": "guardando…",
+      "save": "Guardar cambios",
+      "saving": "Guardando…",
       "name": "Nombre",
       "icon": "Ícono",
-      "iconPending": "pendiente",
       "type": "Tipo",
       "typeCross": "Transversal",
       "typePerNode": "Por nodo",
@@ -3134,17 +3133,22 @@
       "valueStreakDays": "Días de racha (por ejemplo, 7).",
       "node": "Nodo",
       "pickNode": "Elegir nodo…",
-      "creating": "creando…",
-      "create": "crear",
-      "cancel": "cancelar",
+      "creating": "Creando…",
+      "create": "Crear",
+      "cancel": "Cancelar",
       "new": "＋ Nueva insignia",
       "loading": "Cargando...",
-      "pendingIcon": "ícono pendiente",
       "typePerNodeLabel": "por nodo",
       "typeCrossLabel": "transversal",
       "origin": {
         "SYSTEM": "Sistema",
         "TEACHER": "Profesor"
+      },
+      "help": {
+        "teacherBadge": {
+          "title": "Insignia editable",
+          "step1": "Insignia creada por un profesor; puede editarse."
+        }
       }
     },
     "mine": {

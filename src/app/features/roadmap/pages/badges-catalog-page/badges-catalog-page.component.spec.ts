@@ -67,7 +67,6 @@ describe('BadgesCatalogPageComponent', () => {
     description: 'Insignia inicial',
     type: 'CROSS_CUTTING',
     origin: 'TEACHER',
-    pendingIcon: false,
     criterion: 'MIN_XP',
     valueCriterion: 100,
   };
@@ -215,7 +214,6 @@ describe('BadgesCatalogPageComponent', () => {
       description: 'Desc',
       type: 'CROSS_CUTTING',
       origin: 'SYSTEM',
-      pendingIcon: false,
     });
 
     expect(icon).toEqual(BADGE_ICONS['badge_level_up']);
@@ -234,7 +232,6 @@ describe('BadgesCatalogPageComponent', () => {
       type: 'CROSS_CUTTING',
       origin: 'SYSTEM',
       criterion: 'MAX_STREAK',
-      pendingIcon: false,
     });
 
     // Registered in BADGE_ICONS, so the catalog no longer falls back to generic_star (the evidence
@@ -429,7 +426,6 @@ describe('BadgesCatalogPageComponent', () => {
       description: 'Insignia del sistema',
       type: 'CROSS_CUTTING',
       origin: 'SYSTEM',
-      pendingIcon: false,
     };
     const PER_NODE_BADGE: BadgeCatalog = {
       badgeId: 'b-9',
@@ -438,7 +434,6 @@ describe('BadgesCatalogPageComponent', () => {
       description: 'Completá el desafío de Funciones.',
       type: 'PER_NODE',
       origin: 'TEACHER',
-      pendingIcon: false,
       criterion: 'SPECIFIC_MANDATORY_NODE',
       nodeId: 'node-7',
     };
@@ -640,7 +635,6 @@ describe('BadgesCatalogPageComponent', () => {
         description: '',
         type: 'CROSS_CUTTING',
         origin: 'TEACHER',
-        pendingIcon: false,
       };
       const comp = await open([noCriterion]);
       const note = harness.routeNativeElement!.querySelector('.catalog-card-note');
@@ -677,7 +671,6 @@ describe('BadgesCatalogPageComponent', () => {
       description: 'Insignia del sistema',
       type: 'CROSS_CUTTING',
       origin: 'SYSTEM',
-      pendingIcon: false,
     };
     const TEACHER_BADGE: BadgeCatalog = {
       badgeId: 'b-20',
@@ -686,7 +679,6 @@ describe('BadgesCatalogPageComponent', () => {
       description: 'Juntá 500 de XP.',
       type: 'CROSS_CUTTING',
       origin: 'TEACHER',
-      pendingIcon: false,
       criterion: 'MIN_XP',
       valueCriterion: 500,
     };
@@ -709,8 +701,15 @@ describe('BadgesCatalogPageComponent', () => {
 
       expect(buttons).toHaveLength(1);
       expect(buttons[0].querySelector('button')?.getAttribute('aria-label')).toBe(
-        'Dar de baja la insignia Coleccionista',
+        'Eliminar la insignia Coleccionista',
       );
+      const helpButton = harness.routeNativeElement!.querySelector<HTMLButtonElement>(
+        'app-help-hint button[aria-haspopup="dialog"]',
+      );
+      expect(helpButton?.getAttribute('aria-label')).toBe('Ayuda: Insignia editable');
+      expect(harness.routeNativeElement!.querySelectorAll('app-help-hint')).toHaveLength(1);
+      expect(helpButton?.closest('.catalog-card-title')).not.toBeNull();
+      expect(buttons[0].closest('.catalog-tags')).not.toBeNull();
     });
 
     it('offers Remove on a badge that cannot be edited, because the removal does not need the rule', async () => {
@@ -729,7 +728,7 @@ describe('BadgesCatalogPageComponent', () => {
       const buttons = deleteButtons();
       expect(buttons).toHaveLength(1);
       expect(buttons[0].querySelector('button')?.getAttribute('aria-label')).toBe(
-        'Dar de baja la insignia Sin criterio',
+        'Eliminar la insignia Sin criterio',
       );
     });
 
@@ -740,7 +739,7 @@ describe('BadgesCatalogPageComponent', () => {
       harness.detectChanges();
 
       expect(comp.removing()).toEqual(TEACHER_BADGE);
-      expect(harness.routeNativeElement!.textContent).toContain('¿Dar de baja esta insignia?');
+      expect(harness.routeNativeElement!.textContent).toContain('¿Eliminar esta insignia?');
       expect(harness.routeNativeElement!.textContent).toContain('Coleccionista');
 
       comp.cancelRemove();
@@ -767,7 +766,7 @@ describe('BadgesCatalogPageComponent', () => {
       harness.detectChanges();
 
       expect(comp.confirmOpen()).toBe(true);
-      expect(harness.routeNativeElement!.textContent).toContain('¿Dar de baja esta insignia?');
+      expect(harness.routeNativeElement!.textContent).toContain('¿Eliminar esta insignia?');
     });
 
     it('removes the badge after confirming and reloads the catalog without it', async () => {
