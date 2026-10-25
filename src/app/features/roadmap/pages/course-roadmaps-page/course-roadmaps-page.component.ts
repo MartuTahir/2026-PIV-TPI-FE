@@ -541,8 +541,7 @@ export class CourseRoadmapsPageComponent {
   }
 
   closeClone(): void {
-    this.cloneCoursesResource()?.destroy();
-    this.cloneCoursesResource.set(undefined);
+    // All close paths (Cancel, X, Escape and successful clone) share the cleanup effect.
     this.cloneOpen.set(false);
   }
 

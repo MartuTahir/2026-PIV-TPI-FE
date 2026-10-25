@@ -189,6 +189,29 @@ describe('BadgesCatalogPageComponent', () => {
     expect(compiled.textContent).not.toContain('Todavía no hay insignias creadas');
   });
 
+  it('retries the roadmap nodes along with the badge catalog after a failed read', async () => {
+    await setup();
+    badgesDataMock.getCatalog.mockReturnValue(throwError(() => new Error('offline')));
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const openRoadmap = vi.spyOn(TestBed.inject(RoadmapStore), 'open');
+    openRoadmap.mockClear();
+    badgesDataMock.getCatalog.mockReturnValue(of([SAMPLE_BADGE]));
+    const retry = Array.from(
+      harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('button'),
+    ).find(button => button.textContent?.includes('Reintentar'));
+    expect(retry).toBeDefined();
+    retry?.click();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(openRoadmap).toHaveBeenCalledWith(COURSE_ID);
+    const page = component as unknown as BadgesCatalogInternals;
+    expect(page.loadError()).toBe(false);
+    expect(page.badges()).toEqual([SAMPLE_BADGE]);
+  });
+
   it('shows empty state when catalog returns 0 badges without error', async () => {
     await setup([]);
     component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);

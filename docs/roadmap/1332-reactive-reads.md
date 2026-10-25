@@ -40,3 +40,14 @@ rerun passed all three tests after awaiting the reactive refresh. Initial studen
 inventory loading and its empty-items state were confirmed visually. These results
 precede this integration, so the focal suites need a rerun on this base. Full verify,
 remote local-verify status and CI build remain pending for the PR.
+
+## Follow-up to merged PR #1473
+
+The badge retry/refresh again opens the Roadmap store so the form can recover its
+node options as well as the catalog. Student and missing-course guards are kept.
+Clone query cleanup is owned solely by the close-state effect, including Cancel,
+drawer closing and the successful-clone path. Regressions cover retrying both reads
+and cancellation/reopening through both Cancel and the drawer state.
+This follow-up starts from develop 6f918b928. Its focused runtime tests are pending.
+
+Human focused rerun on this follow-up: 3 test files, 99 tests passed. TypeScript/templates, changed-file lint/format and UI review passed. Full verify and push remain for the human.

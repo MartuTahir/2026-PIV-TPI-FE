@@ -179,6 +179,9 @@ export class BadgesCatalogPageComponent {
   }
 
   load(): void {
+    const id = this.courseCohortId();
+    // The badge form also needs the Roadmap nodes; retry must recover both reads.
+    if (id && !this.isStudent()) this.store.open(id);
     this.catalog.reload();
   }
 
