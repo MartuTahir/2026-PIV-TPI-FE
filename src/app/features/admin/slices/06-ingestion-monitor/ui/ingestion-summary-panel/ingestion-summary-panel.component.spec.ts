@@ -530,7 +530,7 @@ describe('IngestionSummaryPanelComponent', () => {
       expect(cards[0].statusLabel).toBe('Delayed');
       expect(enFixture.componentInstance.summaryLabel()).toBe('1 of 2 delayed');
       const openButton = (enFixture.nativeElement as HTMLElement).querySelector('.source-open');
-      expect(openButton?.getAttribute('aria-label')).toBe('View events of Cursos, status Delayed');
+      expect(openButton?.getAttribute('aria-label')).toBe('View events of Courses, status Delayed');
       // The light of the card speaks English too, with the same word
       const badges = Array.from(
         (enFixture.nativeElement as HTMLElement).querySelectorAll(

@@ -900,6 +900,15 @@ describe('PlayComponent', () => {
     const box = el.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(document.activeElement).toBe(box);
 
+    // With the contents list open the box makes room for it instead of covering it
+    const talkHost = (): Element => el.querySelector('app-npc-dialogue')!;
+    component.contentsOpen.set(false);
+    fixture.detectChanges();
+    expect(talkHost().classList).not.toContain('hud-dialogue-beside-contents');
+    component.contentsOpen.set(true);
+    fixture.detectChanges();
+    expect(talkHost().classList).toContain('hud-dialogue-beside-contents');
+
     // Enter shows the whole line, then "Seguir" moves on to the next one
     const first = (press('Enter'), text());
     expect(options().some(b => b.textContent?.includes('Seguir'))).toBe(true);

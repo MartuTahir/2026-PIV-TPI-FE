@@ -166,6 +166,17 @@ describe('EvidencePanelPageComponent', () => {
     expect(nativeText()).toContain('Proceso de resolución');
   });
 
+  it('offers the challenge tab only when it stands alone, since the review already shows it', () => {
+    serviceStub.summaryValue = summary;
+    fixture.detectChanges();
+    expect(hostElement().querySelector('#professor-review-tab-challenge')).not.toBeNull();
+
+    fixture.componentRef.setInput('embedded', true);
+    fixture.detectChanges();
+    expect(hostElement().querySelector('#professor-review-tab-challenge')).toBeNull();
+    expect(hostElement().querySelector('#professor-review-panel-challenge')).toBeNull();
+  });
+
   it('hides its back link and its page header when it is embedded in the teacher review', () => {
     serviceStub.summaryValue = summary;
     fixture.componentRef.setInput('embedded', true);
