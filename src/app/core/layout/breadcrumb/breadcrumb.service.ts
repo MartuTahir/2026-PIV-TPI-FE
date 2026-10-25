@@ -95,11 +95,11 @@ export class BreadcrumbService {
     this.trail().map((crumb, index) => ({ id: String(index), label: crumb.label })),
   );
 
-  /** The crumb before the current page, where the page header's back link goes; null on a section home. */
+  /** The closest linkable crumb before the current page, where the page header's back link goes; null on a section home. */
   readonly parent = computed<PageCrumb | null>(() => {
     const trail = this.trail();
-    const crumb = trail.length > 1 ? trail[trail.length - 2] : undefined;
-    return crumb?.path ? crumb : null;
+    // The nearest ancestor that links somewhere: an unlinked group label is skipped, not a dead end.
+    return trail.slice(0, -1).filter(crumb => !!crumb.path).at(-1) ?? null;
   });
 
   /**

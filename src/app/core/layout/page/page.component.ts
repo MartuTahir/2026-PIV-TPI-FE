@@ -56,7 +56,7 @@ export class PageComponent {
   readonly subtitle = input<string>();
   /** Where back goes when the parent crumb is not enough; leave out to use the parent crumb. */
   readonly backLink = input<string | readonly unknown[] | UrlTree>();
-  /** Name of the `backLink` destination ("Funcionalidades"); leave out to use the parent crumb's. */
+  /** Name of the `backLink` destination ("Funcionalidades"); leave out for a plain "Back". */
   readonly backLabel = input<string>();
   /** Query `backLink` keeps (a tab, filters). Leave out when `backLink` is a `UrlTree`. */
   readonly backQueryParams = input<Params | null>(null);
@@ -70,7 +70,8 @@ export class PageComponent {
     const explicit = this.backLink();
     const to = explicit ?? parent?.path;
     if (to === undefined) return null;
-    const name = explicit ? (this.backLabel() ?? parent?.label) : parent?.label;
+    // An explicit destination is not the parent crumb, so the parent's name must not stand in for it.
+    const name = explicit ? this.backLabel() : parent?.label;
     return {
       to,
       queryParams: explicit ? (this.backQueryParams() ?? null) : null,

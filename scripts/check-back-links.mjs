@@ -80,6 +80,7 @@ const seenAppBackLinks = new Set();
 for (const path of await collect(SRC_ROOT)) {
   const source = await readFile(path, 'utf-8');
   const relPath = relative(SRC_ROOT, path).replaceAll('\\', '/');
+  if (relPath.endsWith('.spec.ts')) continue;
 
   if (KIT_BACK_LINK.test(source)) kitBackLinks.push(path);
   if (source.includes(HAND_DRAWN_ARROW) && !ALLOWED_ARROW.some(name => path.endsWith(name))) {

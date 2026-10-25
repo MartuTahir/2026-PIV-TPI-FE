@@ -8257,8 +8257,8 @@
       "domainDetail": {
         "title": "Detalle de la funcionalidad",
         "subtitle": "Métricas de uso y desglose de modelos consumidos.",
-        "close": "Cerrar",
         "backToRanking": "Volver a funcionalidades",
+        "rankingName": "Funcionalidades",
         "notFoundTitle": "Funcionalidad no encontrada",
         "notFoundDescription": "La funcionalidad solicitada no existe en el catálogo institucional.",
         "periodEmptyTitle": "Sin consumo en este período",

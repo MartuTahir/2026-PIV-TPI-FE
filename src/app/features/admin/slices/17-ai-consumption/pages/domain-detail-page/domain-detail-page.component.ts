@@ -46,6 +46,7 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
       "
       [subtitle]="isValidDomain() ? ('admin.aiConsumption.domainDetail.subtitle' | t) : undefined"
       [backLink]="backTree()"
+      [backLabel]="'admin.aiConsumption.domainDetail.rankingName' | t"
     >
       @if (!isValidDomain()) {
         <generic-empty-state

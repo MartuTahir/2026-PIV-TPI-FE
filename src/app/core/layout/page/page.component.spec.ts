@@ -95,7 +95,7 @@ describe('PageComponent', () => {
     expect(link?.getAttribute('aria-label')).toBe('Volver a Usuarios');
   });
 
-  it('explicit backLink keeps its query and takes the parent name when backLabel is omitted', () => {
+  it('explicit backLink keeps its query and does not borrow the parent name when backLabel is omitted', () => {
     parentCrumb.set({ label: 'Consumo IA', path: '/admin/ai-consumption' });
     host.backLink.set(['/admin', 'ai-consumption']);
     host.backQueryParams.set({ period: '7d', tab: 'costs' });
@@ -104,8 +104,9 @@ describe('PageComponent', () => {
     const link = element.querySelector<HTMLAnchorElement>('app-back-link a.back');
     expect(link).not.toBeNull();
     expect(link?.getAttribute('href')).toBe('/admin/ai-consumption?period=7d&tab=costs');
-    expect(link?.textContent).toContain('Consumo IA');
-    expect(link?.getAttribute('aria-label')).toBe('Volver a Consumo IA');
+    expect(link?.textContent).toContain('Volver');
+    expect(link?.textContent).not.toContain('Consumo IA');
+    expect(link?.hasAttribute('aria-label')).toBe(false);
   });
 
   it('explicit backLink uses custom backLabel when provided', () => {

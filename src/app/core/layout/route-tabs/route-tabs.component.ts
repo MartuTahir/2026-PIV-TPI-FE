@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, Signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Params, Router, RouterLink } from '@angular/router';
-import { filter, map, startWith } from 'rxjs';
+import { filter, map } from 'rxjs';
 
 import {
   GenericNavTabItem,
@@ -22,7 +22,7 @@ import {
   template: `
     @if (items().length >= 2) {
       <generic-nav-tabs
-        [items]="navItems()"
+        [items]="items()"
         [activeId]="effectiveActiveId()"
         [align]="align()"
         [navLabel]="navLabel()"
@@ -51,21 +51,15 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RouteTabsComponent {
-  private readonly router = inject(Router, { optional: true });
+  private readonly router = inject(Router);
 
-  private readonly url = ((): Signal<string> | undefined => {
-    const router = this.router;
-    return router
-      ? toSignal(
-          router.events.pipe(
-            filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-            map(() => router.url),
-            startWith(router.url),
-          ),
-          { initialValue: router.url },
-        )
-      : undefined;
-  })();
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
 
   /** Tab destinations; renders nothing with fewer than two tabs. */
   readonly items = input<readonly GenericNavTabItem[]>([]);
@@ -78,12 +72,10 @@ export class RouteTabsComponent {
   /** Query params forwarded to each link. */
   readonly queryParams = input<Params | null>(null);
 
-  protected readonly navItems = computed(() => this.items() as GenericNavTabItem[]);
-
-  protected readonly effectiveActiveId = computed(() => {
+    protected readonly effectiveActiveId = computed(() => {
     const explicit = this.activeId();
     if (explicit !== undefined) return explicit;
-    const url = this.url?.()?.split(/[?#]/)[0] ?? '';
+    const url = this.url().split(/[?#]/)[0] ?? '';
     // Longest matching href wins, so a parent tab does not shadow its child tabs.
     const item = this.items()
       .filter(i => i.href !== undefined && (i.href === url || url.startsWith(`${i.href}/`)))
