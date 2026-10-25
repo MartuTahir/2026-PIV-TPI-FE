@@ -19,7 +19,9 @@ describe('selection and unlock markers', () => {
     scene.add(selection.mesh, unlock.mesh);
 
     expect((selection.mesh.material as THREE.MeshBasicMaterial).color.getHex()).toBe(0x38bdf8);
-    expect((unlock.mesh.material as THREE.MeshBasicMaterial).color.getHex()).toBe(UNLOCK_RING_COLOR);
+    expect((unlock.mesh.material as THREE.MeshBasicMaterial).color.getHex()).toBe(
+      UNLOCK_RING_COLOR,
+    );
     expect(advanceUnlockRing(unlock, UNLOCK_PULSE_SECONDS)).toBe(true);
     disposeUnlockRing(unlock);
 

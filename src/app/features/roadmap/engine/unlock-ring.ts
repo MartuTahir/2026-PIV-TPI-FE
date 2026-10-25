@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-/** How long the unlocked target pulses its ring before the celebration ends (2-3 s). */
-export const UNLOCK_PULSE_SECONDS = 2.6;
+/** How long the unlocked target pulses its ring after the camera arrives. */
+export const UNLOCK_PULSE_SECONDS = 4;
 /** How long the camera takes to reach the target of an unlock. */
 export const UNLOCK_TRAVEL_SECONDS = 0.9;
 

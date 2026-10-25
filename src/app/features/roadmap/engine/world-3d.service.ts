@@ -2833,13 +2833,17 @@ export class World3dService {
     const point = this.nodeRingPoint(nodeId);
     if (!point) return false;
     this.cancelUnlockCelebration();
+    const ring = createUnlockRing(point, UNLOCK_NODE_RING_RADIUS);
     this.unlockCelebration = {
       point,
-      ring: null,
+      // Put the marker on the destination before the camera starts moving so the student can
+      // follow where it is headed. Its pulse timer starts only after the camera arrives.
+      ring,
       arrived: false,
       onArrive: callbacks.onArrive,
       onDone: callbacks.onDone,
     };
+    this.scene.add(ring.mesh);
     // The navigation guide is deliberately drawn at the character's feet, so it would otherwise
     // look like the unlock pulse is still attached to the character during the camera trip.
     if (this.guideIndicator) this.guideIndicator.group.visible = false;
@@ -2903,8 +2907,6 @@ export class World3dService {
     const state = this.unlockCelebration;
     if (!state || state.arrived) return;
     state.arrived = true;
-    state.ring = createUnlockRing(state.point, UNLOCK_NODE_RING_RADIUS);
-    this.scene.add(state.ring.mesh);
     const arrive = state.onArrive;
     state.onArrive = (): void => undefined;
     arrive();
@@ -3919,7 +3921,7 @@ export class World3dService {
         this.ngZone.run(() => this.callbacks?.onAtCastle(isAtCastle));
       }
 
-      // Unlock celebration ring (gold pulse over a just-unlocked node)
+      // Unlock celebration ring (magenta pulse over a just-unlocked node)
       this.updateUnlockCelebration(dt);
 
       this.renderer?.render(this.scene, cam);
