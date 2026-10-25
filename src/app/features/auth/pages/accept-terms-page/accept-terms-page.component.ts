@@ -68,24 +68,26 @@ export class AcceptTermsPageComponent {
   protected readonly busy = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   private readonly terms = viewChild(TermsAcceptanceComponent);
-  /**
-   * Whether this account accepted some other version than the one it is asked for now, read from
-   * its own log (withdrawing an acceptance clears the accepted version in the account, so that
-   * field cannot tell). Only then is there a "what changed" to speak of: a first acceptance, or
-   * coming back to the very version it withdrew, has nothing new to summarise.
-   */
-  protected readonly acceptedBefore = signal(false);
-  private checkedVersion: string | null = null;
+  private readonly acceptedHistoryEnabled = computed(() => this.termsVersion() !== null);
+  private readonly acceptedHistory = this.termsService.acceptedTermsHistoryResource(() =>
+    this.acceptedHistoryEnabled(),
+  );
+  /** A failed optional history read only hides the label and never blocks accepting current terms. */
+  protected readonly acceptedBefore = computed(() => {
+    const versionCode = this.termsVersion();
+    if (!versionCode || this.acceptedHistory.error()) return false;
+    return (
+      this.acceptedHistory
+        .value()
+        ?.content.some(
+          event => event.eventType === 'ACCEPTED' && event.versionCode !== versionCode,
+        ) ?? false
+    );
+  });
 
-  /** The widget resolved the current version: remember it and look up whether it is news. */
+  /** The widget resolved the current version; the history resource fetches reactively. */
   protected onVersionResolved(versionCode: string | null): void {
     this.termsVersion.set(versionCode);
-    if (!versionCode || versionCode === this.checkedVersion) return;
-    this.checkedVersion = versionCode;
-    this.termsService.hasAcceptedAnotherThan(versionCode).subscribe({
-      next: accepted => this.acceptedBefore.set(accepted),
-      error: () => undefined,
-    });
   }
 
   /** Enter or Space on the focused card itself (not on a control inside it) opens the terms. */
