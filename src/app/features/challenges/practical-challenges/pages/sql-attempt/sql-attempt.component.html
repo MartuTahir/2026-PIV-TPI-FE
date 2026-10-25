@@ -22,6 +22,9 @@
         <div class="deadline">
           <span>{{ 'sqlAttempt.timeLeft' | t }}</span>
           <generic-countdown-timer
+            [expiredLabel]="'kit.countdown.expired' | t"
+            [pauseLabel]="'kit.countdown.pause' | t"
+            [resumeLabel]="'kit.countdown.resume' | t"
             [endsAt]="attempt.deadline"
             [format]="timerFormat()"
             [label]="'sqlAttempt.timer.label' | t"

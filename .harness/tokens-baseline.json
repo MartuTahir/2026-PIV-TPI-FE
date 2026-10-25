@@ -36,12 +36,6 @@
   "src/app/features/admin/slices/04-parameter-history/ui/parameter-history-list/parameter-history-list.component.css": {
     "font-size": 5
   },
-  "src/app/features/admin/slices/07-admin-dashboard-shell/admin-dashboard-home.component.css": {
-    "font-size": 8
-  },
-  "src/app/features/admin/slices/07-admin-dashboard-shell/ui/attention-queue/attention-queue.component.css": {
-    "font-size": 4
-  },
   "src/app/features/admin/slices/11-admin-audit/ui/admin-audit-filters/admin-audit-filters.component.css": {
     "color": 15,
     "font-size": 3

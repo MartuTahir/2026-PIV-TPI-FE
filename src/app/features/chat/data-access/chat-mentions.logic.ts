@@ -1,3 +1,4 @@
+import { compareText } from '../../../core/format';
 /** Most people one message may mention (HU3/16). */
 export const MAX_MENTIONS = 10;
 
@@ -53,6 +54,7 @@ export function filterMentionCandidates(
   query: string,
   alreadyMentioned: ReadonlySet<string> = new Set(),
   limit = MAX_MENTION_SUGGESTIONS,
+  locale?: string,
 ): MentionCandidate[] {
   const wanted = fold(query);
   return candidates
@@ -62,7 +64,7 @@ export function filterMentionCandidates(
         .split(/\s+/)
         .some(word => word.startsWith(wanted)),
     )
-    .sort((left, right) => left.name.localeCompare(right.name))
+    .sort((left, right) => compareText(left.name, right.name, locale))
     .slice(0, limit);
 }
 

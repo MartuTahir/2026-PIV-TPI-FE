@@ -2,9 +2,9 @@
   <div class="mismatch">
     <p class="working">{{ message }}</p>
     <generic-button variant="cyan" size="md" [disabled]="retrying()" (click)="retry()">
-      {{ retrying() ? 'Reintentando…' : 'Reintentar' }}
+      {{ (retrying() ? 'onboarding.gitLink.retrying' : 'common.actions.retry') | t }}
     </generic-button>
   </div>
 } @else {
-  <p class="working">Estamos vinculando tu cuenta…</p>
+  <p class="working">{{ 'onboarding.gitLink.working' | t }}</p>
 }
