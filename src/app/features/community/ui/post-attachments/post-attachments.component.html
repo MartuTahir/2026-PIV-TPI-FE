@@ -33,7 +33,7 @@
                 </span>
               } @else {
                 <span class="thumb-state" role="status">
-                  <generic-spinner size="sm" />
+                  <generic-spinner [label]="'kit.loading' | t" size="sm" />
                   <span class="tpi-sr-only">
                     {{ 'community.thread.attachments.preview.loading' | t }}
                   </span>

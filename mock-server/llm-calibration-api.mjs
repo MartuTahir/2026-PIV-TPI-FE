@@ -243,9 +243,19 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     handler(req, res);
   };
   const templateInputError = body => {
-    const keys = new Set((body?.dimensions ?? []).map(dimension => dimension.key));
-    return !body?.name?.trim() || keys.size !== DIMENSIONS.length
-      ? 'La plantilla debe incluir nombre y las cinco dimensiones'
+    const dimensions = body?.dimensions ?? [];
+    const keys = new Set(dimensions.map(dimension => dimension.key));
+    // Like llm-service's table: label is NOT NULL and weight must be greater than 0, even in a
+    // draft. Sending nulls failed the insert and answered 422 whatever the name was.
+    const invalidDimension = dimensions.some(
+      dimension =>
+        dimension.label == null ||
+        dimension.criterion == null ||
+        !dimension.anchors ||
+        !(Number(dimension.weight) > 0 && Number(dimension.weight) <= 100),
+    );
+    return !body?.name?.trim() || keys.size !== DIMENSIONS.length || invalidDimension
+      ? 'La plantilla debe incluir nombre y las cinco dimensiones completas'
       : null;
   };
 

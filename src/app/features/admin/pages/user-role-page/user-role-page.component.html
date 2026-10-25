@@ -1,6 +1,6 @@
 @if (embedded()) {
   <app-side-panel
-    heading="Cambiar rol"
+    [heading]="'admin.userRole.title' | t"
     [subtitle]="userName()"
     [closeDisabled]="loading()"
     [closeLabel]="'admin.userRole.closeLabel' | t"
@@ -9,7 +9,7 @@
     <ng-container [ngTemplateOutlet]="picker" />
     <ng-container ngProjectAs="[panelActions]">
       <generic-button variant="ghost" [disabled]="loading()" (click)="cancelled.emit()">
-        Cancelar
+        {{ 'common.actions.cancel' | t }}
       </generic-button>
       <ng-container [ngTemplateOutlet]="saveButton" />
     </ng-container>
@@ -17,7 +17,7 @@
 } @else {
   <div class="page">
     <generic-card padding="md" class="card">
-      <generic-title [level]="2">Cambiar rol</generic-title>
+      <generic-title [level]="2">{{ 'admin.userRole.title' | t }}</generic-title>
       <ng-container [ngTemplateOutlet]="picker" />
       <ng-container [ngTemplateOutlet]="saveButton" />
     </generic-card>
@@ -29,7 +29,7 @@
   <generic-radio-group
     class="roles"
     [name]="'user-role-' + id()"
-    label="Elegí el nuevo rol para este usuario."
+    [label]="'admin.userRole.pick' | t"
     [options]="roleOptions()"
     [value]="selectedRole() ?? undefined"
     (valueChange)="onRoleChange($event)"

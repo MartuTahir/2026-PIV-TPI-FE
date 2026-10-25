@@ -52,6 +52,10 @@ import { domainLabel } from '../../../admin/slices/17-ai-consumption/data-access
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { IdempotencyKeyTracker } from '../../../admin/slices/17-ai-consumption/data-access/idempotency-key';
 import { formatUsd } from '../../../admin/slices/17-ai-consumption/data-access/decimal-usd';
+import {
+  describeConsumptionError,
+  toConsumptionProblem,
+} from '../../../admin/slices/17-ai-consumption/data-access/consumption-error';
 
 type SortKey = 'allocated' | 'consumed' | 'remaining';
 interface Row extends GenericTableRow {
@@ -146,6 +150,12 @@ export class CohortAiConsumptionPageComponent {
   readonly budget = this.service.budgetResource(this.cohortId);
   readonly assignments = this.service.studentsResource(this.cohortId);
   readonly roster = this.service.studentsRosterResource(this.cohortId);
+  readonly rosterComplete = computed(
+    () => !this.roster.error() && this.roster.value()?.complete === true,
+  );
+  readonly rosterPending = computed(
+    () => !this.roster.error() && (this.roster.value()?.pendingPages ?? 0) > 0,
+  );
   readonly analyticsError = computed(() => this.summary.error() ?? this.domains.error());
   readonly studentError = computed(() => this.assignments.error() ?? this.roster.error());
   readonly studentLoading = computed(() => this.assignments.isLoading() || this.roster.isLoading());
@@ -153,6 +163,7 @@ export class CohortAiConsumptionPageComponent {
   readonly canAssign = computed(
     () =>
       this.canWrite() &&
+      this.rosterComplete() &&
       !this.budget.error() &&
       !this.budget.isLoading() &&
       !this.studentError() &&
@@ -201,7 +212,7 @@ export class CohortAiConsumptionPageComponent {
     const allocations = new Map(
       (this.assignments.value()?.items ?? []).map(row => [row.studentId, row]),
     );
-    const participants = this.roster.value()?.content ?? [];
+    const participants = this.roster.value()?.students ?? [];
     const participantIds = new Set(participants.map(student => student.userId));
     const rows: Row[] = participants.map(student => {
       const allocation = allocations.get(student.userId);
@@ -215,6 +226,8 @@ export class CohortAiConsumptionPageComponent {
         remaining: allocation?.remainingUsd ?? null,
       };
     });
+    // An unseen student is not historical until every roster page has been verified.
+    if (!this.rosterComplete()) return rows;
     // Historical allocations still count in the pool even when Courses no longer returns the student.
     // Keep them visible and read-only; never infer current membership from a money record.
     for (const allocation of allocations.values()) {
@@ -256,38 +269,36 @@ export class CohortAiConsumptionPageComponent {
   });
   // GenericTable sorts its sortable columns too. Numeric ranks preserve exact decimal order
   // without converting money to floating point; separate keys keep the original amounts intact.
-  // Filtering/sorting spans the whole roster; only one page reaches the kit, using the same
-  // pageSize as its internal pager so the external cohort pager remains the only visible one.
+  // Until the backend offers a joined paginated query, filtering/sorting covers the collected
+  // roster. Only the visible page needs ranks for the kit: never re-rank the entire cohort.
   readonly rows = computed<RankedRow[]>(() => {
+    const visible = this.filtered().slice(
+      this.page() * this.pageSize,
+      (this.page() + 1) * this.pageSize,
+    );
     const keys = ['allocated', 'consumed', 'remaining'] as const;
     const ranks = new Map<SortKey, Map<string, number>>();
     for (const key of keys) {
       const values = [
-        ...new Set(
-          this.allRows()
-            .map(row => row[key])
-            .filter((value): value is string => value !== null),
-        ),
+        ...new Set(visible.map(row => row[key]).filter((value): value is string => value !== null)),
       ];
       values.sort((left, right) =>
         this.units(left) < this.units(right) ? -1 : this.units(left) > this.units(right) ? 1 : 0,
       );
       ranks.set(key, new Map(values.map((value, index) => [value, index])));
     }
-    return this.filtered()
-      .slice(this.page() * this.pageSize, (this.page() + 1) * this.pageSize)
-      .map(row => {
-        const unknownRank = this.sort()?.direction === 'desc' ? -1 : Number.MAX_SAFE_INTEGER;
-        return {
-          ...row,
-          allocatedRank:
-            row.allocated === null ? unknownRank : ranks.get('allocated')!.get(row.allocated)!,
-          consumedRank:
-            row.consumed === null ? unknownRank : ranks.get('consumed')!.get(row.consumed)!,
-          remainingRank:
-            row.remaining === null ? unknownRank : ranks.get('remaining')!.get(row.remaining)!,
-        };
-      });
+    return visible.map(row => {
+      const unknownRank = this.sort()?.direction === 'desc' ? -1 : Number.MAX_SAFE_INTEGER;
+      return {
+        ...row,
+        allocatedRank:
+          row.allocated === null ? unknownRank : ranks.get('allocated')!.get(row.allocated)!,
+        consumedRank:
+          row.consumed === null ? unknownRank : ranks.get('consumed')!.get(row.consumed)!,
+        remainingRank:
+          row.remaining === null ? unknownRank : ranks.get('remaining')!.get(row.remaining)!,
+      };
+    });
   });
   readonly columns = computed(() => [
     { key: 'name', header: this.t('student') },
@@ -518,6 +529,7 @@ export class CohortAiConsumptionPageComponent {
   }
   /** Reload roster and assignments together. */
   retryStudents(): void {
+    this.page.set(0);
     this.assignments.reload();
     this.roster.reload();
   }
@@ -556,7 +568,14 @@ export class CohortAiConsumptionPageComponent {
         return this.t('insufficient');
       return this.t('conflict');
     }
-    return this.t(status === 403 ? 'denied' : status === 422 ? 'minimum' : 'unavailable');
+    if (status === 422) {
+      // Name what the service refused (the lowest amount it accepts) instead of a fixed text.
+      const problem = toConsumptionProblem(error);
+      if (!problem.code) return this.t('minimum');
+      const text = describeConsumptionError(problem, amount => this.money(amount));
+      return this.i18n.t(text.messageKey, text.params);
+    }
+    return this.t(status === 403 ? 'denied' : 'unavailable');
   }
   /** Validate the draft before asking for an explicit write confirmation. */
   review(): void {

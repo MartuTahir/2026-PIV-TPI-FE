@@ -26,9 +26,10 @@ export const ROADMAP_DATA_PROVIDERS: Provider[] = [
   ...RANKING_PROVIDERS,
   // Badges catalog (T-20.4): wired to HttpBadgesAdapter against tpi-roadmap (/api/roadmap/courses/{courseId}/badges).
   { provide: BadgesDataPort, useClass: HttpBadgesAdapter },
-  // Inventory (HU-40, T-40.3): read-only view of the Accounting inventory through
-  // GET /api/roadmap/courses/{courseId}/inventory. Roadmap never equips or unequips,
-  // so there is nothing else to wire.
+  // Inventory (HU-40, T-40.3): the Accounting inventory, read through
+  // GET /api/roadmap/courses/{courseId}/inventory. The port only reads: the student equips
+  // from the inventory page straight against Accounting (`AccountingApiService`), so there
+  // is nothing else to wire.
   { provide: InventoryDataPort, useClass: HttpInventoryAdapter },
   // Progress of a group for the teacher (HU-45, T-45.3): GET /api/roadmap/courses/{courseId}/groups/{groupId}/progress.
   { provide: GroupProgressDataPort, useClass: HttpGroupProgressAdapter },

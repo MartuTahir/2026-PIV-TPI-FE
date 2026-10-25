@@ -1,8 +1,10 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { WhitelistRequest } from '../../admin/data-access/admin-users.model';
 import { AdminUsersService } from '../../admin/data-access/admin-users.service';
@@ -76,5 +78,26 @@ describe('Whitelist requests (users-service wire contract)', () => {
 
     expect(response?.[0].rejectionReason).toBe('Missing justification');
     expect(response?.[0]).not.toHaveProperty('rejection_reason');
+  });
+
+  it('counts the review queue through the summary endpoint, reading its snake_case total', async () => {
+    const summary = TestBed.runInInjectionContext(() => service.whitelistRequestsSummaryResource());
+    TestBed.tick();
+
+    const req = http.expectOne('/api/users/whitelist/requests/summary');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.keys()).toEqual([]);
+    // The profile shows its own failure state, so the interceptor must not toast it too.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush({ total_elements: 9, pending: 3, approved: 4, rejected: 1, expired: 1 });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(summary.value()).toEqual({
+      totalElements: 9,
+      pending: 3,
+      approved: 4,
+      rejected: 1,
+      expired: 1,
+    });
   });
 });

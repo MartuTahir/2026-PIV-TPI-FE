@@ -12,6 +12,7 @@ import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericChart,
@@ -29,6 +30,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { DEFAULT_POLL_MS, pollEvery } from '../../../../core/utils/poll-every';
 
 import { CourseLookupService } from '../../data-access/course-lookup.service';
@@ -51,6 +53,7 @@ import { BackofficeStatusService } from './data-access/backoffice-status.service
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import { AttentionQueueComponent } from './ui/attention-queue/attention-queue.component';
 import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
+import { ADMIN_DASHBOARD_HELP_TOPICS } from './help-topics';
 
 /** Most courses the satisfaction block lists; the screen with the whole list is one click away. */
 const MAX_CSAT_COURSES = 3;
@@ -168,6 +171,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
     NgTemplateOutlet,
     RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericChart,
@@ -179,6 +183,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
     GenericSkeleton,
     GenericStat,
     AttentionQueueComponent,
+    HelpHintComponent,
     ManagerHomeComponent,
     TPipe,
   ],
@@ -188,6 +193,8 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
   providers: [CourseLookupService],
 })
 export class AdminDashboardHomeComponent {
+  protected readonly help = ADMIN_DASHBOARD_HELP_TOPICS;
+
   private readonly permissions = inject(PermissionsService);
   private readonly courses = inject(CourseLookupService);
   private readonly i18n = inject(I18nPort);
@@ -567,18 +574,19 @@ export class AdminDashboardHomeComponent {
   );
 
   /** One row per source: how long it has been silent against how long it may be. */
-  readonly freshnessRows = computed(() =>
-    this.status.sources().map(source => {
+  readonly freshnessRows = computed(() => {
+    this.i18n.lang();
+    return this.status.sources().map(source => {
       const max = Math.max(source.thresholdMinutes * 2, source.minutesSinceLastEvent ?? 0, 1);
       return {
-        name: teamName(source.sourceTeam),
+        name: teamName(source.sourceTeam, key => this.i18n.t(key)),
         minutes: source.minutesSinceLastEvent,
         stale: source.stale,
         max,
         value: Math.min(source.minutesSinceLastEvent ?? max, max),
       };
-    }),
-  );
+    });
+  });
 
   /** Latest audit changes, each named as the audit screen names it (the code when it has no name). */
   readonly recentChanges = computed<RecentChange[]>(() => {

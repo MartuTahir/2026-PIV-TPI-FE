@@ -1,0 +1,18 @@
+:host {
+  display: inline-block;
+}
+
+generic-tooltip {
+  display: inline-block;
+}
+
+.blocked {
+  display: inline-flex;
+  cursor: not-allowed;
+  border-radius: var(--radius-card);
+}
+
+.blocked:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}

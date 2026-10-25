@@ -157,7 +157,15 @@ interface CodeSegment {
           @if (showCountdown()) {
             <div class="attempt-deadline">
               <span>{{ 'inlineAttempt.timeLeft' | t }}</span>
-              <generic-countdown-timer [endsAt]="view()?.deadline ?? null" (expired)="onTimeUp()" />
+              <generic-countdown-timer
+                [label]="'kit.countdown.label' | t"
+                [minuteUnit]="'kit.countdown.minuteUnit' | t"
+                [expiredLabel]="'kit.countdown.expired' | t"
+                [pauseLabel]="'kit.countdown.pause' | t"
+                [resumeLabel]="'kit.countdown.resume' | t"
+                [endsAt]="view()?.deadline ?? null"
+                (expired)="onTimeUp()"
+              />
             </div>
           }
         </header>

@@ -65,6 +65,8 @@ export class BreadcrumbService {
   );
   /** One source per page that adds crumbs, in the order the pages were created (outer first). */
   private readonly sources = signal<readonly CrumbSource[]>([]);
+  /** Pages that name their own parent crumb; the last one that answers wins. */
+  private readonly parents = signal<readonly (() => PageCrumb | null)[]>([]);
 
   private readonly trail = computed<PageCrumb[]>(() => {
     const url = this.url();
@@ -83,7 +85,7 @@ export class BreadcrumbService {
 
     trail.push(...sources.filter(s => s.leading).flatMap(s => s.crumbs()));
 
-    trail.push(...this.routeCrumbs(this.router.routerState.snapshot.root));
+    trail.push(...this.withPageParent(this.routeCrumbs(this.router.routerState.snapshot.root)));
     trail.push(...sources.filter(s => !s.leading).flatMap(s => s.crumbs()));
 
     // A crumb titled like the one before it (a route named like its section) would repeat it.
@@ -94,6 +96,18 @@ export class BreadcrumbService {
   readonly items = computed<GenericBreadcrumbItem[]>(() =>
     this.trail().map((crumb, index) => ({ id: String(index), label: crumb.label })),
   );
+
+  /** The closest linkable crumb before the current page, where the page header's back link goes; null on a section home. */
+  readonly parent = computed<PageCrumb | null>(() => {
+    const trail = this.trail();
+    // The nearest ancestor that links somewhere: an unlinked group label is skipped, not a dead end.
+    return (
+      trail
+        .slice(0, -1)
+        .filter(crumb => !!crumb.path)
+        .at(-1) ?? null
+    );
+  });
 
   /**
    * Adds the crumbs of `crumbs` after the route ones, kept in sync and removed when the caller is
@@ -111,6 +125,32 @@ export class BreadcrumbService {
     };
     this.sources.update(list => [...list, source]);
     inject(DestroyRef).onDestroy(() => this.sources.update(list => list.filter(s => s !== source)));
+  }
+
+  /**
+   * Names the parent of the current page when the route cannot: a screen that is reached from
+   * different places (a challenge opened from its course) goes back to where its data says. The
+   * crumb replaces the route crumb right above the page, or goes ahead of it when there is none.
+   * `parent` answers `null` while it is not known, and the route's own crumb stays. Removed when
+   * the caller is destroyed. Call in an injection context.
+   */
+  bindParentCrumb(parent: () => PageCrumb | null): void {
+    this.parents.update(list => [...list, parent]);
+    inject(DestroyRef).onDestroy(() => this.parents.update(list => list.filter(p => p !== parent)));
+  }
+
+  /** Puts the crumb a page named as its parent in the place of the route crumb above the page. */
+  private withPageParent(routeTrail: PageCrumb[]): PageCrumb[] {
+    const parent = this.parents()
+      .map(answer => answer())
+      .filter((crumb): crumb is PageCrumb => crumb !== null)
+      .at(-1);
+    if (!parent || routeTrail.length === 0) return routeTrail;
+    const above = routeTrail.length - 2;
+    // With a crumb above the page the parent takes its place; with none it goes ahead of the page.
+    return above >= 0
+      ? routeTrail.map((crumb, index) => (index === above ? parent : crumb))
+      : [parent, ...routeTrail];
   }
 
   /** Navigates to the ancestor behind a clicked item. */

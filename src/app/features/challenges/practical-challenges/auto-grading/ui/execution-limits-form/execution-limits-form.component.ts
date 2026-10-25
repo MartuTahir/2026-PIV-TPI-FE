@@ -6,11 +6,13 @@ import {
   input,
   linkedSignal,
   output,
+  signal,
 } from '@angular/core';
 import { disabled, form, FormField, required } from '@angular/forms/signals';
 
 import {
   GenericCallout,
+  GenericInput,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
@@ -36,10 +38,40 @@ export interface ExecutionLimitsFormModel {
  * Pure visual component; coordinates user inputs via outputs.
  * Uses Signal Forms while ensuring the store inputs remain the single source of truth.
  */
+/**
+ * Text of a custom limit input: empty while a preset is chosen. What the teacher typed stays while
+ * it is the value in force, so typing "100" does not lose the "10" that matches a preset on the way.
+ * @param current limit in force
+ * @param options presets of the profile
+ * @param typed text the input had
+ * @returns the text the input shows
+ */
+function customText(
+  current: number | null,
+  options: readonly number[],
+  typed: string | undefined,
+): string {
+  if (current === null) {
+    return '';
+  }
+  if (typed !== undefined && typed.trim() !== '' && Number(typed.trim()) === current) {
+    return typed;
+  }
+  return options.includes(current) ? '' : String(current);
+}
+
 @Component({
   selector: 'app-execution-limits-form',
   standalone: true,
-  imports: [FormField, GenericCallout, GenericSelect, GenericSegmented, GenericStatusLabel, TPipe],
+  imports: [
+    FormField,
+    GenericCallout,
+    GenericInput,
+    GenericSelect,
+    GenericSegmented,
+    GenericStatusLabel,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './execution-limits-form.component.html',
   styleUrl: './execution-limits-form.component.css',
@@ -53,6 +85,8 @@ export class ExecutionLimitsFormComponent {
   readonly memoryMb = input<number | null>(null);
   readonly timeoutOptions = input<readonly number[]>([]);
   readonly memoryOptions = input<readonly number[]>([]);
+  readonly timeoutMax = input<number | null>(null);
+  readonly memoryMax = input<number | null>(null);
   readonly disabled = input<boolean>(false);
   /** Sandbox error texts of `profile`, `limits.timeoutSec` and `limits.memoryMb` (HU-8.3-T9). */
   readonly profileServerError = input('');
@@ -72,6 +106,31 @@ export class ExecutionLimitsFormComponent {
   readonly memoryChange = output<number>();
   /** The teacher chose another CI. */
   readonly targetChange = output<string>();
+
+  /**
+   * Value of the custom timeout input, empty when a preset is selected.
+   */
+  readonly timeoutCustomValue = linkedSignal<
+    { current: number | null; options: readonly number[] },
+    string
+  >({
+    source: () => ({ current: this.timeoutSec(), options: this.timeoutOptions() }),
+    computation: (source, previous) => customText(source.current, source.options, previous?.value),
+  });
+
+  /**
+   * Value of the custom memory input, empty when a preset is selected.
+   */
+  readonly memoryCustomValue = linkedSignal<
+    { current: number | null; options: readonly number[] },
+    string
+  >({
+    source: () => ({ current: this.memoryMb(), options: this.memoryOptions() }),
+    computation: (source, previous) => customText(source.current, source.options, previous?.value),
+  });
+
+  readonly timeoutCustomError = signal('');
+  readonly memoryCustomError = signal('');
 
   /**
    * Internal Signal Forms model kept in sync with external inputs via linkedSignal.
@@ -154,6 +213,8 @@ export class ExecutionLimitsFormComponent {
    * @param value selected option string value
    */
   onTimeoutChange(value: string): void {
+    this.timeoutCustomError.set('');
+    this.timeoutCustomValue.set('');
     const numericValue = Number(value);
     if (!Number.isNaN(numericValue)) {
       this.timeoutChange.emit(numericValue);
@@ -166,9 +227,69 @@ export class ExecutionLimitsFormComponent {
    * @param value selected option string value
    */
   onMemoryChange(value: string): void {
+    this.memoryCustomError.set('');
+    this.memoryCustomValue.set('');
     const numericValue = Number(value);
     if (!Number.isNaN(numericValue)) {
       this.memoryChange.emit(numericValue);
     }
+  }
+
+  /**
+   * Validates and emits numeric timeout change when custom input is edited.
+   *
+   * @param raw custom input string value
+   */
+  onTimeoutCustomChange(raw: string): void {
+    this.timeoutCustomValue.set(raw);
+    const trimmed = raw.trim();
+    if (trimmed === '') {
+      this.timeoutCustomError.set('');
+      return;
+    }
+
+    const n = Number(trimmed);
+    if (!/^-?\d+$/.test(trimmed) || n < 1) {
+      this.timeoutCustomError.set(this.i18n.t('autoGrading.limitWholeNumber'));
+      return;
+    }
+
+    const max = this.timeoutMax();
+    if (max !== null && n > max) {
+      this.timeoutCustomError.set(this.i18n.t('autoGrading.limitMaxTimeout', { n: max }));
+      return;
+    }
+
+    this.timeoutCustomError.set('');
+    this.timeoutChange.emit(n);
+  }
+
+  /**
+   * Validates and emits numeric memory change when custom input is edited.
+   *
+   * @param raw custom input string value
+   */
+  onMemoryCustomChange(raw: string): void {
+    this.memoryCustomValue.set(raw);
+    const trimmed = raw.trim();
+    if (trimmed === '') {
+      this.memoryCustomError.set('');
+      return;
+    }
+
+    const n = Number(trimmed);
+    if (!/^-?\d+$/.test(trimmed) || n < 1) {
+      this.memoryCustomError.set(this.i18n.t('autoGrading.limitWholeNumber'));
+      return;
+    }
+
+    const max = this.memoryMax();
+    if (max !== null && n > max) {
+      this.memoryCustomError.set(this.i18n.t('autoGrading.limitMaxMemory', { n: max }));
+      return;
+    }
+
+    this.memoryCustomError.set('');
+    this.memoryChange.emit(n);
   }
 }

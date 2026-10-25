@@ -14,7 +14,7 @@
   flex-direction: column;
   height: 100%;
   min-width: 0;
-  gap: 1rem;
+  gap: var(--space-2);
 }
 
 .tab-panel {
@@ -38,15 +38,17 @@
 
 .challenge-header {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
   min-width: 0;
 }
 
+/* One row: back button and title on the left, the status and the actions on the right. */
 .challenge-heading {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-3);
   min-width: 0;
 }
@@ -55,13 +57,16 @@
   display: block;
   max-width: 100%;
   overflow-wrap: anywhere;
+  font-size: var(--fs-h3);
 }
 
 .challenge-actions {
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-4);
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-4);
   min-width: 0;
 }
 
@@ -356,4 +361,14 @@ app-authoring-worktree {
   color: var(--tpi-warning);
   font-size: var(--fs-small);
   max-width: 30rem;
+}
+
+.statement-preview {
+  overflow: auto;
+  padding: var(--space-4);
+}
+
+.statement-preview-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
 }

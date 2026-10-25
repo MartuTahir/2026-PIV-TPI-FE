@@ -1,3 +1,5 @@
+import { englishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+
 import {
   DataFreshness,
   RiskLevel,
@@ -706,6 +708,13 @@ describe('approvalRateLabel', () => {
   it('approvalRateLabel_hundred_hasNoDecimals', () => {
     // GIVEN / WHEN / THEN
     expect(approvalRateLabel(100)).toBe('100 %');
+  });
+
+  it('approvalRateLabel_fractionalRate_usesTheActiveLanguageLocale', () => {
+    // GIVEN / WHEN / THEN
+    expect(approvalRateLabel(72.5, spanishI18n())).toBe('72,5 %');
+    expect(approvalRateLabel(72.5, englishI18n())).toBe('72.5 %');
+    expect(approvalRateLabel(46.666, englishI18n())).toBe('46.67 %');
   });
 });
 

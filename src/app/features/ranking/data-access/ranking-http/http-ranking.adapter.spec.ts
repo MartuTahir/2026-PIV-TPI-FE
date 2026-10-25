@@ -93,6 +93,41 @@ describe('HttpRankingAdapter', () => {
     });
   });
 
+  it('asks for a roadmap ranking with an optional group filter', async () => {
+    const roadmapId = 'roadmap-123';
+    const pending = firstValueFrom(adapter.getRoadmapRanking(roadmapId, 'group-7'));
+    const request = http.expectOne(
+      `${environment.apiUrl}/roadmap/roadmaps/${roadmapId}/ranking?group_id=group-7`,
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush(
+      envelope({
+        role: 'STUDENT',
+        me: wireRow(1, { student_id: ME }),
+        top3: [],
+        bottom3: [],
+        cutoffs: null,
+        list: [],
+        total_enrolled: 1,
+      }),
+    );
+    expect((await pending).role).toBe('STUDENT');
+
+    const withoutGroup = firstValueFrom(adapter.getRoadmapRanking(roadmapId));
+    http.expectOne(`${environment.apiUrl}/roadmap/roadmaps/${roadmapId}/ranking`).flush(
+      envelope({
+        role: 'STUDENT',
+        me: wireRow(1, { student_id: ME }),
+        top3: [],
+        bottom3: [],
+        cutoffs: null,
+        list: [],
+        total_enrolled: 1,
+      }),
+    );
+    expect((await withoutGroup).role).toBe('STUDENT');
+  });
+
   it('builds who is in each group from the participants it already reads', async () => {
     const pending = firstValueFrom(adapter.getRanking(COURSE));
 

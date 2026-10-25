@@ -1,4 +1,6 @@
+import { formatRelativeTime } from '../../../core/format';
 import { UserVote } from './community.models';
+
 import {
   DEFAULT_FEED_PAGE_SIZE,
   DEFAULT_FEED_TAB,
@@ -40,6 +42,8 @@ export interface FeedCard {
   createdAgo: string;
   score: number;
   answersCount: number;
+  /** Name of the forum when displayed across all forums. */
+  forumTitle?: string;
   /** The viewer's vote; 0 while the backend does not send it. */
   myVote: UserVote;
   /** Plain-text start of the body, or null to show none. */
@@ -123,7 +127,12 @@ export function capExcerpt(text: string, max = MAX_CARD_EXCERPT): string {
  * @param locale the active locale, e.g. `es-AR`
  * @returns the parts the card shows
  */
-export function toFeedCard(post: FeedPost, now: Date, locale: string): FeedCard {
+export function toFeedCard(
+  post: FeedPost,
+  now: Date,
+  locale: string,
+  forumTitle?: string,
+): FeedCard {
   return {
     id: post.id,
     title: post.title,
@@ -138,6 +147,7 @@ export function toFeedCard(post: FeedPost, now: Date, locale: string): FeedCard 
     createdAgo: relativeTime(post.createdAt, now, locale),
     score: post.score,
     answersCount: post.answersCount,
+    forumTitle,
     myVote: post.myVote ?? 0,
     excerpt: post.excerpt?.trim() ? capExcerpt(post.excerpt) : null,
     authorUserId: post.author.userId,
@@ -146,33 +156,17 @@ export function toFeedCard(post: FeedPost, now: Date, locale: string): FeedCard 
   };
 }
 
-const MINUTE = 60;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-const WEEK = 7 * DAY;
-const MONTH = 30 * DAY;
-const YEAR = 365 * DAY;
-
 /**
  * How long ago something happened ("hace 2 horas", "ayer"), in the given locale.
+ * Delegated to core/format/formatRelativeTime to eliminate duplicate relative time implementations.
+ *
  * @param iso the instant, ISO 8601
  * @param now the instant to measure from
  * @param locale the active locale
  * @returns the text, or empty for an unreadable date
  */
 export function relativeTime(iso: string, now: Date, locale: string): string {
-  const then = Date.parse(iso);
-  if (Number.isNaN(then)) return '';
-  // A server clock slightly ahead of the browser must not read as the future.
-  const elapsed = Math.max((now.getTime() - then) / 1000, 0);
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  if (elapsed < MINUTE) return format.format(0, 'second');
-  if (elapsed < HOUR) return format.format(-Math.floor(elapsed / MINUTE), 'minute');
-  if (elapsed < DAY) return format.format(-Math.floor(elapsed / HOUR), 'hour');
-  if (elapsed < WEEK) return format.format(-Math.floor(elapsed / DAY), 'day');
-  if (elapsed < MONTH) return format.format(-Math.floor(elapsed / WEEK), 'week');
-  if (elapsed < YEAR) return format.format(-Math.floor(elapsed / MONTH), 'month');
-  return format.format(-Math.floor(elapsed / YEAR), 'year');
+  return formatRelativeTime(iso, { now, locale });
 }
 
 function isFeedTab(value: string | null): value is FeedTab {

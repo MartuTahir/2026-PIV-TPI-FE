@@ -17,6 +17,8 @@ export interface CourseRoadmap {
   /** The roadmap the course routes (`/courses/{id}`) answer; exactly one per course. */
   readonly isPrimary: boolean;
   readonly progressScope: ProgressScope;
+  /** Whether units follow Courses sections or belong only to this roadmap. */
+  readonly sectionSource?: 'COURSE' | 'OWN';
   /** The course was archived in Courses: every roadmap of it is read-only. */
   readonly archived: boolean;
   readonly createdAt: string;
@@ -32,6 +34,17 @@ export interface CourseRoadmap {
 /** Whether only some groups see the roadmap; a backend without HU-61 means everyone. */
 export function isForSomeGroups(roadmap: CourseRoadmap): boolean {
   return roadmap.visibleToAll === false;
+}
+
+/** Roadmaps visible to a selected course group; an empty group keeps the course-wide view. */
+export function roadmapsVisibleToGroup(
+  roadmaps: readonly CourseRoadmap[],
+  groupId: string | null | undefined,
+): CourseRoadmap[] {
+  if (!groupId) return [...roadmaps];
+  return roadmaps.filter(
+    roadmap => roadmap.visibleToAll !== false || roadmap.groupIds?.includes(groupId),
+  );
 }
 
 /** Course settings of the roadmap service (T-57.1). */
@@ -78,8 +91,8 @@ const KNOWN_ERRORS: Readonly<Record<string, string>> = {
   ROADMAP_NAME_TAKEN: 'nameTaken',
   'roadmap.name-required': 'nameRequired',
   ROADMAP_NAME_REQUIRED: 'nameRequired',
-  'roadmap.primary-archive': 'primaryArchive',
-  ROADMAP_PRIMARY_ARCHIVE: 'primaryArchive',
+  'roadmap.primary-own': 'primaryOwn',
+  ROADMAP_PRIMARY_OWN: 'primaryOwn',
   'roadmap.primary-unset': 'primaryUnset',
   ROADMAP_PRIMARY_UNSET: 'primaryUnset',
   'course.archived': 'courseArchived',
@@ -94,6 +107,8 @@ const KNOWN_ERRORS: Readonly<Record<string, string>> = {
   ROADMAP_GROUPS_REQUIRED: 'groupsRequired',
   'roadmap.group-unknown': 'groupUnknown',
   ROADMAP_GROUP_UNKNOWN: 'groupUnknown',
+  'roadmap.group-uncovered': 'groupUncovered',
+  ROADMAP_GROUP_UNCOVERED: 'groupUncovered',
 };
 
 /** i18n key (under `courseRoadmaps.errors`) of the message for a backend error code. */

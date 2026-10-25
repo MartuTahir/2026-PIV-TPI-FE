@@ -47,11 +47,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import {
-  challengeErrorMessage,
-  challengeErrorStatus,
-} from '../../../data-access/challenge-error-message';
+import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
@@ -129,15 +127,6 @@ type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
 /** The longest the arcade waits for roadmap's world and pet before it draws the defaults, in ms. */
 const SCENE_WAIT_MS = 3000;
 
-/**
- * Reads the backend error message, if any.
- * @param error the failed request
- * @param fallback what to show otherwise
- * @returns the message
- */
-const messageOf = (error: unknown, fallback: string): string =>
-  challengeErrorMessage(error, fallback);
-
 /** The view the student picked for this attempt, or null while they have not (HU97). */
 type ChosenMode = PresentationMode | null;
 
@@ -192,7 +181,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
   imports: [
     OverlayFocusDirective,
     ArcadeWalkwayComponent,
-    OverlayFocusDirective,
     AttemptResultComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
@@ -204,7 +192,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericConfirmModal,
     GenericIcon,
     GenericModal,
-    OverlayFocusDirective,
     GenericSegmented,
     GenericPageLoading,
     GenericTooltip,
@@ -567,6 +554,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       <!-- HU97: the student picks the view in a modal over the page, which shows behind it what they
            get with the option that is marked. It does not close by itself: the pick is the way on. -->
       <generic-modal
+        [closeLabel]="'common.actions.close' | t"
         class="mode-modal"
         size="xl"
         [open]="true"
@@ -1241,7 +1229,7 @@ export class AttemptPageComponent {
       return null;
     }
     const scale = gradeScaleOf(result.gradeScale);
-    return `${formatInScale(result.grade ?? 0, scale)} / ${scale}`;
+    return `${formatInScale(result.grade ?? 0, scale, this.i18n.locale())} / ${scale}`;
   });
 
   /**
@@ -1589,9 +1577,10 @@ export class AttemptPageComponent {
 
   /**
    * The text of a failed call. The 409 of `FORWARD_ONLY` (HU74) and the one of the deadline
-   * (HU102) are translated by their key; any other error shows what the backend said.
+   * (HU102) are translated by their key; any other error shows the text of its `code`, the agreed
+   * text of its type, or the screen's own text, never the backend `detail`.
    * @param error the failed call
-   * @param fallback what to show when the backend said nothing
+   * @param fallback the screen's own text
    * @returns the message
    */
   private errorText(error: unknown, fallback: string): string {
@@ -1602,7 +1591,7 @@ export class AttemptPageComponent {
     // student reads ours, which also says what counts (HU102).
     return isDeadlinePassed(error)
       ? this.i18n.t('theoretical.attempt.errors.deadlinePassed')
-      : messageOf(error, fallback);
+      : userErrorMessage(error, this.i18n, fallback);
   }
 
   private failSave(error: unknown): void {
@@ -1944,7 +1933,11 @@ export class AttemptPageComponent {
               ? this.i18n.t('theoretical.attempt.errors.notFound')
               : challengeErrorStatus(error) === 403
                 ? this.i18n.t('theoretical.attempt.errors.forbidden')
-                : messageOf(error, this.i18n.t('theoretical.attempt.errors.generic')),
+                : userErrorMessage(
+                    error,
+                    this.i18n,
+                    this.i18n.t('theoretical.attempt.errors.generic'),
+                  ),
           );
         },
       });

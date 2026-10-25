@@ -524,6 +524,14 @@ describe('CommunityPageComponent', () => {
       );
     });
 
+    it('has a decorative icon in its heading, like the other blocks of the column', () => {
+      grant({ canManageReports: true, canAssignModerators: true });
+      const icon = root().querySelector('nav.management-nav h2 generic-icon');
+
+      expect(icon?.getAttribute('name')).toBe('sliders');
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    });
+
     it('links the moderation tray with canManageReports and the moderators with canAssignModerators', () => {
       grant({ canManageReports: true, canAssignModerators: true });
 
@@ -542,6 +550,20 @@ describe('CommunityPageComponent', () => {
       grant({ canManageReports: false, canAssignModerators: true });
       expect(links().map(link => link.getAttribute('href'))).toEqual([
         `/courses/${mockCohortId}/community/moderators`,
+      ]);
+    });
+
+    it('gives a student moderator the moderation tray but not the moderators panel', () => {
+      store.setMe({
+        ...mockMe,
+        cohortRole: 'STUDENT',
+        isCohortModerator: true,
+        permissions: { ...mockMe.permissions, canManageReports: true, canAssignModerators: false },
+      });
+      fixture.detectChanges();
+
+      expect(links().map(link => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
+        ['community.management.moderation', `/courses/${mockCohortId}/community/moderation`],
       ]);
     });
   });

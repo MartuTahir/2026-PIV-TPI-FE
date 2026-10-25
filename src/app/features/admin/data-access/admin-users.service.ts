@@ -3,7 +3,7 @@ import { HttpContext } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { API } from '../../../core/config/api.config';
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import { AccountStatus } from '../../../core/models/auth.model';
 import { SpringPage } from '../../../core/pagination/pagination';
 import {
@@ -15,6 +15,8 @@ import {
   ReviewWhitelistRequest,
   WhitelistPageResponse,
   WhitelistRequest,
+  WhitelistRequestPageResponse,
+  WhitelistRequestStatus,
 } from './admin-users.model';
 
 @Injectable({ providedIn: 'root' })
@@ -63,9 +65,22 @@ export class AdminUsersService {
     return this.http.post<{ id: string }, AddEmailRequest>(API.whitelist, body);
   }
 
-  /** ADMIN/GESTOR whitelist page — GET /api/users/whitelist. */
-  listWhitelist(page = 0, size = 10): Observable<WhitelistPageResponse> {
-    return this.http.get<WhitelistPageResponse>(API.whitelist, { params: { page, size } });
+  /**
+   * ADMIN/GESTOR whitelist page — GET /api/users/whitelist.
+   * @param email optional search: the backend keeps the entries whose email contains it, across
+   *   the whole whitelist, before counting and paging. Left out when blank, so a plain page
+   *   request stays the legacy `page`/`size` call.
+   * The page explains the failure itself, so there is no global toast.
+   */
+  listWhitelist(page = 0, size = 10, email?: string): Observable<WhitelistPageResponse> {
+    const search = email?.trim();
+    const params: Record<string, string | number> = search
+      ? { page, size, email: search }
+      : { page, size };
+    return this.http.get<WhitelistPageResponse>(API.whitelist, {
+      params,
+      context: skipErrorToast(),
+    });
   }
 
   /** ADMIN/GESTOR remove from whitelist — DELETE /api/users/whitelist/{id}. */
@@ -81,6 +96,22 @@ export class AdminUsersService {
   /** ADMIN/GESTOR review queue — GET /api/users/whitelist/requests (DEC-29). */
   listWhitelistRequests(): Observable<WhitelistRequest[]> {
     return this.http.get<WhitelistRequest[]>(API.whitelistRequests);
+  }
+
+  /**
+   * One page of the review queue, newest first, optionally narrowed to one status —
+   * GET /api/users/whitelist/requests/paged. Its `totalElements` counts the whole filtered
+   * queue, so a caller can show "N pending" without downloading every request.
+   */
+  listWhitelistRequestsPage(
+    options: { status?: WhitelistRequestStatus; page?: number; size?: number } = {},
+  ): Observable<WhitelistRequestPageResponse> {
+    const params: Record<string, string | number> = {
+      page: options.page ?? 0,
+      size: options.size ?? 10,
+    };
+    if (options.status) params['status'] = options.status;
+    return this.http.get<WhitelistRequestPageResponse>(API.whitelistRequestsPaged, { params });
   }
 
   reviewWhitelistRequest(id: string, body: ReviewWhitelistRequest): Observable<void> {

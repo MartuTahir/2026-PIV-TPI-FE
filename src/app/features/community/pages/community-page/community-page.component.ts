@@ -329,21 +329,22 @@ export class CommunityPageComponent {
     if (this.store.isLoading() || !this.hasForums()) return;
 
     untracked(() => {
-      this.store.setSelectedForumId(requested);
-      const resolvedId = this.store.selectedForum()?.id ?? null;
+      const exists = requested ? this.store.forums().some(f => f.id === requested) : false;
+      const resolvedId = exists ? requested : null;
       this.store.setSelectedForumId(resolvedId);
-      // An unknown or missing ?foro= falls back to the first forum and fixes the URL in place.
-      if (resolvedId !== requested) this.navigateToForum(resolvedId);
+      if (resolvedId !== requested) {
+        this.navigateToForum(resolvedId);
+      }
     });
   });
 
   /**
    * «Gestión» links, each with the permission its page checks: the moderation tray needs
-   * `canManageReports`, the moderators panel `canAssignModerators`.
+   * `canManageReports`, the moderators panel `canAssignModerators`. Only the permissions
+   * decide, not the role: a student moderator gets the tray but never the moderators panel.
    */
   readonly managementLinks = computed(() => {
     const permissions = this.store.me()?.permissions;
-    if (!this.store.isStaff()) return [];
     const base = ['/courses', this.cohortId(), 'community'];
     return [
       { key: 'moderation', icon: 'alert' as const, allowed: permissions?.canManageReports },
@@ -418,8 +419,9 @@ export class CommunityPageComponent {
   }
 
   onForumSelected(forumId: string): void {
-    this.store.setSelectedForumId(forumId);
-    this.navigateToForum(forumId);
+    const resolvedId = forumId === '' ? null : forumId;
+    this.store.setSelectedForumId(resolvedId);
+    this.navigateToForum(resolvedId);
   }
 
   openCreateForm(): void {

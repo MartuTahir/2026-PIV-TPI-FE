@@ -1,8 +1,11 @@
-import { HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, from, map, of, switchMap, throwError } from 'rxjs';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { Injectable, ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { Observable, catchError, forkJoin, from, map, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { ContentRelinkService } from '../../roadmap/data-access/content-relink/content-relink.service';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 import {
   CourseContent,
@@ -33,6 +36,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class CourseContentService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly relinkService = inject(ContentRelinkService, { optional: true });
 
   /**
    * Declarative query resource listing the available content of a cohort. With a
@@ -82,6 +86,41 @@ export class CourseContentService {
         return undefined;
       }
       return `/course/course-cohorts/${cohortId}/contents?course_section_id=${encodeURIComponent(sectionId)}`;
+    });
+  }
+
+  /**
+   * Query resource listing the contents of several sections at once, keyed by section id: one
+   * read per section, all in parallel. It feeds summaries, so a failure shows no toast. Paused
+   * while the cohort is unknown; without sections it holds an empty record.
+   *
+   * @param courseCohortId Signal returning the cohort identifier (or undefined).
+   * @param courseSectionIds Signal returning the identifiers of the sections to read.
+   */
+  listContentsBySection(
+    courseCohortId: () => string | undefined,
+    courseSectionIds: () => readonly string[],
+  ): ResourceRef<Record<string, CourseContent[]> | undefined> {
+    return rxResource({
+      params: () => ({ cohortId: courseCohortId(), sectionIds: courseSectionIds() }),
+      stream: ({ params }) => {
+        if (!params.cohortId) {
+          return of(undefined);
+        }
+        if (params.sectionIds.length === 0) {
+          return of({});
+        }
+        const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+        const reads = params.sectionIds.map(sectionId =>
+          this.httpService
+            .get<CourseContent[]>(
+              `/course/course-cohorts/${params.cohortId}/contents?course_section_id=${encodeURIComponent(sectionId)}`,
+              { context },
+            )
+            .pipe(map(contents => [sectionId, contents ?? []] as const)),
+        );
+        return forkJoin(reads).pipe(map(entries => Object.fromEntries(entries)));
+      },
     });
   }
 
@@ -165,6 +204,52 @@ export class CourseContentService {
       externalUrl: draft.url,
       ...(courseSectionId ? { courseSectionId: courseSectionId } : {}),
     }).pipe(map(created => created.content));
+  }
+
+  /**
+   * Publishes a replacement file, moves every reading node that used the previous content to it,
+   * and removes the previous file. If relinking fails, the new file is discarded and the original
+   * content remains linked.
+   */
+  replaceFile(
+    courseCohortId: string,
+    courseSectionId: string,
+    previousContentId: string,
+    draft: CourseContentDraft,
+  ): Observable<CourseContent> {
+    const relink = this.relinkService;
+    if (!relink) return this.publish(courseCohortId, draft, courseSectionId);
+    return this.publish(courseCohortId, draft, courseSectionId).pipe(
+      switchMap(replacement =>
+        relink.nodesLinking(courseCohortId, previousContentId).pipe(
+          switchMap(nodes =>
+            relink.link(nodes, replacement.id).pipe(
+              switchMap(() =>
+                this.deleteContent(previousContentId).pipe(
+                  map(() => replacement),
+                  // The new content is already linked; keep it if cleanup of the old object fails.
+                  catchError(() => of(replacement)),
+                ),
+              ),
+              catchError((error: unknown) =>
+                relink.link(nodes, previousContentId).pipe(
+                  catchError(() => of([])),
+                  switchMap(() => this.deleteContent(replacement.id)),
+                  catchError(() => of(undefined)),
+                  switchMap(() => throwError(() => error)),
+                ),
+              ),
+            ),
+          ),
+          catchError((error: unknown) =>
+            this.deleteContent(replacement.id).pipe(
+              catchError(() => of(undefined)),
+              switchMap(() => throwError(() => error)),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   /**

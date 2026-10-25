@@ -25,18 +25,39 @@ const CURRENT_TERMS: TermsOfServiceDocument = {
   upcoming: null,
 };
 
-function stubTermsService(acceptedAnother = true): TermsService {
+interface HistoryEvent {
+  eventType: 'ACCEPTED' | 'REVOKED';
+  versionCode: string;
+  occurredAt: string;
+}
+
+function stubTermsService(
+  history: HistoryEvent[] = [
+    { eventType: 'ACCEPTED', versionCode: 'v2', occurredAt: '2026-01-01T00:00:00Z' },
+  ],
+  historyError?: Error,
+): TermsService {
   const resource = {
     value: (): TermsOfServiceDocument | undefined => CURRENT_TERMS,
     isLoading: (): boolean => false,
     error: (): unknown => undefined,
+  };
+  const historyResource = {
+    value: (): {
+      content: HistoryEvent[];
+    } => {
+      if (historyError) throw historyError;
+      return { content: history };
+    },
+    isLoading: (): boolean => false,
+    error: (): unknown => historyError,
   };
   return {
     currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
       resource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
     acceptTerms: vi.fn(() => of(undefined)),
     rejectTerms: vi.fn(() => of(undefined)),
-    hasAcceptedAnotherThan: vi.fn(() => of(acceptedAnother)),
+    acceptedTermsHistoryResource: vi.fn(() => historyResource),
   } as unknown as TermsService;
 }
 
@@ -46,9 +67,8 @@ describe('AcceptTermsPageComponent', () => {
   let authServiceSpy: { logout: ReturnType<typeof vi.fn> };
   let router: Router;
 
-  /** `acceptedAnother`: the account accepted some version other than the current one. */
-  function create(acceptedAnother = true): void {
-    terms = stubTermsService(acceptedAnother);
+  function create(history?: HistoryEvent[], historyError?: Error): void {
+    terms = stubTermsService(history, historyError);
     authServiceSpy = { logout: vi.fn(() => of(undefined)) };
     TestBed.configureTestingModule({
       imports: [AcceptTermsPageComponent],
@@ -114,22 +134,48 @@ describe('AcceptTermsPageComponent', () => {
   });
 
   it('labels the change summary when the account accepted another version before', () => {
-    create(true);
+    create([
+      { eventType: 'ACCEPTED', versionCode: 'v2', occurredAt: '2026-01-01T00:00:00Z' },
+      { eventType: 'REVOKED', versionCode: 'v2', occurredAt: '2026-01-02T00:00:00Z' },
+    ]);
     const summary = (fixture.nativeElement as HTMLElement).querySelector('.change-summary');
     expect(summary?.textContent).toContain('Resumen de cambios:');
     expect(summary?.textContent).toContain('Resumen de cambios.');
   });
 
   it('shows the summary with no label when there is no other version it accepted (first acceptance, or back to the same one)', () => {
-    create(false);
+    create([
+      { eventType: 'ACCEPTED', versionCode: 'v3', occurredAt: '2026-01-01T00:00:00Z' },
+      { eventType: 'REVOKED', versionCode: 'v3', occurredAt: '2026-01-02T00:00:00Z' },
+    ]);
     const summary = (fixture.nativeElement as HTMLElement).querySelector('.change-summary');
     expect(summary?.querySelector('.summary-label')).toBeNull();
     expect(summary?.textContent).toContain('Resumen de cambios.');
   });
 
-  it('asks the log about the version it was just given', () => {
-    create(true);
-    expect(terms.hasAcceptedAnotherThan).toHaveBeenCalledWith('v3');
+  it('loads the optional account history through a resource for the resolved version', () => {
+    create();
+    expect(terms.acceptedTermsHistoryResource).toHaveBeenCalledWith(expect.any(Function));
+  });
+
+  it('does not label an account with an empty acceptance history', () => {
+    create([]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.summary-label')).toBeNull();
+  });
+
+  it('does not count a revocation of another version without an acceptance', () => {
+    create([{ eventType: 'REVOKED', versionCode: 'v2', occurredAt: '2026-01-01T00:00:00Z' }]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.summary-label')).toBeNull();
+  });
+
+  it('keeps the terms gate usable when the optional acceptance history fails', () => {
+    create(undefined, new Error('history unavailable'));
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.summary-label')).toBeNull();
+    findButton('Aceptar')?.click();
+    fixture.detectChanges();
+
+    expect(terms.acceptTerms).toHaveBeenCalledWith('v3');
   });
 
   it('is a tab stop: Enter or Space on the focused card opens the drawer', () => {

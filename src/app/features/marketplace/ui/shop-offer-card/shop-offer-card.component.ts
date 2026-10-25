@@ -43,6 +43,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
         <generic-item-icon
           [kind]="offer().kind"
           [tier]="offer().tier"
+          [variant]="offer().variant"
           [size]="view() === 'list' ? 40 : isCompact() ? 48 : 44"
         />
         @if (discount() && view() !== 'list') {

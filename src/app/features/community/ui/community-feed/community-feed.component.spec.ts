@@ -488,4 +488,11 @@ describe('CommunityFeedComponent', () => {
       expect(published).toHaveLength(1);
     });
   });
+
+  it('forwards showForumName to cards', () => {
+    render({ showForumName: true });
+    const cardComp = fixture.debugElement.query(By.directive(CommunityPostCardComponent))
+      .componentInstance as CommunityPostCardComponent;
+    expect(cardComp.showForumName()).toBe(true);
+  });
 });

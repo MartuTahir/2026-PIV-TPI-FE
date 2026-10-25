@@ -7,7 +7,6 @@ import {
   formatCents,
   formatInScale,
   fullScoreCents,
-  gradeScaleLabel,
   gradeScaleOf,
   toScaleCents,
   toStoredCents,
@@ -66,6 +65,19 @@ describe('grade scale (HU71)', () => {
       expect(formatCents(-50)).toBe('-0,50');
     });
 
+    it('writes the decimal separator of the locale it is given', () => {
+      expect(formatCents(876, 'en')).toBe('8.76');
+      expect(formatCents(10000, 'en')).toBe('100.00');
+      expect(formatCents(-50, 'en')).toBe('-0.50');
+      expect(formatInScale(87.55, 10, 'en')).toBe('8.76');
+      expect(formatInScale(87.55, 100, 'es-AR')).toBe('87,55');
+    });
+
+    it('never writes a minus sign in front of a zero', () => {
+      expect(formatCents(0)).toBe('0,00');
+      expect(formatCents(-0, 'en')).toBe('0.00');
+    });
+
     it('shows a grade on 100 in the scale of the content', () => {
       expect(formatInScale(87.55, 10)).toBe('8,76');
       expect(formatInScale(87.55, 100)).toBe('87,55');
@@ -109,7 +121,7 @@ describe('grade scale (HU71)', () => {
     });
   });
 
-  describe('fullScoreCents and gradeScaleLabel', () => {
+  describe('fullScoreCents', () => {
     it('offers 100 first and then 10', () => {
       expect(GRADE_SCALES).toEqual([100, 10]);
     });
@@ -117,11 +129,6 @@ describe('grade scale (HU71)', () => {
     it('totals 10,00 on a scale of 10 and 100,00 on a scale of 100', () => {
       expect(fullScoreCents(10)).toBe(1000);
       expect(fullScoreCents(100)).toBe(10000);
-    });
-
-    it('names each scale for the professor', () => {
-      expect(gradeScaleLabel(10)).toBe('0 a 10');
-      expect(gradeScaleLabel(100)).toBe('0 a 100');
     });
   });
 });

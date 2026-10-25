@@ -1,18 +1,20 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, input, model, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
-import { ToastService } from '@2026-p4-fe/ui';
+import { GenericFileModal, ToastService } from '@2026-p4-fe/ui';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { englishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import {
   CourseHtmlPageService,
+  HtmlPageReplaceError,
   HtmlPageReplacement,
 } from '../../data-access/course-html-page.service';
 import { SectionsService } from '../../data-access/sections.service';
@@ -153,6 +155,16 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       expect(page.canSave()).toBe(false);
     });
 
+    it('names only the section above the title, since the course layout already names the course', () => {
+      const cohort = TestBed.inject(CohortContextFacade).cohort as ReturnType<
+        typeof signal<unknown>
+      >;
+      cohort.set({ id: 'c1', name: 'Base de Datos I' });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.eyebrow')?.textContent?.trim()).toBe('Unidad 1');
+    });
+
     it('loads a page from the kit file picker and names it after the document', async () => {
       host().querySelector<HTMLElement>('.file-button button')?.click();
       expect(page.filePickerOpen()).toBe(true);
@@ -167,6 +179,90 @@ describe('SectionHtmlPageEditorPageComponent', () => {
 
       expect(page.filePickerOpen()).toBe(false);
       expect(page.title()).toBe('Bienvenida');
+    });
+
+    it('provides an actionable rejection message for files that exceed the size limit (ERR-206)', () => {
+      const modal = fixture.debugElement.query(By.directive(GenericFileModal))
+        .componentInstance as GenericFileModal;
+      const message = modal.rejectionMessage()('gran-pagina.html', 1);
+      expect(message).toContain('gran-pagina.html');
+      expect(message).toContain('1 MB');
+      expect(message).toContain('Seleccioná un archivo más liviano o comprimilo');
+      expect(message).not.toBe('gran-pagina.html supera 1 MB');
+    });
+
+    it('enforces file modal configuration, single file selection and 1 MB limit consistency', () => {
+      const modal = fixture.debugElement.query(By.directive(GenericFileModal))
+        .componentInstance as GenericFileModal;
+      expect(modal.accept()).toBe('.html,.htm,text/html');
+      expect(modal.multiple()).toBe(false);
+      expect(modal.maxSizeMb()).toBe(1);
+      expect(modal.maxSizeHint()(1)).toBe('Hasta 1 MB');
+    });
+
+    it('renders visible rejection message and emits rejected output when an HTML file exceeds 1 MB', () => {
+      page.filePickerOpen.set(true);
+      fixture.detectChanges();
+
+      const modal = fixture.debugElement.query(By.directive(GenericFileModal))
+        .componentInstance as GenericFileModal;
+      const rejectedSpy = vi.fn();
+      modal.rejected.subscribe(rejectedSpy);
+
+      const oversized = new File(['<html>...large...</html>'], 'gran-pagina.html', {
+        type: 'text/html',
+      });
+      Object.defineProperty(oversized, 'size', { value: 1024 * 1024 + 1 });
+
+      modal.onDrop({
+        preventDefault: vi.fn(),
+        dataTransfer: { files: [oversized] },
+      } as unknown as DragEvent);
+      fixture.detectChanges();
+
+      expect(rejectedSpy).toHaveBeenCalledWith([{ file: oversized, reason: 'size' }]);
+      expect(modal.error()).toBe(
+        'El archivo gran-pagina.html supera el límite de 1 MB. Seleccioná un archivo más liviano o comprimilo antes de continuar.',
+      );
+      expect(text()).toContain(
+        'El archivo gran-pagina.html supera el límite de 1 MB. Seleccioná un archivo más liviano o comprimilo antes de continuar.',
+      );
+    });
+
+    it('accepts an HTML file within the exact 1 MB limit', () => {
+      page.filePickerOpen.set(true);
+      fixture.detectChanges();
+
+      const modal = fixture.debugElement.query(By.directive(GenericFileModal))
+        .componentInstance as GenericFileModal;
+      const rejectedSpy = vi.fn();
+      modal.rejected.subscribe(rejectedSpy);
+
+      const boundary = new File(['<html>...exact...</html>'], 'pagina.html', {
+        type: 'text/html',
+      });
+      Object.defineProperty(boundary, 'size', { value: 1024 * 1024 });
+
+      modal.onDrop({
+        preventDefault: vi.fn(),
+        dataTransfer: { files: [boundary] },
+      } as unknown as DragEvent);
+      fixture.detectChanges();
+
+      expect(rejectedSpy).not.toHaveBeenCalled();
+      expect(modal.error()).toBe('');
+      expect(modal.files()).toEqual([boundary]);
+    });
+
+    it('translates HTML page file rejection message into English when English dictionary is active', () => {
+      const en = englishI18n();
+      const enMessage = en.t('courses.htmlPage.picker.rejectionMessage', {
+        name: 'document.html',
+        mb: 1,
+      });
+      expect(enMessage).toBe(
+        'File document.html exceeds the 1 MB limit. Select a smaller file or compress it before continuing.',
+      );
     });
 
     it('takes pasted code as HTML', async () => {
@@ -310,6 +406,38 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       expect(toast).toHaveBeenCalledWith(
         'La versión anterior no se pudo borrar: eliminala desde la unidad.',
         { tone: 'warning' },
+      );
+    });
+
+    const failReplace = (nodesRestored: boolean, newVersionRemoved: boolean): void => {
+      const roadmapDown = new HttpErrorResponse({ status: 500 });
+      replace = () =>
+        throwError(() => new HtmlPageReplaceError(roadmapDown, nodesRestored, newVersionRemoved));
+      page.setHtml('<h1>Otra</h1>');
+      page.save();
+      fixture.detectChanges();
+    };
+
+    it('only says the save failed when the undo left the course as it was', () => {
+      failReplace(true, true);
+
+      expect(text()).toContain('Ocurrió un error al guardar. Probá de nuevo en un momento.');
+      expect(text()).not.toContain('Además');
+    });
+
+    it('says which nodes were left on the new version when they could not go back', () => {
+      failReplace(false, false);
+
+      expect(text()).toContain(
+        'Además, algunos nodos de lectura quedaron mostrando la versión nueva y las dos versiones siguen en la unidad',
+      );
+    });
+
+    it('says the new version was left in the unit when it could not be deleted', () => {
+      failReplace(true, false);
+
+      expect(text()).toContain(
+        'Además, la versión nueva quedó en la unidad como una página aparte: eliminala desde la unidad.',
       );
     });
   });

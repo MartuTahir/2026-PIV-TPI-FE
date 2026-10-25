@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import type {
   CohortCommunity,
@@ -191,6 +192,19 @@ describe('ModerationPageComponent', () => {
     return host.querySelector(`generic-callout[tone="${tone}"]`);
   }
 
+  it('ends the breadcrumb with Comunidad then Moderación, with no back link', () => {
+    const bind = vi.spyOn(TestBed.inject(BreadcrumbService), 'bindPageCrumbs');
+    TestBed.createComponent(ModerationPageComponent);
+
+    const [crumbs, placement] = bind.mock.calls[0];
+    expect(placement).toBeUndefined();
+    expect(crumbs()).toEqual([
+      { label: 'Comunidad', path: '/courses/cohort-1/community' },
+      { label: 'Moderación' },
+    ]);
+    expect(host.querySelector('app-back-link')).toBeNull();
+  });
+
   it('waits for the permissions with a skeleton instead of guessing', () => {
     expect(host.querySelector('generic-skeleton')).not.toBeNull();
     expect(host.querySelector('generic-callout')).toBeNull();
@@ -231,7 +245,7 @@ describe('ModerationPageComponent', () => {
   it('links to the moderators panel only for who can assign moderators', () => {
     grant();
 
-    const link = host.querySelector<HTMLAnchorElement>('a[genericButton]');
+    const link = host.querySelector<HTMLAnchorElement>('.moderation-head a[genericButton]');
     expect(link?.textContent?.trim()).toBe('Gestionar moderadores');
     expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community/moderators');
   });
@@ -239,7 +253,7 @@ describe('ModerationPageComponent', () => {
   it('hides the moderators link from who cannot assign moderators', () => {
     grant({ permissions: { ...PERMISSIONS, canAssignModerators: false } });
 
-    expect(host.querySelector('a[genericButton]')).toBeNull();
+    expect(host.querySelector('.moderation-head a[genericButton]')).toBeNull();
   });
 
   it('names the community of the cohort in the subtitle', () => {
@@ -465,26 +479,47 @@ describe('ModerationPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith('/courses/cohort-1/community/posts/post-1');
   });
 
-  it('falls back to the feed for a report whose parent question the wire does not carry', () => {
-    grant();
-    pageResource.set({
-      items: [report({ targetType: 'COMMENT', targetId: 'comment-3' })],
-      page: 0,
-      size: 10,
-      total: 1,
+  describe('«Ver hilo» of an answer or a comment', () => {
+    /** Opens the row menu of the only report and picks «Ver hilo»; returns where it navigated. */
+    function viewThreadOf(item: ReportItem): unknown {
+      grant();
+      pageResource.set({ items: [item], page: 0, size: 10, total: 1 });
+      fixture.detectChanges();
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      host
+        .querySelector<HTMLButtonElement>('app-community-moderation-table generic-dropdown button')
+        ?.click();
+      fixture.detectChanges();
+      Array.from(document.querySelectorAll<HTMLButtonElement>('.tpi-action-dropdown-item'))
+        .find(entry => entry.textContent?.trim() === 'Ver hilo')
+        ?.click();
+      return navigate.mock.calls[0]?.[0];
+    }
+
+    it('opens the thread of the question at the reported answer', () => {
+      const target = viewThreadOf(
+        report({ targetType: 'ANSWER', targetId: 'answer-9', targetPostId: 'post-7' }),
+      );
+
+      expect(target).toBe('/courses/cohort-1/community/posts/post-7#answer-answer-9');
     });
-    fixture.detectChanges();
-    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
-    host
-      .querySelector<HTMLButtonElement>('app-community-moderation-table generic-dropdown button')
-      ?.click();
-    fixture.detectChanges();
-    Array.from(document.querySelectorAll<HTMLButtonElement>('.tpi-action-dropdown-item'))
-      .find(item => item.textContent?.trim() === 'Ver hilo')
-      ?.click();
+    it('opens the thread of the question at the reported comment', () => {
+      const target = viewThreadOf(
+        report({ targetType: 'COMMENT', targetId: 'comment-3', targetPostId: 'post-7' }),
+      );
 
-    expect(navigate).toHaveBeenCalledWith('/courses/cohort-1/community');
+      expect(target).toBe('/courses/cohort-1/community/posts/post-7#comment-comment-3');
+    });
+
+    it('falls back to the feed when the question of the content is gone', () => {
+      const target = viewThreadOf(
+        report({ targetType: 'COMMENT', targetId: 'comment-3', targetPostId: null }),
+      );
+
+      expect(target).toBe('/courses/cohort-1/community');
+    });
   });
 
   it('filters by status through the paginated list of the backend, never in memory', () => {

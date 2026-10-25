@@ -26,10 +26,14 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import { GradingEvaluator, LlmGradingEvaluator } from '../../data-access/llm-grading-rubric.models';
 import { RubricSaveOptions } from '../../data-access/rubric-save-options';
-import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.service';
+import {
+  LlmGradingRubricService,
+  isPromptApprovalRequired,
+} from '../../data-access/llm-grading-rubric.service';
 import { languageFailureKey, WriteHttpError } from '../../data-access/write-http-error';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import {
@@ -41,7 +45,10 @@ import {
   RubricDocument,
   RubricValidationState,
 } from '../../data-access/rubric-document.models';
+import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
+import { GradingPlanTabComponent } from '../grading-plan-tab/grading-plan-tab.component';
 import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grading-rubric-tab.component';
+import { LlmPromptApprovalModalComponent } from '../llm-prompt-approval-modal/llm-prompt-approval-modal.component';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 
 /** Quiet time after the last edit before the rubric is checked against the backend. */
@@ -66,7 +73,7 @@ interface EvaluatorFailure {
 /**
  * Container of the rubric tab of the authoring screen.
  *
- * When the course has AI enabled, it adds the evaluator selection on top of the tab. `INTERNAL`
+ * When the course has AI enabled, it places the evaluator selection in the shared plan sidebar. `INTERNAL`
  * keeps the institutional editor exactly as it was; `LLM` swaps it for the challenge-owned LLM
  * rubric. A challenge without a stored LLM rubric is never activated with the template: the
  * teacher first reviews and saves it in the LLM editor, and only that save completes the
@@ -80,21 +87,31 @@ interface EvaluatorFailure {
     GenericConfirmModal,
     GenericSegmented,
     GenericSpinner,
+    GradingPlanTabComponent,
+    HelpHintComponent,
     LlmGradingRubricTabComponent,
+    LlmPromptApprovalModalComponent,
     RubricEditorComponent,
     TPipe,
   ],
   template: `
     <div class="rubric-tab" [attr.aria-busy]="isLoading() || evaluatorLoading() || aiPending()">
-      @if (aiEnabled()) {
+      <!-- Outside both editors on purpose: swapping them must not re-create the switch. -->
+      @if (!planMode && aiEnabled()) {
         <section class="evaluator" [attr.aria-busy]="evaluatorLoading()">
-          <generic-segmented
-            [label]="'llmGradingRubric.evaluator.label' | t"
-            [options]="evaluatorOptions()"
-            [(value)]="selection"
-            (valueChange)="chooseEvaluator($event)"
-          />
-          <p class="evaluator-hint">{{ 'llmGradingRubric.evaluator.hint' | t }}</p>
+          <div class="evaluator-row">
+            <generic-segmented
+              [label]="'llmGradingRubric.evaluator.label' | t"
+              [options]="evaluatorOptions()"
+              [(value)]="selection"
+              (valueChange)="chooseEvaluator($event)"
+            />
+            <app-help-hint
+              placement="bottom"
+              [title]="'llmGradingRubric.evaluator.label' | t"
+              [steps]="['llmGradingRubric.evaluator.hint' | t]"
+            />
+          </div>
           @if (evaluatorLoading()) {
             <p class="evaluator-status" role="status">
               {{ 'llmGradingRubric.evaluator.loading' | t }}
@@ -113,6 +130,20 @@ interface EvaluatorFailure {
                 </generic-button>
               }
             </generic-callout>
+          } @else if (approvalPending()) {
+            <generic-callout tone="warning" [title]="'llmPromptApproval.pending.title' | t">
+              <p>
+                {{
+                  (approvalIntent() === 'activate'
+                    ? 'llmPromptApproval.pending.activateBody'
+                    : 'llmPromptApproval.pending.keepBody'
+                  ) | t
+                }}
+              </p>
+              <generic-button action variant="primary" size="sm" (click)="reviewPrompt()">
+                {{ 'llmPromptApproval.pending.review' | t }}
+              </generic-button>
+            </generic-callout>
           } @else if (preparingLlm()) {
             <generic-callout tone="info" [title]="'llmGradingRubric.evaluator.preparingTitle' | t">
               <p>{{ 'llmGradingRubric.evaluator.preparingBody' | t }}</p>
@@ -121,7 +152,14 @@ interface EvaluatorFailure {
         </section>
       }
 
-      @if (aiPending() || evaluatorLoading()) {
+      @if (planMode) {
+        <!-- The hybrid plan holds both kinds of evaluation: there is no evaluator to choose. -->
+        <app-grading-plan-tab
+          [challengeId]="challengeId()"
+          [aiEnabled]="aiEnabled()"
+          [language]="language()"
+        />
+      } @else if (aiPending() || evaluatorLoading()) {
         <!-- Neither editor until the evaluator is known: edits in the wrong one would be lost. -->
         <div class="rubric-loading" aria-live="polite">
           <generic-spinner [label]="'llmGradingRubric.evaluator.loading' | t" />
@@ -153,7 +191,13 @@ interface EvaluatorFailure {
         </div>
       }
 
-      @if (aiEnabled()) {
+      @if (!planMode && aiEnabled()) {
+        <app-llm-prompt-approval-modal
+          [challengeId]="challengeId()"
+          [(open)]="approvalOpen"
+          (approved)="promptApproved()"
+          (dismissed)="promptDismissed()"
+        />
         <generic-confirm-modal
           [open]="costOpen()"
           [title]="'llmGradingRubric.evaluator.costTitle' | t"
@@ -186,13 +230,14 @@ interface EvaluatorFailure {
     .evaluator {
       display: grid;
       gap: 0.5rem;
-      padding: 0.9rem 1rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--tpi-radius-md);
-      background: var(--tpi-surface-subtle);
     }
 
-    .evaluator-hint,
+    .evaluator-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
     .evaluator-status {
       margin: 0;
       color: var(--tpi-text-secondary);
@@ -223,8 +268,19 @@ export class RubricAuthoringTabComponent {
    * is `undefined` the answer is still pending and no editor is shown.
    */
   readonly aiEnabled = input<boolean | undefined>(false);
+  /**
+   * Intention carried from the creation flow (`aiEvaluator=LLM`). When `LLM` and the course allows
+   * AI, preselects LLM in the evaluator UI and prepares it; as soon as the teacher saves the LLM
+   * rubric, the evaluator is written as `LLM`. If the teacher switches back to `INTERNAL`, that is
+   * respected (applied only once per load).
+   */
+  readonly evaluatorIntention = input<string | undefined>(undefined);
   /** The course has not answered whether it has AI: nothing can be edited yet. */
-  readonly aiPending = computed(() => this.aiEnabled() === undefined);
+  readonly aiPending = computed(() => !this.planMode && this.aiEnabled() === undefined);
+  /** Language of the challenge, for the hybrid grading plan. */
+  readonly language = input('JAVA');
+  /** The tab edits the hybrid grading plan instead of the legacy rubric (see the flag). */
+  protected readonly planMode = inject(GRADING_PLAN_ENABLED);
 
   readonly service = inject(RubricAuthoringService);
   readonly languageCatalog = inject(LanguageCatalogService);
@@ -254,7 +310,7 @@ export class RubricAuthoringTabComponent {
    * exactly as before for those courses; a failed read shows no editor until a retry answers.
    */
   private readonly evaluatorResource = this.llm.evaluator(() =>
-    this.aiEnabled() ? this.challengeId() : undefined,
+    this.aiEnabled() && !this.planMode ? this.challengeId() : undefined,
   );
   readonly evaluator = computed<GradingEvaluator>(() => {
     const value = this.evaluatorResource.hasValue() ? this.evaluatorResource.value() : undefined;
@@ -265,6 +321,12 @@ export class RubricAuthoringTabComponent {
    * been written yet: the evaluator is still the one in force until that save.
    */
   readonly preparingLlm = signal(false);
+  /** The approval pop-up of the grading prompt is open. */
+  readonly approvalOpen = signal(false);
+  /** Why the teacher approves: to finish switching to `LLM`, or to unblock the one in force. */
+  readonly approvalIntent = signal<'activate' | 'keep'>('keep');
+  /** The saved prompt still needs approval, so no new LLM attempt can start until it has it. */
+  readonly approvalPending = signal(false);
   /** The option the control stands on: `LLM` while its rubric is being prepared. */
   private readonly shown = computed<GradingEvaluator>(() =>
     this.preparingLlm() ? 'LLM' : this.evaluator(),
@@ -276,6 +338,7 @@ export class RubricAuthoringTabComponent {
   readonly selection = linkedSignal<GradingEvaluator>(() => this.shown());
   readonly evaluatorLoading = computed(
     () =>
+      !this.planMode &&
       this.aiEnabled() === true &&
       !this.evaluatorResource.hasValue() &&
       !this.evaluatorResource.error(),
@@ -303,7 +366,7 @@ export class RubricAuthoringTabComponent {
     () => !!this.aiEnabled() && !!this.evaluatorResource.error(),
   );
   /** The LLM rubric is shown when the challenge grades with it or while it is being prepared. */
-  readonly showLlm = computed(() => this.aiEnabled() && this.shown() === 'LLM');
+  readonly showLlm = computed(() => !this.planMode && this.aiEnabled() && this.shown() === 'LLM');
 
   /** Outcome of the last dry run for the rubric on screen. */
   readonly validation = signal<RubricValidationState>(IDLE_VALIDATION);
@@ -317,15 +380,21 @@ export class RubricAuthoringTabComponent {
 
   private readonly editor = viewChild(RubricEditorComponent);
   private readonly llmTab = viewChild(LlmGradingRubricTabComponent);
+  private readonly planTab = viewChild(GradingPlanTabComponent);
 
   /** Whether a save is in flight, whichever evaluator editor started it. */
-  readonly isSaving = computed(() => this.saving() || (this.llmTab()?.saving() ?? false));
+  readonly isSaving = computed(
+    () =>
+      this.saving() || (this.llmTab()?.saving() ?? false) || (this.planTab()?.isSaving() ?? false),
+  );
 
   /** How many things differ from the saved rubric; the page shows it in its header. */
   readonly pendingChanges = computed(() =>
-    this.showLlm()
-      ? (this.llmTab()?.pendingChanges() ?? 0)
-      : (this.editor()?.pendingChanges() ?? 0),
+    this.planMode
+      ? (this.planTab()?.pendingChanges() ?? 0)
+      : this.showLlm()
+        ? (this.llmTab()?.pendingChanges() ?? 0)
+        : (this.editor()?.pendingChanges() ?? 0),
   );
   /** Whether there is something to save or discard. */
   readonly isDirty = computed(() => this.pendingChanges() > 0);
@@ -334,14 +403,45 @@ export class RubricAuthoringTabComponent {
     () =>
       !this.saving() &&
       !this.evaluatorUnknown() &&
-      (this.showLlm() ? (this.llmTab()?.canSave() ?? false) : (this.editor()?.canSave() ?? false)),
+      (this.planMode
+        ? (this.planTab()?.canSaveChanges() ?? false)
+        : this.showLlm()
+          ? (this.llmTab()?.canSave() ?? false)
+          : (this.editor()?.canSave() ?? false)),
   );
 
   private readonly checkRequests = new Subject<RubricDocument>();
+  private handledChallengeId: string | null = null;
 
   constructor() {
-    effect(() => this.service.select(this.challengeId()));
+    // The hybrid plan has its own reads: the legacy rubric is not requested while it is on.
+    effect(() => this.service.select(this.planMode ? undefined : this.challengeId()));
     this.destroyRef.onDestroy(() => this.service.select(undefined));
+
+    // The LLM intention from the create page is only a request: once per challenge, and once the
+    // evaluator in force is known, it opens the same cost confirmation as choosing LLM by hand.
+    effect(() => {
+      if (this.planMode) return;
+      const challengeId = this.challengeId();
+      const ai = this.aiEnabled();
+      if (ai === undefined || this.handledChallengeId === challengeId) return;
+      if (ai === true && !this.evaluatorResource.hasValue() && !this.evaluatorResource.error()) {
+        return;
+      }
+      this.handledChallengeId = challengeId;
+      // An unreadable evaluator shows its own retry callout; do not ask to change what is unknown.
+      if (this.evaluatorResource.error()) return;
+      if (ai === true && this.evaluatorIntention() === 'LLM' && this.evaluator() !== 'LLM') {
+        untracked(() => this.costOpen.set(true));
+      }
+    });
+
+    // If the evaluator is already LLM in the backend, clear any pending preparation.
+    effect(() => {
+      if (this.evaluator() === 'LLM' && this.preparingLlm()) {
+        this.preparingLlm.set(false);
+      }
+    });
 
     // Every edit is checked once the professor pauses, so the problems appear before saving.
     effect(() => {
@@ -374,6 +474,10 @@ export class RubricAuthoringTabComponent {
       options?.onSettled?.(false);
       return;
     }
+    if (this.planMode) {
+      this.planTab()?.saveChanges(options);
+      return;
+    }
     if (this.showLlm()) {
       this.llmTab()?.save(undefined, options);
       return;
@@ -384,6 +488,10 @@ export class RubricAuthoringTabComponent {
   /** Goes back to the last saved rubric. */
   discardChanges(): void {
     if (this.saving()) return;
+    if (this.planMode) {
+      this.planTab()?.discardChanges();
+      return;
+    }
     if (this.showLlm()) {
       this.llmTab()?.reset();
       return;
@@ -422,6 +530,7 @@ export class RubricAuthoringTabComponent {
     // Leaving a preparation wrote nothing: the internal engine is still the evaluator in force.
     if (this.preparingLlm()) {
       this.preparingLlm.set(false);
+      this.approvalPending.set(false);
       this.evaluatorError.set(null);
       return;
     }
@@ -439,9 +548,35 @@ export class RubricAuthoringTabComponent {
     this.activateLlm();
   }
 
-  /** The teacher stored the LLM rubric: a confirmed activation that waited for it goes on now. */
+  /**
+   * The teacher stored the LLM rubric. A saved rubric is a new version whose prompt is not approved,
+   * so the pop-up opens right away: a confirmed activation goes on only once it is approved, and a
+   * challenge already on `LLM` cannot start new attempts until then.
+   */
   llmRubricSaved(): void {
-    if (this.preparingLlm()) this.applyEvaluator('LLM');
+    this.requestApproval(this.preparingLlm() ? 'activate' : 'keep');
+  }
+
+  /** Opens the pop-up again after the teacher left it, from the notice that approval is pending. */
+  reviewPrompt(): void {
+    this.approvalOpen.set(true);
+  }
+
+  /** The prompt in force is approved: an activation that waited for it goes on now. */
+  promptApproved(): void {
+    this.approvalPending.set(false);
+    if (this.approvalIntent() === 'activate') this.applyEvaluator('LLM');
+  }
+
+  /** The teacher left without approving: nothing changed, and the screen says what is blocked. */
+  promptDismissed(): void {
+    this.approvalPending.set(true);
+  }
+
+  private requestApproval(intent: 'activate' | 'keep'): void {
+    this.approvalIntent.set(intent);
+    this.approvalPending.set(false);
+    this.approvalOpen.set(true);
   }
 
   /** Checks the rubric once more and then publishes it. */
@@ -550,6 +685,7 @@ export class RubricAuthoringTabComponent {
   private evaluatorSaved(selected: LlmGradingEvaluator, evaluator: GradingEvaluator): void {
     this.evaluatorSaving.set(false);
     this.preparingLlm.set(false);
+    this.approvalPending.set(false);
     this.evaluatorResource.set(selected);
     this.selection.set(selected.evaluator);
     this.toast.success(
@@ -568,6 +704,13 @@ export class RubricAuthoringTabComponent {
    */
   private evaluatorRejected(failure: unknown): void {
     this.evaluatorSaving.set(false);
+    if (isPromptApprovalRequired(failure)) {
+      // The rubric is stored but its prompt is not approved: the teacher reviews it, then it goes on.
+      this.evaluatorError.set(null);
+      this.preparingLlm.set(true);
+      this.requestApproval('activate');
+      return;
+    }
     this.preparingLlm.set(false);
     this.evaluatorError.set(this.backendFailure(failure));
     this.selection.set(this.evaluator());

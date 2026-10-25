@@ -1,8 +1,7 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { environment } from '../../../../environments/environment';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
@@ -20,7 +19,6 @@ const INLINE_FAILURE = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) 
 @Injectable({ providedIn: 'root' })
 export class CohortModeratorsService {
   private readonly http = inject(HttpGenericService);
-  private readonly client = inject(HttpClient);
 
   /** Assignments of the cohort, newest first. */
   list(cohortId: string): Observable<CohortModerator[]> {
@@ -33,15 +31,13 @@ export class CohortModeratorsService {
   }
 
   /**
-   * Ends the active assignment of a student. `HttpGenericService.delete` cannot carry a body,
-   * and the reason is required, so this goes through `HttpClient` like the other DELETEs
-   * with a body in the app.
+   * Ends the active assignment of a student with a mandatory revocation reason.
    */
   revoke(cohortId: string, studentUserId: string, body: RevokeModeratorRequest): Observable<void> {
-    return this.client.request<void>(
-      'delete',
-      `${environment.apiUrl}${moderatorsPath(cohortId)}/${studentUserId}`,
-      { body, context: INLINE_FAILURE.context },
+    return this.http.deleteWithBody<void, RevokeModeratorRequest>(
+      `${moderatorsPath(cohortId)}/${studentUserId}`,
+      body,
+      INLINE_FAILURE,
     );
   }
 }
