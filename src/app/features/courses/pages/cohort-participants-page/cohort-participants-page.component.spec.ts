@@ -14,7 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
@@ -422,7 +422,7 @@ describe('CohortParticipantsPageComponent', () => {
         { provide: CoursesService, useValue: coursesService },
         { provide: CsvImportService, useValue: csvImportService },
         { provide: RosterUploadService, useValue: new MockRosterUploadService() },
-        { provide: BLOB_SAVER, useValue: mockBlobSaver },
+        { provide: ExportService, useValue: { saveBlob: mockBlobSaver } },
         { provide: ToastService, useValue: toastService },
         {
           provide: ActivatedRoute,

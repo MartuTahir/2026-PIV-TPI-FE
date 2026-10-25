@@ -1,0 +1,200 @@
+// @vitest-environment jsdom
+import '@angular/compiler';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { Observable, of } from 'rxjs';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
+
+import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import { AdminDashboardsPageComponent } from './admin-dashboards-page.component';
+import { AdminDashboardsService } from '../../data-access/admin-dashboards.service';
+import {
+  AccountingMetricsData,
+  CourseMetricsData,
+  UserMetricsData,
+} from '../../data-access/admin-dashboards.models';
+
+describe('AdminDashboardsPageComponent', () => {
+  let component: AdminDashboardsPageComponent;
+  let fixture: ComponentFixture<AdminDashboardsPageComponent>;
+  let i18n: I18nPort;
+  let catalogStateSignal: ReturnType<typeof signal<'idle' | 'loading' | 'ready' | 'error'>>;
+
+  const fakeDashboardsService = {
+    courseCatalogState: signal<'idle' | 'loading' | 'ready' | 'error'>('ready'),
+    getCourseMetrics: (): Observable<CourseMetricsData> =>
+      of<CourseMetricsData>({
+        totalCourses: 5,
+        activeCourses: 3,
+        plannedCourses: 1,
+        finishedCourses: 1,
+        statusDistribution: [
+          { label: 'ACTIVE', value: 3 },
+          { label: 'DRAFT', value: 1 },
+          { label: 'ARCHIVED', value: 1 },
+        ],
+      }),
+    getUserMetrics: (): Observable<UserMetricsData> =>
+      of<UserMetricsData>({
+        totalUsers: 17,
+        activeUsers: 8,
+        roleDistribution: [{ label: 'STUDENT', value: 7 }],
+        statusDistribution: [
+          { label: 'ACTIVE', value: 8 },
+          { label: 'PENDING_COURSE', value: 5 },
+          { label: 'PENDING_EMAIL', value: 4 },
+        ],
+      }),
+    getAccountingMetrics: (): Observable<AccountingMetricsData> =>
+      of<AccountingMetricsData>({
+        totalCoins: 500,
+        totalLives: 15,
+        courseBalances: [{ courseId: 'c1', courseName: 'Curso 1', coins: 200, lives: 5 }],
+      }),
+  };
+
+  beforeEach(async () => {
+    TestBed.resetTestingModule();
+    catalogStateSignal = signal<'idle' | 'loading' | 'ready' | 'error'>('ready');
+    fakeDashboardsService.courseCatalogState = catalogStateSignal;
+
+    await TestBed.configureTestingModule({
+      imports: [AdminDashboardsPageComponent],
+      providers: [
+        provideSwitchableI18n(),
+        { provide: AdminDashboardsService, useValue: fakeDashboardsService },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(AdminDashboardsPageComponent);
+    component = fixture.componentInstance;
+    i18n = TestBed.inject(I18nPort);
+    fixture.detectChanges();
+  });
+
+  it('should create and display title', (): void => {
+    expect(component).toBeTruthy();
+    expect(component.selectedTab()).toBe('courses');
+  });
+
+  it('should switch tabs and update active tab signal', (): void => {
+    component.onTabSelected('users');
+    expect(component.selectedTab()).toBe('users');
+
+    component.onTabSelected('accounting');
+    expect(component.selectedTab()).toBe('accounting');
+  });
+
+  it('provides WCAG 2.2 AA accessible tabpanel containers matching GenericTabs aria-controls', (): void => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    // Initial tab: courses
+    const coursesPanel = host.querySelector<HTMLElement>('#admin-dashboards-panel-courses');
+    expect(coursesPanel).not.toBeNull();
+    expect(coursesPanel?.getAttribute('role')).toBe('tabpanel');
+    expect(coursesPanel?.getAttribute('aria-labelledby')).toBe('admin-dashboards-tab-courses');
+    expect(coursesPanel?.getAttribute('tabindex')).toBe('0');
+
+    // Switch to users
+    component.onTabSelected('users');
+    fixture.detectChanges();
+
+    const usersPanel = host.querySelector<HTMLElement>('#admin-dashboards-panel-users');
+    expect(usersPanel).not.toBeNull();
+    expect(usersPanel?.getAttribute('role')).toBe('tabpanel');
+    expect(usersPanel?.getAttribute('aria-labelledby')).toBe('admin-dashboards-tab-users');
+    expect(usersPanel?.getAttribute('tabindex')).toBe('0');
+
+    // Switch to accounting
+    component.onTabSelected('accounting');
+    fixture.detectChanges();
+
+    const accountingPanel = host.querySelector<HTMLElement>('#admin-dashboards-panel-accounting');
+    expect(accountingPanel).not.toBeNull();
+    expect(accountingPanel?.getAttribute('role')).toBe('tabpanel');
+    expect(accountingPanel?.getAttribute('aria-labelledby')).toBe(
+      'admin-dashboards-tab-accounting',
+    );
+    expect(accountingPanel?.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('renders loading skeleton when course catalog state is loading', (): void => {
+    const host = fixture.nativeElement as HTMLElement;
+    catalogStateSignal.set('loading');
+    fixture.detectChanges();
+
+    const loadingContainer = host.querySelector<HTMLElement>('[data-testid="courses-loading"]');
+    expect(loadingContainer).not.toBeNull();
+  });
+
+  it('renders danger callout when course catalog state is error', (): void => {
+    const host = fixture.nativeElement as HTMLElement;
+    catalogStateSignal.set('error');
+    fixture.detectChanges();
+
+    const errorContainer = host.querySelector<HTMLElement>('[data-testid="courses-error"]');
+    expect(errorContainer).not.toBeNull();
+  });
+
+  it('renders danger callout when user metrics fail to load', (): void => {
+    component.usersLoading.set(false);
+    component.usersError.set('No se pudieron cargar las métricas de usuarios.');
+    component.onTabSelected('users');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const errorContainer = host.querySelector<HTMLElement>('[data-testid="users-error"]');
+    expect(errorContainer).not.toBeNull();
+    expect(errorContainer?.textContent).toContain(
+      'No se pudieron cargar las métricas de usuarios.',
+    );
+  });
+
+  it('translates user status and role enums in the active language', async (): Promise<void> => {
+    // Starts in Spanish
+    expect(component.userStatusChartPoints()).toEqual([
+      { label: 'Activo', value: 8 },
+      { label: 'Pendiente de curso', value: 5 },
+      { label: 'Pendiente de email', value: 4 },
+    ]);
+    expect(component.userRoleChartPoints()).toEqual([{ label: 'Estudiante', value: 7 }]);
+
+    // Switch to English
+    await i18n.setLang('en');
+    fixture.detectChanges();
+
+    expect(component.userStatusChartPoints()).toEqual([
+      { label: 'Active', value: 8 },
+      { label: 'Pending course', value: 5 },
+      { label: 'Pending email', value: 4 },
+    ]);
+    expect(component.userRoleChartPoints()).toEqual([{ label: 'Student', value: 7 }]);
+  });
+
+  it('translates course status enums in the active language', async (): Promise<void> => {
+    // Starts in Spanish
+    expect(component.courseChartPoints()).toEqual([
+      { label: 'Activo', value: 3 },
+      { label: 'Planificado', value: 1 },
+      { label: 'Finalizado', value: 1 },
+    ]);
+
+    // Switch to English
+    await i18n.setLang('en');
+    fixture.detectChanges();
+
+    expect(component.courseChartPoints()).toEqual([
+      { label: 'Active', value: 3 },
+      { label: 'Planned', value: 1 },
+      { label: 'Finished', value: 1 },
+    ]);
+  });
+});

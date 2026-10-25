@@ -180,7 +180,6 @@
       "ROADMAP_MULTIPLE_NOT_ALLOWED": "Este curso no admite varios roadmaps. Activá «Permitir varios roadmaps» y probá de nuevo.",
       "ROADMAP_NAME_TAKEN": "Ya hay un roadmap con ese nombre en el curso. Elegí otro.",
       "ROADMAP_NAME_REQUIRED": "Escribí un nombre para el roadmap.",
-      "ROADMAP_PRIMARY_ARCHIVE": "El roadmap principal no se puede archivar. Primero elegí otro como principal.",
       "ROADMAP_PRIMARY_UNSET": "El principal se cambia eligiendo otro roadmap como principal.",
       "ROADMAP_NOT_FOUND_BY_ID": "Ese roadmap ya no existe o fue archivado. Actualizá la lista.",
       "ROADMAP_CONFLICT": "Otro cambio en los roadmaps del curso se hizo al mismo tiempo. Revisá la lista y probá de nuevo.",
@@ -397,7 +396,10 @@
       "PENDING_BLOCKING_QUIZZES": "Hay alumnos que todavía no entregaron un cuestionario marcado como bloqueante.",
       "OPEN_CHALLENGE_ATTEMPTS": "Hay desafíos con intentos abiertos o sin calificar. Esperá a que se cierren y se califiquen antes de archivar.",
       "PENDING_LLM_EVALUATIONS": "El evaluador todavía tiene intentos sin nota publicada. Esperá a que se califiquen antes de archivar.",
-      "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "Esa invitación ya no está disponible: el docente pausó o cambió el grupo. Actualizá la lista."
+      "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "Esa invitación ya no está disponible: el docente pausó o cambió el grupo. Actualizá la lista.",
+      "ENGINE_CHALLENGE_UNAVAILABLE": "Este desafío no está disponible para empezar un intento en este momento.",
+      "PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED": "Este desafío todavía no está habilitado: falta que su autor apruebe la corrección automática.",
+      "ROADMAP_UNAVAILABLE": "No pudimos comprobar si podés empezar este desafío ahora. Probá de nuevo en unos minutos."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -1373,7 +1375,8 @@
         "correctionErrorBody": "Todavía no hay una corrección disponible para consultar con tu acceso actual. Esto no indica que el alumno haya fallado.",
         "technicalQuality": "Puntaje técnico sobre 100",
         "pending": "Sin resultado publicado",
-        "rubricScope": "Criterios guardados con esta corrección, no la configuración actual del desafío"
+        "rubricScope": "Criterios guardados con esta corrección, no la configuración actual del desafío",
+        "statementRegion": "Consigna del desafío"
       }
     },
     "help": {
@@ -1777,7 +1780,6 @@
         "factOne": "{{ count }} hecho citado",
         "factMany": "{{ count }} hechos citados",
         "confirm": "Afirmar",
-        "appeal": "Marcar apelada",
         "discard": "Descartar",
         "viewEvidence": "Ver evidencia"
       },
@@ -3251,7 +3253,8 @@
     },
     "languages": {
       "es": "Español",
-      "en": "Inglés"
+      "en": "Inglés",
+      "pt": "Portugués"
     }
   },
   "auth": {
@@ -4488,10 +4491,10 @@
     },
     "preview": {
       "title": "Vista previa",
-      "summary": "Cómo verá esta pregunta el estudiante",
-      "loading": "Cargando vista previa…",
-      "error": "No pudimos cargar la vista previa.",
-      "retry": "Reintentar"
+      "subtitle": "Así lo va a ver el alumno: sin ninguna respuesta marcada.",
+      "loading": "Buscando el cuestionario...",
+      "errorTitle": "No pudimos traer el cuestionario",
+      "errorDescription": "El cuestionario no existe o no es tuyo."
     },
     "score": {
       "title": "Puntaje total",
@@ -4971,32 +4974,19 @@
       },
       "icon": {
         "label": "Ícono",
-        "changeAria": "Cambiar ícono (actual: {{ name }})",
+        "changeAria": "Cambiar ícono (actual: forma {{ shape }}, {{ color }})",
         "panelTitle": "Elegí el ícono",
-        "panelNote": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
+        "panelNote": "Se guarda con la oferta y se ve igual en todo el Mercado.",
+        "shapeTitle": "Forma",
+        "colorTitle": "Color",
+        "shapeOption": "Forma {{ n }}",
         "variants": {
-          "classic": "Clásico",
-          "ruby": "Rubí",
-          "rose": "Rosa",
-          "amber": "Ámbar",
-          "gold": "Oro",
-          "emerald": "Esmeralda",
-          "turquoise": "Turquesa",
-          "sapphire": "Zafiro",
+          "default": "Clásico",
+          "azure": "Azul",
           "amethyst": "Amatista",
-          "frost": "Escarcha",
-          "obsidian": "Obsidiana",
-          "neon": "Neón",
-          "silver": "Plata",
-          "oak": "Roble",
-          "iron": "Hierro",
-          "pirate": "Pirata",
-          "ebony": "Ébano y plata",
-          "crystal": "Cristal",
-          "arcane": "Arcano",
-          "dragon": "Dragón",
-          "lava": "Lava",
-          "royal": "Real"
+          "amber": "Ámbar",
+          "emerald": "Esmeralda",
+          "crimson": "Carmesí"
         }
       }
     },
@@ -6627,7 +6617,10 @@
       "difusion": "Difusión",
       "activeContacts": "Contactos activos",
       "online": "{{ count }} online",
-      "unreadConversations": "{{ count }} conversaciones sin leer"
+      "unreadConversations": "{{ count }} conversaciones sin leer",
+      "expand": "Expandir chat",
+      "collapse": "Contraer chat",
+      "expandedOverlay": "Chat expandido"
     },
     "expanded": {
       "empty": {
@@ -6738,7 +6731,14 @@
       "send": "Enviar individualmente",
       "page": "{{ page }}/{{ total }}",
       "previousPage": "Mensajes anteriores",
-      "nextPage": "Mensajes siguientes"
+      "nextPage": "Mensajes siguientes",
+      "coursesLabel": "Cursos",
+      "allCourses": "Todos los cursos",
+      "selectPeople": "Seleccionar personas",
+      "selectAll": "Seleccionar todos",
+      "emptyPeople": "No hay personas en este curso.",
+      "selectedSingular": "{{ count }} seleccionada",
+      "selectedPlural": "{{ count }} seleccionadas"
     },
     "newGroup": {
       "action": "Nuevo grupo",
@@ -8627,7 +8627,8 @@
         "userNotFound": "Ese usuario ya no existe. Actualizá la lista.",
         "generic": "No pudimos cambiar el rol. Probá de nuevo."
       },
-      "closeLabel": "Cerrar panel de rol"
+      "closeLabel": "Cerrar panel de rol",
+      "title": "Cambiar rol"
     },
     "usersList": {
       "title": "Usuarios",
@@ -9471,7 +9472,8 @@
         "kpis": "KPIs de encuestas",
         "reportBuilder": "Constructor de reportes",
         "audit": "Auditoría",
-        "settings": "Configuración del sistema"
+        "settings": "Configuración del sistema",
+        "dashboards": "Dashboards"
       },
       "screens": {
         "parameterHistory": "Historial de {{ name }}",
@@ -9610,12 +9612,12 @@
             "system": "Sistema"
           },
           "valueTypes": {
-            "integer": "Entero",
-            "decimal": "Decimal",
-            "boolean": "Booleano",
-            "string": "Texto",
-            "object": "Estructura JSON",
-            "array": "Lista / Array"
+            "integer": "Número entero (sin decimales)",
+            "decimal": "Número con decimales",
+            "boolean": "Activado / Desactivado (Sí / No)",
+            "string": "Texto libre",
+            "object": "Configuración avanzada (JSON)",
+            "array": "Lista de elementos"
           },
           "validation": {
             "keyRequired": "La clave es obligatoria.",
@@ -9657,10 +9659,30 @@
           "maxItemsLabel": "Máximo de elementos",
           "maxItemsPlaceholder": "Ej.: 10",
           "capabilitySelectLabel": "Capacidad del microservicio",
+          "sourceStepTitle": "Origen y microservicio",
+          "manualDetailsTitle": "Definición del parámetro",
+          "catalogDetailsTitle": "Especificación declarada por el microservicio",
+          "catalogDetailsHint": "Los atributos y reglas de validación fueron informados por el microservicio.",
+          "initialValueTitle": "Valor inicial",
           "capabilitySelectHint": "Elegí una capacidad declarada o cargá una definición libre",
+          "capabilitySearchPlaceholder": "Buscar por nombre, clave o descripción",
+          "capabilitySearchEmpty": "No hay capacidades que coincidan con la búsqueda",
           "freeEntryOption": "Entrada manual libre",
           "plannedSuffix": "Pendiente en microservicio",
-          "emptyCapabilitiesHint": "Este microservicio no tiene capacidades declaradas en el catálogo. Podés crear un parámetro libre.",
+          "catalogNotReceived": "Todavía no se recibió un catálogo de este microservicio. Podés crear un parámetro libre mientras tanto.",
+          "catalogNoDescription": "Sin descripción declarada",
+          "catalogNoRules": "Sin restricciones declaradas",
+          "catalogRequiredKeys": "Claves obligatorias",
+          "catalogMinProperties": "Mínimo de propiedades",
+          "catalogMaxProperties": "Máximo de propiedades",
+          "catalogValueMin": "Valor mínimo por propiedad",
+          "catalogValueMax": "Valor máximo por propiedad",
+          "catalogYes": "Sí",
+          "catalogNo": "No",
+          "catalogAdditionalRules": "{{ count }} restricciones adicionales del microservicio",
+          "capabilityUnavailableTitle": "La capacidad ya no está disponible",
+          "capabilityUnavailableBody": "Elegí otra capacidad o volvé a la entrada manual antes de crear el parámetro.",
+          "emptyCapabilitiesHint": "El catálogo se recibió, pero no ofrece capacidades disponibles para crear. Podés crear un parámetro libre.",
           "capabilitiesOwnerRequired": "Seleccioná un microservicio para consultar sus capacidades.",
           "capabilitiesLoading": "Consultando las capacidades del microservicio…",
           "capabilitiesLoadErrorTitle": "No se pudieron cargar las capacidades",
@@ -9669,7 +9691,22 @@
           "rejectedCalloutTitle": "Parámetros rechazados por el microservicio",
           "rejectedReason": "No se pudo cargar esta definición. Podés registrarla manualmente.",
           "plannedCalloutTitle": "Capacidad planificada",
-          "plannedCalloutMessage": "Esta capacidad está declarada como PLANNED en {{ micro }}. Podés registrar el parámetro, pero el microservicio aún no lo tiene listo."
+          "plannedCalloutMessage": "Esta capacidad está declarada como PLANNED en {{ micro }}. Podés registrar el parámetro, pero el microservicio aún no lo tiene listo.",
+          "detailsStepTitle": "Definición del parámetro",
+          "initialValueStepTitle": "Valor inicial",
+          "catalogInitialValueHint": "Revisá o ajustá el valor inicial sugerido por el microservicio antes de confirmar la creación.",
+          "manualInitialValueHint": "Ingresá el valor inicial con el que comenzará a operar este parámetro.",
+          "defaultValueBooleanLabel": "Habilitar por defecto (marcar para activado)",
+          "defaultValueBooleanHint": "Define si el parámetro iniciará encendido o apagado en el sistema.",
+          "defaultValueIntegerHint": "Ingresá un número entero sin coma ni decimales.",
+          "defaultValueDecimalHint": "Ingresá un número con coma o punto decimal (ej: 10.5).",
+          "defaultValueStringHint": "Texto con el que se inicializa el parámetro.",
+          "defaultValueArrayHint": "Lista de valores entre corchetes (ej: [\"opcion1\", \"opcion2\"]).",
+          "defaultValueObjectHint": "Estructura de configuración en formato clave-valor (JSON).",
+          "next": "Siguiente",
+          "previous": "Anterior",
+          "lockedCourseHint": "Fijada como Curso para este módulo (configurable por cohorte).",
+          "lockedSystemHint": "Fijada como Sistema para esta pantalla (configuración global de la plataforma)."
         },
         "help": {
           "catalog": {
@@ -10777,6 +10814,12 @@
         "sending": "Enviando..."
       },
       "page": {
+        "loadingNames": "Cargando los nombres de los alumnos.",
+        "searchMissingOne": "La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.",
+        "searchMissingMany": "La búsqueda no incluye a {{ count }} alumnos cuyos nombres no se pudieron leer.",
+        "loadingPanel": "Cargando el panel del curso.",
+        "statusRefreshFailed": "No se pudo actualizar el panel. Se muestran los últimos datos.",
+        "statusLoaded": "Panel cargado. Mostrando {{ shown }} de {{ total }} alumnos.",
         "title": "Panel docente",
         "context": "Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero.",
         "freshnessUnknown": "Frescura no informada",
@@ -11226,6 +11269,68 @@
       "GREEN": "Riesgo bajo",
       "YELLOW": "Riesgo medio",
       "RED": "Riesgo alto"
+    },
+    "dashboards": {
+      "title": "Dashboards",
+      "subtitle": "Visualización integral de indicadores académicos, usuarios y economía",
+      "tabs": {
+        "courses": "Cursos",
+        "users": "Usuarios",
+        "accounting": "Economía"
+      },
+      "courses": {
+        "title": "Métricas de Cursos",
+        "caption": "Distribución y estado general de los cursos y cohortes",
+        "totalCourses": "Total de cursos",
+        "activeCourses": "Cursos activos",
+        "plannedCourses": "Cursos planificados",
+        "finishedCourses": "Cursos finalizados",
+        "statusChart": "Distribución por estado de cursos",
+        "statusCol": "Estado",
+        "countCol": "Cantidad de cursos"
+      },
+      "userStatuses": {
+        "ACTIVE": "Activo",
+        "PENDING_COURSE": "Pendiente de curso",
+        "PENDING_EMAIL": "Pendiente de email",
+        "DEACTIVATED": "Desactivado",
+        "UNKNOWN": "Desconocido"
+      },
+      "roles": {
+        "STUDENT": "Estudiante",
+        "PROFESSOR": "Profesor",
+        "GESTOR": "Gestor",
+        "ADMIN": "Administrador",
+        "OTHER": "Otro"
+      },
+      "courseStatuses": {
+        "ACTIVE": "Activo",
+        "DRAFT": "Planificado",
+        "ARCHIVED": "Finalizado"
+      },
+      "users": {
+        "title": "Métricas de Usuarios",
+        "caption": "Distribución de cuentas por rol institucional y estado de actividad",
+        "totalUsers": "Total de usuarios registrados",
+        "activeUsers": "Usuarios activos",
+        "roleDistribution": "Usuarios por rol institucional",
+        "statusDistribution": "Usuarios por estado de cuenta",
+        "roleCol": "Rol",
+        "statusCol": "Estado",
+        "countCol": "Total usuarios",
+        "error": "No se pudieron cargar las métricas de usuarios."
+      },
+      "accounting": {
+        "title": "Métricas de Economía",
+        "caption": "Resumen consolidado de balances, circulación de monedas y vidas",
+        "totalCoins": "Monedas totales en circulación",
+        "totalLives": "Vidas disponibles",
+        "avgCoinsPerAccount": "Promedio de monedas por cuenta",
+        "distributionChart": "Comparativa de saldos y vidas por curso",
+        "courseCol": "Curso",
+        "coinsCol": "Monedas disponibles",
+        "livesCol": "Vidas"
+      }
     }
   },
   "onboarding": {
@@ -11617,6 +11722,10 @@
         "badges": "Insignias especiales obtenidas en el curso.",
         "level": "Nivel alcanzado según la experiencia acumulada.",
         "percentile": "Porcentaje del curso que está en este puesto o por debajo. La zona P90 es el 10 % superior: un percentil 90 justo queda afuera."
+      },
+      "roadmap": {
+        "label": "Alcance del ranking",
+        "course": "Todo el curso"
       }
     },
     "detail": {
@@ -12064,11 +12173,10 @@
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
       "emptySlot": "Sin ítems equipados en {{ scope }}",
-      "slotsUsed": "{{ count }} de {{ total }} ranuras ocupadas · {{ perRow }} por fila",
+      "slotsUsed": "{{ count }} ranuras ocupadas",
+      "slotsUsedOne": "1 ranura ocupada",
       "rowHint": "Ítems de {{ scope }} o generales",
       "slotWith": "{{ item }} en {{ scope }}",
-      "spareSlot": "{{ slot }}, de repuesto",
-      "spareNote": "De repuesto: en los desafíos se usa antes otro ítem con el mismo efecto, el que compraste antes.",
       "remove": "Quitar",
       "equip": "Equipar",
       "freeUnits": "{{ count }} libres",
@@ -12279,7 +12387,7 @@
       "itemUse": {
         "title": "Cuáles se usan en un desafío",
         "step1": "Cada desafío define cuántos de tus ítems equipados puede usar: el profesor permite hasta {{ max }}, o ninguno.",
-        "step2": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo. Los que quedan en gris son de repuesto."
+        "step2": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo."
       }
     },
     "carousel": {}
@@ -12455,6 +12563,25 @@
       "restore": "Restaurar default",
       "invalidTitle": "Revisá el valor",
       "invalidJson": "El valor debe ser un JSON válido.",
+      "dynamicValue": {
+        "errors": {
+          "required": "El valor es obligatorio.",
+          "numberType": "El valor debe ser numérico.",
+          "integerType": "El valor debe ser un número entero.",
+          "numberRange": "El valor debe respetar los límites declarados.",
+          "booleanType": "El valor debe ser verdadero o falso.",
+          "stringType": "El valor debe ser texto.",
+          "stringBlank": "El texto no puede quedar vacío.",
+          "stringLength": "La cantidad de caracteres no respeta los límites declarados.",
+          "stringPattern": "El texto no cumple el patrón declarado.",
+          "arrayType": "El valor debe ser una lista JSON.",
+          "arrayRange": "La cantidad de elementos no respeta los límites declarados.",
+          "objectType": "El valor debe ser un objeto JSON.",
+          "objectRequiredKeys": "Completá las propiedades obligatorias declaradas.",
+          "objectProperties": "La cantidad de propiedades no respeta los límites declarados.",
+          "objectValueRange": "Los valores numéricos deben respetar los límites declarados."
+        }
+      },
       "errors": {
         "generic": "No pudimos guardar los parámetros. Probá de nuevo.",
         "invalid": "El backend rechazó uno de los valores.",
@@ -13631,9 +13758,11 @@
       "created": "La {{ entity }} “{{ title }}” se creó correctamente.",
       "createdStatus": "Se creó la {{ entity }} {{ title }}.",
       "createError": "No se pudo crear la sección. Intentá nuevamente.",
+      "saved": "Se guardaron los cambios de la sección “{{ title }}”.",
       "visibleStatus": "Sección {{ title }} visible para estudiantes.",
       "hiddenStatus": "Sección {{ title }} oculta para estudiantes.",
       "visibilityError": "No se pudo modificar la visibilidad de la sección. Comprobá tu conexión o reintentá.",
+      "visibilityFromCoursesError": "Esta unidad depende de una sección del curso. Cambiá su visibilidad desde Cursos.",
       "deleted": "La sección “{{ title }}” fue dada de baja.",
       "deletedStatus": "Se dio de baja la sección {{ title }}.",
       "deleteError": "No se pudo dar de baja la sección.",
@@ -13687,7 +13816,8 @@
       "sectionActions": "Acciones de la sección {{ title }}",
       "menu": {
         "view": "Ver",
-        "settings": "Editar",
+        "settings": "Configuración",
+        "edit": "Editar",
         "unitRules": "Reglas de la unidad",
         "hide": "Ocultar",
         "show": "Mostrar",
@@ -14390,7 +14520,12 @@
       "memberCount": "{{ count }} integrantes",
       "memberCountOne": "1 integrante",
       "moreActions": "Más acciones de {{ name }}",
-      "layoutAria": "Grupos e integrantes"
+      "layoutAria": "Grupos e integrantes",
+      "moveConfirmTitle": "¿Mover estudiantes a otra comisión?",
+      "moveConfirmBody": "{{ students }} ya pertenece a otra comisión. ¿Querés moverlo a “{{ group }}”? La XP que ya ganó se mantiene.",
+      "moveConfirmBodyMultiple": "Estos estudiantes ya pertenecen a otras comisiones: {{ students }}. ¿Querés moverlos a “{{ group }}”? La XP que ya ganaron se mantiene.",
+      "moveConfirmAction": "Mover estudiantes",
+      "moveStudentDescription": "“{{ name }}” (comisión “{{ commission }}”)"
     },
     "groupCreate": {
       "subtitle": "Definí un nombre para organizar estudiantes dentro de este curso.",
@@ -16007,6 +16142,8 @@
         "loadTitle": "No se pudo cargar",
         "load": "Revisá la conexión e intentá de nuevo.",
         "generic": "No se pudo completar la operación. Intentá de nuevo.",
+        "startFailed": "No pudimos iniciar la calibración. Revisá la rúbrica y el Golden Set elegidos e intentá de nuevo.",
+        "activationFailed": "No pudimos activar esta calibración. Revisá el estado de la corrida e intentá de nuevo.",
         "versionsNotPublished": "La rúbrica o el Golden Set elegidos no son versiones publicadas del curso. Elegí otras.",
         "modelNotSelected": "Todavía no hay un modelo para el Evaluador. Elegilo en IA del curso o pedíselo a un administrador.",
         "goldenSetIncomplete": "El Golden Set necesita al menos 3 casos con nota del docente en todas las dimensiones de la rúbrica.",
@@ -16535,7 +16672,9 @@
           "invalid": "El servidor rechazó la rúbrica: {{ detail }}",
           "stale": "La rúbrica cambió en otro dispositivo o ya no es un borrador. Recargala antes de seguir.",
           "notPublishable": "La rúbrica ya no es un borrador que se pueda publicar. Recargala.",
-          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado."
+          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien acaba de crear otra. Recargá para ver su estado.",
+          "createInvalid": "El servidor rechazó la rúbrica del desafío. Revisá los datos e intentá de nuevo.",
+          "createFailed": "No se pudo crear la rúbrica del desafío. Probá de nuevo en unos minutos."
         }
       }
     },
@@ -17019,15 +17158,16 @@
   "practicalFrontend": {
     "label": "Frontend",
     "options": {
-      "none": "Sin frontend",
+      "none": "Ninguno",
       "angular": "Angular",
       "typescript": "TypeScript",
       "javascript": "JavaScript",
-      "static": "Estático (HTML/CSS)"
+      "static": "Estático"
     },
     "rejected": "El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».",
     "badge": "Frontend: {{ kind }}",
-    "emptyFolder": "El desafío usa {{ kind }} pero todavía no tiene archivos en frontend/. Creá los archivos del frontend dentro de esa carpeta."
+    "emptyFolder": "El desafío usa {{ kind }} pero todavía no tiene archivos en frontend/. Creá los archivos del frontend dentro de esa carpeta.",
+    "hint": "Framework o tecnología de frontend que se usa con el lenguaje seleccionado."
   },
   "writeError": {
     "http": "{{ action }} falló (HTTP {{ status }}).",
@@ -18424,9 +18564,23 @@
     "positionEnd": "Último de la unidad (después de «{{ name }}»)"
   },
   "courseMap": {
+    "zoneInCourses": "Esta subsección viene de General: su nombre se edita y se borra allá.",
+    "newNodeHereZone": "+ Nodo en esta subsección",
+    "subsectionBadge": "Subsección",
+    "backToSection": "Volver a {{ name }}",
+    "subsectionsTitle": "Subsecciones ({{ n }})",
+    "subsectionsAria": "Subsecciones de {{ name }}",
+    "subsectionsEmpty": "Todavía no tiene subsecciones.",
+    "subsectionMeta": "Nodos: {{ nodes }} · Subsecciones: {{ zones }}",
+    "renameZone": "Editar nombre",
+    "renameZoneOf": "Editar el nombre de {{ name }}",
+    "saveZoneName": "Guardar nombre",
+    "zoneDeleteTitle": "¿Borrar la subsección?",
+    "zoneDeleteMessage": "Se dan de baja «{{ name }}» y sus nodos.",
+    "zoneDeleteInnerFirst": "Para borrarla, primero borrá las subsecciones que tiene adentro.",
     "zoneRules": "Reglas",
     "zoneRulesOf": "Reglas de la zona {{ name }}",
-    "newZone": "+ Zona",
+    "newZone": "+ Subsección",
     "newZoneOf": "Nueva zona de {{ name }}",
     "zoneName": "Nombre de la zona",
     "zoneNameHint": "Entre {{ min }} y {{ max }} caracteres",
@@ -18553,7 +18707,14 @@
     "subsections": "Subsecciones de la unidad",
     "subsectionNodes": "{{ name }} · Nodos: {{ n }}",
     "newNodeInSubsection": "+ Desafío",
-    "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}"
+    "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}",
+    "shortcutTraverse": "Recorrer nodos y controles",
+    "shortcutNeighbor": "Navegar al nodo vecino",
+    "shortcutSelect": "Seleccionar nodo",
+    "shortcutConnect": "Unir con otro nodo",
+    "shortcutEdges": "Recorrer aristas conectadas",
+    "shortcutDelete": "Eliminar elemento",
+    "shortcutZoom": "Zoom y restablecer"
   },
   "entityEditor": {
     "challengeList": {
@@ -18743,6 +18904,12 @@
     "unitsBadge": "{{ n }} unidades",
     "nodesBadge": "{{ n }} nodos",
     "prereqBadge": "{{ n }} prerrequisitos",
+    "roadmapSelect": {
+      "label": "Roadmap",
+      "primary": "principal"
+    },
+    "noRoadmapTitle": "No tenés un roadmap asignado",
+    "noRoadmapDescription": "Todavía no hay un roadmap visible para vos en esta materia.",
     "syncErrorTitle": "No se actualizaron las unidades desde Materias",
     "retry": "Reintentar",
     "retiredTitle": "Unidades dadas de baja en Materias",
@@ -18758,6 +18925,12 @@
       "title": "Estás editando un roadmap que no es el principal",
       "body": "Los cambios de unidades y nodos van a este roadmap. Las unidades no se sincronizan con Materias: eso solo pasa en el principal.",
       "back": "Volver a los roadmaps"
+    },
+    "commissionSelect": {
+      "label": "Grupo",
+      "all": "Todos los grupos",
+      "emptyTitle": "Este grupo no tiene roadmaps visibles",
+      "emptyBody": "Este grupo todavía no puede ver ningún roadmap. Asignale al menos uno desde la configuración de visibilidad de los roadmaps."
     }
   },
   "courseRoadmaps": {
@@ -18768,7 +18941,6 @@
         "create": "No pudimos confirmar la creación del roadmap",
         "update": "No pudimos confirmar los cambios del roadmap",
         "primary": "No pudimos confirmar el cambio de roadmap principal",
-        "archive": "No pudimos confirmar el archivado del roadmap",
         "clone": "No pudimos confirmar la copia del roadmap en el curso destino",
         "courses": "No pudimos cargar los cursos destino"
       },
@@ -18781,11 +18953,10 @@
       "limited": "Se hicieron demasiadas solicitudes. Esperá unos minutos y actualizá la lista antes de volver a intentarlo.",
       "server": "El servicio no está disponible por ahora. Actualizá la lista para comprobar si el cambio se aplicó antes de volver a intentarlo. Si continúa, contactá al administrador.",
       "unknown": "Actualizá la lista para comprobar el estado antes de volver a intentarlo. Si continúa, contactá al administrador.",
-      "archiveCheck": "Revisá la lista actualizada. Solo podés volver a archivar si el roadmap sigue disponible y no es el principal.",
       "refresh": "Actualizar lista"
     },
     "title": "Roadmaps del curso",
-    "lead": "El principal es el que ven los alumnos por defecto. Podés sumar otros roadmaps, elegir cómo cuentan su XP y archivar los que ya no uses.",
+    "lead": "El principal es el que ven los alumnos por defecto. Podés sumar otros roadmaps y elegir cómo cuentan su XP.",
     "retry": "Reintentar",
     "cancel": "Cancelar",
     "close": "Cerrar",
@@ -18815,9 +18986,7 @@
       "edit": "Editar",
       "editOf": "Editar {{ name }}",
       "makePrimary": "Hacer principal",
-      "makePrimaryOf": "Hacer principal {{ name }}",
-      "archive": "Archivar",
-      "archiveOf": "Archivar {{ name }}"
+      "makePrimaryOf": "Hacer principal {{ name }}"
     },
     "view": {
       "group": "Vista de los roadmaps",
@@ -18848,13 +19017,6 @@
     "edit": {
       "title": "Editar roadmap"
     },
-    "archive": {
-      "title": "¿Archivar «{{ name }}»?",
-      "body": "Deja de verse en el curso y en este listado, junto con sus unidades y nodos. El progreso y el XP de los alumnos se conservan.",
-      "noUndo": "No se puede deshacer.",
-      "confirm": "Archivar",
-      "saving": "Archivando…"
-    },
     "columns": {
       "name": "Nombre",
       "primary": "Principal",
@@ -18876,8 +19038,7 @@
       "multipleOff": "El curso ya no admite crear más roadmaps. Los que existen siguen igual.",
       "created": "Se creó «{{ name }}».",
       "saved": "Se guardó «{{ name }}».",
-      "primary": "«{{ name }}» es ahora el roadmap principal.",
-      "archived": "Se archivó «{{ name }}». El progreso de los alumnos se conserva."
+      "primary": "«{{ name }}» es ahora el roadmap principal."
     },
     "clone": {
       "title": "Clonar «{{ name }}»",
@@ -18911,15 +19072,17 @@
       "nameTaken": "Ya hay un roadmap con ese nombre en el curso. Elegí otro.",
       "nameRequired": "Escribí un nombre para el roadmap.",
       "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
-      "primaryArchive": "El roadmap principal no se puede archivar. Primero elegí otro como principal.",
+      "primaryOwn": "El roadmap principal debe seguir el contenido del curso. Elegí otro roadmap para hacerlo independiente.",
       "primaryUnset": "El principal se cambia eligiendo otro roadmap como principal.",
       "courseArchived": "El curso está archivado: sus roadmaps son de solo lectura.",
       "notOwner": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
       "notFound": "Ese roadmap ya no existe o fue archivado. Actualizamos la lista.",
       "conflict": "Otro cambio en los roadmaps del curso se hizo al mismo tiempo. Revisá la lista y probá de nuevo.",
       "unknown": "No se pudo confirmar el cambio. Actualizá la lista para comprobar su estado antes de volver a intentarlo. Si continúa, contactá al administrador.",
-      "groupsRequired": "Elegí al menos una comisión o marcá el roadmap para todos los alumnos del curso.",
-      "groupUnknown": "Una de las comisiones ya no existe en el curso. Actualizamos la lista."
+      "groupsRequired": "Elegí al menos un grupo o marcá el roadmap para todos los alumnos del curso.",
+      "groupUnknown": "Uno de los grupos ya no existe en el curso. Actualizamos la lista.",
+      "groupUncovered": "Cada grupo tiene que ver al menos un roadmap. Uno o más grupos quedarían sin roadmap.",
+      "groupUncoveredWithNames": "Cada grupo tiene que ver al menos un roadmap. Quedarían sin roadmap: {{ groups }}."
     },
     "audience": {
       "all": "Todos los alumnos",
@@ -18936,6 +19099,32 @@
       "withDeleted": "{{ names }} (borradas: {{ count }})",
       "onlyDeleted": "Comisiones borradas: {{ count }}",
       "deletedNote": "Comisiones asignadas que ya no existen en el curso: {{ count }}. Se quitan al guardar."
+    },
+    "groupAssignment": {
+      "title": "Elegí un roadmap para este grupo",
+      "description": "Elegí cómo accederá {{ group }} a los roadmaps.",
+      "modeLabel": "Acceso al roadmap",
+      "share": "Compartir un roadmap existente",
+      "new": "Crear un roadmap desde cero",
+      "clone": "Clonar un roadmap existente",
+      "roadmap": "Roadmap",
+      "cloneSource": "Roadmap para clonar",
+      "name": "Nombre del nuevo roadmap",
+      "unassignedWarning": "Los estudiantes sin grupo pueden dejar de ver los roadmaps compartidos mientras esté activo el filtro por grupo.",
+      "confirm": "Continuar",
+      "saving": "Guardando…",
+      "failure": "No se pudo completar la configuración. Podés reintentar los pasos pendientes.",
+      "partialFailure": "Falló una operación; no se repetirá la creación o clonación ya completada.",
+      "pending": "Se reintentarán los pasos pendientes.",
+      "steps": {
+        "share": "Se actualizó el acceso al roadmap compartido",
+        "settings": "Se habilitaron varios roadmaps",
+        "create": "Se creó el roadmap nuevo",
+        "clone": "Se clonó el roadmap",
+        "scope": "Se configuró el progreso por roadmap",
+        "assignment": "Se asignó el roadmap nuevo al grupo",
+        "sharedRoadmaps": "Se restringieron los roadmaps compartidos"
+      }
     }
   },
   "courseBuilder": {
@@ -19344,12 +19533,6 @@
     }
   },
   "inventoryRm": {
-    "status": {
-      "AVAILABLE": "disponible",
-      "EQUIPPED": "equipado",
-      "RESERVED": "reservado",
-      "CONSUMED": "consumido"
-    },
     "error": {
       "notEnrolledTitle": "No estás inscripto en este curso",
       "notEnrolledBody": "Por eso no hay inventario para mostrar. Si creés que es un error, avisale al profesor del curso.",
@@ -19360,17 +19543,46 @@
     },
     "title": "MI INVENTARIO",
     "lives": "{{ current }} de {{ max }} vidas",
-    "tally": "{{ free }} libres · {{ reserved }} reservadas · {{ coins }} monedas",
+    "livesCurrent": "{{ current }} vidas",
+    "livesOver": "{{ current }} vidas (el máximo del curso ahora es {{ max }})",
+    "tally": "{{ free }} disponibles · {{ reserved }} reservadas · {{ coins }} monedas",
+    "board": {
+      "title": "Mi mochila",
+      "hint": "Tocá un ítem para sumarlo a tu equipo. Pasá el mouse o enfocalo para ver qué hace.",
+      "appliesTo": "Sirve en: {{ scope }}",
+      "owned": "Tenés {{ count }}",
+      "inTeam": "En tu equipo: {{ count }}",
+      "total": "{{ items }} ítems distintos · {{ units }} unidades",
+      "tipPress": "Tocá para sumarlo a tu equipo o sacarlo.",
+      "tipMore": "Tocá para sumar otra unidad.",
+      "tipFull": "Tu equipo está lleno. Sacá un ítem para sumar este.",
+      "tipRemove": "Tocá para sacarlo de tu equipo.",
+      "tipLocked": "Tus datos están desactualizados. Tocá «volver a intentar» arriba para actualizarlos.",
+      "type": "Tipo de desafío",
+      "typeAny": "Todos"
+    },
+    "dock": {
+      "lives": "Vidas",
+      "team": "Tu equipo · {{ count }}",
+      "teamHint": "Tocá un ítem del equipo para sacar una unidad.",
+      "teamEmpty": "Todavía no elegiste ítems.",
+      "full": "Tu equipo está lleno. Sacá un ítem para sumar otro.",
+      "stale": "Tus datos están desactualizados. Tocá «volver a intentar» para actualizarlos y poder equipar.",
+      "equip": "Equipar ({{ count }})",
+      "saveTeam": "Guardar equipo",
+      "saving": "Guardando..."
+    },
+    "equipErrorTitle": "No se pudo equipar",
+    "equipSomeGone": "Alguna unidad ya no estaba disponible (por ejemplo, está en uso en un desafío) y no se equipó. El resto se guardó.",
+    "equipTooMany": "Mientras tanto se equipó algo desde otro lado y tu equipo ya no entra en la mochila. No se cambió nada: sacá un ítem y probá de nuevo.",
+    "noneToEquipTitle": "No tenés ítems para equipar ahora",
+    "noneToEquipBody": "Los ítems que están en uso o que ya se gastaron no aparecen acá.",
     "staleTitle": "Datos desactualizados",
     "staleDefault": "Accounting no respondió; se muestra la última información conocida.",
     "lastRead": "Última lectura: {{ at }}",
     "retry": "volver a intentar",
     "emptyTitle": "Todavía no tenés ítems",
     "emptyBody": "Los ítems se consiguen completando desafíos.",
-    "state": "Estado",
-    "type": "Tipo",
-    "appliesTo": "Aplica a",
-    "uses": "Usos",
     "page": "INVENTARIO",
     "back": "◀ Volver",
     "loading": "Cargando inventario...",
@@ -19436,7 +19648,8 @@
       "cooldown": "Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.",
       "unavailable": "El servicio de desafíos no responde en este momento. Probá de nuevo en unos segundos.",
       "generic": "Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.",
-      "gitNotConfigured": "Debés configurar tu cuenta de {{ provider }} primero."
+      "gitNotConfigured": "Debés configurar tu cuenta de {{ provider }} primero.",
+      "preparing": "Este desafío todavía se está preparando. Probá de nuevo en uno o dos minutos."
     }
   },
   "workspaceStatus": {
@@ -22353,7 +22566,8 @@
       "pointsSum": "Los puntos suman {{ total }}: tienen que sumar exactamente 100 para poder guardar.",
       "review": "Revisar",
       "moreErrors": "…y {{ count }} más",
-      "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar)."
+      "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar).",
+      "stateBannerAria": "Estado del YAML"
     },
     "limitsEdit": {
       "title": "Perfil y límites",
@@ -24131,6 +24345,8 @@
     },
     "respond": {
       "sectionLabel": "Sección {{ n }}",
+      "subtitle": "{{ subject }} • UTN FRC",
+      "subtitleFallback": "Universidad Tecnológica Nacional",
       "successAllToastBody": "Muchas gracias por tu evaluación. Has completado todas las encuestas obligatorias.",
       "title": "Encuesta de Satisfacción",
       "loading": "Cargando formulario de evaluación...",
@@ -24150,7 +24366,8 @@
       "successToastBody": "Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.",
       "errorToastTitle": "No pudimos enviar tu evaluación",
       "errorToastBody": "Tus respuestas no se perdieron. Revisá tu conexión y volvé a intentar.",
-      "noCohort": "Identificador de cohorte no especificado."
+      "noCohort": "Identificador de cohorte no especificado.",
+      "scaleHint": "Calificá de 1 a 5 estrellas"
     },
     "matrix": {
       "label": "Matriz de evaluación",
@@ -24299,7 +24516,7 @@
       "backendReason": "Motivo del backend:",
       "needsRubric": "El evaluador LLM necesita una rúbrica guardada para este desafío. Guardá los criterios primero y volvé a intentar.",
       "preparingTitle": "Revisá la rúbrica LLM antes de activarla",
-      "preparingBody": "El evaluador sigue en el motor interno. Ajustá los criterios y guardá la rúbrica: al guardarla se activa el evaluador LLM para los intentos nuevos.",
+      "preparingBody": "El evaluador sigue en el motor interno. Ajustá los criterios y guardá la rúbrica: después vas a revisar y aprobar el prompt, y recién ahí se activa el evaluador LLM para los intentos nuevos.",
       "activated": "Evaluador LLM activado para los intentos nuevos.",
       "deactivated": "El desafío vuelve al motor interno.",
       "unsavedTitle": "Guardá o descartá los cambios de la rúbrica primero",
@@ -24384,6 +24601,13 @@
       "chartSummary": "{{ count }} valores, máximo {{ max }}",
       "labelColumn": "Categoría",
       "valueColumn": "Valor",
+      "views": {
+        "donut": "Torta",
+        "barVertical": "Barras",
+        "barHorizontal": "Horizontal",
+        "line": "Línea",
+        "table": "Tabla accesible"
+      },
       "actions": {
         "exportCsv": "Descargar CSV",
         "refresh": "Actualizar datos",
@@ -24540,6 +24764,36 @@
       "valueAxisLabel": "Eje de valores",
       "categoryAxisLabel": "Categorías"
     }
+  },
+  "roadmapSetup": {
+    "title": "Configurar roadmaps",
+    "lead": "Elegí quién ve cada roadmap del curso.",
+    "back": "Volver a roadmaps",
+    "open": "Configurar roadmaps",
+    "noGroupsTitle": "Todavía no hay grupos",
+    "noGroupsBody": "Podés crear un roadmap compartido y agregar grupos más adelante.",
+    "groupsLink": "Ir a Grupos",
+    "modeLabel": "Distribución de roadmaps",
+    "shared": "Uno compartido",
+    "perGroup": "Uno por grupo",
+    "adding": "El curso ya tiene roadmaps. Agregá los que necesites.",
+    "primary": "Roadmap principal",
+    "roadmap": "Roadmap",
+    "name": "Nombre",
+    "assignment": "Grupos que lo ven",
+    "allGroups": "Todos los grupos",
+    "uncoveredTitle": "Hay grupos sin roadmap",
+    "failure": "No se completó todo. Se conservaron los avances; reintentá para completar lo pendiente.",
+    "done": "asignado",
+    "pendingAssignment": "pendiente de asignación",
+    "pendingCreate": "pendiente de creación",
+    "add": "Agregar roadmap",
+    "saving": "Guardando…",
+    "confirm": "Confirmar",
+    "confirmTitle": "¿Configurar estos roadmaps?",
+    "confirmMessage": "Se crearán los roadmaps seleccionados para el curso.",
+    "loadErrorTitle": "No pudimos cargar los roadmaps y los grupos",
+    "loadErrorBody": "Probá de nuevo en unos segundos."
   },
   "wellbeing": {
     "title": "Estado de Salud del Alumno",
@@ -24798,7 +25052,8 @@
         "retiredLanguage": "El lenguaje importado está retirado; elegí uno vigente antes de guardar.",
         "retiredModality": "La modalidad importada está retirada; elegí una vigente antes de guardar.",
         "unknownLanguage": "El lenguaje importado no está en el catálogo; elegí uno vigente antes de guardar.",
-        "unknownModality": "La modalidad importada no está en el catálogo; elegí una vigente antes de guardar."
+        "unknownModality": "La modalidad importada no está en el catálogo; elegí una vigente antes de guardar.",
+        "unknownFrontend": "El frontend importado no está disponible para este lenguaje; se seleccionó «Ninguno»."
       },
       "dropTitle": "Arrastrá el .json acá",
       "dropOrChoose": "o elegilo",
@@ -25094,6 +25349,68 @@
     "table": {
       "actions": "Acciones",
       "empty": "Sin resultados"
+    }
+  },
+  "llmPromptApproval": {
+    "title": "Revisá y aprobá el prompt de corrección",
+    "subtitle": "Esto es lo que se le envía a la IA para corregir las entregas de este desafío.",
+    "close": "Cerrar",
+    "later": "Ahora no",
+    "approve": "Aprobar este prompt",
+    "approving": "Aprobando…",
+    "approved": "Prompt aprobado. El evaluador LLM ya puede usarse en este desafío.",
+    "confirm": "Leí el prompt completo y estoy de acuerdo",
+    "confirmHint": "Aprobás esta versión exacta. Si cambiás la rúbrica, vas a tener que aprobarla de nuevo.",
+    "private": "Solo lo ves vos",
+    "template": "Plantilla: {{ version }}",
+    "fingerprint": "Huella: {{ value }}…",
+    "why": {
+      "title": "Por qué tenés que aprobarlo",
+      "body": "El evaluador LLM corrige con este prompt. Hasta que lo apruebes no se puede activar ni empezar intentos nuevos con LLM. Aprobar no cambia tu rúbrica ni los intentos que ya existen."
+    },
+    "stale": {
+      "title": "La rúbrica cambió mientras revisabas",
+      "body": "Cargamos la versión más reciente. Revisala de nuevo antes de aprobar: no se aprobó nada de la anterior."
+    },
+    "empty": {
+      "title": "Todavía no hay una rúbrica guardada",
+      "body": "Guardá los criterios del evaluador LLM primero. Después vas a poder revisar y aprobar el prompt."
+    },
+    "document": {
+      "label": "Prompt completo",
+      "intro": "Este es el prompt completo, escrito en Markdown, tal como lo lee la IA. Lo único que cambia en cada corrección son los datos de la última sección.",
+      "rules": "Reglas de la plataforma",
+      "criteria": "Qué tiene que evaluar",
+      "guidance": "Tus instrucciones privadas",
+      "data": "Datos de cada corrección",
+      "dataBody": "A cada corrección se le suman estos datos, que completa el sistema con lo que entregó el alumno y con el resultado de sus pruebas:"
+    },
+    "criteria": {
+      "weight": "Peso {{ weight }} %"
+    },
+    "placeholders": {
+      "attempt_language": "Lenguaje del alumno",
+      "attempt_frozen_statement": "Consigna del desafío",
+      "attempt_file_path": "Nombre de cada archivo",
+      "attempt_file_content": "Código de cada archivo",
+      "sandbox_tests_total": "Pruebas ejecutadas",
+      "sandbox_case_outcomes_reported": "Casos de prueba informados",
+      "sandbox_case_outcomes_passed": "Casos que pasaron",
+      "sandbox_case_outcomes_timed_out": "Casos que excedieron el tiempo",
+      "refactoring": "Medida de refactorización"
+    },
+    "errors": {
+      "loadTitle": "No pudimos cargar el prompt",
+      "loadBody": "No se pudo leer el prompt guardado. Probá de nuevo.",
+      "retry": "Reintentar",
+      "approve": "No se pudo aprobar el prompt. Probá de nuevo.",
+      "forbidden": "Solo quien creó el desafío puede aprobar su prompt."
+    },
+    "pending": {
+      "title": "Falta aprobar el prompt",
+      "activateBody": "El evaluador LLM no se activa hasta que apruebes el prompt. Mientras tanto el desafío sigue con el motor interno.",
+      "keepBody": "Los intentos nuevos de este desafío no pueden empezar hasta que apruebes el prompt de la rúbrica guardada.",
+      "review": "Revisar y aprobar"
     }
   }
 }

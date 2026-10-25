@@ -1,6 +1,6 @@
 import '@angular/compiler';
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
-import { Injector, signal } from '@angular/core';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -8,18 +8,11 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { DirectoryUser } from './admin-support.models';
 import { AdminSupportService } from './admin-support.service';
+import { PlatformDirectoryService } from './platform-directory.service';
 
 class HttpGenericServiceStub {
-  readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
   postEndpoint = '';
   postBody: unknown;
-
-  resource<T>(
-    urlOrRequestFn: () => string | HttpResourceRequest | undefined,
-  ): HttpResourceRef<T | undefined> {
-    this.capturedRequestFns.push(urlOrRequestFn);
-    return {} as HttpResourceRef<T | undefined>;
-  }
 
   post<T>(endpoint: string, body: unknown): Observable<T> {
     this.postEndpoint = endpoint;
@@ -34,23 +27,21 @@ describe('AdminSupportService', () => {
 
   beforeEach(() => {
     httpStub = new HttpGenericServiceStub();
-    const injector = Injector.create({
+    TestBed.configureTestingModule({
       providers: [
-        AdminSupportService,
         { provide: HttpGenericService, useValue: httpStub },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'admin-1' }) } },
+        {
+          provide: PlatformDirectoryService,
+          useValue: { users: (): Observable<DirectoryUser[]> => of([]) },
+        },
       ],
     });
-    service = injector.get(AdminSupportService);
+    service = TestBed.inject(AdminSupportService);
   });
 
   afterEach(() => {
-    // no shared state between tests
-  });
-
-  it('reads the platform directory from GET /users', () => {
-    const request = httpStub.capturedRequestFns[0]() as HttpResourceRequest;
-    expect(request.url).toBe('/users');
+    TestBed.resetTestingModule();
   });
 
   it('posts the actor, peer and course the backend OpenConversationRequest reads', () => {

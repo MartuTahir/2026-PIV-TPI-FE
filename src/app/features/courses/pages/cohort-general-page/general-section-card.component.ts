@@ -77,6 +77,7 @@ export class GeneralSectionCardComponent {
   readonly subsectionsByParent = input<(parentId: string) => readonly SectionResponse[]>(() => []);
   readonly canWrite = input(false);
   readonly studentView = input(false);
+  readonly roadmapOnly = input(false);
   /** The section or subsection whose completion request is in flight. */
   readonly completingSectionId = input<string | null>(null);
   /** Nodes identified by the backend as completion prerequisites. */
@@ -223,7 +224,7 @@ export class GeneralSectionCardComponent {
       );
     }
 
-    const unit = this.store?.unitOfCourseSection(this.section().title);
+    const unit = this.store?.unitOfCourseSection(this.section().title, this.section().id);
     // Published resources of Courses, the ones the section lists; null while they load.
     const readyResources = resourceCountOf(this.resourceCounts(), this.section().id);
     if (unit) {
@@ -285,6 +286,7 @@ export class GeneralSectionCardComponent {
 
   canToggleCompletion(section: SectionResponse): boolean {
     return (
+      !this.roadmapOnly() &&
       this.studentView() &&
       !this.isLocked(section) &&
       section.isCompletionPrerequisite === true &&
@@ -404,7 +406,9 @@ export class GeneralSectionCardComponent {
       return;
     }
     // A resource opens the node dialog on a new reading; outside the roadmap, its resources page.
-    if (item.id === 'add-resource' && resources.addContent()) return;
+    if (item.id === 'add-resource') {
+      if (resources.addContent() || this.roadmapOnly()) return;
+    }
     this.action.emit({ section, item });
   }
 
@@ -425,6 +429,25 @@ export class GeneralSectionCardComponent {
   sectionActionItems(section: SectionResponse): GenericMenuItem[] {
     this.i18n.lang();
     const disabled = this.mutatingId() === section.id;
+    if (this.roadmapOnly()) {
+      return [
+        { id: 'edit', label: this.i18n.t('courses.sectionCard.menu.edit'), disabled },
+        { id: 'unit-rules', label: this.i18n.t('courses.sectionCard.menu.unitRules'), disabled },
+        {
+          id: 'visibility',
+          label: this.i18n.t(
+            section.isVisible ? 'courses.sectionCard.menu.hide' : 'courses.sectionCard.menu.show',
+          ),
+          disabled,
+        },
+        {
+          id: 'delete',
+          label: this.i18n.t('courses.sectionCard.menu.delete'),
+          disabled,
+          danger: true,
+        },
+      ];
+    }
     return [
       { id: 'view', label: this.i18n.t('courses.sectionCard.menu.view'), disabled },
       { id: 'settings', label: this.i18n.t('courses.sectionCard.menu.settings'), disabled },
