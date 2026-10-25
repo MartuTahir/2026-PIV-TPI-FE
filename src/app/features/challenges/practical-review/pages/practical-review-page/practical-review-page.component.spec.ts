@@ -591,6 +591,7 @@ describe('PracticalReviewPageComponent', () => {
     http
       .expectOne(req => req.url.endsWith('/review-mark'))
       .flush(null, { status: 204, statusText: 'No Content' });
+    await tick();
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
@@ -1603,6 +1604,207 @@ describe('PracticalReviewPageComponent', () => {
     });
   });
 
+  describe('SQL submission review', () => {
+    const sql = "  SELECT name, 'CamelCase' AS label\nFROM students;\n-- saved answer\n";
+    const answer = (id = 'a1', script: string | null = sql): Record<string, unknown> => ({
+      attempt_id: id,
+      challenge_id: 'c1',
+      challenge_type: 'SQL_QUERY',
+      source: 'SELECT starter;',
+      answer: { sql: script },
+      revision: 4,
+      status: 'SUBMITTED',
+      submitted_at: '2026-10-09T10:00:00Z',
+    });
+    const openSql = async (tab = 'technical', withoutCorrection = false): Promise<void> => {
+      challengeBody = { id: 'c1', language: 'SQL', type: 'SQL_QUERY' };
+      await open({ tab, courseId: 'course' });
+      http
+        .expectOne(REVIEW('a1'))
+        .flush(
+          review(
+            DELIVERED,
+            withoutCorrection
+              ? { feedback_state: 'NO_HISTORICAL_REFERENCE', correction: null }
+              : {},
+          ),
+        );
+      await answerList();
+      await tick();
+      if (withoutCorrection) {
+        http.match('/api/practical-challenge/attempts/a1').forEach(request =>
+          request.flush({
+            id: 'a1',
+            practical_challenge_id: 'c1',
+            resolution_mode: 'INLINE',
+          }),
+        );
+        await tick();
+      }
+      http.expectOne(PRACTICAL('a1', 'inline/result')).flush({
+        attempt_id: 'a1',
+        status: 'GRADED',
+        quality: 100,
+        items: [{ item_id: 'sql', correct: true }],
+      });
+      await tick();
+    };
+    const expectNoProjectReads = (): void => {
+      http.expectNone(req => /\/submission(?:\/|$)|\/code-reviews|\/ai-evaluation/.test(req.url));
+      http.expectNone(req => req.method !== 'GET');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-submission-code-viewer'),
+      ).toBeNull();
+    };
+
+    it('shows the exact closed answer as read-only SQL without Git, diffs or execution', async () => {
+      await openSql();
+      expect(text()).toContain('practicalReview.sql.loading');
+      http.expectOne(PRACTICAL('a1', 'inline')).flush(answer());
+      await tick();
+      const block = (fixture.nativeElement as HTMLElement).querySelector('generic-code-block');
+      expect(block?.textContent).toContain(sql);
+      expect(block?.textContent).not.toContain('SELECT starter;');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          'textarea, input, [contenteditable="true"]',
+        ),
+      ).toBeNull();
+      expect(fixture.componentInstance.panels().map(panel => panel.id)).toEqual([
+        'summary',
+        'technical',
+      ]);
+      expectNoProjectReads();
+    });
+
+    it('resolves a hidden-tab link to summary, keeps SQL feedback and course context', async () => {
+      await openSql('review');
+      expect(fixture.componentInstance.activeTab()).toBe('summary');
+      expect(fixture.componentInstance.backUrl()).toBe('/courses/course/my-attempts');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '#student-review-panel-summary app-inline-result',
+        ),
+      ).not.toBeNull();
+      http.expectNone(PRACTICAL('a1', 'inline'));
+      expectNoProjectReads();
+    });
+
+    it('keeps inline SQL feedback in summary when there is no engine correction', async () => {
+      await openSql('summary', true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '#student-review-panel-summary app-inline-result',
+        ),
+      ).not.toBeNull();
+      expectNoProjectReads();
+    });
+
+    it('does not read the SQL answer or grade while Motor withholds the result', async () => {
+      challengeBody = { id: 'c1', language: 'SQL', type: 'SQL_QUERY' };
+      await open({ tab: 'technical' });
+      http.expectOne(REVIEW('a1')).flush(review({ ...DELIVERED, score: null, verdict: null }));
+      await answerList();
+      await tick();
+      expect(fixture.componentInstance.view()).toBe('hidden');
+      http.expectNone(PRACTICAL('a1', 'inline'));
+      http.expectNone(PRACTICAL('a1', 'inline/result'));
+      expectNoProjectReads();
+    });
+
+    it('distinguishes HTTP failure from an absent answer and retries the read', async () => {
+      await openSql();
+      http.expectOne(PRACTICAL('a1', 'inline')).flush({}, { status: 500, statusText: 'Failed' });
+      await tick();
+      expect(text()).toContain('practicalReview.sql.failedBody');
+      expect(text()).not.toContain('practicalReview.sql.absentBody');
+      const retry = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-callout button'),
+      ).find(button => button.textContent?.includes('practicalReview.retry')) as HTMLButtonElement;
+      retry.click();
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'inline')).flush(answer('a1', null));
+      await tick();
+      expect(text()).toContain('practicalReview.sql.absentBody');
+      expect(text()).not.toContain('practicalReview.sql.failedBody');
+      expectNoProjectReads();
+    });
+
+    it('does not substitute the starter or an answer that is still open', async () => {
+      await openSql();
+      http.expectOne(PRACTICAL('a1', 'inline')).flush({ ...answer(), status: 'IN_PROGRESS' });
+      await tick();
+      expect(fixture.componentInstance.submittedSql()).toBeNull();
+      expect(text()).not.toContain('SELECT starter;');
+      expect(text()).toContain('practicalReview.sql.absentBody');
+    });
+
+    it('reads the closed last autosave after deadline without submitting or running it', async () => {
+      await openSql();
+      http.expectOne(PRACTICAL('a1', 'inline')).flush({
+        ...answer(),
+        deadline: '2026-10-09T10:00:00Z',
+        saved_at: '2026-10-09T09:59:58Z',
+      });
+      await tick();
+      expect(fixture.componentInstance.submittedSql()).toBe(sql);
+      expectNoProjectReads();
+    });
+
+    it('cancels the answer read when the screen is destroyed', async () => {
+      await openSql();
+      const pending = http.expectOne(PRACTICAL('a1', 'inline'));
+      fixture.destroy();
+      expect(pending.cancelled).toBe(true);
+    });
+
+    it('cancels the prior read on navigation and rejects a mismatched attempt response', async () => {
+      await openSql();
+      const pending = http.expectOne(PRACTICAL('a1', 'inline'));
+      attemptParam.next(convertToParamMap({ attemptId: 'a2' }));
+      await tick();
+      expect(pending.cancelled).toBe(true);
+      expect(fixture.componentInstance.submittedSql()).toBeNull();
+      http.expectOne(REVIEW('a2')).flush(review({ ...DELIVERED, attempt_id: 'a2' }));
+      await tick();
+      await tick();
+      http
+        .expectOne(PRACTICAL('a2', 'inline/result'))
+        .flush({ attempt_id: 'a2', status: 'GRADED', items: [] });
+      http.expectOne(PRACTICAL('a2', 'inline')).flush(answer('a1'));
+      http
+        .match(req => req.url.includes('/review-mark'))
+        .forEach(req => req.flush(null, { status: 204, statusText: 'No Content' }));
+      await tick();
+      expect(fixture.componentInstance.submittedSql()).toBeNull();
+      expect(text()).not.toContain(sql);
+      expectNoProjectReads();
+    });
+
+    it('drops the previous query while loading another attempt', async () => {
+      await openSql();
+      http.expectOne(PRACTICAL('a1', 'inline')).flush(answer());
+      await tick();
+      expect(fixture.componentInstance.submittedSql()).toBe(sql);
+      attemptParam.next(convertToParamMap({ attemptId: 'a2' }));
+      await tick();
+      expect(fixture.componentInstance.submittedSql()).toBeNull();
+      expect(text()).not.toContain(sql);
+      http.expectOne(REVIEW('a2')).flush(review({ ...DELIVERED, attempt_id: 'a2' }));
+      await tick();
+      await tick();
+      http
+        .expectOne(PRACTICAL('a2', 'inline/result'))
+        .flush({ attempt_id: 'a2', status: 'GRADED', items: [] });
+      http.expectOne(PRACTICAL('a2', 'inline')).flush(answer('a2', 'SELECT 2;'));
+      http
+        .match(req => req.url.includes('/review-mark'))
+        .forEach(req => req.flush(null, { status: 204, statusText: 'No Content' }));
+      await tick();
+      expect(fixture.componentInstance.submittedSql()).toBe('SELECT 2;');
+    });
+  });
+
   describe('inline attempts', () => {
     const missing = { status: 404, statusText: 'Not Found' };
 
@@ -1670,6 +1872,26 @@ describe('PracticalReviewPageComponent', () => {
       http.expectOne(STUDENT_REVIEWS).flush({ published: [] });
       await tick();
     };
+
+    it.each(['JAVA', 'JAVASCRIPT'])(
+      'preserves project tabs and code reads for %s',
+      async language => {
+        challengeBody = { id: 'c1', language, type: 'ALGORITHMS' };
+        await openCode();
+        http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+        await tick();
+        expect(fixture.componentInstance.panels().map(panel => panel.id)).toEqual([
+          'summary',
+          'review',
+          'technical',
+        ]);
+        expect(
+          (fixture.nativeElement as HTMLElement).querySelector('app-submission-code-viewer'),
+        ).not.toBeNull();
+        http.expectNone(PRACTICAL('a1', 'inline'));
+        http.expectNone(PRACTICAL('a1', 'inline/result'));
+      },
+    );
 
     it('loads the changes only when the section is opened, and the files only on request', async () => {
       await openReady();

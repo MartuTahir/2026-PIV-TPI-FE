@@ -62,15 +62,21 @@
           @case ('summary') {
             @if (view() === 'ready') {
               <ng-container [ngTemplateOutlet]="scoreSummary" />
+              @if (isSqlReview()) {
+                <ng-container [ngTemplateOutlet]="reviewMarkContent" />
+                <ng-container [ngTemplateOutlet]="feedbackContent" />
+              }
               @if (!isTeacher && reviewMarkData()) {
                 <generic-callout tone="warning" [title]="'practicalReview.tabs.markNotice' | t">
                   {{ 'practicalReview.tabs.markNoticeBody' | t }}
                 </generic-callout>
               }
               <div class="tab-actions">
-                <generic-button variant="primary" (click)="selectTab('review')">
-                  {{ 'practicalReview.tabs.openReview' | t }}
-                </generic-button>
+                @if (!isSqlReview()) {
+                  <generic-button variant="primary" (click)="selectTab('review')">
+                    {{ 'practicalReview.tabs.openReview' | t }}
+                  </generic-button>
+                }
                 @if (hasDelivery()) {
                   <generic-button variant="secondary" (click)="selectTab('technical')">
                     {{
@@ -109,7 +115,9 @@
           @case ('technical') {
             @if (canInspectSubmission()) {
               <ng-container [ngTemplateOutlet]="codeContent" />
-              <ng-container [ngTemplateOutlet]="runContent" />
+              @if (!isSqlReview()) {
+                <ng-container [ngTemplateOutlet]="runContent" />
+              }
             }
           }
           @case ('telemetry') {
@@ -316,7 +324,47 @@
           }
         </dl>
       }
-      @if (codeOpen()) {
+      @if (codeOpen() && !isTeacher && codeChallenge.error()) {
+        <generic-callout tone="danger" [title]="'practicalReview.sql.failed' | t">
+          {{ 'practicalReview.sql.failedBody' | t }}
+          <generic-button action variant="secondary" size="sm" (click)="codeChallenge.reload()">
+            {{ 'practicalReview.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (codeOpen() && !isTeacher && codeChallenge.isLoading()) {
+        <generic-skeleton variant="text" [lines]="4" />
+      } @else if (codeOpen() && isSqlReview()) {
+        <section [attr.aria-busy]="sqlAnswerResource.isLoading()" aria-live="polite">
+          @if (sqlAnswerResource.isLoading()) {
+            <p role="status">{{ 'practicalReview.sql.loading' | t }}</p>
+            <generic-skeleton variant="text" [lines]="4" />
+          } @else if (sqlAnswerResource.error()) {
+            <generic-callout tone="danger" [title]="'practicalReview.sql.failed' | t">
+              {{ 'practicalReview.sql.failedBody' | t }}
+              <generic-button
+                action
+                variant="secondary"
+                size="sm"
+                (click)="sqlAnswerResource.reload()"
+              >
+                {{ 'practicalReview.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          } @else if (submittedSql(); as sql) {
+            <generic-code-block
+              [code]="sql"
+              language="sql"
+              [filename]="'practicalReview.sql.filename' | t"
+              [showCopyButton]="false"
+            />
+          } @else {
+            <generic-empty-state
+              [title]="'practicalReview.sql.absent' | t"
+              [description]="'practicalReview.sql.absentBody' | t"
+            />
+          }
+        </section>
+      } @else if (codeOpen()) {
         <app-submission-code-viewer
           [(view)]="codeView"
           [languageCode]="codeLanguage()"

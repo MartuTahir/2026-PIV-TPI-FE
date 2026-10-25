@@ -614,6 +614,14 @@
     "relogin": "Iniciar sesión"
   },
   "practicalReview": {
+    "sql": {
+      "loading": "Cargando la consulta entregada…",
+      "failed": "No se pudo cargar la consulta",
+      "failedBody": "La consulta no se pudo recuperar. Reintentá para volver a cargarla.",
+      "filename": "Consulta entregada.sql",
+      "absent": "Sin consulta entregada",
+      "absentBody": "Este intento no tiene una consulta SQL guardada al entregar."
+    },
     "tabs": {
       "summary": {
         "title": "Resumen",
