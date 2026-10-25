@@ -42,12 +42,7 @@ import {
 import { ImportRow } from '../../data-access/import/parse-import';
 import { testTreeFromFiles } from '../../data-access/test-tree/test-tree-from-files';
 import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
-import {
-  UndoEntry,
-  captureSnapshot,
-  popUndo,
-  pushUndo,
-} from '../../data-access/undo/undo-manager';
+import { UndoEntry, captureSnapshot, popUndo, pushUndo } from '../../data-access/undo/undo-manager';
 import { errorsForTarget } from '../../data-access/validation/field-error-map';
 import {
   CardServerErrorField,
@@ -530,7 +525,7 @@ export class TestCardsSectionComponent {
     );
     this.store.batchUpdateCards(
       updates.map(row => ({
-        uid: row.existingCardUid as string,
+        uid: row.existingCardUid!,
         patch: {
           name: row.name,
           className: row.className,

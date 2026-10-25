@@ -262,36 +262,40 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 }}
               </span>
             </div>
-            <div class="action-group action-group-save" data-testid="action-group-save">
-              @if (headerHint(); as hint) {
-                <span id="save-hint" class="save-hint" data-testid="save-disabled-reason">
-                  {{ hint }}
-                </span>
-              }
-              <generic-button
-                variant="ghost"
-                size="md"
-                [disabled]="!headerDirty() || headerSaving()"
-                (click)="cancelHeader()"
-              >
-                {{ 'practicalAuthoringV2.cancel' | t }}
-              </generic-button>
-              <button
-                genericButton
-                type="button"
-                variant="primary"
-                size="md"
-                class="save-button"
-                [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
-                [attr.aria-describedby]="headerHint() ? 'save-hint' : null"
-                [disabled]="saveNativeDisabled()"
-                (click)="saveHeader()"
-              >
-                {{
-                  (headerSaving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.save') | t
-                }}
-              </button>
-            </div>
+            <!-- The execution tab saves from its own bar, so the header has no second save button there. -->
+            @if (activeTab() !== 'execution') {
+              <div class="action-group action-group-save" data-testid="action-group-save">
+                @if (headerHint(); as hint) {
+                  <span id="save-hint" class="save-hint" data-testid="save-disabled-reason">
+                    {{ hint }}
+                  </span>
+                }
+                <generic-button
+                  variant="ghost"
+                  size="md"
+                  [disabled]="!headerDirty() || headerSaving()"
+                  (click)="cancelHeader()"
+                >
+                  {{ 'practicalAuthoringV2.cancel' | t }}
+                </generic-button>
+                <button
+                  genericButton
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  class="save-button"
+                  [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
+                  [attr.aria-describedby]="headerHint() ? 'save-hint' : null"
+                  [disabled]="saveNativeDisabled()"
+                  (click)="saveHeader()"
+                >
+                  {{
+                    (headerSaving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.save')
+                      | t
+                  }}
+                </button>
+              </div>
+            }
           </div>
         </header>
         <generic-tabs
@@ -602,11 +606,9 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 [gradingYaml]="file.content"
                 [testFiles]="draftFiles()"
                 [publishedGradingYaml]="publishedGradingYamlPreview()"
-                [publishState]="publishState()"
                 [testsScope]="testsScope()"
                 (gradingYamlChange)="editContent($event, file.path)"
                 (saveRequested)="saveFromExecution($event)"
-                (publish)="publishCorrection()"
               />
             } @else {
               <generic-callout tone="warning" [title]="'autoGrading.missingFileTitle' | t">

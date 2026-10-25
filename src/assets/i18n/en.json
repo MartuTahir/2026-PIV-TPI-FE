@@ -20603,15 +20603,15 @@
     "title": "Execution and limits",
     "tab": "Execution and limits",
     "missingFileTitle": "Configuration not available",
-    "missingFileDescription": "The tests/grading.yml file was not found in the draft.",
+    "missingFileDescription": "The file tests/grading.yml was not found in the draft. Add it from the Content tab to configure the execution.",
     "invalidYamlTitle": "Invalid YAML file",
-    "invalidYamlDescription": "The tests/grading.yml file contains errors or is not a valid mapping.",
+    "invalidYamlDescription": "The file tests/grading.yml has format errors. Fix it in the Content tab and come back to this tab.",
     "loading": "Loading profiles...",
-    "errorTitle": "Error loading profiles",
-    "errorDescription": "Could not connect to the service.",
+    "errorTitle": "The execution profiles could not be loaded",
+    "errorDescription": "We could not reach the Sandbox. Check your connection and try again.",
     "retry": "Retry",
     "emptyTitle": "No profiles available",
-    "emptyDescription": "No profiles found.",
+    "emptyDescription": "The Sandbox offers no execution profiles right now. Try again later.",
     "profile": "Execution profile",
     "profilePlaceholder": "Select a profile",
     "configure": "Configure",
@@ -20631,20 +20631,20 @@
       },
       "tests": {
         "title": "Tests",
-        "step1": "A test is a group of tests from the challenge's private tests that are graded together and are worth a score.",
+        "step1": "A test groups challenge tests that are graded together and are worth a part of the 100 points.",
         "step2": "On each submission, the Sandbox runs the tests on the student's code and adds up the score earned in each one.",
         "step3": "The scores of all the tests must add up to exactly 100."
       },
       "scoring": {
         "title": "Scoring mode",
-        "step1": "The scoring mode sets how the test's score is computed from its tests.",
-        "step2": "Proportional: gives the share of the score that matches the passed tests (for example, 3 out of 4 give 75%).",
-        "step3": "All or nothing: gives the full score only if every test passes; if one fails, it gives 0."
+        "step1": "Proportional: the student earns points according to how many methods of the test pass. If 3 of 4 pass, they get 75 %.",
+        "step2": "All or nothing: the test only adds its points if all its methods pass."
       },
       "visibility": {
-        "title": "Visibility for the student",
-        "step1": "It sets how much of this test's result the student sees.",
-        "step2": "It lets you have hidden tests: with \"score only\", the student cannot tell what is checked from the test names."
+        "title": "What the student sees",
+        "step1": "All the detail: they see each method and whether it passed or failed.",
+        "step2": "Only whether it passed or failed: they see the result of the test, without the detail of each method.",
+        "step3": "Only the score: they see how many points they got. Useful for tests you do not want them to be able to guess."
       },
       "id": {
         "title": "ID",
@@ -20653,20 +20653,14 @@
       },
       "classMethods": {
         "title": "Test class and methods",
-        "step1": "The test class is a JUnit class from the private tests of the challenge template.",
-        "step2": "With \"Métodos específicos de una clase\" you choose which @Test methods count for this test; with \"Clase completa\" all the tests of the class run.",
+        "step1": "The test class is a class of the private tests of the challenge template.",
+        "step2": "In \"Methods\" you choose which of that class count for this test.",
         "step3": "If the class is not in the list, you can type its name by hand."
       },
       "limits": {
         "title": "Execution limits",
         "step1": "They are the maximum time and memory each run of the tests gets.",
         "step2": "Pick one of the preset values or type your own, up to the maximum the profile allows."
-      },
-      "dryRun": {
-        "title": "Try with the model solution",
-        "step1": "It runs your configuration against the model solution, without saving anything or affecting grades.",
-        "step2": "It is asynchronous: it can take up to a minute, and each challenge has a limit of tries per hour.",
-        "step3": "To publish, the try must score 100/100 with the current configuration."
       },
       "target": {
         "title": "Execution target",
@@ -20682,23 +20676,24 @@
     "limitOther": "Other",
     "limitMaxTimeout": "The profile maximum is {{ n }} s.",
     "limitMaxMemory": "The profile maximum is {{ n }} MB.",
+    "limitMaxHint": "max. {{ n }} {{ unit }}",
     "limitWholeNumber": "Enter a whole number of 1 or more.",
     "validation": {
-      "profileRequired": "A profile must be selected",
-      "badRequest": "The request is not valid",
-      "forbidden": "You do not have permission to validate the grading",
-      "unavailable": "Could not validate; try again",
+      "profileRequired": "Choose an execution profile.",
+      "badRequest": "The Sandbox could not read the configuration. Check the file tests/grading.yml.",
+      "forbidden": "You do not have permission to validate this configuration in the Sandbox.",
+      "unavailable": "We could not check the configuration with the Sandbox. It is tried again on your next change.",
       "generalTitle": "General configuration errors",
       "executionTitle": "Execution and limits errors",
-      "moreErrors": "There are {{ n }} more errors the Sandbox did not detail. Fix these and validate again.",
-      "moreErrorsOne": "There is 1 more error the Sandbox did not detail. Fix these and validate again."
+      "moreErrors": "There are {{ n }} more errors the Sandbox did not detail. Fix these and they are checked again on their own.",
+      "moreErrorsOne": "There is 1 more error the Sandbox did not detail. Fix these and they are checked again on their own."
     },
     "totals": {
       "complete": "{{ p }} / 100 points",
       "missing": "{{ p }} / 100 points. {{ n }} more to reach 100",
       "missingOne": "{{ p }} / 100 points. 1 more to reach 100",
-      "over": "{{ p }} / 100 points. Over by {{ n }}",
-      "overOne": "{{ p }} / 100 points. Over by 1",
+      "over": "{{ p }} / 100 points. {{ n }} too many: they must add up to 100",
+      "overOne": "{{ p }} / 100 points. 1 too many: they must add up to 100",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
       "splitEvenly": "Split evenly",
@@ -20714,7 +20709,7 @@
       "sandboxOk": "Sandbox: no errors",
       "sandboxOne": "Sandbox: 1 test with errors",
       "sandboxMany": "Sandbox: {{ n }} tests with errors",
-      "sandboxOverlaps": " · overlaps: {{ n }}"
+      "sandboxOverlaps": " · tests repeated across tests: {{ n }}"
     },
     "dryRun": {
       "sectionTitle": "3. Try and publish",
@@ -20793,9 +20788,8 @@
       }
     },
     "testTree": {
-      "classLabel": "Test class",
+      "classLabel": "Test class (required)",
       "classPlaceholder": "Choose a class",
-      "foundInRepo": "Found in the test repository.",
       "manualNotice": "The template has no private test classes (tests/src/test/java); type the names by hand.",
       "classManualHint": "Binary name, for example ar.edu.utn.GraphTest",
       "methodsLabel": "Methods",
@@ -20805,7 +20799,7 @@
       "errors": {
         "classRequired": "Enter the test class.",
         "classInvalid": "The class name is not valid: use Java identifiers separated by dots.",
-        "classNotInTree": "The class is no longer in the test repository",
+        "classNotInTree": "The class is no longer in the challenge tests. Choose another one.",
         "methodsRequired": "Choose at least one method",
         "invalidName": "\"{{ name }}\" is not a valid method name.",
         "duplicate": "\"{{ name }}\" is repeated.",
@@ -20840,7 +20834,7 @@
         "name": "Name",
         "id": "ID",
         "idHint": "Generated from the name; once you edit it, it stops following it.",
-        "points": "Score",
+        "points": "Points",
         "scoring": "Scoring mode"
       },
       "scoring": {
@@ -20890,13 +20884,14 @@
       "methodsSkippedOne": "Skipped 1 method already used by another test: a method can only belong to one test.",
       "methodsSkippedMany": "Skipped {{ count }} methods already used by another test: a method can only belong to one test.",
       "actionDuplicateMax": "Duplicate (maximum of 100 reached)",
-      "actionsMore": "More actions for {{ name }}"
+      "actionsMore": "More actions for {{ name }}",
+      "classFieldLabel": "Test class (required)"
     },
     "saveDisabled": {
       "yamlInvalid": "The YAML file is not valid.",
       "needsProfile": "Choose an execution profile.",
-      "cardErrors": "There are errors in the configured tests.",
-      "sandboxInvalid": "The configuration has errors according to Sandbox validation.",
+      "cardErrors": "Fix the errors marked in the tests.",
+      "sandboxInvalid": "The Sandbox found errors in the configuration. Check the marked tests.",
       "sandboxValidating": "Validating configuration against Sandbox…"
     },
     "yamlPanel": {
@@ -21084,11 +21079,11 @@
       "review": "Review",
       "toTop": "Back to top",
       "cannotSaveBlocked": "Cannot save yet: {{ reason }}.",
-      "profileResetLimits": "Limits reset to {{ profile }} defaults: {{ timeout }} s and {{ memory }} MB. If you wanted other values, choose them again.",
-      "profileAvailableClasses": "Changing the profile changes the available classes: tests targeting items that do not exist in the new profile are flagged with errors so you can fix them.",
-      "profileAvailableFiles": "Changing the profile changes the available files: tests targeting items that do not exist in the new profile are flagged with errors so you can fix them.",
-      "blockedLimits": "Apply or discard changes in Execution and limits",
-      "blockedEmpty": "No tests",
+      "profileResetLimits": "You changed the profile to {{ profile }}: the limits went back to {{ timeout }} s and {{ memory }} MB.",
+      "profileAvailableClasses": "Tests with classes this profile does not have are marked with an error.",
+      "profileAvailableFiles": "Tests with files this profile does not have are marked with an error.",
+      "blockedLimits": "Finish editing Profile and limits: apply or cancel the changes",
+      "blockedEmpty": "Add at least one test",
       "blockedPoints": "Points add up to {{ total }}: they must add up to 100"
     }
   },
@@ -22386,7 +22381,7 @@
   },
   "grading": {
     "errors": {
-      "YAML_SYNTAX": "The grading.yml file is not valid YAML.",
+      "YAML_SYNTAX": "The grading.yml file is not valid YAML. Fix it in the Content tab.",
       "REQUIRED": "This field is required.",
       "INVALID_FORMAT": "The value does not have the expected format.",
       "TOO_LONG": "It exceeds the maximum of {{ max }}.",
@@ -22406,16 +22401,11 @@
       "UNSPECIFIED": "The Sandbox rejected this value."
     },
     "visibility": {
-      "label": "Visibility for the student",
+      "label": "The student sees",
       "options": {
-        "tests": "Per-test detail",
-        "status": "Status only",
-        "score": "Score only"
-      },
-      "help": {
-        "tests": "Sees each test, passed or not.",
-        "status": "Sees whether the test passed and its score.",
-        "score": "Sees only the score."
+        "tests": "All the detail",
+        "status": "Only whether it passed or failed",
+        "score": "Only the score"
       },
       "summary": {
         "status": "Visibility: status only",

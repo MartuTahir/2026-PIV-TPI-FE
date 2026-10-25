@@ -17,8 +17,6 @@ import {
   GenericComboboxOption,
   GenericInput,
   GenericSearchField,
-  GenericSelect,
-  GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
@@ -51,7 +49,6 @@ let nextSelectorId = 0;
     GenericCombobox,
     GenericInput,
     GenericSearchField,
-    GenericSelect,
     HelpHintComponent,
     TPipe,
   ],
@@ -141,19 +138,6 @@ export class ClassMethodsSelectorComponent {
     return options;
   });
 
-  /** Classes of the tree, plus the current class when it is no longer there, so it is kept. */
-  readonly classOptions = computed<GenericSelectOption[]>(() => {
-    const options = this.classes().map(testClass => ({
-      value: testClass.name,
-      label: testClass.name,
-    }));
-    const current = this.className();
-    if (current !== '' && !options.some(option => option.value === current)) {
-      options.push({ value: current, label: current });
-    }
-    return options;
-  });
-
   /** Methods of the chosen class in the tree. */
   readonly classMethods = computed<readonly string[]>(
     () => this.classes().find(testClass => testClass.name === this.className())?.methods ?? [],
@@ -203,12 +187,8 @@ export class ClassMethodsSelectorComponent {
     return this.i18n.t(`autoGrading.testTree.errors.${key[error]}`);
   });
 
-  readonly classHint = computed(() => {
-    this.i18n.lang();
-    return this.treeStatus() === 'tree' && this.classMethods().length > 0
-      ? this.i18n.t('autoGrading.testTree.foundInRepo')
-      : '';
-  });
+  /** A class with more methods than this gets a search box for them; a short list does not need one. */
+  protected readonly methodSearchFrom = 8;
 
   readonly methodsError = computed(() => {
     this.i18n.lang();

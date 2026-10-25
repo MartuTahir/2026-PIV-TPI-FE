@@ -10,12 +10,10 @@ import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
-import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { TestCard } from '../../data-access/cards/test-card.model';
 import { of, throwError } from 'rxjs';
 import { ExecutionTargetAssignment } from '../../data-access/execution-target/execution-target.models';
 import { ExecutionTargetService } from '../../data-access/execution-target/execution-target.service';
-import { PublishState } from '../../data-access/publish-state';
 import {
   compileGradingYaml,
   compileSuitesYaml,
@@ -35,14 +33,6 @@ class TestCardsSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
 }
 
-/** Stands in for the dry-run section, which has its own spec and needs the real store. */
-@Component({ selector: 'app-dry-run-section', template: '' })
-class DryRunSectionStubComponent {
-  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
-  readonly publishState = input<PublishState>('idle');
-  readonly publish = output<void>();
-}
-
 /** Stands in for the YAML panel, which has its own spec and loads Monaco lazily. */
 @Component({ selector: 'app-grading-yaml-panel', template: '' })
 class GradingYamlPanelStubComponent {
@@ -50,8 +40,8 @@ class GradingYamlPanelStubComponent {
   readonly publishedYaml = input<string | null>(null);
   readonly cardsCount = input<number>(0);
   readonly pointsTotal = input<number>(100);
-  readonly cardErrors = input<readonly any[]>([]);
-  readonly targetChange = input<any>(null);
+  readonly cardErrors = input<readonly unknown[]>([]);
+  readonly targetChange = input<unknown>(null);
   readonly retiredIds = input<readonly string[]>([]);
   readonly review = output<void>();
 }
@@ -183,12 +173,14 @@ describe('AutoGradingPageComponent', () => {
           'grading.errors.UNSUPPORTED_PROFILE': 'El perfil no está disponible en el Sandbox.',
           'grading.errors.LIMIT_EXCEEDED': 'Supera el máximo de {{ max }}.',
           'autoGrading.saveBar.profileResetLimits':
-            'Los límites vuelven a los predefinidos de {{ profile }}: {{ timeout }} s y {{ memory }} MB. Si querías otros, elegilos de nuevo.',
-          'autoGrading.saveBar.blockedLimits': 'Aplicá o descartá los cambios de la sección de ejecución.',
+            'Cambiaste el perfil a {{ profile }}: los límites volvieron a {{ timeout }} s y {{ memory }} MB.',
+          'autoGrading.saveBar.blockedLimits':
+            'Aplicá o descartá los cambios de la sección de ejecución.',
           'autoGrading.saveBar.blockedErrorsOne': 'Hay 1 prueba con errores.',
           'autoGrading.saveBar.blockedErrorsMany': 'Hay {{ count }} pruebas con errores.',
           'autoGrading.saveBar.blockedEmpty': 'Agregá al menos una prueba.',
-          'autoGrading.saveBar.blockedPoints': 'Los puntos suman {{ total }}: tienen que sumar 100.',
+          'autoGrading.saveBar.blockedPoints':
+            'Los puntos suman {{ total }}: tienen que sumar 100.',
           'autoGrading.yamlPanel.open': 'Ver YAML y cambios',
           'autoGrading.yamlPanel.title': 'YAML y cambios',
           'autoGrading.yamlPanel.subtitle':
@@ -198,14 +190,10 @@ describe('AutoGradingPageComponent', () => {
     });
     TestBed.overrideComponent(AutoGradingPageComponent, {
       remove: {
-        imports: [TestCardsSectionComponent, DryRunSectionComponent, GradingYamlPanelComponent],
+        imports: [TestCardsSectionComponent, GradingYamlPanelComponent],
       },
       add: {
-        imports: [
-          TestCardsSectionStubComponent,
-          DryRunSectionStubComponent,
-          GradingYamlPanelStubComponent,
-        ],
+        imports: [TestCardsSectionStubComponent, GradingYamlPanelStubComponent],
       },
     });
 
@@ -543,84 +531,6 @@ describe('AutoGradingPageComponent', () => {
 
       expect(component.editingLimits()).toBe(true);
       expect(component.targetError()).toBe('autoGrading.target.locked');
-    });
-
-    describe('publishing (HU-10.3-T6)', () => {
-      let published: number;
-
-      beforeEach(() => {
-        published = 0;
-        component.publish.subscribe(() => published++);
-      });
-
-      it('publishesStraightAwayWhenTheFormIsClosed', () => {
-        component.requestPublish();
-
-        expect(targetService.assign).not.toHaveBeenCalled();
-        expect(published).toBe(1);
-      });
-
-      it('publishesStraightAwayWhenTheChosenTargetDidNotChange', () => {
-        component.openLimitsEditor();
-
-        component.requestPublish();
-
-        expect(targetService.assign).not.toHaveBeenCalled();
-        expect(published).toBe(1);
-        expect(component.editingLimits()).toBe(false);
-      });
-
-      it('assignsTheChangedTargetFirstAndPublishesOnlyAfterTheSandboxAccepted', () => {
-        const order: string[] = [];
-        targetService.assign.mockImplementation(() => {
-          order.push('assign');
-          return of({ ...TARGET_ASSIGNMENT, assignedTargetId: 2, effectiveTargetId: 2 });
-        });
-        component.publish.subscribe(() => order.push('publish'));
-        component.openLimitsEditor();
-        component.onTargetChange('GITHUB_ACTIONS');
-
-        component.requestPublish();
-
-        expect(order).toEqual(['assign', 'publish']);
-        expect(targetService.assign).toHaveBeenCalledWith(
-          { testsRepo: 'org/repo', testsPath: 'tests' },
-          2,
-        );
-        expect(component.editingLimits()).toBe(false);
-      });
-
-      it.each([
-        [409, 'autoGrading.target.locked'],
-        [422, 'El destino elegido ya no está disponible.'],
-        [500, 'No se pudo guardar el destino.'],
-      ])('doesNotPublishAndKeepsTheFormOpenWhenTheSandboxAnswers%s', (status, message) => {
-        targetService.assign.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
-        component.openLimitsEditor();
-        component.onTargetChange('GITHUB_ACTIONS');
-
-        component.requestPublish();
-
-        expect(published).toBe(0);
-        expect(component.editingLimits()).toBe(true);
-        expect(component.draftTarget()).toBe('GITHUB_ACTIONS');
-        expect(component.targetError()).toBe(message);
-      });
-
-      it('doesNotAssignAgainOnTheNextPublishOnceTheTargetWasSaved', () => {
-        targetService.assign.mockReturnValue(
-          of({ ...TARGET_ASSIGNMENT, assignedTargetId: 2, effectiveTargetId: 2 }),
-        );
-        component.openLimitsEditor();
-        component.onTargetChange('GITHUB_ACTIONS');
-        component.requestPublish();
-        targetService.assign.mockClear();
-
-        component.requestPublish();
-
-        expect(targetService.assign).not.toHaveBeenCalled();
-        expect(published).toBe(2);
-      });
     });
 
     it('doesNotCallTheSandboxWhenTheTargetDidNotChange', () => {
@@ -1167,8 +1077,18 @@ suites: []
       expect(emitted).toEqual([]);
     });
 
-    it('openingTheTabReportsNoChangeToTheValidation', () => {
+    it('openingTheTabValidatesTheLoadedTextOnce', () => {
       open([LOADED_CARD]);
+      fixture.detectChanges();
+
+      expect(gradingYamlChangedMock).toHaveBeenCalledTimes(1);
+      expect(gradingYamlChangedMock).toHaveBeenCalledWith(FILE_YAML);
+      expect(applyGradingYamlMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('openingTheTabWithoutAFileDoesNotValidate', () => {
+      applyGradingYamlMock.mockImplementation(() => cardsSignal.set([]));
+      fixture.componentRef.setInput('gradingYaml', null);
       fixture.detectChanges();
 
       expect(gradingYamlChangedMock).not.toHaveBeenCalled();
@@ -1176,6 +1096,7 @@ suites: []
 
     it('reportsItsOwnEmissionToTheValidationWithoutReloadingTheCards', () => {
       open();
+      gradingYamlChangedMock.mockClear();
       cardsSignal.set([LOADED_CARD]);
       fixture.detectChanges();
 
@@ -1189,6 +1110,7 @@ suites: []
 
     it('reportsAChangeFromOutsideAfterApplyingIt', () => {
       open();
+      gradingYamlChangedMock.mockClear();
       const outside = FILE_YAML.replace('timeoutSec: 60', 'timeoutSec: 30');
 
       fixture.componentRef.setInput('gradingYaml', outside);
@@ -1216,21 +1138,6 @@ suites: []
       element => element.componentInstance instanceof TestCardsSectionStubComponent,
     );
     expect((section.componentInstance as TestCardsSectionStubComponent).testFiles()).toEqual(files);
-  });
-
-  it('gives the dry-run section the template files, to validate the classes of the cards', () => {
-    const files: WorkspaceFileDto[] = [
-      { path: 'tests/src/test/java/a/HiddenTest.java', content: 'class HiddenTest {}' },
-    ];
-    statusSignal.set('loaded');
-    profilesSignal.set([SAMPLE_PROFILE]);
-    fixture.componentRef.setInput('testFiles', files);
-    fixture.detectChanges();
-
-    const section = fixture.debugElement.query(
-      element => element.componentInstance instanceof DryRunSectionStubComponent,
-    );
-    expect((section.componentInstance as DryRunSectionStubComponent).testFiles()).toEqual(files);
   });
 
   describe('yaml panel (HU-9.3-T3)', () => {
@@ -1304,25 +1211,6 @@ suites: []
     });
   });
 
-  it('passesThePublishStateToTheSectionAndForwardsItsPublishRequest', () => {
-    let emitted = 0;
-    fixture.componentInstance.publish.subscribe(() => emitted++);
-    statusSignal.set('loaded');
-    profilesSignal.set([SAMPLE_PROFILE]);
-    fixture.componentRef.setInput('publishState', 'publishing');
-    fixture.detectChanges();
-
-    const section = fixture.debugElement.query(
-      element => element.componentInstance instanceof DryRunSectionStubComponent,
-    );
-    const stub = section.componentInstance as DryRunSectionStubComponent;
-    expect(stub.publishState()).toBe('publishing');
-
-    stub.publish.emit();
-
-    expect(emitted).toBe(1);
-  });
-
   describe('E6 — Save bar, Unsaved Changes, and Profile notices', () => {
     beforeEach(() => {
       statusSignal.set('loaded');
@@ -1334,7 +1222,7 @@ suites: []
     });
 
     it('renders app-save-bar at the bottom of the page', () => {
-      const saveBar = fixture.nativeElement.querySelector('app-save-bar');
+      const saveBar = (fixture.nativeElement as HTMLElement).querySelector('app-save-bar');
       expect(saveBar).not.toBeNull();
       expect(component.saveBarStatus()).toBe('none');
       expect(component.isDirty()).toBe(false);
@@ -1493,18 +1381,18 @@ suites: []
       fixture.detectChanges();
       expect(component.profileNote()).toBeNull();
 
-      selectProfileMock.mockImplementation(id => selectedProfileIdSignal.set(id));
+      selectProfileMock.mockImplementation((id: string | null) => selectedProfileIdSignal.set(id));
       component.onProfileChange(otherProfile.id);
       fixture.detectChanges();
 
       const note = component.profileNote();
       expect(note).not.toBeNull();
       expect(note?.lines.length).toBeGreaterThanOrEqual(1);
-      expect(note?.lines[0]).toContain(
-        'Los límites vuelven a los predefinidos de Python 3 + PyTest',
-      );
+      expect(note?.lines[0]).toContain('Cambiaste el perfil a Python 3 + PyTest');
 
-      const callouts = fixture.nativeElement.querySelectorAll('.auto-grading-profile-note-callout');
+      const callouts = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.auto-grading-profile-note-callout',
+      );
       expect(callouts.length).toBe(1);
     });
 
@@ -1514,20 +1402,33 @@ suites: []
       const event = new Event('beforeunload');
       const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
 
-      component.onBeforeUnload(event as BeforeUnloadEvent);
+      component.onBeforeUnload(event);
 
       expect(preventDefaultSpy).toHaveBeenCalled();
-      expect((event as any).returnValue).toBe(true);
+      expect(event.returnValue).toBe(true);
     });
 
-    it('toggles showToTop when window scroll exceeds 500px', () => {
-      Object.defineProperty(window, 'scrollY', { value: 600, writable: true });
-      component.onWindowScroll();
+    it('toggles showToTop when the scroll passes 500px', () => {
+      component.updateToTop(600);
       expect(component.showToTop()).toBe(true);
 
-      Object.defineProperty(window, 'scrollY', { value: 200, writable: true });
-      component.onWindowScroll();
+      component.updateToTop(200);
       expect(component.showToTop()).toBe(false);
+    });
+
+    it('follows the scroll of the container the page lives in, not the window', () => {
+      const scroller = (fixture.nativeElement as HTMLElement).parentElement!;
+      scroller.style.overflowY = 'auto';
+      component.listenToScroller();
+      Object.defineProperty(scroller, 'scrollTop', { value: 700, configurable: true });
+
+      scroller.dispatchEvent(new Event('scroll'));
+      expect(component.showToTop()).toBe(true);
+
+      const scrollTo = vi.fn();
+      scroller.scrollTo = scrollTo;
+      component.scrollToTop();
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
     });
   });
 });

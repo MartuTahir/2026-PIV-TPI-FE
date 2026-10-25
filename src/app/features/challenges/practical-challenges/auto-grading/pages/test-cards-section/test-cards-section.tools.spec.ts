@@ -170,10 +170,20 @@ describe('TestCardsSectionComponent list tools', () => {
     expect(store.cards().every(card => card.collapsed)).toBe(true);
 
     component.onToggleCollapsed(a.uid);
-    expect(store.cards().filter(card => !card.collapsed).map(card => card.uid)).toEqual([a.uid]);
+    expect(
+      store
+        .cards()
+        .filter(card => !card.collapsed)
+        .map(card => card.uid),
+    ).toEqual([a.uid]);
 
     component.onToggleCollapsed(b.uid);
-    expect(store.cards().filter(card => !card.collapsed).map(card => card.uid)).toEqual([b.uid]);
+    expect(
+      store
+        .cards()
+        .filter(card => !card.collapsed)
+        .map(card => card.uid),
+    ).toEqual([b.uid]);
 
     component.onToggleCollapsed(b.uid);
     expect(store.cards().every(card => card.collapsed)).toBe(true);
@@ -264,7 +274,11 @@ describe('TestCardsSectionComponent list tools', () => {
   describe('one test per class', () => {
     it('creates a test for each marked class with its free methods and shares the missing points', () => {
       seed(1);
-      store.updateCard(store.cards()[0].uid, { points: 40, className: 'ej.SumaTest', methods: ['suma'] });
+      store.updateCard(store.cards()[0].uid, {
+        points: 40,
+        className: 'ej.SumaTest',
+        methods: ['suma'],
+      });
 
       component.onByClassCreated(['ej.RestaTest', 'ej.ColaTest']);
       fixture.detectChanges();
@@ -295,7 +309,10 @@ describe('TestCardsSectionComponent list tools', () => {
 
     it('lists only the classes that still have methods no test uses', () => {
       seed(1);
-      store.updateCard(store.cards()[0].uid, { className: 'ej.SumaTest', methods: ['suma', 'sumaCero'] });
+      store.updateCard(store.cards()[0].uid, {
+        className: 'ej.SumaTest',
+        methods: ['suma', 'sumaCero'],
+      });
 
       const available = component.availableClasses().map(item => item.className);
 
@@ -338,7 +355,12 @@ describe('TestCardsSectionComponent list tools', () => {
       const target = store.cards()[1];
 
       component.onImported([
-        row({ name: 'Resta v2', existingCardUid: target.uid, existingCardName: target.name, points: 55 }),
+        row({
+          name: 'Resta v2',
+          existingCardUid: target.uid,
+          existingCardName: target.name,
+          points: 55,
+        }),
       ]);
 
       expect(store.cards().length).toBe(2);
@@ -351,7 +373,10 @@ describe('TestCardsSectionComponent list tools', () => {
       seed(2);
       const before = JSON.stringify(store.cards());
 
-      component.onImported([row({}), row({ rowNumber: 2, name: 'Otra', methods: ['desencolar'], className: 'ej.ColaTest' })]);
+      component.onImported([
+        row({}),
+        row({ rowNumber: 2, name: 'Otra', methods: ['desencolar'], className: 'ej.ColaTest' }),
+      ]);
       expect(store.cards().length).toBe(4);
 
       component.undo();

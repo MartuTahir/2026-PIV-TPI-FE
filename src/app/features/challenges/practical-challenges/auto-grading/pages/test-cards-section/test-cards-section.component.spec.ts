@@ -196,8 +196,12 @@ describe('TestCardsSectionComponent', () => {
     store.addCard('class', 'Uno');
     fixture.detectChanges();
 
+    host
+      .querySelector<HTMLElement>('app-class-methods-selector [data-testid="class-combobox"] input')
+      ?.click();
+    fixture.detectChanges();
     const options = Array.from(
-      host.querySelectorAll('app-class-methods-selector select option'),
+      host.querySelectorAll('app-class-methods-selector .tpi-combobox-option'),
     ).map(option => option.textContent?.trim());
     expect(options).toContain('ar.edu.utn.dijkstra.BasicDijkstraTest');
     expect(options).not.toContain('ar.edu.utn.visible.PublicTest');
@@ -298,7 +302,7 @@ describe('TestCardsSectionComponent', () => {
       expect(cards()[0].textContent).not.toContain('Se solapa');
       expect(cards()[1].textContent).toContain('Se solapa con la prueba 1');
       expect(host.querySelector('[data-testid="totals-overlaps"]')?.textContent).toContain(
-        'solapamientos: 1',
+        'tests repetidos entre pruebas: 1',
       );
     });
 

@@ -159,7 +159,8 @@ export class ImportDialogComponent {
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    const header = (key: string): string => this.i18n.t('autoGrading.listTools.importDialog.' + key);
+    const header = (key: string): string =>
+      this.i18n.t('autoGrading.listTools.importDialog.' + key);
     return [
       { key: 'number', header: header('tableNumber'), width: '3rem' },
       { key: 'name', header: header('tableName') },
@@ -282,8 +283,8 @@ export class ImportDialogComponent {
   private readText(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result ?? ''));
-      reader.onerror = () => reject(reader.error);
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+      reader.onerror = () => reject(reader.error ?? new Error('The file could not be read'));
       reader.readAsText(file);
     });
   }

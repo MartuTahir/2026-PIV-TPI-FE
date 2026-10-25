@@ -112,7 +112,7 @@ describe('TestCardComponent', () => {
     });
     expect(host.textContent).not.toContain('Indicá el puntaje.');
 
-    const pointsInput = inputByLabel('Puntaje');
+    const pointsInput = inputByLabel('Puntos');
     pointsInput?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     fixture.detectChanges();
 
@@ -168,7 +168,7 @@ describe('TestCardComponent', () => {
     render();
 
     const name = inputByLabel('Nombre');
-    const points = inputByLabel('Puntaje');
+    const points = inputByLabel('Puntos');
     if (!name || !points) {
       throw new Error('fields not rendered');
     }
@@ -273,17 +273,17 @@ describe('TestCardComponent', () => {
   it('shows the chosen visibility in meta summary on a collapsed card', () => {
     render({ card: { collapsed: true, visibility: 'score' } });
     expect(host.querySelector('[data-testid="visibility-summary"]')?.textContent?.trim()).toBe(
-      'Solo puntaje',
+      'Solo el puntaje',
     );
 
     render({ card: { collapsed: true, visibility: 'status' } });
     expect(host.querySelector('[data-testid="visibility-summary"]')?.textContent?.trim()).toBe(
-      'Solo estado',
+      'Solo si pasó o falló',
     );
 
     render({ card: { collapsed: true, visibility: 'tests' } });
     expect(host.querySelector('[data-testid="visibility-summary"]')?.textContent?.trim()).toBe(
-      'Detalle por test',
+      'Todo el detalle',
     );
 
     render({ card: { collapsed: false, visibility: 'score' } });

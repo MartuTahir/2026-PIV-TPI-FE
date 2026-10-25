@@ -85,12 +85,14 @@
     <div class="test-cards-section-undo" data-testid="undo-notice" role="status" aria-live="polite">
       <generic-callout tone="info">
         <span>{{ undoText() }}</span>
-        <generic-button action variant="secondary" size="sm" (click)="undo()">
-          {{ 'autoGrading.listTools.undo.button' | t }}
-        </generic-button>
-        <generic-button action variant="ghost" size="sm" (click)="dismissUndo()">
-          {{ 'autoGrading.listTools.undo.closeAriaLabel' | t }}
-        </generic-button>
+        <div action class="test-cards-section-undo-actions">
+          <generic-button variant="secondary" size="sm" (click)="undo()">
+            {{ 'autoGrading.listTools.undo.button' | t }}
+          </generic-button>
+          <generic-button variant="ghost" size="sm" (click)="dismissUndo()">
+            {{ 'autoGrading.listTools.undo.closeAriaLabel' | t }}
+          </generic-button>
+        </div>
       </generic-callout>
     </div>
   }
@@ -107,7 +109,11 @@
             {{ 'autoGrading.listTools.emptyInitial.byClass' | t: { what: classNoun() } }}
           </generic-button>
         }
-        <generic-button variant="secondary" [disabled]="!!addDisabledReason()" (click)="onAddSingle()">
+        <generic-button
+          variant="secondary"
+          [disabled]="!!addDisabledReason()"
+          (click)="onAddSingle()"
+        >
           {{ 'autoGrading.listTools.emptyInitial.add' | t }}
         </generic-button>
         <generic-button variant="secondary" (click)="importOpen.set(true)">

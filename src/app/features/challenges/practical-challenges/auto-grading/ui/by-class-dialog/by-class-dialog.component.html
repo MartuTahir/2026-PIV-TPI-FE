@@ -1,9 +1,4 @@
-<generic-modal
-  size="md"
-  [open]="open()"
-  (openChange)="open.set($event)"
-  [title]="title()"
->
+<generic-modal size="md" [open]="open()" (openChange)="open.set($event)" [title]="title()">
   <div class="by-class-body">
     @if (classes().length === 0) {
       <p class="by-class-help">{{ allExistText() }}</p>
@@ -34,11 +29,7 @@
   </div>
 
   <div footer class="by-class-actions">
-    <generic-button
-      data-testid="by-class-cancel"
-      variant="secondary"
-      (click)="onCancel()"
-    >
+    <generic-button data-testid="by-class-cancel" variant="secondary" (click)="onCancel()">
       {{ 'autoGrading.listTools.byClassDialog.cancel' | t }}
     </generic-button>
     <generic-button

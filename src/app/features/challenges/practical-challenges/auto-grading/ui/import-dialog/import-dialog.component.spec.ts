@@ -131,7 +131,9 @@ describe('ImportDialogComponent', () => {
     setup([EXISTING]);
 
     await load(
-      json([row({ ref: 'suma-basica', nombre: 'Suma v2', clase: 'ej4.SumaTest', metodos: ['suma'] })]),
+      json([
+        row({ ref: 'suma-basica', nombre: 'Suma v2', clase: 'ej4.SumaTest', metodos: ['suma'] }),
+      ]),
     );
 
     expect(text()).toContain('Actualiza');
@@ -241,7 +243,7 @@ describe('ImportDialogComponent', () => {
 
   it('highlights the drop zone while a file is dragged over it', () => {
     setup();
-    const zone = host().querySelector('[data-testid="import-dropzone"]') as HTMLElement;
+    const zone = host().querySelector('[data-testid="import-dropzone"]')!;
 
     zone.dispatchEvent(new Event('dragenter', { cancelable: true }));
     fixture.detectChanges();

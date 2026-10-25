@@ -26,8 +26,16 @@
  * of the list, so its trigger takes the secondary tokens of the kit, as the mock draws it.
  */
 .filter-bar-bulk ::ng-deep button.tpi-btn {
+  /* Same height as the search field beside it; the dropdown trigger is always small. */
+  height: 38px;
   background: var(--accent-secondary-fill);
   color: var(--on-accent-secondary);
+  border-color: transparent;
+  transform: none;
+}
+
+::ng-deep :root:not([data-appearance='sober']) .filter-bar-bulk button.tpi-btn {
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, black 28%, transparent);
 }
 
 .filter-bar-bulk {

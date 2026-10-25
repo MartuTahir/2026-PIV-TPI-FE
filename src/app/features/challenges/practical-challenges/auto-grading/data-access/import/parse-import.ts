@@ -328,7 +328,10 @@ export function parseImportText(
 
   let parseError: ImportMessage | null = null;
   if (existingCards.length + newCount > MAX_TOTAL_TESTS) {
-    parseError = message('tooMany', { total: existingCards.length + newCount, max: MAX_TOTAL_TESTS });
+    parseError = message('tooMany', {
+      total: existingCards.length + newCount,
+      max: MAX_TOTAL_TESTS,
+    });
   }
 
   return {

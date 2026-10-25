@@ -14,6 +14,13 @@
   list-style: none;
 }
 
+/* The dialogs render in an overlay; their empty hosts must not add a gap to the column. */
+.test-cards-section > app-bulk-apply-dialog,
+.test-cards-section > app-by-class-dialog,
+.test-cards-section > app-import-dialog {
+  display: contents;
+}
+
 .test-cards-section-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -48,17 +55,31 @@
   white-space: nowrap;
 }
 
-/* ui-review: UI-004; GenericDropdown has no trigger variant, and issue #847 makes "add test" the primary action. */
+/*
+ * ui-review: UI-004; GenericDropdown has no trigger variant, and issue #847 makes "add test" the
+ * primary action. The caret takes what .tpi-btn-primary gives "Agregar prueba" (fill, depth, hover)
+ * and the height of a regular button, so both halves read as one.
+ */
 .test-cards-section-add generic-dropdown ::ng-deep button.tpi-btn {
-  background: var(--tpi-primary);
+  height: 38px;
+  background: var(--accent-primary-fill);
   color: var(--on-accent-primary);
   border-color: transparent;
+  transform: none;
 }
 
 /* ui-review: UI-004; same reason as above, for the hover state. */
 .test-cards-section-add generic-dropdown ::ng-deep button.tpi-btn:hover {
-  background: var(--tpi-primary);
-  opacity: 0.9;
+  background: var(--accent-primary-fill);
+  filter: brightness(1.08);
+}
+
+::ng-deep
+  :root:not([data-appearance='sober'])
+  .test-cards-section-add
+  generic-dropdown
+  button.tpi-btn {
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, black 28%, transparent);
 }
 
 .title-row {
@@ -68,10 +89,24 @@
   flex-shrink: 0;
 }
 
+/*
+ * A toast at the bottom right, like the mock: it sits before the list in the DOM, so a sticky box
+ * would be left behind as soon as the list scrolls. It is above the save bar (3.5rem) and beside
+ * the "back to top" button.
+ */
 .test-cards-section-undo {
-  position: sticky;
-  bottom: var(--space-4, 1rem);
-  z-index: 1;
+  position: fixed;
+  right: calc(var(--space-4, 1rem) + 3.5rem);
+  bottom: calc(3.5rem + var(--space-4, 1rem));
+  z-index: 31;
+  max-width: min(28rem, calc(100vw - 2 * var(--space-4, 1rem)));
+}
+
+/* The callout has one slot for actions: both buttons go in it, side by side. */
+.test-cards-section-undo-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
 }
 
 .test-cards-section-empty {

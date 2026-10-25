@@ -1,8 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   HostListener,
   OnDestroy,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -54,8 +56,6 @@ import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/exe
 import { TestsScope } from '../../data-access/execution-target/execution-target.models';
 import { ExecutionTargetKind } from '../../data-access/execution-target/execution-target.models';
 import { ExecutionTargetStore } from '../../data-access/execution-target/execution-target.store';
-import { PublishState } from '../../data-access/publish-state';
-import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
 import {
   CardErrorSummary,
@@ -94,7 +94,6 @@ interface LimitsSnapshot {
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,
-    DryRunSectionComponent,
     ExecutionLimitsFormComponent,
     GradingYamlPanelComponent,
     OverlayFocusDirective,
@@ -129,13 +128,9 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly publishedGradingYaml = input<string | null>(null);
   /** Working copy of the template files; the tests section reads its test classes from them. */
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
-  /** Outcome of the last publish, which the authoring page owns and writes back. */
-  readonly publishState = input<PublishState>('idle');
   /** Repository and path of the tests of the challenge; without it there is no target to pick. */
   readonly testsScope = input<TestsScope | null>(null);
   readonly gradingYamlChange = output<string>();
-  /** Asks the authoring page to publish the correction, once a full-score dry-run unlocked it. */
-  readonly publish = output<void>();
 
   /**
    * The teacher pressed Guardar: the editor saves the whole draft (this screen has just written its
@@ -249,6 +244,9 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly isSaving = signal(false);
   readonly justSaved = signal(false);
   readonly showToTop = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private scroller: HTMLElement | null = null;
+  private stopListening: (() => void) | null = null;
   /**
    * Compiled YAML of what is saved: captured once the profiles load (so a fresh page reads "Sin
    * cambios") and renewed on every save. `null` until then, so nothing is dirty before the load.
@@ -464,6 +462,10 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       const yaml = this.gradingYaml();
       if (previousYaml === undefined) {
         previousYaml = yaml;
+        // The text the tab opens with is validated too, so the Sandbox line is there from the start.
+        if (yaml !== null) {
+          untracked(() => this.store.gradingYamlChanged(yaml));
+        }
         return;
       }
       if (yaml !== previousYaml) {
@@ -502,6 +504,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       }
     });
 
+    afterNextRender(() => this.listenToScroller());
+
     // Reset justSaved whenever unsaved changes are introduced
     effect(() => {
       if (this.isDirty()) {
@@ -511,15 +515,42 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   ngOnDestroy(): void {
+    this.stopListening?.();
     this.patchError.set(false);
     this.store.reset();
   }
 
-  @HostListener('window:scroll')
-  onWindowScroll(): void {
-    if (typeof window !== 'undefined') {
-      this.showToTop.set(window.scrollY >= 500);
+  /** Shows the "back to top" button once the container has scrolled past 500px. */
+  updateToTop(scrollTop: number): void {
+    this.showToTop.set(scrollTop >= 500);
+  }
+
+  /**
+   * Listens to the nearest scrolling ancestor: the page lives in a tab panel with its own scroll,
+   * so the window never scrolls and a window listener would never fire.
+   */
+  listenToScroller(): void {
+    this.stopListening?.();
+    const scroller = this.findScroller();
+    if (scroller === null) {
+      return;
     }
+    const onScroll = (): void => this.updateToTop(scroller.scrollTop);
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    this.scroller = scroller;
+    this.stopListening = (): void => scroller.removeEventListener('scroll', onScroll);
+  }
+
+  private findScroller(): HTMLElement | null {
+    let element = this.host.nativeElement.parentElement;
+    while (element !== null) {
+      const { overflowY } = getComputedStyle(element);
+      if (overflowY === 'auto' || overflowY === 'scroll') {
+        return element;
+      }
+      element = element.parentElement;
+    }
+    return null;
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -531,9 +562,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   scrollToTop(): void {
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    this.scroller?.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   /** Opens the limits form below the summary, remembering the values Cancel puts back. */
@@ -568,18 +597,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
    */
   saveLimitsEditing(): void {
     this.applyTarget(() => this.limitsSnapshot.set(null));
-  }
-
-  /**
-   * Publishes the correction (HU-10.3-T6). A target picked in the form and not saved yet is
-   * assigned first, and the publish only goes on once the Sandbox accepted it: a refusal keeps the
-   * form open with its reason and publishes nothing.
-   */
-  requestPublish(): void {
-    this.applyTarget(() => {
-      this.limitsSnapshot.set(null);
-      this.publish.emit();
-    });
   }
 
   /**

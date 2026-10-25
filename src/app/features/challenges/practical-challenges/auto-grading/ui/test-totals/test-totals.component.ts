@@ -84,9 +84,7 @@ export class TestTotalsComponent {
       case 'invalid': {
         const count = this.errorCardCount();
         const base =
-          count === 1
-            ? this.i18n.t(`${prefix}One`)
-            : this.i18n.t(`${prefix}Many`, { n: count });
+          count === 1 ? this.i18n.t(`${prefix}One`) : this.i18n.t(`${prefix}Many`, { n: count });
         return this.overlapCount() > 0
           ? base + this.i18n.t(`${prefix}Overlaps`, { n: this.overlapCount() })
           : base;

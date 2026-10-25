@@ -22,8 +22,29 @@
   width: 100%;
 }
 
+.class-combobox-label {
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--tpi-text);
+}
+
 .class-combobox-wrapper generic-combobox {
+  display: block;
   width: 100%;
+}
+
+/*
+ * ui-review: UI-004; the kit combobox is an inline field with a fixed-width list. Here it is a form
+ * field: the trigger fills the row, and the list is as wide as it, so long class names are not cut.
+ */
+.class-combobox-wrapper generic-combobox ::ng-deep .tpi-combobox {
+  display: flex;
+  width: 100%;
+}
+
+.class-combobox-wrapper generic-combobox ::ng-deep .tpi-combobox-options {
+  width: 100%;
+  max-width: none;
 }
 
 .field-message-line {

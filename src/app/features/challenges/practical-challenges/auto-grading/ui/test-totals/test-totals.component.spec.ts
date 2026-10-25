@@ -73,10 +73,10 @@ describe('TestTotalsComponent', () => {
     expect(summary()).toBe('99 / 100 puntos. Falta 1 para llegar a 100');
 
     render([card(1, 61), card(2, 40)]);
-    expect(summary()).toBe('101 / 100 puntos. Te pasaste por 1');
+    expect(summary()).toBe('101 / 100 puntos. Sobra 1: tienen que sumar 100');
 
     render([card(1, 80), card(2, 40)]);
-    expect(summary()).toBe('120 / 100 puntos. Te pasaste por 20');
+    expect(summary()).toBe('120 / 100 puntos. Sobran 20: tienen que sumar 100');
 
     render([card(1, null), card(2, NaN)]);
     expect(summary()).toBe('0 / 100 puntos. Faltan 100 para llegar a 100');
@@ -220,7 +220,7 @@ describe('TestTotalsComponent', () => {
     expect(sandbox()).toBe('Sandbox: 1 prueba con errores');
 
     renderValidation({ status: 'invalid', errorCardCount: 2, overlapCount: 2 });
-    expect(sandbox()).toBe('Sandbox: 2 pruebas con errores · solapamientos: 2');
+    expect(sandbox()).toBe('Sandbox: 2 pruebas con errores · tests repetidos entre pruebas: 2');
   });
 
   it('has no validate button and no second line repeating the Sandbox result', () => {
@@ -249,9 +249,15 @@ describe('TestTotalsComponent', () => {
   });
 
   it.each([
-    ['badRequest', 'La solicitud no es válida'],
-    ['forbidden', 'No tenés permiso para validar la corrección'],
-    ['unavailable', 'No se pudo validar; reintentá'],
+    [
+      'badRequest',
+      'El Sandbox no pudo leer la configuración. Revisá el archivo tests/grading.yml.',
+    ],
+    ['forbidden', 'No tenés permiso para validar esta configuración en el Sandbox.'],
+    [
+      'unavailable',
+      'No pudimos comprobar la configuración con el Sandbox. Se vuelve a intentar con el próximo cambio.',
+    ],
   ] as const)('explains a %s failure of the automatic validation in text', (errorKind, text) => {
     renderValidation({ status: 'error', errorKind });
 

@@ -57,7 +57,9 @@ describe('parseImportText', () => {
   it('rejects CSV without nombre in header', () => {
     const csv = 'clase,metodos,puntos\nar.edu.utn.SumaTest,testSumaPositivos,20';
     const result = parseImportText(csv, MOCK_CLASSES, []);
-    expect(result.parseError).toEqual({ key: 'autoGrading.listTools.importErrors.csvNoNameColumn' });
+    expect(result.parseError).toEqual({
+      key: 'autoGrading.listTools.importErrors.csvNoNameColumn',
+    });
   });
 
   it('correctly parses valid JSON with pruebas wrapper', () => {
@@ -153,7 +155,10 @@ describe('parseImportText', () => {
     });
 
     const r2 = result.rows[1];
-    expect(r2.errors).toContainEqual({ key: 'autoGrading.listTools.importErrors.repeatedRef', params: { ref: 'r1' } });
+    expect(r2.errors).toContainEqual({
+      key: 'autoGrading.listTools.importErrors.repeatedRef',
+      params: { ref: 'r1' },
+    });
     expect(r2.errors).toContainEqual({ key: 'autoGrading.listTools.importErrors.badPoints' });
     expect(r2.errors).toContainEqual({
       key: 'autoGrading.listTools.importErrors.unknownMethods',

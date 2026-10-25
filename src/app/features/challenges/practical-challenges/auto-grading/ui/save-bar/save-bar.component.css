@@ -1,13 +1,18 @@
-.save-bar {
+/* The host is the sticky box: an inline host would limit the stickiness to its own height. */
+:host {
   position: sticky;
   bottom: 0;
   z-index: 6;
+  display: block;
+  margin-top: auto;
+}
+
+.save-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3, 0.75rem);
   min-height: 3.5rem;
-  margin-top: auto;
   padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
@@ -38,4 +43,9 @@
   right: var(--space-4, 1rem);
   bottom: 5.5rem;
   z-index: 30;
+}
+
+/* Blocked: the button stays focusable so a click can explain why, but it must not look available. */
+generic-button[aria-disabled='true'] {
+  opacity: 0.55;
 }

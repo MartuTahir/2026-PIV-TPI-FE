@@ -4,21 +4,16 @@
       @case ('tree') {
         <div class="field-with-help">
           <div class="class-combobox-wrapper">
+            <span class="class-combobox-label">
+              {{ 'autoGrading.cardUi.classFieldLabel' | t }}
+            </span>
             <generic-combobox
               data-testid="class-combobox"
-              [label]="'autoGrading.cardUi.classLabel' | t"
+              [ariaLabel]="'autoGrading.cardUi.classFieldLabel' | t"
               [searchable]="true"
               [emptyLabel]="'autoGrading.cardUi.noClassesFound' | t"
               [searchPlaceholder]="'autoGrading.cardUi.classPlaceholder' | t"
               [options]="comboboxOptions()"
-              [value]="className()"
-              (valueChange)="onClassChange($event)"
-            />
-            <generic-select
-              class="tpi-sr-only"
-              aria-hidden="true"
-              tabindex="-1"
-              [options]="classOptions()"
               [value]="className()"
               (valueChange)="onClassChange($event)"
             />
@@ -28,8 +23,6 @@
         <div class="field-message-line" aria-live="polite">
           @if (shownClassError(); as err) {
             <span class="class-methods-selector-error">{{ err }}</span>
-          } @else if (classHint(); as hint) {
-            <span class="class-methods-selector-hint">{{ hint }}</span>
           }
         </div>
       }
@@ -109,14 +102,16 @@
                 >
                   {{ 'autoGrading.cardUi.selectNone' | t }}
                 </generic-button>
-                <generic-search-field
-                  size="sm"
-                  data-testid="method-search"
-                  [placeholder]="'autoGrading.cardUi.searchMethodsPlaceholder' | t"
-                  [label]="'autoGrading.cardUi.searchMethodsLabel' | t"
-                  [value]="methodQuery()"
-                  (valueChange)="methodQuery.set($event)"
-                />
+                @if (classMethods().length > methodSearchFrom) {
+                  <generic-search-field
+                    size="sm"
+                    data-testid="method-search"
+                    [placeholder]="'autoGrading.cardUi.searchMethodsPlaceholder' | t"
+                    [label]="'autoGrading.cardUi.searchMethodsLabel' | t"
+                    [value]="methodQuery()"
+                    (valueChange)="methodQuery.set($event)"
+                  />
+                }
               </div>
 
               <div

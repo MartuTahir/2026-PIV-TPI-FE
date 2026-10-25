@@ -20603,15 +20603,15 @@
     "title": "Ejecución y límites",
     "tab": "Ejecución y límites",
     "missingFileTitle": "Configuración no disponible",
-    "missingFileDescription": "No se encontró el archivo tests/grading.yml en el borrador.",
+    "missingFileDescription": "No se encontró el archivo tests/grading.yml en el borrador. Agregalo desde la pestaña Contenido para poder configurar la ejecución.",
     "invalidYamlTitle": "Archivo YAML inválido",
-    "invalidYamlDescription": "El archivo tests/grading.yml contiene errores o no es un mapeo válido.",
+    "invalidYamlDescription": "El archivo tests/grading.yml tiene errores de formato. Corregilo en la pestaña Contenido y volvé a esta pestaña.",
     "loading": "Cargando perfiles...",
-    "errorTitle": "Error al cargar perfiles",
-    "errorDescription": "No se pudo conectar con el servicio.",
+    "errorTitle": "No se pudieron cargar los perfiles de ejecución",
+    "errorDescription": "No pudimos conectar con el Sandbox. Revisá tu conexión y probá de nuevo.",
     "retry": "Reintentar",
     "emptyTitle": "No hay perfiles disponibles",
-    "emptyDescription": "No se encontraron perfiles.",
+    "emptyDescription": "El Sandbox no ofrece perfiles de ejecución por ahora. Probá de nuevo más tarde.",
     "profile": "Perfil de ejecución",
     "profilePlaceholder": "Seleccionar un perfil",
     "configure": "Configurar",
@@ -20631,20 +20631,20 @@
       },
       "tests": {
         "title": "Pruebas",
-        "step1": "Una prueba es un grupo de tests de los tests privados del desafío que se corrigen juntos y valen un puntaje.",
+        "step1": "Una prueba agrupa tests del desafío que se corrigen juntos y valen una parte de los 100 puntos.",
         "step2": "En cada entrega, el Sandbox corre las pruebas sobre el código del alumno y suma el puntaje que obtuvo en cada una.",
         "step3": "Los puntajes de todas las pruebas tienen que sumar exactamente 100."
       },
       "scoring": {
         "title": "Modo de puntaje",
-        "step1": "El modo de puntaje define cómo se calcula el puntaje de la prueba a partir de sus tests.",
-        "step2": "Proporcional: da la parte del puntaje que corresponde a los tests aprobados (por ejemplo, 3 de 4 dan el 75 %).",
-        "step3": "Todo o nada: da el puntaje completo solo si aprueban todos los tests; si falla uno, da 0."
+        "step1": "Proporcional: el alumno suma puntos según cuántos métodos de la prueba pasan. Si pasan 3 de 4, saca el 75 %.",
+        "step2": "Todo o nada: la prueba solo suma sus puntos si pasan todos los métodos."
       },
       "visibility": {
-        "title": "Visibilidad para el alumno",
-        "step1": "Define cuánto ve el alumno del resultado de esta prueba.",
-        "step2": "Sirve para tener tests ocultos: con \"solo puntaje\", el alumno no puede deducir qué se evalúa mirando los nombres de los tests."
+        "title": "Qué ve el alumno",
+        "step1": "Todo el detalle: ve cada método y si pasó o falló.",
+        "step2": "Solo si pasó o falló: ve el resultado de la prueba, sin el detalle de cada método.",
+        "step3": "Solo el puntaje: ve cuántos puntos sacó. Sirve para pruebas que no querés que pueda adivinar."
       },
       "id": {
         "title": "ID",
@@ -20652,21 +20652,15 @@
         "step2": "Tiene que ser único entre las pruebas y usar solo letras, números, punto, guion o guion bajo."
       },
       "classMethods": {
-        "title": "Clase de prueba y métodos",
-        "step1": "La clase de prueba es una clase JUnit de los tests privados de la plantilla del desafío.",
-        "step2": "Con \"Métodos específicos de una clase\" elegís qué métodos @Test cuentan para esta prueba; con \"Clase completa\" se corren todos los de la clase.",
+        "title": "Clase de test y métodos",
+        "step1": "La clase de test es una clase de los tests privados de la plantilla del desafío.",
+        "step2": "En «Métodos» indicás cuáles de esa clase cuentan para esta prueba.",
         "step3": "Si la clase no aparece en la lista, podés escribir su nombre a mano."
       },
       "limits": {
         "title": "Límites de ejecución",
         "step1": "Son el tiempo y la memoria máximos que tiene cada corrida de las pruebas.",
         "step2": "Elegí uno de los valores predefinidos o escribí el tuyo, hasta el tope que permite el perfil."
-      },
-      "dryRun": {
-        "title": "Probar con la solución modelo",
-        "step1": "Corre tu configuración contra la solución modelo, sin guardar nada ni afectar notas.",
-        "step2": "Es asincrónica: puede tardar hasta un minuto y hay un límite de pruebas por hora en cada desafío.",
-        "step3": "Para publicar, la prueba tiene que dar 100/100 con la configuración actual."
       },
       "target": {
         "title": "Destino de ejecución",
@@ -20682,23 +20676,24 @@
     "limitOther": "Otro",
     "limitMaxTimeout": "El máximo del perfil es {{ n }} s.",
     "limitMaxMemory": "El máximo del perfil es {{ n }} MB.",
+    "limitMaxHint": "máx. {{ n }} {{ unit }}",
     "limitWholeNumber": "Escribí un número entero de 1 o más.",
     "validation": {
-      "profileRequired": "Debe seleccionar un perfil",
-      "badRequest": "La solicitud no es válida",
-      "forbidden": "No tenés permiso para validar la corrección",
-      "unavailable": "No se pudo validar; reintentá",
+      "profileRequired": "Elegí un perfil de ejecución.",
+      "badRequest": "El Sandbox no pudo leer la configuración. Revisá el archivo tests/grading.yml.",
+      "forbidden": "No tenés permiso para validar esta configuración en el Sandbox.",
+      "unavailable": "No pudimos comprobar la configuración con el Sandbox. Se vuelve a intentar con el próximo cambio.",
       "generalTitle": "Errores generales de la configuración",
       "executionTitle": "Errores de ejecución y límites",
-      "moreErrors": "Hay {{ n }} errores más que el Sandbox no detalló. Corregí estos y validá de nuevo.",
-      "moreErrorsOne": "Hay 1 error más que el Sandbox no detalló. Corregí estos y validá de nuevo."
+      "moreErrors": "Hay {{ n }} errores más que el Sandbox no detalló. Corregí estos y se vuelven a revisar solos.",
+      "moreErrorsOne": "Hay 1 error más que el Sandbox no detalló. Corregí estos y se vuelven a revisar solos."
     },
     "totals": {
       "complete": "{{ p }} / 100 puntos",
       "missing": "{{ p }} / 100 puntos. Faltan {{ n }} para llegar a 100",
       "missingOne": "{{ p }} / 100 puntos. Falta 1 para llegar a 100",
-      "over": "{{ p }} / 100 puntos. Te pasaste por {{ n }}",
-      "overOne": "{{ p }} / 100 puntos. Te pasaste por 1",
+      "over": "{{ p }} / 100 puntos. Sobran {{ n }}: tienen que sumar 100",
+      "overOne": "{{ p }} / 100 puntos. Sobra 1: tienen que sumar 100",
       "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
       "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
       "splitEvenly": "Repartir en partes iguales",
@@ -20714,7 +20709,7 @@
       "sandboxOk": "Sandbox: sin errores",
       "sandboxOne": "Sandbox: 1 prueba con errores",
       "sandboxMany": "Sandbox: {{ n }} pruebas con errores",
-      "sandboxOverlaps": " · solapamientos: {{ n }}"
+      "sandboxOverlaps": " · tests repetidos entre pruebas: {{ n }}"
     },
     "dryRun": {
       "sectionTitle": "3. Probar y publicar",
@@ -20793,9 +20788,8 @@
       }
     },
     "testTree": {
-      "classLabel": "Clase de prueba",
+      "classLabel": "Clase de test (obligatorio)",
       "classPlaceholder": "Elegí una clase",
-      "foundInRepo": "Encontrada en el repo de tests.",
       "manualNotice": "La plantilla no tiene clases de test privadas (tests/src/test/java); escribí los nombres a mano.",
       "classManualHint": "Nombre binario, por ejemplo ar.edu.utn.GrafoTest",
       "methodsLabel": "Métodos",
@@ -20803,9 +20797,9 @@
       "methodGone": "{{ name }} (ya no está en la clase)",
       "methodsChosen": "{{ n }} de {{ total }} elegidos",
       "errors": {
-        "classRequired": "Indicá la clase de prueba.",
+        "classRequired": "Indicá la clase de test.",
         "classInvalid": "El nombre de la clase no es válido: usá identificadores Java separados por punto.",
-        "classNotInTree": "La clase ya no está en el repo de tests",
+        "classNotInTree": "La clase ya no está en los tests del desafío. Elegí otra.",
         "methodsRequired": "Elegí al menos un método",
         "invalidName": "\"{{ name }}\" no es un nombre de método válido.",
         "duplicate": "\"{{ name }}\" está repetido.",
@@ -20840,7 +20834,7 @@
         "name": "Nombre",
         "id": "ID",
         "idHint": "Se genera a partir del nombre; si lo editás, deja de seguirlo.",
-        "points": "Puntaje",
+        "points": "Puntos",
         "scoring": "Modo de puntaje"
       },
       "scoring": {
@@ -20890,13 +20884,14 @@
       "methodsSkippedOne": "Se omitió 1 método que ya está en otra prueba: un método solo puede estar en una.",
       "methodsSkippedMany": "Se omitieron {{ count }} métodos que ya están en otra prueba: un método solo puede estar en una.",
       "actionDuplicateMax": "Duplicar (máximo de 100 alcanzado)",
-      "actionsMore": "Más acciones de {{ name }}"
+      "actionsMore": "Más acciones de {{ name }}",
+      "classFieldLabel": "Clase de test (obligatorio)"
     },
     "saveDisabled": {
       "yamlInvalid": "El archivo YAML no es válido.",
       "needsProfile": "Elegí un perfil de ejecución.",
-      "cardErrors": "Hay errores en las pruebas configuradas.",
-      "sandboxInvalid": "La configuración contiene errores según la validación del Sandbox.",
+      "cardErrors": "Corregí los errores marcados en las pruebas.",
+      "sandboxInvalid": "El Sandbox encontró errores en la configuración. Revisá las pruebas marcadas.",
       "sandboxValidating": "Validando la configuración en el Sandbox…"
     },
     "yamlPanel": {
@@ -21084,11 +21079,11 @@
       "review": "Revisar",
       "toTop": "Volver arriba",
       "cannotSaveBlocked": "No se puede guardar todavía: {{ reason }}.",
-      "profileResetLimits": "Los límites vuelven a los predefinidos de {{ profile }}: {{ timeout }} s y {{ memory }} MB. Si querías otros, elegilos de nuevo.",
-      "profileAvailableClasses": "Al cambiar de perfil cambian las clases disponibles: las pruebas que apunten a algo que no exista en el nuevo perfil quedan marcadas con error para que las corrijas.",
-      "profileAvailableFiles": "Al cambiar de perfil cambian los archivos disponibles: las pruebas que apunten a algo que no exista en el nuevo perfil quedan marcadas con error para que las corrijas.",
-      "blockedLimits": "Aplicá o cancelá los cambios en Ejecución y límites",
-      "blockedEmpty": "No hay pruebas",
+      "profileResetLimits": "Cambiaste el perfil a {{ profile }}: los límites volvieron a {{ timeout }} s y {{ memory }} MB.",
+      "profileAvailableClasses": "Las pruebas con clases que este perfil no tiene quedan marcadas con error.",
+      "profileAvailableFiles": "Las pruebas con archivos que este perfil no tiene quedan marcadas con error.",
+      "blockedLimits": "Terminá de editar Perfil y límites: aplicá o cancelá los cambios",
+      "blockedEmpty": "Agregá al menos una prueba",
       "blockedPoints": "Los puntos suman {{ total }}: tienen que sumar 100"
     }
   },
@@ -22386,7 +22381,7 @@
   },
   "grading": {
     "errors": {
-      "YAML_SYNTAX": "El archivo grading.yml no es un YAML válido.",
+      "YAML_SYNTAX": "El archivo grading.yml no es un YAML válido. Corregilo en la pestaña Contenido.",
       "REQUIRED": "Este campo es obligatorio.",
       "INVALID_FORMAT": "El valor no tiene el formato esperado.",
       "TOO_LONG": "Supera el máximo de {{ max }}.",
@@ -22406,16 +22401,11 @@
       "UNSPECIFIED": "El Sandbox rechazó este valor."
     },
     "visibility": {
-      "label": "Visibilidad para el alumno",
+      "label": "El alumno ve",
       "options": {
-        "tests": "Detalle por test",
-        "status": "Solo estado",
-        "score": "Solo puntaje"
-      },
-      "help": {
-        "tests": "Ve cada test aprobado o no.",
-        "status": "Ve si la prueba aprobó y su puntaje.",
-        "score": "Ve únicamente el puntaje."
+        "tests": "Todo el detalle",
+        "status": "Solo si pasó o falló",
+        "score": "Solo el puntaje"
       },
       "summary": {
         "status": "Visibilidad: solo estado",

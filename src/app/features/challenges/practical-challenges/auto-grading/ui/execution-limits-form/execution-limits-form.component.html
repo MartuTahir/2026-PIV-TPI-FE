@@ -31,7 +31,12 @@
 
   @if (timeoutSegmentOptions().length > 0) {
     <div class="execution-limits-form-field">
-      <span class="execution-limits-form-label">{{ 'autoGrading.timeout' | t }}</span>
+      <span class="execution-limits-form-label">
+        {{ 'autoGrading.timeout' | t }}
+        @if (timeoutMax(); as max) {
+          <span class="limit-max">{{ 'autoGrading.limitMaxHint' | t: { n: max, unit: 's' } }}</span>
+        }
+      </span>
       <div class="limit-row">
         <generic-segmented
           data-testid="timeout-segmented"
@@ -45,6 +50,8 @@
           type="text"
           unit="s"
           [label]="'autoGrading.limitOther' | t"
+          [labelHidden]="true"
+          [placeholder]="'autoGrading.limitOther' | t"
           [disabled]="disabled()"
           [value]="timeoutCustomValue()"
           (valueChange)="onTimeoutCustomChange($event)"
@@ -66,7 +73,14 @@
 
   @if (memorySegmentOptions().length > 0) {
     <div class="execution-limits-form-field">
-      <span class="execution-limits-form-label">{{ 'autoGrading.memory' | t }}</span>
+      <span class="execution-limits-form-label">
+        {{ 'autoGrading.memory' | t }}
+        @if (memoryMax(); as max) {
+          <span class="limit-max">
+            {{ 'autoGrading.limitMaxHint' | t: { n: max, unit: 'MB' } }}
+          </span>
+        }
+      </span>
       <div class="limit-row">
         <generic-segmented
           data-testid="memory-segmented"
@@ -80,6 +94,8 @@
           type="text"
           unit="MB"
           [label]="'autoGrading.limitOther' | t"
+          [labelHidden]="true"
+          [placeholder]="'autoGrading.limitOther' | t"
           [disabled]="disabled()"
           [value]="memoryCustomValue()"
           (valueChange)="onMemoryCustomChange($event)"

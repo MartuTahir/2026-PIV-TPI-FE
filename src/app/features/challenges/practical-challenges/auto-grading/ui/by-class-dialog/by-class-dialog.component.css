@@ -8,7 +8,7 @@
 .by-class-summary {
   margin: 0;
   font-size: var(--fs-small);
-  color: var(--tpi-text-muted, var(--text-secondary));
+  color: var(--tpi-text-secondary, var(--text-secondary));
 }
 
 .by-class-links {

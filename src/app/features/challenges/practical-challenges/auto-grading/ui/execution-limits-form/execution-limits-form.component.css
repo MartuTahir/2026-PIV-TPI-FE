@@ -29,6 +29,12 @@
   width: 7rem;
 }
 
+.limit-max {
+  margin-inline-start: var(--space-2, 0.5rem);
+  font-weight: 400;
+  color: var(--tpi-text-secondary);
+}
+
 .limit-msg {
   min-height: 1.4rem;
 }

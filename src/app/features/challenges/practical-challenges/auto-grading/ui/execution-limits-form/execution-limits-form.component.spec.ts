@@ -624,7 +624,9 @@ describe('ExecutionLimitsFormComponent', () => {
       const input = host.querySelector<HTMLInputElement>('[data-testid="timeout-custom"] input');
 
       expect(input?.value).toBe('45');
-      expect(host.querySelectorAll('[data-testid="timeout-segmented"] [aria-checked="true"]').length).toBe(0);
+      expect(
+        host.querySelectorAll('[data-testid="timeout-segmented"] [aria-checked="true"]').length,
+      ).toBe(0);
     });
 
     it('keeps the custom field empty when the value is one of the presets', () => {
