@@ -116,7 +116,7 @@ export function registerGradingPlanMock(
       }
     });
     if (!inRange(document.passing_threshold, 0, 100)) {
-      errors.push(rangeError('document.passing_threshold'));
+      errors.push(rangeError('document.passingThreshold'));
     }
     return errors;
   };
@@ -222,11 +222,18 @@ export function registerGradingPlanMock(
       );
       return;
     }
+    const normalized = { ...document, items: document.items.map(filled) };
+    // Like the backend's hash check: the same content reuses the candidate instead of a new version.
+    const current = plan.versions.get(plan.candidateId);
+    if (current && JSON.stringify(current.document) === JSON.stringify(normalized)) {
+      send(res, stateOf(plan));
+      return;
+    }
     const version = {
       plan_version_id: randomUUID(),
       version: plan.versions.size + 1,
       created_at: new Date().toISOString(),
-      document: { ...document, items: document.items.map(filled) },
+      document: normalized,
     };
     plan.versions.set(version.plan_version_id, version);
     plan.candidateId = version.plan_version_id;

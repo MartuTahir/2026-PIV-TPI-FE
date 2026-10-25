@@ -340,3 +340,39 @@ test('the grading plan validates catalog params, fills defaults and refuses what
     assert.equal(notForJs.status, 400);
   });
 });
+
+test('the grading plan reports fields with the Java property paths of the backend', async () => {
+  await withMock(async ({ call }) => {
+    const threshold = await putPlan(
+      call,
+      planOf([planItem('correctness', 100)], { passing_threshold: 150 }),
+    );
+    assert.equal((await threshold.json()).errors[0].field, 'document.passingThreshold');
+    const blank = llmItem('names', 40);
+    blank.configuration.label = '';
+    const label = await putPlan(call, planOf([planItem('correctness', 60), blank]));
+    assert.equal((await label.json()).errors[0].field, 'document.items[1].configuration.label');
+  });
+});
+
+test('saving the same content again reuses the candidate version', async () => {
+  await withMock(async ({ call }) => {
+    const document = planOf([planItem('correctness', 100)]);
+    const first = await (await putPlan(call, document)).json();
+    const again = await (
+      await call(PLAN, 'PUT', {
+        expected_candidate_version_id: first.candidate.plan_version_id,
+        document,
+      })
+    ).json();
+    assert.equal(again.candidate.plan_version_id, first.candidate.plan_version_id);
+    assert.equal(again.candidate.version, 1);
+    const changed = await (
+      await call(PLAN, 'PUT', {
+        expected_candidate_version_id: first.candidate.plan_version_id,
+        document: planOf([planItem('correctness', 100)], { passing_threshold: 70 }),
+      })
+    ).json();
+    assert.equal(changed.candidate.version, 2);
+  });
+});
