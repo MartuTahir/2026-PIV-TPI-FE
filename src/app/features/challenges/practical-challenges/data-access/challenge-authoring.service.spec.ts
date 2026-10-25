@@ -7,7 +7,7 @@ import {
 } from '@angular/common/http';
 
 import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { it, vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -28,6 +28,7 @@ import {
 } from './challenge-authoring.service';
 import { ChallengeType } from './practical-challenges.models';
 import { WriteHttpResponseError } from './write-http-error';
+import { camelToSnake, transformKeys } from '../../../../core/utils/case-converter.util';
 
 describe('ChallengeAuthoringService', () => {
   interface HttpResourceStub {
@@ -515,6 +516,163 @@ describe('ChallengeAuthoringService', () => {
         courseCohortId: 'cohort-1',
         language: 'JAVASCRIPT',
       });
+    });
+
+    it('sends the frontendKind when explicitly specified and distinct from none', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          'JAVA',
+          'angular',
+        ),
+      );
+      expect(lastPost?.body).toEqual({
+        challengeId: 'challenge-1',
+        courseId: 'course-1',
+        type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+        courseCohortId: 'cohort-1',
+        language: 'JAVA',
+        frontendKind: 'ANGULAR',
+      });
+      expect(camelToSnake('frontendKind')).toBe('frontend_kind');
+    });
+
+    it.each([
+      ['angular', 'ANGULAR'],
+      ['typescript', 'TYPESCRIPT'],
+      ['javascript', 'JAVASCRIPT'],
+      ['static', 'STATIC'],
+    ])(
+      'sends catalog frontend %s as backend enum %s in snake_case JSON',
+      async (catalogKind, wireKind) => {
+        const service = TestBed.inject(ChallengeAuthoringService);
+        postResult$ = of({ id: 'challenge-1' });
+        await firstValueFrom(
+          service.ensureFromMotor(
+            'challenge-1',
+            'course-1',
+            ChallengeType.AlgorithmsWithAutomaticTests,
+            'cohort-1',
+            undefined,
+            catalogKind,
+          ),
+        );
+        expect(transformKeys(lastPost?.body, camelToSnake)).toEqual({
+          challenge_id: 'challenge-1',
+          course_id: 'course-1',
+          type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+          course_cohort_id: 'cohort-1',
+          frontend_kind: wireKind,
+        });
+      },
+    );
+
+    it('also omits the current NONE enum to preserve legacy Java requests', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          undefined,
+          undefined,
+          'NONE',
+        ),
+      );
+      expect(lastPost?.body).toEqual({
+        challengeId: 'challenge-1',
+        courseId: 'course-1',
+        type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      });
+    });
+
+    it('omits the frontendKind when it is none', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          'JAVA',
+          'none',
+        ),
+      );
+      expect(lastPost?.body).toEqual({
+        challengeId: 'challenge-1',
+        courseId: 'course-1',
+        type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+        courseCohortId: 'cohort-1',
+        language: 'JAVA',
+      });
+    });
+
+    it('omits the frontendKind when undefined', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          'JAVA',
+          undefined,
+        ),
+      );
+      expect(lastPost?.body).toEqual({
+        challengeId: 'challenge-1',
+        courseId: 'course-1',
+        type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+        courseCohortId: 'cohort-1',
+        language: 'JAVA',
+      });
+    });
+
+    it('propagates 400 and 409 backend errors from ensureFromMotor without swallowing', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = throwError(
+        () => new HttpErrorResponse({ status: 400, statusText: 'Bad Request', url: '/challenges' }),
+      );
+
+      const err400 = await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          'JAVA',
+          'invalid-frontend',
+        ),
+      ).catch((caught: unknown) => caught);
+
+      expect(err400).toBeInstanceOf(ChallengeAuthoringWriteError);
+      expect((err400 as ChallengeAuthoringWriteError).status).toBe(400);
+
+      postResult$ = throwError(
+        () => new HttpErrorResponse({ status: 409, statusText: 'Conflict', url: '/challenges' }),
+      );
+
+      const err409 = await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          'JAVA',
+          'angular',
+        ),
+      ).catch((caught: unknown) => caught);
+
+      expect(err409).toBeInstanceOf(ChallengeAuthoringWriteError);
+      expect((err409 as ChallengeAuthoringWriteError).status).toBe(409);
     });
     it('posts the Motor hand-off to the challenge collection endpoint', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);

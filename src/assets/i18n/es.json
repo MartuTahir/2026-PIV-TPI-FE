@@ -65,6 +65,8 @@
       "action": "Volver al inicio"
     },
     "byCode": {
+      "FRONTEND_KIND_UNKNOWN": "El frontend elegido no está disponible. Recargá la página y elegí una opción del listado.",
+      "FRONTEND_KIND_REQUIRES_JAVA": "El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».",
       "NOTIFICATIONS_MAIL_NOT_FOUND": "No encontramos un envío de mail registrado para ese evento. Revisá que el evento sea correcto.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "Esa notificación ya no está disponible. Es posible que la hayas eliminado desde otro dispositivo; actualizá la lista.",
       "NOTIFICATIONS_TRIGGER_NOT_FOUND": "No encontramos ese disparador de notificaciones. Puede haber sido eliminado; actualizá la lista.",
@@ -16126,6 +16128,19 @@
     "unsupported": "El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.",
     "workspaceNotConfigured": "El entorno de este lenguaje todavía no está configurado. Consultá al equipo docente antes de volver a intentar."
   },
+  "practicalFrontend": {
+    "label": "Frontend",
+    "options": {
+      "none": "Sin frontend",
+      "angular": "Angular",
+      "typescript": "TypeScript",
+      "javascript": "JavaScript",
+      "static": "Estático (HTML/CSS)"
+    },
+    "rejected": "El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».",
+    "badge": "Frontend: {{ kind }}",
+    "emptyFolder": "El desafío usa {{ kind }} pero todavía no tiene archivos en frontend/. Creá los archivos del frontend dentro de esa carpeta."
+  },
   "writeError": {
     "http": "{{ action }} falló (HTTP {{ status }}).",
     "type": " Tipo: {{ type }}.",
@@ -16582,7 +16597,8 @@
       "publicTestsOptional": "los tests públicos (opcionales)",
       "hiddenTests": "los tests privados obligatorios",
       "answerKey": "la clave de corrección",
-      "answerKeyProblem": "la clave de corrección ({{ problem }})"
+      "answerKeyProblem": "la clave de corrección ({{ problem }})",
+      "frontendFile": "el archivo {{ path }}"
     },
     "preparingRepository": "Estamos preparando tu repositorio",
     "preparingHint": "Esto puede tardar unos segundos. Enseguida vas a poder editar el contenido del desafío.",
