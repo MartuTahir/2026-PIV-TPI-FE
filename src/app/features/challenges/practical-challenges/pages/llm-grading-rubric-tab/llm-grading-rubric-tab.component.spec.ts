@@ -554,6 +554,21 @@ describe('LlmGradingRubricTabComponent', () => {
       });
     });
 
+    it('keeps the reason the save is blocked on screen while the instructions are open', () => {
+      rubricResource = mutableResource(stored);
+      render();
+      fixture.componentInstance.changeWeight(0, '60');
+      rows()[2].click();
+      fixture.detectChanges();
+
+      const reason = host().querySelector('.plan-main > .blocking');
+      expect(reason?.textContent).toContain('90');
+      expect(host().querySelector('fieldset.criteria')?.hasAttribute('hidden')).toBe(true);
+      expect(rows()[0].textContent).toContain('Revisar');
+      expect(rows()[1].textContent).toContain('Revisar');
+      expect(fixture.componentInstance.canSave()).toBe(false);
+    });
+
     it('selects a criterion right after it is added', () => {
       rubricResource = mutableResource(stored);
       render();

@@ -136,6 +136,16 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
               </generic-callout>
             }
 
+            <!-- Outside the fieldsets: these reasons must stay visible whichever row is open. -->
+            @for (issue of blockingIssues(); track issue.key) {
+              <generic-callout
+                class="blocking"
+                tone="warning"
+                density="compact"
+                [title]="messageOf(issue)"
+              />
+            }
+
             <form class="llm-form" novalidate (submit)="save($event)">
               <!-- Every row stays mounted and the unselected ones are hidden: switching loses nothing. -->
               <fieldset class="criteria" [hidden]="!criteriaVisible()" [disabled]="saving()">
@@ -201,10 +211,6 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
                       </generic-button>
                     </div>
                   </article>
-                }
-
-                @if (weightIssue(); as issue) {
-                  <generic-callout tone="warning" density="compact" [title]="messageOf(issue)" />
                 }
               </fieldset>
 
@@ -381,10 +387,8 @@ export class LlmGradingRubricTabComponent {
   );
   readonly sectionsVisible = computed(() => this.activeKey() === 'instructions');
 
-  /** The issue that explains the running total, if any. */
-  readonly weightIssue = computed(
-    () => this.issues().find(issue => issue.field === 'weights' && issue.index === null) ?? null,
-  );
+  /** Issues that belong to no row (no criteria, weights that do not add up): they block the save. */
+  readonly blockingIssues = computed(() => this.issues().filter(issue => issue.index === null));
 
   /** How many fields differ from the stored (or template) rubric. */
   readonly pendingChanges = computed(() => {

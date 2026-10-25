@@ -47,6 +47,17 @@ describe('plan items', () => {
       expect(flagged([{ scope: 'policy' }])).toEqual(['area:customCriteria']);
     });
 
+    it('flags every area that takes weight for a problem of the weights as a whole', () => {
+      const items = systemPlanItems(draftAllOn, all, [{ scope: 'areas' }]);
+
+      expect(items.filter(item => item.hasIssues).map(item => item.key)).toEqual([
+        'area:correctness',
+        'area:performance',
+        'area:style',
+        'area:customCriteria',
+      ]);
+    });
+
     it('flags the style item for style-scoped issues', () => {
       const items = systemPlanItems(draftAllOn, all, [{ scope: 'style' }]);
 
@@ -76,6 +87,14 @@ describe('plan items', () => {
       expect(items.map(item => item.share)).toEqual([60, 30, null]);
       expect(items.map(item => item.hasIssues)).toEqual([false, true, false]);
       expect(items.every(item => item.family === 'ai' && item.applicable)).toBe(true);
+    });
+
+    it('flags every criterion when the weights do not add up', () => {
+      const issues: LlmRubricIssue[] = [
+        { field: 'weights', index: null, key: 'weightTotal', params: { total: 90 } },
+      ];
+
+      expect(aiPlanItems(llm, issues).map(item => item.hasIssues)).toEqual([true, true, false]);
     });
 
     it('flags the instructions item for section issues', () => {

@@ -29,7 +29,7 @@ export interface PlanItem {
 const AREA_PREFIX = 'area:';
 const TONES = 5;
 
-/** Scopes of an issue that belong to each area; the others (areas, global) belong to no row. */
+/** Scopes of an issue that belong to one area; `areas` belongs to all that weigh, `global` to none. */
 const AREA_SCOPES: Partial<Record<RubricArea, readonly IssueLocation['scope'][]>> = {
   style: ['style'],
   customCriteria: ['criteria', 'criterion', 'policy'],
@@ -54,7 +54,12 @@ export function systemPlanItems(
     label: `rubricAuthoring.dimensions.${area}`,
     share: split?.[area] ?? 0,
     applicable: applicable.includes(area),
-    hasIssues: issues.some(issue => AREA_SCOPES[area]?.includes(issue.scope) ?? false),
+    hasIssues: issues.some(
+      issue =>
+        (AREA_SCOPES[area]?.includes(issue.scope) ?? false) ||
+        // A problem of the weights as a whole belongs to every area that takes weight.
+        (issue.scope === 'areas' && (split?.[area] ?? 0) > 0),
+    ),
     tone,
   }));
 }
@@ -76,7 +81,10 @@ export function aiPlanItems(
     share: weightValue(criterion.weight),
     applicable: true,
     hasIssues: issues.some(
-      issue => (issue.field === 'criteria' || issue.field === 'weights') && issue.index === index,
+      issue =>
+        (issue.field === 'criteria' || issue.field === 'weights') &&
+        // An issue without row (the weights do not add up) belongs to the weights of every row.
+        (issue.index === index || (issue.field === 'weights' && issue.index === null)),
     ),
     tone: index % TONES,
   }));
