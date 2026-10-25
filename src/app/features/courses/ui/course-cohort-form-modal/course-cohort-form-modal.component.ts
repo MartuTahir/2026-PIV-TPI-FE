@@ -87,6 +87,7 @@ function cohortYear(startDate: string): number {
   ],
   template: `
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="modalTitle()"
       [subtitle]="'courses.cohortForm.subtitle' | t"

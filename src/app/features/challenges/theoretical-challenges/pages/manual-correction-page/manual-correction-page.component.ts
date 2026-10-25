@@ -321,6 +321,7 @@ export const gradeError = (
 
       @if (selectedHistoryItem(); as selectedItem) {
         <generic-drawer
+          [closeLabel]="'common.actions.close' | t"
           [open]="true"
           [title]="'manualCorrection.historyTitle' | t"
           [subtitle]="selectedItem.statement | statementText"
