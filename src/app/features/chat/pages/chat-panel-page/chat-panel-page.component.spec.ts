@@ -37,6 +37,7 @@ import type { PresenceStatus } from '../../data-access/presence.models';
 import { PresenceService } from '../../data-access/presence.service';
 import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
+import { ChatNotesComponent } from '../chat-notes/chat-notes.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
 import { ChatPanelSearchResultsComponent } from '../../ui/chat-panel-search-results/chat-panel-search-results.component';
 import { ChatPanelPageComponent } from './chat-panel-page.component';
@@ -113,6 +114,17 @@ class ChatGroupInvitationsServiceStub {
   readonly load = vi.fn();
   readonly accept = vi.fn((): Observable<void> => of(undefined));
   readonly decline = vi.fn((): Observable<void> => of(undefined));
+}
+
+@Component({
+  selector: 'app-chat-notes',
+  standalone: true,
+  template: '',
+})
+class ChatNotesStub {
+  chatSelection(): null {
+    return null;
+  }
 }
 
 @Component({
@@ -235,9 +247,13 @@ describe('ChatPanelPageComponent', () => {
     })
       .overrideComponent(ChatPanelPageComponent, {
         remove: {
-          imports: [DirectConversationPageComponent, CourseChannelPageComponent],
+          imports: [
+            DirectConversationPageComponent,
+            CourseChannelPageComponent,
+            ChatNotesComponent,
+          ],
         },
-        add: { imports: [DirectConversationPageStub, CourseChannelPageStub] },
+        add: { imports: [DirectConversationPageStub, CourseChannelPageStub, ChatNotesStub] },
       })
       .compileComponents();
 
