@@ -16,8 +16,8 @@ import { catchError, filter, map, startWith, switchMap } from 'rxjs/operators';
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { HttpGenericService } from '../../../../core/http';
-import { TPipe } from '../../../../core/i18n';
+import { HttpGenericService, errorStatus } from '../../../../core/http';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
@@ -61,16 +61,16 @@ interface DeskCourse {
   ],
   template: `
     <div class="desk">
-      <aside class="rail" aria-label="Cursos y personas">
+      <aside class="rail" [attr.aria-label]="'chat.desk.railLabel' | t">
         <header class="rail__header">
-          <h2 class="rail__title">Chat</h2>
+          <h2 class="rail__title">{{ 'chat.desk.title' | t }}</h2>
         </header>
 
         @if (loading()) {
-          <generic-spinner label="Cargando personas" />
+          <generic-spinner [label]="'chat.desk.loadingPeople' | t" />
         } @else {
           <section class="rail__course">
-            <h3 class="rail__course-name">Mis cursos</h3>
+            <h3 class="rail__course-name">{{ 'chat.desk.myCourses' | t }}</h3>
             @for (course of courses(); track course.id) {
               <generic-button
                 [variant]="selectedCourse()?.id === course.id ? 'primary' : 'secondary'"
@@ -90,7 +90,7 @@ interface DeskCourse {
                 {{ course.name }}
               </h3>
               <generic-button variant="primary" size="sm" type="button" (click)="openRoom(course)">
-                Sala grupal
+                {{ 'chat.desk.groupRoom' | t }}
               </generic-button>
               @for (person of teachersOf(course); track person.userId) {
                 <generic-button
@@ -99,7 +99,7 @@ interface DeskCourse {
                   type="button"
                   (click)="openPerson(course, person)"
                 >
-                  {{ person.name }} · Docente
+                  {{ 'chat.desk.teacherOf' | t: { name: person.name } }}
                 </generic-button>
               }
               @for (person of studentsOf(course); track person.userId) {
@@ -109,39 +109,38 @@ interface DeskCourse {
                   type="button"
                   (click)="openPerson(course, person)"
                 >
-                  {{ person.name }} · Alumno
+                  {{ 'chat.desk.studentOf' | t: { name: person.name } }}
                 </generic-button>
               }
             </section>
           } @else if (courses().length === 0) {
-            <p class="rail__empty">No tenés cursos activos para chatear.</p>
+            <p class="rail__empty">{{ 'chat.desk.noCourses' | t }}</p>
           } @else {
-            <p class="rail__empty">Elegí un curso para ver con quién podés hablar.</p>
+            <p class="rail__empty">{{ 'chat.desk.pickCourse' | t }}</p>
           }
 
           @if (isProfessor() || isAdmin()) {
             <section class="rail__course">
-              <h3 class="rail__course-name">Administración</h3>
-              @if (adminDirectoryFailed()) {
-                <generic-callout tone="danger" [title]="'chat.desk.adminsLoadErrorTitle' | t">
-                  <p>{{ 'chat.desk.adminsLoadErrorBody' | t }}</p>
-                  <generic-button variant="ghost" size="sm" type="button" (click)="reload()">
+              <h3 class="rail__course-name">{{ 'chat.desk.administration' | t }}</h3>
+              @if (adminsFailed()) {
+                <generic-callout tone="danger" density="compact">
+                  <p>{{ 'chat.desk.adminsError' | t }}</p>
+                  <generic-button action variant="ghost" size="sm" type="button" (click)="reload()">
                     {{ 'common.actions.retry' | t }}
                   </generic-button>
                 </generic-callout>
               } @else if (admins().length === 0) {
-                <p class="rail__empty">No hay administradores para abrir un chat.</p>
-              } @else {
-                @for (person of admins(); track person.userId) {
-                  <generic-button
-                    variant="secondary"
-                    size="sm"
-                    type="button"
-                    (click)="openAdmin(person)"
-                  >
-                    {{ person.name }} · Admin
-                  </generic-button>
-                }
+                <p class="rail__empty">{{ 'chat.desk.noAdmins' | t }}</p>
+              }
+              @for (person of admins(); track person.userId) {
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  (click)="openAdmin(person)"
+                >
+                  {{ 'chat.desk.adminOf' | t: { name: person.name } }}
+                </generic-button>
               }
             </section>
           }
@@ -150,7 +149,7 @@ interface DeskCourse {
         @if (loadError()) {
           <p class="rail__empty">{{ loadError() }}</p>
           <generic-button variant="ghost" size="sm" type="button" (click)="reload()">
-            Reintentar
+            {{ 'common.actions.retry' | t }}
           </generic-button>
         }
       </aside>
@@ -274,6 +273,7 @@ export class ChatDeskComponent {
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly directory = inject(ChatPeopleDirectory);
@@ -299,7 +299,8 @@ export class ChatDeskComponent {
 
   readonly courses = signal<readonly DeskCourse[]>([]);
   readonly admins = signal<readonly CourseChatPerson[]>([]);
-  readonly adminDirectoryFailed = signal(false);
+  /** The admin list failed, so an empty list must not read as "there are no admins". */
+  readonly adminsFailed = signal(false);
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   private readonly reloadNonce = signal(0);
@@ -331,7 +332,7 @@ export class ChatDeskComponent {
       }
       this.loading.set(true);
       this.loadError.set(null);
-      this.adminDirectoryFailed.set(false);
+      this.adminsFailed.set(false);
       const coursesSub = this.coursesApi
         .getMyCohorts('ACTIVE')
         .pipe(
@@ -349,31 +350,36 @@ export class ChatDeskComponent {
             this.loading.set(false);
           },
           error: () => {
-            this.loadError.set('No se pudieron leer los cursos del chat.');
+            this.loadError.set(this.i18n.t('chat.desk.coursesError'));
             this.loading.set(false);
           },
         });
       const adminSub =
         this.isProfessor() || this.isAdmin()
           ? this.users
+              // Quiet: the admin section says it failed. GET /api/users is the ADMIN/GESTOR
+              // directory, so a professor is refused it by design (403): no admins, not a failure.
               .listUsers({ quiet: true })
-              .pipe(takeUntilDestroyed(this.destroyRef))
-              .subscribe({
-                next: rows => {
-                  const admins = rows
-                    .filter(user => user.role === 'ADMIN' && user.id !== actor.id)
-                    .map(user => ({
-                      userId: user.id,
-                      name: `${user.firstNames} ${user.lastNames}`.trim() || 'Administración',
-                      legajo: user.legajo ?? null,
-                      role: 'ADMIN' as const,
-                      kind: 'ADMIN_DIRECT' as const,
-                      access: 'OPEN' as const,
-                    }));
-                  this.directory.remember(admins);
-                  this.admins.set(admins);
-                },
-                error: () => this.adminDirectoryFailed.set(true),
+              .pipe(
+                catchError((error: unknown) => {
+                  this.adminsFailed.set(errorStatus(error) !== 403);
+                  return of([]);
+                }),
+                takeUntilDestroyed(this.destroyRef),
+              )
+              .subscribe(rows => {
+                const admins = rows
+                  .filter(user => user.role === 'ADMIN' && user.id !== actor.id)
+                  .map(user => ({
+                    userId: user.id,
+                    name: `${user.firstNames} ${user.lastNames}`.trim() || 'Administración',
+                    legajo: user.legajo ?? null,
+                    role: 'ADMIN' as const,
+                    kind: 'ADMIN_DIRECT' as const,
+                    access: 'OPEN' as const,
+                  }));
+                this.directory.remember(admins);
+                this.admins.set(admins);
               })
           : null;
       onCleanup(() => {
@@ -480,10 +486,10 @@ export class ChatDeskComponent {
         },
         error: (error: unknown) => {
           if (error instanceof HttpErrorResponse && error.status === 403) {
-            this.toast.error('Esa conversación todavía no está habilitada.');
+            this.toast.error(this.i18n.t('chat.desk.notEnabled'));
             return;
           }
-          this.toast.error('No se pudo abrir la conversación.');
+          this.toast.error(this.i18n.t('chat.desk.openError'));
         },
       });
   }

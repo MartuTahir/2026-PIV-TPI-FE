@@ -86,7 +86,18 @@ class CoursesServiceStub {
     },
   ]);
   professorsResponse: Observable<{ id: string; name: string; email?: string; role?: string }[]> =
-    of([]);
+    of([
+      {
+        id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
+        name: 'Prof. Casamayor',
+        email: 'casamayor@utn.edu.ar',
+      },
+      {
+        id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+        name: 'Prof. Almada',
+        email: 'almada@utn.edu.ar',
+      },
+    ]);
 
   createCohortResponse: Observable<CourseCohortResponse> = of({
     id: 'cohort-created-1',
@@ -142,9 +153,15 @@ class CoursesServiceStub {
     return this.createCohortResponse;
   }
 
-  getProfessors(_options?: {
+getProfessors(_options?: {
     quiet?: boolean;
   }): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
+    return this.professorsResponse;
+  }
+
+  getAssignableProfessors(): Observable<
+    { id: string; name: string; email?: string; role?: string }[]
+  > {
     return this.professorsResponse;
   }
 
@@ -667,6 +684,41 @@ describe('CourseListPageComponent', () => {
       expect(component.availableCourseBases()[0].name).toBe('Programación IV');
       expect(component.isCreateCohortModalOpen()).toBe(true);
       expect(component.isLoadingCohortData()).toBe(false);
+    });
+
+    it('opens the cohort form without professors and says the list failed, instead of showing none', () => {
+      coursesService.professorsResponse = throwError(
+        () => new HttpErrorResponse({ error: {}, status: 500 }),
+      );
+
+      component.openCreateCohortModal();
+      fixture.detectChanges();
+
+      expect(component.isCreateCohortModalOpen()).toBe(true);
+      expect(component.availableProfessors()).toEqual([]);
+      expect(compiled.querySelector('app-course-cohort-form-modal')?.textContent).toContain(
+        'La lista de docentes no se pudo cargar, así que por ahora no podés elegirlos acá.',
+      );
+    });
+
+    it('loads the professors again from the form when the list failed', () => {
+      coursesService.professorsResponse = throwError(
+        () => new HttpErrorResponse({ error: {}, status: 500 }),
+      );
+      component.openCreateCohortModal();
+      fixture.detectChanges();
+      coursesService.professorsResponse = of([{ id: 'prof-1', name: 'Prof. Paz' }]);
+
+      const retry = Array.from(
+        compiled.querySelectorAll<HTMLButtonElement>('app-course-cohort-form-modal button'),
+      ).find(button => button.textContent?.trim() === 'Reintentar');
+      retry?.click();
+      fixture.detectChanges();
+
+      expect(retry).toBeDefined();
+      expect(component.availableProfessors()).toEqual([{ id: 'prof-1', name: 'Prof. Paz' }]);
+      expect(component.professorsLoadError()).toBe('');
+      expect(component.isCreateCohortModalOpen()).toBe(true);
     });
 
     it('shows error when fetching course bases fails', () => {

@@ -335,6 +335,29 @@ export class CommunityService {
   }
 
   /**
+   * Reactive resource tracking the thread of a post, automatically reloading when the
+   * query signal changes and preventing response races.
+   *
+   * @param query Signal returning the postId and optional page/size, or undefined when idle.
+   * @returns Resource exposing value, status, isLoading and error signals.
+   */
+  postThreadResource(
+    query: () => { postId: string; page?: number; size?: number } | undefined,
+  ): HttpResourceRef<PostDetail | undefined> {
+    return this.http.resource<PostDetail>(() => {
+      const current = query();
+      if (!current?.postId) return undefined;
+      let params = new HttpParams();
+      if (current.page !== undefined) params = params.set('page', current.page);
+      if (current.size !== undefined) params = params.set('size', current.size);
+      return {
+        url: `${COMMUNITY_BASE}/posts/${current.postId}`,
+        params,
+      };
+    });
+  }
+
+  /**
    * Retrieves the full thread of a post with ordered answers.
    */
   getPostThread(postId: string, page = 0, size = 50): Observable<PostDetail> {
@@ -383,6 +406,33 @@ export class CommunityService {
    */
   deleteAttachment(attachmentId: string): Observable<void> {
     return this.http.delete<void>(`${COMMUNITY_BASE}/attachments/${attachmentId}`);
+  }
+  /**
+   * Officially validates a post (challenge resolution) as teacher/docente.
+   */
+  validatePost(postId: string): Observable<void> {
+    return this.http.post<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`, null);
+  }
+
+  /**
+   * Removes official teacher validation from a post.
+   */
+  invalidatePost(postId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`);
+  }
+
+  /**
+   * Officially validates an answer as teacher/docente.
+   */
+  validateAnswer(answerId: string): Observable<void> {
+    return this.http.post<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`, null);
+  }
+
+  /**
+   * Removes official teacher validation from an answer.
+   */
+  invalidateAnswer(answerId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`);
   }
 
   /**

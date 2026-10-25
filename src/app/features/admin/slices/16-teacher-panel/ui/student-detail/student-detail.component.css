@@ -72,7 +72,31 @@ dd {
   color: var(--tpi-text-secondary);
 }
 
+.lives-loss-indicator {
+  margin-top: var(--space-2);
+}
+
+.lives-unavailable {
+  margin: var(--space-2) 0 0;
+}
+
+.risk-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.risk-computed {
+  margin: 0;
+  font-size: var(--fs-small, 0.875rem);
+}
+
 .trend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   font-weight: 700;
 }
 

@@ -3,7 +3,7 @@ import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, map, Observable, of, switchMap, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, errorStatus } from '../../../core/http';
 import { mapBlobProblem } from '../../../core/http/blob-problem';
 import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -230,6 +230,7 @@ export class CoursesService {
   /**
    * Retrieves available professors for cohort assignment.
    * Queries GET /api/users on the User/Identity microservice via the API gateway.
+   * Every caller shows the failure next to its form, so the global toast is skipped.
    */
   getProfessors(
     options: { quiet?: boolean } = {},
@@ -245,7 +246,7 @@ export class CoursesService {
           role?: string;
           accountStatus?: string;
         }[]
-      >('/users', options.quiet ? inlineErrorOptions() : undefined)
+      >('/users', inlineErrorOptions())
       .pipe(
         map(users =>
           users
@@ -263,6 +264,21 @@ export class CoursesService {
             }),
         ),
       );
+  }
+
+  /**
+   * Professors the cohort form can offer. GET /api/users is the ADMIN/GESTOR directory, so a
+   * professor is refused it by design (403) and can only assign themselves: that answer is an
+   * empty list, not a failure. Any other error still reaches the caller, which must show it.
+   */
+  getAssignableProfessors(): Observable<
+    { id: string; name: string; email?: string; role?: string }[]
+  > {
+    return this.getProfessors().pipe(
+      catchError((error: unknown) =>
+        errorStatus(error) === 403 ? of([]) : throwError(() => error),
+      ),
+    );
   }
 
   /**

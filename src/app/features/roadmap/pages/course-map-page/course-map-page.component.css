@@ -642,6 +642,35 @@
   grid-column: span 2;
 }
 
+/* The selected node's panel: one primary action, one secondary and a menu with the rest (M-11). */
+.side-primary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* Details that fold away: requirements and rules, and the unit the node lives in. */
+.side-fold {
+  display: block;
+  margin-top: var(--space-3);
+}
+
+.side-fold-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Touch screens: the panel controls reach the 44px target Primer asks for. */
+@media (pointer: coarse) {
+  .side-primary > *,
+  .side-fold-body > * {
+    min-height: 2.75rem;
+  }
+}
+
 .side-heading {
   display: block;
 }

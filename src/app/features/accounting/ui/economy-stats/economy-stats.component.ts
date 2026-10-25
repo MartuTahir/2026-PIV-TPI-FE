@@ -57,6 +57,7 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
             <p class="res-sub">{{ 'accounting.stats.xpUnavailable' | t }}</p>
           } @else {
             <generic-xp-bar
+              [levelLabel]="'kit.level' | t"
               [currentXp]="course().currentXp"
               [levelXp]="course().levelXp"
               [level]="null"
@@ -72,7 +73,7 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
               [title]="'accounting.stats.xpRecentEmptyTitle' | t"
               [description]="'accounting.stats.xpRecentUnavailable' | t"
             >
-              <generic-icon icon name="folder" [size]="28" />
+              <generic-icon icon name="inbox" [size]="28" />
             </generic-empty-state>
           </div>
         </div>
@@ -138,6 +139,7 @@ export type EconomyStatsParts = 'all' | 'balance' | 'xp';
                 <div class="res-v">
                   <span class="res-num">{{ totalXp() }}</span>
                   <generic-xp-bar
+                    [levelLabel]="'kit.level' | t"
                     class="xp-bar"
                     [currentXp]="course().currentXp"
                     [levelXp]="course().levelXp"

@@ -9,7 +9,8 @@ export type CardNameError = 'required';
 /**
  * Error code of the suite id, in the order they are checked.
  */
-export type CardIdError = 'required' | 'tooLong' | 'format' | 'trailingDot' | 'duplicate';
+export type CardIdError =
+  'required' | 'tooLong' | 'format' | 'trailingDot' | 'duplicate' | 'retired';
 
 /**
  * Error code of the points: missing, a decimal, or below 1.
@@ -50,15 +51,20 @@ const SUITE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /**
  * Validates the fields of every card locally. Ids are compared without case, like `uniqueSlug`,
- * so `casos` and `CASOS` are duplicates and both cards get the error.
+ * so `casos` and `CASOS` are duplicates and both cards get the error. An id that an earlier save
+ * had and a removed card used is retired and cannot be reused, which the Sandbox only reports
+ * after saving.
  * @param cards cards of the form
  * @param availableTypeIds card type ids of the selected profile
+ * @param retiredIds ids that cannot be reused
  * @returns the errors of each card, keyed by `uid` (an empty object when the card is valid)
  */
 export function validateCards(
   cards: readonly TestCard[],
   availableTypeIds: readonly string[],
+  retiredIds: readonly string[] = [],
 ): CardErrorsByUid {
+  const retired = new Set(retiredIds.map(id => id.toLowerCase()));
   const idCounts = new Map<string, number>();
   for (const card of cards) {
     const key = card.id.toLowerCase();
@@ -70,7 +76,7 @@ export function validateCards(
     const duplicated = (idCounts.get(card.id.toLowerCase()) ?? 0) > 1;
     errors[card.uid] = withoutEmpty({
       name: card.name.trim() ? undefined : 'required',
-      id: idError(card.id, duplicated),
+      id: idError(card.id, duplicated, retired.has(card.id.toLowerCase())),
       points: pointsError(card.points),
       scoring: scoringError(card.scoring),
       typeId: availableTypeIds.includes(card.typeId) ? undefined : 'unavailable',
@@ -92,9 +98,10 @@ export function countCardErrors(errors: CardErrors | undefined): number {
  * First error of a suite id.
  * @param id suite id
  * @param duplicated whether another card uses the same id
+ * @param retired whether a removed card used the id in an earlier save
  * @returns the error code, or undefined when the id is valid
  */
-function idError(id: string, duplicated: boolean): CardIdError | undefined {
+function idError(id: string, duplicated: boolean, retired: boolean): CardIdError | undefined {
   if (!id) {
     return 'required';
   }
@@ -106,6 +113,9 @@ function idError(id: string, duplicated: boolean): CardIdError | undefined {
   }
   if (id.endsWith('.')) {
     return 'trailingDot';
+  }
+  if (retired) {
+    return 'retired';
   }
   return duplicated ? 'duplicate' : undefined;
 }

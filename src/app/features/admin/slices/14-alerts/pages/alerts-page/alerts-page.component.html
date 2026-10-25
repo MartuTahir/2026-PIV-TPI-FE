@@ -45,7 +45,11 @@
     role="tabpanel"
     [id]="'alerts-tabs-panel-' + activeTab()"
     [attr.aria-labelledby]="'alerts-tabs-tab-' + activeTab()"
-    [attr.aria-busy]="isLoading()"
+    [attr.aria-busy]="
+      isLoading() ||
+      (activeTab() === 'alerts' && alertsResource.isLoading()) ||
+      (activeTab() === 'manual' && manualAlertsResource.isLoading())
+    "
   >
     @if (isLoading()) {
       <div class="loading-state" role="status">
@@ -75,6 +79,9 @@
       } @else if (activeTab() === 'alerts') {
         <app-active-alerts-list
           [alerts]="alerts()"
+          [total]="alertsTotal()"
+          [loading]="alertsResource.isLoading()"
+          (queryChange)="alertQuery.set($event)"
           [courseNames]="courses.names()"
           (notify)="openNotifyModal($event)"
         />
@@ -88,6 +95,8 @@
       } @else {
         <app-manual-alerts-list
           [alerts]="manualAlerts()"
+          [total]="manualTotal()"
+          [(page)]="manualPage"
           [courseNames]="courses.names()"
           [authorNames]="manualAlertAuthors()"
           (create)="openManualAlert()"

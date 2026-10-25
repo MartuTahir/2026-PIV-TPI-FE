@@ -3,10 +3,18 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized by test runner
+}
+
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import {
   type ChatReportCreatedResponse,
@@ -18,7 +26,7 @@ class HttpGenericServiceStub {
   postEndpoint = '';
   postBody: unknown;
 
-  post<T, B>(endpoint: string, body: B): Observable<T> {
+  post<T, B>(endpoint: string, body: B, _options?: unknown): Observable<T> {
     this.postEndpoint = endpoint;
     this.postBody = body;
     const response: ChatReportCreatedResponse = {
@@ -95,6 +103,7 @@ describe('ChatReportsService HTTP wire integration', () => {
     const req = http.expectOne('/api/notifications/chat/messages/msg-456/report');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(payload);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
     req.flush({
       incident_id: 'inc-999',

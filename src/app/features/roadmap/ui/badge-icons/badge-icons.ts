@@ -1,9 +1,8 @@
 import { PixelGrid } from '../pixel-icon/pixel-icon.component';
 
 // Grids straight from pixel-art-arcade-icons (references/pixel-grids.md /
-// scripts/pixel-svg.ts GRIDS) — not redesigned, only recolored. The 4 marked
-// `needsRework` there (second_chance, level_up, explorer, marathon) are
-// included as-is too; the catalog screen flags them as pending instead of hiding them.
+// scripts/pixel-svg.ts GRIDS) — not redesigned, only recolored. The four grids
+// marked in the source reference need the palette remapping shown below.
 
 // PALETTE_ARCADE → real project token (frontend/src/styles.css daisyUI themes):
 //   bg → --color-neutral · cyan → --color-primary · violet → --color-secondary

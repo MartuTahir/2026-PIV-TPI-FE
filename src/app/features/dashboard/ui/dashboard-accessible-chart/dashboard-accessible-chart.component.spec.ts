@@ -59,11 +59,19 @@ describe('DashboardAccessibleChartComponent', () => {
     fixture.detectChanges();
   }
 
-  const toggleButtons = (): HTMLButtonElement[] =>
-    Array.from(root().querySelectorAll<HTMLButtonElement>('generic-view-toggle button'));
+  const segmentedButtons = (): HTMLButtonElement[] =>
+    Array.from(root().querySelectorAll<HTMLButtonElement>('generic-segmented button'));
+
+  const findButton = (predicate: (label: string) => boolean): HTMLButtonElement => {
+    const btn = segmentedButtons().find(b => predicate(b.textContent?.trim() ?? ''));
+    if (!btn) {
+      throw new Error('Button not found');
+    }
+    return btn;
+  };
 
   function showTable(): void {
-    toggleButtons()[1].click();
+    findButton(l => l.includes('Tabla') || l.includes('Table')).click();
     fixture.detectChanges();
   }
 
@@ -95,7 +103,7 @@ describe('DashboardAccessibleChartComponent', () => {
       expect(root().textContent).toContain(i18n.t('dashboards.common.empty'));
       expect(root().querySelector('generic-chart')).toBeNull();
       expect(root().querySelector('generic-table')).toBeNull();
-      expect(root().querySelector('generic-view-toggle')).toBeNull();
+      expect(root().querySelector('generic-segmented')).toBeNull();
     });
 
     it('shows the empty state even when custom table data is given', () => {
@@ -175,15 +183,45 @@ describe('DashboardAccessibleChartComponent', () => {
       expect(name).toContain('450 XP');
     });
 
-    it('marks the chart button as the pressed one', () => {
+    it('marks the active view button as the pressed one', () => {
       // GIVEN standard chart points
       // WHEN the component is rendered in its default view
       render();
 
-      // THEN toggle buttons reflect chart view active state
-      const [chartButton, tableButton] = toggleButtons();
-      expect(chartButton.getAttribute('aria-pressed')).toBe('true');
-      expect(tableButton.getAttribute('aria-pressed')).toBe('false');
+      // THEN segmented buttons reflect chart view active state
+      const buttons = segmentedButtons();
+      expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+      expect(buttons[buttons.length - 1].getAttribute('aria-pressed')).toBe('false');
+    });
+  });
+
+  describe('view switching', () => {
+    it('switches between donut, bar, horizontal-bar, and table views', () => {
+      render({ chartType: 'donut' });
+
+      // Starts as donut
+      let chart = fixture.debugElement.query(By.directive(GenericChart))?.componentInstance as
+        GenericChart | undefined;
+      expect(chart?.type()).toBe('donut');
+
+      // Switch to vertical bar
+      findButton(l => l === 'Barras' || l === 'Vertical').click();
+      fixture.detectChanges();
+      chart = fixture.debugElement.query(By.directive(GenericChart))
+        .componentInstance as GenericChart;
+      expect(chart.type()).toBe('bar');
+
+      // Switch to horizontal bar
+      findButton(l => l === 'Horizontal').click();
+      fixture.detectChanges();
+      expect(root().querySelector('generic-chart')).toBeNull();
+      expect(root().querySelector('.dashboard-horizontal-chart')).not.toBeNull();
+      expect(root().querySelectorAll('.horizontal-bar-item').length).toBe(POINTS.length);
+
+      // Switch to table
+      showTable();
+      expect(root().querySelector('.dashboard-horizontal-chart')).toBeNull();
+      expect(root().querySelector('generic-table')).not.toBeNull();
     });
   });
 
@@ -198,11 +236,13 @@ describe('DashboardAccessibleChartComponent', () => {
       // THEN table is visible and toggle states update
       expect(root().querySelector('generic-chart')).toBeNull();
       expect(root().querySelector('generic-table')).not.toBeNull();
-      expect(toggleButtons()[1].getAttribute('aria-pressed')).toBe('true');
-      expect(toggleButtons()[0].getAttribute('aria-pressed')).toBe('false');
+      const tableBtn = findButton(l => l.includes('Tabla') || l.includes('Table'));
+      const chartBtn = segmentedButtons()[0];
+      expect(tableBtn.getAttribute('aria-pressed')).toBe('true');
+      expect(chartBtn.getAttribute('aria-pressed')).toBe('false');
 
       // WHEN switching back to chart view
-      toggleButtons()[0].click();
+      chartBtn.click();
       fixture.detectChanges();
 
       // THEN chart is visible again
@@ -345,32 +385,30 @@ describe('DashboardAccessibleChartComponent', () => {
   });
 
   describe('language', () => {
-    const toggleTooltips = (): string[] => toggleButtons().map(b => b.getAttribute('title') ?? '');
-    const toggleTexts = (): string[] => toggleButtons().map(b => b.textContent?.trim() ?? '');
+    const segmentedTexts = (): string[] => segmentedButtons().map(b => b.textContent?.trim() ?? '');
 
-    it('translates the toggle labels and tooltips, and follows a language change', async () => {
+    it('translates the segmented view options and follows a language change', async () => {
       // GIVEN component rendered in Spanish
       render();
-      expect(toggleTexts()).toEqual([
-        i18n.t('dashboards.common.chartView'),
-        i18n.t('dashboards.common.tableView'),
+      expect(segmentedTexts()).toEqual([
+        'Línea',
+        'Torta',
+        'Barras',
+        'Horizontal',
+        'Tabla accesible',
       ]);
-      expect(toggleTooltips()).toEqual([
-        'Ver los datos como gráfico',
-        'Ver los mismos datos como tabla accesible',
-      ]);
-      const spanishTexts = toggleTexts();
 
       // WHEN language is changed to English
       await i18n.setLang('en');
       fixture.detectChanges();
 
-      // THEN toggle labels and tooltips update to English
-      expect(toggleTexts()).not.toEqual(spanishTexts);
-      expect(toggleTexts()).toEqual(['Chart', 'Accessible table']);
-      expect(toggleTooltips()).toEqual([
-        'View the data as a chart',
-        'View the same data as an accessible table',
+      // THEN segmented options update to English
+      expect(segmentedTexts()).toEqual([
+        'Line',
+        'Pie',
+        'Vertical',
+        'Horizontal',
+        'Accessible table',
       ]);
     });
 
@@ -378,8 +416,7 @@ describe('DashboardAccessibleChartComponent', () => {
       // GIVEN component rendered in Spanish
       render();
       const groupLabel = (): string =>
-        root().querySelector('generic-view-toggle [role="group"]')?.getAttribute('aria-label') ??
-        '';
+        root().querySelector('generic-segmented [role="group"]')?.getAttribute('aria-label') ?? '';
       const notice = (): string => root().querySelector('p.tpi-sr-only')?.textContent?.trim() ?? '';
       expect(groupLabel()).toBe('Seleccionar visualización de datos');
       expect(notice()).toBe(

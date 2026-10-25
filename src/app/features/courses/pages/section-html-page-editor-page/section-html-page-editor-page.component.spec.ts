@@ -13,6 +13,7 @@ import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import {
   CourseHtmlPageService,
+  HtmlPageReplaceError,
   HtmlPageReplacement,
 } from '../../data-access/course-html-page.service';
 import { SectionsService } from '../../data-access/sections.service';
@@ -151,6 +152,16 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       expect(host().querySelector('app-html-page-frame')).toBeNull();
       expect(text()).not.toContain('En vivo');
       expect(page.canSave()).toBe(false);
+    });
+
+    it('names only the section above the title, since the course layout already names the course', () => {
+      const cohort = TestBed.inject(CohortContextFacade).cohort as ReturnType<
+        typeof signal<unknown>
+      >;
+      cohort.set({ id: 'c1', name: 'Base de Datos I' });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.eyebrow')?.textContent?.trim()).toBe('Unidad 1');
     });
 
     it('loads a page from the kit file picker and names it after the document', async () => {
@@ -310,6 +321,38 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       expect(toast).toHaveBeenCalledWith(
         'La versión anterior no se pudo borrar: eliminala desde la unidad.',
         { tone: 'warning' },
+      );
+    });
+
+    const failReplace = (nodesRestored: boolean, newVersionRemoved: boolean): void => {
+      const roadmapDown = new HttpErrorResponse({ status: 500 });
+      replace = () =>
+        throwError(() => new HtmlPageReplaceError(roadmapDown, nodesRestored, newVersionRemoved));
+      page.setHtml('<h1>Otra</h1>');
+      page.save();
+      fixture.detectChanges();
+    };
+
+    it('only says the save failed when the undo left the course as it was', () => {
+      failReplace(true, true);
+
+      expect(text()).toContain('Ocurrió un error al guardar. Probá de nuevo en un momento.');
+      expect(text()).not.toContain('Además');
+    });
+
+    it('says which nodes were left on the new version when they could not go back', () => {
+      failReplace(false, false);
+
+      expect(text()).toContain(
+        'Además, algunos nodos de lectura quedaron mostrando la versión nueva y las dos versiones siguen en la unidad',
+      );
+    });
+
+    it('says the new version was left in the unit when it could not be deleted', () => {
+      failReplace(true, false);
+
+      expect(text()).toContain(
+        'Además, la versión nueva quedó en la unidad como una página aparte: eliminala desde la unidad.',
       );
     });
   });

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
@@ -14,6 +14,7 @@ import {
 } from '../../../09-llm-providers/data-access/llm-provider.fixture';
 import {
   GLOBAL_SCOPE,
+  ConnectionTest,
   LlmScope,
   ProviderCard,
 } from '../../../09-llm-providers/data-access/llm-provider.models';
@@ -897,7 +898,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
   });
 
-  it('theModelsOfEachProviderAreAskedAgainOnlyOnRetry', () => {
+  it('refreshAndRetryReuseRecentProviderDiscovery', () => {
     render();
     expect(providers['testExisting']).toHaveBeenCalledTimes(2);
 
@@ -909,7 +910,7 @@ describe('LlmFunctionsPanelComponent', () => {
     resources['cards'].value.set([GROQ_CARD, ANTHROPIC_CARD]);
     TestBed.tick();
     expect(resources['cards'].reload).toHaveBeenCalled();
-    expect(providers['testExisting']).toHaveBeenCalledTimes(4);
+    expect(providers['testExisting']).toHaveBeenCalledTimes(2);
   });
 
   it('aFailedLoadOffersRetry', () => {
@@ -920,5 +921,41 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(host.textContent).toContain('No se pudieron cargar los modelos');
     panel.retry();
     expect(resources['cards'].reload).toHaveBeenCalled();
+  });
+  it('reopeningTheModelsPanelReusesRecentDiscovery', () => {
+    render();
+    fixture.destroy();
+    fixture = TestBed.createComponent(LlmFunctionsPanelComponent);
+    fixture.componentRef.setInput('scope', GLOBAL_SCOPE);
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(providers['testExisting']).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.discovered()['p1']).toHaveLength(1);
+  });
+
+  it('aCredentialRotationRefreshesOnlyThatProvidersDiscovery', () => {
+    render();
+    resources['cards'].value.set([
+      { ...GROQ_CARD, rotatedAt: '2026-10-24T12:00:01Z' },
+      ANTHROPIC_CARD,
+    ]);
+    TestBed.tick();
+    expect(providers['testExisting']).toHaveBeenCalledTimes(3);
+    expect(providers['testExisting']).toHaveBeenLastCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+  });
+
+  it('anEarlierScopesLateResponseDoesNotPopulateCurrentSelectors', () => {
+    render();
+    const pending = new Subject<ConnectionTest>();
+    providers['testExisting'].mockReturnValue(pending);
+    resources['cards'].value.set([{ ...GROQ_CARD, id: 'late' }]);
+    TestBed.tick();
+    fixture.componentRef.setInput('scope', COURSE);
+    resources['cards'].value.set([]);
+    fixture.detectChanges();
+    TestBed.tick();
+    pending.next({ latencyMs: 1, models: [{ modelId: 'old', displayName: 'Old', kind: 'chat' }] });
+    pending.complete();
+    expect(panel.discovered()).toEqual({});
   });
 });

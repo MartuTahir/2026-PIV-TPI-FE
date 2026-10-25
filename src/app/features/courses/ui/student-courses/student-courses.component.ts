@@ -288,6 +288,7 @@ export class StudentCoursesComponent {
       this.sort(),
       this.search(),
       getCourseAccessTimestamps(),
+      this.i18n.locale(),
     ),
   );
 

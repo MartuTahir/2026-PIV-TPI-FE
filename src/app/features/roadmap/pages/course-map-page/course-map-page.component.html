@@ -11,6 +11,9 @@
       size="sm"
       class="back-to-course-btn"
       [routerLink]="courseLink()"
+      [queryParams]="
+        selectedGroupId().get('group') ? { group: selectedGroupId().get('group') } : undefined
+      "
     >
       <generic-icon name="arrow-left" [size]="16" />
       {{ 'courseEditor.backToCourse' | t }}
@@ -66,11 +69,21 @@
 
   <!-- Which roadmap and which commission the teacher is looking at -->
   <div class="map-context">
+    @if (commissionOptions().length > 1) {
+      <generic-select
+        class="context-select"
+        variant="native"
+        [ariaLabel]="'courseEditor.commissionSelect.label' | t"
+        [options]="commissionOptions()"
+        [value]="selectedGroupId().get('group') ?? ''"
+        (valueChange)="onCommissionChange($event)"
+      />
+    }
     <span class="context-item">
       <span class="context-label">{{ 'courseMap.contextRoadmap' | t }}:</span>
       {{ activeRoadmapName() }}
     </span>
-    @if (showRoadmapPicker()) {
+    @if (showRoadmapPicker() && !hasNoVisibleRoadmaps()) {
       <generic-select
         class="context-select"
         variant="native"
@@ -87,7 +100,12 @@
     <span class="context-hint">{{ 'courseMap.dragHint' | t }}</span>
   </div>
 
-  <div class="map-body">
+  @if (hasNoVisibleRoadmaps()) {
+    <generic-callout tone="warning" [title]="'courseEditor.commissionSelect.emptyTitle' | t">
+      <p>{{ 'courseEditor.commissionSelect.emptyBody' | t }}</p>
+    </generic-callout>
+  }
+  <div class="map-body" [hidden]="hasNoVisibleRoadmaps()">
     <!-- Interactive SVG canvas -->
     <div
       #wrap
@@ -620,66 +638,81 @@
           <a [href]="s.url" target="_blank" rel="noopener" class="side-link">↗ {{ s.url }}</a>
         }
 
-        <div class="side-actions">
-          @if (s.kind === 'node' && s.boundary) {
-            <p class="side-text wide">{{ 'courseMap.boundaryReadOnly' | t }}</p>
-          }
-          @if (s.kind === 'node' && !s.boundary) {
+        @if (s.kind === 'node' && !s.boundary) {
+          <!-- One primary action, one secondary and a menu for the rest; the details fold away (M-11). -->
+          <div class="side-primary">
             @if (challengeIdOf(s.id)) {
-              <generic-button
-                variant="primary"
-                size="sm"
-                class="wide"
-                (click)="openChallengePreview(s.id)"
-              >
+              <generic-button variant="primary" size="sm" (click)="openChallengePreview(s.id)">
                 {{ 'courseMap.viewChallenge' | t }}
               </generic-button>
-            }
-            @if (hasMaterial()) {
-              <generic-button variant="secondary" size="sm" class="wide" (click)="openMaterial()">
-                {{ 'courseMap.viewMaterial' | t }}
+              <generic-button variant="secondary" size="sm" (click)="openEdit()">
+                {{ 'courseMap.edit' | t }}
+              </generic-button>
+            } @else {
+              <generic-button variant="primary" size="sm" (click)="openEdit()">
+                {{ 'courseMap.edit' | t }}
               </generic-button>
             }
-            <generic-button variant="secondary" size="sm" (click)="openEdit()">
-              {{ 'courseMap.edit' | t }}
-            </generic-button>
-            <generic-button variant="danger" size="sm" (click)="requestRemoveSelected()">
-              {{ 'courseMap.delete' | t }}
-            </generic-button>
-            <a
-              genericButton
-              variant="secondary"
-              size="sm"
-              class="wide"
-              [routerLink]="requirementLink()"
-              [queryParams]="requirementQuery()"
-            >
-              {{ 'courseMap.prerequisites' | t }}
-            </a>
-            <generic-button variant="secondary" size="sm" class="wide" (click)="startConnectMode()">
-              {{ 'courseMap.connect' | t }} (C)
-            </generic-button>
-            <generic-button variant="secondary" size="sm" class="wide" (click)="openRules(s.id)">
-              {{ 'courseBuilder.rules' | t }}
-            </generic-button>
-            <p class="side-text wide">{{ requirementsSummary('node', s.id) }}</p>
-            <a
-              genericButton
-              variant="secondary"
-              size="sm"
-              class="wide"
-              [routerLink]="requirementsLink('node', s.id)"
-            >
-              {{ 'requirementsPicker.open' | t }}
-            </a>
+            <generic-dropdown
+              [label]="'courseMap.moreActions' | t"
+              [items]="nodeMenuItems()"
+              (itemSelect)="onNodeMenuSelect($event)"
+            />
+          </div>
+
+          <generic-disclosure
+            class="side-fold"
+            flush
+            [title]="'courseMap.requirementsSection' | t"
+            [summary]="requirementsSummary('node', s.id)"
+            [open]="requirementsSectionOpen()"
+            (openChange)="requirementsSectionOpen.set($event)"
+          >
+            <div class="side-fold-body">
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="requirementLink()"
+                [queryParams]="requirementQuery()"
+              >
+                {{ 'courseMap.prerequisites' | t }}
+              </a>
+              <generic-button variant="secondary" size="sm" (click)="openRules(s.id)">
+                {{ 'courseBuilder.rules' | t }}
+              </generic-button>
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="requirementsLink('node', s.id)"
+              >
+                {{ 'requirementsPicker.open' | t }}
+              </a>
+            </div>
+          </generic-disclosure>
+
+          <generic-disclosure
+            class="side-fold"
+            flush
+            [title]="'courseMap.locationSection' | t"
+            [summary]="selectedUnitName()"
+            [open]="locationSectionOpen()"
+            (openChange)="locationSectionOpen.set($event)"
+          >
             <generic-select
-              class="wide"
               variant="native"
               [label]="'courseMap.moveToUnit' | t"
               [options]="unitOptions()"
               [value]="selectedUnitId()"
               (valueChange)="onMoveUnitChange($event)"
             />
+          </generic-disclosure>
+        }
+
+        <div class="side-actions">
+          @if (s.kind === 'node' && s.boundary) {
+            <p class="side-text wide">{{ 'courseMap.boundaryReadOnly' | t }}</p>
           }
 
           @if (s.kind === 'section') {
@@ -926,8 +959,13 @@
       [challengePool]="challengePoolStore.catalog()"
       [materialsOf]="materialsOf"
       [aiEnabled]="aiEnabled()"
+      [courseCohortId]="store.courseCohortId() ?? ''"
+      [contentUploading]="contentUploadPending()"
+      [contentUploadError]="contentUploadError()"
+      [uploadedContent]="uploadedContent()"
       [saving]="assistantSaving()"
       (cancelled)="closeAssistant()"
+      (contentUploadRequested)="onAssistantContentUpload($event)"
       (retryChallengePool)="challengePoolStore.reload()"
       (retryMaterials)="store.loadMaterials()"
       (completed)="onAssistantSave($event)"
@@ -1007,6 +1045,9 @@
       variant="primary"
       size="sm"
       [routerLink]="['/courses', store.courseCohortId(), 'general']"
+      [queryParams]="
+        selectedGroupId().get('group') ? { group: selectedGroupId().get('group') } : undefined
+      "
     >
       {{ 'courseMap.toList' | t }}
     </a>

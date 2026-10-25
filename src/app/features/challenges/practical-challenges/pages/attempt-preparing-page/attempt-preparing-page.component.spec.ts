@@ -1,9 +1,9 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
@@ -33,7 +33,7 @@ const CHALLENGE: PracticalChallengeDetail = {
 describe('AttemptPreparingPageComponent', () => {
   let fixture: ComponentFixture<AttemptPreparingPageComponent>;
   let handoff: PracticalLaunchHandoff;
-  let navigate: ReturnType<typeof vi.fn>;
+  let navigate: MockInstance<Router['navigate']>;
   const isDesktop = signal(true);
   let requested: () => string | undefined;
   let challenge: PracticalChallengeDetail;
@@ -41,13 +41,12 @@ describe('AttemptPreparingPageComponent', () => {
   beforeEach(() => {
     isDesktop.set(true);
     challenge = CHALLENGE;
-    navigate = vi.fn().mockResolvedValue(true);
     TestBed.configureTestingModule({
       imports: [AttemptPreparingPageComponent],
       providers: [
         provideSpanishI18n(),
         provideFakeLanguageCatalog(),
-        { provide: Router, useValue: { navigate } },
+        provideRouter([]),
         {
           provide: ActivatedRoute,
           useValue: {
@@ -77,6 +76,7 @@ describe('AttemptPreparingPageComponent', () => {
       ],
     });
     handoff = TestBed.inject(PracticalLaunchHandoff);
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   });
 
   afterEach(() => fixture?.destroy());
@@ -116,13 +116,26 @@ describe('AttemptPreparingPageComponent', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it('offers the way back to the unit', () => {
+  it('leads back to the unit and to the courses through the trail', () => {
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+    const crumbs = Array.from(
+      elementOf(fixture).querySelectorAll<HTMLButtonElement>('generic-breadcrumb button'),
+    );
+
+    crumbs.find(crumb => crumb.textContent?.includes('Unidad del roadmap'))?.click();
+    crumbs.find(crumb => crumb.textContent?.includes('Mis cursos'))?.click();
+
+    expect(navigate).toHaveBeenNthCalledWith(1, ['/roadmap/play', 'c-1', 's-1']);
+    expect(navigate).toHaveBeenNthCalledWith(2, ['/courses']);
+  });
+
+  it('keeps the help next to the command that is being prepared', () => {
     handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
     render();
 
-    query('[data-testid="preparing-back"]')?.click();
-
-    expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c-1', 's-1']);
+    expect(textOf(fixture)).toContain('Si la terminal muestra un error');
+    expect(query('app-launch-help [data-testid="pair-code-pending"]')).not.toBeNull();
   });
 
   it('tells the starter the page was left, without dropping anything', () => {

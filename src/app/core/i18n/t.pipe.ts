@@ -14,7 +14,6 @@ export class TPipe implements PipeTransform {
   private readonly i18n = inject(I18nPort);
 
   transform(key: string, params?: I18nParams): string {
-    this.i18n.lang();
     return this.i18n.t(key, params);
   }
 }

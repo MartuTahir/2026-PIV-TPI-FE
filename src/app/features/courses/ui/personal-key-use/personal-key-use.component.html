@@ -11,6 +11,17 @@
     </generic-callout>
   }
 
+  @if (fallback().length > 0) {
+    <div class="fallback">
+      <p class="hint">{{ 'courses.aiSettings.personal.fallbackTitle' | t }}</p>
+      <ol class="chain">
+        @for (model of fallback(); track $index) {
+          <li>{{ model }}</li>
+        }
+      </ol>
+    </div>
+  }
+
   @if (keysFailed()) {
     <generic-callout
       role="alert"
@@ -27,6 +38,16 @@
     <p class="hint">
       {{ 'courses.aiSettings.personal.noKeys' | t }}
     </p>
+  } @else if (modelsPending() && !hasModels()) {
+    <div
+      class="models-loading"
+      role="status"
+      aria-busy="true"
+      [attr.aria-label]="'courses.aiSettings.personal.modelsLoading' | t"
+    >
+      <span class="hint" aria-hidden="true">{{ 'courses.aiSettings.personal.model' | t }}</span>
+      <generic-skeleton variant="card" />
+    </div>
   } @else if (hasModels()) {
     <generic-select
       variant="listbox"
@@ -38,10 +59,17 @@
       (valueChange)="pick.emit($event)"
     />
   } @else {
-    <p class="hint">{{ 'courses.aiSettings.personal.noModels' | t }}</p>
+    <p class="hint">{{ noModelsKey() | t }}</p>
   }
 
   <div class="actions">
+    @if (suspended()) {
+      <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="probe.emit()">
+        {{
+          (busy() ? 'courses.aiSettings.personal.probing' : 'courses.aiSettings.personal.probe') | t
+        }}
+      </generic-button>
+    }
     @if (hasKeys() && hasModels()) {
       <generic-button
         variant="primary"

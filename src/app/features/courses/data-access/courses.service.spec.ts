@@ -1,4 +1,9 @@
-import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import {
+  HttpContext,
+  HttpErrorResponse,
+  HttpResourceRef,
+  HttpResourceRequest,
+} from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
@@ -234,6 +239,33 @@ describe('CoursesService', () => {
 
     expect(professors).toBeDefined();
     expect(professors?.length).toBeGreaterThanOrEqual(2);
+    // Every caller shows the failure next to its form.
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('gives an empty professor list to a role the users directory refuses by design', () => {
+    httpService.getResponses.set(
+      '/users',
+      throwError(() => new HttpErrorResponse({ status: 403 })),
+    );
+    let professors: { id: string; name: string }[] | undefined;
+
+    service.getAssignableProfessors().subscribe(list => (professors = list));
+
+    expect(professors).toEqual([]);
+  });
+
+  it('lets any other professor list failure reach the caller', () => {
+    const failure = new HttpErrorResponse({ status: 500 });
+    httpService.getResponses.set(
+      '/users',
+      throwError(() => failure),
+    );
+    let error: unknown;
+
+    service.getAssignableProfessors().subscribe({ error: (e: unknown) => (error = e) });
+
+    expect(error).toBe(failure);
   });
 
   it('can suppress global error toasts for lookup failures handled by the screen', () => {
