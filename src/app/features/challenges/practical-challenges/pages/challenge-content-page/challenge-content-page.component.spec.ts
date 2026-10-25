@@ -73,6 +73,9 @@ describe('ChallengeContentPageComponent', () => {
     language: 'JAVA',
     repositoryUrl: 'https://git.test/org/repo',
     versionCommitSha: 'sha-0',
+    // The page keeps the editor behind the "creating the repository" notice until the
+    // provisioning status is READY, so a ready fixture has to say so.
+    provisioningStatus: 'READY',
   };
 
   let fixture: ComponentFixture<ChallengeContentPageComponent>;
