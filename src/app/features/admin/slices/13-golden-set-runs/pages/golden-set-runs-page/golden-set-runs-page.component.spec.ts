@@ -12,7 +12,11 @@ import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing'
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { CalibrationRun } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
-import { GoldenSetRunsPageComponent, RUNS_REFRESH_MS } from './golden-set-runs-page.component';
+import {
+  GoldenSetRunsPageComponent,
+  RUNS_REFRESH_MS,
+  STARTED_RUN_MAX_WAITS,
+} from './golden-set-runs-page.component';
 
 interface ResourceState<T> {
   value?: T;
@@ -82,17 +86,29 @@ interface SetupResult {
 }
 
 interface LiveResource extends FakeResource<unknown> {
-  value: WritableSignal<unknown>;
+  /** The last answer of the query. */
+  answer: WritableSignal<unknown>;
   isLoading: WritableSignal<boolean>;
   error: WritableSignal<unknown>;
 }
 
-/** A runs query whose answer can change during the test, like the real `httpResource`. */
+/**
+ * A runs query whose answer can change during the test, like the real `httpResource`: reading
+ * `value()` while the query is in error throws.
+ */
 function liveResource(initial: unknown): LiveResource {
+  const answer = signal<unknown>(initial);
+  const error = signal<unknown>(undefined);
   const fake: LiveResource = {
-    value: signal<unknown>(initial),
+    answer,
+    value: () => {
+      if (error()) {
+        throw new Error('Resource is currently in an error state');
+      }
+      return answer();
+    },
+    error,
     isLoading: signal(false),
-    error: signal<unknown>(undefined),
     reload: () => {
       fake.reloadCalls++;
       return true;
@@ -732,12 +748,12 @@ describe('GoldenSetRunsPageComponent', () => {
       expect(resource.reloadCalls).toBe(1);
 
       // WHEN the run is now running, then passed
-      resource.value.set([{ id: 'run-3', state: 'RUNNING' }, ...RUNS]);
+      resource.answer.set([{ id: 'run-3', state: 'RUNNING' }, ...RUNS]);
       TestBed.tick();
       vi.advanceTimersByTime(RUNS_REFRESH_MS);
       expect(resource.reloadCalls).toBe(2);
 
-      resource.value.set([{ id: 'run-3', state: 'PASSED', mae: 1.2 }, ...RUNS]);
+      resource.answer.set([{ id: 'run-3', state: 'PASSED', mae: 1.2 }, ...RUNS]);
       TestBed.tick();
       vi.advanceTimersByTime(RUNS_REFRESH_MS * 3);
 
@@ -763,7 +779,7 @@ describe('GoldenSetRunsPageComponent', () => {
       expect(resource.reloadCalls).toBe(2);
 
       // WHEN it shows up already finished
-      resource.value.set([{ id: 'run-9', state: 'FAILED' }, ...RUNS]);
+      resource.answer.set([{ id: 'run-9', state: 'FAILED' }, ...RUNS]);
       TestBed.tick();
       vi.advanceTimersByTime(RUNS_REFRESH_MS * 3);
 
@@ -791,6 +807,39 @@ describe('GoldenSetRunsPageComponent', () => {
 
       // THEN the retry callout takes over
       expect(resource.reloadCalls).toBe(0);
+    });
+
+    it('gives up on a started run the list never shows', () => {
+      // GIVEN
+      const resource = liveResource(RUNS);
+      const { fixture, startSubject } = setup({ resource });
+      startButton(fixture).click();
+      startSubject.next({ id: 'run-9', state: 'QUEUED' });
+      TestBed.tick();
+
+      // WHEN the list keeps answering without it
+      vi.advanceTimersByTime(RUNS_REFRESH_MS * (STARTED_RUN_MAX_WAITS + 5));
+
+      // THEN the start reload plus one per allowed wait, and then nothing more
+      expect(resource.reloadCalls).toBe(1 + STARTED_RUN_MAX_WAITS);
+      expect(fixture.componentInstance.hasUnfinishedRuns()).toBe(false);
+    });
+
+    it('skips the refresh while the tab is hidden', () => {
+      // GIVEN
+      const resource = liveResource([{ id: 'run-3', state: 'RUNNING' }]);
+      setup({ resource });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+
+      try {
+        // WHEN
+        vi.advanceTimersByTime(RUNS_REFRESH_MS * 3);
+
+        // THEN
+        expect(resource.reloadCalls).toBe(0);
+      } finally {
+        delete (document as { visibilityState?: unknown }).visibilityState;
+      }
     });
 
     it('stops refreshing when the page is left', () => {

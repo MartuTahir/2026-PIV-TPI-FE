@@ -760,6 +760,14 @@ describe('CohortAiConsumptionPageComponent', () => {
 
     // Without a code the screen keeps its own explanation.
     expect(page.describeError(new HttpErrorResponse({ status: 422 }))).toBe(page.t('minimum'));
+
+    // The interceptor may wrap the problem in an ApiError: it reads the same.
+    const extension = { error: 'invalid_amount', minimumUsd: '2.5000' };
+    const wrapped = new ApiError(
+      { type: '', title: '', detail: '', status: 422, instance: '', requestId: '', ...extension },
+      null,
+    );
+    expect(page.describeError(wrapped)).toBe(page.describeError(below));
   });
 
   it.each([500, 501])(

@@ -5,7 +5,6 @@ import {
   DestroyRef,
   LOCALE_ID,
   computed,
-  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -33,6 +32,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { describeCalibrationError } from '../../../../data-access/calibration-facade';
 import {
   CalibrationRun,
@@ -69,6 +69,9 @@ export const NOT_PASSED_CODE = 'PAR14_NOT_MET';
 
 /** Time between refreshes of the runs list while a run has not finished yet. */
 export const RUNS_REFRESH_MS = 5000;
+
+/** Refreshes to wait for a started run to be listed before giving up on it (one minute). */
+export const STARTED_RUN_MAX_WAITS = 12;
 
 /** States llm-service gives a run that has not finished: QUEUED until a worker takes it, then RUNNING. */
 const UNFINISHED_STATES: ReadonlySet<string> = new Set(['QUEUED', 'RUNNING']);
@@ -244,19 +247,42 @@ export class GoldenSetRunsPageComponent {
     );
   });
 
+  /** Refreshes that found the started run still missing from the list. */
+  private startedRunWaits = 0;
+
   constructor() {
-    // Refreshes the list until every run finished. It pauses while a load is in flight and stops
-    // on a failed load (the retry callout takes over) and when the page is destroyed.
+    // Refreshes the list until every run finished. pollEvery skips the ticks while the tab is
+    // hidden or a load is in flight, and stops when the page is destroyed.
     // ponytail: fixed interval; switch to backoff or server push if many admins watch long runs.
-    effect(onCleanup => {
-      // Every new answer re-arms the timer, even when the run is still unfinished (QUEUED to RUNNING).
-      this.runs.value();
-      if (!this.hasUnfinishedRuns() || this.runs.isLoading() || this.runs.error()) {
-        return;
-      }
-      const timer = setTimeout(() => this.runs.reload(), RUNS_REFRESH_MS);
-      onCleanup(() => clearTimeout(timer));
+    pollEvery(() => this.refreshUnfinishedRuns(), {
+      intervalMs: RUNS_REFRESH_MS,
+      isBusy: () => this.runs.isLoading(),
     });
+  }
+
+  /**
+   * One tick of the refresh: reads the list again while it is behind llm-service. A failed load
+   * stops it (the retry callout takes over). The started run is forgotten once it is listed, or
+   * after {@link STARTED_RUN_MAX_WAITS} refreshes without it, so a run the list never shows does
+   * not keep the page asking forever.
+   */
+  private refreshUnfinishedRuns(): void {
+    // `error()` first: `value()` throws while the query is in error.
+    if (this.runs.error()) {
+      return;
+    }
+    const started = this.startedRunId();
+    if (started !== null) {
+      const listed = this.runRows().some(run => readRunId(run) === started);
+      if (listed || this.startedRunWaits >= STARTED_RUN_MAX_WAITS) {
+        this.startedRunId.set(null);
+      } else {
+        this.startedRunWaits++;
+      }
+    }
+    if (this.hasUnfinishedRuns()) {
+      this.runs.reload();
+    }
   }
 
   /** Per-dimension errors of the selected run. */
@@ -325,7 +351,8 @@ export class GoldenSetRunsPageComponent {
       .subscribe({
         next: started => {
           this.isStarting.set(false);
-          this.startedRunId.set(readRunId((started ?? {}) as CalibrationRun) ?? null);
+          this.startedRunWaits = 0;
+          this.startedRunId.set(started ? (readRunId(started) ?? null) : null);
           this.runs.reload();
           this.successMessage.set(this.i18n.t('admin.calibration.runs.started'));
         },
