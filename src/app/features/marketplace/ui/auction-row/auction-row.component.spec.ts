@@ -4,13 +4,23 @@ import { provideRouter } from '@angular/router';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GenericBadge } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuctionListItem } from '../../data-access/auction-manage.models';
 import { AuctionAction, toAuctionCardView } from '../../data-access/auction-manage-view';
 import { AuctionRowComponent } from './auction-row.component';
+
+/** `dd/MM/yyyy HH:mm` a person reads, in the runner's zone, for a tpi-market UTC date-time. */
+function localText(utc: string): string {
+  const date = new Date(`${utc}Z`);
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return (
+    `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
 
 const AUCTION: AuctionListItem = {
   id: 'a1',
@@ -33,10 +43,10 @@ const AUCTION: AuctionListItem = {
 describe('AuctionRowComponent', () => {
   let fixture: ComponentFixture<AuctionRowComponent>;
 
-  // Two days before the open auction closes, so its countdown is still running.
+  // Two days before the open auction closes (tpi-market sends UTC), so its countdown still runs.
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 9, 19, 18, 0, 0));
+    vi.setSystemTime(new Date(Date.UTC(2026, 9, 19, 18, 0, 0)));
   });
   afterEach(() => vi.useRealTimers());
 
@@ -93,6 +103,15 @@ describe('AuctionRowComponent', () => {
     expect(root.querySelector('.art generic-item-icon')).not.toBeNull();
   });
 
+  it('draws the icon frozen in the lot, like its card', async () => {
+    await render({ lot: { ...AUCTION.lot, iconShape: 4, iconVariant: 'amber' } });
+
+    const icon = fixture.debugElement.query(By.css('.art generic-item-icon'))
+      .componentInstance as GenericItemIcon;
+    expect(icon.tier()).toBe(4);
+    expect(icon.variant()).toBe('amber');
+  });
+
   it('shows the best bid, the base and raise, and the countdown of an open auction', async () => {
     const root = await render();
 
@@ -114,10 +133,14 @@ describe('AuctionRowComponent', () => {
   });
 
   it.each([
-    ['SCHEDULED', { scheduledStartAt: '2026-10-28T09:00:00' }, 'Abre el 28/10/2026 09:00'],
+    [
+      'SCHEDULED',
+      { scheduledStartAt: '2026-10-28T09:00:00' },
+      `Abre el ${localText('2026-10-28T09:00:00')}`,
+    ],
     ['DRAFT', {}, 'Sin programar'],
     ['CANCELLED', {}, 'Cancelada'],
-    ['CLOSED', {}, 'Cerró el 21/10/2026 18:00'],
+    ['CLOSED', {}, `Cerró el ${localText('2026-10-21T18:00:00')}`],
   ] as const)('says when a %s auction opens or ended', async (status, extra, when) => {
     const root = await render({ status, ...extra });
 
