@@ -1,9 +1,7 @@
 <app-page [title]="'admin.legalTerms.title' | t" [subtitle]="'admin.legalTerms.lead' | t">
   @if (!editing() && !versionsResource.error()) {
+    <!-- One action in the header. Scheduling picks a draft, so it lives in each draft's row menu. -->
     <div actions>
-      <generic-button variant="secondary" [disabled]="!canSchedule()" (click)="startSchedule()">
-        {{ 'admin.legalTerms.schedule' | t }}
-      </generic-button>
       <generic-button variant="primary" (click)="startCreate()">
         {{ 'admin.legalTerms.newDraft' | t }}
       </generic-button>

@@ -208,7 +208,7 @@ function versionCodes(fixture: ComponentFixture<unknown>): string[] {
 }
 
 describe('LegalTermsPageComponent', () => {
-  it('puts the schedule and creation actions in the page header, not loose above the lists', async () => {
+  it('puts the creation action alone in the page header, not loose above the lists', async () => {
     const { fixture } = await createFixture([ACTIVE]);
     const header = elementOf(fixture).querySelector('app-page [actions]');
     expect(
@@ -218,25 +218,23 @@ describe('LegalTermsPageComponent', () => {
       Array.from(header?.querySelectorAll('button') ?? []).map(button =>
         button.textContent?.trim(),
       ),
-    ).toEqual(['admin.legalTerms.schedule', 'admin.legalTerms.newDraft']);
+    ).toEqual(['admin.legalTerms.newDraft']);
     expect(elementOf(fixture).querySelector('.toolbar')).toBeNull();
   });
 
-  it('leaves the header schedule button off while there is no draft to schedule', async () => {
-    const { fixture } = await createFixture([ACTIVE]);
-    const header = elementOf(fixture).querySelector('app-page [actions]');
-    const schedule = Array.from(header?.querySelectorAll('button') ?? []).find(
-      button => button.textContent?.trim() === 'admin.legalTerms.schedule',
-    );
-    expect(schedule?.disabled).toBe(true);
+  it('schedules from the row menu of each draft, where the draft is chosen, not from the header', async () => {
+    const { fixture } = await createFixture([DRAFT, ACTIVE]);
+    expect(findButton(fixture, 'admin.legalTerms.schedule')).toBeUndefined();
+    expect(
+      pageOf(fixture)
+        .draftMenu()
+        .map(item => item.id),
+    ).toContain('schedule');
   });
 
-  it('opens the schedule drawer from the header, with the draft, the code and the dates', async () => {
+  it('opens the schedule drawer from the draft menu, with the draft, the code and the dates', async () => {
     const { fixture } = await createFixture([CODELESS, ACTIVE]);
-    const header = elementOf(fixture).querySelector('app-page [actions]');
-    Array.from(header?.querySelectorAll('button') ?? [])
-      .find(button => button.textContent?.trim() === 'admin.legalTerms.schedule')
-      ?.click();
+    pageOf(fixture).onDraftMenu(CODELESS, { id: 'schedule', label: '' });
     fixture.detectChanges();
 
     const drawer = elementOf(fixture).querySelector('generic-drawer');
@@ -657,8 +655,10 @@ describe('LegalTermsPageComponent', () => {
     const { fixture } = await createFixture([DRAFT, SCHEDULED]);
     expect(textOf(fixture)).toContain('Resumen programado');
 
-    const scheduleButton = findButton(fixture, 'admin.legalTerms.schedule');
-    expect(scheduleButton?.disabled).toBe(true);
+    const schedule = pageOf(fixture)
+      .draftMenu()
+      .find(item => item.id === 'schedule');
+    expect(schedule?.disabled).toBe(true);
   });
 
   describe('the banner of the scheduled version', () => {

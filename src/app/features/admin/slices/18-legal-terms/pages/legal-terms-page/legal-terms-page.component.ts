@@ -1185,11 +1185,6 @@ export class LegalTermsPageComponent {
     return start !== '' && deadline > start;
   }
 
-  /** Whether any draft can be scheduled right now: there is one, and nothing else is scheduled. */
-  protected readonly canSchedule = computed(
-    () => this.drafts().length > 0 && !this.scheduledVersion(),
-  );
-
   /** Row menu of a draft: more than one action, one of them destructive, so they live in a menu. */
   protected draftMenu(): GenericMenuItem[] {
     this.i18n.lang();
