@@ -6723,6 +6723,7 @@
       "delivered": "Entregado a {{ sent }} de {{ total }}",
       "failedCount": "{{ count }} sin entregar",
       "messageCount": "{{ count }} mensajes",
+      "lastSent": "Último envío: {{ when }}",
       "audienceLocked": "Una difusión siempre escribe a las mismas personas. Para otra audiencia, creá una difusión nueva.",
       "loading": "Cargando difusiones…",
       "retry": "Reintentar",
@@ -6736,8 +6737,10 @@
       "deleteFailed": "No pudimos eliminar la difusión. Sigue en tu historial: probá de nuevo en un momento.",
       "errors": {
         "title": "No se envió el mensaje",
+        "validation": "Revisá el nombre, el mensaje y las personas elegidas.",
         "forbidden": "Solo quien creó la difusión puede seguir escribiéndole. Creá una difusión nueva para esta audiencia.",
         "notFound": "Esta difusión ya no existe. Creá una nueva para seguir escribiendo.",
+        "conflict": "La difusión cambió mientras la enviabas. Volvé a abrirla e intentá de nuevo.",
         "historyTitle": "No pudimos cargar tus difusiones",
         "history": "Revisá la conexión y probá de nuevo.",
         "threadTitle": "No pudimos abrir la difusión",
@@ -6818,6 +6821,10 @@
       "pin": "Anclar",
       "unpin": "Desanclar",
       "goTo": "Ver mensaje",
+      "kind": {
+        "poll": "Encuesta",
+        "audio": "Nota de voz"
+      },
       "pinned": "Anclaste el mensaje",
       "unpinned": "Desanclaste el mensaje",
       "errorTitle": "No se pudo cambiar los anclados",
@@ -6883,6 +6890,9 @@
       "listenWithTime": "Escuchar nota de voz · {{ time }}",
       "loading": "Cargando nota de voz…",
       "loadFailed": "No pudimos cargar la nota de voz. Probá de nuevo.",
+      "missing": "La nota de voz ya no está disponible.",
+      "playerLabel": "Reproductor de la nota de voz de {{ time }}",
+      "previewLabel": "Reproducir la nota de voz grabada",
       "noPlayer": "Tu navegador no puede reproducir notas de voz.",
       "errorTitle": "No se puede enviar la nota de voz",
       "errors": {

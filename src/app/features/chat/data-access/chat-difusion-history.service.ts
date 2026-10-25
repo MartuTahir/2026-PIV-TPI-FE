@@ -51,6 +51,8 @@ export class ChatDifusionHistoryService {
   /** The campaign last asked for, so a failed read can be retried. */
   private requestedId: string | null = null;
   private listRequest: Subscription | null = null;
+  /** Page whose read failed, so the retry asks for that one and not the one on screen. */
+  private failedPage: number | null = null;
 
   /** Campaigns, newest first. */
   readonly items = this.itemsState.asReadonly();
@@ -97,6 +99,7 @@ export class ChatDifusionHistoryService {
   open(broadcastId: string): void {
     this.threadRequest?.unsubscribe();
     this.requestedId = broadcastId;
+    this.failedPage = null;
     this.lastResultState.set(null);
     this.threadFailedState.set(false);
     this.threadLoadingState.set(true);
@@ -116,26 +119,37 @@ export class ChatDifusionHistoryService {
     });
   }
 
-  /** Reads again the campaign that could not be opened. */
-  retryThread(): void {
-    const broadcastId = this.threadState()?.broadcastId ?? this.requestedId;
-    if (broadcastId) this.open(broadcastId);
-  }
-
   /** Shows another page of the messages of the open campaign. */
   showPage(page: number): void {
     const thread = this.threadState();
     if (!thread || page < 0 || page >= thread.totalPages || page === thread.page) return;
+    this.loadThreadPage(thread.broadcastId, page);
+  }
+
+  /** Tries the campaign, or the failed page of it, again without leaving the screen. */
+  retryThread(): void {
+    const thread = this.threadState();
+    if (thread) {
+      this.loadThreadPage(thread.broadcastId, this.failedPage ?? thread.page);
+      return;
+    }
+    if (this.requestedId) this.open(this.requestedId);
+  }
+
+  private loadThreadPage(broadcastId: string, page: number): void {
     this.threadRequest?.unsubscribe();
+    this.threadFailedState.set(false);
     this.threadLoadingState.set(true);
-    this.threadRequest = this.chat.broadcastMessages(thread.broadcastId, page).subscribe({
+    this.threadRequest = this.chat.broadcastMessages(broadcastId, page).subscribe({
       next: result => {
+        this.failedPage = null;
         this.threadState.update(current =>
-          current?.broadcastId === thread.broadcastId ? withPage(current, result) : current,
+          current?.broadcastId === broadcastId ? withPage(current, result) : current,
         );
         this.threadLoadingState.set(false);
       },
       error: () => {
+        this.failedPage = page;
         this.threadFailedState.set(true);
         this.threadLoadingState.set(false);
       },
@@ -146,6 +160,7 @@ export class ChatDifusionHistoryService {
   clearThread(): void {
     this.threadRequest?.unsubscribe();
     this.requestedId = null;
+    this.failedPage = null;
     this.threadState.set(null);
     this.threadLoadingState.set(false);
     this.threadFailedState.set(false);
@@ -157,8 +172,9 @@ export class ChatDifusionHistoryService {
     name: string,
     body: string,
     recipients: readonly BroadcastRecipient[],
+    idempotencyKey?: string,
   ): Observable<BroadcastCreated> {
-    return this.chat.createBroadcast({ name, body, recipients }).pipe(
+    return this.chat.createBroadcast({ name, body, recipients }, idempotencyKey).pipe(
       tap(created => {
         const summary = summaryOf(created.message);
         this.itemsState.update(items => [
@@ -175,6 +191,7 @@ export class ChatDifusionHistoryService {
         ]);
         this.threadRequest?.unsubscribe();
         this.requestedId = created.broadcastId;
+        this.failedPage = null;
         this.threadFailedState.set(false);
         this.threadState.set({
           broadcastId: created.broadcastId,
@@ -195,15 +212,20 @@ export class ChatDifusionHistoryService {
    * Sends one more message to the audience of the open campaign. The thread shows it once the
    * server answered; a failure leaves everything as it was.
    */
-  append(broadcastId: string, body: string): Observable<BroadcastMessageResult> {
-    return this.chat.appendBroadcastMessage(broadcastId, body).pipe(
+  append(
+    broadcastId: string,
+    body: string,
+    idempotencyKey?: string,
+  ): Observable<BroadcastMessageResult> {
+    return this.chat.appendBroadcastMessage(broadcastId, body, idempotencyKey).pipe(
       tap(result => {
         const summary = summaryOf(result);
         const current = this.itemsState().find(item => item.broadcastId === broadcastId);
+        const alreadyCounted = current?.lastMessage?.messageId === summary.messageId;
         if (current) {
           const moved = {
             ...current,
-            messageCount: current.messageCount + 1,
+            messageCount: current.messageCount + (alreadyCounted ? 0 : 1),
             lastMessage: summary,
           };
           this.itemsState.update(items => [
@@ -213,6 +235,17 @@ export class ChatDifusionHistoryService {
         }
         this.threadState.update(thread => {
           if (thread?.broadcastId !== broadcastId) return thread;
+          const alreadyInPage = thread.messages.some(
+            message => message.messageId === summary.messageId,
+          );
+          if (alreadyInPage) {
+            return {
+              ...thread,
+              messages: thread.messages.map(message =>
+                message.messageId === summary.messageId ? summary : message,
+              ),
+            };
+          }
           const messageCount = thread.messageCount + 1;
           return {
             ...thread,

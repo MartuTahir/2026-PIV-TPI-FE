@@ -3,6 +3,7 @@ import {
   ChannelEvent,
   ChatPoll,
   MemberReadState,
+  PollSnapshot,
   SeenReadState,
 } from './chat.models';
 
@@ -37,15 +38,15 @@ export function typingRemainingMs(expiresAt: string, now: number): number {
 }
 
 /**
- * The live poll event carries no caller fields (`myOptionIds` empty, `canClose` false): the
- * counts come from the event and the caller's vote and rights stay the ones already known.
+ * The live poll event carries the channel-wide snapshot without caller fields: the counts come from
+ * the event and the viewer's vote and rights stay the ones already known. Without a full poll yet,
+ * the snapshot is completed with an empty vote and no close right until `GET /polls/{id}` answers.
  */
-export function mergePollEvent(known: ChatPoll | undefined, incoming: ChatPoll): ChatPoll {
-  if (!known) return incoming;
+export function mergePollEvent(known: ChatPoll | undefined, incoming: PollSnapshot): ChatPoll {
   return {
     ...incoming,
-    myOptionIds: known.myOptionIds,
-    canClose: incoming.status === 'OPEN' && known.canClose,
+    myOptionIds: known?.myOptionIds ?? [],
+    canClose: incoming.status === 'OPEN' && (known?.canClose ?? false),
   };
 }
 

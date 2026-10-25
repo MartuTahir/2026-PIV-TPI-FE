@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import { Subscription, catchError, of } from 'rxjs';
+import { Subscription, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { AGENT_ROLE, agentReason } from '../../../shared/agent/agent.models';
 import {
@@ -13,6 +13,7 @@ import {
   ChatLiveMessage,
   ChatPoll,
   PinnedMessage,
+  PollSnapshot,
   SeenReadState,
   LocalChatMessage,
   MessageBlockedFeedback,
@@ -29,7 +30,7 @@ import { referenceTo } from './chat-reply.logic';
 import { ChatMessageModeratedEvent } from './chat-reports.models';
 import { ChatSoundService } from './chat-sound.service';
 import { ChatStompService } from './chat-stomp.service';
-import { ChatService } from './chat.service';
+import { ChatService, READ_STATE_PAGE_SIZE } from './chat.service';
 
 /** How long the screen waits for the agent before it says it took too long. */
 export const AGENT_WAIT_MS = 120_000;
@@ -37,8 +38,11 @@ export const AGENT_WAIT_MS = 120_000;
 /** Identifier the server gives a stored message; a local one cannot be answered yet. */
 const SERVER_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Least time between two "typing" frames: the server note lasts three seconds. */
-export const TYPING_SEND_INTERVAL_MS = 2000;
+/**
+ * Least time between two "typing" frames. The server note lasts three seconds and its limiter drops
+ * frames inside two seconds, so a little margin keeps the indicator alive without being discarded.
+ */
+export const TYPING_SEND_INTERVAL_MS = 2400;
 
 /** Wait before telling the server that the lines that just arrived were read. */
 export const READ_MARK_DELAY_MS = 1000;
@@ -51,6 +55,21 @@ function replyFields(
   message: LocalChatMessage,
 ): Pick<SendStompChatMessagePayload, 'parentMessageId' | 'replyType'> {
   return message.replyTo ? { parentMessageId: message.replyTo.messageId, replyType: 'QUOTE' } : {};
+}
+
+/**
+ * The full poll is the caller's view, but a live event with more votes may have arrived while the
+ * request was in flight: keep those counts and take only the caller fields from the answer.
+ */
+function preferNewestPoll(full: ChatPoll, current: ChatPoll | undefined): ChatPoll {
+  if (!current || full.totalVoters >= current.totalVoters) return full;
+  return {
+    ...current,
+    myOptionIds: full.myOptionIds,
+    canClose: full.status === 'OPEN' && full.canClose,
+    status: full.status,
+    closedAt: full.closedAt,
+  };
 }
 
 /**
@@ -146,6 +165,8 @@ export class ChatChannelStateService {
   /** Polls and voice notes whose event arrived before their message, by message id. */
   private readonly pendingPolls = new Map<string, ChatPoll>();
   private readonly pendingAudio = new Map<string, ChatAudioAttachment>();
+  /** Polls whose full, caller-specific state is already being read. */
+  private readonly pendingPollFetches = new Set<string>();
   /** Expiry of each typing note of another member. */
   private readonly typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
   /** When this tab last told the channel it is typing; 0 when it is not. */
@@ -901,33 +922,38 @@ export class ChatChannelStateService {
     }
   }
 
-  private handlePollEvent(incoming: ChatPoll): void {
+  private handlePollEvent(incoming: PollSnapshot): void {
     const line = this.messages().find(message => message.id === incoming.messageId);
     if (line?.poll) {
       this.upsertPoll(mergePollEvent(line.poll, incoming));
       return;
     }
-    // A poll this tab never read: the event says nothing about the viewer, so it is read once.
-    const pending = mergePollEvent(this.pendingPolls.get(incoming.messageId), incoming);
+    // The live event has no caller fields. Show a neutral poll at once (no vote, no close right)
+    // while the full poll is read, so the card never receives an undefined vote or close right.
+    const neutral = mergePollEvent(undefined, incoming);
     if (line) {
-      this.upsertPoll(pending);
+      this.upsertPoll(neutral);
     } else {
-      this.pendingPolls.set(incoming.messageId, pending);
+      this.pendingPolls.set(incoming.messageId, neutral);
     }
-    if (!this.chat) return;
+    if (!this.chat || this.pendingPollFetches.has(incoming.pollId)) return;
+    this.pendingPollFetches.add(incoming.pollId);
     const channelId = this.currentChannelId();
     this.track(
-      this.chat
-        .poll(incoming.pollId)
-        .pipe(catchError(() => of(null)))
-        .subscribe(poll => {
+      this.chat.poll(incoming.pollId).subscribe({
+        next: poll => {
+          this.pendingPollFetches.delete(incoming.pollId);
           if (!poll || this.currentChannelId() !== channelId) return;
-          if (this.messages().some(message => message.id === poll.messageId)) {
-            this.upsertPoll(poll);
+          const current = this.messages().find(message => message.id === poll.messageId)?.poll;
+          const next = preferNewestPoll(poll, current);
+          if (this.messages().some(message => message.id === next.messageId)) {
+            this.upsertPoll(next);
           } else {
-            this.pendingPolls.set(poll.messageId, poll);
+            this.pendingPolls.set(next.messageId, next);
           }
-        }),
+        },
+        error: () => this.pendingPollFetches.delete(incoming.pollId),
+      }),
     );
   }
 
@@ -993,14 +1019,26 @@ export class ChatChannelStateService {
 
   private loadReadState(channelId: string): void {
     if (!this.chat) return;
+    const chat = this.chat;
     this.track(
-      this.chat
-        .readState(channelId)
-        .pipe(catchError(() => of(null)))
-        .subscribe(state => {
-          if (!state || this.currentChannelId() !== channelId) return;
+      chat
+        .readState(channelId, 0, READ_STATE_PAGE_SIZE)
+        .pipe(
+          switchMap(first => {
+            if (first.totalPages <= 1) return of([first]);
+            const rest = Array.from({ length: first.totalPages - 1 }, (_, index) =>
+              chat.readState(channelId, index + 1, READ_STATE_PAGE_SIZE),
+            );
+            return forkJoin(rest).pipe(map(pages => [first, ...pages]));
+          }),
+          catchError(() => of(null)),
+        )
+        .subscribe(pages => {
+          // A partial map cannot answer "everyone read it": keep the local fallback instead.
+          if (!pages || this.currentChannelId() !== channelId) return;
+          const members = pages.flatMap(page => page.members ?? []);
           this.readState.update(current =>
-            mergeReadState(current ?? new Map(), state.members ?? []),
+            mergeReadState(current ?? new Map<string, string | null>(), members),
           );
         }),
     );
@@ -1045,6 +1083,7 @@ export class ChatChannelStateService {
     if (this.typingUserIds().length > 0) this.typingUserIds.set([]);
     this.pendingPolls.clear();
     this.pendingAudio.clear();
+    this.pendingPollFetches.clear();
     this.typingSentAt = 0;
     if (this.readTimer !== null) {
       clearTimeout(this.readTimer);

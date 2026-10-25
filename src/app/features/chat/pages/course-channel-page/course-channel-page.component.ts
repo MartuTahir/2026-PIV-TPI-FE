@@ -382,6 +382,7 @@ export class CourseChannelPageComponent {
           ? this.agentName()
           : this.people.nameOf(pin.authorId),
       text: pin.content,
+      kind: pin.kind,
     })),
   );
 
@@ -409,6 +410,7 @@ export class CourseChannelPageComponent {
       if (id) {
         this.channelState.leaveChannel(id);
       }
+      this.audioPlayback.reset();
     });
 
     effect(() => {
@@ -594,6 +596,10 @@ export class CourseChannelPageComponent {
     switch (httpStatusOf(error)) {
       case 413:
         return this.i18n.t('chat.audio.errors.tooLarge');
+      case 422:
+        return this.i18n.t('chat.audio.errors.rejected');
+      case 404:
+        return this.i18n.t('chat.audio.missing');
       case 400:
         return this.i18n.t('chat.audio.errors.rejected');
       case 403:

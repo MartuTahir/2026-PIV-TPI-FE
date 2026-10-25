@@ -42,6 +42,7 @@ import { agentReasonKey } from '../../../../shared/agent/agent.models';
 import {
   AgentNotice,
   CHAT_MESSAGE_MAX_LENGTH,
+  ChannelMessageKind,
   CourseChannelStatus,
   SeenReadState,
 } from '../../data-access/chat.models';
@@ -84,6 +85,8 @@ export interface ChannelPinnedView {
   /** Name of the author; null when the roster does not know them. */
   readonly authorName: string | null;
   readonly text: string;
+  /** What the pinned line holds: text, a poll or a voice note. */
+  readonly kind: ChannelMessageKind;
 }
 
 /** A vote of the viewer in the poll of a line. */
@@ -188,6 +191,15 @@ let nextMentionListId = 0;
             @for (pin of pinned(); track pin.id) {
               <li class="channel__pin">
                 <span class="channel__pin-text">
+                  @if (pin.kind === 'POLL') {
+                    <generic-badge tone="secondary" appearance="soft" size="sm">
+                      {{ 'chat.pins.kind.poll' | t }}
+                    </generic-badge>
+                  } @else if (pin.kind === 'AUDIO') {
+                    <generic-badge tone="secondary" appearance="soft" size="sm">
+                      {{ 'chat.pins.kind.audio' | t }}
+                    </generic-badge>
+                  }
                   @if (pin.authorName) {
                     <strong>{{ pin.authorName }}:</strong>
                   }

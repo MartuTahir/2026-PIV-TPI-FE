@@ -823,6 +823,10 @@ export class ChatPanelPageComponent {
   readonly difusionVisibleMessages = computed(() => this.difusionThread()?.messages ?? []);
   /** True while a message of the diffusion is on its way. */
   readonly difusionSending = signal(false);
+  /** Stable key of a campaign creating attempt, reused when the person retries it. */
+  private readonly difusionCreateKey = signal<string | null>(null);
+  /** Stable key of an appended message attempt, reused when the person retries it. */
+  private readonly difusionAppendKey = signal<string | null>(null);
   /** Why the last send failed, in words for the person; null when nothing failed. */
   readonly difusionError = signal<string | null>(null);
   /** Campaign waiting for the person to confirm its deletion. */
@@ -950,7 +954,7 @@ export class ChatPanelPageComponent {
     this.difusionHistoryStore.load();
   }
 
-  /** Reads again the campaign that could not be opened. */
+  /** Tries the failed campaign, or the failed page of it, again. */
   retryDifusionThread(): void {
     this.difusionHistoryStore.retryThread();
   }
@@ -960,6 +964,7 @@ export class ChatPanelPageComponent {
     this.difusionName.set(item.name);
     this.difusionDraft.set('');
     this.difusionError.set(null);
+    this.resetDifusionKeys();
     this.difusionHistoryStore.open(item.broadcastId);
   }
 
@@ -971,6 +976,7 @@ export class ChatPanelPageComponent {
     this.difusionError.set(null);
     this.difusionSelectedRecipients.set(new Set());
     this.difusionCourseIds.set([]);
+    this.resetDifusionKeys();
   }
 
   /** Asks to confirm before deleting: the history of the campaign cannot be recovered. */
@@ -1025,9 +1031,12 @@ export class ChatPanelPageComponent {
     const current = this.difusionThread();
     this.difusionError.set(null);
     if (current) {
+      const key = this.difusionAppendKey() ?? crypto.randomUUID();
+      this.difusionAppendKey.set(key);
       this.dispatchDifusion(
-        this.difusionHistoryStore.append(current.broadcastId, message),
+        this.difusionHistoryStore.append(current.broadcastId, message, key),
         current.recipients.length,
+        () => this.difusionAppendKey.set(null),
       );
       return;
     }
@@ -1035,15 +1044,19 @@ export class ChatPanelPageComponent {
     const name = (typedName.length > 0 ? typedName : message.slice(0, 40)).trim();
     const recipients = this.selectedDifusionRecipients();
     if (!name || recipients.length === 0) return;
+    const key = this.difusionCreateKey() ?? crypto.randomUUID();
+    this.difusionCreateKey.set(key);
     this.dispatchDifusion(
-      this.difusionHistoryStore.create(name, message, recipients),
+      this.difusionHistoryStore.create(name, message, recipients, key),
       recipients.length,
+      () => this.difusionCreateKey.set(null),
     );
   }
 
   private dispatchDifusion(
     request: Observable<{ readonly sentCount?: number; readonly message?: { sentCount: number } }>,
     total: number,
+    onSuccess: () => void,
   ): void {
     this.difusionSending.set(true);
     request
@@ -1053,6 +1066,7 @@ export class ChatPanelPageComponent {
       )
       .subscribe({
         next: answer => {
+          onSuccess();
           this.difusionDraft.set('');
           const thread = this.difusionThread();
           if (thread) this.difusionName.set(thread.name);
@@ -1065,6 +1079,12 @@ export class ChatPanelPageComponent {
         },
         error: (error: unknown) => this.difusionError.set(this.difusionErrorText(error)),
       });
+  }
+
+  /** Drops the keys of the previous attempt; a new campaign or message gets a new one. */
+  private resetDifusionKeys(): void {
+    this.difusionCreateKey.set(null);
+    this.difusionAppendKey.set(null);
   }
 
   /** The people checked, once each, with the course that lets the sender write to them. */
@@ -1098,8 +1118,10 @@ export class ChatPanelPageComponent {
   /** Why a diffusion message was not sent, in words the sender can act on. */
   private difusionErrorText(error: unknown): string {
     const status = httpStatusOf(error);
+    if (status === 400 || status === 422) return this.i18n.t('chat.difusion.errors.validation');
     if (status === 403) return this.i18n.t('chat.difusion.errors.forbidden');
     if (status === 404) return this.i18n.t('chat.difusion.errors.notFound');
+    if (status === 409) return this.i18n.t('chat.difusion.errors.conflict');
     if (error instanceof ApiError && !error.hidesServerDetail) return error.message;
     return this.i18n.t('chat.difusion.sendFailed');
   }

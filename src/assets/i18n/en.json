@@ -6723,6 +6723,7 @@
       "delivered": "Delivered to {{ sent }} of {{ total }}",
       "failedCount": "{{ count }} not delivered",
       "messageCount": "{{ count }} messages",
+      "lastSent": "Last sent: {{ when }}",
       "audienceLocked": "A broadcast always writes to the same people. For another audience, create a new broadcast.",
       "loading": "Loading broadcasts…",
       "retry": "Try again",
@@ -6736,8 +6737,10 @@
       "deleteFailed": "We could not delete the broadcast. It is still in your history: try again in a moment.",
       "errors": {
         "title": "The message was not sent",
+        "validation": "Check the name, the message and the people you chose.",
         "forbidden": "Only the person who created the broadcast can keep writing to it. Create a new broadcast for this audience.",
         "notFound": "This broadcast no longer exists. Create a new one to keep writing.",
+        "conflict": "The broadcast changed while you were sending. Open it again and try once more.",
         "historyTitle": "We could not load your broadcasts",
         "history": "Check your connection and try again.",
         "threadTitle": "We could not open the broadcast",
@@ -6818,6 +6821,10 @@
       "pin": "Pin",
       "unpin": "Unpin",
       "goTo": "View message",
+      "kind": {
+        "poll": "Poll",
+        "audio": "Voice note"
+      },
       "pinned": "You pinned the message",
       "unpinned": "You unpinned the message",
       "errorTitle": "The pins could not change",
@@ -6883,6 +6890,9 @@
       "listenWithTime": "Listen to voice note · {{ time }}",
       "loading": "Loading voice note…",
       "loadFailed": "We could not load the voice note. Try again.",
+      "missing": "The voice note is no longer available.",
+      "playerLabel": "Voice note player, {{ time }}",
+      "previewLabel": "Play the recorded voice note",
       "noPlayer": "Your browser cannot play voice notes.",
       "errorTitle": "The voice note cannot be sent",
       "errors": {

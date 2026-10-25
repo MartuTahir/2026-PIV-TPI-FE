@@ -2,7 +2,7 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, RequestOptions } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   AppendBroadcastMessageRequest,
@@ -51,6 +51,13 @@ const BROADCASTS_PATH = `${CHAT_API}/broadcasts`;
  */
 const QUIET_FAILURE = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
 
+/** Campaign mutations that carry a client key, so a retry replays the first result. */
+function idempotentOptions(idempotencyKey?: string): RequestOptions {
+  return idempotencyKey
+    ? { ...QUIET_FAILURE, headers: { 'Idempotency-Key': idempotencyKey } }
+    : QUIET_FAILURE;
+}
+
 /** Most message requests the panel reads in one go; the folder total says if there are more. */
 const MESSAGE_REQUESTS_PAGE_SIZE = 50;
 
@@ -59,6 +66,9 @@ export const BROADCAST_HISTORY_PAGE_SIZE = 20;
 
 /** Messages of one campaign shown per page. */
 export const BROADCAST_MESSAGES_PAGE_SIZE = 5;
+
+/** Members of a read-state page; the server caps it at 50. */
+export const READ_STATE_PAGE_SIZE = 50;
 
 /** Lines asked for around one message: 15 before, the message and 15 after (HU3/16). */
 export const AROUND_PAGE_SIZE = 31;
@@ -288,20 +298,27 @@ export class ChatService {
    * (`POST /api/notifications/chat/broadcasts`). A recipient that fails does not stop the rest.
    * The diffusion screen explains a failure itself, so it raises no toast.
    */
-  createBroadcast(request: CreateBroadcastRequest): Observable<BroadcastCreated> {
+  createBroadcast(
+    request: CreateBroadcastRequest,
+    idempotencyKey?: string,
+  ): Observable<BroadcastCreated> {
     return this.http.post<BroadcastCreated, CreateBroadcastRequest>(
       BROADCASTS_PATH,
       request,
-      QUIET_FAILURE,
+      idempotentOptions(idempotencyKey),
     );
   }
 
   /** Sends one more message to the audience of an existing campaign. Only its creator may. */
-  appendBroadcastMessage(broadcastId: string, body: string): Observable<BroadcastMessageResult> {
+  appendBroadcastMessage(
+    broadcastId: string,
+    body: string,
+    idempotencyKey?: string,
+  ): Observable<BroadcastMessageResult> {
     return this.http.post<BroadcastMessageResult, AppendBroadcastMessageRequest>(
       `${BROADCASTS_PATH}/${broadcastId}/messages`,
       { body },
-      QUIET_FAILURE,
+      idempotentOptions(idempotencyKey),
     );
   }
 
@@ -433,12 +450,16 @@ export class ChatService {
     return this.http.getBlob(`${CHAT_API}/attachments/${attachmentId}`, QUIET_FAILURE);
   }
 
-  /** When each member last read a channel. Read for the screen's own sake. */
-  readState(channelId: string): Observable<ChannelReadState> {
-    return this.http.get<ChannelReadState>(
-      `${CHAT_API}/channels/${channelId}/read-state`,
-      QUIET_FAILURE,
-    );
+  /** When each member last read a channel. The answer is paginated by member. */
+  readState(
+    channelId: string,
+    page = 0,
+    size = READ_STATE_PAGE_SIZE,
+  ): Observable<ChannelReadState> {
+    return this.http.get<ChannelReadState>(`${CHAT_API}/channels/${channelId}/read-state`, {
+      ...QUIET_FAILURE,
+      params: { page, size },
+    });
   }
 
   /**

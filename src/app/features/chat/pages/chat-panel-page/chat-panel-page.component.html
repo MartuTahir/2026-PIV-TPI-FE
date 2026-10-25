@@ -604,6 +604,19 @@
                     {{ 'chat.difusion.messageCount' | t: { count: item.messageCount } }}
                     · {{ 'chat.difusion.recipients' | t: { count: item.recipientCount } }}
                   </span>
+                  @if (item.lastMessage; as last) {
+                    <span class="difusion-person-role">
+                      {{ 'chat.difusion.lastSent' | t: { when: historyWhen(last.sentAt) } }}
+                      ·
+                      {{
+                        'chat.difusion.delivered'
+                          | t: { sent: last.sentCount, total: last.recipientCount }
+                      }}
+                      @if (last.failedCount > 0) {
+                        · {{ 'chat.difusion.failedCount' | t: { count: last.failedCount } }}
+                      }
+                    </span>
+                  }
                 </button>
                 <button
                   genericIconButton

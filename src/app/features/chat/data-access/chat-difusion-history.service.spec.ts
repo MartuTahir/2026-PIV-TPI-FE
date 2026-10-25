@@ -149,11 +149,14 @@ describe('ChatDifusionHistoryService', () => {
     };
     chat['createBroadcast'].mockReturnValue(of(created));
     service.create('Nueva', 'Hola', [{ userId: 'u1', courseId: 'c1' }]).subscribe();
-    expect(chat['createBroadcast']).toHaveBeenCalledWith({
-      name: 'Nueva',
-      body: 'Hola',
-      recipients: [{ userId: 'u1', courseId: 'c1' }],
-    });
+    expect(chat['createBroadcast']).toHaveBeenCalledWith(
+      {
+        name: 'Nueva',
+        body: 'Hola',
+        recipients: [{ userId: 'u1', courseId: 'c1' }],
+      },
+      undefined,
+    );
     expect(service.items()[0].broadcastId).toBe('b3');
     expect(service.thread()?.broadcastId).toBe('b3');
   });
@@ -163,11 +166,47 @@ describe('ChatDifusionHistoryService', () => {
     service.open('b2');
     chat['appendBroadcastMessage'].mockReturnValue(of(result('m-next', 1)));
     service.append('b2', 'Segundo aviso').subscribe();
+    expect(chat['appendBroadcastMessage']).toHaveBeenCalledWith('b2', 'Segundo aviso', undefined);
     expect(chat['createBroadcast']).not.toHaveBeenCalled();
     expect(service.items()[0]).toMatchObject({ broadcastId: 'b2', messageCount: 2 });
     expect(service.thread()?.messages[0].messageId).toBe('m-next');
     expect(service.thread()?.messageCount).toBe(8);
     expect(service.lastResult()?.failedCount).toBe(1);
+  });
+
+  it('sends the key and does not count the same message twice when it is replayed', () => {
+    service.load();
+    service.open('b2');
+    chat['appendBroadcastMessage'].mockReturnValue(of(result('m-next', 1)));
+    service.append('b2', 'Segundo aviso', 'key-1').subscribe();
+    expect(chat['appendBroadcastMessage']).toHaveBeenCalledWith('b2', 'Segundo aviso', 'key-1');
+    service.append('b2', 'Segundo aviso', 'key-1').subscribe();
+    expect(service.thread()?.messageCount).toBe(8);
+    expect(
+      service.thread()?.messages.filter(message => message.messageId === 'm-next'),
+    ).toHaveLength(1);
+    expect(service.items()[0]).toMatchObject({ broadcastId: 'b2', messageCount: 2 });
+  });
+
+  it('retries the page that failed, not the one on screen', () => {
+    service.load();
+    service.open('b2');
+    chat['broadcastMessages'].mockReturnValueOnce(throwError(() => new Error('down')));
+    service.showPage(1);
+    expect(service.threadFailed()).toBe(true);
+    chat['broadcastMessages'].mockReturnValueOnce(
+      of({
+        content: [summary('p1-a')],
+        page: 1,
+        size: 5,
+        totalElements: 7,
+        totalPages: 2,
+      }),
+    );
+    service.retryThread();
+    expect(chat['broadcastMessages']).toHaveBeenLastCalledWith('b2', 1);
+    expect(service.thread()?.page).toBe(1);
+    expect(service.threadFailed()).toBe(false);
   });
 
   it('leaves everything as it was when a send fails', () => {

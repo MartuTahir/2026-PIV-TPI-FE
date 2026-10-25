@@ -80,6 +80,7 @@ describe('NotificationChannelsComponent', () => {
     setSoundEnabled: ReturnType<typeof vi.fn>;
     chatSoundEnabled: ReturnType<typeof vi.fn>;
     setChatSoundEnabled: ReturnType<typeof vi.fn>;
+    categories: ReturnType<typeof signal<Record<string, boolean>>>;
   };
 
   function host(): HTMLElement {
@@ -116,6 +117,13 @@ describe('NotificationChannelsComponent', () => {
       setSoundEnabled: vi.fn(),
       chatSoundEnabled: vi.fn(() => true),
       setChatSoundEnabled: vi.fn(),
+      categories: signal({
+        MENSAJES: true,
+        DESAFIOS: true,
+        NOTAS: true,
+        SUBASTAS: true,
+        SISTEMA: true,
+      }),
     };
 
     TestBed.configureTestingModule({
@@ -133,9 +141,10 @@ describe('NotificationChannelsComponent', () => {
   });
 
   it('shows both channels and sound alerts with one row per category', () => {
-    expect(host().querySelectorAll('.integration-card').length).toBe(3);
+    expect(host().querySelectorAll('.integration-card').length).toBe(4);
     expect(host().textContent).toContain('123***789');
     expect(host().textContent).toContain('Alertas Sonoras');
+    expect(host().textContent).toContain('Sonido del chat');
     expect(host().querySelectorAll('.prefs-row:not(.prefs-head)').length).toBe(
       ALL_NOTIFICATION_CATEGORIES.length,
     );

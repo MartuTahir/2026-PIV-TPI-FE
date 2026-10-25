@@ -25,12 +25,21 @@ export function formatAudioDuration(durationMs: number | null | undefined): stri
     <div class="voice">
       @switch (source()?.status) {
         @case ('ready') {
-          <audio class="voice__player" controls autoplay [src]="readyUrl()">
+          <audio
+            class="voice__player"
+            controls
+            autoplay
+            [src]="readyUrl()"
+            [attr.aria-label]="'chat.audio.playerLabel' | t: { time: duration() }"
+          >
             {{ 'chat.audio.noPlayer' | t }}
           </audio>
         }
         @case ('loading') {
           <p class="voice__status" role="status">{{ 'chat.audio.loading' | t }}</p>
+        }
+        @case ('missing') {
+          <p class="voice__status" role="alert">{{ 'chat.audio.missing' | t }}</p>
         }
         @default {
           <generic-button variant="secondary" size="sm" type="button" (click)="requestLoad.emit()">

@@ -7,7 +7,7 @@ import {
   mergeReadState,
   typingRemainingMs,
 } from './chat-channel-events';
-import { ChatPoll } from './chat.models';
+import { ChatPoll, PollSnapshot } from './chat.models';
 import { lastSeenOwnIdFromReads } from './chat-receipt';
 
 const poll = (overrides: Partial<ChatPoll> = {}): ChatPoll => ({
@@ -23,6 +23,22 @@ const poll = (overrides: Partial<ChatPoll> = {}): ChatPoll => ({
   totalVoters: 0,
   myOptionIds: [],
   canClose: false,
+  createdAt: '2026-10-25T10:00:00Z',
+  closedAt: null,
+  ...overrides,
+});
+
+const snapshot = (overrides: Partial<PollSnapshot> = {}): PollSnapshot => ({
+  pollId: 'p',
+  messageId: 'm',
+  channelId: 'c',
+  creatorId: 'u',
+  question: 'q',
+  selectionMode: 'SINGLE',
+  maxSelections: 1,
+  status: 'OPEN',
+  options: [],
+  totalVoters: 0,
   createdAt: '2026-10-25T10:00:00Z',
   closedAt: null,
   ...overrides,
@@ -48,12 +64,20 @@ describe('chat channel events', () => {
 
   it('keeps the vote of the viewer and drops the close right once the poll closes', () => {
     const known = poll({ myOptionIds: ['a'], canClose: true });
-    expect(mergePollEvent(known, poll({ totalVoters: 3 }))).toMatchObject({
+    expect(mergePollEvent(known, snapshot({ totalVoters: 3 }))).toMatchObject({
       totalVoters: 3,
       myOptionIds: ['a'],
       canClose: true,
     });
-    expect(mergePollEvent(known, poll({ status: 'CLOSED' })).canClose).toBe(false);
+    expect(mergePollEvent(known, snapshot({ status: 'CLOSED' })).canClose).toBe(false);
+  });
+
+  it('completes a snapshot without a known poll with an empty vote and no close right', () => {
+    expect(mergePollEvent(undefined, snapshot({ totalVoters: 2 }))).toMatchObject({
+      totalVoters: 2,
+      myOptionIds: [],
+      canClose: false,
+    });
   });
 
   it('keeps the newest read mark of each member', () => {

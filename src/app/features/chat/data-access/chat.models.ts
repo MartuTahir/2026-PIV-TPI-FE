@@ -238,13 +238,19 @@ export interface ChatPoll {
   readonly status: ChatPollStatus;
   readonly options: readonly ChatPollOption[];
   readonly totalVoters: number;
-  /** Options the caller voted for. Always empty in the live event. */
+  /** Options the caller voted for. */
   readonly myOptionIds: readonly string[];
-  /** Whether the caller may close it. Always false in the live event. */
+  /** Whether the caller may close it. */
   readonly canClose: boolean;
   readonly createdAt: string;
   readonly closedAt: string | null;
 }
+
+/**
+ * Channel-wide poll state carried by `POLL_UPDATED`. It has no caller fields: the same snapshot is
+ * broadcast to every member, so the viewer's vote and rights stay the ones already known.
+ */
+export type PollSnapshot = Omit<ChatPoll, 'myOptionIds' | 'canClose'>;
 
 /** Most characters of a poll question, as the backend checks it. */
 export const CHAT_POLL_QUESTION_MAX_LENGTH = 2000;
@@ -295,10 +301,14 @@ export interface MemberReadState {
   readonly lastReadAt: string | null;
 }
 
-/** `GET /channels/{channelId}/read-state`. */
+/** `GET /channels/{channelId}/read-state`, paginated by member. */
 export interface ChannelReadState {
   readonly channelId: string;
   readonly members: readonly MemberReadState[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalElements: number;
+  readonly totalPages: number;
 }
 
 /** Last read of each member of the open channel, by user id; null when they never read it. */
@@ -314,11 +324,11 @@ export interface PinnedChangedEvent {
   readonly pinnedMessages: readonly PinnedMessage[];
 }
 
-/** A poll was created, voted or closed. Carries no caller fields: see {@link ChatPoll}. */
+/** A poll was created, voted or closed. It carries the channel-wide snapshot, not the caller's vote. */
 export interface PollUpdatedEvent {
   readonly eventType: 'POLL_UPDATED';
   readonly channelId: string;
-  readonly poll: ChatPoll;
+  readonly poll: PollSnapshot;
 }
 
 /** A voice note was attached to a message that was already broadcast as a placeholder. */

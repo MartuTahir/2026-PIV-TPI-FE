@@ -1,22 +1,23 @@
 import '@angular/compiler';
 import { DestroyRef, Injector } from '@angular/core';
-import { Observable, Subject, of } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ChatPoll, ChannelReadState, PinnedMessage } from './chat.models';
+import { ChatPoll, ChannelReadState, PinnedMessage, PollSnapshot } from './chat.models';
 import {
   ChatChannelStateService,
   READ_MARK_DELAY_MS,
   TYPING_SEND_INTERVAL_MS,
 } from './chat-channel-state.service';
 import { ChatStompService } from './chat-stomp.service';
-import { ChatService } from './chat.service';
+import { ChatService, READ_STATE_PAGE_SIZE } from './chat.service';
 
 const CHANNEL = 'channel-1';
 const EVENTS = `/topic/channels/${CHANNEL}/events`;
 const LIVE = `/topic/channels/${CHANNEL}`;
 const VIEWER = 'viewer-1';
 const PEER = 'peer-1';
+const THIRD = 'peer-2';
 
 class FakeStomp {
   readonly status = { set: vi.fn() };
@@ -65,11 +66,34 @@ function poll(overrides: Partial<ChatPoll> = {}): ChatPoll {
   };
 }
 
+function snapshot(overrides: Partial<PollSnapshot> = {}): PollSnapshot {
+  return {
+    pollId: 'poll-1',
+    messageId: 'msg-poll',
+    channelId: CHANNEL,
+    creatorId: VIEWER,
+    question: '¿Qué día?',
+    selectionMode: 'SINGLE',
+    maxSelections: 1,
+    status: 'OPEN',
+    options: [
+      { optionId: 'a', text: 'Lunes', votes: 0 },
+      { optionId: 'b', text: 'Martes', votes: 0 },
+    ],
+    totalVoters: 0,
+    createdAt: '2026-10-25T10:00:00Z',
+    closedAt: null,
+    ...overrides,
+  };
+}
+
 describe('ChatChannelStateService — channel events', () => {
   let service: ChatChannelStateService;
   let stomp: FakeStomp;
   let chat: {
-    readState: ReturnType<typeof vi.fn>;
+    readState: ReturnType<
+      typeof vi.fn<(channelId: string, page?: number) => Observable<ChannelReadState>>
+    >;
     pins: ReturnType<typeof vi.fn>;
     poll: ReturnType<typeof vi.fn>;
     markRead: ReturnType<typeof vi.fn>;
@@ -85,6 +109,10 @@ describe('ChatChannelStateService — channel events', () => {
             { userId: VIEWER, lastReadAt: '2026-10-25T10:00:00Z' },
             { userId: PEER, lastReadAt: null },
           ],
+          page: 0,
+          size: READ_STATE_PAGE_SIZE,
+          totalElements: 2,
+          totalPages: 1,
         }),
       ),
       pins: vi.fn(() => of({ pinnedMessages: [] })),
@@ -107,9 +135,35 @@ describe('ChatChannelStateService — channel events', () => {
   afterEach(() => vi.useRealTimers());
 
   it('reads the read state when the channel opens', () => {
-    expect(chat.readState).toHaveBeenCalledWith(CHANNEL);
+    expect(chat.readState).toHaveBeenCalledWith(CHANNEL, 0, READ_STATE_PAGE_SIZE);
     expect(service.readState()?.get(VIEWER)).toBe('2026-10-25T10:00:00Z');
     expect(service.readState()?.get(PEER)).toBeNull();
+  });
+
+  it('reads every page of a large channel before deciding who read it', () => {
+    chat.readState.mockImplementation((_channelId, page = 0) =>
+      of<ChannelReadState>({
+        channelId: CHANNEL,
+        members:
+          page === 0
+            ? [{ userId: VIEWER, lastReadAt: '2026-10-25T10:00:00Z' }]
+            : [
+                { userId: PEER, lastReadAt: '2026-10-25T10:01:00Z' },
+                { userId: THIRD, lastReadAt: '2026-10-25T10:02:00Z' },
+              ],
+        page,
+        size: READ_STATE_PAGE_SIZE,
+        totalElements: 3,
+        totalPages: 2,
+      }),
+    );
+    service.leaveChannel(CHANNEL);
+    service.initializeChannel(CHANNEL);
+    expect(chat.readState).toHaveBeenCalledWith(CHANNEL, 0, READ_STATE_PAGE_SIZE);
+    expect(chat.readState).toHaveBeenCalledWith(CHANNEL, 1, READ_STATE_PAGE_SIZE);
+    expect(service.readState()?.get(VIEWER)).toBe('2026-10-25T10:00:00Z');
+    expect(service.readState()?.get(PEER)).toBe('2026-10-25T10:01:00Z');
+    expect(service.readState()?.get(THIRD)).toBe('2026-10-25T10:02:00Z');
   });
 
   it('keeps the newest read mark of each member', () => {
@@ -250,9 +304,7 @@ describe('ChatChannelStateService — channel events', () => {
       stomp.emit(EVENTS, {
         eventType: 'POLL_UPDATED',
         channelId: CHANNEL,
-        poll: poll({
-          myOptionIds: [],
-          canClose: false,
+        poll: snapshot({
           totalVoters: 2,
           options: [
             { optionId: 'a', text: 'Lunes', votes: 1 },
@@ -268,7 +320,7 @@ describe('ChatChannelStateService — channel events', () => {
     });
 
     it('reads a poll it never saw and joins it to its line when the line arrives later', () => {
-      stomp.emit(EVENTS, { eventType: 'POLL_UPDATED', channelId: CHANNEL, poll: poll() });
+      stomp.emit(EVENTS, { eventType: 'POLL_UPDATED', channelId: CHANNEL, poll: snapshot() });
       expect(chat.poll).toHaveBeenCalledWith('poll-1');
       stomp.emit(LIVE, {
         messageId: 'msg-poll',
@@ -280,6 +332,47 @@ describe('ChatChannelStateService — channel events', () => {
       const line = service.messages().find(message => message.id === 'msg-poll');
       expect(line).toMatchObject({ kind: 'POLL', from: 'them' });
       expect(line?.poll?.myOptionIds).toEqual(['b']);
+    });
+
+    it('reads the full poll once while its answer is in flight', () => {
+      const answer = new Subject<ChatPoll>();
+      chat.poll.mockReturnValueOnce(answer.asObservable());
+      const event = { eventType: 'POLL_UPDATED', channelId: CHANNEL, poll: snapshot() };
+      stomp.emit(EVENTS, event);
+      stomp.emit(EVENTS, event);
+      expect(chat.poll).toHaveBeenCalledTimes(1);
+      answer.next(poll({ myOptionIds: ['b'] }));
+      answer.complete();
+      stomp.emit(LIVE, {
+        messageId: 'msg-poll',
+        channelId: CHANNEL,
+        authorId: PEER,
+        body: '¿Qué día?',
+        createdAt: '2026-10-25T10:00:00Z',
+      });
+      const line = service.messages().find(message => message.id === 'msg-poll');
+      expect(line?.poll?.myOptionIds).toEqual(['b']);
+    });
+
+    it('keeps a neutral poll when the full read fails', () => {
+      chat.poll.mockReturnValueOnce(throwError(() => new Error('down')));
+      stomp.emit(EVENTS, {
+        eventType: 'POLL_UPDATED',
+        channelId: CHANNEL,
+        poll: snapshot({ totalVoters: 1 }),
+      });
+      stomp.emit(LIVE, {
+        messageId: 'msg-poll',
+        channelId: CHANNEL,
+        authorId: PEER,
+        body: '¿Qué día?',
+        createdAt: '2026-10-25T10:00:00Z',
+      });
+      const line = service.messages().find(message => message.id === 'msg-poll');
+      expect(line).toMatchObject({ kind: 'POLL' });
+      expect(line?.poll?.totalVoters).toBe(1);
+      expect(line?.poll?.myOptionIds).toEqual([]);
+      expect(line?.poll?.canClose).toBe(false);
     });
   });
 

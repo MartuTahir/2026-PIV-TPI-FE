@@ -2,12 +2,14 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 
 import { onSessionReset } from '../../../core/auth/session-reset';
+import { httpStatusOf } from '../../../core/models/problem-details.model';
 import { ChatService } from './chat.service';
 
-/** Where the sound of one voice note is: not asked for, on its way, ready or failed. */
+/** Where the sound of one voice note is: not asked for, on its way, ready, gone or failed. */
 export type ChatAudioSourceState =
   | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly url: string }
+  | { readonly status: 'missing' }
   | { readonly status: 'failed' };
 
 /**
@@ -35,7 +37,11 @@ export class ChatAudioPlaybackService {
     this.set(attachmentId, { status: 'loading' });
     const download = this.chat.downloadAttachment(attachmentId).subscribe({
       next: blob => this.set(attachmentId, { status: 'ready', url: URL.createObjectURL(blob) }),
-      error: () => this.set(attachmentId, { status: 'failed' }),
+      error: (error: unknown) =>
+        this.set(
+          attachmentId,
+          httpStatusOf(error) === 404 ? { status: 'missing' } : { status: 'failed' },
+        ),
     });
     this.downloads.set(attachmentId, download);
     download.add(() => this.downloads.delete(attachmentId));

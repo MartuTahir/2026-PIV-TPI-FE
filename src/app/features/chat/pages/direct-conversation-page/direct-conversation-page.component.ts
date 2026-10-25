@@ -464,6 +464,7 @@ export class DirectConversationPageComponent {
       if (id) {
         this.channelState.leaveChannel(id);
       }
+      this.audioPlayback.reset();
     });
 
     effect(() => {
@@ -529,21 +530,25 @@ export class DirectConversationPageComponent {
       )
       .subscribe({
         next: sent => this.channelState.upsertAudio(sent, actorId),
-        error: (error: unknown) => {
-          const status = httpStatusOf(error);
-          this.audioError.set(
-            this.i18n.t(
-              status === 413
-                ? 'chat.audio.errors.tooLarge'
-                : status === 400
-                  ? 'chat.audio.errors.rejected'
-                  : status === 403
-                    ? 'chat.audio.errors.forbidden'
-                    : 'chat.audio.errors.generic',
-            ),
-          );
-        },
+        error: (error: unknown) => this.audioError.set(this.audioErrorText(error)),
       });
+  }
+
+  private audioErrorText(error: unknown): string {
+    switch (httpStatusOf(error)) {
+      case 413:
+        return this.i18n.t('chat.audio.errors.tooLarge');
+      case 422:
+        return this.i18n.t('chat.audio.errors.rejected');
+      case 404:
+        return this.i18n.t('chat.audio.missing');
+      case 400:
+        return this.i18n.t('chat.audio.errors.rejected');
+      case 403:
+        return this.i18n.t('chat.audio.errors.forbidden');
+      default:
+        return this.i18n.t('chat.audio.errors.generic');
+    }
   }
 
   /** The viewer is writing (or stopped): the state throttles what reaches the others. */

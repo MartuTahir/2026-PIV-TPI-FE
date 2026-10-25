@@ -65,7 +65,12 @@ const MIME_CANDIDATES = [
       </p>
 
       @if (previewUrl(); as url) {
-        <audio class="recorder__preview" controls [src]="url">
+        <audio
+          class="recorder__preview"
+          controls
+          [src]="url"
+          [attr.aria-label]="'chat.audio.previewLabel' | t"
+        >
           {{ 'chat.audio.noPlayer' | t }}
         </audio>
       }
