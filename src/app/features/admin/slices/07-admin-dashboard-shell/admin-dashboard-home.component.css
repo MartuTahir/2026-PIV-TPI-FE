@@ -31,12 +31,25 @@ h3 {
 .controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-3);
 }
 
 .course {
-  width: 16rem;
+  width: 20rem;
+}
+
+/* "Curso" on the left of its picker, on the same row: the shared picker stacks its label by
+   default, and in the header row that would make the band taller than the title. */
+.course ::ng-deep .field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-2);
+}
+
+.course ::ng-deep .field > :not(label) {
+  grid-column: 2;
 }
 
 .band {
