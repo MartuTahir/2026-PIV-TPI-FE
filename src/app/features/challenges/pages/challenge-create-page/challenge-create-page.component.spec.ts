@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
@@ -27,6 +28,7 @@ import {
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { ChallengeCreatePageComponent } from './challenge-create-page.component';
+import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/challenge-rules-card.component';
 import {
   FAKE_AUTHORING_PARAMETERS,
   FakeAuthoringParametersService,
@@ -677,6 +679,32 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.lastPayload?.settings?.coins).toBe(250);
   });
 
+  it('sends the selected maximum proportional XP in the create payload', () => {
+    component.difficulty.set('MEDIUM');
+    fillRequired();
+    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
+      .componentInstance as ChallengeRulesCardComponent;
+    rulesCard.updateXp('300');
+
+    component.onSubmit();
+
+    expect(serviceStub.lastPayload?.settings?.xp).toBe(300);
+    expect(serviceStub.lastPayload?.settings?.xpSemantics).toBe('MAX_PROPORTIONAL');
+  });
+
+  it('sends flat semantics when XP is cleared in the create form', () => {
+    fillRequired();
+    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
+      .componentInstance as ChallengeRulesCardComponent;
+    rulesCard.updateXp('300');
+    rulesCard.updateXp('');
+
+    component.onSubmit();
+
+    expect(serviceStub.lastPayload?.settings?.xp).toBeNull();
+    expect(serviceStub.lastPayload?.settings?.xpSemantics).toBe('FLAT');
+  });
+
   it('groups the form in cards, with the passing score beside the other scoring settings', async () => {
     const root = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
@@ -710,6 +738,7 @@ describe('ChallengeCreatePageComponent', () => {
       retries: 2,
       approvalThreshold: 60,
       baseXp: 250,
+      xpRange: { min: 250, max: 500 },
     });
 
     component.retries.set('0');
@@ -720,6 +749,7 @@ describe('ChallengeCreatePageComponent', () => {
       retries: 0,
       approvalThreshold: null,
       baseXp: 500,
+      xpRange: { min: 500, max: 50000 },
     });
   });
 
