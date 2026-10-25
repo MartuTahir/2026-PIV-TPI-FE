@@ -39,26 +39,33 @@ export function catalogManageEligibility(
 }
 
 /**
- * Formats a cohort's start/end period as `DD/MM/YYYY — DD/MM/YYYY`. Uses a
- * plain string split (no `Date`/`DatePipe`) because date-only ISO strings
- * parse as UTC and would shift by a day in UTC-3.
+ * Formats a cohort's start/end period as `DD/MM/YYYY — DD/MM/YYYY` (the order of the
+ * parts follows `locale`). The date is read from the string and formatted in UTC, never in
+ * local time, because date-only ISO strings parse as UTC and would shift by a day in UTC-3.
  */
-export function formatCohortPeriod(startDate: string, endDate: string): string {
-  const start = formatDate(startDate);
-  const end = formatDate(endDate);
+export function formatCohortPeriod(startDate: string, endDate: string, locale = 'es-AR'): string {
+  const start = formatDate(startDate, locale);
+  const end = formatDate(endDate, locale);
   if (start === '—' && end === '—') {
     return '—';
   }
   return `${start} — ${end}`;
 }
 
-function formatDate(dateStr: string): string {
+function formatDate(dateStr: string, locale: string): string {
   if (!dateStr) return '—';
   // Datetime strings (`2027-03-01T00:00:00`) carry the date in their first 10 characters.
   const parts = dateStr.slice(0, 10).split('-');
   if (parts.length === 3) {
-    const [year, month, day] = parts;
-    return `${day}/${month}/${year}`;
+    const [year, month, day] = parts.map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (Number.isNaN(date.getTime())) return dateStr;
+    return date.toLocaleDateString(locale, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
   }
   return dateStr;
 }

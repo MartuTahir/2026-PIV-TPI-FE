@@ -191,6 +191,25 @@ describe('ModerationPageComponent', () => {
     return host.querySelector(`generic-callout[tone="${tone}"]`);
   }
 
+  it('goes back to the community from above the tray, even while it loads', () => {
+    const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
+
+    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community');
+    expect(link?.textContent?.trim()).toBe('Volver a la comunidad');
+    expect(
+      link!.compareDocumentPosition(host.querySelector('.moderation-head')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('keeps the way back when the caller may not moderate', () => {
+    grant({ permissions: { ...me().permissions, canManageReports: false } });
+
+    expect(host.querySelector('app-back-link a')?.getAttribute('href')).toBe(
+      '/courses/cohort-1/community',
+    );
+  });
+
   it('waits for the permissions with a skeleton instead of guessing', () => {
     expect(host.querySelector('generic-skeleton')).not.toBeNull();
     expect(host.querySelector('generic-callout')).toBeNull();
@@ -231,7 +250,7 @@ describe('ModerationPageComponent', () => {
   it('links to the moderators panel only for who can assign moderators', () => {
     grant();
 
-    const link = host.querySelector<HTMLAnchorElement>('a[genericButton]');
+    const link = host.querySelector<HTMLAnchorElement>('.moderation-head a[genericButton]');
     expect(link?.textContent?.trim()).toBe('Gestionar moderadores');
     expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community/moderators');
   });
@@ -239,7 +258,7 @@ describe('ModerationPageComponent', () => {
   it('hides the moderators link from who cannot assign moderators', () => {
     grant({ permissions: { ...PERMISSIONS, canAssignModerators: false } });
 
-    expect(host.querySelector('a[genericButton]')).toBeNull();
+    expect(host.querySelector('.moderation-head a[genericButton]')).toBeNull();
   });
 
   it('names the community of the cohort in the subtitle', () => {

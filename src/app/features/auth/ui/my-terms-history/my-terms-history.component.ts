@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import {
@@ -10,6 +9,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { LocalDateTimePipe } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
 import { TermsAcceptanceEventType } from '../../../../core/models/auth.model';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
@@ -24,7 +24,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
-    DatePipe,
+    LocalDateTimePipe,
     GenericBadge,
     GenericCallout,
     GenericDisclosure,

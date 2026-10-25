@@ -65,6 +65,8 @@
       "action": "Volver al inicio"
     },
     "byCode": {
+      "FRONTEND_KIND_UNKNOWN": "El frontend elegido no está disponible. Recargá la página y elegí una opción del listado.",
+      "FRONTEND_KIND_REQUIRES_JAVA": "El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».",
       "NOTIFICATIONS_MAIL_NOT_FOUND": "No encontramos un envío de mail registrado para ese evento. Revisá que el evento sea correcto.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "Esa notificación ya no está disponible. Es posible que la hayas eliminado desde otro dispositivo; actualizá la lista.",
       "NOTIFICATIONS_TRIGGER_NOT_FOUND": "No encontramos ese disparador de notificaciones. Puede haber sido eliminado; actualizá la lista.",
@@ -311,7 +313,7 @@
       "BACKOFFICE_PARAMETER_VALUE_REQUIRED": "El parámetro necesita un valor. Completalo e intentá de nuevo.",
       "BACKOFFICE_PARAMETER_DIFFICULTIES_INVALID": "La lista de dificultades no es válida: tienen que estar las dificultades base y no se puede superar la cantidad máxima.",
       "BACKOFFICE_PARAMETER_XP_NOT_INCREASING": "Cada dificultad tiene que dar una XP distinta, y las dificultades base tienen que dar más XP a medida que son más difíciles.",
-      "BACKOFFICE_PARAMETER_LEVEL_CURVE_INVALID": "La curva de niveles no es válida: tiene que tener hasta 10 niveles y la XP tiene que aumentar de un nivel al siguiente.",
+      "BACKOFFICE_PARAMETER_LEVEL_CURVE_INVALID": "La curva de niveles no es válida: tiene que tener entre 1 y 10 niveles y la XP tiene que aumentar de un nivel al siguiente.",
       "BACKOFFICE_ALERT_THRESHOLD_INVALID": "El umbral de alerta no es válido. Revisá los valores ingresados.",
       "BACKOFFICE_ALERT_THRESHOLD_IMMUTABLE_FIELD": "Ese dato del umbral no se puede cambiar. Para cambiarlo, eliminá el umbral y creá uno nuevo.",
       "BACKOFFICE_COURSE_ID_RESERVED": "Ese curso no se puede usar acá. Elegí otro curso de la lista.",
@@ -444,6 +446,8 @@
       "student-not-eligible": "Todavía no cumplís los requisitos para rendir este desafío.",
       "practical-content-not-ready": "El contenido del desafío todavía no está confirmado.",
       "theoretical-content-not-ready": "El contenido del desafío todavía no está confirmado.",
+      "refactoring-baseline-not-ready": "El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.",
+      "bug-fix-baseline-not-ready": "El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.",
       "terms-pending": "Tenés que aceptar los términos y condiciones vigentes antes de continuar.",
       "resource-not-found": "No encontramos lo que buscabas.",
       "attempt-not-found": "No encontramos el intento.",
@@ -511,6 +515,14 @@
     }
   },
   "core": {
+    "accentPresets": {
+      "cyber": "Cyber Clan",
+      "neon": "Neón",
+      "hacker": "Hacker",
+      "gold": "Oro Épico",
+      "violet": "Violeta",
+      "crimson": "Carmesí"
+    },
     "helpHint": {
       "trigger": "Ayuda: {{ topic }}",
       "close": "Cerrar la ayuda",
@@ -1349,6 +1361,9 @@
         "contextErrorBody": "La consigna no está disponible o no se pudo cargar. Podés reintentar sin perder el resto de la revisión.",
         "delivered": "La entrega",
         "submissionScope": "Los archivos se leen de la entrega guardada, nunca del espacio de trabajo actual del alumno.",
+        "openReview": "Ver entrega y corregir",
+        "openReviewHint": "La entrega se revisa como en GitHub: los cambios de cada archivo, comentarios en las líneas y el ajuste de la nota.",
+        "reviewInTab": "Los cambios, los comentarios y la nota de esta entrega están en la pestaña Entrega.",
         "submissionError": "Entrega no disponible",
         "submissionErrorBody": "No hay una entrega disponible para consultar con tu acceso actual.",
         "correction": "Puntaje técnico",
@@ -3501,6 +3516,11 @@
       }
     },
     "changePassword": {
+      "title": "Cambiar contraseña",
+      "subtitle": "Actualizá tu contraseña de acceso",
+      "subtitleForced": "Tenés que cambiar tu contraseña antes de continuar",
+      "forcedTitle": "Cambio obligatorio",
+      "forcedBody": "Tu cuenta requiere un cambio de contraseña obligatorio antes de seguir.",
       "sessionNoticeTitle": "Tu sesión se cerrará",
       "sessionNoticeText": "Al cambiar la contraseña se cierra tu sesión actual. Vas a tener que volver a iniciar sesión.",
       "currentPassword": "Contraseña actual",
@@ -3637,6 +3657,13 @@
       "action": "Solicitar habilitación"
     },
     "whitelistRequest": {
+      "title": "Solicitar lista blanca",
+      "lead": "Pedí que se habilite un email para que un profesor pueda registrarse.",
+      "emailLabel": "Email a habilitar",
+      "reasonLabel": "Motivo",
+      "reasonPlaceholder": "ej. designación de cátedra",
+      "sending": "Enviando…",
+      "submit": "Enviar solicitud",
       "sent": "Enviamos la solicitud. Un administrador o gestor la va a revisar.",
       "sentTitle": "Solicitud enviada",
       "errorTitle": "No se pudo enviar la solicitud",
@@ -3760,6 +3787,7 @@
       "emptyTitle": "No hay sesiones activas",
       "emptyDescription": "Tu cuenta no tiene sesiones disponibles para mostrar.",
       "listLabel": "Sesiones activas",
+      "searchPlaceholder": "Buscar sesión",
       "current": "Sesión actual",
       "close": "Cerrar",
       "location": "Ubicación",
@@ -4081,7 +4109,7 @@
       }
     },
     "totp": {
-      "title": "Authenticator",
+      "title": "App autenticadora",
       "loading": "Cargando…",
       "on": "Activada",
       "off": "Desactivada",
@@ -4189,6 +4217,10 @@
       "intro": "Tus keys de API personales. Solo vos las ves. Se usan únicamente en los cursos donde las actives, para lo que generás vos y para el tutor de tus alumnos."
     },
     "publicProfile": {
+      "title": "Perfil de usuario",
+      "detailsSubtitle": "Información de perfil del usuario.",
+      "activitySubtitle": "Registro de actividad e inicios de sesión del usuario.",
+      "noActivity": "Sin actividad registrada",
       "hint": "Este es el perfil público: solo muestra nombre, apellido, usuario de GitHub y foto.",
       "adminDataFailed": "No pudimos cargar todos los datos de este usuario. Puede que falten algunos; recargá la página para volver a intentarlo."
     }
@@ -4877,7 +4909,8 @@
         "overCutoff": "El plazo supera el tiempo restante de la cohorte. Revisá los días, las horas y los minutos; el servidor confirma el límite al guardar.",
         "reviewTitle": "Revisá la duración",
         "unavailableTitle": "La cohorte está por finalizar",
-        "unavailable": "Queda menos de un minuto de cohorte. Ya no se puede configurar una publicación."
+        "unavailable": "Queda menos de un minuto de cohorte. Ya no se puede configurar una publicación.",
+        "hint": "Opcional. Si lo dejás en blanco, la publicación dura hasta el fin de la cohorte."
       },
       "icon": {
         "label": "Ícono",
@@ -6200,7 +6233,13 @@
             "finalPhase": "Ingresá los minutos de la fase final; tiene que ser menor que la duración.",
             "start": "Elegí una apertura en el futuro."
           },
-          "requiredNote": "Los campos con * son obligatorios."
+          "requiredNote": "Los campos con * son obligatorios.",
+          "timingGroup": "Duración y cierre",
+          "amountsGroup": "Montos de la puja",
+          "startDate": "Fecha",
+          "startTime": "Hora (24 h)",
+          "hourLabel": "Hora",
+          "minuteLabel": "Minutos"
         },
         "viewLabel": "Vista de las subastas"
       },
@@ -7221,6 +7260,63 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
+    "parameterValues": {
+      "yes": "Sí",
+      "no": "No",
+      "single": "Valor",
+      "level": "Nivel {{ n }}",
+      "entries": {
+        "PAR-01": {
+          "easy": "Fácil",
+          "medium": "Medio",
+          "hard": "Difícil"
+        },
+        "PAR-02": {
+          "low": "Baja",
+          "medium": "Media",
+          "high": "Alta"
+        },
+        "PAR-03": {
+          "mandatory": "Obligatorio",
+          "optional": "Opcional"
+        },
+        "PAR-07": {
+          "avatarBorder": "Borde de avatar",
+          "badgeGlow": "Brillo de insignia",
+          "titleColor": "Color de título"
+        },
+        "PAR-09": {
+          "level_1": "Nivel 1",
+          "level_2": "Nivel 2",
+          "level_3": "Nivel 3",
+          "level_4": "Nivel 4",
+          "level_5": "Nivel 5"
+        },
+        "PAR-12": {
+          "initialLives": "Vidas iniciales",
+          "maxLives": "Vidas máximas"
+        },
+        "PAR-14": {
+          "average": "Promedio",
+          "dimension": "Por dimensión"
+        }
+      },
+      "units": {
+        "coins": "monedas",
+        "attempts": "intentos",
+        "years": "años",
+        "days": "días",
+        "answers": "respuestas",
+        "challengesPerDay": "desafíos/día"
+      },
+      "errors": {
+        "valueRequired": "El valor es obligatorio.",
+        "fieldsNeedNumber": "Completá todos los campos con un número.",
+        "extraNameRequired": "Poné un nombre a cada opción nueva.",
+        "extraDuplicate": "Ya existe una opción llamada \"{{ name }}\".",
+        "extraValueRequired": "Completá el valor de cada opción nueva."
+      }
+    },
     "triggers": {
       "statusDialog": {
         "titleDeactivate": "¿Pausar el disparador?",
@@ -7608,7 +7704,12 @@
       "removeAria": "Eliminar {{ name }}",
       "newOption": "la opción nueva",
       "frequencyLabel": "Frecuencia de actualización",
-      "levelCurveHint": "La curva debe tener exactamente {{ count }} niveles.",
+      "levelCurveHint": "La curva debe tener entre {{ min }} y {{ max }} niveles.",
+      "sortedByValueHint": "Las dificultades se ordenan solas por el XP que dan: una nueva queda en su lugar al guardar.",
+      "deleteBlocked": {
+        "baseDifficulty": "Las dificultades base (con el botón Eliminar deshabilitado) no se pueden eliminar porque los desafíos las usan para calcular el XP. Sí podés cambiar su XP.",
+        "firstLevel": "El nivel 1 arranca en 0 XP y no se puede eliminar ni cambiar: Roadmap lo necesita para calcular el nivel de cada alumno."
+      },
       "newOptionNameLabel": "Nombre de la opción nueva",
       "newOptionNamePlaceholder": "Nombre, ej. Muy fácil",
       "optionValue": "Valor de {{ name }}",
@@ -8828,9 +8929,9 @@
           },
           "difficultiesAndLevels": {
             "title": "Dificultades y niveles",
-            "step1": "En PAR-01 y PAR-02 podés sumar dificultades nuevas además de las de base.",
+            "step1": "En PAR-01 y PAR-02 podés sumar dificultades nuevas además de las de base. Las de base (Fácil, Medio y Difícil) no se pueden eliminar porque los desafíos las usan para calcular el XP; las que sumaste sí, y todas se ordenan solas por el XP que dan.",
             "step2": "Si una nueva da menos XP que alguna de base, se te pide confirmarlo antes de guardar.",
-            "step3": "La curva de niveles (PAR-09) tiene siempre 10 niveles: se cambia el XP de cada uno, no la cantidad."
+            "step3": "La curva de niveles (PAR-09) puede tener de 1 a 10 niveles. El nivel 1 arranca siempre en 0 XP y no se puede eliminar ni cambiar; el XP de los demás lo definís vos, y al eliminar un nivel los siguientes se renumeran."
           }
         }
       },
@@ -9863,6 +9964,7 @@
         "challengesSection": "Desafíos",
         "totalAttempts": "intentos en total",
         "livesExhaustedPrefix": "Se quedó sin vidas ",
+        "livesUnavailable": "Saldo de vidas no informado.",
         "riskSection": "Riesgo y evolución",
         "movedTo": "pasó a",
         "comparedPrefix": "Comparado con la medición anterior. Calculado el ",
@@ -11492,7 +11594,8 @@
         "xpUnit": "XP",
         "max": "Nivel máximo",
         "next": "Faltan {{ xp }} XP para el siguiente nivel.",
-        "empty": "El nivel todavía no está disponible."
+        "empty": "El nivel todavía no está disponible.",
+        "progress": "{{ current }} de {{ required }} XP para completar el nivel."
       },
       "account": {
         "title": "Economía del curso",
@@ -12049,6 +12152,9 @@
         "enrollment": "3. Cupos y Confirmación"
       },
       "errorTitle": "Error al procesar el curso",
+      "loadErrorTitle": "No pudimos cargar algunas opciones",
+      "professorsLoadError": "La lista de docentes no se pudo cargar, así que por ahora no podés elegirlos acá.",
+      "optionsLoadError": "La lista de materias o de docentes no se pudo cargar. Para clonar el curso no hace falta.",
       "modeNew": "Nueva desde cero",
       "modeClone": "Clonar curso existente",
       "originLabel": "Curso de Origen a Clonar *",
@@ -12910,7 +13016,9 @@
       "externalVideo": "Video externo",
       "file": "Archivo · {{ size }}",
       "sizeUnavailable": "Tamaño no disponible",
-      "openVideoAria": "Ver el video {{ title }}"
+      "openVideoAria": "Ver el video {{ title }}",
+      "read": "Leído",
+      "blocked": "Bloqueado"
     },
     "content": {
       "types": {
@@ -13283,6 +13391,7 @@
       "filtersDone": "Listo"
     },
     "participantsTable": {
+      "paginationNoun": "participantes",
       "aria": "Nómina de participantes",
       "name": "Participante",
       "role": "Rol",
@@ -14511,6 +14620,8 @@
         "previousAttempts": "Intentos anteriores ({{ count }})",
         "telemetry": "Ver telemetría",
         "telemetryNamed": "Ver telemetría de {{ attempt }} en {{ challenge }}",
+        "delivery": "Ver entrega",
+        "deliveryNamed": "Ver entrega de {{ attempt }} en {{ challenge }}",
         "correct": "Corregir entrega",
         "correctNamed": "Corregir {{ attempt }} en {{ challenge }}",
         "type": {
@@ -15086,6 +15197,7 @@
         "modelNotSelected": "Todavía no hay un modelo para el Evaluador. Elegilo en IA del curso o pedíselo a un administrador.",
         "goldenSetIncomplete": "El Golden Set necesita al menos 3 casos con nota del docente en todas las dimensiones de la rúbrica.",
         "previewInvalid": "El estado de la calibración cambió. Revisá la nueva lista y confirmá de nuevo.",
+        "previewInvalidVisibleOnly": "Solo fallan tests visibles, así que ningún test privado detecta el bug en el borrador: agregá o corregí un test privado.",
         "activationConflict": "Otra persona activó una calibración recién. Revisá la nueva lista y confirmá de nuevo.",
         "runNotPassed": "Esta calibración no está aprobada, así que no se puede activar.",
         "recalibrationRequired": "Cambió la configuración del curso desde que se calibró. Iniciá una calibración nueva."
@@ -15771,7 +15883,9 @@
         "forbidden": "No tenés permiso para agregar contenido en esta sección.",
         "rejected": "El servidor no aceptó la página. Revisá el contenido y probá de nuevo.",
         "generic": "Ocurrió un error al guardar. Probá de nuevo en un momento.",
-        "typeNotAllowed": "El servidor de cursos todavía no acepta páginas HTML. Ya está pedido al equipo de cursos; mientras tanto la página no se puede guardar."
+        "typeNotAllowed": "El servidor de cursos todavía no acepta páginas HTML. Ya está pedido al equipo de cursos; mientras tanto la página no se puede guardar.",
+        "nodesNotRestored": "Además, algunos nodos de lectura quedaron mostrando la versión nueva y las dos versiones siguen en la unidad: revisá el roadmap antes de borrar alguna.",
+        "newVersionNotRemoved": "Además, la versión nueva quedó en la unidad como una página aparte: eliminala desde la unidad."
       },
       "leave": {
         "title": "¿Salir sin guardar?",
@@ -15820,8 +15934,8 @@
     "statusTitle": "Estado de la app",
     "lastSignal": "Última señal recibida: {{ time }}",
     "requestFailedTitle": "No se pudo pedir el código",
-    "requestAnother": "Pedir otro código",
-    "generate": "Generar el comando",
+    "requestAnother": "Generar otro código",
+    "generate": "Generar código",
     "terminalLabel": "Terminal",
     "commandErrorTitle": "No se pudo armar el comando",
     "contactTeacher": "Consultá a tu docente.",
@@ -15829,7 +15943,7 @@
     "imageMissingBody": "Todavía no hay una imagen de la app de evaluación disponible. Usá el código de abajo cuando la app esté instalada, o consultá a tu docente.",
     "codeExpiredTitle": "El código venció",
     "codeExpiredBody": "Pedí otro código. Si la app ya está abierta, escribilo en su ventana.",
-    "codeValidity": "El código vale una sola vez y vence en",
+    "codeValidity": "Código de un solo uso · vence en",
     "troubleTitle": "Si la terminal muestra un error",
     "diagnosticsIntro": "Para revisar que Docker y WSL estén listos podés ejecutar:",
     "requirementsTitle": "Requisitos de tu computadora",
@@ -15844,14 +15958,14 @@
       "cmd": "Símbolo del sistema (cmd)"
     },
     "status": {
-      "expired": "El intento cerró porque venció el plazo.",
-      "submitted": "El intento fue entregado desde la app.",
-      "revoked": "La sesión de la app se cerró. Pedí un código nuevo para volver a vincularla.",
-      "ended": "La sesión de la app terminó. Pedí un código nuevo para seguir.",
-      "none": "Todavía no vinculaste la app con este intento.",
-      "online": "La app está vinculada y conectada.",
-      "offline": "La app está vinculada pero sin conexión. El plazo sigue corriendo.",
-      "unknown": "La app está vinculada. Todavía no se sabe si está conectada."
+      "expired": "Intento cerrado: venció el plazo",
+      "submitted": "Intento entregado",
+      "revoked": "Sesión cerrada, pedí otro código",
+      "ended": "Sesión terminada, pedí otro código",
+      "none": "App sin vincular",
+      "online": "App conectada",
+      "offline": "App sin conexión, el plazo corre",
+      "unknown": "App vinculada"
     },
     "failure": {
       "generic": "No se pudo pedir el código. Revisá tu conexión y probá de nuevo.",
@@ -15909,10 +16023,9 @@
         "remedy": "El código vence a los 5 minutos y sirve una sola vez. Pedí otro código acá y escribilo en el campo de la app: no hace falta volver a ejecutar el comando."
       }
     },
-    "eyebrow": "Desafío práctico",
+    "eyebrow": "Desafío práctico · Poné tus conocimientos en práctica",
     "briefChipsLabel": "Datos del desafío",
     "difficultyChip": "Dificultad: {{ level }}",
-    "deadlineSummary": "Plazo: {{ date }} · {{ left }}",
     "timeLeft": {
       "remaining": "faltan {{ amount }}",
       "lessThanMinute": "falta menos de 1 min",
@@ -15924,10 +16037,8 @@
     },
     "statementErrorTitle": "No pudimos cargar la consigna",
     "statementErrorBody": "Podés abrir la app igual. Recargá la página para volver a intentarlo.",
-    "howTitle": "Cómo se resuelve",
-    "howBody": "Los desafíos prácticos se resuelven en la app de evaluación, que corre en Docker en tu computadora. Desde acá generás el comando que la abre y ves el estado de tu sesión.",
     "emptyTitle": "Abrí la app para empezar",
-    "emptyBody": "Generamos un comando con un código de un solo uso. Lo pegás en tu terminal y la app se abre con este intento.",
+    "emptyBody": "Generá tu código de acceso y copiá el comando en tu terminal para abrir este intento.",
     "liveTitle": "Abrí la app",
     "stepTitle": {
       "pull": "Descargá la app",
@@ -15942,7 +16053,7 @@
       "blocked": "Paso que necesita atención"
     },
     "waitingForApp": "Esperando que la app se conecte…",
-    "pairHint": "¿La app ya está abierta? Escribí este código en ella:",
+    "pairHint": "Tu código de un solo uso:",
     "connectedTitle": "Tu app está conectada",
     "connectedBody": "Resolvé el desafío en la ventana de la app. Para entregar, usá el botón “Entregar” de la app.",
     "connectedReopen": "Si cerraste la ventana por error, pedí otro código y volvé a abrirla.",
@@ -15953,33 +16064,27 @@
     },
     "closedTitle": "Este intento está cerrado",
     "closedBody": "Ya no se puede abrir la app para este intento.",
-    "helpTitle": "Ayuda",
-    "troubleSummary": "“docker no se reconoce”, “Cannot connect to the Docker daemon”, “no display”, código inválido…",
-    "requirementsSummary": "Windows 10/11 · Docker Desktop con WSL 2 · 8 GB de memoria · 15 GB libres",
-    "recordSummary": "Archivos, terminal, Git y chat con el tutor · se guarda 5 años · lo ven tus docentes",
+    "helpTitle": "¿Necesitás una mano?",
+    "troubleSummary": "Docker, permisos, ventana de la app o código vencido.",
+    "requirementsSummary": "Lo que necesitás para ejecutar la app.",
+    "recordSummary": "Archivos, terminal, Git y conversaciones con el tutor.",
     "requirementLabels": {
       "os": "Sistema operativo",
       "docker": "Docker Desktop",
       "wsl": "WSL y WSLg",
       "resources": "Memoria y almacenamiento"
     },
-    "beforeStartTitle": "Antes de empezar",
-    "beforeStartBody": "Usá una computadora con Windows 10/11, Docker Desktop abierto y WSL 2 actualizado con WSLg. Necesitás al menos 8 GB de memoria y 15 GB libres en disco.",
-    "overview": {
-      "download": "Descargá la app desde tu terminal.",
-      "open": "Ejecutá el comando para abrir este intento.",
-      "connect": "Revisá el consentimiento en la app y comenzá a resolver."
-    },
-    "generateHint": "Generá el comando cuando Docker esté listo: el código de vinculación tiene una vigencia limitada.",
+    "generateHint": "Tené Docker Desktop abierto. El código dura 5 minutos y se usa una sola vez.",
     "terminalHint": "Abrí {{ terminal }} en tu computadora. Copiá y ejecutá los comandos en el orden indicado.",
     "pullHint": "Esperá a que termine la descarga antes de continuar. Si ya tenés la imagen, Docker comprueba si está disponible.",
     "runHint": "Copiá el comando completo, pegalo en la misma terminal y presioná Enter. Mantené Docker abierto mientras resolvés.",
     "manualPairTitle": "¿Ya tenés la app abierta?",
-    "manualPairSummary": "Vinculá este intento ingresando el código en la app, sin volver a ejecutar el comando.",
+    "manualPairSummary": "Vinculá este intento sin volver a descargarla.",
     "guideIntro": "Prepará tu computadora, abrí la app de escritorio y vinculá este intento. Te guiamos paso a paso.",
     "fullCommand": {
       "title": "Comando completo (si el corto no te funciona)",
-      "hint": "Usalo si hay scripts bloqueados, si un antivirus frena el corto o si querés ver cada paso."
+      "hint": "Desplegá los pasos para descargar la app y abrir el intento.",
+      "intro": "Usá esta alternativa si el comando corto está bloqueado o querés ejecutar cada paso por separado."
     },
     "shortCommand": {
       "shown": "Mostrando el comando para {{ os }}",
@@ -15990,7 +16095,6 @@
         "linux": "Linux",
         "macos": "macOS"
       },
-      "whatItDoes": "Descarga la app y la abre. Cuando aparezca la ventana, podés cerrar la terminal.",
       "linuxExperimental": "Linux es experimental: necesita un servidor X11 (DISPLAY) y Docker en marcha. Si no aparece la ventana, mirá la ayuda.",
       "macosExperimental": "macOS es experimental y todavía no se validó en una Mac real. Docker Desktop debe permitir emulación linux/amd64, incluso en Apple Silicon.",
       "macosInstall": "Primero instalá Docker Desktop. Si ya tenés Homebrew, instalá XQuartz con este comando en una terminal de macOS:",
@@ -15998,6 +16102,40 @@
       "macosManualInstallLink": "el sitio oficial de XQuartz.",
       "macosSetup": "En Preferencias > Seguridad de XQuartz, activá Permitir conexiones de clientes de red, luego cerrá y volvé a abrir XQuartz. Ejecutá este comando de preparación en una terminal de XQuartz y después el comando del desafío que aparece debajo. Al terminar, revocá el permiso con /opt/X11/bin/xhost -localhost. Nunca uses xhost +.",
       "unavailable": "No hay comando corto disponible para este sistema."
+    },
+    "helpLead": "Abrí la ayuda que corresponda a tu caso.",
+    "nextStep": "Tu próximo paso",
+    "liveBody": "Copiá el comando en tu terminal y ejecutalo para abrir este intento.",
+    "pairPending": "Generá un código arriba y va a aparecer acá.",
+    "pairSteps": {
+      "open": "En la app, abrí la opción para vincular un intento.",
+      "enter": "Ingresá el código de un solo uso.",
+      "consent": "Revisá el consentimiento para comenzar."
+    },
+    "quickSteps": {
+      "label": "Cómo abrir la app",
+      "terminal": {
+        "title": "Abrí tu terminal",
+        "body": "Buscá PowerShell en el inicio de Windows, o abrí la Terminal en Linux o macOS."
+      },
+      "run": {
+        "title": "Pegá el comando y ejecutalo",
+        "body": "Presioná Enter y esperá a que abra la app."
+      },
+      "start": {
+        "title": "Comenzá tu desafío",
+        "body": "Revisá el consentimiento y empezá a resolver."
+      }
+    },
+    "statementTitle": "La consigna",
+    "deadlineLabel": "Plazo",
+    "deadlineValue": "{{ date }} · {{ left }}",
+    "requirementsIntro": "Para el entorno Windows de esta guía:",
+    "breadcrumb": {
+      "label": "Ruta del desafío",
+      "courses": "Mis cursos",
+      "roadmap": "Unidad del roadmap",
+      "current": "Desafío práctico"
     }
   },
   "attemptWorkspace": {
@@ -16060,6 +16198,19 @@
   "practicalLanguages": {
     "unsupported": "El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.",
     "workspaceNotConfigured": "El entorno de este lenguaje todavía no está configurado. Consultá al equipo docente antes de volver a intentar."
+  },
+  "practicalFrontend": {
+    "label": "Frontend",
+    "options": {
+      "none": "Sin frontend",
+      "angular": "Angular",
+      "typescript": "TypeScript",
+      "javascript": "JavaScript",
+      "static": "Estático (HTML/CSS)"
+    },
+    "rejected": "El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».",
+    "badge": "Frontend: {{ kind }}",
+    "emptyFolder": "El desafío usa {{ kind }} pero todavía no tiene archivos en frontend/. Creá los archivos del frontend dentro de esa carpeta."
   },
   "writeError": {
     "http": "{{ action }} falló (HTTP {{ status }}).",
@@ -16388,6 +16539,9 @@
     "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta."
   },
   "contentPage": {
+    "statementPreviewLabel": "Vista previa de la consigna",
+    "statementPreviewTitle": "Vista previa",
+    "statementPreviewEmpty": "Escribí el enunciado para ver la vista previa.",
     "back": "← Volver al catálogo",
     "courseQuestion": "¿En qué curso se dicta este desafío?",
     "courseHint": "Elegí el curso y, si ya lo sabés, la comisión en la que se va a resolver, así preparamos la plantilla de trabajo del desafío.",
@@ -16514,7 +16668,8 @@
       "publicTestsOptional": "los tests públicos (opcionales)",
       "hiddenTests": "los tests privados obligatorios",
       "answerKey": "la clave de corrección",
-      "answerKeyProblem": "la clave de corrección ({{ problem }})"
+      "answerKeyProblem": "la clave de corrección ({{ problem }})",
+      "frontendFile": "el archivo {{ path }}"
     },
     "preparingRepository": "Estamos preparando tu repositorio",
     "preparingHint": "Esto puede tardar unos segundos. Enseguida vas a poder editar el contenido del desafío.",
@@ -18006,8 +18161,17 @@
     "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad, o usá Subir y Bajar en su menú de acciones (o Alt + ↑ / Alt + ↓ desde el nodo).",
     "movedTo": "«{{ name }}» quedó en la posición {{ position }} de {{ total }}.",
     "moveMenuAria": "Mover el nodo {{ name }}",
+    "studentStatus": {
+      "resolved": "Resuelto",
+      "blocked": "Bloqueado"
+    },
     "dependency": {
       "title": "Depende de",
+      "goTo": "Ir al nodo {{ name }}",
+      "goToStatus": "Ir al nodo {{ name }}. Estado: {{ status }}",
+      "pending": "Pendiente",
+      "showMore": "Ver {{ count }} más",
+      "showLess": "Ver menos",
       "modeAll": "todos",
       "modeAny": "alguno",
       "modeCombined": "regla combinada",
@@ -18442,6 +18606,7 @@
       "validation": "No pudimos preparar el intento con estos datos. Volvé al nodo del curso e intentá abrirlo desde ahí.",
       "missing": "Este desafío ya no está disponible. Volvé al curso y actualizá el roadmap.",
       "exhausted": "No te quedan intentos disponibles para este desafío.",
+      "contentPending": "El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.",
       "cooldown": "Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.",
       "unavailable": "El servicio de desafíos no responde en este momento. Probá de nuevo en unos segundos.",
       "generic": "Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.",
@@ -19063,6 +19228,7 @@
     "points": "{{ points }} pts"
   },
   "quizList": {
+    "gradeScaleRange": "0 a {{ max }}",
     "correction": {
       "IMMEDIATE": "Inmediata",
       "DEFERRED": "Diferida"
@@ -19413,13 +19579,28 @@
     "keepMine": "Mantener mis cambios",
     "useRepository": "Usar la versión del repositorio"
   },
+  "markdownViewer": {
+    "diagramLabel": "Diagrama {{ index }}",
+    "diagramError": "No se pudo mostrar el diagrama."
+  },
   "practicalAuthoringV2": {
+    "validatingSave": "Validando y guardando…",
     "invalidLanguageTestPath": "Ubicá los tests en la carpeta pública o privada del lenguaje y usá un nombre .test.js o .spec.js.",
     "bugFixBaseline": {
+      "saveGate": {
+        "required": "No se guardó el desafío porque falta la validación de este guardado. Volvé a guardar para iniciar una validación nueva.",
+        "pending": "La validación del guardado sigue en ejecución. Los archivos todavía no se guardaron.",
+        "invalid": "No se guardó el desafío: ningún test privado detecta el bug en el código original. Corregí los tests privados y volvé a guardar. Los tests públicos pueden pasar o fallar.",
+        "failed": "No se guardó el desafío porque su validación no pudo completarse. Revisá los errores de compilación o ejecución y volvé a guardar; si fue un problema del servicio, reintentá el guardado.",
+        "stale": "No se guardó el desafío porque el contenido cambió durante la validación. Revisá los archivos y volvé a guardar para validarlos nuevamente.",
+        "misplaced": "No se guardó el desafío porque hay tests fuera de las carpetas admitidas. Ubicá los públicos en src/test/java y los privados en tests/src/test/java, y volvé a guardar.",
+        "incomplete": "No se guardó el desafío porque falta contenido obligatorio. Revisá el proyecto, los tests privados y tests/grading.yml antes de volver a guardar."
+      },
       "retryStored": "Reintentar validación guardada",
       "status": {
         "NOT_RUN": "Sin ejecutar",
         "UNAVAILABLE": "Estado no disponible",
+        "OUTDATED": "Desactualizado",
         "PENDING": "En ejecución",
         "READY": "Válido",
         "INVALID": "Inválido",
@@ -19440,6 +19621,11 @@
       "rerunFailed": "No se pudo pedir una nueva corrida del código original. Volvé a intentar.",
       "previewFinished": "Vista previa de los tests finalizada",
       "previewSummary": "{{ passing }} test/s pasan y {{ failing }} fallan con el código actual del editor.",
+      "previewGradingInvalid": "La configuración de evaluación no es válida. Revisá tests/grading.yml en la pestaña de evaluación automática: corregí los errores y asegurate de que los puntos sumen 100. No se guardó nada.",
+      "previewGradingUnavailable": "No se pudo validar tests/grading.yml porque el servicio de evaluación no está disponible. Volvé a probar cuando se restablezca. No se guardó nada.",
+      "previewLocalUnsupported": "La ejecución local no admite borradores completos con tests/grading.yml. Usá un entorno conectado a Sandbox para probarlos. No se guardó nada.",
+      "previewCompilationFailed": "El código o los tests del borrador no compilan. Revisalos y volvé a probar. No se guardó nada.",
+      "previewNoPrivateTests": "No se ejecutó ningún test privado. Revisá su selección en tests/grading.yml y volvé a probar. No se guardó nada.",
       "previewFailed": "No se pudo ejecutar la vista previa de los tests.",
       "markFailing": "✗ Detecta el bug",
       "markPassing": "✓ Ya pasa con el código original",
@@ -19447,19 +19633,25 @@
       "previewStatus": "Borrador: {{ status }}",
       "preview": "Probar el borrador",
       "previewRunning": "Probando el borrador…",
-      "previewHint": "Probar el borrador corre los tests con el código del editor sin guardar y no habilita los intentos: solo los habilita la validación guardada.",
+      "previewHint": "Probar el borrador corre los tests del borrador completo del editor (código, tests visibles, tests privados y configuración de calificación) sin guardarlo. No habilita los intentos ni cambia la validación guardada: solo la habilita la validación guardada.",
       "previewInvalidTitle": "Ningún test detecta el bug en el borrador",
       "previewInvalid": "Todos los tests pasan con el código del editor: revisá que tenga el bug o agregá un test que lo detecte.",
       "previewLoadFailed": "No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.",
       "previewLimits": {
-        "files": "El borrador debe tener entre 1 y 100 archivos (sin contar los tests) para probarlo.",
-        "size": "El código del borrador supera los 512 KB que admite la prueba.",
-        "java": "El borrador necesita al menos un archivo .java para probarlo."
+        "files": "El borrador debe tener entre 1 y 100 archivos para probarlo.",
+        "size": "El borrador supera los 512 KB que admite la prueba.",
+        "java": "El borrador necesita al menos un archivo .java de producción para probarlo.",
+        "privateTests": "El borrador necesita al menos un test privado en tests/src/test/java/ para probarlo.",
+        "grading": "El borrador necesita un tests/grading.yml con contenido para probarlo."
       },
       "testsTitle": "Tests de la validación guardada",
       "testsNone": "Ninguno.",
       "previewRequestFailed": "No se pudo pedir la prueba del borrador. Volvé a intentar.",
-      "previewRejected": "El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados."
+      "previewRejected": "El borrador fue rechazado. Revisá que tenga código, un test privado y tests/grading.yml, y las rutas y los límites de los archivos. No se guardó nada.",
+      "previewResultsTitle": "Resultados de la prueba del borrador",
+      "previewPrivateTitle": "Tests privados (muestran si se detecta el bug)",
+      "previewVisibleTitle": "Tests visibles (lo que ven los estudiantes)",
+      "previewOutdated": "El editor cambió después de esta prueba: volvé a probar el borrador. Estos resultados no describen el código actual."
     },
     "refactoringBaseline": {
       "panelTitle": "Validación del código inicial",
@@ -19468,11 +19660,14 @@
       "preview": "Probar el borrador",
       "previewRunning": "Probando el borrador…",
       "previewHint": "Probar el borrador corre los tests y calcula las métricas con el código del editor sin guardar: no cambia la línea base ni habilita los intentos.",
-      "retryStored": "Reintentar validación guardada",
+      "retryStored": "Volver a validar",
+      "retryRead": "Reintentar lectura",
       "status": {
         "NOT_RUN": "Sin ejecutar",
         "UNAVAILABLE": "Estado no disponible",
         "PENDING": "En ejecución",
+        "PENDING_DELAYED": "En ejecución (demorada)",
+        "STALE": "Desactualizada",
         "READY": "Válida",
         "INVALID": "Inválida",
         "FAILED": "Falló la ejecución"
@@ -19489,15 +19684,25 @@
         "READY": "El código inicial es válido",
         "INVALID": "El código inicial no es válido",
         "FAILED": "No se pudo validar el código inicial",
-        "LOAD_FAILED": "No se pudo leer el estado de la línea base"
+        "LOAD_FAILED": "No se pudo leer el estado de la línea base",
+        "FORBIDDEN": "No tenés permiso para ver esta validación",
+        "STALE": "La validación guardada corresponde a otra versión"
       },
       "body": {
         "READY": "{{ passing }} test/s de regresión pasan y las métricas quedaron congeladas como línea base. Los intentos ya están habilitados.",
         "INVALID": "El código inicial no pasa todos los tests de regresión o no se pudieron calcular sus métricas. Revisá que compile y que cada test pase sin omitirse. El desafío todavía no habilita intentos.",
         "FAILED": "No se pudo ejecutar la validación del código inicial. Revisá que compile y volvé a correrla.",
-        "LOAD_FAILED": "No se pudo obtener el resultado. Usá «Reintentar validación guardada» para solicitar una nueva corrida."
+        "LOAD_FAILED": "No se pudo obtener el resultado. Reintentá la lectura.",
+        "FORBIDDEN": "Solo el creador del desafío puede ver y validar la línea base.",
+        "STALE": "La última validación se hizo sobre otra versión del template. Guardá para validar la versión actual."
       },
       "rerunFailed": "No se pudo pedir una nueva validación del código inicial. Volvé a intentar.",
+      "runTemplateNotSaved": "Primero guardá el contenido del desafío; después se puede volver a validar.",
+      "runForbidden": "Solo el creador del desafío puede validar el código inicial.",
+      "runNotRefactoring": "Este desafío no es de refactoring.",
+      "runNotFound": "No encontramos el desafío. Recargá la página y volvé a intentar.",
+      "runConflict": "No se pudo volver a validar porque el desafío cambió. Recargá la página y volvé a intentar.",
+      "saveIncomplete": "No se guardó el desafío porque falta contenido obligatorio. Revisá el proyecto, los tests privados y tests/refactoring.yml antes de volver a guardar.",
       "previewFinished": "Vista previa del borrador finalizada",
       "previewFailedTitle": "No se pudo probar el borrador",
       "previewSummary": "{{ passing }} test/s pasan y {{ failing }} fallan con el código actual del editor.",
@@ -19507,6 +19712,12 @@
       "previewLoadFailed": "No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.",
       "previewRequestFailed": "No se pudo pedir la prueba del borrador. Volvé a intentar.",
       "previewRejected": "El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados.",
+      "previewUnsafePath": "El archivo {{ path }} no tiene una ruta segura para la prueba del borrador. Revisá su nombre y ubicación.",
+      "previewTestPath": "El archivo {{ path }} está dentro de una carpeta tests, que el backend reserva para los tests. Movelo fuera de tests/ antes de probar el borrador.",
+      "previewBaselineNotReady": "Primero guardá el contenido del desafío, incluidos los tests privados, para poder probar el borrador.",
+      "previewLanguageUnsupported": "La prueba del borrador solo está disponible para desafíos Java.",
+      "previewForbidden": "Solo el creador del desafío puede probar el borrador.",
+      "previewNotFound": "La prueba del borrador venció o no existe. Volvé a probarla.",
       "previewLimits": {
         "files": "El borrador debe tener entre 1 y 100 archivos (sin contar los tests) para probarlo.",
         "size": "El código del borrador supera los 512 KB que admite la prueba.",
@@ -19522,6 +19733,8 @@
       "draftMetrics": "Borrador",
       "deltaMetrics": "Diferencia y umbrales",
       "metricsEmpty": "Todavía no hay métricas: guardá la plantilla para calcular la línea base o probá el borrador.",
+      "noBaselineTitle": "No hay una línea base válida para comparar",
+      "noBaselineBody": "El código inicial no quedó congelado como línea base. Revisá la validación guardada, corregí lo que falló, guardá y volvé a probar el borrador.",
       "testsBaselineTitle": "Tests de la validación guardada",
       "testsPreviewTitle": "Tests del borrador",
       "testsFailing": "Fallan",
@@ -19658,7 +19871,9 @@
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar.",
     "loadingTitle": "Cargando desafío…",
     "untitledChallenge": "Desafío sin título",
-    "tabFocusHint": "Tab mueve el foco · Ctrl+M para volver a indentar"
+    "tabFocusHint": "Tab mueve el foco · Ctrl+M para volver a indentar",
+    "statementPreviewTab": "Vista previa",
+    "statementPreviewEmpty": "Escribí la consigna en Contenido para ver la vista previa."
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",
@@ -19792,6 +20007,14 @@
     },
     "clipboard": {
       "copyFailed": "No pudimos copiar al portapapeles. Revisá los permisos de tu navegador o copiá el texto manualmente."
+    },
+    "dateField": {
+      "placeholder": "dd/mm/aaaa",
+      "picker": "Abrir calendario",
+      "previousMonth": "Mes anterior",
+      "nextMonth": "Mes siguiente",
+      "invalid": "Escribí una fecha real con el formato dd/mm/aaaa.",
+      "outOfRange": "Elegí una fecha dentro del rango permitido."
     }
   },
   "groupProgress": {
@@ -21341,7 +21564,8 @@
           "assigned": "Moderador asignado.",
           "revoked": "Designación revocada."
         },
-        "entryLink": "Gestionar moderadores"
+        "entryLink": "Gestionar moderadores",
+        "back": "Volver a moderación"
       }
     },
     "markdown": {
@@ -22392,7 +22616,8 @@
     "management": {
       "title": "Gestión",
       "moderation": "Moderación",
-      "moderators": "Moderadores"
+      "moderators": "Moderadores",
+      "back": "Volver a la comunidad"
     },
     "tagExplorer": {
       "viewAll": "Ver todos ({{ count }})",

@@ -268,6 +268,7 @@ const DELETE_GROUP_ACTION = 'delete';
 
     @if (deletingGroup(); as groupToDelete) {
       <generic-modal
+        [closeLabel]="'common.actions.close' | t"
         [open]="true"
         [title]="'courses.groups.deleteConfirmTitle' | t"
         size="sm"

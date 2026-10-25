@@ -55,7 +55,8 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
 /** Benefit filter values: `ALL` or a goal benefit type. */
 const BENEFIT_VALUES = ['ALL', 'ITEM', 'EXTERNAL'] as const;
 
-const PAGE_SIZE = 12;
+/** Backoffice lists page short so the professor does not scroll: about 6 cards or 8 rows. */
+const PAGE_SIZE: Record<ViewMode, number> = { cards: 6, list: 8 };
 /** Largest page `GET /goals` serves (the backend caps `size` at 100). */
 const CLIENT_FILTER_SIZE = 100;
 const CLOCK_TICK_MS = 30_000;
@@ -244,7 +245,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
               }
             }
 
-            @if (!loadingFirstTime() && !errorMessage() && listTotal() > pageSize) {
+            @if (!loadingFirstTime() && !errorMessage() && listTotal() > pageSize()) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
@@ -258,7 +259,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
                   [pageSizeOptions]="noPageSizeChoices"
                   [total]="listTotal()"
-                  [pageSize]="pageSize"
+                  [pageSize]="pageSize()"
                   [page]="shownPage()"
                   (pageChange)="onPageChange($event)"
                 />
@@ -335,13 +336,13 @@ export class CourseGoalsManagePageComponent {
     source: () => this.courseId(),
     computation: () => 0,
   });
-  readonly pageSize = PAGE_SIZE;
   /** The page size is fixed by the backend query: the pager offers no size choice. */
   readonly noPageSizeChoices: number[] = [];
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
-  readonly loadingPlaceholders = Array.from({ length: 6 }, (_, i) => i);
+  readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE.cards }, (_, i) => i);
   readonly viewMode = signal<ViewMode>(this.readInitialView());
+  readonly pageSize = computed(() => PAGE_SIZE[this.viewMode()]);
 
   private readInitialView(): ViewMode {
     try {
@@ -354,7 +355,11 @@ export class CourseGoalsManagePageComponent {
   }
 
   onViewModeChange(mode: ViewMode): void {
+    if (mode === this.viewMode()) return;
     this.viewMode.set(mode);
+    // Another page size: the old page number points elsewhere, so the list starts again.
+    this.page.set(0);
+    this.filteredPage.set(0);
     try {
       localStorage.setItem(VIEW_STORAGE_KEY, mode);
     } catch {
@@ -389,7 +394,7 @@ export class CourseGoalsManagePageComponent {
     () => (this.canEdit() ? this.courseId() : undefined),
     () => this.queryStatus(),
     () => (this.clientFiltered() ? 0 : this.page()),
-    () => (this.clientFiltered() ? CLIENT_FILTER_SIZE : this.pageSize),
+    () => (this.clientFiltered() ? CLIENT_FILTER_SIZE : this.pageSize()),
   );
 
   readonly goals = computed((): GoalSummary[] => {
@@ -423,7 +428,10 @@ export class CourseGoalsManagePageComponent {
       if (!response || response.content.length > 0 || untracked(() => this.clientFiltered())) {
         return;
       }
-      const lastPage = Math.max(0, Math.ceil(response.page.totalElements / this.pageSize) - 1);
+      const lastPage = Math.max(
+        0,
+        Math.ceil(response.page.totalElements / untracked(() => this.pageSize())) - 1,
+      );
       if (untracked(() => this.page()) > lastPage) this.page.set(lastPage);
     });
   }
@@ -510,15 +518,16 @@ export class CourseGoalsManagePageComponent {
   /** Page in view, kept inside the filtered result. */
   readonly shownPage = computed(() => {
     if (!this.clientFiltered()) return this.page();
-    const last = Math.max(0, Math.ceil(this.matching().length / PAGE_SIZE) - 1);
+    const last = Math.max(0, Math.ceil(this.matching().length / this.pageSize()) - 1);
     return Math.min(this.filteredPage(), last);
   });
 
   /** The goals in view: the server page, or the page of the filtered result. */
   readonly displayedGoals = computed((): GoalSummary[] => {
     if (!this.clientFiltered()) return this.goals();
-    const start = this.shownPage() * PAGE_SIZE;
-    return this.matching().slice(start, start + PAGE_SIZE);
+    const size = this.pageSize();
+    const start = this.shownPage() * size;
+    return this.matching().slice(start, start + size);
   });
 
   /** Only the status ran on the server: then the empty page means that status has no goals. */

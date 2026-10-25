@@ -81,6 +81,7 @@
                 @if (participant.userId) {
                   <app-user-mini-profile
                     [userId]="participant.userId"
+                    [openOnHover]="true"
                     [name]="getDisplayName(participant)"
                   >
                     <span class="user-fullname">{{ getDisplayName(participant) }}</span>
@@ -273,6 +274,14 @@
           [pageSize]="pageSize()"
           [total]="total()"
           (pageChange)="onPageChange($event)"
+          [noun]="'courses.participantsTable.paginationNoun' | t"
+          [showingLabel]="'common.pagination.showing' | t"
+          [ofLabel]="'common.pagination.of' | t"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
+          [navLabel]="'common.pagination.nav' | t"
+          [previousLabel]="'common.pagination.previous' | t"
+          [nextLabel]="'common.pagination.next' | t"
+          [pageLabel]="'common.pagination.page' | t"
         />
       </div>
     }
