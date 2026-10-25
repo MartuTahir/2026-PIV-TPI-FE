@@ -472,7 +472,7 @@
 
 .html-editor-meta {
   color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
+  font-size: var(--fs-sm);
 }
 
 .html-editor-meta .error {
