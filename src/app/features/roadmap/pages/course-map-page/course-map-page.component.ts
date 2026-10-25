@@ -43,6 +43,7 @@ import type {
 import {
   isEditableActivity,
   prerequisiteModeOf,
+  sectionPath,
   withSubsections,
 } from '../../data-access/roadmap/roadmap.models';
 import type { ItemEffect } from '../../data-access/roadmap/roadmap.models';
@@ -53,7 +54,7 @@ import {
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { combinedRuleOf, flatRule, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
-import { draftFromRule, requirementSummary } from '../../domain/requirement-picker';
+import { draftFromRule, draftLeafIds, draftToRule, removeDraftLeaf, requirementSummary, setDraftOp, type RequirementDraft } from '../../domain/requirement-picker';
 import {
   nodeRuleCandidates,
   prerequisitesOf,
@@ -80,9 +81,11 @@ import { RoadmapRoleService } from '../../data-access/session/roadmap-role.servi
 import {
   COLLAPSED_UNIT_RADIUS,
   edgeGeometry,
+  layoutChildCircles,
   layoutCollapsedRing,
   layoutForceNodes,
   layoutUnitCircles,
+  nestedUnitRadius,
   NODE_RADIUS,
   NODE_SLOT_HEIGHT,
   NODE_SLOT_WIDTH,
@@ -121,6 +124,10 @@ import {
   type RulesChoice,
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
+import {
+  RequirementsRulePanelComponent,
+  type RequirementsRuleRow,
+} from '../../ui/requirements-rule-panel/requirements-rule-panel.component';
 
 import {
   GenericBadge,
@@ -128,6 +135,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
+  GenericDataList,
   GenericDisclosure,
   GenericDropdown,
   GenericEmptyState,
@@ -142,8 +150,12 @@ import {
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
-/** Positions the teacher placed by hand, kept per roadmap on this browser. */
-const MAP_LAYOUT_STORAGE_PREFIX = 'roadmap-map-layout:v1:';
+/**
+ * Positions the teacher placed by hand, kept per roadmap on this browser. The version is part of the
+ * key: the v1 map drew a zone next to its unit, so its offsets no longer mean the same place now
+ * that a zone is drawn inside the unit that holds it (HU-58).
+ */
+const MAP_LAYOUT_STORAGE_PREFIX = 'roadmap-map-layout:v2:';
 /** Nodes moved to another unit in this browser: their old saved position no longer applies. */
 const MAP_RELOCATED_STORAGE_SUFFIX = ':relocated';
 
@@ -178,6 +190,13 @@ export interface N {
   hidden?: boolean;
   /** Only on units: nodes it holds, so a collapsed unit still says how many it keeps. */
   nodeCount?: number;
+}
+
+/** One label–value pair the side panel lists, handed to `generic-data-list`. */
+export interface SideFact {
+  label: string;
+  value: string | number | null;
+  wide?: boolean;
 }
 
 export interface E {
@@ -230,6 +249,10 @@ export interface SectionGroupBounds {
   biome?: string;
   /** False when Courses hides the unit from the student; the map draws it dashed. */
   hidden?: boolean;
+  /** Unit or zone this circle is drawn inside (HU-58); absent on a top-level unit. */
+  parentId?: string;
+  /** Name of the unit this circle lives in, so a zone says where it belongs. */
+  path?: string;
 }
 
 /** A unit the map draws, from the graph view or, failing that, from the open roadmap. */
@@ -238,6 +261,14 @@ interface UnitDraft {
   name: string;
   visible: boolean;
   sortOrder?: number;
+  /** Zone that holds this unit (HU-58); absent on a top-level unit. */
+  parentId?: string;
+}
+
+/** A circle of the map with the zones drawn inside it, so a parent is always painted first. */
+interface UnitBranch {
+  box: SectionGroupBounds;
+  children: UnitBranch[];
 }
 
 /** A node the map draws, from the graph view or, failing that, from the open roadmap. */
@@ -308,6 +339,9 @@ function unitColorOf(index: number): string {
  */
 const MAX_SAVED_SPREAD = 320;
 
+/** Centre the geometry is measured around before the map knows where a circle is drawn. */
+const ORIGIN: Point = { x: 0, y: 0 };
+
 const NODE_COLOR: Record<NodeType, string> = {
   theory: 'var(--accent-gold-fill)',
   'theoretical-challenge': 'var(--accent-success-fill)',
@@ -365,6 +399,28 @@ function linesFor(s: string, untitled: string): string[] {
   return [line1, line2];
 }
 
+/**
+ * A unit or zone circle as `nodes()` carries it, so the panel and the keyboard can select it with the
+ * same id the circle is drawn with.
+ */
+function toSectionNode(box: SectionGroupBounds): N {
+  return {
+    id: box.id,
+    label: box.name,
+    kind: 'section',
+    // The panel says where a zone lives: `Unidad › Zona`, never the zone name twice.
+    detail: box.path ?? box.name,
+    color: box.color,
+    x: box.cx,
+    y: box.cy,
+    r: box.radius,
+    width: box.radius * 2,
+    height: box.radius * 2,
+    hidden: box.hidden,
+    nodeCount: box.nodeCount,
+  };
+}
+
 @Component({
   selector: 'app-course-map-page',
   standalone: true,
@@ -376,10 +432,12 @@ function linesFor(s: string, untitled: string): string[] {
     EntityEditorDialogComponent,
     RulesWizardComponent,
     NodeCreationWizardComponent,
+    RequirementsRulePanelComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
+    GenericDataList,
     GenericDisclosure,
     GenericDropdown,
     GenericEmptyState,
@@ -643,6 +701,12 @@ export class CourseMapPageComponent {
   );
   /** Units to draw, in the order the backend sends them; the roadmap is the fallback. */
   private unitDrafts(): UnitDraft[] {
+    // The graph answer carries the sections it drew, flat: the nesting the teacher created lives in
+    // the roadmap, so the parent of every zone is read from there (HU-58).
+    const parents = new Map<string, string>();
+    for (const section of withSubsections(this.store.sections())) {
+      if (section.parentSectionId) parents.set(section.id, section.parentSectionId);
+    }
     const view = this.graphView();
     const units: UnitDraft[] = view?.groups.length
       ? [...view.groups]
@@ -659,17 +723,32 @@ export class CourseMapPageComponent {
           visible: section.visible !== false,
           sortOrder: section.order,
         }));
-    // A node whose unit the answer did not carry is still drawn, in its own column: dropping it
-    // would take a node the teacher can edit out of the map.
     const known = new Set(units.map(unit => unit.id));
+    // A unit or zone the answer did not carry is still drawn: a zone created from the panel is
+    // empty for a moment, and dropping it would hide the control the teacher just used.
+    for (const section of withSubsections(this.store.sections())) {
+      if (known.has(section.id)) continue;
+      known.add(section.id);
+      units.push({
+        id: section.id,
+        name: section.name,
+        visible: section.visible !== false,
+        sortOrder: section.order,
+      });
+    }
+    for (const unit of units) {
+      const parent = parents.get(unit.id);
+      if (parent) unit.parentId = parent;
+    }
+    // A node whose unit neither the answer nor the roadmap carries is still drawn in its own
+    // circle: dropping it would take a node the teacher can edit out of the map.
     for (const draft of this.nodeDrafts()) {
       if (!draft.sectionId || known.has(draft.sectionId)) continue;
       known.add(draft.sectionId);
-      const section = this.store.sectionById(draft.sectionId);
       units.push({
         id: draft.sectionId,
-        name: section?.name ?? draft.sectionId,
-        visible: section ? section.visible !== false : true,
+        name: draft.sectionId,
+        visible: true,
       });
     }
     return units;
@@ -724,9 +803,57 @@ export class CourseMapPageComponent {
   }
 
   /**
-   * The whole geometry of the map in one pass: the unit circles, the nodes inside each of them and
-   * the box every unit reports. The forces are seeded from the unit id, so a reload draws the same
-   * map, and a position the teacher saved always wins over the automatic layout.
+   * Positions the teacher saved for the nodes of one unit, relative to each other. `0,0` is the
+   * backend's "no position" value, a node moved to another unit keeps a position that belongs to its
+   * old unit, and an arrangement wider than `MAX_SAVED_SPREAD` is an old grid, not a choice.
+   */
+  private savedPointsOf(members: readonly NodeDraft[]): Map<string, Point> {
+    const relocated = this.relocatedNodes();
+    const saved = new Map<string, Point>();
+    for (const member of members) {
+      // A node moved to another unit keeps its old absolute position until the backend learns the
+      // move; using it here would inflate the new unit around a point far from its peers.
+      if (relocated.has(member.id)) continue;
+      // `0,0` is the backend's "no position" value: honouring it drags the whole unit to the
+      // origin and leaves a huge empty circle around nodes laid out somewhere else.
+      if (member.x !== null && member.y !== null && (member.x !== 0 || member.y !== 0)) {
+        saved.set(member.id, { x: member.x, y: member.y });
+      }
+    }
+    // A lone saved point is the teacher's own choice: the unit wraps it without growing. Only an
+    // arrangement of two or more can be an old grid so wide that the circle would balloon.
+    if (saved.size <= 1) return saved;
+    const points = [...saved.values()];
+    const median = (values: readonly number[]): number => {
+      const sorted = [...values].sort((a, b) => a - b);
+      return sorted[Math.floor(sorted.length / 2)] ?? 0;
+    };
+    // Median centre resists the one node that kept the position of its old unit.
+    const centerX = median(points.map(point => point.x));
+    const centerY = median(points.map(point => point.y));
+    const relative = new Map<string, Point>(
+      [...saved].map(([id, point]) => [id, { x: point.x - centerX, y: point.y - centerY }]),
+    );
+    const distances = [...relative.values()].map(point => Math.hypot(point.x, point.y));
+    const medianDistance = median(distances);
+    // Keep the compact cluster and drop an isolated point; with fewer than two points left the
+    // automatic layout is better than a circle around one node.
+    const limit = Math.max(90, medianDistance * 2);
+    const kept = new Map(
+      [...relative].filter(([, point]) => Math.hypot(point.x, point.y) <= limit),
+    );
+    if (kept.size < 2) return new Map<string, Point>();
+    const spread = Math.max(0, ...[...kept.values()].map(point => Math.hypot(point.x, point.y)));
+    return spread > MAX_SAVED_SPREAD ? new Map<string, Point>() : kept;
+  }
+
+  /**
+   * The whole geometry of the map in one pass: the unit circles, the zones drawn inside them, the
+   * nodes and the box every circle reports. The forces are seeded from the unit id, so a reload
+   * draws the same map, and a position the teacher saved always wins over the automatic layout.
+   *
+   * A zone (HU-58) is never a neighbour of its parent: the parent grows around the ring of its zones,
+   * so the map reads `unidad > zona > nodo` the way the roadmap stores them.
    */
   private readonly mapModel = computed<{ nodes: N[]; units: SectionGroupBounds[] }>(() => {
     this.i18n.lang();
@@ -740,6 +867,46 @@ export class CourseMapPageComponent {
     const done = new Set(this.visitedIds());
     const passed = new Set(this.passedIds());
     const activities = new Map(this.allActivities().map(activity => [activity.id, activity]));
+    const free = this.freePoints();
+    const allCollapsed = this.allCollapsed();
+    const colors = new Map(units.map((unit, index) => [unit.id, unitColorOf(index)]));
+
+    const byId = new Map(units.map(unit => [unit.id, unit]));
+
+    /**
+     * Unit a circle hangs from, or an empty id for a top-level unit. A loop in the data would draw
+     * nothing, so an ancestor that is already in the chain is ignored and the unit becomes a root.
+     */
+    const parentOf = (unit: UnitDraft): string => {
+      if (!unit.parentId || !byId.has(unit.parentId)) return '';
+      const chain = new Set<string>([unit.id]);
+      let parent: string | undefined = unit.parentId;
+      while (parent && byId.has(parent)) {
+        if (chain.has(parent)) return '';
+        chain.add(parent);
+        parent = byId.get(parent)?.parentId;
+      }
+      return unit.parentId;
+    };
+
+    const parents = new Map<string, string>();
+    const zonesOf = new Map<string, UnitDraft[]>();
+    const roots: UnitDraft[] = [];
+    for (const unit of units) {
+      const parent = parentOf(unit);
+      if (!parent) {
+        roots.push(unit);
+        continue;
+      }
+      parents.set(unit.id, parent);
+      const siblings = zonesOf.get(parent);
+      if (siblings) siblings.push(unit);
+      else zonesOf.set(parent, [unit]);
+    }
+    // Zones keep the order of the roadmap inside the ring of their unit, as the panel lists them.
+    for (const zones of zonesOf.values()) {
+      zones.sort((first, second) => (first.sortOrder ?? 0) - (second.sortOrder ?? 0));
+    }
 
     const membersOf = (unitId: string): NodeDraft[] =>
       drafts
@@ -748,161 +915,118 @@ export class CourseMapPageComponent {
         .sort((a, b) => a.order - b.order)
         .map(entry => entry.draft);
 
-    const relocated = this.relocatedNodes();
-    const savedOf = (members: readonly NodeDraft[]): Map<string, Point> => {
-      const saved = new Map<string, Point>();
-      for (const member of members) {
-        // A node moved to another unit keeps its old absolute position until the backend learns
-        // the move; using it here would inflate the new unit around a point far from its peers.
-        if (relocated.has(member.id)) continue;
-        // `0,0` is the backend's "no position" value: honouring it drags the whole unit to the
-        // origin and leaves a huge empty circle around nodes laid out somewhere else.
-        if (member.x !== null && member.y !== null && (member.x !== 0 || member.y !== 0)) {
-          saved.set(member.id, { x: member.x, y: member.y });
-        }
-      }
-      // A lone saved point is the teacher's own choice: the unit wraps it without growing. Only an
-      // arrangement of two or more can be an old grid so wide that the circle would balloon.
-      if (saved.size <= 1) return saved;
-      const points = [...saved.values()];
-      const median = (values: readonly number[]): number => {
-        const sorted = [...values].sort((a, b) => a - b);
-        return sorted[Math.floor(sorted.length / 2)] ?? 0;
-      };
-      // Median centre resists the one node that kept the position of its old unit.
-      const centerX = median(points.map(point => point.x));
-      const centerY = median(points.map(point => point.y));
-      const relative = new Map<string, Point>(
-        [...saved].map(([id, point]) => [id, { x: point.x - centerX, y: point.y - centerY }]),
-      );
-      const distances = [...relative.values()].map(point => Math.hypot(point.x, point.y));
-      const medianDistance = median(distances);
-      // Keep the compact cluster and drop an isolated point; with fewer than two points left the
-      // automatic layout is better than a circle around one node.
-      const limit = Math.max(90, medianDistance * 2);
-      const kept = new Map(
-        [...relative].filter(([, point]) => Math.hypot(point.x, point.y) <= limit),
-      );
-      if (kept.size < 2) return new Map<string, Point>();
-      const spread = Math.max(0, ...[...kept.values()].map(point => Math.hypot(point.x, point.y)));
-      return spread > MAX_SAVED_SPREAD ? new Map<string, Point>() : kept;
-    };
-
-    // Size of every circle first: how many nodes it holds and how far its own force layout spread
-    // them. The expanded centres are always computed so collapsing everything and opening it again
-    // returns to exactly the same arrangement.
-    const seeds: UnitSeed[] = units.map(unit => {
-      const members = membersOf(unit.id);
-      const saved = savedOf(members);
-      const local = layoutForceNodes(
-        members.map(member => member.id),
-        prerequisites,
-        { seed: seedOf(unit.id), saved },
-      );
-      const spread = Math.max(0, ...[...local.values()].map(point => Math.hypot(point.x, point.y)));
-      return { id: unit.id, radius: unitRadiusOf(spread) };
-    });
-    const allCollapsed = this.allCollapsed();
-    const centers = allCollapsed
-      ? layoutCollapsedRing(units.map(unit => unit.id))
-      : layoutUnitCircles(seeds, { seed: 13 });
-    const free = this.freePoints();
-    const offsetOf = (id: string): Point => free.get(id) ?? { x: 0, y: 0 };
-
-    const ns: N[] = [];
-    const boxes: SectionGroupBounds[] = [];
-    let activityIndex = 0;
-
-    units.forEach((unit, unitIndex) => {
-      const base = centers.get(unit.id) ?? { x: 0, y: 0 };
-      // The collapsed ring is a clean ordered view; hand offsets return when the units open again.
-      const shift = allCollapsed ? { x: 0, y: 0 } : offsetOf(unit.id);
-      const center = { x: base.x + shift.x, y: base.y + shift.y };
-      const members = membersOf(unit.id);
-      const color = unitColorOf(unitIndex);
-
-      if (hide.has(unit.id)) {
-        // A collapsed unit keeps its circle, with the count of the nodes it guards.
-        const radius = COLLAPSED_UNIT_RADIUS;
-        ns.push({
-          id: unit.id,
-          label: unit.name,
-          kind: 'section',
-          detail: unit.name,
-          color,
-          x: center.x,
-          y: center.y,
-          r: radius,
-          width: radius * 2,
-          height: radius * 2,
-          hidden: !unit.visible,
-          nodeCount: members.length,
-        });
-        boxes.push({
-          id: unit.id,
-          name: unit.name,
-          x: center.x - radius,
-          y: center.y - radius,
-          width: radius * 2,
-          height: radius * 2,
-          cx: center.x,
-          cy: center.y,
-          radius,
-          color,
-          collapsed: true,
-          nodeCount: members.length,
-          biome: this.store.sectionById(unit.id)?.biome,
-          hidden: !unit.visible,
-        });
-        return;
-      }
-
-      // Saved positions are canvas coordinates: `layoutForceNodes` honours them as they are.
-      const saved = savedOf(members);
+    /** Nodes of one unit where they are drawn: the saved position wins, the rest follows the forces. */
+    const pointsOf = (
+      unitId: string,
+      members: readonly NodeDraft[],
+      center: Point,
+    ): Map<string, Point> => {
       const placed = layoutForceNodes(
         members.map(member => member.id),
         prerequisites,
-        { seed: seedOf(unit.id), center, saved },
+        { seed: seedOf(unitId), center, saved: this.savedPointsOf(members) },
       );
-      const points = members.map(member => {
+      const points = new Map<string, Point>();
+      for (const member of members) {
         const point = placed.get(member.id) ?? center;
         const offset = free.get(member.id);
-        return offset ? { x: point.x + offset.x, y: point.y + offset.y } : point;
-      });
-      const cx = points.length
-        ? points.reduce((sum, point) => sum + point.x, 0) / points.length
-        : center.x;
-      const cy = points.length
-        ? points.reduce((sum, point) => sum + point.y, 0) / points.length
-        : center.y;
+        points.set(member.id, offset ? { x: point.x + offset.x, y: point.y + offset.y } : point);
+      }
+      return points;
+    };
+
+    /** Circle that wraps the slots of a unit: a node moved far away widens it, never clips it. */
+    const circleOf = (
+      points: readonly Point[],
+      fallback: Point,
+    ): { center: Point; radius: number } => {
+      if (points.length === 0) return { center: fallback, radius: unitRadiusOf(12) };
+      const cx = points.reduce((sum, point) => sum + point.x, 0) / points.length;
+      const cy = points.reduce((sum, point) => sum + point.y, 0) / points.length;
       const spread = points.reduce(
         (max, point) => Math.max(max, Math.hypot(point.x - cx, point.y - cy)),
         0,
       );
-      // The circle wraps the slots of its nodes: a node moved far away widens the unit, never clips it.
-      const radius = unitRadiusOf(spread + 12);
+      return { center: { x: cx, y: cy }, radius: unitRadiusOf(spread + 12) };
+    };
 
-      ns.push({
-        id: unit.id,
-        label: unit.name,
-        kind: 'section',
-        detail: unit.name,
-        color,
-        x: cx,
-        y: cy,
-        r: radius,
-        width: radius * 2,
-        height: radius * 2,
-        hidden: !unit.visible,
-        nodeCount: members.length,
-      });
+    // Radius of every circle, zones included, bottom-up: a parent sizes its ring from the circles it
+    // has to hold. The forces are translation invariant, so measuring around the origin is enough.
+    const measured = new Map<string, number>();
+    const measure = (unit: UnitDraft): number => {
+      if (hide.has(unit.id)) {
+        measured.set(unit.id, COLLAPSED_UNIT_RADIUS);
+        return COLLAPSED_UNIT_RADIUS;
+      }
+      const own = circleOf([...pointsOf(unit.id, membersOf(unit.id), ORIGIN).values()], ORIGIN);
+      const seeds: UnitSeed[] = (zonesOf.get(unit.id) ?? []).map(zone => ({
+        id: zone.id,
+        radius: measure(zone),
+      }));
+      const offsets = layoutChildCircles(seeds, own.radius);
+      const radius = nestedUnitRadius(
+        own.radius,
+        seeds.map(seed => ({ offset: offsets.get(seed.id) ?? ORIGIN, radius: seed.radius })),
+      );
+      measured.set(unit.id, radius);
+      return radius;
+    };
+    const rootSeeds: UnitSeed[] = roots.map(root => ({ id: root.id, radius: measure(root) }));
 
-      members.forEach((member, index) => {
+    // The expanded centres are always computed, so collapsing everything and opening it again
+    // returns to exactly the same arrangement. A zone already travels inside its unit, so the ring
+    // of the collapsed view lists units only.
+    const centers = allCollapsed
+      ? layoutCollapsedRing(roots.map(root => root.id))
+      : layoutUnitCircles(rootSeeds, { seed: 13 });
+
+    const ns: N[] = [];
+    let activityIndex = 0;
+
+    const branchOf = (unit: UnitDraft, base: Point): UnitBranch => {
+      const color = colors.get(unit.id) ?? unitColorOf(0);
+      const members = membersOf(unit.id);
+      const path = this.unitPathOf(unit.id) || unit.name;
+      // The collapsed ring is a clean ordered view; hand offsets return when the units open again.
+      const shift = allCollapsed ? ORIGIN : (free.get(unit.id) ?? ORIGIN);
+      const anchor = { x: base.x + shift.x, y: base.y + shift.y };
+
+      if (hide.has(unit.id)) {
+        // A collapsed unit keeps its circle, with the count of the nodes it guards; its zones travel
+        // inside it, so they are not drawn as circles of their own next to it.
+        const radius = COLLAPSED_UNIT_RADIUS;
+        const nodeCount = this.hiddenCount(unit.id);
+        const box: SectionGroupBounds = {
+          id: unit.id,
+          name: unit.name,
+          x: anchor.x - radius,
+          y: anchor.y - radius,
+          width: radius * 2,
+          height: radius * 2,
+          cx: anchor.x,
+          cy: anchor.y,
+          radius,
+          color,
+          collapsed: true,
+          nodeCount,
+          biome: this.store.sectionById(unit.id)?.biome,
+          hidden: !unit.visible,
+          parentId: parents.get(unit.id),
+          path,
+        };
+        ns.push(toSectionNode(box));
+        return { box, children: [] };
+      }
+
+      const points = pointsOf(unit.id, members, anchor);
+      const own = circleOf([...points.values()], anchor);
+
+      members.forEach(member => {
         activityIndex++;
         const activity = activities.get(member.id);
         const type = member.type ?? activity?.type;
         const summary = activity ? this.ruleSummaryOf(activity) : undefined;
-        const cell = points[index] ?? center;
+        const cell = points.get(member.id) ?? anchor;
         ns.push({
           id: member.id,
           label: member.label,
@@ -928,23 +1052,56 @@ export class CourseMapPageComponent {
         });
       });
 
-      boxes.push({
+      const zones = zonesOf.get(unit.id) ?? [];
+      const seeds: UnitSeed[] = zones.map(zone => ({
+        id: zone.id,
+        radius: measured.get(zone.id) ?? COLLAPSED_UNIT_RADIUS,
+      }));
+      const offsets = layoutChildCircles(seeds, own.radius);
+      const children = zones.map(zone => {
+        const offset = offsets.get(zone.id) ?? ORIGIN;
+        return branchOf(zone, { x: own.center.x + offset.x, y: own.center.y + offset.y });
+      });
+
+      // Every layout recalculates the parent around its zones: a circle grown by a node stays grown,
+      // and a zone moved by hand never leaves the circle of its unit.
+      const radius = nestedUnitRadius(
+        own.radius,
+        children.map(child => ({
+          offset: { x: child.box.cx - own.center.x, y: child.box.cy - own.center.y },
+          radius: child.box.radius,
+        })),
+      );
+      const box: SectionGroupBounds = {
         id: unit.id,
         name: unit.name,
-        x: cx - radius,
-        y: cy - radius,
+        x: own.center.x - radius,
+        y: own.center.y - radius,
         width: radius * 2,
         height: radius * 2,
-        cx,
-        cy,
+        cx: own.center.x,
+        cy: own.center.y,
         radius,
         color,
         collapsed: false,
         nodeCount: members.length,
         biome: this.store.sectionById(unit.id)?.biome,
         hidden: !unit.visible,
-      });
-    });
+        parentId: parents.get(unit.id),
+        path,
+      };
+      ns.push(toSectionNode(box));
+      return { box, children };
+    };
+
+    const branches = roots.map(root => branchOf(root, centers.get(root.id) ?? ORIGIN));
+    const boxes: SectionGroupBounds[] = [];
+    // Parent first, then its zones: a zone is never painted under the circle that holds it.
+    const flatten = (branch: UnitBranch): void => {
+      boxes.push(branch.box);
+      branch.children.forEach(flatten);
+    };
+    branches.forEach(flatten);
 
     return { nodes: ns, units: boxes };
   });
@@ -1183,6 +1340,8 @@ export class CourseMapPageComponent {
   private unitDragStart: Point | null = null;
   private unitDragOrigin: Point = { x: 0, y: 0 };
   private unitDragMoved = false;
+  /** Free points the bubble drag also translates, so a whole branch travels together. */
+  private unitDragCarried: ReadonlyMap<string, Point> = new Map();
   /** Swallows the click the browser fires at the end of a bubble drag. */
   private suppressUnitClick = false;
 
@@ -1202,12 +1361,7 @@ export class CourseMapPageComponent {
         x: candidate.x,
         y: candidate.y,
       }));
-    const units = this.groupBounds().map((unit): DropUnit => ({
-      id: unit.id,
-      cx: unit.cx,
-      cy: unit.cy,
-      radius: unit.radius,
-    }));
+    const units = this.unitsUnder(point);
     return planNodeDrop(
       { id: node.id, sectionId: node.sectionId, x: node.x, y: node.y },
       point,
@@ -1215,6 +1369,18 @@ export class CourseMapPageComponent {
       units,
     );
   });
+
+  /**
+   * Circles under a point, the innermost only. A zone is drawn inside its unit, so the point is in
+   * both: the drop has to reach the smallest circle, or a node dropped on a subzone would stay in the
+   * unit that wraps it.
+   */
+  private unitsUnder(point: Point): DropUnit[] {
+    const inside = this.groupBounds()
+      .map((unit): DropUnit => ({ id: unit.id, cx: unit.cx, cy: unit.cy, radius: unit.radius }))
+      .filter(unit => Math.hypot(point.x - unit.cx, point.y - unit.cy) <= unit.radius);
+    return inside.sort((first, second) => first.radius - second.radius).slice(0, 1);
+  }
 
   readonly dropUnitId = computed(() => {
     const plan = this.dragPlan();
@@ -1269,6 +1435,7 @@ export class CourseMapPageComponent {
     this.draggingUnitId.set(unit.id);
     this.unitDragStart = point;
     this.unitDragOrigin = this.freePoints().get(unit.id) ?? { x: 0, y: 0 };
+    this.unitDragCarried = this.carriedPointsOf(unit.id);
     this.unitDragMoved = false;
     this.suppressUnitClick = false;
     this.liveAnnouncement.set(this.i18n.t('courseMap.draggingUnit', { name: unit.name }));
@@ -1362,6 +1529,7 @@ export class CourseMapPageComponent {
     const id = this.draggingUnitId();
     this.draggingUnitId.set(null);
     this.unitDragStart = null;
+    this.unitDragCarried = new Map();
     if (!id) return;
     if (this.unitDragMoved) {
       const name = this.groupBounds().find(unit => unit.id === id)?.name ?? '';
@@ -1371,12 +1539,29 @@ export class CourseMapPageComponent {
     this.unitDragMoved = false;
   }
 
-  private setFreePoint(id: string, point: Point, persist = true): void {
+  /**
+   * Free points a bubble drag has to translate with it (HU-58). A zone, and the nodes laid out inside
+   * it, follow the circle that holds them; a node drawn at the position the teacher saved does not,
+   * because that position is absolute, so the delta is written on its own free point instead.
+   */
+  private carriedPointsOf(unitId: string): ReadonlyMap<string, Point> {
+    const free = this.freePoints();
+    const drafts = this.nodeDrafts();
+    const carried = new Map<string, Point>();
+    for (const id of this.unitIdsOf(unitId)) {
+      const members = drafts.filter(draft => draft.sectionId === id);
+      for (const nodeId of this.savedPointsOf(members).keys()) {
+        carried.set(nodeId, free.get(nodeId) ?? { x: 0, y: 0 });
+      }
+    }
+    return carried;
+  }
+
+  private setFreePoint(id: string, point: Point): void {
     const next = new Map(this.freePoints());
     next.set(id, point);
     this.freePoints.set(next);
-    // A live drag updates the signal many times; it saves once when the pointer is released.
-    if (persist) this.persistLayout();
+    this.persistLayout();
   }
 
   private clearFreePoints(ids: readonly string[]): void {
@@ -1601,10 +1786,17 @@ export class CourseMapPageComponent {
     );
   }
 
-  /** Units offered as a drop target for the selected node, the accessible half of the drag. */
-  readonly unitOptions = computed<GenericSelectOption[]>(() =>
-    this.sections().map(section => ({ value: section.id, label: section.name })),
-  );
+  /**
+   * Units and zones offered as a drop target for the selected node: the accessible half of the drag,
+   * so a node reaches a zone with the keyboard too (HU-58).
+   */
+  readonly unitOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return withSubsections(this.store.sections()).map(section => ({
+      value: section.id,
+      label: this.unitPathOf(section.id) || section.name,
+    }));
+  });
   readonly selectedUnitId = computed(() => this.selected()?.sectionId ?? '');
 
   /** Folded sections of the selected node's panel: closed until the teacher asks for them (M-11). */
@@ -1612,8 +1804,8 @@ export class CourseMapPageComponent {
   readonly locationSectionOpen = signal(false);
 
   /**
-   * The less frequent action of the selected node, behind one menu. The map actions themselves
-   * (edit, connect, delete) stay visible in the panel, so the menu only holds the material.
+   * The less frequent actions of the selected node, behind one menu so the panel keeps a single
+   * primary action. The destructive one goes last (M-11).
    */
   readonly nodeMenuItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
@@ -1621,11 +1813,23 @@ export class CourseMapPageComponent {
     if (this.hasMaterial()) {
       items.push({ id: 'material', label: this.i18n.t('courseMap.viewMaterial') });
     }
+    items.push({ id: 'connect', label: `${this.i18n.t('courseMap.connect')} (C)` });
+    items.push({ id: 'delete', label: this.i18n.t('courseMap.delete'), danger: true });
     return items;
   });
 
   onNodeMenuSelect(item: GenericMenuItem): void {
-    if (item.id === 'material') this.openMaterial();
+    switch (item.id) {
+      case 'material':
+        this.openMaterial();
+        break;
+      case 'connect':
+        this.startConnectMode();
+        break;
+      case 'delete':
+        this.requestRemoveSelected();
+        break;
+    }
   }
 
   /** Name of the unit the selected node lives in, shown while the location section is folded. */
@@ -1659,17 +1863,6 @@ export class CourseMapPageComponent {
     if (!contentId) return;
     void this.router.navigate(this.courseLink(), { queryParams: { contentId } });
   }
-
-  /** Requirement screen of a node; the screen itself is owned by the requirements module. */
-  readonly requirementLink = computed(() => [
-    '/roadmap/teacher/course',
-    this.store.courseCohortId() ?? '',
-    'requirements',
-  ]);
-  readonly requirementQuery = computed(() => ({
-    owner: 'node',
-    id: this.selected()?.id ?? '',
-  }));
 
   /** Options of the type selector: the closed catalog of DEC-018, `requires` first. */
   readonly relationTypeOptions = computed<GenericSelectOption[]>(() => {
@@ -1792,6 +1985,16 @@ export class CourseMapPageComponent {
   unitTitle(name: string): string {
     const max = 22;
     return name.length > max ? `${name.slice(0, max - 1).trimEnd()}…` : name;
+  }
+
+  /**
+   * `Unidad › Zona` of a section (HU-58). The panel and the circle title say where a zone lives, so
+   * two zones that share a name are never read as the same place.
+   */
+  unitPathOf(sectionId: string): string {
+    return sectionPath(this.store.sections(), sectionId)
+      .map(section => section.name)
+      .join(' › ');
   }
 
   hiddenCount(sectionId: string): number {
@@ -1959,6 +2162,57 @@ export class CourseMapPageComponent {
     );
   }
 
+  /** What the panel lists about the selected relation, before the actions it offers. */
+  edgeFacts(edge: E): SideFact[] {
+    const facts: SideFact[] = [
+      { label: this.i18n.t('courseMap.edgeSource'), value: this.nodeNameOf(edge.source) },
+      { label: this.i18n.t('courseMap.edgeTarget'), value: this.nodeNameOf(edge.target) },
+      { label: this.i18n.t('courseMap.edgeType'), value: edge.typeLabel },
+    ];
+    if (edge.ownLabel) {
+      facts.push({ label: this.i18n.t('courseMap.edgeLabel'), value: edge.ownLabel });
+    }
+    return facts;
+  }
+
+  /** What the panel lists about the selected unit: its size and the rule that opens it. */
+  unitFacts(s: N): SideFact[] {
+    const counts = this.countsFor(s.id);
+    return [
+      { label: this.i18n.t('courseMap.factNodes'), value: counts.nodes },
+      { label: this.i18n.t('courseMap.factVisited'), value: counts.done },
+      {
+        label: this.i18n.t('courseMap.ruleSummaryTitle'),
+        value: this.requirementsSummary('section', s.id),
+        wide: true,
+      },
+    ];
+  }
+
+  /** Keyboard shortcuts of the map, as the help modal lists them. */
+  readonly shortcutRows = computed<{ keys: string[]; label: string }[]>(() => {
+    this.i18n.lang();
+    return [
+      { keys: ['Tab'], label: this.i18n.t('courseMap.shortcutTab') },
+      {
+        keys: [this.i18n.t('courseMap.shortcutKeyArrows')],
+        label: this.i18n.t('courseMap.shortcutArrows'),
+      },
+      {
+        keys: [this.i18n.t('courseMap.shortcutKeySpace')],
+        label: this.i18n.t('courseMap.shortcutSelect'),
+      },
+      { keys: ['Enter'], label: this.i18n.t('courseMap.shortcutOpenPanel') },
+      { keys: ['C'], label: this.i18n.t('courseMap.shortcutConnect') },
+      { keys: ['E'], label: this.i18n.t('courseMap.shortcutEdges') },
+      {
+        keys: [this.i18n.t('courseMap.shortcutKeyDelete')],
+        label: this.i18n.t('courseMap.shortcutDelete'),
+      },
+      { keys: ['+', '-', '0'], label: this.i18n.t('courseMap.shortcutZoom') },
+    ];
+  });
+
   /** Unit a drawn node belongs to; an empty id tells the edge it has nothing to separate. */
   nodeSectionOf(nodeId: string): string {
     return this.nodes().find(node => node.id === nodeId)?.sectionId ?? '';
@@ -1986,6 +2240,65 @@ export class CourseMapPageComponent {
   savedModeOf(nodeId: string): PrerequisiteMode {
     const node = this.allActivities().find(candidate => candidate.id === nodeId);
     return node ? prerequisiteModeOf(node) : 'AND';
+  }
+
+  /**
+   * The rule of the selected node as the side panel paints it: every element the student has to
+   * complete, in the order the rule keeps. The picker and the map show the same list.
+   */
+  readonly requirementRows = computed<RequirementsRuleRow[]>(() => {
+    const node = this.selected();
+    if (node?.kind !== 'node' || node.boundary) return [];
+    const rule = this.savedRuleOf(node.id);
+    const ids = rule ? ruleLeaves(rule) : this.savedPrerequisitesOf(node.id);
+    return ids.map(id => this.requirementRowOf(id));
+  });
+
+  /** All / any of the selected node's rule; a flat list starts with `AND`. */
+  readonly requirementMode = computed<PrerequisiteMode>(() => {
+    const node = this.selected();
+    return node?.kind === 'node' ? this.savedModeOf(node.id) : 'AND';
+  });
+
+  private requirementRowOf(id: string): RequirementsRuleRow {
+    const unit = this.store.sectionById(id);
+    if (unit) return { id, name: unit.name, kind: 'unit' };
+    const activity = this.allActivities().find(candidate => candidate.id === id);
+    const parent = withSubsections(this.sections()).find(section =>
+      section.activities.some(item => item.id === id),
+    );
+    return { id, name: activity?.name ?? id, kind: 'node', unitName: parent?.name ?? '' };
+  }
+
+  removeRequirement(itemId: string): void {
+    this.changeRequirements(draft => removeDraftLeaf(draft, itemId));
+  }
+
+  setRequirementMode(mode: PrerequisiteMode): void {
+    this.changeRequirements(draft => setDraftOp(draft, 0, mode));
+  }
+
+  /**
+   * Rewrites the rule of the selected node and saves it: the panel keeps no draft, so what the
+   * teacher removes or switches is what the next read shows.
+   */
+  private changeRequirements(change: (draft: RequirementDraft) => RequirementDraft): void {
+    const node = this.selected();
+    if (node?.kind !== 'node' || node.boundary) return;
+    const rule =
+      this.savedRuleOf(node.id) ??
+      flatRule(this.savedModeOf(node.id), this.savedPrerequisitesOf(node.id));
+    const order = new Map(ruleLeaves(rule).map((id, index) => [id, index]));
+    const { draft } = draftFromRule(rule, new Set(order.keys()));
+    const next = change(draft);
+    const ids = draftLeafIds(next);
+    // An empty list with no tree clears the rule; a tree with no operands is not a rule.
+    const tree = ids.length === 0 ? undefined : draftToRule(next, id => order.get(id) ?? ids.length);
+    this.store.saveRules(
+      node.id,
+      tree ? { mode: next.op, prerequisiteIds: ids, rule: tree } : { mode: next.op, prerequisiteIds: [] },
+      () => undefined,
+    );
   }
 
   private allActivities(): Activity[] {
@@ -2603,14 +2916,13 @@ export class CourseMapPageComponent {
         this.unitDragMoved = true;
         this.suppressUnitClick = true;
       }
-      this.setFreePoint(
-        unitId,
-        {
-          x: this.unitDragOrigin.x + dx,
-          y: this.unitDragOrigin.y + dy,
-        },
-        false,
-      );
+      // The whole branch moves: the circle, its zones and the nodes drawn at a saved position.
+      const next = new Map(this.freePoints());
+      next.set(unitId, { x: this.unitDragOrigin.x + dx, y: this.unitDragOrigin.y + dy });
+      for (const [id, origin] of this.unitDragCarried) {
+        next.set(id, { x: origin.x + dx, y: origin.y + dy });
+      }
+      this.freePoints.set(next);
       return;
     }
     this.doPan(e);

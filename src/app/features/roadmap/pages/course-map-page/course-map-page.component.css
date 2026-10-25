@@ -190,6 +190,13 @@
     stroke-opacity 0.2s ease;
 }
 
+/* A zone is drawn inside its unit (HU-58): it reads as a region of the circle that holds it, not as
+   a unit of its own. The nesting is also said in words by the title of the circle. */
+.map-group-box.group-nested .group-circle {
+  fill-opacity: 0.08;
+  stroke-width: 1.25;
+}
+
 .map-group-box.group-dragging .group-circle {
   fill-opacity: 0.28;
   stroke-opacity: 1;
@@ -541,6 +548,20 @@
   opacity: 0.7;
 }
 
+/* A named group inside the panel, such as the zones of the selected unit. */
+.side-section {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.side-section-title {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
 .side-box {
   margin-top: var(--space-3);
   padding: var(--space-2);
@@ -642,7 +663,20 @@
   grid-column: span 2;
 }
 
-/* The selected node's panel: the map actions stay visible and the details fold away (M-11). */
+/* The rule of the selected node paints as one block, with the way into the picker under it. */
+.side-rule-panel {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.side-rule-panel app-requirements-rule-panel {
+  display: block;
+  width: 100%;
+}
+
+/* The selected node's panel: one primary action, one secondary and a menu with the rest (M-11). */
 .side-primary {
   display: flex;
   flex-wrap: wrap;
@@ -726,52 +760,6 @@
   opacity: 0.6;
 }
 
-/* Nodes of one unit in the side panel: a compact list that opens the node it names. */
-.side-node-list {
-  margin-top: var(--space-3);
-}
-
-.side-node-list-title {
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
-.node-list {
-  display: grid;
-  gap: var(--space-1);
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.node-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-control);
-  color: inherit;
-  text-align: left;
-}
-
-.node-item:hover {
-  background: var(--bg-surface-alt);
-}
-
-.node-item-glyph {
-  flex-shrink: 0;
-}
-
-.node-item-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--fs-small);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 @media (width >= 768px) {
   .map-body {
     flex-direction: row;
@@ -806,10 +794,21 @@
 
 .shortcut-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--fs-small);
   color: var(--tpi-text);
+}
+
+.shortcut-keys {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.shortcut-label {
+  margin: 0;
 }
 
 kbd {
