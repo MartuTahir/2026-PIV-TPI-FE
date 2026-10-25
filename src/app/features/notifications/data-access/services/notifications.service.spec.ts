@@ -364,6 +364,26 @@ describe('NotificationsService', () => {
     expect(toast.warning).not.toHaveBeenCalled();
   });
 
+  it('stays quiet when the failure is a gate, which already takes the person to its page', () => {
+    http.failUnread = true;
+    http.failure = new ApiError(
+      {
+        type: 'https://errors.example/terms-pending',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'x',
+        instance: '/',
+        requestId: 'r',
+      },
+      'terms-pending',
+      'Tenés que aceptar los términos.',
+    );
+
+    service.fetchUnreadCount();
+
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
   it('does not let a silent failure use up the notice of an explicit one', () => {
     http.pages.set(0, page(0, [notification('a')], false));
     service.fetchNotifications(0, 10);

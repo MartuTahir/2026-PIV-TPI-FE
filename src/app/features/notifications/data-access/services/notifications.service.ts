@@ -9,7 +9,7 @@ import {
 } from '../../../../core/http/http-generic.service';
 import { I18nPort } from '../../../../core/i18n';
 import { skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ApiError, type ErrorTypeSlug } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   NotificationSoundEngineService,
@@ -62,6 +62,14 @@ const STREAM_EVENT_TYPES: readonly NotificationStreamEventType[] = [
 
 type NotificationBroadcastMessage =
   { type: 'NOTIFICATION_READ'; notificationId: string } | { type: 'ALL_NOTIFICATIONS_READ' };
+
+/** 403s the interceptor answers by moving the person to a gate page, which tells them why. */
+const GATE_SLUGS: ReadonlySet<ErrorTypeSlug> = new Set([
+  'pending-account',
+  'password-change-required',
+  'onboarding-pending',
+  'terms-pending',
+]);
 
 /**
  * Signal state and HTTP/SSE access for the in-app notification bell.
@@ -500,8 +508,14 @@ export class NotificationsService {
    * (offline, timeout) gets the message of the action that failed.
    */
   private reportFailure(error: unknown, key: string): void {
-    // A lost session already sends the person to /login; a toast on top would be noise.
-    if (error instanceof ApiError && error.problem.status === 401) return;
+    // A lost session already sends the person to /login, and a pending gate to its own page with
+    // its own notice; a toast on top would be noise.
+    if (
+      error instanceof ApiError &&
+      (error.problem.status === 401 || (error.slug !== null && GATE_SLUGS.has(error.slug)))
+    ) {
+      return;
+    }
     this.toast.warning(error instanceof ApiError ? error.message : this.i18n.t(key));
   }
 
