@@ -5,11 +5,15 @@
   --control-height: 40px;
 }
 
-.type-seg,
-.difficulty-seg {
+.type-seg {
   display: inline-flex;
   width: 100%;
   height: 40px;
+}
+
+.difficulty-carousel {
+  display: block;
+  width: 100%;
 }
 
 .field-select {

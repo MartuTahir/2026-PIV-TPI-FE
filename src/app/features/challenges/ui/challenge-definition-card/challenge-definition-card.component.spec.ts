@@ -106,6 +106,29 @@ describe('ChallengeDefinitionCardComponent', () => {
     expect(root.textContent).toContain('La descripción es demasiado larga.');
   });
 
+  it('picks the difficulty with the carousel, from its arrows and from the keyboard', () => {
+    const root = elementOf(fixture);
+    const carousel = root.querySelector<HTMLElement>('app-difficulty-carousel .dcar')!;
+    expect(carousel.getAttribute('data-value')).toBe('MEDIUM');
+
+    root.querySelector<HTMLButtonElement>('.dc-arrow.next')!.click();
+    fixture.detectChanges();
+    expect(component.difficulty()).toBe('ADVANCED');
+
+    carousel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    fixture.detectChanges();
+    expect(component.difficulty()).toBe('BASIC');
+  });
+
+  it('keeps the difficulty carousel out of reach while the card is read only', () => {
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges();
+
+    const next = elementOf(fixture).querySelector<HTMLButtonElement>('.dc-arrow.next')!;
+    expect(next.disabled).toBe(true);
+    expect(component.difficulty()).toBe('MEDIUM');
+  });
+
   it('renders type and difficulty errors in accessible danger callouts', () => {
     fixture.componentRef.setInput('typeError', 'Elegí un tipo válido.');
     fixture.componentRef.setInput('difficultyError', 'Elegí una dificultad válida.');

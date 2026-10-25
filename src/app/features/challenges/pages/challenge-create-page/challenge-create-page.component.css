@@ -915,15 +915,55 @@
   background: var(--tpi-warning-soft);
 }
 
+/* ui-kit#255: GenericFilterChips has no pill appearance for form fields. The chips of the AI use
+   (Tutor, Evaluador) sit in a 40px box and read as round chips, filled when active, as in the mockup. */
 .create-page .ai-ctl {
   display: flex;
   align-items: center;
-  min-height: 40px;
+  height: 40px;
   min-width: 0;
+  padding: 0 6px;
+  border: 1px solid var(--tpi-border);
+  border-radius: 8px;
+  background: var(--tpi-surface-2);
 }
 
 .create-page .ai-uses {
   min-width: 0;
+}
+
+.create-page .ai-uses .chips {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.create-page .ai-uses .chips button {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--tpi-border);
+  border-radius: 999px;
+  background: var(--tpi-surface-3);
+  color: var(--tpi-text-muted);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background 0.12s,
+    color 0.12s,
+    border-color 0.12s;
+}
+
+.create-page .ai-uses .chips button:hover:not(:disabled) {
+  color: var(--tpi-text);
+}
+
+.create-page .ai-uses .chips button[aria-pressed='true'] {
+  border-color: var(--tpi-primary);
+  background: var(--tpi-primary);
+  color: var(--tpi-bg);
 }
 
 /* ---- title + description as one block. Texto enriquecido: one box, the first line is the title.
@@ -2282,12 +2322,12 @@
 }
 
 /* Kit segmented controls of the definition card fill the field box, as the mockup's did. */
-.create-page :is(.type-seg, .difficulty-seg) .tpi-seg {
+.create-page .type-seg .tpi-seg {
   flex: 1;
   height: 100%;
 }
 
-.create-page :is(.type-seg, .difficulty-seg) .tpi-seg button {
+.create-page .type-seg .tpi-seg button {
   flex: 1;
   justify-content: center;
   height: 100%;

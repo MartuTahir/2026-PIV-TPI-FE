@@ -66,11 +66,12 @@
         {{ 'challengeCreate.ui.definition.difficulty' | t }}
         <span class="req">*</span>
       </div>
-      <generic-segmented
-        class="difficulty-seg"
-        [label]="'challengeCreate.ui.definition.difficulty' | t"
-        [options]="segmentedDifficultyOptions()"
+      <!-- ui-kit#254: the kit has no carousel; this local one stays until GenericCarousel exists. -->
+      <app-difficulty-carousel
+        class="difficulty-carousel"
+        [options]="difficultyOptions()"
         [value]="difficulty()"
+        [disabled]="disabled() || readOnly()"
         (valueChange)="onDifficultyChange($event)"
       />
       @if (difficultyError()) {

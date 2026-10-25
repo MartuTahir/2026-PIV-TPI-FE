@@ -15,7 +15,10 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { DifficultyOption } from '../difficulty-carousel/difficulty-carousel.component';
+import {
+  DifficultyCarouselComponent,
+  DifficultyOption,
+} from '../difficulty-carousel/difficulty-carousel.component';
 import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/challenge-rich-text-field.component';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
 
@@ -23,6 +26,7 @@ import { LanguageCatalogService } from '../../practical-challenges/data-access/l
   selector: 'app-challenge-definition-card',
   standalone: true,
   imports: [
+    DifficultyCarouselComponent,
     GenericSegmented,
     GenericSelect,
     GenericTooltip,
@@ -108,28 +112,6 @@ export class ChallengeDefinitionCardComponent {
         value: 'THEORETICAL',
         label: this.i18n.t('challengeCreate.ui.definition.theoretical'),
         disabled: this.disabled() || this.isTypeLocked(),
-      },
-    ];
-  });
-
-  readonly segmentedDifficultyOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    const isDisabled = this.disabled() || this.readOnly();
-    return [
-      {
-        value: 'BASIC',
-        label: this.i18n.t('teacherCatalog.difficulties.BASIC'),
-        disabled: isDisabled,
-      },
-      {
-        value: 'MEDIUM',
-        label: this.i18n.t('teacherCatalog.difficulties.MEDIUM'),
-        disabled: isDisabled,
-      },
-      {
-        value: 'ADVANCED',
-        label: this.i18n.t('teacherCatalog.difficulties.ADVANCED'),
-        disabled: isDisabled,
       },
     ];
   });
