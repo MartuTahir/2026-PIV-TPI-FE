@@ -1092,7 +1092,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (!layout || !this.worldReady() || !progress || !unitId || !roadmapId) return;
       // Only a settled roadmap: while it reloads the nodes (and their lock state) are not final.
       if (this.store.roadmapStatus() !== 'ready') return;
-      const states = entries.map(entry => ({ id: entry.id, locked: entry.status === 'locked' }));
+      // Some roadmaps expose an entry as pending/enabled before its stretch is reachable. Treat
+      // the fog frontier as part of the lock state too, so completing its prerequisite celebrates
+      // the node the student can now actually reach (camera, ring and sign share this id).
+      const states = entries.map(entry => ({
+        id: entry.id,
+        locked: entry.status === 'locked' || !this.isOpenNode(entry.id),
+      }));
       untracked(() => {
         this.celebrations.update({ roadmapId, groupId, unitId }, states, id => {
           const entry = entries.find(candidate => candidate.id === id);
