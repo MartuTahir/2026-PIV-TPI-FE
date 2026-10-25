@@ -2280,10 +2280,15 @@ export class CourseMapPageComponent {
     return { ...draft, operands: draft.operands.flatMap(flatten) };
   }
 
-  /** Whether the rule graph allows the edge: it is a candidate and it closes no cycle. */
+  /**
+   * Whether the owner's rule can require the node. Order stopped mattering (PR #1424): any other
+   * mandatory node of the roadmap qualifies, in the same or another unit and before or after the
+   * owner. Only the owner itself, boundary nodes, optional nodes and a cycle are refused.
+   */
   private canRequire(ownerId: string, nodeId: string): boolean {
-    const candidate = this.nodeCandidates(ownerId).find(entry => entry.id === nodeId);
-    if (!candidate || candidate.blocked || candidate.misplaced) return false;
+    if (nodeId === ownerId) return false;
+    const target = this.allActivities().find(activity => activity.id === nodeId);
+    if (!target || !isEditableActivity(target) || !target.isMandatory) return false;
     return !closesRequiresCycle(nodeId, ownerId, this.relationLinks());
   }
 
