@@ -48,7 +48,6 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import {
   challengeErrorMessage,
   challengeErrorStatus,
@@ -193,7 +192,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
   imports: [
     OverlayFocusDirective,
     ArcadeWalkwayComponent,
-    OverlayFocusDirective,
     AttemptResultComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
@@ -205,11 +203,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericConfirmModal,
     GenericIcon,
     GenericModal,
-    OverlayFocusDirective,
     GenericSegmented,
     GenericPageLoading,
     GenericTooltip,
-    OverlayFocusDirective,
     PresentationModePickerComponent,
     SentCheckComponent,
     TPipe,

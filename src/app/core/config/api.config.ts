@@ -103,6 +103,10 @@ export const API = {
   // whitelist: POST (ADMIN/GESTOR direct add) / GET (whitelist contents) — DEC-29.
   whitelist: `${API_BASE}/api/users/whitelist`,
   whitelistRequests: `${API_BASE}/api/users/whitelist/requests`,
+  // Per-status counts of the review queue (ADMIN/GESTOR), without downloading the queue itself.
+  whitelistRequestsSummary: `${API_BASE}/api/users/whitelist/requests/summary`,
+  // One filtered page of the review queue (ADMIN/GESTOR): `status`, `page`, `size` (max 100).
+  whitelistRequestsPaged: `${API_BASE}/api/users/whitelist/requests/paged`,
   whitelistRequestById: (id: string) => `${API_BASE}/api/users/whitelist/requests/${id}`,
   // Git provider linking (SPEC-git-provider-linking §9.5). The provider in the
   // URL is an encoded enum name: GITHUB, BITBUCKET or GITLAB.

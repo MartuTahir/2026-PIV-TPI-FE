@@ -2128,6 +2128,26 @@ describe('PlayComponent', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
+    it('opens this course market showcase from the shop, not every course showcase', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      const html = await walkUpToMarket(fixture);
+      html.querySelector<HTMLElement>('.market-access-cta')!.click();
+      await settle();
+      fixture.detectChanges();
+
+      const shop = (fixture.nativeElement as HTMLElement).querySelector('app-shop-interior');
+      const openMarket = shop?.querySelector<HTMLElement>('.market-access-cta');
+      expect(openMarket).toBeTruthy();
+
+      openMarket!.click();
+      await settle();
+
+      expect(navigate).toHaveBeenCalledWith(['/marketplace', 'course', COURSE_SEED_ID]);
+    });
+
     it('leaves no simulated purchase anywhere in the world (criterion of T-40.4)', async () => {
       const fixture = await openSection('u1');
       const page = fixture.componentInstance as unknown as Record<string, unknown>;

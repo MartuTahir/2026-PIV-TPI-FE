@@ -399,41 +399,44 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 }}
               </span>
             </div>
-            <div class="action-group action-group-save" data-testid="action-group-save">
-              @if (headerHint(); as hint) {
-                <span id="save-hint" class="save-hint" data-testid="save-disabled-reason">
-                  {{ hint }}
-                </span>
-              }
-              <generic-button
-                variant="ghost"
-                size="md"
-                [disabled]="!headerDirty() || headerSaving()"
-                (click)="cancelHeader()"
-              >
-                {{ 'practicalAuthoringV2.cancel' | t }}
-              </generic-button>
-              <button
-                genericButton
-                type="button"
-                variant="primary"
-                size="md"
-                class="save-button"
-                [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
-                [attr.aria-describedby]="headerHint() ? 'save-hint' : null"
-                [disabled]="saveNativeDisabled()"
-                (click)="saveHeader()"
-              >
-                {{
-                  (headerSaving()
-                    ? isBugFixing()
-                      ? 'practicalAuthoringV2.validatingSave'
-                      : 'practicalAuthoringV2.saving'
-                    : 'practicalAuthoringV2.save'
-                  ) | t
-                }}
-              </button>
-            </div>
+            <!-- The execution tab saves from its own bar, so the header has no second save button there. -->
+            @if (activeTab() !== 'execution') {
+              <div class="action-group action-group-save" data-testid="action-group-save">
+                @if (headerHint(); as hint) {
+                  <span id="save-hint" class="save-hint" data-testid="save-disabled-reason">
+                    {{ hint }}
+                  </span>
+                }
+                <generic-button
+                  variant="ghost"
+                  size="md"
+                  [disabled]="!headerDirty() || headerSaving()"
+                  (click)="cancelHeader()"
+                >
+                  {{ 'practicalAuthoringV2.cancel' | t }}
+                </generic-button>
+                <button
+                  genericButton
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  class="save-button"
+                  [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
+                  [attr.aria-describedby]="headerHint() ? 'save-hint' : null"
+                  [disabled]="saveNativeDisabled()"
+                  (click)="saveHeader()"
+                >
+                  {{
+                    (headerSaving()
+                      ? isBugFixing()
+                        ? 'practicalAuthoringV2.validatingSave'
+                        : 'practicalAuthoringV2.saving'
+                      : 'practicalAuthoringV2.save'
+                    ) | t
+                  }}
+                </button>
+              </div>
+            }
           </div>
         </header>
         <generic-tabs
@@ -853,10 +856,9 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 [gradingYaml]="file.content"
                 [testFiles]="draftFiles()"
                 [publishedGradingYaml]="publishedGradingYamlPreview()"
-                [publishState]="publishState()"
                 [testsScope]="testsScope()"
                 (gradingYamlChange)="editContent($event, file.path)"
-                (publish)="publishCorrection()"
+                (saveRequested)="saveFromExecution($event)"
               />
             } @else {
               <generic-callout tone="warning" [title]="'autoGrading.missingFileTitle' | t">
@@ -2045,6 +2047,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const id = this.challengeId();
       const detail = this.service.challenge.hasValue() ? this.service.challenge.value() : undefined;
       const hint = this.service.provisioningHint();
+      if (detail?.id === id && detail.type === ChallengeType.SqlQuery) return;
       untracked(() => {
         if (detail?.id === id) {
           this.provisioning.observe(
@@ -2530,6 +2533,20 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** Signature of the files the preview would evaluate now, used to detect a stale result. */
   private refactoringDraftSignature(): string {
     return draftFilesSignature(this.refactoringPreviewFiles());
+  }
+
+  /**
+   * The "Ejecución y límites" tab asks for the global save, as the Guardar of the header does. It
+   * always answers: `save` stays silent when there is nothing it can send, and the tab must not
+   * wait forever.
+   * @param done answered once with whether the draft was saved
+   */
+  saveFromExecution(done: (saved: boolean) => void): void {
+    if (!this.canSave()) {
+      done(false);
+      return;
+    }
+    this.save(done);
   }
 
   /**

@@ -36,6 +36,7 @@ import {
 } from '../../data-access/authoring-draft.store';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
+import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
@@ -148,7 +149,7 @@ describe('ChallengeContentPageComponent', () => {
     );
   };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     params.next(convertToParamMap({}));
     teachingStub.enabled.set(false);
@@ -189,6 +190,15 @@ describe('ChallengeContentPageComponent', () => {
         },
       ],
     });
+    TestBed.overrideComponent(ChallengeContentPageComponent, {
+      set: {
+        providers: [
+          { provide: ChallengeAuthoringService, useValue: serviceStub },
+          ChallengeProvisioningPoller,
+        ],
+      },
+    });
+    await TestBed.compileComponents();
     fixture = TestBed.createComponent(ChallengeContentPageComponent);
   });
 
@@ -270,6 +280,22 @@ describe('ChallengeContentPageComponent', () => {
     expect(navigate).not.toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
   });
 
+  it('cancels the previous hand-off when the ID changes and the current hand-off on destroy', () => {
+    const first = new Subject<typeof readyChallenge>();
+    const second = new Subject<typeof readyChallenge>();
+    serviceStub.ensureFromMotor.mockReturnValueOnce(first).mockReturnValue(second);
+    setChallenge();
+    fixture.detectChanges();
+    expect(first.observed).toBe(true);
+
+    fixture.componentRef.setInput('challengeId', 'challenge-2');
+    fixture.detectChanges();
+    expect(first.observed).toBe(false);
+    expect(second.observed).toBe(true);
+
+    fixture.destroy();
+    expect(second.observed).toBe(false);
+  });
   it('uses the shared loading component while preparing and clears it on success', () => {
     const preparation = new Subject<typeof readyChallenge>();
     serviceStub.ensureFromMotor.mockReturnValue(preparation);
@@ -1885,9 +1911,47 @@ describe('ChallengeContentPageComponent', () => {
       serviceStub.templateFiles.hasValue = (): boolean => true;
       serviceStub.templateFiles.value = (): unknown => files;
       setChallenge();
+      fixture.componentRef.setInput('courseId', undefined);
       fixture.detectChanges();
     };
 
+    it('keeps a prepared SQL challenge on setup without redirecting back to edit', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      seedSql([]);
+      fixture.componentRef.setInput('courseId', undefined);
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(serviceStub.select).toHaveBeenCalledTimes(1);
+      expect(nativeText()).toContain('Consulta SQL: respuesta y datos');
+    });
+
+    it('does not gate SQL authoring on Git provisioning or start Git polling', () => {
+      vi.useFakeTimers();
+      try {
+        seedSql([]);
+        serviceStub.challenge.value = (): unknown => ({
+          ...readyChallenge,
+          type: ChallengeType.SqlQuery,
+          language: 'SQL',
+          provisioningStatus: 'PROVISIONING',
+        });
+        fixture.destroy();
+        fixture = TestBed.createComponent(ChallengeContentPageComponent);
+        fixture.componentRef.setInput('challengeId', 'challenge-1');
+        fixture.detectChanges();
+        vi.advanceTimersByTime(10000);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.repositoryPending()).toBe(false);
+        expect(nativeText()).toContain('Consulta SQL: respuesta y datos');
+        expect(serviceStub.provisioningStatus).not.toHaveBeenCalled();
+        fixture.destroy();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
     it('shows the SQL key editor instead of the project editor', () => {
       seedSql([{ path: 'README.md', content: '# Suma\n\nConsigna\n' }]);
       const page = fixture.componentInstance;

@@ -3717,7 +3717,9 @@
       "access": "Manage access",
       "pendingOne": "pending request",
       "pendingMany": "pending requests",
-      "noPending": "There are no pending requests."
+      "noPending": "There are no pending requests.",
+      "pendingError": "We could not count the pending requests. Try again or review them from Manage access.",
+      "pendingRetry": "Try again"
     },
     "github": {
       "title": "GitHub and submissions",
@@ -6374,6 +6376,10 @@
     }
   },
   "chat": {
+    "receipt": {
+      "typing": "typing…",
+      "seen": "seen"
+    },
     "notes": {
       "title": "Notes",
       "people": "People's notes",
@@ -6418,6 +6424,7 @@
       "saveAndResend": "Save and resend",
       "genericSendError": "Could not send message.",
       "blockedNotice": "Your message was not sent because it breaks the community rules.",
+      "blockedNoticeThem": "This message was removed by moderation.",
       "pendingReviewTooltip": "Your message is being reviewed by the moderation system.",
       "statusDelivered": "Delivered",
       "statusFailed": "Delivery error",
@@ -6427,14 +6434,17 @@
       "menuLabel": "Actions for the message of {{ name }}",
       "copied": "Message copied",
       "copyFailed": "The message could not be copied",
-      "statusPendingReview": "Under moderation review"
+      "statusPendingReview": "Under moderation review",
+      "statusReportedReview": "Message under review",
+      "statusReviewed": "Message reviewed",
+      "blockedByNorms": "Message blocked for breaking the conduct guidelines"
     },
     "report": {
       "title": "Report message",
       "subtitle": "The message will be analyzed by automated moderation and made available to the teaching staff.",
-      "noticeTitle": "Before sending",
-      "notice": "Only report if the message violates the course conduct guidelines. Malicious or repetitive reports may be penalized.",
-      "reasonLabel": "Report reason",
+      "noticeTitle": "Only report if the message breaks the conduct guidelines",
+      "notice": "Only report if the message breaks the conduct guidelines",
+      "reasonLabel": "Reason",
       "reasonPlaceholder": "Select a reason",
       "reasons": {
         "harassment": "Harassment or bullying",
@@ -6533,19 +6543,14 @@
       "openError": "Could not open the support conversation."
     },
     "panel": {
-      "title": "Chat",
+      "title": "Messages",
       "triggerUnread": "Chat, {{ count }} unread",
       "back": "Back to the list",
-      "course": {
-        "label": "Course",
-        "aria": "Choose a course",
-        "otherUnread": "+{{ count }} in others",
-        "unread": "{{ count }} unread"
-      },
       "tabs": {
         "aria": "Chat type",
         "individual": "Direct",
-        "group": "Groups"
+        "group": "Groups",
+        "requests": "Requests"
       },
       "groupRoom": "Group room",
       "members": "{{ count }} members",
@@ -6554,14 +6559,6 @@
         "professor": "Teacher",
         "student": "Student",
         "admin": "Administrator"
-      },
-      "filters": {
-        "label": "Filter by role",
-        "ALL": "All",
-        "STUDENT": "Students",
-        "PROFESSOR": "Teachers",
-        "ADMIN": "Admins",
-        "GESTOR": "Managers"
       },
       "unknownPerson": "Person",
       "loading": "Loading conversations…",
@@ -6590,7 +6587,7 @@
       },
       "search": {
         "label": "Search people",
-        "placeholder": "Search by name or legajo",
+        "placeholder": "Search people…",
         "clear": "Clear search",
         "existing": "You already have a chat",
         "new": "Start a chat",
@@ -6598,10 +6595,22 @@
         "readOnly": "Read only",
         "empty": {
           "title": "No matches",
-          "description": "Try another name or legajo, or pick a different course."
+          "description": "Try another name or student ID."
         }
       },
-      "mutedIndicator": "Muted"
+      "mutedIndicator": "Muted",
+      "eyebrow": "Community",
+      "close": "Close messages",
+      "difusion": "Broadcast",
+      "activeContacts": "Active contacts",
+      "online": "{{ count }} online",
+      "unreadConversations": "{{ count }} unread conversations"
+    },
+    "expanded": {
+      "empty": {
+        "title": "Select a conversation",
+        "description": "Choose someone from the list to start chatting."
+      }
     },
     "reply": {
       "inReplyTo": "In reply to",
@@ -6620,6 +6629,125 @@
       "stateMuted": "Chat muted",
       "stateActive": "Chat with alerts",
       "error": "The chat mute setting could not be changed. Try again."
+    },
+    "clear": {
+      "action": "Clear chat",
+      "confirmTitle": "Clear this chat?",
+      "confirmBody": "All the messages of this conversation will be hidden only for you. Everyone else still sees them. This cannot be undone.",
+      "confirm": "Clear chat",
+      "cancel": "Cancel",
+      "success": "You cleared the chat",
+      "error": "The chat could not be cleared. Try again."
+    },
+    "peoplePicker": {
+      "search": "Search people",
+      "legend": "People to invite",
+      "selected": "{{ count }} selected",
+      "selectedOfMax": "{{ count }} of {{ max }}",
+      "remove": "Remove {{ name }}",
+      "unavailable": "Already in the group",
+      "noMatches": "No matches",
+      "empty": "No people to invite"
+    },
+    "block": {
+      "action": "Block this person",
+      "confirmTitle": "Block {{ name }}?",
+      "confirmBody": "While the block lasts, neither of you will be able to write to the other in this chat. You can unblock them at any time.",
+      "confirm": "Block",
+      "cancel": "Cancel",
+      "byMeTitle": "You blocked this person",
+      "byMeNotice": "While the block lasts, neither of you can write to the other.",
+      "unblock": "Unblock",
+      "byPeerTitle": "You can't send messages",
+      "byPeerNotice": "You can't send messages in this conversation.",
+      "blocked": "You blocked this person",
+      "unblocked": "You unblocked this person",
+      "error": "This person could not be blocked. Try again.",
+      "unblockError": "This person could not be unblocked. Try again."
+    },
+    "invitations": {
+      "accepted": "You joined {{ group }}",
+      "declined": "You declined the invitation",
+      "error": "The invitation could not be answered. Try again."
+    },
+    "requests": {
+      "folders": "Request folders",
+      "inbox": "Received",
+      "spam": "Spam",
+      "pending": "Pending requests",
+      "new": "{{ count }} new",
+      "invitedTo": "Invited you to {{ group }}",
+      "wantsToWrite": "Wants to send you a message",
+      "someone": "Someone",
+      "accept": "Accept",
+      "decline": "Decline",
+      "accepted": "You accepted the request",
+      "declined": "You declined the request",
+      "error": "The request could not be answered. Try again.",
+      "empty": {
+        "title": "You have no requests",
+        "inbox": "When someone wants to write to you or add you to a group, you will see it here.",
+        "spam": "Requests from people who share no course with you land here."
+      }
+    },
+    "compose": {
+      "write": "Write",
+      "createGroup": "Create group",
+      "sent": "You sent a request to {{ name }}",
+      "empty": "No participants match that name."
+    },
+    "difusion": {
+      "sent": "You sent the broadcast to {{ count }} people",
+      "sendFailed": "The broadcast stayed in this browser's history. The server has not stored it yet.",
+      "history": "History",
+      "historyEmpty": "Pick a broadcast or send the first message.",
+      "recipients": "{{ count }} recipients",
+      "delete": "Delete broadcast",
+      "mine": "My broadcasts",
+      "new": "New broadcast",
+      "messageHistory": "Message history",
+      "composeTitle": "Write a message",
+      "private": "Private messages",
+      "privateHelp": "Each person gets it in their own chat.",
+      "namePlaceholder": "Name",
+      "draftPlaceholder": "New message for the broadcast to student groups",
+      "hint": "Text only · You can use @name to mention someone",
+      "send": "Send individually",
+      "page": "{{ page }}/{{ total }}",
+      "previousPage": "Previous messages",
+      "nextPage": "Next messages"
+    },
+    "newGroup": {
+      "action": "New group",
+      "title": "New group",
+      "nameLabel": "Group name",
+      "namePlaceholder": "E.g.: Programming study",
+      "nameHint": "Optional. Left empty, it is called \"Group\".",
+      "create": "Create and invite ({{ count }})",
+      "cancel": "Cancel",
+      "created": "You created {{ group }} and invited {{ count }} people",
+      "defaultTitle": "Group",
+      "errorTitle": "The group could not be created",
+      "errors": {
+        "blocked": "You can't invite someone you have a block with.",
+        "notFound": "One of the people you chose is no longer available. Check the list.",
+        "invalid": "Check the name and choose between 1 and 49 people.",
+        "generic": "The group could not be created. Try again."
+      }
+    },
+    "friendGroup": {
+      "invite": "Invite people",
+      "leave": "Leave the group",
+      "cancel": "Cancel",
+      "send": "Invite ({{ count }})",
+      "invited": "We invited {{ count }} people",
+      "inviteErrorTitle": "Could not invite",
+      "inviteError": "Those people could not be invited. Try again.",
+      "full": "The group has no room for that many people.",
+      "leaveTitle": "Leave {{ group }}?",
+      "leaveBody": "You will stop seeing the group's new messages. Someone in the group can invite you again.",
+      "left": "You left {{ group }}",
+      "leaveError": "You could not leave the group. Try again."
     },
     "mentions": {
       "listLabel": "People to mention",
@@ -7572,7 +7700,7 @@
         "closeLabel": "Close notification modal",
         "indicator": "Indicator:",
         "scope": "Scope:",
-        "metricValue": "Recorded value:",
+        "metricValue": "Latest measured value:",
         "affectedStudents": "Affected students:",
         "loadingLabel": "Identifying affected students…",
         "loadingDescription": "Identifying students at risk in the course…",
@@ -7681,7 +7809,7 @@
         "noun": "alerts",
         "global": "Global",
         "unnamedCourse": "Unnamed course",
-        "metric": "Value recorded when triggered:",
+        "metric": "Latest measured value:",
         "duration": "Configured duration:",
         "minutes": "{{ count }} min",
         "triggeredAt": "Triggered: {{ date }}",
@@ -7695,7 +7823,7 @@
           "indicator": "Indicator",
           "course": "Course",
           "status": "Status",
-          "value": "Value when triggered",
+          "value": "Latest measured value",
           "triggeredAt": "Triggered",
           "notification": "Notice"
         }
@@ -7754,12 +7882,19 @@
         "connectionFailed": "We couldn't connect to the server. Check your connection and try again.",
         "permissionDenied": "You don't have permission to perform this action.",
         "notFound": "We couldn't find what you were looking for.",
-        "running": "Generating the report…"
+        "running": "Generating the report…",
+        "builderTab": "Dynamic builder",
+        "exportTab": "Export files",
+        "generatingStatus": "Generating the report.",
+        "generatedStatus": "Report generated: {{ rows }} in total.",
+        "savedTemplate": "Template “{{ name }}” saved."
       },
       "results": {
         "label": "Report result",
         "emptyTitle": "No results",
-        "emptyBody": "There is no data for the chosen period and filters."
+        "emptyBody": "There is no data for the chosen period and filters.",
+        "allCourses": "All courses",
+        "unnamedCourse": "Unnamed course"
       },
       "form": {
         "label": "Report definition",
@@ -7785,7 +7920,23 @@
         "templateName": "Template name",
         "templateNamePlaceholder": "E.g.: Weekly course pass rate",
         "favorite": "Mark as favorite",
-        "saveTemplate": "Save template"
+        "saveTemplate": "Save template",
+        "templateNameRequired": "Enter a name for the template.",
+        "tabs": {
+          "metrics": "Metrics · {{ count }}",
+          "groupBy": "Group by · {{ count }}",
+          "risk": "Risk · {{ count }}",
+          "none": "none",
+          "all": "all"
+        },
+        "summaryPlatform": "the whole platform",
+        "summaryUnnamedCourse": "an unnamed course",
+        "summaryOneMetric": "1 metric",
+        "summaryManyMetrics": "{{ count }} metrics",
+        "summaryGrouped": "by {{ dimensions }}",
+        "summaryUngrouped": "ungrouped",
+        "summaryAllRisk": "all risk levels",
+        "joinAnd": " and "
       },
       "help": {
         "reportBuilder": {
@@ -7803,7 +7954,71 @@
         "periodFuture": "The period cannot include future dates.",
         "periodTooShort": "The period must cover at least {{ min }} days, including the start and end dates.",
         "periodTooLong": "The period cannot exceed {{ max }} days, including the start and end dates.",
-        "courseRequired": "Enter the course of the report."
+        "courseRequired": "Enter the course of the report.",
+        "startAfterEnd": "The start date cannot be later than the end date.",
+        "futureDate": "You cannot choose a future date."
+      },
+      "oneRow": "1 row",
+      "manyRows": "{{ count }} rows",
+      "metrics": {
+        "unknown": "Other metric",
+        "activeStudents": "Active students",
+        "weeklyActivity": "Weekly activity",
+        "resolutionPace": "Resolution pace (challenges per student per week)",
+        "approvalRate": "Pass rate",
+        "failureRate": "Failure rate",
+        "avgResolutionTime": "Average resolution time",
+        "aiTutorUsage": "AI tutor usage",
+        "xpEarned": "XP earned",
+        "riskDistribution": "Risk distribution",
+        "csatSatisfiedPct": "CSAT: % satisfied",
+        "csatDetractorPct": "CSAT: % detractors",
+        "surveyResponses": "Survey responses",
+        "surveyAbstentions": "Survey abstentions",
+        "promotionRate": "Promotion rate",
+        "dropoutRate": "Dropout rate",
+        "lateSubmissions": "Late submissions"
+      },
+      "dimensions": {
+        "week": "Week",
+        "challenge": "Challenge",
+        "riskLevel": "Risk level",
+        "course": "Course"
+      },
+      "sources": {
+        "t01": "Users",
+        "t02": "Courses",
+        "t03": "Challenges",
+        "t05": "Practicals",
+        "t07": "AI evaluation",
+        "t08": "Bank",
+        "t10": "Roadmap",
+        "t12": "Backoffice"
+      },
+      "availability": {
+        "awaitingSource": "Available once integration with the {{ source }} module is complete.",
+        "awaitingUnknown": "Available once integration with its data source is complete.",
+        "notProvidedSource": "The {{ source }} module does not provide this data.",
+        "notProvidedUnknown": "Its data source does not provide this data.",
+        "unknown": "Not available yet.",
+        "aiTutorUsage": "The Challenges module does not report whether the AI tutor was used in each attempt."
+      },
+      "freshness": {
+        "never": "no events",
+        "minutesAgo": "{{ count }} min ago",
+        "hoursAgo": "{{ count }} h ago",
+        "oneDayAgo": "1 day ago",
+        "daysAgo": "{{ count }} days ago",
+        "unknownSource": "Other source",
+        "delayedSources": "Delayed sources: {{ sources }}.",
+        "unknownTitle": "Data freshness not reported",
+        "unknownBody": "The cutoff of this report’s data was not reported.",
+        "noEvents": "None of the sources has published events yet.",
+        "cutoff": "The report includes events received through {{ cutoff }}.",
+        "threshold": "A source has had no updates for more than {{ minutes }} minutes.",
+        "unavailable": "These metrics are not available for this period or integration yet: {{ metrics }}.",
+        "staleTitle": "Data may be out of date",
+        "pendingTitle": "Metrics with no data yet"
       }
     },
     "reportExport": {
@@ -8311,7 +8526,8 @@
         "openAnswerGrader": "Theoretical challenge grader",
         "practicalGrader": "Practical challenge grader",
         "platform": "Platform",
-        "unattributed": "No feature reported"
+        "unattributed": "No feature reported",
+        "unknown": "Other domain"
       },
       "summary": {
         "title": "Month summary",
@@ -8835,7 +9051,6 @@
         "eventsErrorTitle": "The events could not be loaded",
         "freshnessErrorTitle": "The freshness by topic could not be loaded",
         "retry": "Retry",
-        "updatedAtMinute": "Updated {{ time }} · updates every minute",
         "help": {
           "dataMonitor": {
             "title": "Data monitor",
@@ -9120,6 +9335,38 @@
         }
       },
       "home": {
+        "help": {
+          "academicRisk": {
+            "title": "Academic risk",
+            "step1": "Evaluation of student performance and engagement for the selected course.",
+            "step2": "Students are grouped into high, medium, or low risk based on inactivity and failed challenges.",
+            "step3": "The button opens the teacher panel to follow up with individual students."
+          },
+          "attentionQueue": {
+            "title": "Action items",
+            "step1": "Priority incidents and events that require immediate administrator intervention.",
+            "step2": "Each row describes the triggered indicator, affected course, and severity level.",
+            "step3": "The action button beside the badge navigates directly to the screen to resolve it."
+          },
+          "recentChanges": {
+            "title": "Recent changes",
+            "step1": "Chronological log of recent configuration and platform events.",
+            "step2": "Displays the timestamp and type of action or parameter modified.",
+            "step3": "The 'View audit' button opens the full audit log with filters and detailed diffs."
+          },
+          "courseSatisfaction": {
+            "title": "Course satisfaction",
+            "step1": "Measures the share of positive responses (4 and 5 stars) from student feedback surveys.",
+            "step2": "Helps track student perception regarding classes and learning materials.",
+            "step3": "The 'View surveys' button links to the complete CSAT and detractor reports."
+          },
+          "dataFreshness": {
+            "title": "Data freshness",
+            "step1": "Tracks the time elapsed since the last event received from each microservice.",
+            "step2": "Progress bars highlight in gold when a source exceeds its expected interval without events.",
+            "step3": "Ensures real-time visibility into platform synchronization status."
+          }
+        },
         "title": "Overview",
         "greeting": "Welcome, {{ name }}!",
         "lede": {
@@ -10203,6 +10450,50 @@
         "approvalRate": "Pass rate",
         "worsened": "Got worse",
         "improved": "Improved"
+      },
+      "riskNotComputed": "Not computed",
+      "noActivity": "No activity",
+      "noData": "No data",
+      "unknownStudent": "Student without account data",
+      "filterAll": "All ({{ count }})",
+      "detailAction": "Details",
+      "courseNameUnavailable": "The course name could not be read.",
+      "trend": {
+        "WORSENED": "Got worse",
+        "IMPROVED": "Got better",
+        "SAME": "No change",
+        "UNKNOWN": "First measurement"
+      },
+      "trendGroup": {
+        "WORSENED": "Got worse",
+        "IMPROVED": "Got better",
+        "SAME": "No change",
+        "UNKNOWN": "First measurement"
+      },
+      "cohortStatus": {
+        "ACTIVE": "In progress",
+        "DRAFT": "Not started",
+        "ARCHIVED": "Finished"
+      },
+      "riskFactors": {
+        "INACTIVITY_GT_10_DAYS": "More than 10 days without activity",
+        "INACTIVITY_5_TO_10_DAYS": "Between 5 and 10 days without activity",
+        "FAILURE_RATE_GT_60": "More than 60% of challenges failed",
+        "FAILURE_RATE_40_TO_60": "Between 40% and 60% of challenges failed",
+        "APPROVAL_RATE_GE_70": "Approval of 70% or more",
+        "INSUFFICIENT_SAMPLE": "Fewer than 3 challenges graded",
+        "LIVES_EXHAUSTED": "Ran out of lives",
+        "MODERATE_PERFORMANCE_GAP": "Performance somewhat below what is expected"
+      },
+      "failure": {
+        "forbiddenTitle": "No access to this course",
+        "forbiddenMessage": "You are not allowed to see the panel of this course.",
+        "notFoundTitle": "Course not found",
+        "notFoundMessage": "No course has that identifier. Check it and try again.",
+        "badRequestTitle": "Invalid course identifier",
+        "badRequestMessage": "The course identifier is not valid. Check it and try again.",
+        "genericTitle": "The panel could not be loaded",
+        "genericMessage": "There was a problem reading the course panel. You can try again."
       }
     },
     "rubricTemplates": {
@@ -10421,6 +10712,14 @@
           "remove": "Remove logo",
           "previewAlt": "Current organization logo"
         },
+        "organizationFavicon": {
+          "label": "Organization favicon",
+          "hint": "ICO, SVG, PNG or WebP, up to 512 KB. Shown in the browser tab.",
+          "upload": "Upload favicon",
+          "change": "Change favicon",
+          "remove": "Remove favicon",
+          "previewAlt": "Current organization favicon"
+        },
         "institutionalDomain": {
           "label": "Institutional domains",
           "hint": "You can configure one or more allowed domains (for example institucion.edu, frc.utn.edu.ar, gmail.com, outlook.com).",
@@ -10537,6 +10836,10 @@
         "logoTooLarge": "The file is larger than the 512 KB limit.",
         "logoEmpty": "The file is empty.",
         "logoReadFailed": "The file could not be read. Try again.",
+        "faviconFormat": "The file must be ICO, SVG, PNG or WebP.",
+        "faviconTooLarge": "The file exceeds the maximum size of 512 KB.",
+        "faviconEmpty": "The file is empty.",
+        "faviconReadFailed": "Could not read the file. Please try again.",
         "domainRequired": "You must configure at least one institutional domain.",
         "domainInvalid": "Enter a valid domain name (for example, institucion.edu or gmail.com).",
         "domainAlreadyAdded": "That domain is already in the list.",
@@ -10680,6 +10983,11 @@
           "step3": "When a new version is published, the institutional calibrations that used the previous one expire and must be run again."
         }
       }
+    },
+    "riskLevels": {
+      "GREEN": "Low risk",
+      "YELLOW": "Medium risk",
+      "RED": "High risk"
     }
   },
   "onboarding": {
@@ -11518,9 +11826,11 @@
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
-      "slotsUsed": "{{ count }} of {{ total }} slots used · 3 per row",
-      "rowHint": "{{ scope }} or any-challenge items",
+      "slotsUsed": "{{ count }} of {{ total }} slots used · {{ perRow }} per row",
+      "rowHint": "{{ scope }} items or general items",
       "slotWith": "{{ item }} in {{ scope }}",
+      "spareSlot": "{{ slot }}, spare",
+      "spareNote": "Spare: challenges use another item with the same effect first, the one you bought earlier.",
       "remove": "Remove",
       "equip": "Equip",
       "freeUnits": "{{ count }} free",
@@ -11719,7 +12029,7 @@
       "available": {
         "title": "Available items",
         "step1": "The border colour shows the challenge type of the item: red for practical, blue for theoretical and yellow for accessories or all challenges.",
-        "step2": "Each item goes in the row of its type. Items for all challenges fit in any row.",
+        "step2": "Each item goes in the row of its type. General items, which work in every challenge, fit in any row.",
         "step3": "Uses are how many times an item can be spent. When they run out, it leaves your inventory."
       },
       "equip": {
@@ -11727,6 +12037,11 @@
         "step1": "Drag an item to a free slot of its row, or tap it and use Equip.",
         "step2": "You can also pick a free slot and double-click an item to equip it there.",
         "step3": "To take it out, double-click it, drag it back to the item list or use Remove."
+      },
+      "itemUse": {
+        "title": "Which ones a challenge uses",
+        "step1": "Each challenge sets how many of your equipped items it can use: the professor allows up to {{ max }}, or none.",
+        "step2": "One item of each effect is used, starting with the one you have had the longest. The greyed-out ones are spares."
       }
     },
     "carousel": {}
@@ -12606,6 +12921,7 @@
       "chat": "Chat",
       "participants": "Participants",
       "attendance": "Attendance",
+      "wellbeing": "Wellbeing",
       "grades": "Grades",
       "questionBank": "Question bank",
       "groups": "Groups",
@@ -13133,7 +13449,7 @@
       "sectionActions": "Actions for section {{ title }}",
       "menu": {
         "view": "View",
-        "settings": "Settings",
+        "settings": "Edit",
         "unitRules": "Unit rules",
         "hide": "Hide",
         "show": "Show",
@@ -13253,7 +13569,7 @@
       }
     },
     "sectionSettings": {
-      "title": "Section settings",
+      "title": "Edit section",
       "nodeDraftTitle": "You are creating new content",
       "nodeDraftBody": "Upload the resource here. When you go back, the content opens again with what you typed and the new resource already chosen.",
       "nodeDraftBack": "Back to the new content",
@@ -13271,7 +13587,7 @@
       "loadingRestrictions": "Loading restrictions...",
       "restrictionsLoadErrorTitle": "Couldn't load the restrictions",
       "courseFallback": "Course",
-      "breadcrumbSettings": "Settings",
+      "breadcrumbSettings": "Edit",
       "contentLoadError": "Couldn't load the published resources. You can still try to publish one.",
       "groupsLoadError": "Couldn't load the available groups. Try reopening the editor.",
       "sectionsLoadError": "Couldn't load the available sections. Try reopening the editor.",
@@ -13325,7 +13641,7 @@
       }
     },
     "sectionEditor": {
-      "aria": "Section settings",
+      "aria": "Edit section",
       "more": "More",
       "saveErrorTitle": "Couldn't save the section",
       "identification": "Identification",
@@ -13352,7 +13668,7 @@
       "showDescription": "Show summary",
       "showActivityCount": "Show number of activities",
       "tabs": {
-        "settings": "Settings",
+        "settings": "Edit",
         "resources": "Upload resources"
       },
       "moreItems": {
@@ -13381,7 +13697,7 @@
       "urlPlaceholder": "https://…",
       "type": "Resource type",
       "chooseFile": "Choose file",
-      "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, PNG, JPG or WEBP. Up to 20 MB.",
+      "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG or WEBP. Up to 20 MB.",
       "publishResource": "Publish resource",
       "uploadTitle": "Upload file",
       "uploadSubtitle": "The file will be published in this section.",
@@ -13604,7 +13920,9 @@
       "filtersButton": "Filters",
       "filtersButtonActive": "Filters ({{ count }} active)",
       "filtersTitle": "Participant filters",
-      "filtersDone": "Done"
+      "filtersDone": "Done",
+      "activeAndPendingFilter": "Active and pending",
+      "pendingFilter": "Pending"
     },
     "participantsTable": {
       "paginationNoun": "participants",
@@ -14645,9 +14963,17 @@
       "title": "Course AI",
       "intro": "Your personal key in this course and which AI your students use.",
       "loading": "Loading the course…",
+      "consumption": {
+        "title": "My spending with my keys",
+        "lede": "What each of your keys spent this month, in any course and function where you used it, and its approximate balance. Only you can see it.",
+        "spent": "Spent this month",
+        "remaining": "Approximate balance",
+        "depleted": "No balance left",
+        "loadError": "We could not load the spending of your keys."
+      },
       "personal": {
         "title": "Your key in this course",
-        "add": "Add a key",
+        "fallbackTitle": "If your key fails before answering, the course continues with:",
         "noKeys": "You have not added a personal key yet. Add it in the Providers tab. It stays in your account and works for all your courses, but it is used only where you turn it on.",
         "noModels": "Your keys do not offer chat models yet.",
         "model": "Model of your key",
@@ -14662,23 +14988,57 @@
         "otherActive": "Uses the personal key of another teacher of the course.",
         "unavailable": "Your key or its model is no longer available: the platform AI is used.",
         "uses": {
+          "moderator": {
+            "title": "Tutor classifier",
+            "body": "Decides what kind of question the student asks before the tutor answers. Every student of the course uses it and there is only one per course. If your key fails before answering, the platform classifier takes over."
+          },
+          "authoring": {
+            "title": "Practical generator",
+            "body": "The practicals you ask to generate in this course. There is only one per course. If your key fails before generating, the platform model is used."
+          },
+          "practical_grader": {
+            "title": "Practical evaluator",
+            "body": "Grades the practicals of the students of the course. There is only one per course. If your key fails before grading, the platform grades."
+          },
+          "open_answer_grader": {
+            "title": "Theory evaluator",
+            "body": "Grades the open answers of the students of the course. There is only one per course. If your key fails before grading, the platform grades; if it takes too long, that grading is left without AI."
+          },
+          "agent": {
+            "title": "Agent",
+            "body": "Answers when someone writes @agente in the course. It is independent of the tutor key and there is only one per course. If your key fails before answering, the platform answers."
+          },
+          "evaluator": {
+            "title": "Tutor evaluator",
+            "body": "Grades attempts with your key, but only with the same model the administration already calibrated. If your key fails before grading, it continues with that same model on the platform key."
+          },
           "generator": {
             "title": "Theory generator",
             "body": "Questions and drafts you request in this course. If your key fails, the request fails with the reason and the platform AI is not used."
           },
           "tutor": {
             "title": "Tutor",
-            "body": "Every student of the course uses it. There is one per course: if another teacher turns on their key, it replaces yours. If your key fails, your students go on with the platform tutor."
+            "body": "Every student of the course uses it. There is one per course: if another teacher turns on their key, it replaces yours. If your key fails before answering, your students go on with the platform tutor."
           }
         },
         "failedGenerator": "Your key failed on {{ date }}: check it or stop using it in this course.",
-        "failedTutor": "Your key failed on {{ date }}: your students went on with the platform tutor.",
+        "failedTutor": "Your key failed on {{ date }}. If it did not answer, your students went on with the platform tutor.",
+        "failedPlatform": "Your key failed on {{ date }}. If it did not answer, the course continued with the platform.",
+        "noRecommendedModels": "Only the recommended models work for this function, and your keys do not offer any yet.",
+        "noSameModel": "This evaluator only accepts the same model the administration calibrated, and your keys do not offer it yet.",
+        "otherSuspended": "The personal key of another teacher of the course is suspended: the platform AI is used.",
+        "suspendedQuota": "Your key has been suspended{{ since }}: the balance at the provider ran out. The platform AI is used meanwhile. It reopens when you change the key or with Test.",
+        "suspendedFailuresUntil": "Your key has been suspended{{ since }} because of repeated failures, until {{ until }}. The platform AI is used meanwhile. You can reopen it earlier with Test.",
+        "suspendedFailures": "Your key has been suspended{{ since }} because of repeated failures. The platform AI is used meanwhile. You can reopen it with Test.",
+        "probe": "Test",
+        "probing": "Testing…",
+        "sinceDate": " since {{ date }}",
+        "reopened": "Your key works again",
         "keysLoadError": "Your personal keys could not be loaded",
         "keysLoadErrorBody": "We could not check the keys saved in your account. Try again to use them in this course.",
         "activated": "Your key is on",
         "stopped": "Back to the platform AI",
-        "keyAdded": "Your key is saved in your account",
-        "loadError": "Your key in this course could not be loaded."
+        "modelsLoading": "Loading the models of your keys…"
       },
       "tabs": {
         "providers": "LLM providers",
@@ -14735,7 +15095,12 @@
         "activeFilters": "Active filters",
         "removeFilter": "Remove filter {{ filter }}",
         "clearAll": "Clear all",
-        "submissionsOf": "View submissions: {{ challenge }}"
+        "submissionsOf": "View submissions: {{ challenge }}",
+        "challenge": "Challenge",
+        "allChallenges": "All challenges",
+        "searchChallenge": "Search challenge",
+        "searchChallengePlaceholder": "Search by title...",
+        "noChallengesFound": "No challenges found"
       },
       "table": {
         "caption": "Student grades per challenge",
@@ -17545,6 +17910,7 @@
     "worldErrorTitle": "The world could not be loaded",
     "toast": {
       "fogBlockedBy": "Locked: complete “{{ title }}” first to unlock this node.",
+      "fogBlockedByInUnit": "Locked: complete “{{ title }}”, in {{ unit }}, first to unlock this node.",
       "fogPrevious": "Locked: complete the previous challenge first to unlock this node.",
       "effectsOn": "✨ Effects on",
       "effectsOff": "⏸️ Effects off",
@@ -17693,6 +18059,7 @@
     "goContent": "Go to the content",
     "goAria": "{{ label }}: {{ title }}",
     "fogBy": "Locked: complete “{{ name }}” first to reach this node.",
+    "fogByInUnit": "Locked: complete “{{ name }}”, in {{ unit }}, first to reach this node.",
     "fogPlain": "Locked: complete the previous challenge first to reach this node.",
     "completeFirst": "Complete these first: {{ names }}.",
     "hiddenOne": "Complete the blocked prerequisite that is not visible.",
@@ -17700,7 +18067,8 @@
     "hiddenAlsoOne": "One more blocked prerequisite is not visible.",
     "hiddenAlsoMany": "{{ count }} more blocked prerequisites are not visible.",
     "missingXp": "You need {{ xp }} more XP.",
-    "goTo": "Go to {{ name }}"
+    "goTo": "Go to {{ name }}",
+    "goToInUnit": "Go to {{ name }} ({{ unit }})"
   },
   "nodeWizard": {
     "title": "Node assistant",
@@ -18043,8 +18411,19 @@
     "materialSourceLabel": "Where does the content come from?",
     "materialSourceUnit": "Unit material",
     "materialSourceUnitHint": "Pick a file already uploaded to this unit.",
-    "materialSourceNew": "Upload file",
-    "materialSourceNewHint": "Upload a new file; when you come back it is linked to this reading.",
+    "materialSourceNew": "File",
+    "materialSourceNewHint": "A PDF, presentation, document, or image uploaded to the course.",
+    "materialSourceLink": "Link",
+    "materialSourceLinkHint": "A web page the student opens in another tab.",
+    "materialSourceVideo": "External video",
+    "materialSourceVideoHint": "YouTube or Vimeo, with a preview.",
+    "singleResourceLimitTitle": "Content is already linked",
+    "singleResourceLimit": "Each theoretical content item allows only one file or resource. Remove the current one before adding another.",
+    "externalResourceSubtitle": "The resource will be published in this section.",
+    "externalResourceTitle": "Title",
+    "externalResourceUrl": "URL",
+    "externalResourceUrlPlaceholder": "https://…",
+    "externalResourceError": "Enter a valid URL (http or https).",
     "linkedResourceMark": "Resource linked",
     "linkedResourceToast": "Resource linked successfully",
     "missingResourceTitle": "We could not find the new resource",
@@ -18087,7 +18466,36 @@
       "ADVANCED": "Advanced"
     },
     "materialSourceHtml": "HTML code",
-    "materialSourceHtmlHint": "Write or paste a web page with a preview; once saved it is linked to this reading."
+    "materialSourceHtmlHint": "Write or paste a web page with a preview; once saved it is linked to this reading.",
+    "materialSourceRichContent": "Rich content",
+    "materialSourceRichContentHint": "Write, paste, or upload an HTML file for this reading.",
+    "materialSourceRichContentMarkdown": "Text or Markdown",
+    "materialSourceRichContentMarkdownHint": "Write the reading here or upload an .html or .md file.",
+    "materialSourceMarkdown": "Markdown file",
+    "materialSourceMarkdownHint": "Write, paste, or upload a Markdown file for this reading.",
+    "markdownEditorTitle": "Markdown file",
+    "markdownEditorLead": "Write, paste, or upload Markdown. Students see the finished content.",
+    "richContentFormat": "Content format",
+    "richContentEditTab": "Edit or upload",
+    "richContentPreviewTab": "Preview",
+    "richContentPreviewFallbackTitle": "Content preview",
+    "richContentPreviewEmptyTitle": "There is no content to preview yet",
+    "richContentPreviewEmptyBody": "Write, paste, or upload content in the Edit or upload tab.",
+    "markdownCodeLabel": "Markdown code",
+    "markdownCodeHint": "Write or paste Markdown. It will be rendered when published.",
+    "loadRichContentFile": "Upload .html or .md file",
+    "uploadErrorTitle": "The file could not be published",
+    "uploadError": "We could not upload this file. Check your connection and try again.",
+    "uploadedResources": "Published resources",
+    "uploadedResourceStatus": "File published",
+    "resourcePublishedTitle": "Resource published successfully",
+    "resourcePublishedBody": "The resource is linked to this reading. You can remove it and upload another before saving.",
+    "removePublishedResourceAria": "Remove published resource {{ name }}",
+    "removePublishedResourceTitle": "Remove published resource?",
+    "removePublishedResourceBody": "You will remove {{ name }} from this section. This action cannot be undone.",
+    "removePublishedResourceConfirm": "Remove resource",
+    "resourceRemovalErrorTitle": "The resource could not be removed",
+    "resourceRemovalError": "We could not remove this resource. Check your connection and try again."
   },
   "courseEditor": {
     "backToCourse": "← Back to the subject",
@@ -19024,6 +19432,28 @@
           "not_member": "You are not a teacher with edit permission in the course of this challenge",
           "mismatch": "This challenge is already published in another course"
         }
+      },
+      "item_import": {
+        "type": {
+          "unknown": "The type does not exist: it must be exactly one of the five in the template",
+          "not_supported": "That question type cannot be imported from a file"
+        },
+        "correct_option": {
+          "invalid": "The correct option must be a number"
+        },
+        "correct_value": {
+          "invalid": "It must be true or false"
+        },
+        "number": {
+          "invalid": "It is not a number written as in your spreadsheet: with \";\" the decimal separator is the comma (1.234,5) and with \",\" it is the dot (1,234.5)",
+          "ambiguous": "The number is written as text and can be read in two ways (1.000 may be one thousand or one): type it as a number in the cell, or without a thousands separator"
+        },
+        "row": {
+          "rejected": "The row could not be imported"
+        },
+        "cell": {
+          "error": "The cell has an Excel error (#N/A, #DIV/0!, #REF!…): fix it or type the value"
+        }
       }
     },
     "type": {
@@ -19333,7 +19763,81 @@
       "label": "Questions of the bank",
       "edited": "Edited on {{ date }}"
     },
-    "subtitle": "Create and manage the available questions."
+    "subtitle": "Create and manage the available questions.",
+    "import": {
+      "open": "Import from file",
+      "title": "Import questions from a file",
+      "intro": "Load several questions at once into the bank of this course from an Excel spreadsheet or a CSV. Rows with errors are reported and the rest are imported; a question you already imported is not repeated.",
+      "template": {
+        "title": "Download the template",
+        "body": "It has one column per field and an example of each type: multiple choice, true/false, short answer, numeric and open answer.",
+        "download": {
+          "xlsx": "Download Excel template",
+          "csv": "Download as CSV"
+        },
+        "excel": "Fill it in Excel and upload it as it is. If you prefer the CSV, save it as \"CSV UTF-8 (Comma delimited)\": the plain CSV breaks accented characters and the file is rejected.",
+        "downloading": "Downloading…",
+        "failedTitle": "The template was not downloaded",
+        "failed": "We could not download the template. Try again in a few minutes."
+      },
+      "file": {
+        "title": "Choose the completed file",
+        "choose": "Choose file",
+        "hint": "An .xlsx or .csv file of up to {{ maxSize }} and {{ maxQuestions }} questions.",
+        "selected": "Chosen file:",
+        "remove": "Remove",
+        "send": "Import",
+        "sending": "Importing…"
+      },
+      "invalidFile": {
+        "title": "That file cannot be imported",
+        "extension": "It must be an .xlsx or .csv file.",
+        "empty": "The file is empty.",
+        "size": "The file is larger than {{ maxSize }}."
+      },
+      "failure": {
+        "title": "No question was imported",
+        "empty": "The file is empty.",
+        "format": "That format cannot be imported. Supported formats: {{ allowed }}.",
+        "tooLarge": "The file is larger than {{ max }}.",
+        "encoding": "The file is not UTF-8. In Excel, save it as \"CSV UTF-8 (Comma delimited)\" and upload it again.",
+        "malformed": "The file cannot be read. If it is a CSV, check that there are no unclosed quotes or repeated columns; if it is from Excel, that it is saved as .xlsx (the .xls of Excel 97-2003 is not supported).",
+        "headerMissing": "Required columns are missing: {{ columns }}.",
+        "headerUnknown": "The file has columns we do not recognize: {{ columns }}. Use the names of the template.",
+        "tooManyRows": "The file has more than {{ max }} questions. Split it into several files.",
+        "notTeacher": "Only a teacher who can edit this course can import questions into its bank.",
+        "coursesUnavailable": "We could not check the course. Try again in a few minutes.",
+        "network": "There is no connection to the server. Check your connection and try again.",
+        "unexpected": "Something unexpected went wrong while importing. Try again."
+      },
+      "result": {
+        "title": "Result",
+        "doneTitle": "Import finished",
+        "partialTitle": "Import finished, with rows to review",
+        "summary": "{{ added }} of {{ processed }} questions were imported. {{ duplicates }} were already in your bank and {{ rejected }} were not imported.",
+        "processed": "Read",
+        "added": "Created",
+        "duplicates": "Already there",
+        "rejected": "With errors",
+        "duplicatesTitle": "Already in your bank",
+        "duplicatesBody": "These rows did not create a new question: the question was already in your bank.",
+        "duplicatesCaption": "Rows whose question was already in the bank, with the question and a button to view it",
+        "errorsTitle": "Not imported",
+        "errorsBody": "Fix these rows in your spreadsheet and upload the file again: the questions already imported are not repeated.",
+        "errorsCaption": "Rows that were not imported, with the column and the reason of each error",
+        "row": "Row",
+        "column": "Column",
+        "reason": "Reason",
+        "question": "Question",
+        "questionNumber": "Question #{{ id }}",
+        "open": "View question",
+        "actions": "Actions",
+        "wholeRow": "Whole row",
+        "unknownReason": "The row could not be imported.",
+        "another": "Import another file",
+        "backToBank": "Back to the bank"
+      }
+    }
   },
   "theoryQuestion": {
     "true": "True",
@@ -20813,7 +21317,7 @@
       "CHAT": "Messages",
       "MARKET": "Market",
       "ACCOUNT": "Account",
-      "SYSTEM": "System and management",
+      "SYSTEM": "System",
       "OTHER": "Other"
     },
     "filters": {
@@ -20821,6 +21325,15 @@
       "category": "Category",
       "allCategories": "All",
       "unreadOnly": "Unread only",
+      "unreadShort": "Unread",
+      "tabs": {
+        "GRADES": "Grades",
+        "CHALLENGES": "Challenges",
+        "ALERTS": "Alerts",
+        "CHAT": "Messages",
+        "MARKET": "Market",
+        "SYSTEM": "System"
+      },
       "search": "Search notifications",
       "searchPlaceholder": "Search your notifications…",
       "clearSearch": "Clear search",
@@ -20839,7 +21352,8 @@
       "title": "No notifications",
       "description": "New notices will show up here.",
       "filteredTitle": "No notifications match",
-      "filteredDescription": "Try other filters or clear them to see everything."
+      "filteredDescription": "Try other filters or clear them to see everything.",
+      "unreadOnly": "You have no unread notifications"
     },
     "errors": {
       "load": "Notifications could not be loaded.",
@@ -20859,9 +21373,11 @@
       "seeAll": "See everything in full screen",
       "newCount": "{{ count }} new",
       "close": "Close notifications",
-      "channels": "Channel settings"
+      "channels": "Channel settings",
+      "invitations": "{{ count }} group invitations"
     },
     "page": {
+      "back": "Back",
       "lead": "Stay on top of everything happening in your learning.",
       "results": "{{ count }} notifications",
       "listHeading": "Notification list",
@@ -20891,20 +21407,35 @@
     },
     "channels": {
       "telegramName": "Institutional bot",
-      "discordName": "Personal webhook",
+      "discordName": "Personal Discord",
       "configure": "Configure",
       "matrixTitle": "Preferences by category",
       "matrixDescription": "Choose where you want to get each kind of notification. The web bell always gets them.",
       "dataProtected": "Your data is protected",
       "telegramShort": "Telegram",
       "discordShort": "Discord",
+      "webShort": "Bell",
       "linkToChoose": "Link a channel to choose which categories it gets.",
       "unsaved": "You have unsaved changes",
       "discard": "Discard",
       "loadError": "Your channels could not be loaded."
     },
+    "preferences": {
+      "savedSuccess": "Preferences saved successfully.",
+      "savedError": "Could not save preferences.",
+      "soundSavedSuccess": "Sound preference saved.",
+      "soundSavedError": "Could not update sound preference.",
+      "sound": {
+        "eyebrow": "In-app audio",
+        "title": "Sound Alerts",
+        "enabled": "Sounds enabled",
+        "disabled": "Sounds muted",
+        "switchLabel": "Toggle notification sound alerts"
+      }
+    },
     "invitations": {
       "lead": "Invitations to the Telegram groups and Discord servers of your courses. Each group is accepted or declined on its own.",
+      "what": "What an invitation is",
       "telegramTitle": "Telegram group of {{ course }}",
       "discordTitle": "Discord server of {{ course }}",
       "telegramHelp": "Accepting opens Telegram and sends your join request; the teacher approves it in the group.",
@@ -20931,8 +21462,8 @@
       }
     },
     "personalPreferences": {
-      "title": "Personal Notification Channels (1:1)",
-      "subtitle": "Configure your private messaging channels and choose which notification categories you want to receive on each.",
+      "title": "Notices just for me",
+      "subtitle": "Link Telegram or Discord to get notices in a private chat. The course group is separate: every student is in it.",
       "channelsTitle": "External channels",
       "channelsAriaLabel": "External notification channels",
       "confirmUnlink": "Unlink",
@@ -20950,19 +21481,33 @@
         "generating": "Generating link…",
         "openBot": "Open in Telegram",
         "codeHelp": "Click the button to open the institutional bot in Telegram and complete the nominal linking. This link expires in a few minutes.",
+        "how": "Tap Link Telegram, then Open in Telegram. The bot opens in the app: press Start before the link expires.",
+        "howLabel": "How to link Telegram",
+        "manualTitle": "How to use it",
+        "step1": "Tap Link Telegram. That builds a link that expires in a few minutes.",
+        "step2": "Tap Open in Telegram. It opens the faculty bot chat, not a group.",
+        "step3": "Press Start in that chat. When you come back to the web, the status turns to Linked.",
+        "step4": "Further down, choose which notices you want on Telegram. The web bell still receives them.",
+        "botMissing": "The institutional bot is not configured, so the link does not open a chat.",
         "expires": "Expires: {{ time }}"
       },
       "discord": {
-        "title": "Personal Discord (Webhook)",
-        "description": "Send direct notifications to a private channel on your own Discord server.",
-        "configured": "Configured",
-        "unconfigured": "Not configured",
-        "webhookLabel": "Discord Webhook URL",
-        "webhookPlaceholder": "https://discord.com/api/webhooks/...",
-        "webhookHint": "Paste the Webhook URL created on your Discord server.",
-        "unlink": "Unlink Webhook",
-        "unlinkConfirmTitle": "Unlink Discord Webhook?",
-        "unlinkConfirmMessage": "The webhook configuration will be removed and notifications will stop being sent to your Discord server."
+        "title": "Personal Discord",
+        "description": "Receive notices in a private Discord chat after authorizing your account.",
+        "linked": "Linked",
+        "unlinked": "Not linked",
+        "bind": "Link Discord",
+        "how": "Tap Link Discord, authorize your account and paste the URL Discord redirected you to. It has to include state and code.",
+        "howLabel": "How to link Discord",
+        "manualTitle": "How to use it",
+        "step1": "Tap Link Discord. The screen to authorize your account opens.",
+        "step2": "Accept with the Discord account where you want the notices.",
+        "step3": "Discord sends you to a faculty page. Copy the full address from the browser, including state and code, and paste it in the confirmation box.",
+        "step4": "Further down, choose which notices you want on Discord. This is a private chat, not the course server.",
+        "generating": "Opening Discord…",
+        "unlink": "Unlink",
+        "unlinkConfirmTitle": "Unlink Discord?",
+        "unlinkConfirmMessage": "You will no longer receive personal notices on Discord. You can link it again at any time."
       },
       "matrix": {
         "categoryHeader": "Category",
@@ -20971,12 +21516,12 @@
         "discordHeader": "Personal Discord",
         "webAlwaysActive": "Always active",
         "categoryLabels": {
-          "GRADES": "Grades and Feedback",
-          "CHALLENGES": "Challenges and Quests",
-          "ALERTS": "Alerts and Critical Notices",
-          "CHAT": "Messages and Community",
-          "MARKET": "Market and Bazaar",
-          "SYSTEM": "System and Administrative"
+          "GRADES": "Grades",
+          "CHALLENGES": "Challenges",
+          "ALERTS": "Alerts",
+          "CHAT": "Messages",
+          "MARKET": "Market",
+          "SYSTEM": "System"
         },
         "categoryHints": {
           "GRADES": "Results and feedback",
@@ -20995,34 +21540,77 @@
       "errorGeneratingCode": "Could not generate linking link.",
       "telegramUnlinked": "Telegram account unlinked.",
       "errorUnlinkingTelegram": "Could not unlink Telegram account.",
-      "discordUnlinked": "Discord webhook unlinked.",
-      "errorUnlinkingDiscord": "Could not unlink Discord webhook."
+      "discordLinked": "Discord linked.",
+      "discordUnlinked": "Discord unlinked.",
+      "errorUnlinkingDiscord": "Could not unlink Discord.",
+      "errorGeneratingDiscord": "Could not start Discord authorization."
+    },
+    "mute": {
+      "mute": "Silence this category's sound",
+      "unmute": "Turn this category's sound back on"
+    },
+    "discordReturn": {
+      "botTitle": "Confirm the Discord bot",
+      "botHelp": "Discord redirects you to a URL with state and guild_id. Paste it here. It is not the students' discord.gg link.",
+      "userTitle": "Confirm personal Discord",
+      "userHelp": "Discord redirects you to a URL with state and code. Paste it here to finish linking.",
+      "pasteLabel": "URL Discord sent you to",
+      "pastePlaceholder": "https://…?state=…&guild_id=…",
+      "pasteHint": "If the popup was blocked, open Discord again and then paste the URL.",
+      "expiresAt": "The link expires: {{ date }}",
+      "reopen": "Open Discord again",
+      "confirm": "Confirm",
+      "invalidBot": "Paste the full Discord URL or the server ID.",
+      "invalidUser": "Paste the full Discord URL, with state and code."
     },
     "externalGroups": {
       "title": "External groups",
-      "telegramSection": "Telegram (Forum / Supergroup)",
-      "telegramInvite": "Telegram invitation",
+      "setupTitle": "Set up the course bots",
+      "setupLead": "Course-group notices are posted by the faculty bot. Students join with the link; you add the bot from this screen. The interactive guide, at the top right, walks through each step.",
+      "setupStep1": "Create the course Telegram group and Discord server.",
+      "setupStep2": "Paste, in each one, the link students use to join.",
+      "setupStep3": "On Telegram, tap Generate bind-code, open that link inside the group and press Start.",
+      "setupStep4": "On Discord, tap Invite Discord bot, confirm it joined and pick the announcement channel.",
+      "setupStep5": "Tap Save groups. Then Refresh status to see whether they are ready.",
+      "telegramSection": "Telegram bot",
+      "telegramInvite": "Link for students to join",
       "telegramInvitePlaceholder": "https://t.me/...",
-      "telegramThreadId": "Telegram Forum / Topic ID (Topic ID)",
-      "telegramThreadIdPlaceholder": "e.g. 12345 (optional)",
-      "discordSection": "Discord (Server / Thread)",
-      "discordInvite": "Discord invitation",
+      "telegramThreadId": "Announcement topic",
+      "telegramThreadIdPlaceholder": "Optional. Empty = General topic",
+      "discordSection": "Discord bot",
+      "discordInvite": "Link for students to join",
       "discordInvitePlaceholder": "https://discord.gg/...",
-      "discordWebhook": "Discord Webhook",
-      "discordWebhookPlaceholder": "https://discord.com/api/webhooks/...",
-      "discordThreadId": "Discord Thread / Forum Channel ID",
-      "discordThreadIdPlaceholder": "e.g. 123456789012345678 (optional)",
-      "discordThreadName": "Discord Thread Name",
-      "discordThreadNamePlaceholder": "e.g. general-notifications (optional)",
+      "discordInviteHint": "Server link for students. Add the bot with the button below.",
+      "inviteBot": "Invite Discord bot",
+      "inviteBotSuccess": "The bot is in the server. Pick a channel and save.",
+      "inviteBotError": "Could not invite the Discord bot.",
+      "botReady": "Bot ready",
+      "botNeedsChannel": "Bot invited · pick a channel",
+      "botMissing": "Bot not invited",
+      "discordChannel": "Announcement channel",
+      "discordChannelPlaceholder": "Pick a text channel",
+      "discordThreadId": "Announcement thread",
+      "discordThreadIdPlaceholder": "Optional",
+      "discordThreadName": "Thread name",
+      "discordThreadNamePlaceholder": "Optional",
       "statusActive": "Active campaign",
       "statusClosed": "Closed campaign",
-      "campaignClosedNotice": "The notification campaign for this course has been closed by the teaching team. External links and configurations remain read-only.",
+      "campaignClosedNotice": "The campaign is paused. Students do not see the invites and the bot does not post. You can reopen or delete it.",
       "closeCampaign": "Close campaign",
-      "closeTitle": "Close notification campaign?",
-      "closeWarning": "Closing the notification campaign will decommission external groups, and automated alerts to Telegram and Discord will no longer be sent for this course. This action cannot be undone.",
-      "confirmClose": "Confirm close",
+      "closeTitle": "Pause the notification campaign?",
+      "closeWarning": "Telegram and Discord posts pause. The groups and the bot stay saved. You can reopen later.",
+      "confirmClose": "Pause",
       "closeSuccess": "Notification campaign closed successfully.",
       "closeError": "Could not close the notification campaign.",
+      "reopen": "Reopen campaign",
+      "reopenSuccess": "Campaign reopened.",
+      "reopenError": "Could not reopen the campaign.",
+      "purge": "Delete configuration",
+      "purgeTitle": "Delete the course groups?",
+      "purgeWarning": "A farewell is posted, invites are revoked and the configuration is deleted. This cannot be undone.",
+      "purgeConfirm": "Delete",
+      "purgeSuccess": "Configuration deleted.",
+      "purgeError": "Could not delete the configuration.",
       "save": "Save groups",
       "saving": "Saving...",
       "savedSuccess": "Groups saved successfully.",
@@ -21064,59 +21652,94 @@
     },
     "guide": {
       "openButton": "Interactive guide",
-      "title": "Notification & Channel Guide",
-      "subtitle": "Step-by-step guide to configure bots, webhooks, group channels, and personal preferences.",
+      "title": "Notification guide",
+      "subtitle": "Everyone in the course sees the group. Private notices reach only you.",
       "closeLabel": "Close guide",
+      "audienceProfessor": "You are seeing what you do as a teacher: set up the course group and, if you want, your private chat.",
+      "audienceStudent": "You are seeing what you do as a student: join the course group and, if you want, get notices in a private chat.",
+      "audienceStudentChannels": "You are seeing what you do as a student: link a private chat so your notices reach you.",
+      "invitations": {
+        "title": "Invitation guide",
+        "subtitle": "Each group is accepted or declined on its own.",
+        "audienceProfessor": "You are seeing what you do as a teacher: tell students when the course group is ready.",
+        "audienceStudent": "You are seeing what you do as a student: accept or decline each group invitation.",
+        "tabs": {
+          "send": "Course invitations"
+        },
+        "send": {
+          "step1Title": "1. Pick the course",
+          "step1Desc": "On Invitations you pick the course. There you see whether the Telegram group and the Discord server are ready.",
+          "step2Title": "2. Save the link",
+          "step2Desc": "When you paste a new link and tap Save groups, we tell the students of that course.",
+          "step3Title": "3. Each person answers",
+          "step3Desc": "Each student gets their own invitation. Accept opens Telegram or Discord. Decline keeps them out of the group.",
+          "step4Title": "4. Grades do not go to the group",
+          "step4Desc": "Joining the group does not send grades or private messages. Those reach the personal chat, if they linked it in Channel settings."
+        }
+      },
       "tabs": {
-        "telegram": "Group Telegram (1:N)",
-        "discord": "Group Discord (1:N)",
-        "personal": "Personal Channels (1:1)",
-        "alerts": "Validity & Alerts"
+        "join": "Your course groups",
+        "telegram": "Telegram group",
+        "discord": "Discord server",
+        "personal": "Notices just for me",
+        "alerts": "Course alerts"
+      },
+      "join": {
+        "step1Title": "1. Check your invitations",
+        "step1Desc": "On the Invitations tab you will see the Telegram group and the Discord server of each course you are in.",
+        "step2Title": "2. Join Telegram",
+        "step2Desc": "Accept opens Telegram and sends your request to join. Your teacher approves it in the group.",
+        "step3Title": "3. Join Discord",
+        "step3Desc": "Accept opens Discord and you enter the course server.",
+        "step4Title": "4. Your grades do not go to the group",
+        "step4Desc": "Joining the group does not send your grades or private messages there. To receive them yourself, link your chat in Channel settings."
       },
       "telegram": {
-        "step1Title": "1. Creating the institutional bot",
-        "step1Desc": "Start a chat with @BotFather in Telegram, run /newbot, and follow the steps to obtain the API token.",
-        "step2Title": "2. Administrator permissions",
-        "step2Desc": "Add the bot to your Telegram supergroup or forum and grant it administrator permissions to send messages and manage links.",
-        "step3Title": "3. Linking with bind-code",
-        "step3Desc": "Click \"Generate bind-code\" on the platform, open the generated link in Telegram, and start the bot in the group.",
-        "step4Title": "4. Topics & Forums (Topic ID)",
-        "step4Desc": "If your group has topics enabled, get the Topic ID from the link of any message in the topic (e.g. t.me/c/123/456 -> Topic ID: 456) so announcements do not mix into General."
+        "step1Title": "1. Create the course group",
+        "step1Desc": "In Telegram, create a group for the students. Turn on topics if you want announcements kept apart from the chat.",
+        "step2Title": "2. Add the faculty bot",
+        "step2Desc": "Add the bot to the group and make it an administrator, so it can post the notices.",
+        "step3Title": "3. Link it from here",
+        "step3Desc": "Tap Generate bind-code, open the link inside the group and press Start. The bot is then tied to this course.",
+        "step4Title": "4. Give students the link",
+        "step4Desc": "Paste the group invite into Link for students to join and tap Save groups. If the group has topics, fill Announcement topic with the last number in the link of a message from that topic. Leave it empty and the bot posts in General."
       },
       "discord": {
-        "step1Title": "1. Creating the Webhook",
-        "step1Desc": "In your Discord server, open Channel Settings > Integrations > Webhooks > New Webhook.",
-        "step2Title": "2. Copy Webhook URL",
-        "step2Desc": "Copy the generated URL (starts with https://discord.com/api/webhooks/...) and paste it in the course form.",
-        "step3Title": "3. Forum Channels & Threads (Thread ID)",
-        "step3Desc": "If the channel is a Forum or existing thread, turn on Developer Mode in Discord, right-click the thread, and select \"Copy ID\". Paste it in Thread ID to post directly to that thread."
+        "step1Title": "1. Create the course server",
+        "step1Desc": "Create the Discord server and copy the invite link. It starts with discord.gg. That is the link students will use.",
+        "step2Title": "2. Invite the bot",
+        "step2Desc": "Tap Invite Discord bot and accept it. Discord sends you to a page: copy that address and paste it to confirm. It is not the students' discord.gg link.",
+        "step3Title": "3. Pick the announcement channel",
+        "step3Desc": "Once the bot is in the server, pick the text channel it should post to and tap Save groups. Without a channel the bot is inside but silent.",
+        "step4Title": "4. A thread, only if you need one",
+        "step4Desc": "If you want the bot to write inside a thread, fill Announcement thread. Otherwise it writes in the channel you picked and you leave the thread empty."
       },
       "personal": {
-        "step1Title": "1. Difference 1:N vs 1:1",
-        "step1Desc": "Course external groups (1:N) send general notices to the entire cohort. Your personal channels (1:1) are private and nominal only for you.",
-        "step2Title": "2. Private Telegram Bot",
-        "step2Desc": "In your Profile > Security, click \"Link Telegram\" and open the private link with the institutional bot.",
-        "step3Title": "3. Personal Discord Webhook",
-        "step3Desc": "Create a private channel in your own Discord server and paste its Webhook to receive your nominal alerts.",
-        "step4Title": "4. Preference Matrix",
-        "step4Desc": "Carefully select which of the 6 categories (Grades, Challenges, Alerts, Chat, Market, System) you want to receive on each external channel."
+        "step1Title": "1. This is a private chat",
+        "step1Desc": "Every student can read the course group. Here you link a chat that is only yours: grades, messages and the rest reach you, not the group.",
+        "step2Title": "2. Telegram",
+        "step2Desc": "In Channel settings, tap Link Telegram and then Open in Telegram. In the app, press Start before the link expires.",
+        "step3Title": "3. Discord",
+        "step3Desc": "Tap Link Discord, authorize your account and paste the address of the page Discord redirected you to.",
+        "step4Title": "4. Choose what you want to receive",
+        "step4Desc": "Check Grades, Challenges, Alerts, Messages, Market or System on each channel. The web bell always receives them."
       },
       "alerts": {
-        "step1Title": "1. Early inactivity alerts",
-        "step1Desc": "As a professor, you can calibrate how many days of continuous inactivity and what percentage of students will trigger an automatic early alert.",
-        "step2Title": "2. Evaluation and manual trigger",
-        "step2Desc": "You can test the inactivity algorithm at any time with the \"Test alert now\" button, instantly receiving the actionable alert in your notification bell.",
-        "step3Title": "3. Campaign Closure",
-        "step3Desc": "At the end of the term, closing the campaign deactivates external groups, revokes invitation links, and switches the configuration to read-only mode."
+        "step1Title": "1. Notices when the course goes quiet",
+        "step1Desc": "As a teacher you can ask for a notice when several students stop signing in or submitting for the number of days you set.",
+        "step2Title": "2. Try it",
+        "step2Desc": "Tap Test alert now to see the notice in your bell, without waiting for the nightly check.",
+        "step3Title": "3. Pause the group notices",
+        "step3Desc": "At the end of the term you can pause the campaign. The bot and the links stay saved, and you can reopen them."
       }
     },
     "help": {
-      "telegramTopicTitle": "Telegram Topic ID",
-      "telegramTopicStep1": "In supergroups with topics enabled, the Topic ID identifies the specific forum thread for course announcements.",
-      "telegramTopicStep2": "You can get it from the link of any message within the topic (it is the number at the end of the URL).",
-      "discordThreadTitle": "Discord Threads & Forum Channels",
-      "discordThreadStep1": "The Thread ID allows the Webhook to post directly inside a thread or forum channel rather than the root.",
-      "discordThreadStep2": "Copy the thread ID by right-clicking the channel or thread with Developer Mode enabled in Discord."
+      "telegramTopicTitle": "Announcement topic",
+      "telegramTopicStep1": "If the Telegram group has topics, the bot posts in the topic you name.",
+      "telegramTopicStep2": "Open a message in that topic, copy the link and use the last number. Leave it empty and the bot posts in General.",
+      "discordThreadTitle": "Announcement thread",
+      "discordThreadStep1": "If you want the bot to write inside a thread, say which one. Otherwise it writes in the channel you picked.",
+      "discordThreadStep2": "In Discord, right-click the thread and Copy Thread ID. If you do not see that option, turn on Developer Mode in Discord settings."
     }
   },
   "challenges": {
@@ -21170,15 +21793,15 @@
     "title": "Execution and limits",
     "tab": "Execution and limits",
     "missingFileTitle": "Configuration not available",
-    "missingFileDescription": "The tests/grading.yml file was not found in the draft.",
+    "missingFileDescription": "The file tests/grading.yml was not found in the draft. Add it from the Content tab to configure the execution.",
     "invalidYamlTitle": "Invalid YAML file",
-    "invalidYamlDescription": "The tests/grading.yml file contains errors or is not a valid mapping.",
+    "invalidYamlDescription": "The file tests/grading.yml has format errors. Fix it in the Content tab and come back to this tab.",
     "loading": "Loading profiles...",
-    "errorTitle": "Error loading profiles",
-    "errorDescription": "Could not connect to the service.",
+    "errorTitle": "The execution profiles could not be loaded",
+    "errorDescription": "We could not reach the Sandbox. Check your connection and try again.",
     "retry": "Retry",
     "emptyTitle": "No profiles available",
-    "emptyDescription": "No profiles found.",
+    "emptyDescription": "The Sandbox offers no execution profiles right now. Try again later.",
     "profile": "Execution profile",
     "profilePlaceholder": "Select a profile",
     "configure": "Configure",
@@ -21198,20 +21821,20 @@
       },
       "tests": {
         "title": "Tests",
-        "step1": "A test is a group of tests from the challenge's private tests that are graded together and are worth a score.",
+        "step1": "A test groups challenge tests that are graded together and are worth a part of the 100 points.",
         "step2": "On each submission, the Sandbox runs the tests on the student's code and adds up the score earned in each one.",
         "step3": "The scores of all the tests must add up to exactly 100."
       },
       "scoring": {
         "title": "Scoring mode",
-        "step1": "The scoring mode sets how the test's score is computed from its tests.",
-        "step2": "Proportional: gives the share of the score that matches the passed tests (for example, 3 out of 4 give 75%).",
-        "step3": "All or nothing: gives the full score only if every test passes; if one fails, it gives 0."
+        "step1": "Proportional: the student earns points according to how many methods of the test pass. If 3 of 4 pass, they get 75 %.",
+        "step2": "All or nothing: the test only adds its points if all its methods pass."
       },
       "visibility": {
-        "title": "Visibility for the student",
-        "step1": "It sets how much of this test's result the student sees.",
-        "step2": "It lets you have hidden tests: with \"score only\", the student cannot tell what is checked from the test names."
+        "title": "What the student sees",
+        "step1": "All the detail: they see each method and whether it passed or failed.",
+        "step2": "Only whether it passed or failed: they see the result of the test, without the detail of each method.",
+        "step3": "Only the score: they see how many points they got. Useful for tests you do not want them to be able to guess."
       },
       "id": {
         "title": "ID",
@@ -21220,20 +21843,14 @@
       },
       "classMethods": {
         "title": "Test class and methods",
-        "step1": "The test class is a JUnit class from the private tests of the challenge template.",
-        "step2": "With \"Métodos específicos de una clase\" you choose which @Test methods count for this test; with \"Clase completa\" all the tests of the class run.",
+        "step1": "The test class is a class of the private tests of the challenge template.",
+        "step2": "In \"Methods\" you choose which of that class count for this test.",
         "step3": "If the class is not in the list, you can type its name by hand."
       },
       "limits": {
         "title": "Execution limits",
         "step1": "They are the maximum time and memory each run of the tests gets.",
-        "step2": "You can choose up to the cap the profile allows."
-      },
-      "dryRun": {
-        "title": "Try with the model solution",
-        "step1": "It runs your configuration against the model solution, without saving anything or affecting grades.",
-        "step2": "It is asynchronous: it can take up to a minute, and each challenge has a limit of tries per hour.",
-        "step3": "To publish, the try must score 100/100 with the current configuration."
+        "step2": "Pick one of the preset values or type your own, up to the maximum the profile allows."
       },
       "target": {
         "title": "Execution target",
@@ -21246,38 +21863,43 @@
     "timeoutUnit": "{{ n }} s",
     "memory": "Memory limit",
     "memoryUnit": "{{ n }} MB",
+    "limitOther": "Other",
+    "limitMaxTimeout": "The profile maximum is {{ n }} s.",
+    "limitMaxMemory": "The profile maximum is {{ n }} MB.",
+    "limitMaxHint": "max. {{ n }} {{ unit }}",
+    "limitWholeNumber": "Enter a whole number of 1 or more.",
     "validation": {
-      "profileRequired": "A profile must be selected",
-      "badRequest": "The request is not valid",
-      "forbidden": "You do not have permission to validate the grading",
-      "unavailable": "Could not validate; try again",
+      "profileRequired": "Choose an execution profile.",
+      "badRequest": "The Sandbox could not read the configuration. Check the file tests/grading.yml.",
+      "forbidden": "You do not have permission to validate this configuration in the Sandbox.",
+      "unavailable": "We could not check the configuration with the Sandbox. It is tried again on your next change.",
       "generalTitle": "General configuration errors",
       "executionTitle": "Execution and limits errors",
-      "moreErrors": "There are {{ n }} more errors the Sandbox did not detail. Fix these and validate again.",
-      "moreErrorsOne": "There is 1 more error the Sandbox did not detail. Fix these and validate again."
+      "moreErrors": "There are {{ n }} more errors the Sandbox did not detail. Fix these and they are checked again on their own.",
+      "moreErrorsOne": "There is 1 more error the Sandbox did not detail. Fix these and they are checked again on their own."
     },
     "totals": {
-      "summary": "Tests: {{ n }} · Methods: {{ m }} of 500 · {{ status }}",
-      "complete": "Tests total 100 points.",
-      "missing": "Tests total {{ p }} points. Add {{ n }} points to be able to save.",
-      "missingOne": "Tests total {{ p }} points. Add 1 point to be able to save.",
-      "over": "Tests total {{ p }} points. Reduce {{ n }} points to be able to save.",
-      "overOne": "Tests total {{ p }} points. Reduce 1 point to be able to save.",
-      "overlaps": "Overlaps: {{ value }}",
-      "overlapsNotValidated": "not validated",
+      "complete": "{{ p }} / 100 points",
+      "missing": "{{ p }} / 100 points. {{ n }} more to reach 100",
+      "missingOne": "{{ p }} / 100 points. 1 more to reach 100",
+      "over": "{{ p }} / 100 points. {{ n }} too many: they must add up to 100",
+      "overOne": "{{ p }} / 100 points. 1 too many: they must add up to 100",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
-      "splitEvenly": "Split points evenly",
+      "splitEvenly": "Split evenly",
       "splitNoCards": "Add at least one test to split the points.",
       "splitTooMany": "At most 100 tests (each one is worth at least 1 point)",
-      "overlapsNone": "none",
-      "validate": "Validate",
-      "validating": "Validating…",
-      "validationValid": "The Sandbox validated the configuration: it has no errors.",
-      "validationInvalid": "The Sandbox found {{ n }} errors in the configuration.",
-      "validationInvalidOne": "The Sandbox found 1 error in the configuration.",
-      "counts": "Tests: {{ n }} · Methods: {{ m }} of 500",
-      "validateNeeds100": "The tests must add up to exactly 100 points to be validated."
+      "counts": "{{ tests }} · {{ methods }}",
+      "testsOne": "1 test",
+      "testsMany": "{{ n }} tests",
+      "testsMax": " (maximum)",
+      "methodsOne": "1 method",
+      "methodsMany": "{{ n }} methods",
+      "sandboxValidating": "Sandbox: validating…",
+      "sandboxOk": "Sandbox: no errors",
+      "sandboxOne": "Sandbox: 1 test with errors",
+      "sandboxMany": "Sandbox: {{ n }} tests with errors",
+      "sandboxOverlaps": " · tests repeated across tests: {{ n }}"
     },
     "dryRun": {
       "sectionTitle": "3. Try and publish",
@@ -21356,9 +21978,8 @@
       }
     },
     "testTree": {
-      "classLabel": "Test class",
+      "classLabel": "Test class (required)",
       "classPlaceholder": "Choose a class",
-      "foundInRepo": "Found in the test repository.",
       "manualNotice": "The template has no private test classes (tests/src/test/java); type the names by hand.",
       "classManualHint": "Binary name, for example ar.edu.utn.GraphTest",
       "methodsLabel": "Methods",
@@ -21368,7 +21989,7 @@
       "errors": {
         "classRequired": "Enter the test class.",
         "classInvalid": "The class name is not valid: use Java identifiers separated by dots.",
-        "classNotInTree": "The class is no longer in the test repository",
+        "classNotInTree": "The class is no longer in the challenge tests. Choose another one.",
         "methodsRequired": "Choose at least one method",
         "invalidName": "\"{{ name }}\" is not a valid method name.",
         "duplicate": "\"{{ name }}\" is repeated.",
@@ -21376,8 +21997,9 @@
       }
     },
     "cards": {
-      "sectionTitle": "2. Tests",
+      "sectionTitle": "Tests",
       "defaultName": "Test {{ n }}",
+      "unnamed": "Unnamed",
       "copySuffix": " (copy)",
       "add": "Add test",
       "addMaxReached": "At most 100 tests (each one is worth at least 1 point)",
@@ -21391,12 +22013,9 @@
       "errorCount": "{{ n }} errors",
       "errorCountOne": "1 error",
       "typeUnavailable": "type not available",
-      "moved": "Test {{ n }} moved to position {{ m }} of {{ total }}",
       "actions": {
         "collapse": "Collapse {{ name }}",
         "expand": "Expand {{ name }}",
-        "moveUp": "Move {{ name }} up",
-        "moveDown": "Move {{ name }} down",
         "more": "More actions for {{ name }}",
         "duplicate": "Duplicate",
         "remove": "Remove"
@@ -21405,7 +22024,7 @@
         "name": "Name",
         "id": "ID",
         "idHint": "Generated from the name; once you edit it, it stops following it.",
-        "points": "Score",
+        "points": "Points",
         "scoring": "Scoring mode"
       },
       "scoring": {
@@ -21424,14 +22043,48 @@
         "pointsMin": "The minimum score is 1.",
         "scoringRequired": "Choose a scoring mode.",
         "scoringInvalid": "Choose a valid scoring mode.",
-        "typeUnavailable": "Type not available: the chosen profile no longer offers this test type. Change the profile or remove the test."
-      }
+        "typeUnavailable": "Type not available: the chosen profile no longer offers this test type. Change the profile or remove the test.",
+        "idRetired": "A deleted test used that ID and it cannot be reused.",
+        "generic": "This test has an error."
+      },
+      "fallbackName": "Test"
+    },
+    "cardUi": {
+      "testNumberSr": "Test {{ n }}",
+      "untitled": "Untitled",
+      "noClass": "No class",
+      "pts": "{{ n }} pts",
+      "pt": "1 pt",
+      "errorsCount": "{{ n }} errors",
+      "errorCountOne": "1 error",
+      "groupIdentity": "What test it is",
+      "groupScoring": "How much it is worth",
+      "groupVisibility": "What the student sees",
+      "classLabel": "Test class",
+      "classPlaceholder": "Select a class",
+      "noClassesFound": "No matching classes",
+      "classRequired": "Select a class.",
+      "methodsLegend": "Methods",
+      "methodsCount": "{{ chosen }} of {{ total }}",
+      "selectAll": "Select all",
+      "selectNone": "None",
+      "searchMethodsPlaceholder": "Search method",
+      "searchMethodsLabel": "Search method",
+      "selectClassFirst": "Select a class to see its methods.",
+      "methodUsedBy": "already used in \"{{ name }}\"",
+      "methodUsedByOther": "already used in another test",
+      "classChangedNotice": "Class changed: methods were reset.",
+      "methodsSkippedOne": "Skipped 1 method already used by another test: a method can only belong to one test.",
+      "methodsSkippedMany": "Skipped {{ count }} methods already used by another test: a method can only belong to one test.",
+      "actionDuplicateMax": "Duplicate (maximum of 100 reached)",
+      "actionsMore": "More actions for {{ name }}",
+      "classFieldLabel": "Test class (required)"
     },
     "saveDisabled": {
       "yamlInvalid": "The YAML file is not valid.",
       "needsProfile": "Choose an execution profile.",
-      "cardErrors": "There are errors in the configured tests.",
-      "sandboxInvalid": "The configuration has errors according to Sandbox validation.",
+      "cardErrors": "Fix the errors marked in the tests.",
+      "sandboxInvalid": "The Sandbox found errors in the configuration. Check the marked tests.",
       "sandboxValidating": "Validating configuration against Sandbox…"
     },
     "yamlPanel": {
@@ -21444,7 +22097,16 @@
       "noChanges": "There are no changes against the saved version.",
       "lineSummary": "{{ added }} lines added and {{ removed }} lines removed.",
       "neverPublishedTitle": "There is no saved version yet",
-      "neverPublishedBody": "This challenge has no saved grading.yml file, so there is nothing to compare against. The YAML above is what you are going to save."
+      "neverPublishedBody": "This challenge has no saved grading.yml file, so there is nothing to compare against. The YAML above is what you are going to save.",
+      "valid": "Ready to save",
+      "validWithDiff": "Ready to save: {{ added }} lines added and {{ removed }} removed in the YAML.",
+      "blockedErrorsOne": "This YAML cannot be saved yet: 1 test has errors.",
+      "blockedErrorsMany": "This YAML cannot be saved yet: {{ count }} tests have errors.",
+      "noTests": "No tests. The YAML has no suites yet.",
+      "pointsSum": "Points add up to {{ total }}: they must add up to exactly 100 to save.",
+      "review": "Review",
+      "moreErrors": "...and {{ count }} more",
+      "targetChange": "Execution target: {{ from }} → {{ to }} (not in the YAML: assigned in Sandbox on save)."
     },
     "limitsEdit": {
       "title": "Profile and limits",
@@ -21468,7 +22130,159 @@
       "errorTitle": "The target could not be assigned",
       "saveFailed": "The target could not be saved. Try again.",
       "unavailable": "The chosen target is no longer available. Pick another one and try again."
-    }
+    },
+    "listTools": {
+      "searchPlaceholder": "Name, {{ classNoun }} or {{ methodNoun }}",
+      "searchAriaLabel": "Search tests",
+      "onlyErrors": "Errors only",
+      "showingCount": "Showing {{ shown }} of {{ total }}",
+      "bulkButton": "Apply to all",
+      "bulkMenu": {
+        "ariaLabel": "Actions for all tests",
+        "changeMode": "Change scoring mode…",
+        "changeVisibility": "Change student visibility…"
+      },
+      "addMenu": {
+        "primary": "Add test",
+        "ariaLabel": "More ways to add tests",
+        "byClass": "One for each {{ what }} in the repo…",
+        "byClassMax": "One for each {{ what }} in the repo… (maximum of 100 reached)",
+        "import": "Import from file…",
+        "importMax": "Import from file… (maximum 100 reached)"
+      },
+      "emptySearch": {
+        "title": "No tests match.",
+        "subtitle": "Try a different search query.",
+        "clear": "Clear filters"
+      },
+      "emptyInitial": {
+        "title": "There are no tests yet.",
+        "subtitle": "Each test groups suite tests and is worth a share of the 100 points.",
+        "byClass": "Create one test for each {{ what }} in the repo",
+        "add": "Add a test",
+        "import": "Import from file"
+      },
+      "bulkDialog": {
+        "titleMode": "Change scoring mode",
+        "titleVis": "Change student visibility",
+        "helpModeFiltered": "Applies to filtered tests ({{ count }}).",
+        "helpModeAll": "Applies to all tests ({{ count }}).",
+        "labelMode": "Scoring mode",
+        "labelVis": "Student sees",
+        "okButton": "Apply to {{ count }} {{ testLabel }}",
+        "okButtonEmpty": "Apply",
+        "testSingular": "test",
+        "testPlural": "tests",
+        "cancel": "Cancel"
+      },
+      "byClassDialog": {
+        "title": "Create a test per each {{ what }} in repo",
+        "help": "Creates a test for each {{ what }} you select, with all its {{ methodsLabel }}, proportional scoring and detail visible to the student. Remaining points up to 100 are split equally among new tests. You can adjust them later.",
+        "allExist": "Tests already exist for all {{ classPlural }} in the repository.",
+        "selectAll": "Select all",
+        "selectNone": "Select none",
+        "groupAriaLabel": "Available {{ classPlural }}",
+        "summaryWillCreate": "{{ count }} {{ testLabel }} will be created.",
+        "summaryMustSelect": "Select at least one.",
+        "summaryOver": "Only {{ room }} more fit: the maximum is 100 tests. Deselect {{ excess }}.",
+        "okButton": "Create {{ count }} {{ testLabel }}",
+        "okButtonEmpty": "Create",
+        "cancel": "Cancel"
+      },
+      "importDialog": {
+        "title": "Import tests from file",
+        "help": "Load many tests at once using a .json or .csv file. Each row defines name, {{ classLabel }}, {{ methodsLabel }}, points, scoring, and visibility. No ID required: the system assigns it. If you provide a ref and that test already exists, it updates instead of duplicating so you can re-import the file safely.",
+        "downloadJson": "Download JSON template",
+        "downloadCsv": "Download CSV template",
+        "dropzonePrompt": "Drag a file here or browse from your computer",
+        "replaceWarning": "Data will be replaced for {{ count }} {{ testLabel }} (name, methods, points, mode and visibility). You can undo this afterwards.",
+        "existingSingular": "existing test",
+        "existingPlural": "existing tests",
+        "summaryReady": "{{ count }} {{ testLabel }} ({{ added }} new, {{ updated }} updates)",
+        "summaryOmitted": " · {{ count }} with errors, omitted",
+        "badgeNew": "New",
+        "badgeUpdate": "Updates",
+        "badgeError": "Errors",
+        "tableNumber": "#",
+        "tableName": "Name",
+        "tableClass": "Class",
+        "tableMethods": "Methods",
+        "tablePoints": "Points",
+        "tableStatus": "Status",
+        "okButton": "Import {{ count }} {{ testLabel }}",
+        "okButtonEmpty": "Import",
+        "cancel": "Cancel",
+        "chooseFile": "Choose file",
+        "canUndo": "You can undo it afterwards."
+      },
+      "importErrors": {
+        "fileEmpty": "The file is empty.",
+        "notText": "The file is not text. Use a .json or a .csv file.",
+        "jsonInvalid": "The JSON is not valid: {{ detail }}",
+        "wrongShape": "Expected a list of tests or an object with a \"pruebas\" key.",
+        "noTests": "The file has no tests.",
+        "csvNoNameColumn": "The CSV is missing the \"nombre\" column in its first row.",
+        "tooMany": "With this file there would be {{ total }} tests and the maximum is {{ max }}.",
+        "missingName": "The name is missing.",
+        "badPoints": "Points: enter a whole number of 1 or more.",
+        "badScoring": "Scoring: use \"proporcional\" or \"todo_o_nada\".",
+        "badVisibility": "Visibility: use \"detalle\", \"estado\" or \"puntaje\".",
+        "classMissing": "{{ classLabel }}: «{{ className }}» does not exist in the repo.",
+        "missingMethods": "The methods are missing.",
+        "unknownMethods": "These do not exist in {{ className }}: {{ methods }}.",
+        "repeatedRef": "The reference «{{ ref }}» is repeated in the file.",
+        "overlaps": "Overlaps with «{{ owner }}»: {{ methods }}.",
+        "overlapsUnknown": "Overlaps with another test: {{ methods }}.",
+        "tooLarge": "The file is larger than 1 MB: it does not look like a list of tests.",
+        "unreadable": "The file could not be read."
+      },
+      "undo": {
+        "deleted": "Test «{{ name }}» deleted.",
+        "deletedMultiple": "{{ count }} tests deleted.",
+        "bulkMode": "Changed scoring mode on {{ count }} tests.",
+        "bulkVis": "Changed student visibility on {{ count }} tests.",
+        "imported": "Imported: {{ added }} new and {{ updated }} updated.",
+        "created": "{{ count }} tests created.",
+        "split": "Points distributed equally.",
+        "button": "Undo",
+        "closeAriaLabel": "Close notice",
+        "pendingCount": " ({{ count }} pending)"
+      },
+      "nouns": {
+        "classOne": "class",
+        "classMany": "classes",
+        "fileOne": "file",
+        "fileMany": "files",
+        "methodOne": "method",
+        "methodMany": "methods",
+        "testOne": "test",
+        "testMany": "tests"
+      },
+      "importTemplateFile": "tests-template"
+    },
+    "saveBar": {
+      "regionAria": "Save",
+      "noChanges": "No changes",
+      "ready": "Unsaved changes · Ready to save",
+      "blockedPrefix": "Unsaved changes · ",
+      "blockedErrorsOne": "There is 1 test with errors",
+      "blockedErrorsMany": "There are {{ count }} tests with errors",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "save": "Save",
+      "review": "Review",
+      "toTop": "Back to top",
+      "cannotSaveBlocked": "Cannot save yet: {{ reason }}.",
+      "profileResetLimits": "You changed the profile to {{ profile }}: the limits are now {{ timeout }} s and {{ memory }} MB.",
+      "profileKeptLimits": "You changed the profile to {{ profile }}: the limits stay at {{ timeout }} s and {{ memory }} MB.",
+      "profileAvailableClasses": "Tests with classes this profile does not have are marked with an error.",
+      "profileAvailableFiles": "Tests with files this profile does not have are marked with an error.",
+      "blockedLimits": "Finish editing Profile and limits: apply or cancel the changes",
+      "blockedEmpty": "Add at least one test",
+      "blockedPoints": "Points add up to {{ total }}: they must add up to 100"
+    },
+    "limitOtherTimeout": "Other time limit",
+    "limitOtherMemory": "Other memory limit"
   },
   "studentAttempts": {
     "title": "Student Attempts",
@@ -22485,7 +23299,8 @@
         "SOLVED": "Solved",
         "CLOSED": "Closed",
         "LOCKED": "Locked",
-        "DUPLICATE": "Duplicate"
+        "DUPLICATE": "Duplicate",
+        "HIDDEN": "HIDDEN"
       },
       "badgeFeatured": "Featured",
       "attachments": {
@@ -22518,13 +23333,16 @@
         "locked": "This post is locked.",
         "readOnly": "The community is in read-only mode.",
         "accessDenied": "You do not have permission to perform this action.",
-        "notAuthor": "Only the question author or a teacher can accept a solution."
+        "notAuthor": "Only the question author or a teacher can accept a solution.",
+        "validateFailed": "Could not update teacher validation. Please try again later."
       },
       "report": "Report",
       "reportSent": "Report sent for moderation.",
       "loadMore": "Load more answers",
       "loadingMore": "Loading more answers...",
       "tagsAria": "Post tags",
+      "validateOfficially": "Validate",
+      "unvalidateOfficially": "Remove validation",
       "actions": {
         "postLabel": "Post actions",
         "answerLabel": "Answer actions",
@@ -22909,7 +23727,7 @@
   },
   "grading": {
     "errors": {
-      "YAML_SYNTAX": "The grading.yml file is not valid YAML.",
+      "YAML_SYNTAX": "The grading.yml file is not valid YAML. Fix it in the Content tab.",
       "REQUIRED": "This field is required.",
       "INVALID_FORMAT": "The value does not have the expected format.",
       "TOO_LONG": "It exceeds the maximum of {{ max }}.",
@@ -22925,19 +23743,15 @@
       "OVERLAP": "It overlaps with test {{ otherSuiteIndex }}: the same JUnit test cannot count in two tests.",
       "METHODS_NEED_ONE_CLASS": "To choose methods, the test must have a single class.",
       "POINTS_SUM": "The points add up to {{ actual }} and must add up to {{ expected }}.",
+      "ID_RETIRED": "That id was used by a deleted test and cannot be reused.",
       "UNSPECIFIED": "The Sandbox rejected this value."
     },
     "visibility": {
-      "label": "Visibility for the student",
+      "label": "The student sees",
       "options": {
-        "tests": "Per-test detail",
-        "status": "Status only",
-        "score": "Score only"
-      },
-      "help": {
-        "tests": "Sees each test, passed or not.",
-        "status": "Sees whether the test passed and its score.",
-        "score": "Sees only the score."
+        "tests": "All the detail",
+        "status": "Only whether it passed or failed",
+        "score": "Only the score"
       },
       "summary": {
         "status": "Visibility: status only",
@@ -23395,6 +24209,190 @@
       "tableSummary": "Table containing the identical numeric figures displayed in the chart",
       "valueAxisLabel": "Value axis",
       "categoryAxisLabel": "Categories"
+    }
+  },
+  "wellbeing": {
+    "title": "Student Health Status",
+    "eyebrow": "Personal analytics",
+    "course": {
+      "label": "Current course",
+      "fallback": "Course",
+      "aria": "Current course: {{ course }}"
+    },
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…",
+    "updated": "Updated {{ time }}",
+    "state": {
+      "triste": "Sad",
+      "neutro": "Neutral",
+      "feliz": "Happy"
+    },
+    "stateDescriptor": {
+      "triste": "At risk",
+      "neutro": "Stable",
+      "feliz": "On track"
+    },
+    "summary": {
+      "label": "Overall score",
+      "heading": "Your academic health",
+      "outOf": "out of 100",
+      "weeklyDelta": "{{ points }} this week",
+      "next": {
+        "sad": "You need {{ points }} more points to reach Neutral.",
+        "sadOne": "You need 1 more point to reach Neutral.",
+        "neutral": "You need {{ points }} more points to reach Happy.",
+        "neutralOne": "You need 1 more point to reach Happy.",
+        "happy": "Keep it up."
+      }
+    },
+    "band": {
+      "risk": "At risk",
+      "stable": "Stable",
+      "healthy": "Healthy",
+      "aria": "State scale: At risk, Stable and Healthy"
+    },
+    "weekly": {
+      "title": "Weekly summary",
+      "xp": "XP earned",
+      "activities": "Activities",
+      "attendance": "Attendance",
+      "empty": "The weekly summary will appear when it is available.",
+      "noAttendance": "No attendance data."
+    },
+    "trend": {
+      "title": "Evolution",
+      "heading": "Trend of the last 7 days",
+      "caption": "Wellbeing score of the last 7 days.",
+      "empty": "There is not enough history yet.",
+      "variation": "{{ value }}%"
+    },
+    "balance": {
+      "title": "Quick read",
+      "heading": "Pillar balance",
+      "average": "Average",
+      "above": "{{ count }} of {{ total }} pillars are above the goal.",
+      "aboveOne": "{{ count }} of {{ total }} pillars is above the goal.",
+      "available": "Average of your available pillars.",
+      "aria": "Pillar balance: {{ values }}.",
+      "excluded": "One pillar does not count for now.",
+      "empty": "There are no pillars to chart yet."
+    },
+    "pillars": {
+      "title": "Breakdown",
+      "heading": "The 4 pillars of your health",
+      "caption": "Each pillar contributes independently to the overall score.",
+      "weak": "Focus area",
+      "weight": "Weight {{ percent }}%",
+      "excluded": "Does not count for now",
+      "excludedHint": "Its weight is shared among the other pillars.",
+      "contribution": "Contributes {{ points }} of {{ max }} points"
+    },
+    "components": {
+      "names": {
+        "avance": "Progress",
+        "xp": "Experience / XP",
+        "vidasConstancia": "Lives and consistency",
+        "ia": "AI usage"
+      },
+      "details": {
+        "progress": "{{ passed }} of {{ available }} required challenges",
+        "unlocked": "{{ count }} unlocked challenges",
+        "xpPercentile": "Course percentile {{ percentile }}",
+        "xpTotal": "{{ xp }} XP accumulated",
+        "xpSmallCourse": "Recent XP: {{ recent }}. Course median: {{ median }}.",
+        "lives": "{{ lives }} of {{ max }} hearts",
+        "constancy": "Active streak: {{ weeks }} weeks",
+        "constancyWindow": "{{ active }} of {{ window }} weeks with activity",
+        "aiEvaluations": "{{ count }} tutoring sessions",
+        "aiQuality": "Interaction quality: {{ quality }}"
+      }
+    },
+    "quality": {
+      "baja": "low",
+      "media": "medium",
+      "alta": "high"
+    },
+    "feedback": {
+      "good": "What you are doing well",
+      "improve": "Opportunity to improve",
+      "emptyGood": "No observations for now.",
+      "emptyImprove": "No suggestions for now.",
+      "comparison": "{{ value }}% above average"
+    },
+    "info": {
+      "open": "How your status is calculated",
+      "title": "How is your health status calculated?",
+      "subtitle": "A simple explanation, without technical terms.",
+      "close": "Close explanation",
+      "intro": "You do not need to know anything technical. Here we explain what the platform looks at and how your score is built.",
+      "score": {
+        "title": "Your overall score",
+        "body": "Your status is summarized in a score from 0 to 100. The higher it is, the better your academic situation. It does not depend on a single activity: it combines four pillars of your progress in the course."
+      },
+      "pillars": {
+        "title": "The four pillars",
+        "intro": "Each pillar gets a score from 0 to 100. That score is multiplied by the pillar's weight, which you can see on its card, and the result is what it contributes to the overall score.",
+        "avance": "It looks at how many required challenges you completed out of the total available.",
+        "xp": "It considers the XP you earned and how you compare with the rest of the course.",
+        "vidas": "It considers how many hearts you kept and whether you stayed active week after week.",
+        "ia": "It looks at how much you use the AI Tutor and the quality of those interactions.",
+        "weight": "Each card shows that pillar's weight in your course. A pillar with more weight has more influence on the result."
+      },
+      "combine": {
+        "title": "How they are combined",
+        "body": "The contributions of the four pillars add up to your overall score.",
+        "example": "For example: if a pillar weighs 30% and its score is 80, it contributes 24 points. If it weighs 20% and its score is 60, it contributes 12.",
+        "excluded": "If a pillar does not have enough data yet, it does not count and its weight is shared among the others. That is why the score can change even if you did nothing different."
+      },
+      "states": {
+        "title": "What the states mean",
+        "body": "Depending on your score, your state can be At risk, Stable or Healthy. The screen shows which one you are in and how many points you need for the next one. The state is a guide to support you, not a grade or a penalty."
+      },
+      "updates": {
+        "title": "When it updates",
+        "body": "The calculation uses your activity in the course. The screen shows when it was last updated. If you changed something, use Refresh to see the latest version."
+      },
+      "improve": {
+        "title": "How to improve it",
+        "body": "Completing required challenges, earning experience, staying consistent and using the AI Tutor with clear questions are the most direct ways to improve. The card marked as a focus area shows where to start."
+      },
+      "note": "This status is a guide to support you and does not replace your teachers' feedback."
+    },
+    "pet": {
+      "aria": "Pet: {{ pet }}"
+    },
+    "metric": {
+      "avance": "Progress",
+      "xp": "Experience",
+      "vidasConstancia": "Lives and consistency",
+      "ia": "AI usage"
+    },
+    "radar": {
+      "avance": "Progress",
+      "xp": "XP",
+      "lives": "Lives",
+      "ia": "AI"
+    },
+    "screen": {
+      "loading": "Loading your health status…",
+      "error": {
+        "title": "We could not load your health status",
+        "description": "Try again in a few seconds.",
+        "retry": "Retry"
+      },
+      "forbidden": {
+        "title": "You do not have access to this course",
+        "description": "If you think this is a mistake, contact the course administrator.",
+        "back": "Back to my courses"
+      },
+      "noData": {
+        "title": "There is not enough data yet",
+        "description": "When you have activity in the course, you will see your score and recommendations here."
+      },
+      "archived": {
+        "title": "Archived course",
+        "description": "You are viewing the last saved state. The course is read-only."
+      }
     }
   },
   "challengeCreate": {

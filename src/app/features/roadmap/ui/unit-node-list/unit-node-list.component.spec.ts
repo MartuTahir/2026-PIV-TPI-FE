@@ -217,6 +217,59 @@ describe('UnitNodeListComponent', () => {
     expect(el.querySelector('a')).toBeNull();
   });
 
+  it('says in which unit the blocker is when it is not this one, in the text and in the button', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [
+      {
+        id: 'waiting',
+        type: 'theoretical-challenge',
+        status: 'available',
+        title: 'Quiz',
+        isMandatory: true,
+      },
+    ]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput(
+      'fogged',
+      new Map([
+        ['waiting', { blockerId: 'far', blockerName: 'aaa', blockerUnit: 'Unidad VI - Japon' }],
+      ]),
+    );
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('completá primero «aaa», en Unidad VI - Japon, para llegar');
+    expect(text).toContain('Ir a aaa (Unidad VI - Japon)');
+  });
+
+  it('keeps the plain text when the blocker is in this same unit', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [
+      {
+        id: 'waiting',
+        type: 'theoretical-challenge',
+        status: 'available',
+        title: 'Quiz',
+        isMandatory: true,
+      },
+    ]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput(
+      'fogged',
+      new Map([['waiting', { blockerId: 'near', blockerName: 'aaa' }]]),
+    );
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('completá primero «aaa» para llegar');
+    expect(text).toContain('Ir a aaa');
+    expect(text).not.toContain('(');
+  });
+
   const reasons: NodeBlockReason[] = [
     'prerequisite_pending',
     'content_not_read',

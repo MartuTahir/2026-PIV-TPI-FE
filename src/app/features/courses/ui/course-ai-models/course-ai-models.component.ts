@@ -19,17 +19,18 @@ import {
   FUNCTIONS,
   LlmFunction,
   PersonalKeyActivation,
+  PersonalKeyUse,
 } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
+import { FUNCTION_OF_USE } from '../../../admin/slices/10-llm-models/data-access/personal-key-uses';
 import {
   CourseFunctionState,
   LlmFunctionCardComponent,
 } from '../../../admin/slices/10-llm-models/ui/llm-function-card/llm-function-card.component';
 
-/** The functions whose card carries the controls of a personal key. */
-const PERSONAL_USE_OF: Readonly<Partial<Record<LlmFunction, 'tutor' | 'generator'>>> = {
-  TUTOR: 'tutor',
-  GENERATOR: 'generator',
-};
+/** The personal-key use each function runs: every card carries the controls of one. */
+const PERSONAL_USE_OF = Object.fromEntries(
+  Object.entries(FUNCTION_OF_USE).map(([use, fn]) => [fn, use]),
+) as Readonly<Partial<Record<LlmFunction, PersonalKeyUse>>>;
 
 /** Functions a course may not have: the platform only assigns them when it runs them there. */
 const OPTIONAL_FUNCTIONS: readonly LlmFunction[] = [
@@ -47,8 +48,8 @@ export interface CourseModelCard {
 
 /**
  * "Modelos del curso" for a teacher: the same function cards as the platform screen, read only.
- * Since 2026-10-21 only an ADMIN changes them; a teacher's personal key may answer the tutor (for
- * every student) and what the teacher generates, and the card says so when it does.
+ * Since 2026-10-21 only an ADMIN changes them; a teacher's personal key may answer any function
+ * (for the whole course, or only their own requests for the generator), and the card says so.
  */
 @Component({
   selector: 'app-course-ai-models',
@@ -138,10 +139,12 @@ export class CourseAiModelsComponent {
     if (!use) {
       return null;
     }
-    // The generator of another teacher only answers that teacher's requests: it is not shown.
+    // Every use is one per course except the generator: another teacher's one only answers that
+    // teacher's requests, so it is not shown.
     return (
       this.activations().find(
-        item => item.function === use && item.status === 'ACTIVE' && (use === 'tutor' || item.mine),
+        item =>
+          item.function === use && item.status === 'ACTIVE' && (use !== 'generator' || item.mine),
       ) ?? null
     );
   }

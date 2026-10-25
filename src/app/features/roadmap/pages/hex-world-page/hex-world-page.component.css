@@ -245,7 +245,6 @@
 }
 
 .hud-panel-reading {
-  bottom: 0.5rem;
   display: flex;
   flex-direction: column;
   width: 20rem;

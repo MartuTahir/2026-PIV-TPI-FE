@@ -13,6 +13,7 @@ import { TermsNoticeSyncService } from '../../../auth/data-access/terms-notice-s
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
+import { AccountLinksState } from '../../data-access/account-links.state';
 import { ProfileService } from '../../data-access/profile.service';
 import { NotificationPreferenceKey } from '../../data-access/notification-preferences.service';
 import { TermsService } from '../../../auth/data-access/terms.service';
@@ -206,6 +207,29 @@ describe('ProfilePageComponent logout confirmation', () => {
     tab?.click();
     fixture.detectChanges();
   }
+
+  it('hands the /me it read to the Google and backup-email panels instead of letting them read it again', () => {
+    const page = fixture.componentInstance as unknown as { retryMe(): void };
+    profileMe.mockReturnValueOnce(
+      of({
+        ...me,
+        secondaryEmail: 'ana@gmail.com',
+        googleLinked: true,
+        googleEmail: 'ana@gmail.com',
+      }),
+    );
+    page.retryMe();
+    fixture.detectChanges();
+    profileMe.mockClear();
+
+    openSecurityTab();
+
+    const links = TestBed.inject(AccountLinksState);
+    expect(links.secondaryEmail()).toBe('ana@gmail.com');
+    expect(links.googleLinked()).toBe(true);
+    expect(links.googleEmail()).toBe('ana@gmail.com');
+    expect(profileMe).not.toHaveBeenCalled();
+  });
 
   function clickButton(text: string): void {
     findButton(text)?.click();
