@@ -6248,10 +6248,6 @@
           "VISIBLE": "Lance visível",
           "BLIND": "Lance cego"
         },
-        "modeShort": {
-          "VISIBLE": "Visível",
-          "BLIND": "Cego"
-        },
         "sort": {
           "schedule": "Fechar para abrir ou fechar",
           "updated": "Última edição",
@@ -6291,7 +6287,6 @@
           "hidden": "Escondido até fechar",
           "hiddenShort": "Oculto",
           "none": "Ainda sem ofertas",
-          "noneShort": "Nenhuma oferta",
           "deserted": "ninguém deu lance"
         },
         "base": "Base: {{ amount }}",
@@ -6303,15 +6298,6 @@
         "notScheduled": "Não programado",
         "countdown": "Tempo restante",
         "countdownEnded": "Fechando",
-        "table": {
-          "caption": "Leilões",
-          "lot": "Lote",
-          "status": "Estado",
-          "mode": "Modalidade",
-          "best": "Melhor oferta",
-          "ends": "Fechando",
-          "actions": "Ações"
-        },
         "actions": {
           "openNow": "Abra agora",
           "schedule": "Cronograma",
@@ -6319,7 +6305,8 @@
           "discard": "Descartar rascunho",
           "detail": "Ver detalhes",
           "cancel": "Cancelar leilão",
-          "cancelShort": "Cancelar"
+          "cancelShort": "Cancelar",
+          "rowLabel": "{{ action }}: {{ name }}"
         },
         "modals": {
           "openTitle": "Abrir leilão agora?",
