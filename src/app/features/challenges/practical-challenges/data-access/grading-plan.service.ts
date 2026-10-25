@@ -127,14 +127,14 @@ export class GradingPlanService {
     });
   }
 
-  /** Criteria of the catalog that apply to `language`; disabled while no language is given. */
-  catalog(language: () => string | undefined): HttpResourceRef<CriteriaCatalog | undefined> {
-    return this.http.resource<CriteriaCatalog>(() => {
-      const code = language();
-      return code
-        ? { url: criteriaCatalogEndpoint(), params: { language: code }, context: silent() }
-        : undefined;
-    });
+  /**
+   * The closed catalog of criteria. It is asked WITHOUT a language (as the legacy rubric does): the
+   * criteria a language cannot grade stay listed and the screen explains why from `support`.
+   */
+  catalog(needed: () => boolean): HttpResourceRef<CriteriaCatalog | undefined> {
+    return this.http.resource<CriteriaCatalog>(() =>
+      needed() ? { url: criteriaCatalogEndpoint(), context: silent() } : undefined,
+    );
   }
 
   /** Ready-made levels of `language`, offered as starting points. */

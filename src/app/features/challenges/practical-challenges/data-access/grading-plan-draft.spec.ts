@@ -1,11 +1,14 @@
 import {
   countPlanChanges,
+  evaluationOrder,
   locateServerIssues,
+  pendingPlanChanges,
   planNavItems,
   publishPreview,
   validatePlan,
 } from './grading-plan-draft';
 import { GradingPlanDocument, GradingPlanItem } from './grading-plan.models';
+import { CatalogCriterion } from './rubric-document.models';
 
 const system = (
   itemId: string,
@@ -103,7 +106,7 @@ describe('validatePlan', () => {
   });
 
   it('flags repeated item ids', () => {
-    expect(keysOf(documentOf([system('a', 50), system('a', 50)]))).toEqual([
+    expect(keysOf(documentOf([system('a', 50), system('a', 50, { refId: 'OTHER' })]))).toEqual([
       'item:1:null:duplicateItem',
     ]);
   });
@@ -212,5 +215,85 @@ describe('publishPreview', () => {
       activatesNow: false,
       aiItemIds: ['names'],
     });
+  });
+});
+
+describe('validatePlan with the catalog and the language', () => {
+  const criterion: CatalogCriterion = {
+    id: 'short_functions',
+    name: 'Short functions',
+    description: 'd',
+    defaultImportance: 'HIGH',
+    params: [{ id: 'max_statements', type: 'INTEGER', name: 'Max', help: '', min: 5, max: 200 }],
+    support: [
+      { language: 'JAVA', applicability: 'APPLICABLE' },
+      { language: 'JAVASCRIPT', applicability: 'NOT_APPLICABLE', reason: 'no' },
+    ],
+  };
+  const catalog = new Map([[criterion.id, criterion]]);
+  const catalogItem = (params: Record<string, unknown>): GradingPlanItem =>
+    system('short_functions', 100, {
+      refType: 'CATALOG_CRITERION',
+      refId: 'short_functions',
+      configuration: { label: '', description: '', params },
+    });
+  const keys = (document: GradingPlanDocument, language = 'JAVA'): string[] =>
+    validatePlan(document, { language, catalog, applicableDimensions: ['correctness'] }).map(
+      issue => `${issue.index}:${issue.field}:${issue.key}`,
+    );
+
+  it('accepts a parameter inside the range the catalog announces', () => {
+    expect(keys(documentOf([catalogItem({ maxStatements: 25 })]))).toEqual([]);
+  });
+
+  it('flags a parameter out of range or that is not a number, on its own field', () => {
+    expect(keys(documentOf([catalogItem({ maxStatements: 999 })]))).toEqual([
+      '0:param:max_statements:paramRange',
+    ]);
+    expect(keys(documentOf([catalogItem({ maxStatements: 'abc' })]))).toEqual([
+      '0:param:max_statements:paramInvalid',
+    ]);
+  });
+
+  it('flags a criterion the language cannot grade and a dimension it does not weigh', () => {
+    expect(keys(documentOf([catalogItem({})]), 'JAVASCRIPT')).toEqual([
+      '0:null:criterionNotApplicable',
+    ]);
+    expect(keys(documentOf([system('style', 100)]))).toEqual(['0:null:dimensionNotApplicable']);
+  });
+
+  it('flags the same source, type and reference twice', () => {
+    const twice = documentOf([
+      system('a', 50, { refId: 'CORRECTNESS' }),
+      system('b', 50, { refId: 'CORRECTNESS' }),
+    ]);
+    expect(validatePlan(twice).map(issue => `${issue.index}:${issue.key}`)).toEqual([
+      '1:duplicateRef',
+    ]);
+  });
+});
+
+describe('server issues on parameters and evaluation order', () => {
+  it('places an error of a catalog parameter on that parameter', () => {
+    const [located] = locateServerIssues([
+      { field: 'document.items[1].configuration.params.max_statements', code: 'X' },
+    ]);
+    expect(`${located.index}:${located.field}`).toBe('1:param:max_statements');
+  });
+
+  it('orders items by priority, the higher first, sharing the place on a tie', () => {
+    const order = evaluationOrder([
+      system('a', 30, { priority: 3 }),
+      system('b', 30, { priority: 1 }),
+      system('c', 40, { priority: 3 }),
+    ]);
+    expect([order.get('a'), order.get('b'), order.get('c')]).toEqual([1, 3, 1]);
+  });
+});
+
+describe('new plans', () => {
+  it('counts the starting plan of a challenge with no saved plan as a pending change', () => {
+    expect(pendingPlanChanges(documentOf([]), documentOf([]), false)).toBe(1);
+    expect(pendingPlanChanges(documentOf([]), documentOf([]), true)).toBe(0);
   });
 });

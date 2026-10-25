@@ -6,7 +6,8 @@ import { snakeToCamel } from '../../../../core/utils/case-converter.util';
 import { GradingPlanDocument, GradingPlanItem, planWeightsTotal } from './grading-plan.models';
 import { roundWeight } from './llm-grading-rubric.models';
 import { PlanItem } from './plan-items';
-import { RubricIssue } from './rubric-document.models';
+import { CatalogCriterion, CatalogParam, RubricIssue, paramKey } from './rubric-document.models';
+import { criterionSupport } from './rubric-draft';
 
 /** Tones the sidebar tells the items apart with. */
 const TONES = 9;
@@ -27,13 +28,88 @@ export interface PlanIssue {
 
 const inRange = (value: number): boolean => Number.isFinite(value) && value >= 0 && value <= 100;
 
+/** What the checks know about the challenge: its language and the catalog of criteria. */
+export interface PlanContext {
+  readonly language?: string;
+  /** Criteria of the closed catalog by id. */
+  readonly catalog?: ReadonlyMap<string, CatalogCriterion>;
+  /** Dimensions the language weighs, lowercase. */
+  readonly applicableDimensions?: readonly string[];
+}
+
+type AddIssue = (
+  target: PlanIssue['target'],
+  index: number | null,
+  field: string | null,
+  key: string,
+  params?: PlanIssue['params'],
+) => void;
+
+/** Checks one parameter value against what the catalog announces; null when it is fine. */
+function paramProblem(param: CatalogParam, value: unknown): 'paramRange' | 'paramInvalid' | null {
+  if (value === undefined || value === null) return null;
+  if (param.type === 'INTEGER' || param.type === 'DECIMAL') {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return 'paramInvalid';
+    if (param.type === 'INTEGER' && !Number.isInteger(value)) return 'paramInvalid';
+    const outside =
+      (param.min !== undefined && value < param.min) ||
+      (param.max !== undefined && value > param.max);
+    return outside ? 'paramRange' : null;
+  }
+  if (param.type === 'TEXT_LIST') {
+    if (!Array.isArray(value)) return 'paramInvalid';
+    const outside =
+      (param.min !== undefined && value.length < param.min) ||
+      (param.max !== undefined && value.length > param.max);
+    return outside ? 'paramRange' : null;
+  }
+  return null;
+}
+
+/** The checks that need the language or the catalog: applicability and parameter ranges. */
+function checkReference(
+  entry: GradingPlanItem,
+  index: number,
+  context: PlanContext,
+  add: AddIssue,
+): void {
+  if (entry.refType === 'DIMENSION') {
+    const applicable = context.applicableDimensions;
+    if (applicable && !applicable.includes(entry.refId.toLowerCase())) {
+      add('item', index, null, 'dimensionNotApplicable');
+    }
+    return;
+  }
+  const criterion =
+    entry.refType === 'CATALOG_CRITERION' ? context.catalog?.get(entry.refId) : undefined;
+  if (!criterion) return;
+  if (
+    context.language &&
+    criterionSupport(criterion, context.language).applicability === 'NOT_APPLICABLE'
+  ) {
+    add('item', index, null, 'criterionNotApplicable');
+  }
+  for (const param of criterion.params) {
+    const problem = paramProblem(param, entry.configuration.params[paramKey(param.id)]);
+    if (problem) {
+      add('item', index, `param:${param.id}`, problem, {
+        min: param.min ?? 0,
+        max: param.max ?? 0,
+      });
+    }
+  }
+}
+
 /**
  * The checks the backend makes before it answers a generic 400, so each reason shows next to its
  * field: weights, total, unique ids, texts of AI items, minimums and the threshold.
  * @param document the plan as it would be sent
  * @returns every issue found, in the order the screen shows them; empty when it can be saved
  */
-export function validatePlan(document: GradingPlanDocument): readonly PlanIssue[] {
+export function validatePlan(
+  document: GradingPlanDocument,
+  context: PlanContext = {},
+): readonly PlanIssue[] {
   const issues: PlanIssue[] = [];
   const add = (
     target: PlanIssue['target'],
@@ -49,9 +125,14 @@ export function validatePlan(document: GradingPlanDocument): readonly PlanIssue[
   if (!inRange(document.passingThreshold)) add('threshold', null, null, 'thresholdRange');
 
   const ids = new Set<string>();
+  const refs = new Set<string>();
   document.items.forEach((entry, index) => {
     if (ids.has(entry.itemId)) add('item', index, null, 'duplicateItem');
     ids.add(entry.itemId);
+    const ref = `${entry.source}:${entry.refType}:${entry.refId}`;
+    if (refs.has(ref)) add('item', index, null, 'duplicateRef');
+    refs.add(ref);
+    checkReference(entry, index, context, add);
     if (!(entry.weight > 0 && entry.weight <= 100)) add('item', index, 'weight', 'weightRange');
     else if (roundWeight(entry.weight) !== entry.weight)
       add('item', index, 'weight', 'weightDecimals');
@@ -84,7 +165,9 @@ const SECTION_PATH = /^document\.instruction_sections\[(\d+)\](?:\.(.+))?$/;
 /** The field a path remainder names: `configuration.label` is the `label` field. */
 function fieldOf(rest: string | undefined): string | null {
   if (!rest) return null;
-  const parts = rest.split('.').map(part => snakeToCamel(part.replace(/\[\d+\]/g, '')));
+  const raw = rest.split('.').map(part => part.replace(/\[\d+\]/g, ''));
+  if (raw[0] === 'configuration' && raw[1] === 'params' && raw[2]) return `param:${raw[2]}`;
+  const parts = raw.map(part => snakeToCamel(part));
   return parts[0] === 'configuration' ? (parts[1] ?? null) : parts[0];
 }
 
@@ -112,6 +195,29 @@ export function locateServerIssues(errors: readonly RubricIssue[]): readonly Pla
 
 const sameParams = (a: GradingPlanItem, b: GradingPlanItem): boolean =>
   JSON.stringify(a.configuration.params) === JSON.stringify(b.configuration.params);
+
+/**
+ * How many things differ from the base document. A challenge with no saved plan counts its starting
+ * plan as one change, so the page can save it as it comes.
+ */
+export function pendingPlanChanges(
+  base: GradingPlanDocument,
+  draft: GradingPlanDocument,
+  hasStored: boolean,
+): number {
+  const changes = countPlanChanges(base, draft);
+  return hasStored ? changes : Math.max(changes, 1);
+}
+
+/** Place of each item when the plan is graded: the higher the priority, the earlier; ties share it. */
+export function evaluationOrder(items: readonly GradingPlanItem[]): ReadonlyMap<string, number> {
+  return new Map(
+    items.map(entry => [
+      entry.itemId,
+      1 + items.filter(other => other.priority > entry.priority).length,
+    ]),
+  );
+}
 
 /** How many things differ from the base document; the page shows it in its header. */
 export function countPlanChanges(base: GradingPlanDocument, draft: GradingPlanDocument): number {

@@ -89,20 +89,20 @@ describe('GradingPlanService', () => {
   it('keeps every read disabled until its id or language is given', () => {
     const api = service();
     api.state(() => undefined);
-    api.catalog(() => undefined);
+    api.catalog(() => false);
     api.presets(() => undefined);
     expect(callbacks.map(callback => callback())).toEqual([undefined, undefined, undefined]);
   });
 
-  it('reads the plan and the catalog of the language without the global toast', () => {
+  it('reads the plan and the whole catalog without the global toast', () => {
     const api = service();
     api.state(() => 'c-1');
-    api.catalog(() => 'JAVA');
+    api.catalog(() => true);
     const [plan, catalog] = callbacks.map(callback => callback() as HttpResourceRequest);
     expect(plan.url).toBe('/practical-challenge/challenges/c-1/grading-plan');
     expect(plan.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(catalog.url).toBe('/practical-challenge/criteria-catalog');
-    expect(catalog.params).toEqual({ language: 'JAVA' });
+    expect(catalog.params).toBeUndefined();
   });
 
   it('saves with the candidate it started from and the whole document', async () => {

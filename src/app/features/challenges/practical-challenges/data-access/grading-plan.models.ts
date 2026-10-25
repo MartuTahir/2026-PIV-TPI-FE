@@ -192,6 +192,7 @@ export function newDimensionItem(
 export function newCatalogItem(
   criterion: PlanCatalogCriterion,
   used: readonly string[],
+  params: Readonly<Record<string, unknown>> = {},
 ): GradingPlanItem {
   return {
     itemId: planItemId(criterion.id, used),
@@ -201,7 +202,7 @@ export function newCatalogItem(
     weight: PLAN_NEW_ITEM_WEIGHT,
     priority: 1,
     minimum: null,
-    configuration: { label: criterion.name, description: criterion.description, params: {} },
+    configuration: { label: criterion.name, description: criterion.description, params },
   };
 }
 

@@ -118,3 +118,12 @@ describe('grading plan models', () => {
     expect(adjustPlanWeights([item('a', 0)]).map(entry => entry.weight)).toEqual([0]);
   });
 });
+
+describe('catalog items', () => {
+  it('start with the parameters the caller gives', () => {
+    const entry = newCatalogItem({ id: 'short_functions', name: 'S', description: 'd' }, [], {
+      maxStatements: 25,
+    });
+    expect(entry.configuration.params).toEqual({ maxStatements: 25 });
+  });
+});
