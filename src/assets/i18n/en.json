@@ -6804,8 +6804,8 @@
       },
       "errors": {
         "forwardOnly": "This quiz is forward only: an answer that is already fixed cannot be changed or cleared.",
-        "save": "The draft could not be saved.",
-        "submit": "The attempt could not be submitted.",
+        "save": "We could not save your answers. Check your connection and try again.",
+        "submit": "We could not submit the attempt. Check your connection and try again; what you already saved is kept.",
         "notFound": "This attempt does not exist. Open it again from the challenge.",
         "forbidden": "This attempt does not belong to you.",
         "generic": "The theoretical challenges service did not respond.",
