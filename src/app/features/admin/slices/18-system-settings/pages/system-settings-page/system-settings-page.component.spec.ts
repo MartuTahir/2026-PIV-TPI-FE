@@ -70,6 +70,7 @@ describe('SystemSettingsPageComponent', () => {
       capabilitiesResource: vi.fn().mockReturnValue({
         value: signal([]),
         isLoading: signal(false),
+        status: signal('idle'),
         error: signal(undefined),
         reload: vi.fn(),
       }),
