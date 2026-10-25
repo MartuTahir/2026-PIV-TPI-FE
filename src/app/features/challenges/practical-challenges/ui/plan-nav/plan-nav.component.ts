@@ -113,6 +113,12 @@ const NARROW_QUERY = '(width <= 1000px)';
                     }
                     @if (!item.applicable) {
                       <span class="meta">{{ 'rubricAuthoring.plan.notApplicable' | t }}</span>
+                    } @else if (item.minimum !== null && item.minimum !== undefined) {
+                      <span class="meta">
+                        {{
+                          'rubricAuthoring.plan.minimumMeta' | t: { value: format()(item.minimum) }
+                        }}
+                      </span>
                     } @else if (item.count !== undefined) {
                       <span class="meta" [class.meta-missing]="item.count === 0">
                         {{

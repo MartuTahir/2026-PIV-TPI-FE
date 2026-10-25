@@ -19170,7 +19170,8 @@
       "minimumTitle": "Mínimo para aprobar",
       "minimumNote": "Lo define la base de la rúbrica y acá no se cambia.",
       "approveTitle": "Para aprobar",
-      "approveNote": "Se mide sobre la corrección. Cada área aporta su % de la nota."
+      "approveNote": "Se mide sobre la corrección. Cada área aporta su % de la nota.",
+      "minimumMeta": "Mínimo {{ value }} %"
     },
     "notApplicable": "Este lenguaje no evalúa esta dimensión. No aporta peso a la nota.",
     "style": {
@@ -19386,7 +19387,102 @@
       "CRITERION_PARTIAL": "Un criterio activo cubre solo una parte de su significado en este lenguaje.",
       "generic": "Revisá este dato."
     },
-    "saveInvalid": "La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar."
+    "saveInvalid": "La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar.",
+    "gradingPlan": {
+      "title": "Plan de evaluación",
+      "intro": "Un solo plan con lo que corrige el sistema y lo que corrige la IA. Los pesos son porcentajes de la nota final y tienen que sumar exactamente 100 %. Al guardar se crea una versión candidata: se activa sola si ninguna evaluación de IA espera que apruebes su prompt.",
+      "conflict": "El plan cambió mientras lo editabas. Cargamos la versión actual: revisala y volvé a guardar.",
+      "invalidDetail": "Los pesos, las referencias, los parámetros o el lenguaje del plan no son válidos. Revisá que los pesos sumen 100 % y que cada evaluación aplique al lenguaje del desafío.",
+      "threshold": {
+        "label": "Nota para aprobar",
+        "hint": "Nota final (0 a 100) que hay que alcanzar para aprobar."
+      },
+      "preset": {
+        "replaces": "Elegir un nivel reemplaza las evaluaciones del plan. Podés descartarlo antes de guardar."
+      },
+      "status": {
+        "ok": "Sin problemas para revisar: el plan se puede guardar.",
+        "issues": "Para revisar antes de guardar: {{ count }}."
+      },
+      "state": {
+        "active": "Activo: versión {{ version }}",
+        "noActive": "Todavía no hay una versión activa",
+        "candidate": "Candidata: versión {{ version }}",
+        "waitingTitle": "La versión guardada espera la aprobación de la IA",
+        "waitingBody": "Todavía no se activa: faltan aprobar {{ count }} prompts de las evaluaciones de IA. Los intentos nuevos siguen usando la versión activa."
+      },
+      "publish": {
+        "title": "Qué pasa al guardar",
+        "activates": "Se activa ahora mismo: los intentos nuevos van a usar este plan.",
+        "waits": "Queda como candidata y no se activa hasta que apruebes el prompt de: {{ items }}. Después de guardar vas a poder revisarlos y aprobarlos acá."
+      },
+      "saved": {
+        "active": "Plan guardado y activado",
+        "waiting": "Plan guardado como candidato: falta aprobar los prompts de la IA"
+      },
+      "add": {
+        "open": "Agregar evaluación",
+        "title": "Agregar evaluación",
+        "subtitle": "Sumá algo más para corregir. Después ajustás su peso.",
+        "kind": "¿Qué querés agregar?",
+        "kinds": {
+          "dimension": "Dimensión",
+          "catalog": "Criterio del catálogo",
+          "ai": "Criterio de IA"
+        },
+        "add": "Agregar",
+        "alreadyAdded": "Ya está en el plan",
+        "notApplicable": "Este lenguaje no evalúa esta dimensión",
+        "noCatalog": "No hay criterios del catálogo para este lenguaje.",
+        "full": "El plan llegó al máximo de evaluaciones.",
+        "aiHint": "La IA corrige este criterio leyendo el código. Escribí qué tiene que mirar: el estudiante ve el nombre y la descripción."
+      },
+      "item": {
+        "absolute": "Porcentaje de la nota final",
+        "minimum": "Mínimo para aprobar",
+        "minimumHint": "Si queda por debajo de este valor (0 a 100), el intento no aprueba. Vacío: sin mínimo.",
+        "noMinimum": "Sin mínimo",
+        "advanced": "Peso exacto y prioridad",
+        "advancedSummary": "Peso {{ weight }} % · prioridad {{ priority }}",
+        "weightExact": "Peso exacto",
+        "weightHint": "Hasta dos decimales. Todos los pesos suman 100 %.",
+        "priority": "Prioridad",
+        "priorityHint": "Número entero desde 1. Las más altas se corrigen primero.",
+        "noParams": "Esta evaluación no tiene parámetros para configurar.",
+        "remove": "Quitar del plan"
+      },
+      "prompt": {
+        "title": "Prompt de la IA",
+        "pending": "Falta aprobar",
+        "approved": "Aprobado",
+        "note": "Esto es lo que recibe la IA para corregir. Revisalo: al aprobarlo se aprueba exactamente esta versión.",
+        "system": "Instrucciones del sistema",
+        "input": "Datos de entrada",
+        "schema": "Formato de la respuesta",
+        "template": "Plantilla {{ version }}",
+        "approvedBy": "por {{ by }}",
+        "approve": "Aprobar prompt",
+        "approving": "Aprobando…",
+        "approvedToast": "Prompt aprobado",
+        "approveError": "No se pudo aprobar el prompt. Volvé a intentar.",
+        "loadFailed": "No se pudo cargar el prompt para revisarlo."
+      },
+      "validation": {
+        "noItems": "El plan necesita al menos una evaluación.",
+        "weightTotal": "Los pesos suman {{ total }} % y tienen que sumar exactamente 100 %.",
+        "weightRange": "El peso tiene que ser mayor que 0 y hasta 100.",
+        "weightDecimals": "El peso admite hasta dos decimales.",
+        "minimumRange": "El mínimo tiene que estar entre 0 y 100.",
+        "thresholdRange": "La nota para aprobar tiene que estar entre 0 y 100.",
+        "priorityInvalid": "La prioridad es un número entero desde 1.",
+        "labelRequired": "Falta el nombre del criterio.",
+        "descriptionRequired": "Falta la descripción del criterio.",
+        "duplicateItem": "Hay dos evaluaciones con el mismo identificador.",
+        "sectionTitleRequired": "Falta el título de la sección.",
+        "sectionContentRequired": "Falta el contenido de la sección.",
+        "server": "El servidor no aceptó este dato. Revisalo y volvé a guardar."
+      }
+    }
   },
   "challengeProvisioning": {
     "creatingTitle": "Creando el repositorio en GitHub…",

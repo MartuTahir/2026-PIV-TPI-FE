@@ -7,6 +7,8 @@ import { afterEach, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
 
+import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
+import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import {
   GradingEvaluator,
@@ -833,5 +835,74 @@ describe('RubricAuthoringTabComponent', () => {
       expect(rows.length).toBe(storedLlmRubric.criteria.length + 1);
       expect(rows[rows.length - 1].textContent).toContain('Instrucciones para la IA');
     });
+  });
+});
+
+describe('RubricAuthoringTabComponent with the grading plan flag on', () => {
+  const plan = {
+    candidate: null,
+    active: null,
+    pendingPromptItemIds: [] as string[],
+  };
+  const resource = (value: unknown): object => ({
+    hasValue: () => value !== undefined,
+    value: () => value,
+    error: () => undefined,
+    reload: vi.fn(),
+    set: vi.fn(),
+  });
+  const legacy = {
+    select: vi.fn((_id?: string) => undefined),
+    document: resource(undefined),
+    catalog: resource(undefined),
+  };
+  const llm = { evaluator: vi.fn((_id?: () => unknown) => resource(undefined)) };
+  const planApi = {
+    state: vi.fn(() => resource(plan)),
+    catalog: vi.fn(() => resource(undefined)),
+    presets: vi.fn(() => resource(undefined)),
+    save: vi.fn(() => of(plan)),
+  };
+  let fixture: ComponentFixture<RubricAuthoringTabComponent>;
+
+  beforeEach(() => {
+    legacy.select.mockClear();
+    llm.evaluator.mockClear();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: GRADING_PLAN_ENABLED, useValue: true },
+        { provide: RubricAuthoringService, useValue: legacy },
+        { provide: LlmGradingRubricService, useValue: llm },
+        { provide: GradingPlanService, useValue: planApi },
+        { provide: ToastService, useValue: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } },
+        provideSpanishI18n(),
+        provideFakeLanguageCatalog(),
+      ],
+    });
+    fixture = TestBed.createComponent(RubricAuthoringTabComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.componentRef.setInput('aiEnabled', true);
+    fixture.detectChanges();
+  });
+
+  it('edits the plan, with no evaluator switch and no legacy request', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-grading-plan-tab')).not.toBeNull();
+    expect(host.querySelector('.evaluator')).toBeNull();
+    expect(host.querySelector('app-rubric-editor')).toBeNull();
+    expect(legacy.select.mock.calls.every(([id]) => id === undefined)).toBe(true);
+    const evaluatorIds = llm.evaluator.mock.calls as unknown as (() => unknown)[][];
+    expect(evaluatorIds.every(([id]) => id() === undefined)).toBe(true);
+  });
+
+  it('keeps the public API the page header uses, answered by the plan', () => {
+    const tab = fixture.componentInstance;
+    expect(tab.pendingChanges()).toBe(0);
+    expect(tab.isDirty()).toBe(false);
+    expect(tab.isSaving()).toBe(false);
+    // An empty challenge may store the starting plan as it comes.
+    expect(tab.canSaveChanges()).toBe(true);
+    tab.saveChanges();
+    expect(planApi.save).toHaveBeenCalled();
   });
 });

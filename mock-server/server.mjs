@@ -170,8 +170,11 @@ const deepKeys = (value, rename) =>
 // snake_case too: the runs page reads them raw and the models page lets the front convert them.
 const CALIBRATION_WIRE =
   /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
+// The prompts of the grading plan carry free JSON (input and schema) that the front reads raw.
+const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
 app.use((req, res, next) => {
   if (CALIBRATION_WIRE.test(req.path)) return next();
+  if (PLAN_PROMPTS_WIRE.test(req.path)) return next();
   if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);
   const json = res.json.bind(res);
   res.json = body => json(deepKeys(body, toCamel));

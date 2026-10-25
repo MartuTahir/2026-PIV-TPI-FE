@@ -26,6 +26,8 @@ export interface PlanItem {
   readonly tone: number;
   /** The label is the teacher's or server's own text, not a translation key (system items). */
   readonly literal?: boolean;
+  /** Minimum (0 to 100) the item has to reach, shown under its share. */
+  readonly minimum?: number | null;
   /** Private instruction sections, only for the instructions row. */
   readonly count?: number;
 }

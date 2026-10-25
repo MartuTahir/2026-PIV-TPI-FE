@@ -96,6 +96,12 @@ describe('validatePlan', () => {
     ]);
   });
 
+  it('flags a priority that is not a whole number from 1', () => {
+    expect(
+      keysOf(documentOf([system('a', 50, { priority: 0 }), system('b', 50, { priority: 1.5 })])),
+    ).toEqual(['item:0:priority:priorityInvalid', 'item:1:priority:priorityInvalid']);
+  });
+
   it('flags repeated item ids', () => {
     expect(keysOf(documentOf([system('a', 50), system('a', 50)]))).toEqual([
       'item:1:null:duplicateItem',

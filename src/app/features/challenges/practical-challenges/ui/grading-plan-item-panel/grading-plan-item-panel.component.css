@@ -1,0 +1,97 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+
+/* Name and what it is on the left, the weight control on the right (stacked when narrow). */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4, 1rem);
+  padding: var(--space-3, 0.75rem) 0 var(--space-4, 1rem);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.id {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-width: min(100%, 16rem);
+}
+
+.name {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-h2);
+  line-height: 1.2;
+}
+
+.desc,
+.line {
+  margin: 0 0 0.25rem;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.controls {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: var(--space-3, 0.75rem);
+}
+
+.fields {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.fields-row {
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+
+.params {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.params dt {
+  color: var(--tpi-text-secondary);
+}
+
+.params dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 0.5rem);
+  padding-top: var(--space-3, 0.75rem);
+}
+
+.issue {
+  margin: 0;
+  color: var(--tpi-danger);
+  font-size: var(--fs-small);
+}

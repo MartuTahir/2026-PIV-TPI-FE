@@ -55,6 +55,9 @@ export function validatePlan(document: GradingPlanDocument): readonly PlanIssue[
     if (!(entry.weight > 0 && entry.weight <= 100)) add('item', index, 'weight', 'weightRange');
     else if (roundWeight(entry.weight) !== entry.weight)
       add('item', index, 'weight', 'weightDecimals');
+    if (!Number.isInteger(entry.priority) || entry.priority < 1) {
+      add('item', index, 'priority', 'priorityInvalid');
+    }
     if (entry.minimum !== null && !inRange(entry.minimum))
       add('item', index, 'minimum', 'minimumRange');
     if (entry.source === 'NON_DETERMINISTIC') {
@@ -180,6 +183,7 @@ export function planNavItems(
         : entry.configuration.label || entry.refId,
       literal: !dimension,
       share: entry.weight,
+      minimum: entry.minimum,
       applicable: true,
       hasIssues: flagged(index),
       tone: index % TONES,
