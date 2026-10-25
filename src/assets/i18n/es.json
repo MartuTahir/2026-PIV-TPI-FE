@@ -20473,24 +20473,50 @@
     "saved": "Respuesta guardada: {{ text }}"
   },
   "rubricAuthoring": {
+    "plan": {
+      "title": "Tu plan",
+      "groupSystem": "Las corrige el sistema",
+      "groupAi": "Las corrige la IA",
+      "instructions": "Instrucciones para la IA",
+      "assigned": "Peso asignado",
+      "assignedValue": "{{ total }} % de 100 %",
+      "over": "Sobran {{ n }} %",
+      "under": "Faltan {{ n }} %",
+      "adjust": "Ajustar a 100 %",
+      "review": "Revisar",
+      "notApplicable": "No aplica a este lenguaje",
+      "collapse": "Contraer el plan",
+      "expand": "Expandir el plan",
+      "looksAt": "Qué mira",
+      "untitled": "Criterio sin nombre",
+      "sections": "{{ count }} secciones",
+      "noSections": "Sin secciones todavía",
+      "weightLabel": "Peso en el resultado",
+      "relative": "Peso relativo {{ position }}",
+      "weightDown": "Bajar el peso de {{ name }}",
+      "weightUp": "Subir el peso de {{ name }}",
+      "whenTitle": "Cuándo suma",
+      "always": "Siempre",
+      "never": "No aplica",
+      "whenAlways": "Siempre suma a la nota: no hay ninguna condición.",
+      "minimumTitle": "Mínimo para aprobar",
+      "approveTitle": "Para aprobar",
+      "minimumMeta": "Mínimo {{ value }} %",
+      "thresholdNote": "Umbral de corrección: {{ n }} %. Si la solución no llega, las otras áreas no suman.",
+      "whenGate": "Suma solo si Corrección llega al {{ n }} %. Si no llega, esta área no suma.",
+      "gated": "Con Corrección desde {{ n }} %"
+    },
     "notApplicable": "Este lenguaje no evalúa esta dimensión. No aporta peso a la nota.",
     "style": {
-      "open": "Ver criterios",
       "summary": "{{ active }} de {{ total }} criterios activos",
       "weightless": "Estilo no pesa en la nota",
       "avoid": "Evitar",
       "prefer": "Preferir",
       "note": "Los nombres poco descriptivos (por ejemplo, tmp o data) solo se sugieren como mejora: no restan puntos, estén o no activos los criterios de nombres.",
-      "readOnlyTitle": "Criterios del esquema",
-      "readOnly": "Estos son los criterios que usa el esquema elegido y no se pueden cambiar. Para elegir cuáles aplicar, pasá a \"Personalizada\" en el perfil de evaluación.",
       "blockedTitle": "Estilo no tiene criterios activos",
       "blocked": "Estilo pesa {{ weight }}% de la nota pero no hay ningún criterio activo, así que no habría nada que evaluar. Activá al menos un criterio o poné el peso de Estilo en 0 para poder guardar.",
       "dialog": {
-        "title": "Criterios de estilo",
-        "subtitle": "Qué mide la dimensión Estilo",
         "intro": "Estilo mide la legibilidad del código del estudiante. Cada hallazgo resta puntos de la dimensión. Elegí qué criterios se aplican en este desafío; el cambio vale para las entregas nuevas y las ya corregidas no se recalculan.",
-        "apply": "Aplicar",
-        "cancel": "Cancelar",
         "close": "Cerrar"
       },
       "groups": {
@@ -20580,9 +20606,6 @@
       "complexity": "Complejidad",
       "style": "Estilo",
       "customCriteria": "Criterios personalizados"
-    },
-    "weights": {
-      "legend": "Peso relativo por área"
     },
     "threshold": {
       "label": "Umbral de corrección"
@@ -20690,7 +20713,130 @@
       "CRITERION_PARTIAL": "Un criterio activo cubre solo una parte de su significado en este lenguaje.",
       "generic": "Revisá este dato."
     },
-    "saveInvalid": "La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar."
+    "saveInvalid": "La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar.",
+    "gradingPlan": {
+      "title": "Plan de evaluación",
+      "intro": "Un solo plan con lo que corrige el sistema y lo que corrige la IA. Los pesos son porcentajes de la nota final y tienen que sumar exactamente 100 %. Al guardar se crea una versión candidata: se activa sola si ninguna evaluación de IA espera que apruebes su prompt.",
+      "conflict": "El plan cambió mientras lo editabas. Tus cambios siguen acá: podés cargar la versión actual o seguir editando.",
+      "invalidDetail": "Los pesos, las referencias, los parámetros o el lenguaje del plan no son válidos. Revisá que los pesos sumen 100 % y que cada evaluación aplique al lenguaje del desafío.",
+      "threshold": {
+        "label": "Nota para aprobar",
+        "hint": "Nota final (0 a 100) que hay que alcanzar para aprobar."
+      },
+      "preset": {
+        "replaces": "Elegir un nivel reemplaza las evaluaciones del plan. Podés descartarlo antes de guardar."
+      },
+      "status": {
+        "ok": "Sin problemas para revisar: el plan se puede guardar.",
+        "issues": "Para revisar antes de guardar: {{ count }}."
+      },
+      "state": {
+        "active": "Activo: versión {{ version }}",
+        "noActive": "Todavía no hay una versión activa",
+        "candidate": "Candidata: versión {{ version }}",
+        "waitingTitle": "La versión guardada espera la aprobación de la IA",
+        "waitingBody": "Todavía no se activa: faltan aprobar {{ count }} prompts de las evaluaciones de IA. Los intentos nuevos siguen usando la versión activa."
+      },
+      "publish": {
+        "title": "Qué pasa al guardar",
+        "activates": "Se activa ahora mismo: los intentos nuevos van a usar este plan.",
+        "waits": "Queda como candidata y no se activa hasta que apruebes el prompt de: {{ items }}. Después de guardar vas a poder revisarlos y aprobarlos acá."
+      },
+      "saved": {
+        "active": "Plan guardado y activado",
+        "waiting": "Plan guardado como candidato: falta aprobar los prompts de la IA"
+      },
+      "add": {
+        "open": "Agregar evaluación",
+        "title": "Agregar evaluación",
+        "subtitle": "Sumá algo más para corregir. Después ajustás su peso.",
+        "kind": "¿Qué querés agregar?",
+        "kinds": {
+          "dimension": "Dimensión",
+          "catalog": "Criterio del catálogo",
+          "ai": "Criterio de IA"
+        },
+        "add": "Agregar",
+        "alreadyAdded": "Ya está en el plan",
+        "notApplicable": "Este lenguaje no evalúa esta dimensión",
+        "noCatalog": "No hay criterios del catálogo para este lenguaje.",
+        "full": "El plan llegó al máximo de evaluaciones.",
+        "aiHint": "La IA corrige este criterio leyendo el código. Escribí qué tiene que mirar: el estudiante ve el nombre y la descripción.",
+        "criterionNotApplicable": "Este lenguaje no evalúa este criterio"
+      },
+      "item": {
+        "absolute": "Porcentaje de la nota final",
+        "minimum": "Mínimo para aprobar",
+        "minimumHint": "Si queda por debajo de este valor (0 a 100), el intento no aprueba. Vacío: sin mínimo.",
+        "noMinimum": "Sin mínimo",
+        "advanced": "Peso exacto y prioridad",
+        "advancedSummary": "Peso {{ weight }} % · prioridad {{ priority }}",
+        "weightExact": "Peso exacto",
+        "weightHint": "Hasta dos decimales. Todos los pesos suman 100 %.",
+        "priority": "Prioridad",
+        "priorityHint": "Número entero desde 1. Las más altas se corrigen primero.",
+        "noParams": "Esta evaluación no tiene parámetros para configurar.",
+        "remove": "Quitar del plan"
+      },
+      "prompt": {
+        "title": "Prompt de la IA",
+        "pending": "Falta aprobar",
+        "approved": "Aprobado",
+        "note": "Esto es lo que recibe la IA para corregir. Revisalo: al aprobarlo se aprueba exactamente esta versión.",
+        "system": "Instrucciones del sistema",
+        "input": "Datos de entrada",
+        "schema": "Formato de la respuesta",
+        "template": "Plantilla {{ version }}",
+        "approvedBy": "por {{ by }}",
+        "approve": "Aprobar prompt",
+        "approving": "Aprobando…",
+        "approvedToast": "Prompt aprobado",
+        "approveError": "No se pudo aprobar el prompt. Volvé a intentar.",
+        "loadFailed": "No se pudo cargar el prompt para revisarlo."
+      },
+      "validation": {
+        "noItems": "El plan necesita al menos una evaluación.",
+        "weightTotal": "Los pesos suman {{ total }} % y tienen que sumar exactamente 100 %.",
+        "weightRange": "El peso tiene que ser mayor que 0 y hasta 100.",
+        "weightDecimals": "El peso admite hasta dos decimales.",
+        "minimumRange": "El mínimo tiene que estar entre 0 y 100.",
+        "thresholdRange": "La nota para aprobar tiene que estar entre 0 y 100.",
+        "priorityInvalid": "La prioridad es un número entero desde 1.",
+        "labelRequired": "Falta el nombre del criterio.",
+        "descriptionRequired": "Falta la descripción del criterio.",
+        "duplicateItem": "Hay dos evaluaciones con el mismo identificador.",
+        "sectionTitleRequired": "Falta el título de la sección.",
+        "sectionContentRequired": "Falta el contenido de la sección.",
+        "server": "El servidor no aceptó este dato. Revisalo y volvé a guardar.",
+        "paramRange": "El valor tiene que estar entre {{ min }} y {{ max }}.",
+        "paramInvalid": "El valor no es válido para este parámetro.",
+        "criterionNotApplicable": "Este lenguaje no evalúa este criterio: sacalo del plan.",
+        "dimensionNotApplicable": "Este lenguaje no evalúa esta dimensión: sacala del plan.",
+        "duplicateRef": "Esta evaluación ya está en el plan. No se puede repetir.",
+        "thresholdDecimals": "La nota para aprobar admite hasta dos decimales.",
+        "minimumDecimals": "El mínimo admite hasta dos decimales.",
+        "labelTooLong": "El nombre puede tener hasta 160 caracteres.",
+        "descriptionTooLong": "La descripción puede tener hasta 8000 caracteres.",
+        "tooManyParams": "Una evaluación admite hasta 32 parámetros.",
+        "styleChecksEmpty": "Elegí al menos un criterio de estilo."
+      },
+      "look": {
+        "system": "La corrige el sistema con reglas fijas.",
+        "systemNote": "El resultado sale del código, sin interpretación: siempre da lo mismo.",
+        "ai": "La corrige la IA leyendo el código.",
+        "aiNote": "Los estudiantes ven el nombre y la descripción; las instrucciones privadas no."
+      },
+      "when": {
+        "always": "Suma a la nota en todos los intentos de este lenguaje.",
+        "partial": "Aplica en parte",
+        "order": "Se evalúa en el orden {{ order }}: las de mayor prioridad corren primero.",
+        "minimum": "Si no llega al {{ value }} %, el intento no aprueba aunque la nota final sume lo necesario."
+      },
+      "conflictTitle": "El plan cambió mientras lo editabas",
+      "conflictBody": "Alguien guardó otra versión. Si cargás la versión actual, perdés los cambios que hiciste. Si seguís editando, el próximo guardado se hace sobre la versión actual.",
+      "conflictLoad": "Cargar la versión actual",
+      "conflictKeep": "Seguir editando"
+    }
   },
   "challengeProvisioning": {
     "creatingTitle": "Creando el repositorio en GitHub…",
@@ -24545,9 +24691,6 @@
       "add": "Agregar criterio",
       "remove": "Quitar criterio",
       "empty": "Todavía no hay criterios. Agregá al menos uno."
-    },
-    "weights": {
-      "total": "Peso total: {{ total }} % de {{ expected }} %"
     },
     "sections": {
       "title": "Instrucciones privadas",

@@ -20473,24 +20473,50 @@
     "saved": "Answer saved: {{ text }}"
   },
   "rubricAuthoring": {
+    "plan": {
+      "title": "Your plan",
+      "groupSystem": "Corrected by the system",
+      "groupAi": "Corrected by the AI",
+      "instructions": "Instructions for the AI",
+      "assigned": "Assigned weight",
+      "assignedValue": "{{ total }} % of 100 %",
+      "over": "Over by {{ n }} %",
+      "under": "{{ n }} % left to assign",
+      "adjust": "Adjust to 100 %",
+      "review": "Review",
+      "notApplicable": "Does not apply to this language",
+      "collapse": "Collapse the plan",
+      "expand": "Expand the plan",
+      "looksAt": "What it looks at",
+      "untitled": "Untitled criterion",
+      "sections": "{{ count }} sections",
+      "noSections": "No sections yet",
+      "weightLabel": "Weight in the result",
+      "relative": "Relative weight {{ position }}",
+      "weightDown": "Lower the weight of {{ name }}",
+      "weightUp": "Raise the weight of {{ name }}",
+      "whenTitle": "When it counts",
+      "always": "Always",
+      "never": "Not applicable",
+      "whenAlways": "It always counts towards the grade: there is no condition.",
+      "minimumTitle": "Minimum to pass",
+      "approveTitle": "To pass",
+      "minimumMeta": "Minimum {{ value }} %",
+      "thresholdNote": "Correctness threshold: {{ n }} %. If the solution does not reach it, the other areas do not count.",
+      "whenGate": "Counts only if Correctness reaches {{ n }} %. If it does not, this area does not count.",
+      "gated": "With Correctness from {{ n }} %"
+    },
     "notApplicable": "This language does not evaluate this dimension. It contributes no weight to the grade.",
     "style": {
-      "open": "View criteria",
       "summary": "{{ active }} of {{ total }} criteria active",
       "weightless": "Style has no weight in the grade",
       "avoid": "Avoid",
       "prefer": "Prefer",
       "note": "Names that say little (for example tmp or data) are only suggested as an improvement: they do not take points off, whether the naming criterion is active or not.",
-      "readOnlyTitle": "Criteria of the scheme",
-      "readOnly": "These are the criteria the chosen scheme uses and they cannot be changed. To choose which ones apply, switch to \"Custom\" in the evaluation scheme.",
       "blockedTitle": "Style has no active criteria",
       "blocked": "Style weighs {{ weight }}% of the grade but no criterion is active, so there would be nothing to evaluate. Turn on at least one criterion or set the Style weight to 0 to be able to save.",
       "dialog": {
-        "title": "Style criteria",
-        "subtitle": "What the Style dimension measures",
         "intro": "Style measures how readable the student's code is. Every finding takes points off the dimension. Choose which criteria apply to this challenge; the change affects new submissions and the ones already graded are not recalculated.",
-        "apply": "Apply",
-        "cancel": "Cancel",
         "close": "Close"
       },
       "groups": {
@@ -20580,9 +20606,6 @@
       "complexity": "Complexity",
       "style": "Style",
       "customCriteria": "Custom criteria"
-    },
-    "weights": {
-      "legend": "Relative weight per area"
     },
     "threshold": {
       "label": "Correctness threshold"
@@ -20690,7 +20713,130 @@
       "CRITERION_PARTIAL": "An active criterion covers only part of its meaning in this language.",
       "generic": "Check this value."
     },
-    "saveInvalid": "The rubric has errors. Review the marked notices and save again."
+    "saveInvalid": "The rubric has errors. Review the marked notices and save again.",
+    "gradingPlan": {
+      "title": "Evaluation plan",
+      "intro": "One plan with what the system grades and what the AI grades. Weights are percentages of the final grade and must add up to exactly 100 %. Saving creates a candidate version: it activates by itself unless an AI evaluation is waiting for its prompt to be approved.",
+      "conflict": "The plan changed while you were editing. Your changes are still here: you can load the current version or keep editing.",
+      "invalidDetail": "The weights, references, parameters or language of the plan are not valid. Check that the weights add up to 100 % and that every evaluation applies to the challenge language.",
+      "threshold": {
+        "label": "Passing grade",
+        "hint": "Final grade (0 to 100) needed to pass."
+      },
+      "preset": {
+        "replaces": "Choosing a level replaces the evaluations of the plan. You can discard it before saving."
+      },
+      "status": {
+        "ok": "Nothing to review: the plan can be saved.",
+        "issues": "To review before saving: {{ count }}."
+      },
+      "state": {
+        "active": "Active: version {{ version }}",
+        "noActive": "There is no active version yet",
+        "candidate": "Candidate: version {{ version }}",
+        "waitingTitle": "The saved version is waiting for AI approval",
+        "waitingBody": "It is not active yet: {{ count }} AI prompts still need approval. New attempts keep using the active version."
+      },
+      "publish": {
+        "title": "What happens when you save",
+        "activates": "It activates right away: new attempts will use this plan.",
+        "waits": "It stays as a candidate and does not activate until you approve the prompt of: {{ items }}. After saving you can review and approve them here."
+      },
+      "saved": {
+        "active": "Plan saved and activated",
+        "waiting": "Plan saved as a candidate: the AI prompts still need approval"
+      },
+      "add": {
+        "open": "Add evaluation",
+        "title": "Add evaluation",
+        "subtitle": "Add something else to grade. You adjust its weight afterwards.",
+        "kind": "What do you want to add?",
+        "kinds": {
+          "dimension": "Dimension",
+          "catalog": "Catalog criterion",
+          "ai": "AI criterion"
+        },
+        "add": "Add",
+        "alreadyAdded": "Already in the plan",
+        "notApplicable": "This language does not evaluate this dimension",
+        "noCatalog": "There are no catalog criteria for this language.",
+        "full": "The plan reached its maximum number of evaluations.",
+        "aiHint": "The AI grades this criterion by reading the code. Write what it should look at: students see the name and the description.",
+        "criterionNotApplicable": "This language does not evaluate this criterion"
+      },
+      "item": {
+        "absolute": "Percentage of the final grade",
+        "minimum": "Minimum to pass",
+        "minimumHint": "Below this value (0 to 100) the attempt does not pass. Empty: no minimum.",
+        "noMinimum": "No minimum",
+        "advanced": "Exact weight and priority",
+        "advancedSummary": "Weight {{ weight }} % · priority {{ priority }}",
+        "weightExact": "Exact weight",
+        "weightHint": "Up to two decimals. All weights add up to 100 %.",
+        "priority": "Priority",
+        "priorityHint": "Whole number from 1. Higher ones are graded first.",
+        "noParams": "This evaluation has no parameters to configure.",
+        "remove": "Remove from the plan"
+      },
+      "prompt": {
+        "title": "AI prompt",
+        "pending": "Needs approval",
+        "approved": "Approved",
+        "note": "This is what the AI receives to grade. Review it: approving it approves exactly this version.",
+        "system": "System instructions",
+        "input": "Input data",
+        "schema": "Response format",
+        "template": "Template {{ version }}",
+        "approvedBy": "by {{ by }}",
+        "approve": "Approve prompt",
+        "approving": "Approving…",
+        "approvedToast": "Prompt approved",
+        "approveError": "The prompt could not be approved. Try again.",
+        "loadFailed": "The prompt could not be loaded for review."
+      },
+      "validation": {
+        "noItems": "The plan needs at least one evaluation.",
+        "weightTotal": "The weights add up to {{ total }} % and must add up to exactly 100 %.",
+        "weightRange": "The weight must be greater than 0 and at most 100.",
+        "weightDecimals": "The weight allows up to two decimals.",
+        "minimumRange": "The minimum must be between 0 and 100.",
+        "thresholdRange": "The passing grade must be between 0 and 100.",
+        "priorityInvalid": "The priority is a whole number from 1.",
+        "labelRequired": "The criterion name is missing.",
+        "descriptionRequired": "The criterion description is missing.",
+        "duplicateItem": "Two evaluations share the same identifier.",
+        "sectionTitleRequired": "The section title is missing.",
+        "sectionContentRequired": "The section content is missing.",
+        "server": "The server did not accept this value. Review it and save again.",
+        "paramRange": "The value must be between {{ min }} and {{ max }}.",
+        "paramInvalid": "The value is not valid for this parameter.",
+        "criterionNotApplicable": "This language does not evaluate this criterion: remove it from the plan.",
+        "dimensionNotApplicable": "This language does not evaluate this dimension: remove it from the plan.",
+        "duplicateRef": "This evaluation is already in the plan. It cannot be repeated.",
+        "thresholdDecimals": "The passing grade allows up to two decimals.",
+        "minimumDecimals": "The minimum allows up to two decimals.",
+        "labelTooLong": "The name can have up to 160 characters.",
+        "descriptionTooLong": "The description can have up to 8000 characters.",
+        "tooManyParams": "An evaluation allows up to 32 parameters.",
+        "styleChecksEmpty": "Choose at least one style criterion."
+      },
+      "look": {
+        "system": "The system grades it with fixed rules.",
+        "systemNote": "The result comes from the code, with no interpretation: it is always the same.",
+        "ai": "The AI grades it by reading the code.",
+        "aiNote": "Students see the name and the description; the private instructions stay hidden."
+      },
+      "when": {
+        "always": "It counts towards the grade in every attempt of this language.",
+        "partial": "Applies in part",
+        "order": "It is graded in position {{ order }}: higher priorities run first.",
+        "minimum": "If it does not reach {{ value }} %, the attempt does not pass even if the final grade adds up."
+      },
+      "conflictTitle": "The plan changed while you were editing",
+      "conflictBody": "Someone saved another version. If you load the current version, you lose your changes. If you keep editing, the next save is made on top of the current version.",
+      "conflictLoad": "Load the current version",
+      "conflictKeep": "Keep editing"
+    }
   },
   "challengeProvisioning": {
     "creatingTitle": "Creating the GitHub repository…",
@@ -24545,9 +24691,6 @@
       "add": "Add criterion",
       "remove": "Remove criterion",
       "empty": "There are no criteria yet. Add at least one."
-    },
-    "weights": {
-      "total": "Total weight: {{ total }}% of {{ expected }}%"
     },
     "sections": {
       "title": "Private instructions",
