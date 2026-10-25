@@ -43,11 +43,7 @@ import {
       </generic-nav-tabs>
     }
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-  `,
+  styleUrl: './route-tabs.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RouteTabsComponent {
