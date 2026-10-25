@@ -1,6 +1,12 @@
-/** Works with loader errors and DOMException across browser/test realms. */
-export function isAssetLoadCancelled(error: unknown): boolean {
-  return (
-    typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError'
-  );
+/** Only the cache's own lifecycle invalidation; native/network aborts are ordinary failures. */
+export class AssetLoadCancelledError extends Error {
+  override readonly name = 'AbortError';
+
+  constructor() {
+    super('Asset load belongs to an obsolete world');
+  }
+}
+
+export function isAssetLoadCancelled(error: unknown): error is AssetLoadCancelledError {
+  return error instanceof AssetLoadCancelledError;
 }

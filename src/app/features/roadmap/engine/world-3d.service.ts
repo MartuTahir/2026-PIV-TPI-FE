@@ -1,7 +1,8 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import * as THREE from 'three';
 import { AssetCacheService } from './asset-cache.service';
-import { isAssetLoadCancelled } from './asset-load-cancelled';
+import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
+import { disposeModelSkeletons } from './model-resources';
 import { WorldTextures } from './world-3d.textures';
 import { buildDesertDuel, type DesertDuel } from './desert-duel';
 import { buildDesertScenery, DESERT_DAY, type DesertScenery } from './desert-scenery';
@@ -643,6 +644,7 @@ export class World3dService {
   private desertDuelGroup: THREE.Group | null = null;
   private desertDuelState: DesertDuel | null = null;
   private desertDuelGeneration = 0;
+  private cancelDesertDuelLoad: (() => void) | null = null;
   private bombGeo: THREE.BufferGeometry | null = null;
   private bombMat: THREE.Material | null = null;
   private eruptionSparks: THREE.Points | null = null;
@@ -2594,10 +2596,8 @@ export class World3dService {
       const { cx, cz, radius } = this.islandBounds();
       this.islandCenterX = cx;
       this.islandCenterZ = cz;
-      await Promise.all([
-        this.initDesertScenery(cx, cz, radius),
-        this.initDesertDuel(cx, cz, radius),
-      ]);
+      this.initDesertScenery(cx, cz, radius);
+      await this.initDesertDuel(cx, cz, radius);
     }
 
     this.refreshVisibility();
@@ -3276,8 +3276,11 @@ export class World3dService {
   private async buildLibrarian(look: MentorLook): Promise<[THREE.Group, THREE.AnimationClip[]]> {
     const [build, book, ...clipSets] = await Promise.all([
       this.avatarModular.buildAvatar(mentorAvatarConfig(look, this.biome)),
-      this.assets.load(LIBRARIAN_BOOK).catch(() => null),
-      ...ADVENTURER_CLIPS.map(url => this.assets.loadClips(url).catch(() => [])),
+      this.assets.load(LIBRARIAN_BOOK).catch(error => {
+        if (isAssetLoadCancelled(error)) throw error;
+        return null;
+      }),
+      ...ADVENTURER_CLIPS.map(url => this.assets.loadClips(url)),
     ]);
     const g = build.group;
     g.updateMatrixWorld(true);
@@ -3354,7 +3357,10 @@ export class World3dService {
   ): Promise<void> {
     for (const prop of props) {
       const spec = MENTOR_PROP_MODELS[prop];
-      const model = await this.assets.load(spec.file).catch(() => null);
+      const model = await this.assets.load(spec.file).catch(error => {
+        if (isAssetLoadCancelled(error)) throw error;
+        return null;
+      });
       if (!model) continue;
       const anchor = spec.hand
         ? this.findPart(g, n => n.includes('handslot') && n.endsWith('r'))
@@ -6180,7 +6186,7 @@ export class World3dService {
   }
 
   /** Procedural resources are owned by the backdrop, independently of the shared asset cache. */
-  private initDesertScenery(cx: number, cz: number, islandR: number): Promise<void> {
+  private initDesertScenery(cx: number, cz: number, islandR: number): void {
     this.disposeDesertScenery();
     const generation = this.desertSceneryGeneration;
     this.desertScenery = buildDesertScenery(this.textures, cx, cz, islandR, null);
@@ -6197,15 +6203,26 @@ export class World3dService {
           this.isDestroyed ||
           generation !== this.desertSceneryGeneration ||
           this.biome !== 'desert'
-        )
+        ) {
+          disposeModelSkeletons([timeCar]);
           return;
-        this.desertScenery?.setTimeCar(timeCar);
+        }
+        try {
+          this.desertScenery?.setTimeCar(timeCar);
+        } catch (error) {
+          disposeModelSkeletons([timeCar]);
+          throw error;
+        }
       })
       .catch((error: unknown) => {
-        if (isAssetLoadCancelled(error)) return;
+        if (
+          this.isDestroyed ||
+          generation !== this.desertSceneryGeneration ||
+          isAssetLoadCancelled(error)
+        )
+          return;
         this.logger.warn('Could not load the railway DeLorean', error);
       });
-    return Promise.resolve();
   }
 
   private updateDesertScenery(dt: number): void {
@@ -6220,6 +6237,25 @@ export class World3dService {
   private async initDesertDuel(cx: number, cz: number, islandR: number): Promise<void> {
     this.disposeDesertDuel();
     const generation = this.desertDuelGeneration;
+    const owned = new Set<THREE.Group>();
+    let closed = false;
+    const obsolete = (): boolean =>
+      this.isDestroyed || this.biome !== 'desert' || generation !== this.desertDuelGeneration;
+    const closeLoad = (): void => {
+      closed = true;
+      disposeModelSkeletons([...owned]);
+      owned.clear();
+    };
+    this.cancelDesertDuelLoad = closeLoad;
+    const loadOwned = async (path: string): Promise<THREE.Group> => {
+      const model = await this.assets.load(path);
+      if (closed || obsolete()) {
+        disposeModelSkeletons([model]);
+        throw new AssetLoadCancelledError();
+      }
+      owned.add(model);
+      return model;
+    };
     try {
       const classes = DESERT_DUEL_CLASSES;
       const first = Math.floor(Math.random() * classes.length);
@@ -6230,15 +6266,16 @@ export class World3dService {
       const a = weapons[Math.floor(Math.random() * weapons.length)];
       const b = weapons[Math.floor(Math.random() * weapons.length)];
       const [modelA, modelB, gunA, gunB, walking, general] = await Promise.all([
-        this.assets.load(path(first)),
-        this.assets.load(path(second)),
-        this.assets.load(a.path),
-        this.assets.load(b.path),
+        loadOwned(path(first)),
+        loadOwned(path(second)),
+        loadOwned(a.path),
+        loadOwned(b.path),
         this.assets.loadClips(DESERT_DUEL_CLIPS.walking),
         this.assets.loadClips(DESERT_DUEL_CLIPS.general),
       ]);
-      if (this.isDestroyed || this.biome !== 'desert' || generation !== this.desertDuelGeneration)
-        return;
+      if (obsolete()) return;
+      // The constructor consumes all four clones and cleans them on success or any failure.
+      owned.clear();
       this.desertDuelState = buildDesertDuel(
         modelA,
         modelB,
@@ -6257,8 +6294,11 @@ export class World3dService {
       this.desertDuelGroup.visible = this.effectsOn;
       this.desertDuelState.update(0, this.effectsOn && !this.reducedMotion);
     } catch (error) {
-      if (isAssetLoadCancelled(error)) return;
+      if (isAssetLoadCancelled(error) || obsolete()) return;
       this.logger.warn('Could not load complete desert gunslingers', error);
+    } finally {
+      closeLoad();
+      if (this.cancelDesertDuelLoad === closeLoad) this.cancelDesertDuelLoad = null;
     }
   }
 
@@ -6278,6 +6318,8 @@ export class World3dService {
   }
 
   private disposeDesertDuel(): void {
+    this.cancelDesertDuelLoad?.();
+    this.cancelDesertDuelLoad = null;
     this.desertDuelGeneration++;
     this.desertDuelState?.dispose();
     this.desertDuelGroup = null;

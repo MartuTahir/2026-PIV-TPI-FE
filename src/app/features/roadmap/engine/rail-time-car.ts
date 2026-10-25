@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildTimeCarEffects } from './time-car-effects';
 import { canBatchStaticMesh, geometryBatchSignature } from './static-mesh-batching';
+import { disposeModelSkeletons } from './model-resources';
 
 export const RAIL_TIME_CAR_LENGTH = 3.8;
 
@@ -87,6 +88,7 @@ export function buildRailTimeCar(model: THREE.Group): {
       group.removeFromParent();
       effects.dispose();
       ownedGeometry.forEach(geometry => geometry.dispose());
+      disposeModelSkeletons([model]);
       // Original materials and geometry belong to AssetCacheService.
     },
   };

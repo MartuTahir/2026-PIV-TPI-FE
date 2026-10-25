@@ -8,6 +8,7 @@ import { AvatarModularService } from './avatar-modular.service';
 import { World3dService } from './world-3d.service';
 import { WorldTextures } from './world-3d.textures';
 import { RAIL_TIME_CAR_ASSET } from './rail-time-car';
+import { AssetLoadCancelledError } from './asset-load-cancelled';
 
 interface DesertInternals {
   scene: THREE.Scene;
@@ -23,13 +24,25 @@ interface DesertInternals {
   hemiLight: THREE.HemisphereLight;
   accentLight1: THREE.PointLight;
   accentLight2: THREE.PointLight;
-  initDesertScenery(cx: number, cz: number, radius: number): Promise<void>;
+  initDesertScenery(cx: number, cz: number, radius: number): void;
   applyDesertEffectsState(on: boolean): void;
   updateDesertScenery(dt: number): void;
   disposeDesertScenery(): void;
   destroy(): void;
   desertScenery: { setTimeCar(model: THREE.Group): void };
   loadBackground(theme: 'tabletop'): void;
+}
+
+/** Scene construction is synchronous; only the optional vehicle settles in a microtask. */
+async function createScenery(
+  state: DesertInternals,
+  cx: number,
+  cz: number,
+  radius: number,
+): Promise<void> {
+  state.initDesertScenery(cx, cz, radius);
+  await Promise.resolve();
+  await Promise.resolve();
 }
 
 describe('desert immersive scenery', () => {
@@ -78,7 +91,8 @@ describe('desert immersive scenery', () => {
     const originals = [new THREE.MeshStandardMaterial(), new THREE.MeshStandardMaterial()];
     car.add(new THREE.Mesh(new THREE.BoxGeometry(9, 3, 4), originals));
     load.mockResolvedValueOnce(car);
-    await expect(state.initDesertScenery(0, 0, 20)).resolves.toBeUndefined();
+    expect(() => state.initDesertScenery(0, 0, 20)).not.toThrow();
+    await Promise.resolve();
     const body = state.desertSceneryGroup!.getObjectByName('desert-delorean')!;
     const mesh = body.getObjectByProperty('isMesh', true) as THREE.Mesh;
     expect(Array.isArray(mesh.material)).toBe(true);
@@ -96,10 +110,10 @@ describe('desert immersive scenery', () => {
         finish = resolve;
       }),
     );
-    const pending = state.initDesertScenery(0, 0, 20);
+    state.initDesertScenery(0, 0, 20);
     expect(state.desertSceneryGroup).not.toBeNull();
     finish(new THREE.Group());
-    await pending;
+    await Promise.resolve();
   });
 
   it.each(['arcade', 'tabletop'] as const)(
@@ -111,7 +125,7 @@ describe('desert immersive scenery', () => {
       state.hemiLight = new THREE.HemisphereLight();
       state.accentLight1 = new THREE.PointLight();
       state.accentLight2 = new THREE.PointLight();
-      await state.initDesertScenery(0, 0, 20);
+      await createScenery(state, 0, 0, 20);
       for (let i = 0; i < 3; i++) {
         state.applyDesertEffectsState(true);
         state.applyDesertEffectsState(false);
@@ -124,7 +138,7 @@ describe('desert immersive scenery', () => {
   );
 
   it('uses a procedural sky with FX on and restores the room with FX off', async () => {
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     state.applyDesertEffectsState(true);
     expect(state.scene.background).toBeInstanceOf(THREE.Texture);
     expect(state.scene.background).not.toBe(state.tabletopBg);
@@ -136,18 +150,18 @@ describe('desert immersive scenery', () => {
   });
 
   it('ignores expected vehicle cancellation but still warns for real failures', async () => {
-    load.mockRejectedValueOnce(Object.assign(new Error('cancelled'), { name: 'AbortError' }));
-    await state.initDesertScenery(0, 0, 20);
+    load.mockRejectedValueOnce(new AssetLoadCancelledError());
+    await createScenery(state, 0, 0, 20);
     await Promise.resolve();
     expect(warn).not.toHaveBeenCalled();
     load.mockRejectedValueOnce(new Error('missing model'));
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     await Promise.resolve();
     expect(warn).toHaveBeenCalledOnce();
   });
 
   it('disposes replaced car materials immediately and stops updating their opacity', async () => {
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     const old = state.desertSceneryGroup!.getObjectByName('desert-delorean')!;
     const mesh = old.getObjectByProperty('isMesh', true) as THREE.Mesh<
       THREE.BufferGeometry,
@@ -169,7 +183,7 @@ describe('desert immersive scenery', () => {
   });
 
   it('starts the train after 15 active seconds, repeats at 60, and pauses with FX off', async () => {
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     const train = state.desertSceneryGroup!.getObjectByName('desert-train')!;
     expect(train).toBeDefined();
     state.updateDesertScenery(14);
@@ -188,7 +202,7 @@ describe('desert immersive scenery', () => {
   });
 
   it('shows the time car only on passes 3, 6, 9 and pauses the counter with FX off', async () => {
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     expect(load).toHaveBeenCalledWith(RAIL_TIME_CAR_ASSET);
     const train = state.desertSceneryGroup!.getObjectByName('desert-train')!;
     const car = train.getObjectByName('desert-delorean');
@@ -208,7 +222,7 @@ describe('desert immersive scenery', () => {
   });
 
   it('starts time-travel effects halfway through the third pass and suppresses them with reduced motion', async () => {
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     const car = state.desertSceneryGroup!.getObjectByName('desert-delorean')!;
     const effects = car.getObjectByName('delorean-time-travel-effects');
     expect(effects).toBeDefined();
@@ -229,7 +243,7 @@ describe('desert immersive scenery', () => {
   });
 
   it('keeps wheel effects through partial entry and cuts them when the rear clears the tunnel portal', async () => {
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     const train = state.desertSceneryGroup!.getObjectByName('desert-train')!;
     const car = train.getObjectByName('desert-delorean')!;
     const effects = car.getObjectByName('delorean-time-travel-effects')!;
@@ -249,7 +263,7 @@ describe('desert immersive scenery', () => {
   });
 
   it('keeps the sky when the room image finishes loading and reuses resources across toggles', async () => {
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     const sky = state.scene.background;
     const scenery = state.desertSceneryGroup;
     const room = new THREE.Texture<HTMLImageElement>();
@@ -269,7 +283,7 @@ describe('desert immersive scenery', () => {
   });
 
   it('leaves other biome atmospheres untouched', async () => {
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     const background = new THREE.Color(0x334455);
     state.scene.background = background;
     state.biome = 'snow';
@@ -280,7 +294,7 @@ describe('desert immersive scenery', () => {
 
   it('keeps the scenery and normal train available if the car file cannot load', async () => {
     load.mockRejectedValueOnce(new Error('Unavailable model'));
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     expect(state.desertSceneryGroup!.getObjectByName('desert-ground')).toBeDefined();
     state.updateDesertScenery(151);
     expect(state.desertSceneryGroup!.getObjectByName('desert-train')!.visible).toBe(true);
@@ -294,17 +308,17 @@ describe('desert immersive scenery', () => {
         resolve = done;
       }),
     );
-    const pending = state.initDesertScenery(0, 0, 20);
+    state.initDesertScenery(0, 0, 20);
     state.disposeDesertScenery();
     resolve(new THREE.Group());
-    await pending;
+    await Promise.resolve();
     expect(state.desertSceneryGroup).toBeNull();
     expect(state.scene.getObjectByName('desert-scenery')).toBeUndefined();
   });
 
   it('parks the train and hides steam with reduced motion', async () => {
     state.reducedMotion = true;
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     state.updateDesertScenery(16);
     const train = state.desertSceneryGroup!.getObjectByName('desert-train')!;
     expect(train.getObjectByName('desert-delorean')!.visible).toBe(false);
@@ -315,8 +329,23 @@ describe('desert immersive scenery', () => {
     expect(state.desertSceneryGroup!.getObjectByName('desert-steam')!.visible).toBe(false);
   });
 
+  it('clears the special car and steam when reduced motion is enabled midway through a special pass', async () => {
+    await createScenery(state, 0, 0, 20);
+    const car = state.desertSceneryGroup!.getObjectByName('desert-delorean')!;
+    state.updateDesertScenery(118);
+    expect(car.visible).toBe(true);
+    state.reducedMotion = true;
+    state.updateDesertScenery(0);
+    expect(car.visible).toBe(false);
+    expect(car.getObjectByName('delorean-time-travel-effects')!.visible).toBe(false);
+    const steam = state.desertSceneryGroup!.getObjectByName('desert-steam')!;
+    expect(steam.visible).toBe(false);
+    const puff = steam.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+    expect(puff.material.opacity).toBe(0);
+  });
+
   it('builds actual tunnel openings with rails continuing inside both mountains', async () => {
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     const tunnels = state.desertSceneryGroup!.getObjectByName('desert-tunnels');
     expect(tunnels).toBeDefined();
     expect(tunnels!.children).toHaveLength(2);
@@ -344,7 +373,7 @@ describe('desert immersive scenery', () => {
   });
 
   it('starts and ends the entire train inside its tunnels rather than on the exposed bridge', async () => {
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     const train = state.desertSceneryGroup!.getObjectByName('desert-train')!;
     const tunnels = state.desertSceneryGroup!.getObjectByName('desert-tunnels');
     expect(tunnels).toBeDefined();
@@ -379,7 +408,7 @@ describe('desert immersive scenery', () => {
   });
 
   it('hides transitions and steam deep inside the tunnels while keeping the bridge opaque', async () => {
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     const train = state.desertSceneryGroup!.getObjectByName('desert-train')!;
     const steam = train.getObjectByName('desert-steam')!;
     const opacity = (): number[] => {
@@ -408,7 +437,7 @@ describe('desert immersive scenery', () => {
   it.each([8, 90])(
     'keeps cliffs beyond the playable radius %s and is deterministic',
     async radius => {
-      await state.initDesertScenery(12, -7, radius);
+      await createScenery(state, 12, -7, radius);
       const cliffs = state.desertSceneryGroup!.getObjectByName('desert-cliffs')!;
       const positions = cliffs.children.map(child =>
         Array.from((child as THREE.InstancedMesh).instanceMatrix.array),
@@ -423,7 +452,7 @@ describe('desert immersive scenery', () => {
           expect(bounds.distanceToPoint(new THREE.Vector3(12, 0, -7))).toBeGreaterThan(radius + 5);
         }
       }
-      await state.initDesertScenery(12, -7, radius);
+      await createScenery(state, 12, -7, radius);
       expect(
         state
           .desertSceneryGroup!.getObjectByName('desert-cliffs')!
@@ -433,7 +462,7 @@ describe('desert immersive scenery', () => {
   );
 
   it('disposes owned geometry, materials and textures once when rebuilt or removed', async () => {
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     const oldGroup = state.desertSceneryGroup!;
     const ground = oldGroup.getObjectByName('desert-ground') as THREE.Mesh<
       THREE.BufferGeometry,
@@ -443,7 +472,7 @@ describe('desert immersive scenery', () => {
     const geometry = vi.spyOn(ground.geometry, 'dispose');
     const material = vi.spyOn(ground.material, 'dispose');
     const texture = vi.spyOn(ground.material.map!, 'dispose');
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     expect(state.scene.children).not.toContain(oldGroup);
     expect(geometry).toHaveBeenCalledTimes(1);
     expect(material).toHaveBeenCalledTimes(1);
@@ -453,7 +482,7 @@ describe('desert immersive scenery', () => {
   });
 
   it('releases the backdrop and its textures when the world is destroyed', async () => {
-    await state.initDesertScenery(0, 0, 20);
+    await createScenery(state, 0, 0, 20);
     const sky = vi.spyOn(state.scene.background as THREE.Texture, 'dispose');
     state.destroy();
     expect(sky).toHaveBeenCalledTimes(1);
@@ -461,7 +490,7 @@ describe('desert immersive scenery', () => {
   });
 
   it('batches stationary decorations to keep their draw calls bounded on large maps', async () => {
-    await state.initDesertScenery(0, 0, 90);
+    await createScenery(state, 0, 0, 90);
     let meshes = 0;
     state.desertSceneryGroup!.traverse(object => {
       if ((object as THREE.Mesh).isMesh) meshes++;

@@ -523,9 +523,11 @@ export function buildDesertScenery(
   const update = (dt: number, reducedMotion: boolean): void => {
     lastReducedMotion = reducedMotion;
     if (reducedMotion) {
+      timeCar.group.visible = false;
       timeCar.updateEffects(0, 0);
       train.visible = true;
       steam.visible = false;
+      puffMaterial.opacity = 0;
       train.position.set(cx + 8, trackY + 0.12, trackZ);
       fadingMaterials.forEach(value => {
         value.opacity = 1;

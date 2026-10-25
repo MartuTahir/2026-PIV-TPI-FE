@@ -3,25 +3,22 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { batchDesertBuilding } from './desert-buildings';
+import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
 
 @Injectable({
   providedIn: 'root',
 })
 export class AssetCacheService {
-  private disposed = false;
   private generation = 0;
   private ownsThreeCache = false;
   private readonly loader = new GLTFLoader();
   private readonly gltfCache = new Map<string, GLTF>();
   private readonly inFlightGltfs = new Map<string, Promise<GLTF>>();
-  private readonly cache = new Map<string, THREE.Group>();
+  private readonly buildingCache = new Map<string, THREE.Group>();
   private readonly clipCache = new Map<string, THREE.AnimationClip[]>();
 
   private assertCurrent(generation: number): void {
-    if (generation === this.generation && !this.disposed) return;
-    const error = new Error('Asset load belongs to a disposed world');
-    error.name = 'AbortError';
-    throw error;
+    if (generation !== this.generation) throw new AssetLoadCancelledError();
   }
 
   private normalizeUrl(url: string): string {
@@ -32,7 +29,6 @@ export class AssetCacheService {
   }
 
   private loadGltf(url: string): Promise<GLTF> {
-    this.disposed = false;
     const generation = this.generation;
     if (!THREE.Cache.enabled) {
       // Separate GLTFs often reference the same .bin or texture URL. Share those dependencies too.
@@ -48,7 +44,7 @@ export class AssetCacheService {
         .loadAsync(url)
         .then(gltf => {
           if (this.inFlightGltfs.get(url) === pending) this.inFlightGltfs.delete(url);
-          if (generation !== this.generation || this.disposed) {
+          if (generation !== this.generation) {
             this.releaseGroups([gltf.scene]);
             this.assertCurrent(generation);
           }
@@ -57,6 +53,7 @@ export class AssetCacheService {
         })
         .catch(error => {
           if (this.inFlightGltfs.get(url) === pending) this.inFlightGltfs.delete(url);
+          this.assertCurrent(generation);
           throw error;
         });
       this.inFlightGltfs.set(url, pending);
@@ -69,7 +66,6 @@ export class AssetCacheService {
     const generation = this.generation;
     const gltf = await this.loadGltf(normUrl);
     this.assertCurrent(generation);
-    this.cache.set(normUrl, gltf.scene);
     return SkeletonUtils.clone(gltf.scene) as THREE.Group;
   }
 
@@ -77,14 +73,18 @@ export class AssetCacheService {
     const normUrl = this.normalizeUrl(url);
     const generation = this.generation;
     const hit = this.clipCache.get(normUrl);
-    if (hit) return hit;
+    if (hit) {
+      await Promise.resolve();
+      this.assertCurrent(generation);
+      return hit;
+    }
     try {
       const gltf = await this.loadGltf(normUrl);
-      if (generation === this.generation && !this.disposed) {
-        this.clipCache.set(normUrl, gltf.animations);
-      }
+      this.assertCurrent(generation);
+      this.clipCache.set(normUrl, gltf.animations);
       return gltf.animations;
-    } catch {
+    } catch (error) {
+      if (isAssetLoadCancelled(error)) throw error;
       return [];
     }
   }
@@ -92,8 +92,7 @@ export class AssetCacheService {
   async loadDesertBuilding(url: string): Promise<THREE.Group> {
     const normUrl = this.normalizeUrl(url);
     const generation = this.generation;
-    const key = `western:${normUrl}`;
-    const cached = this.cache.get(key);
+    const cached = this.buildingCache.get(normUrl);
     if (cached) {
       await Promise.resolve();
       this.assertCurrent(generation);
@@ -102,11 +101,11 @@ export class AssetCacheService {
     const gltf = await this.loadGltf(normUrl);
     this.assertCurrent(generation);
     // Recheck after awaiting: concurrent annexes must share one set of merged buffers.
-    let model = this.cache.get(key);
+    let model = this.buildingCache.get(normUrl);
     if (!model) {
       model = gltf.scene.clone(true);
       batchDesertBuilding(model);
-      this.cache.set(key, model);
+      this.buildingCache.set(normUrl, model);
     }
     return model.clone(true);
   }
@@ -134,12 +133,11 @@ export class AssetCacheService {
   /** Ends a world's asset lifetime: all returned clones must be detached before this call. */
   dispose(): void {
     this.generation++;
-    this.disposed = true;
     this.releaseGroups([
-      ...this.cache.values(),
+      ...this.buildingCache.values(),
       ...[...this.gltfCache.values()].map(gltf => gltf.scene),
     ]);
-    this.cache.clear();
+    this.buildingCache.clear();
     this.gltfCache.clear();
     this.clipCache.clear();
     this.inFlightGltfs.clear();

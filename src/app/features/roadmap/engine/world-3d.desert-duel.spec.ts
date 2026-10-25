@@ -136,6 +136,76 @@ describe('complete desert gunslingers', () => {
     expect(state.desertDuelState.hits).toEqual([0, 0]);
   });
 
+  it('releases already delivered skeleton clones immediately when their pending duel is cancelled', async () => {
+    const models = [character(), character()];
+    const disposed = models.map(model => {
+      const mesh = new THREE.SkinnedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+      const skeleton = new THREE.Skeleton([new THREE.Bone()]);
+      mesh.bind(skeleton);
+      skeleton.computeBoneTexture();
+      model.add(mesh);
+      return vi.spyOn(skeleton, 'dispose');
+    });
+    let index = 0;
+    load.mockImplementation((path: string) =>
+      Promise.resolve(path.includes('/characters/') ? models[index++] : new THREE.Group()),
+    );
+    let finish!: (value: THREE.AnimationClip[]) => void;
+    const delayed = new Promise<THREE.AnimationClip[]>(resolve => {
+      finish = resolve;
+    });
+    clips.mockReturnValue(delayed);
+    const pending = state.initDesertDuel(0, 0, 20);
+    await Promise.resolve();
+    await Promise.resolve();
+    state.disposeDesertDuel();
+    disposed.forEach(spy => expect(spy).toHaveBeenCalledOnce());
+    finish([]);
+    await pending;
+    disposed.forEach(spy => expect(spy).toHaveBeenCalledOnce());
+  });
+
+  it('does no precise full-body bounds scans during frames when foot mesh names are unknown', async () => {
+    load.mockImplementation(() => {
+      const model = character();
+      model.traverse(o => {
+        if (/leg/i.test(o.name)) o.name = 'Boots';
+      });
+      return Promise.resolve(model);
+    });
+    await state.initDesertDuel(0, 0, 20);
+    const bounds = vi.spyOn(THREE.Box3.prototype, 'setFromObject');
+    advance(state, 0.2);
+    expect(bounds).not.toHaveBeenCalled();
+  });
+
+  it('cleans all ambient allocations when construction fails after preflight', () => {
+    const geometry = vi.spyOn(THREE.BufferGeometry.prototype, 'dispose');
+    const material = vi.spyOn(THREE.Material.prototype, 'dispose');
+    const texture = vi.spyOn(THREE.Texture.prototype, 'dispose');
+    vi.spyOn(THREE.AnimationMixer.prototype, 'clipAction').mockImplementationOnce(() => {
+      throw new Error('mixer failed');
+    });
+    expect(() =>
+      buildDesertDuel(
+        character(),
+        character(),
+        new THREE.Group(),
+        new THREE.Group(),
+        [1, 1],
+        [new THREE.AnimationClip('Walking_A', 1, [])],
+        new WorldTextures(),
+        1.8,
+        0,
+        0,
+        20,
+      ),
+    ).toThrow('mixer failed');
+    expect(geometry).toHaveBeenCalled();
+    expect(material).toHaveBeenCalled();
+    expect(texture).toHaveBeenCalled();
+  });
+
   it('does no repeated matrix or contact work while reduced motion keeps the duel static', async () => {
     await state.initDesertDuel(0, 0, 20);
     state.reducedMotion = true;

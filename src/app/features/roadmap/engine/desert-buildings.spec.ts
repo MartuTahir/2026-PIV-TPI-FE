@@ -1,10 +1,25 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BIOME_BUILDINGS } from '../domain/world-gen/world-gen';
 import { DESERT_KIT } from '../domain/world-gen/desert-kit';
-import { fitDesertBuilding, batchDesertBuilding } from './desert-buildings';
+import { fitDesertBuilding, batchDesertBuilding, isDesertBuilding } from './desert-buildings';
 
 describe('desert buildings', () => {
+  it('does not accept inherited object properties as building paths', () => {
+    expect(isDesertBuilding('toString')).toBe(false);
+    expect(isDesertBuilding('constructor')).toBe(false);
+  });
+
+  it('batches without serializing textures or materials to JSON', () => {
+    const material = new THREE.MeshStandardMaterial({ normalMap: new THREE.Texture() });
+    const serialize = vi.spyOn(material, 'toJSON').mockImplementation(() => {
+      throw new Error('image serialization');
+    });
+    const group = new THREE.Group();
+    group.add(new THREE.Mesh(new THREE.BoxGeometry(), material));
+    expect(() => batchDesertBuilding(group)).not.toThrow();
+    expect(serialize).not.toHaveBeenCalled();
+  });
   it('fits repeatedly without shrinking or rotating again, preserving the caller scale', () => {
     const group = new THREE.Group();
     group.add(new THREE.Mesh(new THREE.BoxGeometry(4, 5, 6)));

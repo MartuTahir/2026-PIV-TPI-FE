@@ -2,17 +2,18 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DESERT_KIT } from '../domain/world-gen/desert-kit';
 import { canBatchStaticMesh, geometryBatchSignature } from './static-mesh-batching';
+import { standardMaterialBatchKey } from './standard-material-batch-key';
 
-const SCALES: Record<string, number> = {
-  [DESERT_KIT.annex]: 0.28,
-  [DESERT_KIT.tower]: 0.32,
-  [DESERT_KIT.castle]: 0.45,
-};
+const SCALES = new Map<string, number>([
+  [DESERT_KIT.annex, 0.28],
+  [DESERT_KIT.tower, 0.32],
+  [DESERT_KIT.castle, 0.45],
+]);
 
-export const isDesertBuilding = (model: string): boolean => model in SCALES;
+export const isDesertBuilding = (model: string): boolean => SCALES.has(model);
 
 export function fitDesertBuilding(group: THREE.Group, model: string): void {
-  const scale = SCALES[model];
+  const scale = SCALES.get(model);
   if (!scale) return;
   let fitted = group.children.find(child => child.name === 'desert-building-fit');
   if (!fitted) {
@@ -41,17 +42,27 @@ export function batchDesertBuilding(group: THREE.Group): void {
   group.updateMatrixWorld(true);
   const inverse = group.matrixWorld.clone().invert();
   const batches = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]>();
+  const profiles = new Map<THREE.Material, string>();
   group.traverse(object => {
     if (!canBatchStaticMesh(object, inverse)) return;
     const mesh = object;
     const material = mesh.material;
-    if (!(material instanceof THREE.MeshStandardMaterial) || material.map || material.transparent)
+    if (
+      !(material instanceof THREE.MeshStandardMaterial) ||
+      material.type !== 'MeshStandardMaterial' ||
+      material.map ||
+      material.transparent ||
+      material.clippingPlanes?.length ||
+      material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile ||
+      material.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey
+    )
       return;
-    const profile: Partial<ReturnType<THREE.Material['toJSON']>> = material.toJSON();
-    delete profile.uuid;
-    delete profile.name;
-    delete profile.color;
-    const key = JSON.stringify(profile) + geometryBatchSignature(mesh.geometry);
+    let profile = profiles.get(material);
+    if (!profile) {
+      profile = standardMaterialBatchKey(material);
+      profiles.set(material, profile);
+    }
+    const key = profile + geometryBatchSignature(mesh.geometry);
     const meshes = batches.get(key) ?? [];
     meshes.push(object as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>);
     batches.set(key, meshes);

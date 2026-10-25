@@ -291,6 +291,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly worldReady = signal(false);
   /** Route + biome the drawn world was built from; a change to it triggers a rebuild. */
   private appliedWorldKey = '';
+  private worldInitializationGeneration = 0;
+  private worldPageDestroyed = false;
 
   /** Sign of the unlock celebration on screen, over its node when the 3D knows the screen point. */
   protected readonly celebrationBanner = signal<{
@@ -1148,6 +1150,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private async initWorld(): Promise<void> {
+    const generation = ++this.worldInitializationGeneration;
+    const isCurrent = (): boolean =>
+      !this.worldPageDestroyed && generation === this.worldInitializationGeneration;
     this.worldReady.set(false);
     this.lookupFailed.set(false);
     this.missing.set(false);
@@ -1166,6 +1171,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.store.open(id, inputRoadmap);
     }
     const found = await this.findSection(id, sectionId);
+    if (!isCurrent()) return;
     // Leaving for the group picker is not a missing unit: no "unit not found" flash meanwhile.
     if (found === 'group-picker') return;
     if (found === 'lookup-failed') {
@@ -1206,6 +1212,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // The avatar is global: load the student's one before building, whatever the course.
     let avatarSpec: Avatar | AvatarBuild = 'Knight';
     await this.avatarModular.load();
+    if (!isCurrent()) return;
     const saved = this.avatarModular.read();
     if (saved) {
       this.avatarName.set(saved.characterClass);
@@ -1215,7 +1222,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         avatarSpec = 'Knight';
       }
     }
-    this.layout = withCourseMentor(this.layout, await mentor);
+    const mentorLook = await mentor;
+    if (!isCurrent()) return;
+    this.layout = withCourseMentor(this.layout, mentorLook);
     this.currentLayout.set(this.layout);
 
     void completeWorldInitialization(
@@ -1261,6 +1270,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.error.set(this.i18n.t('hexWorld.loadFailedHint'));
         this.loading.set(false);
       },
+      isCurrent,
     );
   }
 
@@ -2361,6 +2371,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.worldPageDestroyed = true;
+    this.worldInitializationGeneration++;
     document.removeEventListener('visibilitychange', this.onVisibility);
     clearTimeout(this.departureTimer);
     this.celebrationDone = null;

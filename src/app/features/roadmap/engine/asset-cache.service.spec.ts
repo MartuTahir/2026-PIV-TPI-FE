@@ -4,6 +4,75 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetCacheService } from './asset-cache.service';
 
 describe('AssetCacheService', () => {
+  it('does not turn a late network failure from an obsolete clip request into empty clips', async () => {
+    let fail!: (error: Error) => void;
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValueOnce(
+      new Promise<GLTF>((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const assets = new AssetCacheService();
+    const pending = assets.loadClips('/obsolete-clips.glb');
+    const cancelled = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    assets.dispose();
+    fail(new Error('late network failure'));
+    await cancelled;
+  });
+  it('propagates lifecycle cancellation of clips instead of silently returning empty animation', async () => {
+    let finish!: (value: GLTF) => void;
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValueOnce(
+      new Promise<GLTF>(resolve => {
+        finish = resolve;
+      }),
+    );
+    const assets = new AssetCacheService();
+    const pending = assets.loadClips('/clips.glb');
+    const rejected = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    assets.dispose();
+    finish(createGltf('old-clips'));
+    await rejected;
+  });
+
+  it.each([true, false])(
+    'keeps current geometry and clips valid regardless of which generation finishes first: %s',
+    async oldFirst => {
+      let finishOld!: (value: GLTF) => void;
+      let finishNew!: (value: GLTF) => void;
+      vi.spyOn(GLTFLoader.prototype, 'loadAsync')
+        .mockReturnValueOnce(
+          new Promise<GLTF>(resolve => {
+            finishOld = resolve;
+          }),
+        )
+        .mockReturnValueOnce(
+          new Promise<GLTF>(resolve => {
+            finishNew = resolve;
+          }),
+        );
+      const assets = new AssetCacheService();
+      const old = assets.load('/shared.glb');
+      const oldRejected = expect(old).rejects.toMatchObject({ name: 'AbortError' });
+      assets.dispose();
+      const current = Promise.all([assets.load('/shared.glb'), assets.loadClips('/shared.glb')]);
+      const fresh = createGltf('current');
+      fresh.animations.push(new THREE.AnimationClip('current-walk', 1, []));
+      if (oldFirst) {
+        finishOld(createGltf('old'));
+        await oldRejected;
+        finishNew(fresh);
+      } else {
+        finishNew(fresh);
+        await current;
+        finishOld(createGltf('old'));
+      }
+      const [model, clips] = await current;
+      await oldRejected;
+      expect(model.name).toBe('current');
+      expect(clips[0].name).toBe('current-walk');
+      expect((await assets.load('/shared.glb')).name).toBe('current');
+      assets.dispose();
+    },
+  );
   it('rejects an obsolete western load instead of returning a clone after disposal', async () => {
     let finish!: (value: GLTF) => void;
     vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockReturnValueOnce(
