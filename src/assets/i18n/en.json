@@ -23045,10 +23045,6 @@
         "difficulty": "Difficulty",
         "retries": "Attempts",
         "approvalThreshold": "Passing score",
-        "opensDate": "Opening date",
-        "opensTime": "Opening time",
-        "dueDate": "Due date",
-        "dueTime": "Due time",
         "practicalType": "Modality",
         "language": "Language",
         "timeLimitMinutes": "Time per attempt",
@@ -23088,9 +23084,7 @@
         "rounding": "The score rounding is invalid.",
         "items": "The store items setting is invalid.",
         "xpConversion": "XP points cannot be converted for this difficulty.",
-        "xpMultiplier": "The XP multiplier must be between 0 and 10, with up to 2 decimal places.",
-        "date": "A date has an invalid format.",
-        "time": "A time has an invalid format."
+        "xpMultiplier": "The XP multiplier must be between 0 and 10, with up to 2 decimal places."
       },
       "warnings": {
         "retiredLanguage": "The imported language is retired; choose a current one before saving.",
@@ -23239,21 +23233,6 @@
         "description": "Description (optional)",
         "descriptionPlaceholder": "Brief description of the challenge",
         "modality": "Modality",
-        "opens": "Opens",
-        "deadline": "Due",
-        "date": "Date",
-        "time": "Time",
-        "openingOptions": {
-          "publish": "When published",
-          "date": "On a date…"
-        },
-        "deadlineOptions": {
-          "7": "In 1 week",
-          "14": "In 2 weeks",
-          "30": "In 1 month",
-          "custom": "On a date…",
-          "none": "No deadline"
-        },
         "type": "Challenge type",
         "practical": "Practical",
         "theoretical": "Theoretical",
@@ -23262,18 +23241,7 @@
         "difficulty": "Difficulty",
         "difficultyHint": "Defines the standard XP.",
         "modalityHint": "How it is solved and graded.",
-        "languageHint": "Challenge engine catalog.",
-        "openPublish": "When published",
-        "openDate": "On a date…",
-        "opensHint": "Students can see it from that moment.",
-        "due7": "In 1 week",
-        "due14": "In 2 weeks",
-        "due30": "In 1 month",
-        "dueCustom": "On a date…",
-        "dueNone": "No deadline",
-        "dueAnytime": "It can be submitted at any time.",
-        "dueDatePrefix": "Due on",
-        "dueAt": "at"
+        "languageHint": "Challenge engine catalog."
       },
       "dateTime": {
         "weekdays": {

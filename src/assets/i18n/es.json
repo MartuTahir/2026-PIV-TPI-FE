@@ -23045,10 +23045,6 @@
         "difficulty": "Dificultad",
         "retries": "Intentos",
         "approvalThreshold": "Nota para aprobar",
-        "opensDate": "Fecha de apertura",
-        "opensTime": "Hora de apertura",
-        "dueDate": "Fecha de entrega",
-        "dueTime": "Hora de entrega",
         "practicalType": "Modalidad",
         "language": "Lenguaje",
         "timeLimitMinutes": "Tiempo por intento",
@@ -23088,9 +23084,7 @@
         "rounding": "El redondeo de la nota no es válido.",
         "items": "La opción de ítems de la tienda no es válida.",
         "xpConversion": "No se pueden convertir los puntos de XP para esta dificultad.",
-        "xpMultiplier": "El multiplicador de XP debe estar entre 0 y 10, con hasta 2 decimales.",
-        "date": "Una fecha no tiene un formato válido.",
-        "time": "Una hora no tiene un formato válido."
+        "xpMultiplier": "El multiplicador de XP debe estar entre 0 y 10, con hasta 2 decimales."
       },
       "warnings": {
         "retiredLanguage": "El lenguaje importado está retirado; elegí uno vigente antes de guardar.",
@@ -23239,21 +23233,6 @@
         "description": "Descripción (opcional)",
         "descriptionPlaceholder": "Breve descripción del desafío",
         "modality": "Modalidad",
-        "opens": "Abre",
-        "deadline": "Vence",
-        "date": "Fecha",
-        "time": "Hora",
-        "openingOptions": {
-          "publish": "Al publicar",
-          "date": "En una fecha…"
-        },
-        "deadlineOptions": {
-          "7": "En 1 semana",
-          "14": "En 2 semanas",
-          "30": "En 1 mes",
-          "custom": "En una fecha…",
-          "none": "Sin fecha límite"
-        },
         "type": "Tipo de desafío",
         "practical": "Práctico",
         "theoretical": "Teórico",
@@ -23262,18 +23241,7 @@
         "difficulty": "Dificultad",
         "difficultyHint": "Define la XP estándar.",
         "modalityHint": "Cómo se resuelve y se corrige.",
-        "languageHint": "Catálogo del motor de desafíos.",
-        "openPublish": "Al publicar",
-        "openDate": "En una fecha…",
-        "opensHint": "Los estudiantes lo ven desde ese momento.",
-        "due7": "En 1 semana",
-        "due14": "En 2 semanas",
-        "due30": "En 1 mes",
-        "dueCustom": "En una fecha…",
-        "dueNone": "Sin fecha límite",
-        "dueAnytime": "Se puede entregar en cualquier momento.",
-        "dueDatePrefix": "Vence el",
-        "dueAt": "a las"
+        "languageHint": "Catálogo del motor de desafíos."
       },
       "dateTime": {
         "weekdays": {
