@@ -17,6 +17,10 @@
   display: grid;
   gap: var(--space-1);
   overflow-wrap: anywhere;
+
+  /* A cell sizes itself to its longest content: without a cap, a reason typed without spaces
+     stretches the column over the rest of the table. The text wraps inside the cap. */
+  max-inline-size: 40ch;
 }
 
 .revocation {

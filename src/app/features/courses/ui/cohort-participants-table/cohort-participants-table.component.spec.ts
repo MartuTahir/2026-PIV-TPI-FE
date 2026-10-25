@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -468,5 +469,71 @@ describe('CohortParticipantsTableComponent', () => {
     );
     roleBtn?.click();
     expect(sortEvents[1]).toEqual({ key: 'role', dir: 'asc' });
+  });
+
+  describe('progress of a student', () => {
+    const offersProgress = (): boolean[] => rowActions().map(row => row.canViewProgress());
+
+    it('offers nothing until the page enables it', () => {
+      fixture.componentRef.setInput('participants', mockParticipants);
+      fixture.componentRef.setInput('canEdit', true);
+      fixture.detectChanges();
+
+      expect(offersProgress()).toEqual([false, false, false]);
+    });
+
+    it('offers it on the student rows only, not on professors or managers', () => {
+      fixture.componentRef.setInput('participants', mockParticipants);
+      fixture.componentRef.setInput('canEdit', true);
+      fixture.componentRef.setInput('showProgress', true);
+      fixture.detectChanges();
+
+      // mockParticipants: professor, student, manager.
+      expect(offersProgress()).toEqual([false, true, false]);
+    });
+
+    it('does not offer it for a student without a user id', () => {
+      fixture.componentRef.setInput('participants', [{ ...mockParticipants[1], userId: '' }]);
+      fixture.componentRef.setInput('showProgress', true);
+      fixture.detectChanges();
+
+      expect(offersProgress()).toEqual([false]);
+    });
+
+    it('keeps the actions column for someone who may read but not edit', () => {
+      fixture.componentRef.setInput('participants', mockParticipants);
+      fixture.componentRef.setInput('canEdit', false);
+      fixture.componentRef.setInput('showProgress', true);
+      fixture.detectChanges();
+
+      expect(element.querySelector('th.actions-col')).not.toBeNull();
+      expect(
+        rowActions()[1]
+          .items()
+          .map(item => item.id),
+      ).toEqual(['progress']);
+      expect(rowActions()[0].items()).toEqual([]);
+    });
+
+    it('still hides the actions column when there is nothing to edit or read', () => {
+      fixture.componentRef.setInput('participants', mockParticipants);
+      fixture.componentRef.setInput('canEdit', false);
+      fixture.detectChanges();
+
+      expect(element.querySelector('th.actions-col')).toBeNull();
+      expect(rowActions().length).toBe(0);
+    });
+
+    it('tells the page which student was picked', () => {
+      fixture.componentRef.setInput('participants', mockParticipants);
+      fixture.componentRef.setInput('showProgress', true);
+      fixture.detectChanges();
+      const opened: CohortParticipant[] = [];
+      component.viewProgress.subscribe(participant => opened.push(participant));
+
+      rowActions()[1].onSelect({ id: 'progress', label: '' });
+
+      expect(opened).toEqual([mockParticipants[1]]);
+    });
   });
 });

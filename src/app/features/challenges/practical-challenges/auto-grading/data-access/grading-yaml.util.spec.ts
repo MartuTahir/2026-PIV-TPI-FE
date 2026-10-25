@@ -260,6 +260,29 @@ limits:
     );
   });
 
+  it('reports the line and column of the first syntax error, and none for a non-mapping root', () => {
+    const misaligned =
+      'schemaVersion: 1\nprofile: java21-junit\nlimits:\n  timeoutSec: 60\n memoryMb: 512\n';
+    let syntax: unknown;
+    try {
+      readGradingExecution(misaligned);
+    } catch (error) {
+      syntax = error;
+    }
+    expect(syntax).toBeInstanceOf(GradingYamlParseError);
+    expect((syntax as GradingYamlParseError).line).toBe(5);
+    expect((syntax as GradingYamlParseError).column).toBe(1);
+
+    let root: unknown;
+    try {
+      readGradingExecution('- list item 1\n- list item 2');
+    } catch (error) {
+      root = error;
+    }
+    expect((root as GradingYamlParseError).line).toBeNull();
+    expect((root as GradingYamlParseError).column).toBeNull();
+  });
+
   it('round trip is idempotent (patching twice with the same values gives the same text)', () => {
     const inputWithComments = `# Header
 schemaVersion: 1
@@ -343,5 +366,35 @@ suites:
     expect(Number.isInteger(read.memoryMb)).toBe(true);
     expect(read.timeoutSec).toBe(26);
     expect(read.memoryMb).toBe(512);
+  });
+
+  it('reads retiredIds when present and ignores invalid types with tolerance', () => {
+    const valid = readGradingExecution(
+      'schemaVersion: 1\nprofile: java21-junit\nretiredIds:\n  - old-one\n  - old-two\n',
+    );
+    expect(valid).toEqual({
+      profile: 'java21-junit',
+      timeoutSec: null,
+      memoryMb: null,
+      retiredIds: ['old-one', 'old-two'],
+    });
+
+    const notAList = readGradingExecution(
+      'schemaVersion: 1\nprofile: java21-junit\nretiredIds: "not-a-list"\n',
+    );
+    expect(notAList).toEqual({
+      profile: 'java21-junit',
+      timeoutSec: null,
+      memoryMb: null,
+    });
+
+    const mixedList = readGradingExecution(
+      'schemaVersion: 1\nprofile: java21-junit\nretiredIds:\n  - valid\n  - 123\n',
+    );
+    expect(mixedList).toEqual({
+      profile: 'java21-junit',
+      timeoutSec: null,
+      memoryMb: null,
+    });
   });
 });

@@ -83,7 +83,6 @@
   }
 </section>
 
-<!-- ui-kit#206: keep the kit's 5 MB rejection guard until its text and rejected-file output are localizable. -->
 <generic-file-modal
   [(open)]="pickerOpen"
   [(files)]="pickerFiles"
@@ -92,6 +91,7 @@
   [dropzoneLabel]="'community.attachments.dropzoneLabel' | t"
   [dropzoneHint]="'community.attachments.dropzoneHint' | t"
   [maxSizeHint]="maxSizeHint"
+  [rejectionMessage]="rejectionMessage"
   [accept]="acceptedExtensions"
   [multiple]="true"
   [maxSizeMb]="maxFileSizeMb"

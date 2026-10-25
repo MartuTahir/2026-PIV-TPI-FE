@@ -33,7 +33,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
@@ -130,7 +130,8 @@ export class CohortGradesPageComponent {
   private readonly groupsService = inject(CohortGroupsService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
-  private readonly saveBlob = inject(BLOB_SAVER);
+  /** Saves the generated files: the shared download of core (audit #1314, B-02). */
+  private readonly exportService = inject(ExportService);
   private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
 
@@ -174,6 +175,7 @@ export class CohortGradesPageComponent {
   private readonly filters = computed<GradebookFilters>(() => ({
     search: this.search(),
     groupId: this.groupId() ?? null,
+    challengeId: this.challengeId() ?? '',
   }));
 
   /** Changing a filter goes back to the first page; toggling the view does not. */
@@ -453,7 +455,7 @@ export class CohortGradesPageComponent {
       },
       this.i18n.locale(),
     );
-    this.saveBlob(
+    this.exportService.saveBlob(
       new Blob([csv], { type: 'text/csv;charset=utf-8' }),
       this.i18n.t('courses.grades.export.fileName', { id }),
     );

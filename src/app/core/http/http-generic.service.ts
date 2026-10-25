@@ -11,7 +11,8 @@ import {
   HttpResourceRequest,
 } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
+
+import { API_BASE_URL } from './api-base-url.token';
 
 /**
  * Standard HTTP options for requests.
@@ -36,7 +37,7 @@ export interface RequestOptions {
 })
 export class HttpGenericService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = environment.apiUrl;
+  private readonly baseUrl = inject(API_BASE_URL);
 
   /**
    * Helper to normalize the endpoint URL.
@@ -113,6 +114,20 @@ export class HttpGenericService {
    */
   post<T, B = unknown>(endpoint: string, body: B, options?: RequestOptions): Observable<T> {
     return this.http.post<T>(this.resolveUrl(endpoint), body, options);
+  }
+
+  /**
+   * POST returning the full response, so callers can read the status next to the body.
+   */
+  postResponse<T, B = unknown>(
+    endpoint: string,
+    body: B,
+    options?: RequestOptions,
+  ): Observable<HttpResponse<T>> {
+    return this.http.post<T>(this.resolveUrl(endpoint), body, {
+      ...(options ?? {}),
+      observe: 'response',
+    });
   }
 
   /**

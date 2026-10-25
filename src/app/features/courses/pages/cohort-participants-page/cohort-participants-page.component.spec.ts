@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Signal, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -14,7 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
@@ -357,6 +357,8 @@ class MockCohortParticipantsService {
 }
 
 class MockToastService {
+  /** The app toast service reads the kit's list of toasts when it is created. */
+  readonly toasts = signal<readonly unknown[]>([]);
   lastMessage = '';
   show(message: string): string {
     this.lastMessage = message;
@@ -420,7 +422,7 @@ describe('CohortParticipantsPageComponent', () => {
         { provide: CoursesService, useValue: coursesService },
         { provide: CsvImportService, useValue: csvImportService },
         { provide: RosterUploadService, useValue: new MockRosterUploadService() },
-        { provide: BLOB_SAVER, useValue: mockBlobSaver },
+        { provide: ExportService, useValue: { saveBlob: mockBlobSaver } },
         { provide: ToastService, useValue: toastService },
         {
           provide: ActivatedRoute,
@@ -468,6 +470,29 @@ describe('CohortParticipantsPageComponent', () => {
 
   it('resolves effective cohort ID from route/facade', () => {
     expect(component.effectiveCohortId()).toBe('cohort-100');
+  });
+
+  describe('progress of a student', () => {
+    const student = { id: 'membership-1', userId: 'user-1', role: 'STUDENT' } as CohortParticipant;
+
+    it('opens it by the user id of the student, not by the id of the membership', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      component.openProgress(student);
+
+      expect(navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-100', 'students', 'user-1', 'progress'],
+        { queryParams: {} },
+      );
+    });
+
+    it('does nothing for a participant without a user id', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      component.openProgress({ ...student, userId: '' });
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
   describe('invitation code panel', () => {
@@ -1055,6 +1080,68 @@ describe('CohortParticipantsPageComponent', () => {
       component.clearAllFilters();
       expect(component.statusFilter()).toBe('');
       expect(component.filteredParticipants().length).toBe(2);
+    });
+
+    it('lists only the active and pending participants until the inactive ones are asked for', () => {
+      const student = (id: string, status: string): CohortParticipant => ({
+        id,
+        userId: `u-${id}`,
+        firstName: id,
+        lastName: 'Test',
+        email: `${id}@utn.edu.ar`,
+        role: 'STUDENT' as const,
+        status,
+        groups: [],
+      });
+      participantsService.mockData.set({
+        content: [
+          student('validated', 'VALIDATED'),
+          student('pending', 'PENDING'),
+          student('withdrawn', 'WITHDRAWN'),
+          student('inactive', 'INACTIVE'),
+        ],
+        page: 0,
+        size: 10,
+        pageSize: 10,
+        total: 4,
+        totalElements: 4,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+      const ids = (): string[] =>
+        component
+          .filteredParticipants()
+          .map(p => p.id)
+          .sort();
+
+      expect(ids()).toEqual(['pending', 'validated']);
+
+      component.selectStatus('PENDING');
+      expect(ids()).toEqual(['pending']);
+
+      component.selectStatus('ACTIVE');
+      expect(ids()).toEqual(['validated']);
+
+      component.selectStatus('INACTIVE');
+      expect(ids()).toEqual(['inactive', 'withdrawn']);
+
+      component.clearAllFilters();
+      expect(ids()).toEqual(['pending', 'validated']);
+    });
+
+    it('offers the pending participants as a status filter', () => {
+      expect(component.statusFilterOptions().map(option => option.value)).toEqual([
+        '',
+        'ACTIVE',
+        'PENDING',
+        'INACTIVE',
+      ]);
+      expect(component.statusFilterOptions().map(option => option.label)).toEqual([
+        'Activos y pendientes',
+        'Activos',
+        'Pendientes',
+        'Inactivos',
+      ]);
     });
 
     it('opens and closes status confirmation modal', () => {

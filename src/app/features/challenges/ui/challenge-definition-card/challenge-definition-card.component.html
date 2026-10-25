@@ -1,7 +1,11 @@
 <section class="card" aria-labelledby="hChallenge" aria-describedby="tipChallenge">
   <div class="cardh">
     <span class="ch-ic" aria-hidden="true">✎</span>
-    <h2 id="hChallenge" tabindex="0">{{ 'challengeCreate.ui.definition.title' | t }}</h2>
+    <generic-tooltip [text]="headerTitle() || ('challengeCreate.ui.definition.title' | t)">
+      <h2 id="hChallenge" class="card-title" tabindex="0">
+        {{ headerTitle() || ('challengeCreate.ui.definition.title' | t) }}
+      </h2>
+    </generic-tooltip>
     <span class="ch-tip" id="tipChallenge" role="tooltip">
       {{ 'challengeCreate.ui.definition.tooltip' | t }}
     </span>
@@ -108,7 +112,7 @@
           [label]="'contentPage.language' | t"
           [labelHidden]="true"
           [value]="programmingLanguage()"
-          (valueChange)="programmingLanguage.set($event)"
+          (valueChange)="onLanguageChange($event)"
           [options]="languageOptions()"
           [disabled]="disabled() || readOnly()"
           [required]="true"
@@ -117,6 +121,28 @@
           {{ 'challengeCreate.ui.definition.languageHint' | t }}
         </div>
       </div>
+      @if (offersFrontendChoices()) {
+        <div class="field practical-only">
+          <label class="lbl" for="frontendKind">
+            <span>{{ 'practicalFrontend.label' | t }}</span>
+            <span class="req">*</span>
+          </label>
+          <generic-select
+            id="frontendKind"
+            class="field-select"
+            [label]="'practicalFrontend.label' | t"
+            [labelHidden]="true"
+            [value]="frontendKind()"
+            (valueChange)="frontendKind.set($event)"
+            [options]="frontendOptions()"
+            [disabled]="disabled() || readOnly()"
+            [required]="true"
+          />
+          <div class="hint" role="tooltip">
+            {{ 'practicalFrontend.hint' | t }}
+          </div>
+        </div>
+      }
     }
   </div>
 </section>

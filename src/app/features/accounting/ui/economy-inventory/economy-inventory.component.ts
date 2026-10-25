@@ -5,6 +5,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -69,7 +70,6 @@ import {
 } from '../../data-access/inventory-filters';
 import type { InventoryFilters, InventorySort } from '../../data-access/inventory-filters';
 import { tileScope } from '../../data-access/item-art';
-import { spareUnits } from '../../data-access/item-use';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { InventoryFiltersComponent } from '../inventory-filters/inventory-filters.component';
 import type { FilterMenu } from '../inventory-filters/inventory-filters.component';
@@ -88,6 +88,7 @@ import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help
 import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { PickTileDirective } from './pick-tile.directive';
 
 /**
  * Available items shown at once when the list cannot measure the room it has (a test, a phone with
@@ -137,6 +138,7 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     AnnouncePaginationDirective,
     TPipe,
     CdkConnectedOverlay,
+    PickTileDirective,
     CdkDrag,
     CdkDropList,
     CdkDropListGroup,
@@ -175,6 +177,12 @@ export class EconomyInventoryComponent {
 
   constructor() {
     afterNextRender(() => this.fitPageToList());
+    // A picked item whose tile is not drawn (another page, also when a resized window changes the
+    // page size) is let go: it would hide its popup and still go to the next free slot pressed.
+    // Checked after rendering, once the tiles of the new page are there.
+    afterRenderEffect(() => {
+      if (this.picked() && !this.popupAnchor()) untracked(() => this.picked.set(null));
+    });
   }
 
   /** A computed so the resets below only follow the id, not every refresh of the course. */
@@ -202,10 +210,16 @@ export class EconomyInventoryComponent {
   });
 
   /** Every tile drawn in the list, each marked with the item it picks. */
-  private readonly poolTiles = viewChildren('pickTile', { read: ElementRef<HTMLElement> });
+  private readonly poolTiles = viewChildren(PickTileDirective);
 
   /** The backpack, which draws the tiles of the slots. */
   private readonly suitcase = viewChild(InventorySuitcaseComponent);
+
+  /** Each drawn tile by the item it picks; it follows the keys, so a reused tile is found again. */
+  private readonly tileByKey = computed(() => {
+    const tiles = [...this.poolTiles(), ...(this.suitcase()?.tiles() ?? [])];
+    return new Map(tiles.map(tile => [tile.key(), tile.element] as const));
+  });
 
   /**
    * Tile of the picked item drawn now; the popup hangs from it and focus returns to it. It follows
@@ -215,10 +229,7 @@ export class EconomyInventoryComponent {
     const picked = this.picked();
     if (!picked) return null;
     const key = picked.from === 'pool' ? `pool:${picked.itemId}` : `slot:${picked.instanceId}`;
-    const tiles = [...this.poolTiles(), ...(this.suitcase()?.tiles() ?? [])].map(
-      tile => tile.nativeElement as HTMLElement,
-    );
-    return tiles.find(tile => tile.getAttribute('data-pick') === key) ?? null;
+    return this.tileByKey().get(key) ?? null;
   });
 
   /** Popup of the picked item, to move the focus into it. */
@@ -227,17 +238,23 @@ export class EconomyInventoryComponent {
   /** Origin the closed popup keeps, since the overlay always needs one. */
   protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  /** Under the tile, centred; near an edge it lines up with the tile instead, and with no room
-   * below it opens above. The first one that fits wins. */
-  protected readonly popupPositions: ConnectedPosition[] = (['bottom', 'top'] as const).flatMap(
-    side =>
-      (['center', 'start', 'end'] as const).map((x): ConnectedPosition => ({
+  /** Under the tile, centred (a tile of the list: lined up with its start edge); near an edge it
+   * lines up with the tile instead, and with no room below it opens above. The first one that fits
+   * wins. */
+  protected readonly popupPositions = computed((): ConnectedPosition[] =>
+    (['bottom', 'top'] as const).flatMap(side =>
+      // A tile of the list opens it to its right first, so it does not cover the backpack beside.
+      (this.picked()?.from === 'pool'
+        ? (['start', 'center', 'end'] as const)
+        : (['center', 'start', 'end'] as const)
+      ).map((x): ConnectedPosition => ({
         originX: x,
         originY: side,
         overlayX: x,
         overlayY: side === 'bottom' ? 'top' : 'bottom',
         offsetY: side === 'bottom' ? 12 : -12,
       })),
+    ),
   );
 
   /** Where the popup opened, so its arrow points at the tile. */
@@ -308,6 +325,14 @@ export class EconomyInventoryComponent {
       const units = unitIds(item);
       if (entry) {
         entry.units.push(...units);
+        // Each group knows only the purchase dates of its own units: keep them all, so every unit
+        // of an item with free and equipped ones keeps its own.
+        if (item.instanceCreated) {
+          entry.item = {
+            ...entry.item,
+            instanceCreated: { ...entry.item.instanceCreated, ...item.instanceCreated },
+          };
+        }
       } else {
         entries.set(item.id, { item, units: [...units], free: [] });
       }
@@ -332,43 +357,29 @@ export class EconomyInventoryComponent {
 
   protected readonly equippedLabel = computed(() => {
     this.i18n.lang();
-    return this.i18n.t('accounting.inventory.slotsUsed', {
-      count: this.placedCount(),
-      total: this.capacity,
-      perRow: SLOTS_PER_ROW,
-    });
-  });
-
-  /** Units of the backpack no challenge would use, as it stands now: another of their effect goes first. */
-  private readonly spare = computed(() => spareUnits(this.layout(), this.unitItems()));
-
-  /** The picked unit of a slot is a spare, so its popup says why. */
-  protected readonly pickedIsSpare = computed(() => {
-    const picked = this.picked();
-    return picked?.from === 'slot' && this.spare().has(picked.instanceId);
+    const count = this.placedCount();
+    return count === 1
+      ? this.i18n.t('accounting.inventory.slotsUsedOne')
+      : this.i18n.t('accounting.inventory.slotsUsed', { count });
   });
 
   /** Rows of the backpack with what each slot holds and how it looks. */
   protected readonly suitcaseRows = computed((): SuitcaseRow[] => {
     const layout = this.layout();
     const items = this.unitItems();
-    const spare = this.spare();
     return BAG_ROWS.map(row => ({
       row,
       section: this.sectionOfScope(row),
       filled: layout[row].some(id => id !== null),
       cells: layout[row].map((id, index) => {
         const item = id === null ? null : (items.get(id) ?? null);
-        const isSpare = id !== null && spare.has(id);
-        const label = this.slotLabel(row, item, index);
         return {
           id,
           item,
-          label: isSpare ? this.i18n.t('accounting.inventory.spareSlot', { slot: label }) : label,
+          label: this.slotLabel(row, item, index),
           state: this.slotState(row, index),
           chosen: this.isTarget(row, index),
           picked: id !== null && this.isPicked({ from: 'slot', instanceId: id }),
-          spare: isSpare,
         };
       }),
     }));

@@ -12,12 +12,14 @@ import {
 import { CameraController } from './camera-controller';
 import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
+import { fitSpaceAnnex } from './space-annex-fit';
 import type { AvatarBuild } from './avatar-modular.service';
 import { yawMovement, type View } from './camera-controller';
 import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
 import {
   buildOcean,
   OCEAN_Y,
+  MEADOW_LAKE_PALETTE,
   pickWanderTarget,
   pickWanderTargetArc,
   stepShipToward,
@@ -84,6 +86,7 @@ import {
   UNLOCK_TRAVEL_SECONDS,
   advanceUnlockRing,
   createUnlockRing,
+  createSelectionRing,
   disposeUnlockRing,
   projectToCanvas,
   type UnlockRing,
@@ -269,6 +272,9 @@ const SPACE_LIFT: Record<string, number> = {
   [`${SPACE}/pickup_crate_1.glb`]: 0.429,
 };
 const isSpaceProp = (m: string): boolean => m.startsWith(`${SPACE}/`);
+// SPACE_SCALE sizes the kit as scenery; the building of a node is what the student looks for, so it
+// draws larger (the round rover ~1.7u and the ground panel ~1.1u, inside a ~1.9u tile).
+const SPACE_ANNEX_BOOST = 1.6;
 // Graveyard kit (Kenney) is close to the hexagon pack's size: scales measured from each .glb's
 // bounding box so a gravestone reaches the student's waist (~0.7u), a pine ~1.8u and the crypt
 // fits a tile. A model without an entry takes CEMETERY_DEFAULT_SCALE.
@@ -421,7 +427,7 @@ const MOON_DUST_LIFE = 0.9;
 const NPC_HIGHLIGHT_SECONDS = 8;
 /** How far from a character the node list leaves the student (characters have no collider). */
 const NPC_STAND_RING = 1.3;
-/** Radius of the gold ring at the base of an unlocked node. */
+/** Radius of the green ring at the base of an unlocked node. */
 const UNLOCK_NODE_RING_RADIUS = 1.5;
 
 /**
@@ -520,10 +526,15 @@ const EMBER_HEIGHT = 12;
 /** Cherry-blossom petals drifting around the Japan plum trees. */
 const PETAL_COUNT = 320;
 const PETAL_HEIGHT = 6;
-const FOG_PUFFS_DENSE = 8;
-const FOG_PUFFS_LIGHT = 3;
-/** Hard cap of fog sprites alive at once (a world with every node still blocked). */
-const FOG_POOL_MAX = 200;
+const FOG_PUFFS_DENSE = 56;
+const FOG_PUFFS_LIGHT = 44;
+/**
+ * Safety cap of fog sprites alive at once. The pool grows with the blocked nodes, so a world with
+ * every node blocked still shows all of them (2000 / 56 puffs = 35 towers).
+ */
+const FOG_POOL_MAX = 2000;
+/** Grey of the fog over a blocked tower or chest, dark enough to read against any biome. */
+const FOG_NODE_TINT = 0x59616b;
 
 export interface WorldCallbacks {
   onProgress: (pct: number) => void;
@@ -690,6 +701,9 @@ export class World3dService {
   private planets: { g: THREE.Group; baseY: number; spin: number; phase: number }[] = [];
   private effectsOn = true;
   private biome: Biome = 'meadow';
+  private meadowSceneryGroup: THREE.Group | null = null;
+  private meadowCloudsGroup: THREE.Group | null = null;
+  private meadowGeneration = 0;
   private japanCityGroup: THREE.Group | null = null;
   private japanApartmentGroup: THREE.Group | null = null;
   /** Japan sky clouds (soft sprites over the island) and their group, for teardown. */
@@ -716,7 +730,7 @@ export class World3dService {
   private partyT = 0;
 
   /**
-   * Unlock animation playing now: camera trip to the node, gold ring at its base and the sign the
+   * Unlock animation playing now: camera trip to the node, green ring at its base and the sign the
    * page draws when the camera arrives. Null when nothing is celebrating.
    */
   private unlockCelebration: {
@@ -728,6 +742,8 @@ export class World3dService {
   } | null = null;
 
   private layout: WorldLayout | null = null;
+  private selectedNodeId: string | null = null;
+  private selectionRing: UnlockRing | null = null;
   private callbacks: WorldCallbacks | null = null;
 
   // Track last dispatched proximity states to avoid redundant NgZone.run invocations
@@ -1268,6 +1284,7 @@ export class World3dService {
     if (this.ocean) this.ocean.mesh.visible = on;
     for (const c of this.campfires) this.applyCampfireFx(c);
     for (const z of this.zombieActors) this.applyZombieFx(z);
+    this.applyMeadowEffectsState(on);
   }
 
   /** Fires, their sparks, smoke and glow only exist with the effects on (logs and stones stay). */
@@ -1304,7 +1321,11 @@ export class World3dService {
    */
   private applyBiome(): void {
     const style = BIOME_STYLE[this.biome];
-    if (!style || this.biome === 'meadow') return;
+    if (!style) return;
+    if (this.biome === 'meadow') {
+      this.applyMeadowEffectsState(this.effectsOn);
+      return;
+    }
     if (this.biome === 'space') {
       if (this.environmentGroup) this.environmentGroup.visible = false;
       this.scene.background = new THREE.Color(SPACE_SKY_COLOR);
@@ -1945,6 +1966,7 @@ export class World3dService {
     this.callbacks = callbacks;
     this.isDestroyed = false;
     this.resetJapanState();
+    this.stopMeadowClouds();
     this.currentTheme = initialTheme;
     this.biome = layout.biome ?? 'meadow';
     this.reducedMotion = prefersReducedMotion();
@@ -2320,6 +2342,10 @@ export class World3dService {
       g.rotation.y = x.rotY;
       this.fitCyber(g, x.model);
       this.fitCemetery(g, x.model);
+      // Space kit: its models are not the hexagon pack's size and may be off-centre
+      if (isSpaceProp(x.model)) {
+        fitSpaceAnnex(g, (SPACE_SCALE[x.model] ?? 0.2) * SPACE_ANNEX_BOOST);
+      }
       this.recordAttachmentFogBounds(x.attachmentId, g);
       shadowed(g);
       this.scene.add(g);
@@ -2391,9 +2417,33 @@ export class World3dService {
     // Portals to the unit's zones (HU-58), open until the page passes the student's progress
     this.placePortals(layout);
 
-    // In the tabletop role-playing board aesthetic over a store table, exterior sky clouds are omitted
-    for (const _c of layout.clouds) {
-      // noop to keep the view of the table and the store clear
+    if (this.biome === 'meadow') {
+      this.stopMeadowClouds();
+      const cloudGroup = new THREE.Group();
+      for (const c of layout.clouds) {
+        const m = await this.assets.load(c.model);
+        m.position.set(c.x, c.y + 5.5, c.z);
+        m.scale.setScalar(1.35);
+        m.traverse(node => {
+          if ((node as THREE.Mesh).isMesh) {
+            const mesh = node as THREE.Mesh;
+            const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+            mat.color.setHex(0xffffff);
+            mat.emissive.setHex(0xdbeafe);
+            mat.emissiveIntensity = 0.35;
+            mat.roughness = 0.9;
+            mat.userData['ownedByWorld'] = true;
+            mesh.material = mat;
+            mesh.castShadow = true;
+            mesh.receiveShadow = false;
+          }
+        });
+        cloudGroup.add(m);
+        this.clouds.push(m);
+      }
+      cloudGroup.visible = this.effectsOn && this.currentTheme === 'tabletop';
+      this.meadowCloudsGroup = cloudGroup;
+      this.scene.add(cloudGroup);
     }
 
     // Talking characters: the librarian (every biome) and, on the moon, a keeper per challenge,
@@ -2561,10 +2611,15 @@ export class World3dService {
       this.environmentGroup = null;
     }
     this.stopOcean();
+    this.resetMeadowScenery();
+    if (this.biome !== 'meadow') {
+      this.stopMeadowClouds();
+    }
     this.stopJapanClouds();
 
     // 2. Instantiate a new environment according to the theme
     if (theme === 'arcade') {
+      if (this.meadowCloudsGroup) this.meadowCloudsGroup.visible = false;
       this.environmentGroup = ArcadeBuilder.buildArcadeEnvironment(islandRadius);
       this.scene.add(this.environmentGroup);
 
@@ -2602,6 +2657,38 @@ export class World3dService {
       const ocean = buildOcean();
       this.ocean = ocean;
       this.scene.add(ocean.mesh);
+    } else if (this.biome === 'meadow') {
+      this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
+      this.scene.add(this.environmentGroup);
+
+      const { cx, cz, radius: islandR } = this.islandBounds();
+      const span = Math.max(380, islandR * 5);
+      const ocean = buildOcean(span, MEADOW_LAKE_PALETTE);
+      this.ocean = ocean;
+      ocean.mesh.position.set(cx, OCEAN_Y, cz);
+      this.scene.add(ocean.mesh);
+
+      const generation = ++this.meadowGeneration;
+      this.buildMeadowSurroundings(cx, cz, islandRadius)
+        .then(g => {
+          if (
+            this.isDestroyed ||
+            this.meadowGeneration !== generation ||
+            this.biome !== 'meadow' ||
+            this.currentTheme !== 'tabletop'
+          ) {
+            this.disposeGroup(g);
+            return;
+          }
+          this.meadowSceneryGroup = g;
+          this.scene.add(g);
+          g.visible = this.effectsOn;
+        })
+        .catch((err: unknown) => {
+          this.logger.error('Failed to build meadow surroundings', err);
+        });
+
+      this.applyMeadowEffectsState(this.effectsOn);
     } else {
       if (this.biome === 'japan') {
         // Open water instead of the store table, under the light-blue sky with clouds
@@ -2614,27 +2701,7 @@ export class World3dService {
       } else {
         this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
         this.scene.add(this.environmentGroup);
-        this.scene.background = this.tabletopBg ?? new THREE.Color(0x231610);
-        this.scene.fog = new THREE.Fog(0x231610, 50, 130);
-      }
-
-      if (this.hemiLight) {
-        this.hemiLight.color.setHex(0xfff1e0);
-        this.hemiLight.groundColor.setHex(0x3d271d);
-        this.hemiLight.intensity = 1.1;
-      }
-      if (this.dirLight) {
-        this.dirLight.color.setHex(0xffedd5);
-        this.dirLight.intensity = 1.8;
-      }
-      if (this.accentLight1) {
-        this.accentLight1.position.set(0, 15, 0);
-        this.accentLight1.color.setHex(0xf59e0b); // Warm amber
-        this.accentLight1.intensity = 0.6;
-        this.accentLight1.visible = true;
-      }
-      if (this.accentLight2) {
-        this.accentLight2.visible = false;
+        this.applyTabletopLighting();
       }
     }
     this.applyBiome();
@@ -2654,6 +2721,9 @@ export class World3dService {
         if (theme === 'arcade') this.arcadeBg = texture;
         else this.tabletopBg = texture;
         if (worldBackgroundAsset(this.biome, this.currentTheme) === url) {
+          if (this.biome === 'meadow' && this.currentTheme === 'tabletop' && this.effectsOn) {
+            return;
+          }
           this.scene.background = texture;
         }
       },
@@ -2714,6 +2784,19 @@ export class World3dService {
     return true;
   }
 
+  /** A steady marker independent of the temporary unlock ring and hover guide. */
+  setSelectedNode(nodeId: string | null): void {
+    if (nodeId === this.selectedNodeId && this.selectionRing) return;
+    if (this.selectionRing) disposeUnlockRing(this.selectionRing);
+    this.selectionRing = null;
+    this.selectedNodeId = nodeId;
+    const point = nodeId ? this.nodeRingPoint(nodeId) : null;
+    if (!point || this.isDestroyed) return;
+    // Outside the unlock pulse, so both states remain visible without coplanar overlap.
+    this.selectionRing = createSelectionRing(point, 1.8);
+    this.scene.add(this.selectionRing.mesh);
+  }
+
   /**
    * Walks the character to any node of the unit's list (HU-05, T-05.4), along the road: a content
    * node to its chest (or, on the moon, to the character holding it); a challenge to its tower (or,
@@ -2734,7 +2817,7 @@ export class World3dService {
 
   /**
    * Unlock animation of a node of the open unit (HU-14 / the node list): a camera trip to its
-   * chest or tower, then a gold ring pulsing for a couple of seconds while the page shows the
+   * chest or tower, then a green ring pulsing for a couple of seconds while the page shows the
    * sign. It only plays for a node that has a place in this world; the page decides when, from the
    * progress diff and the screen context.
    *
@@ -2790,7 +2873,7 @@ export class World3dService {
     this.finishUnlockCelebration();
   }
 
-  /** Where the gold ring sits: the chest, the tower or the character that holds the node. */
+  /** Where the green ring sits: the chest, the tower or the character that holds the node. */
   private nodeRingPoint(nodeId: string): THREE.Vector3 | null {
     const layout = this.layout;
     if (!layout) return null;
@@ -3336,7 +3419,7 @@ export class World3dService {
     const clouds = anchors.flatMap(anchor => {
       const [anchorX, anchorZ] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
       const bounds = anchor.dense ? undefined : this.attachmentFogBounds.get(anchor.placementId);
-      const spread = anchor.dense ? 1.5 : Math.max(0.7, bounds?.radius ?? 0);
+      const spread = anchor.dense ? 2 : Math.max(0.9, bounds?.radius ?? 0);
       const roof = bounds?.height ?? 0;
       return fogPuffsOf({
         x: bounds?.x ?? anchorX,
@@ -3346,9 +3429,9 @@ export class World3dService {
         seed: anchor.q + anchor.r,
         phaseSeed: anchor.q,
         spread,
-        baseY: anchor.dense ? 0.75 : 0.45,
-        heightStep: anchor.dense ? 0.35 : Math.max(0.25, Math.min(1.6, (roof - 0.45) / 2)),
-        scale: anchor.dense ? 2.3 : Math.max(1.3, spread * 1.4),
+        baseY: anchor.dense ? 0.6 : 0.45,
+        heightStep: anchor.dense ? 0.9 : Math.max(0.25, Math.min(1.6, (roof - 0.45) / 2)),
+        scale: anchor.dense ? 2.6 : Math.max(1.7, spread * 2),
         scaleStep: anchor.dense ? 0.3 : 0.2,
       });
     });
@@ -3365,7 +3448,9 @@ export class World3dService {
       sprite.userData['ph'] = cloud.phase;
       sprite.userData['rotSpeed'] = cloud.rotSpeed;
       sprite.scale.set(cloud.scale, cloud.scale * 0.7, 1);
+      // The recipe keeps a dense fog for towers and a lighter one for attachments.
       sprite.material.opacity = cloud.opacity;
+      sprite.material.color.setHex(FOG_NODE_TINT);
       sprite.position.set(cloud.bx, cloud.by, cloud.bz);
       sprite.visible = true;
     });
@@ -3901,7 +3986,6 @@ export class World3dService {
   }
 
   private stopJapanClouds(): void {
-    this.clouds = [];
     if (!this.japanCloudGroup) return;
     this.scene.remove(this.japanCloudGroup);
     this.japanCloudGroup.traverse(o => {
@@ -3909,6 +3993,8 @@ export class World3dService {
       if (!sprite.isSprite) return;
       sprite.material.map?.dispose();
       sprite.material.dispose();
+      const idx = this.clouds.indexOf(sprite);
+      if (idx !== -1) this.clouds.splice(idx, 1);
     });
     this.japanCloudGroup = null;
   }
@@ -4276,6 +4362,307 @@ export class World3dService {
   private npcBaseScale(kind: NpcKind, model: string): number | undefined {
     if (isJapanProp(model)) return japanFitOf(model).s;
     return kind === 'adventurer' ? undefined : NPC_SCALE[kind];
+  }
+
+  /**
+   * Toggles the immersive meadow surroundings (distant hexagonal archipelago,
+   * open lake, atmospheric fog, and sky lighting) on when effects are enabled,
+   * or reverts to the tabletop role-playing board aesthetic when effects are off.
+   */
+  private applyMeadowEffectsState(on: boolean): void {
+    if (this.biome !== 'meadow' || this.currentTheme !== 'tabletop') return;
+    if (this.environmentGroup) this.environmentGroup.visible = !on;
+    if (this.meadowSceneryGroup) this.meadowSceneryGroup.visible = on;
+    if (this.meadowCloudsGroup) this.meadowCloudsGroup.visible = on;
+    if (this.ocean) this.ocean.mesh.visible = on;
+    for (const c of this.clouds) c.visible = on;
+
+    if (on) {
+      const { radius: islandR } = this.islandBounds();
+      this.scene.background = new THREE.Color(BIOME_STYLE.meadow.sky);
+      this.scene.fog = new THREE.Fog(
+        BIOME_STYLE.meadow.sky,
+        Math.max(60, islandR * 1.5),
+        Math.max(160, islandR * 4),
+      );
+      if (this.hemiLight) {
+        this.hemiLight.color.setHex(0xbfe6ff);
+        this.hemiLight.groundColor.setHex(BIOME_STYLE.meadow.hemiGround);
+        this.hemiLight.intensity = 1.15;
+      }
+      if (this.dirLight) {
+        this.dirLight.color.setHex(0xfffaed);
+        this.dirLight.intensity = 1.7;
+      }
+      if (this.accentLight1) this.accentLight1.visible = false;
+      if (this.accentLight2) this.accentLight2.visible = false;
+    } else {
+      this.applyTabletopLighting();
+    }
+  }
+
+  /** Reverts the scene background, fog, and lighting to the warm tabletop store aesthetic. */
+  private applyTabletopLighting(): void {
+    this.scene.background = this.tabletopBg ?? new THREE.Color(0x231610);
+    this.scene.fog = new THREE.Fog(0x231610, 50, 130);
+    if (this.hemiLight) {
+      this.hemiLight.color.setHex(0xfff1e0);
+      this.hemiLight.groundColor.setHex(0x3d271d);
+      this.hemiLight.intensity = 1.1;
+    }
+    if (this.dirLight) {
+      this.dirLight.color.setHex(0xffedd5);
+      this.dirLight.intensity = 1.8;
+    }
+    if (this.accentLight1) {
+      this.accentLight1.position.set(0, 15, 0);
+      this.accentLight1.color.setHex(0xf59e0b); // Warm amber
+      this.accentLight1.intensity = 0.6;
+      this.accentLight1.visible = true;
+    }
+    if (this.accentLight2) {
+      this.accentLight2.visible = false;
+    }
+  }
+
+  /**
+   * Tears down the meadow peripheral satellite islands, disposing groups and meshes,
+   * and increments the generation counter to invalidate any pending asynchronous builds.
+   */
+  private resetMeadowScenery(): void {
+    this.meadowGeneration++;
+    if (this.meadowSceneryGroup) {
+      this.scene.remove(this.meadowSceneryGroup);
+      this.disposeGroup(this.meadowSceneryGroup);
+      this.meadowSceneryGroup = null;
+    }
+  }
+
+  /** Tears down meadow sky clouds and frees their group and mesh resources. */
+  private stopMeadowClouds(): void {
+    if (this.meadowCloudsGroup) {
+      for (const child of this.meadowCloudsGroup.children) {
+        const idx = this.clouds.indexOf(child);
+        if (idx !== -1) {
+          this.clouds.splice(idx, 1);
+        }
+      }
+      this.disposeGroup(this.meadowCloudsGroup);
+      this.meadowCloudsGroup = null;
+    }
+  }
+
+  /**
+   * Asynchronously constructs the peripheral hexagonal satellite islands surrounding the main meadow board.
+   */
+  private async buildMeadowSurroundings(
+    cx: number,
+    cz: number,
+    islandRadius: number,
+  ): Promise<THREE.Group> {
+    const group = new THREE.Group();
+    group.position.set(cx, 0, cz);
+
+    const sx = this.sx || 1.732;
+    const sz = this.sz || 1.5;
+
+    const enableShadows = (obj: THREE.Object3D): void => {
+      obj.traverse(c => {
+        if ((c as THREE.Mesh).isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+        }
+      });
+    };
+
+    const localCoord = (dq: number, dr: number): [number, number] => [sx * (dq + dr / 2), sz * dr];
+
+    interface IslandTileDef {
+      dq: number;
+      dr: number;
+      decor?: {
+        model: string;
+        scale?: number;
+        rotY?: number;
+      };
+    }
+
+    interface SatelliteIslandDef {
+      name: string;
+      angle: number;
+      dist: number;
+      tiles: IslandTileDef[];
+    }
+
+    const P = `${G}/decoration/nature`;
+    const B = `${G}/buildings/blue`;
+
+    const SATELLITE_ISLANDS: SatelliteIslandDef[] = [
+      // 1. Watchtower and Forest Island (East / Southeast - 14 contiguous hexagons)
+      {
+        name: 'TowerIsland',
+        angle: 0.45,
+        dist: Math.max(26, islandRadius + 18),
+        tiles: [
+          // Central core and ring 1 (7)
+          {
+            dq: 0,
+            dr: 0,
+            decor: { model: `${B}/building_tower_A_blue.gltf`, scale: 0.85, rotY: 0.2 },
+          },
+          { dq: 1, dr: 0 },
+          { dq: 1, dr: -1, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.1, rotY: 1.4 } },
+          { dq: 0, dr: -1 },
+          { dq: -1, dr: 0, decor: { model: `${P}/tree_single_B.gltf`, scale: 1.15, rotY: 0.9 } },
+          { dq: -1, dr: 1 },
+          { dq: 0, dr: 1, decor: { model: `${P}/rock_single_B.gltf`, scale: 1.2, rotY: 2.5 } },
+          // Eastern lobe (7)
+          { dq: 2, dr: 0 },
+          { dq: 2, dr: -1, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.05, rotY: 0.7 } },
+          { dq: 2, dr: -2, decor: { model: `${P}/tree_single_A.gltf`, scale: 1.2, rotY: 2.1 } },
+          { dq: 1, dr: -2 },
+          { dq: 0, dr: -2, decor: { model: `${P}/rock_single_A.gltf`, scale: 1.1, rotY: 1.6 } },
+          { dq: 2, dr: 1, decor: { model: `${P}/rock_single_B.gltf`, scale: 1.15, rotY: 0.4 } },
+          { dq: 1, dr: 1 },
+        ],
+      },
+      // 2. Medieval Windmill and Meadow Island (Northwest - 12 contiguous hexagons)
+      {
+        name: 'WindmillIsland',
+        angle: -2.35,
+        dist: Math.max(28, islandRadius + 20),
+        tiles: [
+          // Central core (7)
+          {
+            dq: 0,
+            dr: 0,
+            decor: { model: `${B}/building_windmill_blue.gltf`, scale: 0.85, rotY: 1.2 },
+          },
+          { dq: 1, dr: 0, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.1, rotY: 0.5 } },
+          { dq: 1, dr: -1 },
+          { dq: 0, dr: -1, decor: { model: `${P}/tree_single_A.gltf`, scale: 1.2, rotY: 2.1 } },
+          { dq: -1, dr: 0 },
+          { dq: -1, dr: 1 },
+          { dq: 0, dr: 1 },
+          // Western lobe (5)
+          { dq: -2, dr: 0 },
+          { dq: -2, dr: 1, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.05, rotY: 2.8 } },
+          { dq: -1, dr: 2 },
+          { dq: 0, dr: 2, decor: { model: `${P}/rock_single_B.gltf`, scale: 1.15, rotY: 1.9 } },
+          { dq: -2, dr: 2, decor: { model: `${P}/rock_single_A.gltf`, scale: 1.1, rotY: 0.8 } },
+        ],
+      },
+      // 3. Northern Mountain Range Island (Distant north - 19 contiguous hexagons)
+      {
+        name: 'DistantMountainIsland',
+        angle: -1.55,
+        dist: Math.max(38, islandRadius + 28),
+        tiles: [
+          // Center (1)
+          {
+            dq: 0,
+            dr: 0,
+            decor: { model: `${P}/mountain_B_grass_trees.gltf`, scale: 1.45, rotY: 0.3 },
+          },
+          // Ring 1 (6)
+          { dq: 1, dr: 0 },
+          { dq: 1, dr: -1, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.15, rotY: 1.1 } },
+          { dq: 0, dr: -1 },
+          { dq: -1, dr: 0 },
+          { dq: -1, dr: 1 },
+          { dq: 0, dr: 1 },
+          // Ring 2 (12)
+          { dq: 2, dr: 0 },
+          { dq: 2, dr: -1, decor: { model: `${P}/rock_single_A.gltf`, scale: 1.2, rotY: 1.3 } },
+          { dq: 2, dr: -2 },
+          { dq: 1, dr: -2 },
+          { dq: 0, dr: -2 },
+          {
+            dq: -1,
+            dr: -1,
+            decor: { model: `${P}/mountain_A_grass.gltf`, scale: 1.25, rotY: 1.7 },
+          },
+          { dq: -2, dr: 0 },
+          { dq: -2, dr: 1, decor: { model: `${P}/tree_single_A.gltf`, scale: 1.2, rotY: 2.7 } },
+          { dq: -2, dr: 2, decor: { model: `${P}/rock_single_B.gltf`, scale: 1.2, rotY: 0.5 } },
+          { dq: -1, dr: 2 },
+          { dq: 0, dr: 2, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.1, rotY: 2.4 } },
+          { dq: 1, dr: 1, decor: { model: `${P}/tree_single_B.gltf`, scale: 1.2, rotY: 1.8 } },
+        ],
+      },
+      // 4. Forest and Coastal Sanctuary Island (West - 10 contiguous hexagons)
+      {
+        name: 'SanctuaryIsland',
+        angle: 2.85,
+        dist: Math.max(25, islandRadius + 17),
+        tiles: [
+          {
+            dq: 0,
+            dr: 0,
+            decor: { model: `${P}/mountain_C_grass_trees.gltf`, scale: 1.25, rotY: 1.0 },
+          },
+          { dq: 1, dr: 0, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.15, rotY: 0.8 } },
+          { dq: 0, dr: 1, decor: { model: `${P}/tree_single_B.gltf`, scale: 1.15, rotY: 2.2 } },
+          { dq: -1, dr: 0 },
+          { dq: -1, dr: 1 },
+          { dq: 0, dr: -1, decor: { model: `${P}/rock_single_A.gltf`, scale: 1.2, rotY: 1.5 } },
+          { dq: 1, dr: -1 },
+          { dq: -2, dr: 1 },
+          { dq: -2, dr: 2, decor: { model: `${P}/tree_single_A.gltf`, scale: 1.2, rotY: 1.9 } },
+          { dq: -1, dr: 2, decor: { model: `${P}/rock_single_B.gltf`, scale: 1.1, rotY: 0.4 } },
+        ],
+      },
+      // 5. Meadow Bay Lake Island (Southwest - 8 contiguous hexagons)
+      {
+        name: 'MeadowBayIsland',
+        angle: 1.75,
+        dist: Math.max(27, islandRadius + 19),
+        tiles: [
+          { dq: 0, dr: 0, decor: { model: `${P}/trees_A_medium.gltf`, scale: 1.25, rotY: 0.8 } },
+          { dq: 1, dr: 0, decor: { model: `${P}/tree_single_A.gltf`, scale: 1.2, rotY: 2.4 } },
+          { dq: 0, dr: 1, decor: { model: `${P}/rock_single_A.gltf`, scale: 1.2, rotY: 1.1 } },
+          { dq: -1, dr: 0, decor: { model: `${P}/tree_single_B.gltf`, scale: 1.2, rotY: 1.5 } },
+          { dq: -1, dr: 1 },
+          { dq: 0, dr: -1 },
+          { dq: 1, dr: -1 },
+          { dq: 0, dr: 2, decor: { model: `${P}/rock_single_B.gltf`, scale: 1.1, rotY: 2.9 } },
+        ],
+      },
+    ];
+
+    await Promise.all(
+      SATELLITE_ISLANDS.map(async isl => {
+        const islandGroup = new THREE.Group();
+        islandGroup.name = isl.name;
+        islandGroup.position.set(Math.cos(isl.angle) * isl.dist, 0, Math.sin(isl.angle) * isl.dist);
+
+        await Promise.all(
+          isl.tiles.map(async t => {
+            const [lx, lz] = localCoord(t.dq, t.dr);
+
+            // 1. Base hex grass tile naturally sitting in water at y = 0
+            const hex = await this.assets.load(TILE_GRASS);
+            hex.position.set(lx, 0, lz);
+            enableShadows(hex);
+            islandGroup.add(hex);
+
+            // 2. Prop / structure securely mounted on top of the hex at y = 0
+            if (t.decor) {
+              const prop = await this.assets.load(t.decor.model);
+              prop.position.set(lx, 0, lz);
+              if (t.decor.rotY) prop.rotation.y = t.decor.rotY;
+              if (t.decor.scale) prop.scale.setScalar(t.decor.scale);
+              enableShadows(prop);
+              islandGroup.add(prop);
+            }
+          }),
+        );
+
+        group.add(islandGroup);
+      }),
+    );
+
+    return group;
   }
 
   /**
@@ -5556,6 +5943,7 @@ export class World3dService {
   }
 
   destroy(): void {
+    this.setSelectedNode(null);
     this.isDestroyed = true;
     cancelAnimationFrame(this.raf);
 
@@ -5656,6 +6044,8 @@ export class World3dService {
     this.arcadeBg = null;
     this.requestedBackgrounds?.clear();
     this.environmentGroup = null;
+    this.resetMeadowScenery();
+    this.stopMeadowClouds();
     this.resetJapanState();
     this.stopOcean();
     this.assets.dispose();

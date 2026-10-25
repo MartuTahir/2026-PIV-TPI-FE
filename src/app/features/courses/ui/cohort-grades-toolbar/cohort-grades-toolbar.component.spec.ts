@@ -57,7 +57,8 @@ describe('CohortGradesToolbarComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     const filters = host.querySelector('.filters');
 
-    expect(filters?.querySelectorAll('generic-select')).toHaveLength(2);
+    expect(filters?.querySelectorAll('generic-select')).toHaveLength(1);
+    expect(filters?.querySelector('app-searchable-select')).not.toBeNull();
     expect(filters?.textContent).toContain('Grupo');
     expect(filters?.textContent).toContain('Desafío');
   });
@@ -67,7 +68,7 @@ describe('CohortGradesToolbarComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('a[href]')).toBeNull();
-    expect(host.querySelector('generic-dropdown')).toBeNull();
+    expect(host.querySelector('.dropdown-trigger-btn')).toBeNull();
 
     fixture.componentRef.setInput('correctionsLink', '/challenges/theoretical/corrections');
     fixture.componentRef.setInput('submissionItems', [{ id: 'c1', label: 'Loops TP' }]);
@@ -76,7 +77,7 @@ describe('CohortGradesToolbarComponent', () => {
     const link = host.querySelector('a[href]');
     expect(link?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
     expect(link?.textContent).toContain('Corregir pendientes');
-    expect(host.querySelector('generic-dropdown')?.textContent).toContain('Ver entregas');
+    expect(host.querySelector('.dropdown-trigger-btn')?.textContent).toContain('Ver entregas');
   });
 
   it('asks the page to export, and only when there is something to export', () => {

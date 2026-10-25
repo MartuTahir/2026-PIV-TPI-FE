@@ -191,9 +191,21 @@ export class CohortProfessorNavComponent {
   readonly isStudent = input<boolean>(false);
   readonly aiEnabled = input<boolean>(false);
   readonly isArchived = input<boolean>(false);
+  /** Whether the user can read the summary tab; off until the layout knows the membership. */
+  readonly canViewDashboard = input<boolean>(false);
+
+  /** The course content: the first tab of both the professor and the student navigation. */
+  private readonly generalTab: NavTab = {
+    id: 'general',
+    label: 'courses.nav.general',
+    path: 'general',
+    icon: 'folder',
+    exact: true,
+  };
 
   private readonly allNavTabs: NavTab[] = [
-    { id: 'general', label: 'courses.nav.general', path: 'general', icon: 'folder', exact: true },
+    this.generalTab,
+    { id: 'dashboard', label: 'courses.nav.dashboard', path: 'dashboard', icon: 'home' },
     {
       id: 'participants',
       label: 'courses.nav.participants',
@@ -214,7 +226,7 @@ export class CohortProfessorNavComponent {
 
   /** Tabs a student sees: course content, their progress, attempts and attendance. */
   private readonly studentNavTabs: NavTab[] = [
-    this.allNavTabs[0],
+    this.generalTab,
     {
       id: 'progress',
       label: 'courses.nav.myProgress',
@@ -239,6 +251,12 @@ export class CohortProfessorNavComponent {
       path: 'community',
       icon: 'chat',
     },
+    {
+      id: 'wellbeing',
+      label: 'courses.nav.wellbeing',
+      path: 'wellbeing',
+      icon: 'heart',
+    },
   ];
 
   readonly navTabs = computed(() => {
@@ -247,6 +265,7 @@ export class CohortProfessorNavComponent {
     }
     return this.allNavTabs.filter(
       tab =>
+        (tab.id !== 'dashboard' || this.canViewDashboard()) &&
         (tab.id !== 'ai-consumption' || this.aiEnabled()) &&
         (tab.id !== 'market' || (this.canWrite() && !this.isArchived())),
     );

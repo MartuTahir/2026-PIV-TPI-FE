@@ -9,7 +9,7 @@ import { User } from '../../auth/data-access/auth.models';
 
 import { CohortContextFacade } from './cohort-context.facade';
 import { CohortFacade } from './cohort.facade';
-import { CourseCohortDetail } from './cohort-detail.models';
+import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CourseCohortResponse } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 
@@ -200,6 +200,68 @@ describe('CohortContextFacade', () => {
 
     expect(facade.canWrite()).toBe(false);
     expect(facade.isReadOnly()).toBe(true);
+  });
+
+  describe('canViewDashboard', () => {
+    const membershipOf = (
+      courseCohortId: string,
+      role: CohortMembershipResponse['role'],
+      canWrite: boolean,
+    ): CohortMembershipResponse => ({ courseCohortId, role, canRead: true, canWrite });
+
+    it('canViewDashboard_professorWithWriteOfTheLoadedCohort_isTrue', () => {
+      // GIVEN
+      facade.setCohort(mockCohort);
+      facade.setMembership(membershipOf('cohort-100', 'PROFESSOR', true));
+
+      // WHEN / THEN
+      expect(facade.canViewDashboard()).toBe(true);
+    });
+
+    it('canViewDashboard_readOnlyProfessor_isFalse', () => {
+      // GIVEN
+      facade.setCohort(mockCohort);
+      facade.setMembership(membershipOf('cohort-100', 'PROFESSOR_READ_ONLY', false));
+
+      // WHEN / THEN
+      expect(facade.canViewDashboard()).toBe(false);
+    });
+
+    it('canViewDashboard_membershipOfAnotherCohort_isFalse', () => {
+      // GIVEN: the membership of the cohort left behind must not open the loaded one
+      facade.setCohort(mockCohort);
+      facade.setMembership(membershipOf('cohort-previous', 'GESTOR', true));
+
+      // WHEN / THEN
+      expect(facade.canViewDashboard()).toBe(false);
+    });
+
+    it('canViewDashboard_archivedCohort_staysReadable', () => {
+      // GIVEN: archiving leaves the cohort read-only, which does not forbid reading its summary
+      facade.setCohort({ ...mockCohort, status: 'ARCHIVED' });
+      facade.setMembership(membershipOf('cohort-100', 'PROFESSOR', true));
+
+      // WHEN / THEN
+      expect(facade.canWrite()).toBe(false);
+      expect(facade.canViewDashboard()).toBe(true);
+    });
+
+    it('canViewDashboard_admin_isTrueEvenThoughAdminCannotWrite', () => {
+      // GIVEN
+      authStub.currentUser.set({
+        id: 'admin-1',
+        email: 'admin@utn.edu.ar',
+        firstName: 'Admin',
+        lastName: 'User',
+        role: 'ADMIN' as unknown as 'student',
+      });
+      facade.setCohort(mockCohort);
+      facade.setMembership(membershipOf('cohort-100', 'GESTOR', true));
+
+      // WHEN / THEN
+      expect(facade.canWrite()).toBe(false);
+      expect(facade.canViewDashboard()).toBe(true);
+    });
   });
 
   it('leaves an archived cohort read-only without changing the role shown (CA6)', () => {

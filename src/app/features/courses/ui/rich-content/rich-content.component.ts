@@ -6,177 +6,9 @@ import {
   input,
   ViewEncapsulation,
 } from '@angular/core';
-import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
+import { type SafeHtml } from '@angular/platform-browser';
 
-const BLOCKED_TAGS = [
-  'script',
-  'iframe',
-  'object',
-  'embed',
-  'base',
-  'meta',
-  'link',
-  'style',
-  'form',
-];
-
-const DANGEROUS_PROTOCOLS = ['javascript:', 'vbscript:', 'data:'];
-
-const EXACT_ALLOWED_STYLE_PROPERTIES = new Set([
-  'color',
-  'background-color',
-  'font-size',
-  'font-weight',
-  'font-style',
-  'font-family',
-  'text-align',
-  'text-decoration',
-  'line-height',
-  'letter-spacing',
-  'width',
-  'max-width',
-]);
-
-const FORBIDDEN_STYLE_VALUE_PATTERNS = [
-  /url\s*\(/i,
-  /image-set\s*\(/i,
-  /\bimage\s*\(/i,
-  /\bsrc\s*\(/i,
-  /cross-fade\s*\(/i,
-  /element\s*\(/i,
-  /paint\s*\(/i,
-  /attr\s*\(/i,
-  /expression\s*\(/i,
-  /@import/i,
-  /javascript\s*:/i,
-  /behavior/i,
-  /-moz-binding/i,
-];
-
-function isAllowedStyleProperty(property: string): boolean {
-  if (property.startsWith('border-image')) {
-    return false;
-  }
-  if (EXACT_ALLOWED_STYLE_PROPERTIES.has(property)) {
-    return true;
-  }
-  return (
-    property === 'margin' ||
-    property.startsWith('margin-') ||
-    property === 'padding' ||
-    property.startsWith('padding-') ||
-    property === 'border' ||
-    property.startsWith('border-')
-  );
-}
-
-function isSafeStyleValue(value: string): boolean {
-  if (!value || value.includes('\\')) {
-    return false;
-  }
-  return !FORBIDDEN_STYLE_VALUE_PATTERNS.some(pattern => pattern.test(value));
-}
-
-/**
- * Filters inline styles to allow only whitelisted CSS properties and safe values.
- * Removes forbidden patterns (url, expression, @import, javascript, behavior, -moz-binding, backslash)
- * and unwhitelisted properties. Returns an empty string if no valid declarations remain.
- */
-export function sanitizeInlineStyle(styleValue: string): string {
-  if (!styleValue?.trim()) {
-    return '';
-  }
-  const declarations = styleValue.split(';');
-  const safeDeclarations: string[] = [];
-
-  for (const decl of declarations) {
-    const trimmed = decl.trim();
-    if (!trimmed) continue;
-    const colonIndex = trimmed.indexOf(':');
-    if (colonIndex === -1) continue;
-
-    const property = trimmed.slice(0, colonIndex).trim().toLowerCase();
-    const value = trimmed.slice(colonIndex + 1).trim();
-
-    if (!property || !value) continue;
-
-    if (isAllowedStyleProperty(property) && isSafeStyleValue(value)) {
-      safeDeclarations.push(`${property}: ${value}`);
-    }
-  }
-
-  return safeDeclarations.join('; ');
-}
-
-/**
- * Removes the parts of authored HTML that can run code or break page integrity
- * (script, style, form, embed-like tags, `on*` event handlers, `srcdoc`, and
- * dangerous protocol URLs like `javascript:`, `vbscript:`, `data:` including obfuscated variants)
- * while keeping safe markup that the course editor can produce
- * (buttons, tables, code samples, styled blocks, media, ...).
- */
-export function cleanRichHtml(html: string): string {
-  if (!html || typeof DOMParser === 'undefined') return html ?? '';
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll(BLOCKED_TAGS.join(',')).forEach(node => node.remove());
-  doc.body.querySelectorAll('*').forEach(element => {
-    // Enforce rel="noopener noreferrer" on target="_blank" links to prevent tabnabbing
-    if (element.tagName.toLowerCase() === 'a' && element.getAttribute('target') === '_blank') {
-      element.setAttribute('rel', 'noopener noreferrer');
-    }
-    for (const attr of Array.from(element.attributes)) {
-      const name = attr.name.toLowerCase();
-      // Normalize value by stripping whitespace and control characters (e.g. &#x09; / tabs)
-      // eslint-disable-next-line no-control-regex
-      const normalizedValue = attr.value.replace(/[\s\u0000-\u001F]/g, '').toLowerCase();
-
-      // Block inline event handlers (onclick, onload, onerror, etc.)
-      if (name.startsWith('on')) {
-        element.removeAttribute(attr.name);
-        continue;
-      }
-
-      // Block srcdoc attributes which allow arbitrary HTML/script execution
-      if (name === 'srcdoc') {
-        element.removeAttribute(attr.name);
-        continue;
-      }
-
-      // Filter inline styles to keep only whitelisted properties and safe values
-      if (name === 'style') {
-        const sanitized = sanitizeInlineStyle(attr.value);
-        if (sanitized) {
-          element.setAttribute('style', sanitized);
-        } else {
-          element.removeAttribute(attr.name);
-        }
-        continue;
-      }
-
-      // Check URL attributes for dangerous protocols (javascript:, vbscript:, data:)
-      const isUrlAttr =
-        name === 'href' ||
-        name === 'src' ||
-        name === 'action' ||
-        name === 'formaction' ||
-        name === 'xlink:href';
-
-      const isSafeImageDataUrl =
-        element.tagName.toLowerCase() === 'img' &&
-        name === 'src' &&
-        normalizedValue.startsWith('data:image/');
-
-      if (
-        isUrlAttr &&
-        !isSafeImageDataUrl &&
-        DANGEROUS_PROTOCOLS.some(proto => normalizedValue.startsWith(proto))
-      ) {
-        element.removeAttribute(attr.name);
-      }
-    }
-  });
-  return doc.body.innerHTML;
-}
+import { RichHtmlSanitizer } from '../../../../core/ui/html-sanitize/html-sanitize';
 
 /**
  * Renders HTML authored in the course rich-text editor (section and subsection descriptions)
@@ -304,12 +136,10 @@ export function cleanRichHtml(html: string): string {
   `,
 })
 export class RichContentComponent {
-  private readonly sanitizer = inject(DomSanitizer);
+  private readonly richHtml = inject(RichHtmlSanitizer);
 
   /** Authored HTML to render. */
   readonly html = input<string>('');
 
-  readonly safeHtml = computed<SafeHtml>(() =>
-    this.sanitizer.bypassSecurityTrustHtml(cleanRichHtml(this.html())),
-  );
+  readonly safeHtml = computed<SafeHtml>(() => this.richHtml.trust(this.html()));
 }
