@@ -530,7 +530,6 @@
       "close": "Cerrar la ayuda",
       "previous": "Anterior",
       "next": "Siguiente",
-      "done": "Entendido",
       "step": "Paso {{ current }} de {{ total }}"
     },
     "searchableSelect": {
