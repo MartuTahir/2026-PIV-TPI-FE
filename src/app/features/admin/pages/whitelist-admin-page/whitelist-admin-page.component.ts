@@ -11,10 +11,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, Observable, of, Subscription } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { ErrorCopy, errorSlug, userFacingErrorMessage } from '../../data-access/user-facing-error';
+import { errorSlug } from '../../data-access/user-facing-error';
 import {
   ReviewWhitelistRequest,
   WhitelistableRole,
@@ -43,11 +44,6 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 function isDuplicateEmail(error: unknown): boolean {
   return errorSlug(error) === 'duplicate-email';
 }
-
-const ENTRIES_ERROR_COPY: ErrorCopy = {
-  bySlug: { validation: 'La lista cambió mientras la recorrías. Volvé a cargarla.' },
-  fallback: 'Reintentá cargar la lista.',
-};
 
 type WhitelistView = 'enabled' | 'pending' | 'done';
 
@@ -92,6 +88,7 @@ const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4];
 export class WhitelistAdminPageComponent {
   private readonly adminService = inject(AdminUsersService);
   private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private entriesRequest?: Subscription;
   private searchTimer?: ReturnType<typeof setTimeout>;
@@ -365,7 +362,11 @@ export class WhitelistAdminPageComponent {
   }
 
   private entriesFailure(error: unknown): Observable<null> {
-    this.entriesError.set(userFacingErrorMessage(error, ENTRIES_ERROR_COPY));
+    this.entriesError.set(
+      errorSlug(error) === 'validation'
+        ? this.i18n.t('admin.whitelist.errors.listChanged')
+        : userErrorMessage(error, this.i18n, this.i18n.t('admin.whitelist.errors.loadEntries')),
+    );
     return of(null);
   }
 

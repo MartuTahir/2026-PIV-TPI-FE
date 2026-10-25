@@ -105,12 +105,23 @@ describe('GoldenSetCasesPageComponent', () => {
     expect(page.items().map(item => item.id)).toEqual(['a-2', 'a-1', 'b-1']);
   });
 
-  it('offers the next version on a published one and deleting on a draft only', () => {
+  it('offers the next version on a published one and edit + delete on a draft only', () => {
     render();
 
     expect(page.actionsOf(VERSIONS.items[0]).map(item => item.id)).toEqual(['next-version']);
-    expect(page.actionsOf(VERSIONS.items[1]).map(item => item.id)).toEqual(['delete-draft']);
+    expect(page.actionsOf(VERSIONS.items[1]).map(item => item.id)).toEqual([
+      'edit',
+      'delete-draft',
+    ]);
     expect(page.actionsOf(VERSIONS.items[2])).toEqual([]);
+  });
+
+  it('opens the case editor from the card menu', () => {
+    render();
+
+    page.onAction(VERSIONS.items[1], { id: 'edit', label: '' });
+
+    expect(navigate).toHaveBeenCalledWith(`${GOLDEN_SET_CASES_PATH}/gs-2`);
   });
 
   it('creates a draft with a name and opens it', () => {
@@ -160,7 +171,8 @@ describe('GoldenSetCasesPageComponent', () => {
   });
 
   it('the next version of a published one is created and opened', () => {
-    render();
+    // The family has no draft: otherwise the page opens the one that exists.
+    render({ items: [VERSIONS.items[0], VERSIONS.items[2]] });
 
     page.onAction(VERSIONS.items[0], { id: 'next-version', label: '' });
 
@@ -168,8 +180,17 @@ describe('GoldenSetCasesPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(`${GOLDEN_SET_CASES_PATH}/gs-3`);
   });
 
-  it('a 409 on the next version says a draft already exists', () => {
+  it('opens the draft the family already has instead of starting another one', () => {
     render();
+
+    page.onAction(VERSIONS.items[0], { id: 'next-version', label: '' });
+
+    expect(service.nextVersion).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(`${GOLDEN_SET_CASES_PATH}/gs-2`);
+  });
+
+  it('a 409 on the next version says a draft already exists', () => {
+    render({ items: [VERSIONS.items[0], VERSIONS.items[2]] });
     service.nextVersion.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
 
     page.onAction(VERSIONS.items[0], { id: 'next-version', label: '' });

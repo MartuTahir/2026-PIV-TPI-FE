@@ -2047,6 +2047,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const id = this.challengeId();
       const detail = this.service.challenge.hasValue() ? this.service.challenge.value() : undefined;
       const hint = this.service.provisioningHint();
+      if (detail?.id === id && detail.type === ChallengeType.SqlQuery) return;
       untracked(() => {
         if (detail?.id === id) {
           this.provisioning.observe(

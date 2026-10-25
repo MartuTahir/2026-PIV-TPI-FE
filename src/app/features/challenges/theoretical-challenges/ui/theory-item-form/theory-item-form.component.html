@@ -455,6 +455,17 @@
           (valueChange)="openRubric.set($event)"
           [error]="getFieldError('criterion.rubric') || getFieldError('criterion')"
         />
+        <app-open-answer-criterion
+          class="open-field"
+          [statement]="statement()"
+          [applyDefault]="item() === null"
+          [(text)]="openGradingInstructions"
+          [(rubricRef)]="openRubricRef"
+          (defaultApplied)="onDefaultCriterion()"
+          [error]="
+            getFieldError('criterion.grading_instructions') || getFieldError('criterion.rubric_ref')
+          "
+        />
       </fieldset>
     }
 

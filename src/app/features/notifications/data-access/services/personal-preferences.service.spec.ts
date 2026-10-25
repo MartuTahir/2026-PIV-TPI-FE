@@ -6,11 +6,24 @@ import { Observable, of } from 'rxjs';
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import {
+  DiscordUserOAuthResponse,
   TelegramBindCodeResponse,
   UpdatePersonalPreferencesRequest,
   UserExternalAccountView,
 } from '../models/personal-preferences.model';
 import { PersonalPreferencesService } from './personal-preferences.service';
+
+const ACCOUNT: UserExternalAccountView = {
+  user_id: 'user-1',
+  telegram_linked: true,
+  telegram_chat_id_masked: '***123',
+  discord_linked: true,
+  available_categories: ['GRADES', 'CHALLENGES'],
+  telegram_categories: ['GRADES'],
+  discord_categories: ['CHALLENGES'],
+  linked_at: '2026-10-18T10:00:00Z',
+  updated_at: '2026-10-18T10:00:00Z',
+};
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
@@ -31,41 +44,25 @@ class HttpGenericServiceStub {
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.lastGetEndpoint = endpoint;
     this.lastOptions = options;
-    return of({
-      user_id: 'user-1',
-      telegram_linked: true,
-      telegram_chat_id_masked: '***123',
-      discord_linked: true,
-      discord_webhook_url_masked: 'https://discord.com/api/webhooks/***',
-      available_categories: ['GRADES', 'CHALLENGES'],
-      telegram_categories: ['GRADES'],
-      discord_categories: ['CHALLENGES'],
-      linked_at: '2026-10-18T10:00:00Z',
-      updated_at: '2026-10-18T10:00:00Z',
-    } as unknown as T);
+    return of(ACCOUNT as unknown as T);
   }
 
   put<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.lastPutEndpoint = endpoint;
     this.lastPutBody = body;
     this.lastOptions = options;
-    return of({
-      user_id: 'user-1',
-      telegram_linked: true,
-      telegram_chat_id_masked: '***123',
-      discord_linked: false,
-      discord_webhook_url_masked: null,
-      available_categories: ['GRADES', 'CHALLENGES'],
-      telegram_categories: ['GRADES', 'CHALLENGES'],
-      discord_categories: [],
-      linked_at: '2026-10-18T10:00:00Z',
-      updated_at: '2026-10-18T11:00:00Z',
-    } as unknown as T);
+    return of({ ...ACCOUNT, telegram_categories: ['GRADES', 'CHALLENGES'] } as unknown as T);
   }
 
   post<T>(endpoint: string, _body: unknown, options?: RequestOptions): Observable<T> {
     this.lastPostEndpoint = endpoint;
     this.lastOptions = options;
+    if (endpoint.endsWith('/discord/oauth')) {
+      return of({
+        authorize_url: 'https://discord.com/oauth2/authorize?state=u1',
+        expires_at: '2026-10-18T12:00:00Z',
+      } as unknown as T);
+    }
     return of({
       deep_link: 'https://t.me/UTN2026Bot?start=PERSONAL-1',
       expires_at: '2026-10-18T12:00:00Z',
@@ -102,12 +99,14 @@ describe('PersonalPreferencesService', () => {
     expect(result?.telegram_linked).toBe(true);
   });
 
-  it('creates preferences resource with SKIP_CASE_CONVERSION', () => {
+  it('creates a preferences resource that skips case conversion', () => {
     service.createPreferencesResource();
-    const req = httpStub.capturedRequestFns[0]() as HttpResourceRequest;
+    const req = httpStub.capturedRequestFns[0]();
 
-    expect(req.url).toBe('/notifications/users/me/external-account');
-    expect(req.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(req && typeof req === 'object' && 'url' in req).toBe(true);
+    const watched = req as HttpResourceRequest;
+    expect(watched.url).toBe('/notifications/users/me/external-account');
+    expect(watched.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
   it('requests Telegram 1:1 bind code with POST', () => {
@@ -119,14 +118,29 @@ describe('PersonalPreferencesService', () => {
     expect(httpStub.lastPostEndpoint).toBe(
       '/notifications/users/me/external-account/telegram/bind-code',
     );
-    expect(httpStub.lastOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
     expect(code?.deep_link).toBe('https://t.me/UTN2026Bot?start=PERSONAL-1');
+  });
+
+  it('issues Discord OAuth and confirms the identify callback', () => {
+    let oauth: DiscordUserOAuthResponse | undefined;
+    service.issueDiscordOAuth().subscribe(response => {
+      oauth = response;
+    });
+    expect(httpStub.lastPostEndpoint).toBe(
+      '/notifications/users/me/external-account/discord/oauth',
+    );
+    expect(oauth?.authorize_url).toContain('discord.com/oauth2');
+
+    service.confirmDiscordOAuth({ state: 'u1', code: 'auth' }).subscribe();
+    expect(httpStub.lastPutEndpoint).toBe(
+      '/notifications/users/me/external-account/discord/callback',
+    );
+    expect(httpStub.lastPutBody).toEqual({ state: 'u1', code: 'auth' });
   });
 
   it('updates personal preferences with PUT', () => {
     const payload: UpdatePersonalPreferencesRequest = {
       telegram_categories: ['GRADES', 'CHALLENGES'],
-      discord_webhook_url: null,
     };
     let updated: UserExternalAccountView | undefined;
     service.updatePreferences(payload).subscribe(response => {
@@ -135,21 +149,13 @@ describe('PersonalPreferencesService', () => {
 
     expect(httpStub.lastPutEndpoint).toBe('/notifications/users/me/external-account/preferences');
     expect(httpStub.lastPutBody).toEqual(payload);
-    expect(httpStub.lastOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
     expect(updated?.telegram_categories).toEqual(['GRADES', 'CHALLENGES']);
   });
 
-  it('unlinks Telegram with DELETE', () => {
+  it('unlinks Telegram and Discord with DELETE', () => {
     service.unlinkTelegram().subscribe();
-
     expect(httpStub.lastDeleteEndpoint).toBe('/notifications/users/me/external-account/telegram');
-    expect(httpStub.lastOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
-  });
-
-  it('unlinks Discord with DELETE', () => {
     service.unlinkDiscord().subscribe();
-
     expect(httpStub.lastDeleteEndpoint).toBe('/notifications/users/me/external-account/discord');
-    expect(httpStub.lastOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 });

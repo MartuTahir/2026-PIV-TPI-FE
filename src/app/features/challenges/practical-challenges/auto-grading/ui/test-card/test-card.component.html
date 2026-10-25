@@ -25,20 +25,22 @@
       </button>
 
       <div class="test-card-heading">
-        <generic-title [level]="3" [attr.id]="titleId()">
-          <span class="tpi-sr-only">
-            {{ 'autoGrading.cardUi.testNumberSr' | t: { n: position() } }}
-          </span>
-          <span class="card-num">{{ position() }}</span>
-          <span class="card-name">
-            {{ card().name.trim() || ('autoGrading.cardUi.untitled' | t) }}
-          </span>
-        </generic-title>
+        <div class="test-card-title-row">
+          <generic-title [level]="3" [attr.id]="titleId()">
+            <span class="tpi-sr-only">
+              {{ 'autoGrading.cardUi.testNumberSr' | t: { n: position() } }}
+            </span>
+            <span class="card-num">{{ position() }}</span>
+            <span class="card-name">
+              {{ card().name.trim() || ('autoGrading.cardUi.untitled' | t) }}
+            </span>
+          </generic-title>
+          <span class="test-card-class" data-testid="class-name">{{ classNameText() }}</span>
+        </div>
         <p class="test-card-meta">
           @if (card().collapsed && errorCount() > 0) {
             <generic-badge tone="danger">{{ errorCountText() }}</generic-badge>
           }
-          <span>{{ classNameText() }}</span>
           <span>{{ pointsText() }}</span>
           @if (card().collapsed) {
             <span>{{ scoringText() }}</span>

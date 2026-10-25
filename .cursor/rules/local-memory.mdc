@@ -1,0 +1,13 @@
+---
+description: Local Node heap and test-worker limits to avoid OOM and chat timeouts.
+alwaysApply: true
+---
+
+# Local memory and timeouts
+
+This frontend OOMs at Node's default heap (~2 GB) on `ng lint` and `ng test`.
+
+- `.npmrc` sets `node-options=--max-old-space-size=8192` for every `npm` script, including Husky `verify`.
+- Vitest defaults to 2 workers (`vitest-base.config.ts`). Raise or lower with `VITEST_MAX_WORKERS`.
+- In a chat turn, do not run `npm run verify`, unscoped `ng lint`, or unscoped `ng test`. Prefer `npm run check:fast`, `npx tsc -p tsconfig.app.json --noEmit --skipLibCheck`, or a single `--include` glob.
+- Full `npm run verify` is only for a real pre-push on the developer's machine, not for iterating in chat.

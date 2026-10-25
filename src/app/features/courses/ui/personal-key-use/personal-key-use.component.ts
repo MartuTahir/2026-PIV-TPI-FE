@@ -4,6 +4,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericSelect,
+  GenericSkeleton,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
@@ -17,7 +18,7 @@ import { PersonalKeyRow } from '../../data-access/personal-key-row.models';
  */
 @Component({
   selector: 'app-personal-key-use',
-  imports: [GenericButton, GenericCallout, GenericSelect, TPipe],
+  imports: [GenericButton, GenericCallout, GenericSelect, GenericSkeleton, TPipe],
   templateUrl: './personal-key-use.component.html',
   styleUrl: './personal-key-use.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,11 +34,23 @@ export class PersonalKeyUseComponent {
   /** True when the personal keys could not be loaded. */
   readonly keysFailed = input(false);
   readonly busy = input(false);
+  /** Translation key of what to say when none of the teacher's models can be turned on. */
+  readonly noModelsKey = input('courses.aiSettings.personal.noModels');
+  /** Models the course runs when this key fails, in order (principal first); empty hides it. */
+  readonly fallback = input<readonly string[]>([]);
+
+  /** The models of this use are still being worked out: do not say there are none yet. */
+  readonly modelsPending = input(false);
 
   readonly pick = output<string>();
   readonly activate = output<void>();
   readonly deactivate = output<void>();
+  readonly probe = output<void>();
   readonly retryKeys = output<void>();
 
+  /** My key is cut by the platform: "Probar" tries it for real and reopens it. */
+  readonly suspended = computed(
+    () => this.row().state === 'mine' && this.row().activation?.status === 'SUSPENDED',
+  );
   readonly hasModels = computed(() => this.options().length > 0);
 }

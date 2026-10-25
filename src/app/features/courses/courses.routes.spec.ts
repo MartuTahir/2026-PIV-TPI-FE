@@ -9,6 +9,7 @@ import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
@@ -28,6 +29,7 @@ import { CohortGradesPageComponent } from './pages/cohort-grades-page/cohort-gra
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
 import { OfferDetailPageComponent } from '../marketplace/pages/offer-detail-page/offer-detail-page.component';
 import { ManualCorrectionPageComponent } from '../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component';
+import { WellbeingPageComponent } from '../notifications/wellbeing/pages/wellbeing-page/wellbeing-page.component';
 
 const es = spanishI18n();
 
@@ -76,6 +78,7 @@ describe('COURSES_ROUTES', () => {
       'settings',
       'ai-consumption',
       'parameters',
+      'wellbeing',
     ]) {
       expect(childPaths).toContain(section);
     }
@@ -90,6 +93,17 @@ describe('COURSES_ROUTES', () => {
       await import('./pages/cohort-ai-consumption-page/cohort-ai-consumption-page.component');
     expect(await route.loadComponent()).toBe(CohortAiConsumptionPageComponent);
     expect(es.t(String(route.data?.['title']))).toBe('Consumo y presupuesto de IA');
+  });
+
+  it('lazy loads the student wellbeing dashboard next to attendance', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const wellbeing = children.find(child => child.path === 'wellbeing');
+    if (!wellbeing?.loadComponent) {
+      throw new Error('wellbeing is not lazy loaded');
+    }
+
+    expect(wellbeing.canActivate).toEqual([cohortStudentGuard]);
+    expect((await wellbeing.loadComponent()) as Type<unknown>).toBe(WellbeingPageComponent);
   });
 
   it('redirects the retired sections tab to the integrated general page', () => {

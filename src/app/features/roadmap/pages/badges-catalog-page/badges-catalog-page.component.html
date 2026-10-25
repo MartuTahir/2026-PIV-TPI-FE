@@ -82,11 +82,15 @@
                     [attr.aria-label]="code"
                     (click)="iconSel.set(code)"
                   >
-                    <app-pixel-icon
-                      [grid]="genericIcon(code).grid"
-                      [colors]="genericIcon(code).colors"
-                      [size]="32"
-                    />
+                    @if (insigniaImage(code); as imageUrl) {
+                      <img class="catalog-insignia-option" [src]="imageUrl" alt="" />
+                    } @else {
+                      <app-pixel-icon
+                        [grid]="genericIcon(code).grid"
+                        [colors]="genericIcon(code).colors"
+                        [size]="32"
+                      />
+                    }
                     @if (genericIcon(code).needsRework) {
                       <generic-badge class="icon-option-flag" tone="gold" size="sm">
                         {{ 'badges.catalog.iconPending' | t }}
@@ -211,7 +215,11 @@
         <generic-card class="catalog-card" padding="md">
           <div class="catalog-card-body">
             <div class="catalog-card-head">
-              <app-pixel-icon [grid]="icon(i).grid" [colors]="icon(i).colors" [size]="56" />
+              @if (insigniaImage(i.code); as imageUrl) {
+                <img class="catalog-insignia" [src]="imageUrl" alt="" />
+              } @else {
+                <app-pixel-icon [grid]="icon(i).grid" [colors]="icon(i).colors" [size]="56" />
+              }
               <generic-title [level]="3">{{ i.name }}</generic-title>
             </div>
             <generic-text [muted]="true">{{ i.description }}</generic-text>

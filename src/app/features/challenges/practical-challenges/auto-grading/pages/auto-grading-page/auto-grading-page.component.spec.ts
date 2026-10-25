@@ -73,6 +73,7 @@ describe('AutoGradingPageComponent', () => {
   const timeoutOptionsSignal = signal<number[]>([]);
   const memoryOptionsSignal = signal<number[]>([]);
   const yamlInvalidSignal = signal<boolean>(false);
+  const yamlErrorLineSignal = signal<number | null>(null);
   const cardsSignal = signal<TestCard[]>([]);
   const retiredIdsSignal = signal<string[]>([]);
   const cardErrorsSignal = signal<Record<string, Record<string, string>>>({});
@@ -114,6 +115,7 @@ describe('AutoGradingPageComponent', () => {
     timeoutOptions: timeoutOptionsSignal,
     memoryOptions: memoryOptionsSignal,
     yamlInvalid: yamlInvalidSignal,
+    yamlErrorLine: yamlErrorLineSignal,
     cards: cardsSignal,
     retiredIds: retiredIdsSignal,
     markSaved: markSavedMock,
@@ -144,6 +146,7 @@ describe('AutoGradingPageComponent', () => {
     timeoutOptionsSignal.set([]);
     memoryOptionsSignal.set([]);
     yamlInvalidSignal.set(false);
+    yamlErrorLineSignal.set(null);
     cardsSignal.set([]);
     retiredIdsSignal.set([]);
     suitesUnsupportedSignal.set(false);
@@ -174,7 +177,9 @@ describe('AutoGradingPageComponent', () => {
           'autoGrading.emptyDescription': 'No se encontraron perfiles.',
           'autoGrading.invalidYamlTitle': 'Archivo YAML inválido',
           'autoGrading.invalidYamlDescription':
-            'El archivo tests/grading.yml contiene errores o no es un mapeo válido.',
+            'El archivo tests/grading.yml contiene errores o no es un mapeo válido. Corregilo para continuar.',
+          'autoGrading.invalidYamlAtLine':
+            'El archivo tests/grading.yml tiene un error de formato en la línea {{ line }}. Corregí esa línea en el editor YAML para seguir configurando la corrección.',
           'grading.errors.UNSUPPORTED_PROFILE': 'El perfil no está disponible en el Sandbox.',
           'grading.errors.LIMIT_EXCEEDED': 'Supera el máximo de {{ max }}.',
           'autoGrading.saveBar.profileResetLimits':
@@ -803,9 +808,45 @@ suites:
       expect(callout).not.toBeNull();
       expect(callout?.textContent).toContain('Archivo YAML inválido');
       expect(callout?.textContent).toContain(
-        'El archivo tests/grading.yml contiene errores o no es un mapeo válido.',
+        'El archivo tests/grading.yml contiene errores o no es un mapeo válido. Corregilo para continuar.',
       );
       expect(host.querySelector('app-execution-limits-form')).toBeNull();
+    });
+
+    it('names the line of the YAML error the store found', () => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      yamlInvalidSignal.set(true);
+      yamlErrorLineSignal.set(4);
+      fixture.detectChanges();
+
+      const callout = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-callout[tone="danger"]',
+      );
+      expect(callout?.textContent).toContain('error de formato en la línea 4');
+      expect(callout?.textContent).not.toContain('no es un mapeo válido');
+    });
+
+    it('names the line of the YAML error a limit change hit, never the parser message', () => {
+      fixture.componentRef.setInput(
+        'gradingYaml',
+        'schemaVersion: 1\nprofile: java21-junit\nlimits:\n  timeoutSec: 60\n memoryMb: 512\n',
+      );
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      fixture.detectChanges();
+
+      component.onTimeoutChange(60);
+      fixture.detectChanges();
+
+      const callout = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-callout[tone="danger"]',
+      );
+      expect(callout?.textContent).toContain('error de formato en la línea 5');
+      expect(callout?.textContent).not.toContain('mapping items');
     });
 
     it('reverts store on timeout change, skips emitting, and shows danger callout when gradingYaml is invalid', () => {
@@ -952,6 +993,17 @@ suites: []
       fixture.detectChanges();
 
       expect(emitted).toEqual([`${FILE_YAML}retiredIds:\n  - base-tests\n`]);
+    });
+
+    it('writesTheRetiredIdsWhenOnlyTheyChangeAfterASave', () => {
+      open([LOADED_CARD]);
+
+      emitted.length = 0;
+      retiredIdsSignal.set(['base-tests']);
+      fixture.detectChanges();
+
+      expect(emitted).toHaveLength(1);
+      expect(emitted[0]).toContain('retiredIds:\n  - base-tests\n');
     });
 
     it('writesTheRetiredIdsWhenCompilingAWholeNewFile', () => {
@@ -1383,6 +1435,40 @@ suites: []
       component.onSave();
       finish!(true);
       expect(markSavedMock).toHaveBeenCalledTimes(1);
+      expect(markSavedMock).toHaveBeenCalledWith(['suma']);
+    });
+
+    it('recordsTheIdsThatWereSentNotTheOnesOfTheMomentTheSaveEnds', () => {
+      let finish: ((saved: boolean) => void) | null = null;
+      component.saveRequested.subscribe(done => {
+        finish = done;
+      });
+      editSoItIsReadyToSave();
+
+      component.onSave();
+      cardsSignal.set([...cardsSignal(), { ...validCard(), uid: 'card-2', id: 'late' }]);
+      finish!(true);
+
+      expect(markSavedMock).toHaveBeenCalledWith(['suma']);
+    });
+
+    it('isNotDirtyAfterSavingAFileWithCommentsThatThePatchKeeps', () => {
+      component.saveRequested.subscribe(done => done(true));
+      fixture.componentRef.setInput(
+        'gradingYaml',
+        '# Challenge 3\nschemaVersion: 1\nprofile: java21-junit\nimage: custom@sha256:1\n' +
+          'limits:\n  timeoutSec: 120\n  memoryMb: 1024\nsuites: []\n',
+      );
+      fixture.detectChanges();
+      editSoItIsReadyToSave();
+      expect(component.isDirty()).toBe(true);
+
+      component.onSave();
+      fixture.detectChanges();
+
+      expect(component.isDirty()).toBe(false);
+      expect(component.saveBarStatus()).toBe('saved');
+      expect(component.canLeave()).toBe(true);
     });
 
     it('savesByPatchingTheFileSoItKeepsWhatTheFormDoesNotEdit', () => {

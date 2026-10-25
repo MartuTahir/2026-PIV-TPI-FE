@@ -707,9 +707,26 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
   /** Prerequisite details for nodes still hidden by their own rule in the 3D world. */
   protected readonly foggedNodeInfo = computed(() => {
-    const result = new Map<string, { blockerId?: string; blockerName?: string }>();
+    const result = new Map<
+      string,
+      { blockerId?: string; blockerName?: string; blockerUnit?: string }
+    >();
     const done = this.completedNodeIds();
     const names = this.visibleNodeNames();
+    const sections = this.store.sections();
+    const unitEntryIds = new Set(this.unitEntries().map(entry => entry.id));
+    /** Path of the unit a node lives in, when it is not one of this unit's. */
+    const otherUnitOf = (nodeId: string): string | undefined => {
+      if (unitEntryIds.has(nodeId)) return undefined;
+      const owner = withSubsections(sections).find(section =>
+        section.activities.some(activity => activity.id === nodeId),
+      );
+      return owner
+        ? sectionPath(sections, owner.id)
+            .map(section => section.name)
+            .join(' › ')
+        : undefined;
+    };
     const missingByNode = new Map(
       (this.store.progress()?.nodes ?? []).map(node => [node.nodeId, node.missing] as const),
     );
@@ -723,6 +740,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       result.set(entry.id, {
         blockerId,
         blockerName: blockerId ? names.get(blockerId) : undefined,
+        blockerUnit: blockerId ? otherUnitOf(blockerId) : undefined,
       });
     }
     return result;
@@ -1627,6 +1645,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return this.foggedNodeInfo().get(nodeId)?.blockerName;
   }
 
+  /** Unit of that node when it is another one, so the message says where to go. */
+  private fogBlockerUnit(nodeId: string): string | undefined {
+    return this.foggedNodeInfo().get(nodeId)?.blockerUnit;
+  }
+
   /**
    * Nodes the student completed: the local visits and passes of this island plus the backend
    * progress, so a prerequisite completed in another unit also reveals the node that waits for it.
@@ -1683,9 +1706,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       // The fog marks the blocked nodes on a road that is still walkable; the message names what
       // this node waits for, outside itself.
       const title = this.fogBlockerTitle(nodeId);
+      const unit = this.fogBlockerUnit(nodeId);
       this.showToast(
         title
-          ? this.i18n.t('hexWorld.toast.fogBlockedBy', { title })
+          ? unit
+            ? this.i18n.t('hexWorld.toast.fogBlockedByInUnit', { title, unit })
+            : this.i18n.t('hexWorld.toast.fogBlockedBy', { title })
           : this.i18n.t('hexWorld.toast.fogPrevious'),
       );
     } else if (trip === 'nowhere') {
@@ -2148,7 +2174,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   goToMarket(): void {
     this.audio.playClick();
     this.world3d.finishReading();
-    void this.router.navigate([MARKET_ROUTE]);
+    const courseId = this.aid();
+    // The world belongs to one course: its shop opens that course's market showcase, not the
+    // list of every course's showcase.
+    void this.router.navigate(courseId ? [MARKET_ROUTE, 'course', courseId] : [MARKET_ROUTE]);
   }
 
   /**
