@@ -39,6 +39,10 @@ export function withQuery(url: string, query: Record<string, string | number | u
  * that need the whole catalog (find an offer by id, selectors, sales, reach), not one page.
  * An error on any page ends the walk and is the error of the result; a course without offers
  * emits an empty list.
+ * Unsubscribing cancels the active request and prevents further pages; rxResource does this
+ * when its params change or its owner is destroyed. There is no total timeout or page cap:
+ * complete-list consumers must not receive a silently truncated catalog. Large catalogs
+ * therefore require proportionally more requests and memory until the walk finishes.
  * @param fetchPage requests the zero-based `page`, with {@link CATALOG_MAX_PAGE_SIZE} items
  */
 export function loadAllCatalogPages<T>(

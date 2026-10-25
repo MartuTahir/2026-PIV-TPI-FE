@@ -49,14 +49,17 @@ export class MarketplaceService {
       if (!courseId) {
         return undefined;
       }
-      return this.catalogUrl(courseId, {
-        item_type: query.itemType?.(),
-        q: query.q?.().trim(),
-        sort: query.sort?.(),
-        affordable_up_to: query.affordableUpTo?.(),
-        page: query.page?.() ?? 0,
-        size: query.size?.(),
-      });
+      return {
+        url: this.catalogUrl(courseId, {
+          item_type: query.itemType?.(),
+          q: query.q?.().trim(),
+          sort: query.sort?.(),
+          affordable_up_to: query.affordableUpTo?.(),
+          page: query.page?.() ?? 0,
+          size: query.size?.(),
+        }),
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      };
     });
   }
 

@@ -2,8 +2,16 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 
+import { vi } from 'vitest';
+
+import { AuthService } from '../../../core/auth/auth.service';
+import { authInterceptor, SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { ApiError } from '../../../core/models/problem-details.model';
+import { ToastService } from '../../../core/services/toast.service';
+import { TokenStoreService } from '../../../core/services/token-store.service';
 import { wireCatalogPage } from './catalog-page.testing';
 import { MarketplaceItemType } from './marketplace.models';
 import { MarketplaceService, StorefrontSort } from './marketplace.service';
@@ -23,12 +31,18 @@ const wireOffer = (id: number): Record<string, unknown> => ({
 describe('MarketplaceService · catalog', () => {
   let service: MarketplaceService;
   let http: HttpTestingController;
+  const toastError = vi.fn();
 
   beforeEach(() => {
+    toastError.mockClear();
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        { provide: Router, useValue: { url: '/marketplace' } },
+        { provide: ToastService, useValue: { error: toastError } },
+        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
       ],
     });
     service = TestBed.inject(MarketplaceService);
@@ -53,6 +67,24 @@ describe('MarketplaceService · catalog', () => {
     const req = http.expectOne(r => r.url.startsWith(CATALOG_URL));
     expect(req.request.urlWithParams).toBe(`${CATALOG_URL}?page=0`);
     req.flush(wireCatalogPage([]));
+  });
+
+  it('exposes a failed catalog to the screen without a global error toast', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.catalog({ courseId: () => 'c-1' }),
+    );
+    TestBed.tick();
+
+    const request = http.expectOne(`${CATALOG_URL}?page=0`);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(
+      { type: '/errors/internal-error', title: 'Catalog unavailable', status: 500 },
+      { status: 500, statusText: 'Internal Server Error' },
+    );
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.error()).toBeInstanceOf(ApiError);
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it('sends the filters in snake_case and leaves out the empty ones', () => {
@@ -272,5 +304,19 @@ describe('MarketplaceService · allOffers', () => {
 
     http.expectNone(() => true);
     expect(resource.error()).toBeTruthy();
+  });
+
+  it('cancels the active page and stops walking when the resource is destroyed', () => {
+    const resource = TestBed.runInInjectionContext(() => service.allOffers(() => 'c-1'));
+    TestBed.tick();
+    http
+      .expectOne(`${CATALOG_URL}?page=0&size=100`)
+      .flush(wireCatalogPage([wireOffer(1)], { total: 301 }));
+    const pending = http.expectOne(`${CATALOG_URL}?page=1&size=100`);
+
+    resource.destroy();
+
+    expect(pending.cancelled).toBe(true);
+    http.expectNone(() => true);
   });
 });
