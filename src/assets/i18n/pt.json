@@ -122,7 +122,7 @@
       "NOTIFICATIONS_CHAT_MESSAGE_IMMUTABLE": "Esta mensagem está em espera e não pode ser editada ou excluída. Consulte um administrador se precisar alterá-lo.",
       "NOTIFICATIONS_CHAT_REQUEST_PENDING": "Sua solicitação de mensagem ainda está aguardando a resposta da outra pessoa. Você não pode escrever mais até que eu aceite.",
       "NOTIFICATIONS_CHAT_REQUEST_NOT_FOUND": "Não encontramos essa solicitação de mensagem. Pode já ter sido resolvido; atualize a lista.",
-      "NOTIFICATIONS_CHAT_REQUEST_ALREADY_DECIDED": "Esse pedido já foi aceite, pelo que não pode ser rejeitado. Se não quiser receber mensagens dessa pessoa, você pode bloqueá-la.",
+      "NOTIFICATIONS_CHAT_REQUEST_ALREADY_DECIDED": "Essa solicitação já foi aceita, então não pode ser rejeitada. Se você não quiser receber mensagens dessa pessoa, pode bloqueá-la.",
       "NOTIFICATIONS_CHAT_USER_NOT_FOUND": "Não encontramos essa pessoa. Verifique o nome ou arquivo e tente novamente.",
       "NOTIFICATIONS_CHAT_PEER_BLOCKED": "Você não pode enviar mensagens para esta pessoa. Se você acha que é um erro, consulte um professor.",
       "NOTIFICATIONS_DIRECTORY_UNAVAILABLE": "Não foi possível consultar o diretório de pessoas neste momento. Tente novamente em alguns minutos.",
@@ -1095,7 +1095,7 @@
     "gradingFeedback": {
       "title": "Retorno automático",
       "scope": "É escrito pelo testador configurado para o desafio. A nota do avaliador e a correção técnica são apresentadas separadamente.",
-      "grade": "Nota do aluno: {{ grade }}",
+      "grade": "Nota do avaliador: {{ grade }}",
       "teacherModified": "Revisada pela equipe docente",
       "publishedAt": "Publicado em {{ date }}",
       "draftBadge": "Rascunho não publicado",
@@ -4448,7 +4448,7 @@
       },
       "addToQuiz": "Adicionar ao questionário",
       "keepChanges": "Salvar alterações",
-      "pendingBankWrite": "Está guardado no banco",
+      "pendingBankWrite": "Será salvo no banco",
       "lockPoints": "Defina a pontuação da pergunta {{ position }}",
       "unlockPoints": "Liberar a pontuação da questão {{ position }}: retorno à distribuição automática",
       "fixed": "Fixo",
@@ -4762,7 +4762,7 @@
       "refresh": "Atualizar",
       "pageSummary": "Página {{ page }} de {{ total }}",
       "tryLater": "Tente novamente em alguns segundos.",
-      "trackingInterrupted": "Não foi possível confirmar o resultado. A sua compra ainda está registada: não a repita.",
+      "trackingInterrupted": "Não conseguimos confirmar o resultado. Sua compra continua registrada: não a repita.",
       "checkStatus": "Consultar status",
       "validationErrors": "Erros de validação"
     },
@@ -5929,7 +5929,7 @@
         "closesAtDurationExceeded": "A data de encerramento não pode exceder 2 meses a partir da publicação. A data máxima é {{ date }}.",
         "immutableWithContributions": "Este parâmetro não pode ser modificado porque a meta já possui contribuições.",
         "immutableClosesAtWithContributions": "A data de encerramento não pode ser modificada em uma meta com contribuições.",
-        "onFailureOnlyRefundWithContributions": "A política de reprovação só poderá ser alterada em favor dos alunos (Reembolso).",
+        "onFailureOnlyRefundWithContributions": "A política em caso de falha só pode ser alterada em favor dos alunos (Reembolso).",
         "cannotAddMinContribution": "Você não pode adicionar uma contribuição mínima quando a meta já possui contribuições.",
         "minContributionOnlyDownward": "A contribuição mínima só pode ser reduzida por uma meta com contribuições.",
         "cannotAddMaxPerStudent": "O limite por aluno não pode ser restringido quando a meta já possui contribuições.",
@@ -9228,7 +9228,7 @@
       },
       "users": {
         "disabledTitle": "Visualização por usuário desativada",
-        "disabledDescription": "O serviço mantém-no desligado até que seja aprovada a decisão de privacidade do consumo por utilizador. Enquanto isso, o consumo agregado está em Resumo, Funcionalidades e Evolução.",
+        "disabledDescription": "O serviço a mantém desligada até que a decisão de privacidade sobre o consumo por usuário seja aprovada. Enquanto isso, o consumo agregado está em Resumo, Funcionalidades e Evolução.",
         "coursesCaption": "Consumo de IA por curso",
         "title": "Consumo por curso",
         "tabLabel": "Escolha qual função ver",
@@ -9833,7 +9833,7 @@
           },
           "difficultiesAndLevels": {
             "title": "Dificuldades e níveis",
-            "step1": "No PAR-01 e PAR-02 você pode adicionar novas dificuldades além das básicas. Os básicos (Fácil, Médio e Difícil) não podem ser eliminados porque os desafios os utilizam para calcular XP; aqueles que você adicionou sim, e todos eles se classificam de acordo com o XP que fornecem.",
+            "step1": "No PAR-01 e no PAR-02 você pode adicionar novas dificuldades além das básicas. As básicas (Fácil, Médio e Difícil) não podem ser removidas porque os desafios as usam para calcular o XP; as que você adicionou podem, e todas se ordenam sozinhas pelo XP que dão.",
             "step2": "Se um novo dá menos XP do que um básico, você deverá confirmar isso antes de salvar.",
             "step3": "A curva de nível (PAR-09) pode ter de 1 a 10 níveis. O nível 1 sempre começa em 0 XP e não pode ser excluído ou alterado; A XP dos demais é definida por você, e ao eliminar um nível os seguintes são renumerados."
           }
@@ -10029,7 +10029,7 @@
         "manager": {
           "lead": "A partir daqui você gerencia as contas da plataforma.",
           "navLabel": "Acessos rápidos",
-          "none": "A sua função não tem secções de Backoffice disponíveis."
+          "none": "Sua função não tem seções do Backoffice disponíveis."
         },
         "updatedAt": "Atualizado {{ time }}"
       },
@@ -10832,7 +10832,7 @@
         "failedPlural": "{{ count }} tentativas malsucedidas registradas",
         "failedDetail": "Tentativas pendentes de superação.",
         "livesExhausted": "Ele esgotou vidas na plataforma",
-        "livesExhaustedDetailSingle": "Fiquei sem vidas 1 vez.",
+        "livesExhaustedDetailSingle": "Ficou sem vidas 1 vez.",
         "livesExhaustedDetailPlural": "As vidas acabaram {{ count }} vezes.",
         "lastActivity": "Última atividade do curso",
         "lastActivityDetail": "Registro do aluno {{ name }}."
@@ -10942,7 +10942,7 @@
         "namesWarningTitle": "Alunos sem nome",
         "namesWarningBody": "O diretório de usuários não pôde ser lido, portanto os alunos aparecem sem nome, email ou arquivo.",
         "noStudentsTitle": "Nenhum aluno com dados",
-        "noStudentsBody": "Ainda não existem alunos com atividade registada neste curso.",
+        "noStudentsBody": "Ainda não existem alunos com atividade registrada neste curso.",
         "orderNote": "Ordenados por urgência: primeiro o de maior risco e, dentro de cada nível, quem está há mais tempo sem atividade.",
         "searchLabel": "Pesquisar aluno",
         "searchPlaceholder": "Nome ou sobrenome",
@@ -11142,7 +11142,7 @@
           "label": "Formato de hora",
           "hint": "Escolha se a hora será exibida no formato de 24 horas ou 12 horas com um. m./p. m. Não se aplica a um formato que exibe apenas a data.",
           "format24": "Formato de 24 horas (ex: 14h30)",
-          "format12": "Formato de 12 horas (ex: 14h30)",
+          "format12": "Formato de 12 horas (ex.: 02:30 PM)",
           "none": "Sem hora: o formato escolhido mostra apenas a data"
         },
         "minDays": {
@@ -11337,7 +11337,7 @@
       },
       "delete": {
         "title": "Excluir rascunho « {{ name }} »?",
-        "body": "Seus casos são eliminados. Você só pode excluir um rascunho que não tenha sido usado por nenhuma calibração; Não pode ser desfeito.",
+        "body": "Seus casos serão excluídos. Só é possível excluir um rascunho que nenhuma calibração tenha usado; não é possível desfazer.",
         "confirm": "Excluir",
         "cancel": "Cancelar"
       },
@@ -11598,7 +11598,7 @@
         "REJECTED": "A reserva de moedas foi rejeitada"
       }
     },
-    "footnote": "As encomendas rejeitadas no momento da criação por falta de stock não são registadas, pelo que não aparecem nesta lista."
+    "footnote": "Os pedidos rejeitados no momento da criação por falta de estoque não são registrados, por isso não aparecem nesta lista."
   },
   "ranking": {
     "groups": {
@@ -12350,7 +12350,7 @@
         "OTHER": "Outros"
       },
       "chosenSlot": "Slot {{ scope }} escolhido",
-      "targetHint": "Slot {{ scope }} escolhido: Clique duas vezes em um item para equipá-lo lá. Toque novamente para liberá-lo.",
+      "targetHint": "Slot de {{ scope }} escolhido: clique duas vezes em um item para equipá-lo ali. Toque novamente para soltá-lo.",
       "doesNotFitTarget": "{{ item }} não cabe na linha {{ scope }} que você escolheu."
     },
     "slot": {
@@ -14275,7 +14275,7 @@
       "groupPlaceholder": "Selecione um grupo",
       "loadingGroups": "Carregando grupos disponíveis…",
       "noGroups": "Não há grupos ativos disponíveis neste curso.",
-      "groupsHint": "Somente grupos ativos para este curso são mostrados. O aluno deverá pertencer ao grupo selecionado.",
+      "groupsHint": "Somente grupos ativos deste curso são mostrados. O aluno deverá pertencer ao grupo selecionado.",
       "section": "Seção a ser concluída primeiro",
       "sectionPlaceholder": "Selecione uma seção",
       "loadingSections": "Carregando seções disponíveis…",
@@ -15116,7 +15116,7 @@
         },
         "confirmHigh": {
           "title": "Recomenda-se não desabilitar alertas altos",
-          "body": "Eles são os mais importantes: avisam quando dois alunos usam o mesmo aparelho. Se você os ocultar, o sinal ainda será gravado, mas você não o verá.",
+          "body": "São as mais importantes: avisam quando dois alunos usam o mesmo dispositivo. Se você as ocultar, o sinal continua sendo registrado, mas você não o verá.",
           "confirm": "Desativar igual"
         },
         "confirmAll": {
@@ -17493,7 +17493,7 @@
     "selectMatch": "-- Selecione a resposta correspondente --",
     "orderingTitle": "Ordem correta",
     "orderingHelp": "Na ordem correta: o aluno os vê fora de ordem.",
-    "moveUp": "Carregar elemento {{ n }}",
+    "moveUp": "Subir o elemento {{ n }}",
     "moveDown": "Elemento inferior {{ n }}",
     "removeItem": "Excluir elemento {{ n }}",
     "addItem": "+ Adicionar elemento",
@@ -18927,7 +18927,7 @@
     },
     "createChallenge": "Crie um novo desafio",
     "createChallengeHint": "Não está na lista? Crie com o que você já escolheu aqui; quando você o salva, ele é atribuído apenas a este nó.",
-    "difficultyFromChallenge": "A dificuldade é definida pelo desafio escolhido: {{ label }}. Vencê-lo dá {{ xp }} XP.",
+    "difficultyFromChallenge": "A dificuldade é definida pelo desafio escolhido: {{ label }}. Ao superá-lo, dá {{ xp }} XP.",
     "difficultyPending": "A dificuldade é definida pelo desafio que você escolher.",
     "difficulty": "Dificuldade",
     "difficultyXp": "Concede {{ xp }} XP.",
@@ -20070,7 +20070,7 @@
           "attempts_in_progress": "Há alunos que já responderam a essa pergunta em um teste de mágico e ainda não terminaram: você não pode mudar a forma como eles corrigem até terminarem. Você pode corrigir os textos, ou recompor o desafio para usar a pergunta fixa"
         },
         "course_cohort": {
-          "not_member": "Você não é um professor com permissão para editar durante este desafio",
+          "not_member": "Você não é docente com permissão de edição no curso deste desafio",
           "mismatch": "Este desafio já está publicado em outro curso"
         }
       },
@@ -21645,7 +21645,7 @@
     "datasetsHint": "O primeiro é visto pelo aluno ao testar seu script. Os demais ficam ocultos e servem para que não seja possível acertar com valores fixos. Até 5.",
     "visibleDataset": "Identificador de conjunto visível",
     "hiddenDataset": "Identificador de conjunto oculto",
-    "seed": "« {{ id }} » dados (INSERT)",
+    "seed": "Dados de «{{ id }}» (INSERT)",
     "addDataset": "Adicionar conjunto oculto",
     "removeDataset": "Remover conjunto",
     "reference": "Solução de referência",
@@ -22105,7 +22105,7 @@
       },
       "TIMEOUT": {
         "title": "O script demorou demais",
-        "body": "A consulta é muito pesada e interrompida. Verifique os produtos cruzados (junções sem condição). Dica: verifique se cada JOIN possui sua condição ON."
+        "body": "A consulta é muito pesada e foi interrompida. Verifique os produtos cruzados (junções sem condição). Dica: verifique se cada JOIN possui sua condição ON."
       },
       "MEMORY": {
         "title": "O script usou muita memória",
@@ -25875,7 +25875,7 @@
       "loadTitle": "Não foi possível carregar o prompt",
       "loadBody": "Não foi possível ler o prompt salvo. Tente novamente.",
       "retry": "Tentar novamente",
-      "approve": "A solicitação não pôde ser aprovada. Tente novamente.",
+      "approve": "Não foi possível aprovar o prompt. Tente novamente.",
       "forbidden": "Somente a pessoa que criou o desafio pode aprovar sua solicitação."
     },
     "pending": {
