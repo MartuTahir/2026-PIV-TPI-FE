@@ -5,7 +5,11 @@ import { GenericButton, GenericCheckbox, GenericIcon, GenericSpinner } from '@20
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
-import { CourseContent, repositoryName } from '../../data-access/course-content.models';
+import {
+  CourseContent,
+  isPrivateRepository,
+  repositoryName,
+} from '../../data-access/course-content.models';
 import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
@@ -363,6 +367,9 @@ export function contentDetails(i18n: I18nPort, content: CourseContent): string {
   if (content.type === 'VIDEO_EXTERNAL') return i18n.t('courses.resourceList.externalVideo');
   if (content.type === 'GITHUB_REPO') {
     const name = repositoryName(content);
+    if (name && isPrivateRepository(content)) {
+      return i18n.t('courses.resourceList.repositoryPrivate', { name });
+    }
     return name
       ? i18n.t('courses.resourceList.repository', { name })
       : i18n.t('courses.resourceList.repositoryUnnamed');

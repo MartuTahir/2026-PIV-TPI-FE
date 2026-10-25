@@ -436,6 +436,32 @@ describe('CourseContentService', () => {
       expect(quiet(http.resourceRequest)).toBe(true);
     });
 
+    it('refreshes a private repository with the token in the body', async () => {
+      await firstValueFrom(service.refreshRepository('k1', 'github_pat_x'));
+
+      expect(http.posts[0].body).toEqual({ repositoryToken: 'github_pat_x' });
+    });
+
+    it('sends the token of a private repository only when there is one', async () => {
+      http.createResponse = of({ content: content({ type: 'GITHUB_REPO', status: 'READY' }) });
+
+      await firstValueFrom(
+        service.publish('c1', {
+          type: 'GITHUB_REPO',
+          title: 'TP',
+          url: 'https://github.com/utn/tp',
+          repositoryToken: 'github_pat_x',
+        }),
+      );
+
+      expect(http.posts[0].body).toEqual({
+        type: 'GITHUB_REPO',
+        title: 'TP',
+        externalUrl: 'https://github.com/utn/tp',
+        repositoryToken: 'github_pat_x',
+      });
+    });
+
     it('refreshes a repository with an empty body, without the global toast', async () => {
       await firstValueFrom(service.refreshRepository('k1'));
 

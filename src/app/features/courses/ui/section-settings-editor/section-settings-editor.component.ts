@@ -126,6 +126,7 @@ export interface TinyMceEditorConfig {
           [loading]="contentsLoading()"
           [uploading]="uploadingContent()"
           [requestError]="contentRequestError()"
+          [initialType]="initialResourceType()"
           (fileSelected)="fileSelected.emit($event)"
           (externalSubmitted)="externalSubmitted.emit($event)"
           (deleteRequested)="contentDeleteRequested.emit($event)"
@@ -361,6 +362,8 @@ export class SectionSettingsEditorComponent {
   readonly uploadingContent = input(false);
   readonly contentRequestError = input('');
   readonly initialTab = input<'settings' | 'resources'>('settings');
+  /** Type the resources form opens with; null keeps its default. */
+  readonly initialResourceType = input<'GITHUB_REPO' | null>(null);
   readonly saved = output<SectionEditorValue>();
   readonly cancelled = output<void>();
   readonly fileSelected = output<File>();

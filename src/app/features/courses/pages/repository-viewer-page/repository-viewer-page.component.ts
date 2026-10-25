@@ -7,6 +7,8 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericInput,
+  GenericModal,
   GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
@@ -16,7 +18,11 @@ import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { CourseContent } from '../../data-access/course-content.models';
+import {
+  CourseContent,
+  isPrivateRepository,
+  validateGithubToken,
+} from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { courseCodeMessage } from '../../data-access/http-error.utils';
 import {
@@ -41,6 +47,8 @@ import { RepositoryBrowserComponent } from '../../ui/repository-browser/reposito
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericInput,
+    GenericModal,
     GenericPageLoading,
     RepositoryBrowserComponent,
     TPipe,
@@ -61,6 +69,9 @@ import { RepositoryBrowserComponent } from '../../ui/repository-browser/reposito
           <div class="page-heading">
             <h1>{{ repository.title }}</h1>
             <p class="page-details">{{ details() }}</p>
+            @if (isPrivate()) {
+              <p class="page-details">{{ 'courses.repository.privateNote' | t }}</p>
+            }
           </div>
           <div class="page-actions">
             @if (canWrite()) {
@@ -68,7 +79,7 @@ import { RepositoryBrowserComponent } from '../../ui/repository-browser/reposito
                 variant="secondary"
                 size="sm"
                 [disabled]="refreshing()"
-                (click)="refresh(repository)"
+                (click)="requestRefresh(repository)"
               >
                 {{
                   (refreshing() ? 'courses.repository.refreshing' : 'courses.repository.refresh')
@@ -101,6 +112,34 @@ import { RepositoryBrowserComponent } from '../../ui/repository-browser/reposito
             <p>{{ refreshError() }}</p>
           </generic-callout>
         }
+        <generic-modal
+          [open]="tokenModalOpen()"
+          [title]="'courses.repository.tokenTitle' | t"
+          [subtitle]="'courses.repository.tokenSubtitle' | t"
+          [closeLabel]="'courses.repository.tokenClose' | t"
+          (openChange)="onTokenModalOpenChange($event)"
+        >
+          <generic-input
+            type="password"
+            autocomplete="off"
+            [label]="'courses.repository.tokenLabel' | t"
+            [error]="tokenError()"
+            [value]="refreshToken()"
+            (valueChange)="refreshToken.set($event)"
+          />
+          <generic-button footer variant="ghost" type="button" (click)="closeTokenModal()">
+            {{ 'courses.common.cancel' | t }}
+          </generic-button>
+          <generic-button
+            footer
+            variant="primary"
+            type="button"
+            [disabled]="!refreshToken().trim()"
+            (click)="confirmRefresh(repository)"
+          >
+            {{ 'courses.repository.tokenConfirm' | t }}
+          </generic-button>
+        </generic-modal>
         @if (repository.repository?.treeTruncated) {
           <generic-callout tone="warning" [title]="'courses.repository.truncatedTitle' | t">
             <p>{{ 'courses.repository.truncatedBody' | t }}</p>
@@ -231,6 +270,16 @@ export class RepositoryViewerPageComponent {
   readonly refreshMessage = signal('');
   readonly refreshError = signal('');
 
+  /** A private repository was published with a token that was not kept: refreshing asks again. */
+  readonly isPrivate = computed(() => {
+    const content = this.content();
+    return content ? isPrivateRepository(content) : false;
+  });
+  readonly tokenModalOpen = signal(false);
+  /** Token pasted to refresh a private repository; cleared as soon as it is sent. */
+  readonly refreshToken = signal('');
+  readonly tokenError = signal('');
+
   /** Opens a folder; the README of that folder takes the place of any open file. */
   openFolder(path: string): void {
     this.navigate(path, null);
@@ -241,18 +290,50 @@ export class RepositoryViewerPageComponent {
     this.navigate(parentFolderOf(path), path);
   }
 
+  /** A public repository refreshes at once; a private one first asks for a token. */
+  requestRefresh(content: CourseContent): void {
+    if (!this.canWrite() || this.refreshing()) return;
+    if (isPrivateRepository(content)) {
+      this.tokenError.set('');
+      this.tokenModalOpen.set(true);
+      return;
+    }
+    this.refresh(content);
+  }
+
+  confirmRefresh(content: CourseContent): void {
+    const token = this.refreshToken().trim();
+    const error = validateGithubToken(token);
+    if (!token || error) {
+      this.tokenError.set(error ? this.i18n.t(error) : '');
+      return;
+    }
+    this.closeTokenModal();
+    this.refresh(content, token);
+  }
+
+  closeTokenModal(): void {
+    this.tokenModalOpen.set(false);
+    this.refreshToken.set('');
+    this.tokenError.set('');
+  }
+
+  onTokenModalOpenChange(open: boolean): void {
+    if (!open) this.closeTokenModal();
+  }
+
   /**
    * Moves the repository to the latest commit of its branch. When the commit changed, the tree on
    * screen may not exist any more, so the browser goes back to the root.
    */
-  refresh(content: CourseContent): void {
+  refresh(content: CourseContent, repositoryToken?: string): void {
     if (!this.canWrite() || this.refreshing()) return;
     const previous = content.repository?.commitSha;
     this.refreshing.set(true);
     this.refreshMessage.set('');
     this.refreshError.set('');
     this.contentService
-      .refreshRepository(content.id)
+      .refreshRepository(content.id, repositoryToken)
       .pipe(finalize(() => this.refreshing.set(false)))
       .subscribe({
         next: updated => {

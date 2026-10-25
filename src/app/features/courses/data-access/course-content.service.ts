@@ -172,6 +172,7 @@ export class CourseContentService {
       title: draft.title,
       externalUrl: draft.url,
       ...(courseSectionId ? { courseSectionId: courseSectionId } : {}),
+      ...(draft.repositoryToken ? { repositoryToken: draft.repositoryToken } : {}),
     }).pipe(map(created => created.content));
   }
 
@@ -249,14 +250,16 @@ export class CourseContentService {
 
   /**
    * Moves a published repository to the latest commit of its branch. Only teaching staff with
-   * write access; the backend allows one refresh per content and minute.
+   * write access; the backend allows one refresh per content and minute. A private repository
+   * needs the teacher's token again, since the backend did not keep it.
    *
    * @param courseContentId Identifier of the GITHUB_REPO content.
+   * @param repositoryToken GitHub token of a private repository; omitted for a public one.
    */
-  refreshRepository(courseContentId: string): Observable<CourseContent> {
-    return this.httpService.post<CourseContent, null>(
+  refreshRepository(courseContentId: string, repositoryToken?: string): Observable<CourseContent> {
+    return this.httpService.post<CourseContent, { repositoryToken: string } | null>(
       `/course/course-contents/${courseContentId}/repository/refresh`,
-      null,
+      repositoryToken ? { repositoryToken } : null,
       { context: QUIET() },
     );
   }

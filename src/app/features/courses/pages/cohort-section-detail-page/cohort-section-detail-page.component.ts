@@ -443,6 +443,10 @@ export class CohortSectionDetailPageComponent {
       this.openResourceUpload(section);
       return;
     }
+    if (item.id === 'add-repository') {
+      this.openResourceUpload(section, 'GITHUB_REPO');
+      return;
+    }
     if (item.id === 'add-subsection' && this.currentDepth() < 5) {
       this.openCreateSubsection();
     }
@@ -484,10 +488,11 @@ export class CohortSectionDetailPageComponent {
       });
   }
 
-  openResourceUpload(section: SectionResponse): void {
+  /** The resources of a section; with a type, its form opens with that type already chosen. */
+  openResourceUpload(section: SectionResponse, resourceType?: 'GITHUB_REPO'): void {
     void this.router.navigate(
       ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'settings'],
-      { queryParams: { tab: 'resources' } },
+      { queryParams: { tab: 'resources', resourceType } },
     );
   }
 

@@ -92,8 +92,8 @@ class CourseContentServiceStub {
     this.filePath = path;
     return this.file as unknown as HttpResourceRef<RepositoryFile | undefined>;
   });
-  readonly refreshRepository = vi.fn<(id: string) => Observable<CourseContent>>(() =>
-    of(REPOSITORY),
+  readonly refreshRepository = vi.fn<(id: string, token?: string) => Observable<CourseContent>>(
+    () => of(REPOSITORY),
   );
 }
 
@@ -174,7 +174,7 @@ describe('RepositoryViewerPageComponent', () => {
 
     fixture.componentInstance.refresh(REPOSITORY);
 
-    expect(service.refreshRepository).toHaveBeenCalledWith('repo-1');
+    expect(service.refreshRepository).toHaveBeenCalledWith('repo-1', undefined);
     expect(host().textContent).toContain('ya estaba en el último commit');
     expect(service.contents.reload).not.toHaveBeenCalled();
   });
@@ -214,6 +214,58 @@ describe('RepositoryViewerPageComponent', () => {
     fixture.componentInstance.refresh(REPOSITORY);
 
     expect(host().textContent).toContain('Esperá 40 segundos');
+  });
+
+  describe('a private repository', () => {
+    const PRIVATE: CourseContent = {
+      ...REPOSITORY,
+      repository: { ...REPOSITORY.repository!, visibility: 'PRIVATE' },
+    };
+    const TOKEN = 'github_pat_' + 'a'.repeat(40);
+
+    beforeEach(() => service.contents.value.set([PRIVATE]));
+
+    it('says its files were copied to the platform', () => {
+      expect(host().textContent).toContain('Repositorio privado');
+    });
+
+    it('asks for a token before refreshing and sends it once', () => {
+      host();
+
+      fixture.componentInstance.requestRefresh(PRIVATE);
+      expect(fixture.componentInstance.tokenModalOpen()).toBe(true);
+      expect(service.refreshRepository).not.toHaveBeenCalled();
+
+      fixture.componentInstance.refreshToken.set(` ${TOKEN} `);
+      fixture.componentInstance.confirmRefresh(PRIVATE);
+
+      expect(service.refreshRepository).toHaveBeenCalledWith('repo-1', TOKEN);
+      expect(fixture.componentInstance.tokenModalOpen()).toBe(false);
+      expect(fixture.componentInstance.refreshToken()).toBe('');
+    });
+
+    it('keeps the dialog open on a value that is not a token', () => {
+      host();
+      fixture.componentInstance.requestRefresh(PRIVATE);
+
+      fixture.componentInstance.refreshToken.set('mi-clave');
+      fixture.componentInstance.confirmRefresh(PRIVATE);
+
+      expect(service.refreshRepository).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.tokenModalOpen()).toBe(true);
+      expect(fixture.componentInstance.tokenError()).toContain('github_pat_');
+    });
+
+    it('forgets the token when the dialog is closed', () => {
+      host();
+      fixture.componentInstance.requestRefresh(PRIVATE);
+      fixture.componentInstance.refreshToken.set(TOKEN);
+
+      fixture.componentInstance.onTokenModalOpenChange(false);
+
+      expect(fixture.componentInstance.refreshToken()).toBe('');
+      expect(service.refreshRepository).not.toHaveBeenCalled();
+    });
   });
 
   it('says the repository is not there when the content is another kind', () => {

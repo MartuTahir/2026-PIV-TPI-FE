@@ -16,6 +16,65 @@ describe('SectionResourcesEditorComponent', () => {
     fixture.detectChanges();
   });
 
+  it('opens with a GitHub repository chosen when it comes from the section menu', () => {
+    fixture.componentRef.setInput('initialType', 'GITHUB_REPO');
+    fixture.detectChanges();
+    const emitted: unknown[] = [];
+    fixture.componentInstance.externalSubmitted.subscribe(value => emitted.push(value));
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.selectedType()).toBe('GITHUB_REPO');
+    expect(host.textContent).toContain('repositorio de GitHub');
+
+    fixture.componentInstance.title.set('TP final');
+    fixture.componentInstance.externalUrl.set('https://github.com/utn/tp');
+    fixture.componentInstance.submitExternal();
+
+    expect(emitted).toEqual([
+      { type: 'GITHUB_REPO', title: 'TP final', externalUrl: 'https://github.com/utn/tp' },
+    ]);
+  });
+
+  it('hands over the token of a private repository once and forgets it', () => {
+    fixture.componentRef.setInput('initialType', 'GITHUB_REPO');
+    fixture.detectChanges();
+    const emitted: unknown[] = [];
+    fixture.componentInstance.externalSubmitted.subscribe(value => emitted.push(value));
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Token de GitHub (solo para repositorios privados)');
+    expect(host.querySelector('input[type="password"]')).not.toBeNull();
+
+    const token = 'github_pat_' + 'a'.repeat(40);
+    fixture.componentInstance.title.set('TP privado');
+    fixture.componentInstance.externalUrl.set('https://github.com/utn/tp');
+    fixture.componentInstance.repositoryToken.set(` ${token} `);
+    fixture.componentInstance.submitExternal();
+
+    expect(emitted).toEqual([
+      {
+        type: 'GITHUB_REPO',
+        title: 'TP privado',
+        externalUrl: 'https://github.com/utn/tp',
+        repositoryToken: token,
+      },
+    ]);
+    expect(fixture.componentInstance.repositoryToken()).toBe('');
+  });
+
+  it('never sends a token with a link', () => {
+    const emitted: unknown[] = [];
+    fixture.componentInstance.externalSubmitted.subscribe(value => emitted.push(value));
+
+    fixture.componentInstance.setSelectedType('LINK');
+    fixture.componentInstance.repositoryToken.set('github_pat_' + 'a'.repeat(40));
+    fixture.componentInstance.title.set('Guía');
+    fixture.componentInstance.externalUrl.set('https://example.com');
+    fixture.componentInstance.submitExternal();
+
+    expect(emitted).toEqual([{ type: 'LINK', title: 'Guía', externalUrl: 'https://example.com' }]);
+  });
+
   it('opens the generic modal from the choose-file button', () => {
     const host = fixture.nativeElement as HTMLElement;
     const chooseFileButton = host.querySelector<HTMLButtonElement>(

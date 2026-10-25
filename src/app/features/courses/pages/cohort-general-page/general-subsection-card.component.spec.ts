@@ -109,11 +109,13 @@ describe('GeneralSubsectionCardComponent', () => {
 
     expect(component.contentActionItems(true).map(item => item.id)).toEqual([
       'add-resource',
+      'add-repository',
       'add-challenge',
       'add-subsection',
     ]);
     expect(component.contentActionItems(false)).toEqual([
       { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-repository', label: 'Repositorio de GitHub' },
       { id: 'add-challenge', label: 'Desafío' },
     ]);
   });
@@ -121,6 +123,7 @@ describe('GeneralSubsectionCardComponent', () => {
   it('offers no challenge entry while no roadmap unit carries the subsection name', () => {
     expect(fixture.componentInstance.contentActionItems(true, false).map(item => item.id)).toEqual([
       'add-resource',
+      'add-repository',
       'add-subsection',
     ]);
   });

@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -31,14 +32,27 @@ import {
 import { isHtmlPage } from '../../data-access/html-page';
 
 export interface ExternalContentFormValue {
-  type: 'LINK' | 'VIDEO_EXTERNAL';
+  type: 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO';
   title: string;
   externalUrl: string;
+  /** Only for a private GitHub repository. */
+  repositoryToken?: string;
 }
 
 /** Presentational resource manager for a course section. */
-/** What the form adds: a file, a link, an external video, or an HTML page written apart. */
-type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
+/**
+ * What the form adds: a file, a link, an external video, a public GitHub repository, or an HTML
+ * page written apart.
+ */
+type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO' | 'HTML_PAGE';
+
+const RESOURCE_KINDS: readonly ResourceKind[] = [
+  'FILE',
+  'LINK',
+  'VIDEO_EXTERNAL',
+  'GITHUB_REPO',
+  'HTML_PAGE',
+];
 
 @Component({
   selector: 'app-section-resources-editor',
@@ -99,6 +113,9 @@ type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
               {{ 'courses.resourcesEditor.writeHtml' | t }}
             </generic-button>
           } @else {
+            @if (selectedType() === 'GITHUB_REPO') {
+              <p class="hint">{{ 'courses.resourcesEditor.repositoryHint' | t }}</p>
+            }
             <generic-input
               [label]="'courses.sectionForm.title' | t"
               [value]="title()"
@@ -107,10 +124,31 @@ type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
             <generic-input
               label="URL"
               type="url"
-              placeholder="https://..."
+              [placeholder]="
+                selectedType() === 'GITHUB_REPO' ? 'https://github.com/...' : 'https://...'
+              "
               [value]="externalUrl()"
               (valueChange)="externalUrl.set($event)"
             />
+            @if (selectedType() === 'GITHUB_REPO') {
+              <generic-input
+                type="password"
+                autocomplete="off"
+                [label]="'courses.resourcesEditor.repositoryToken' | t"
+                [hint]="'courses.resourcesEditor.repositoryTokenHint' | t"
+                [value]="repositoryToken()"
+                (valueChange)="repositoryToken.set($event)"
+              />
+              <a
+                class="token-link"
+                href="https://github.com/settings/personal-access-tokens/new"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {{ 'courses.resourcesEditor.repositoryTokenLink' | t }}
+                <span class="sr-only">{{ 'courses.resourceList.newTab' | t }}</span>
+              </a>
+            }
             <generic-button variant="primary" (click)="submitExternal()">
               {{ 'courses.resourcesEditor.publishResource' | t }}
             </generic-button>
@@ -285,6 +323,10 @@ type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
       color: var(--tpi-primary);
       text-decoration: underline;
     }
+    .token-link {
+      justify-self: start;
+      font-size: 0.875rem;
+    }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -310,6 +352,8 @@ export class SectionResourcesEditorComponent {
   readonly loading = input(false);
   readonly uploading = input(false);
   readonly requestError = input('');
+  /** Type the form opens with, for example from «Repositorio de GitHub» in the section menu. */
+  readonly initialType = input<'GITHUB_REPO' | null>(null);
   readonly fileSelected = output<File>();
   readonly externalSubmitted = output<ExternalContentFormValue>();
   readonly deleteRequested = output<string>();
@@ -320,13 +364,15 @@ export class SectionResourcesEditorComponent {
 
   readonly fileModalOpen = signal(false);
   readonly selectedFiles = signal<File[]>([]);
-  readonly selectedType = signal<ResourceKind>('FILE');
+  readonly selectedType = linkedSignal<ResourceKind>(() => this.initialType() ?? 'FILE');
   readonly title = signal('');
   readonly externalUrl = signal('');
+  /** Token of a private repository; cleared as soon as it is handed over. */
+  readonly repositoryToken = signal('');
   readonly resourceTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
-      ...(['FILE', 'LINK', 'VIDEO_EXTERNAL'] as const).map(value => ({
+      ...(['FILE', 'LINK', 'VIDEO_EXTERNAL', 'GITHUB_REPO'] as const).map(value => ({
         value,
         label: this.i18n.t(contentTypeLabel(value)),
       })),
@@ -335,8 +381,8 @@ export class SectionResourcesEditorComponent {
   });
 
   setSelectedType(value: string): void {
-    if (value === 'FILE' || value === 'LINK' || value === 'VIDEO_EXTERNAL' || value === 'HTML_PAGE')
-      this.selectedType.set(value);
+    const kind = RESOURCE_KINDS.find(candidate => candidate === value);
+    if (kind) this.selectedType.set(kind);
   }
 
   /** i18n key of what a published content is: an HTML page reads as such, not as a file. */
@@ -373,11 +419,14 @@ export class SectionResourcesEditorComponent {
   submitExternal(): void {
     const type = this.selectedType();
     if (type === 'FILE' || type === 'HTML_PAGE') return;
+    const repositoryToken = type === 'GITHUB_REPO' ? this.repositoryToken().trim() : '';
     this.externalSubmitted.emit({
       type,
       title: this.title().trim(),
       externalUrl: this.externalUrl().trim(),
+      ...(repositoryToken ? { repositoryToken } : {}),
     });
+    this.repositoryToken.set('');
   }
 
   /** i18n key of the label of a content type. */

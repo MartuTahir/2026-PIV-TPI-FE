@@ -668,6 +668,10 @@ export class CohortGeneralPageComponent {
       this.openSectionResources(section);
       return;
     }
+    if (item.id === 'add-repository') {
+      this.openSectionResources(section, 'GITHUB_REPO');
+      return;
+    }
     if (item.id === 'add-subsection') {
       this.openCreateSubsection(section);
       return;
@@ -896,12 +900,13 @@ export class CohortGeneralPageComponent {
     void this.router.navigate(['/roadmap/play', cohortId, section.id]);
   }
 
-  openSectionResources(section: SectionResponse): void {
+  /** The resources of a section; with a type, its form opens with that type already chosen. */
+  openSectionResources(section: SectionResponse, resourceType?: 'GITHUB_REPO'): void {
     const cohortId = this.cohortId();
     if (!cohortId) return;
     void this.router.navigate(
       ['/courses', cohortId, 'general', 'sections', section.id, 'settings'],
-      { queryParams: { tab: 'resources' } },
+      { queryParams: { tab: 'resources', resourceType } },
     );
   }
 

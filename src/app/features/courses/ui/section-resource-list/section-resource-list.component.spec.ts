@@ -90,6 +90,35 @@ describe('SectionResourceListComponent', () => {
     expect(emitted?.id).toBe('repo-1');
   });
 
+  it('marks a private repository in its second line', () => {
+    fixture.componentRef.setInput('contents', [
+      {
+        ...BASE,
+        id: 'repo-2',
+        type: 'GITHUB_REPO',
+        title: 'TP privado',
+        externalUrl: 'https://github.com/utn/tp-privado/tree/0123abc',
+        fileName: null,
+        contentType: null,
+        size: null,
+        repository: {
+          owner: 'utn',
+          name: 'tp-privado',
+          ref: 'main',
+          commitSha: '0123abc',
+          description: null,
+          treeTruncated: false,
+          visibility: 'PRIVATE',
+        },
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Repositorio privado de GitHub · utn/tp-privado',
+    );
+  });
+
   it('emits a file when its open action is activated', () => {
     fixture.componentRef.setInput('contents', [BASE]);
     fixture.detectChanges();

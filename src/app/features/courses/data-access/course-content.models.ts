@@ -23,6 +23,8 @@ export interface CourseContentRepository {
   description: string | null;
   /** True when GitHub returned the tree cut or the backend kept only part of it. */
   treeTruncated: boolean;
+  /** PRIVATE when it was published with a teacher's token: its files live only in the platform. */
+  visibility?: 'PUBLIC' | 'PRIVATE';
 }
 
 /** PENDING while the file is being uploaded; READY once it is available. */
@@ -63,6 +65,8 @@ export interface CreateCourseContentRequest {
   contentType?: string;
   /** Required for FILE, in bytes. */
   size?: number;
+  /** Only for GITHUB_REPO, to publish a private one: the backend uses it once and never keeps it. */
+  repositoryToken?: string;
 }
 
 /** Where and how the browser uploads the bytes of a file. */
@@ -91,6 +95,8 @@ export interface CourseContentDraft {
   title: string;
   file?: File;
   url?: string;
+  /** GitHub token of a private repository; sent once, never stored here either. */
+  repositoryToken?: string;
 }
 
 /** Largest file the backend accepts, in bytes. */
@@ -257,6 +263,24 @@ export function formatFileSize(bytes: number): string {
 }
 
 /** `owner/name` of a published repository, or null when the content is not one. */
+/** A fine-grained or a classic GitHub personal access token, as the backend accepts it. */
+const GITHUB_TOKEN = /^(github_pat_\w{22,240}|ghp_[A-Za-z0-9]{36,240})$/;
+
+/**
+ * Checks the token pasted for a private repository. Blank is valid: a public repository needs none.
+ *
+ * @returns An i18n key with the error, or '' when it can be sent.
+ */
+export function validateGithubToken(raw: string): string {
+  const value = raw.trim();
+  return !value || GITHUB_TOKEN.test(value) ? '' : 'courses.content.errors.repositoryToken';
+}
+
+/** True for a repository published with a token, whose files only the platform keeps. */
+export function isPrivateRepository(content: CourseContent): boolean {
+  return content.type === 'GITHUB_REPO' && content.repository?.visibility === 'PRIVATE';
+}
+
 export function repositoryName(content: CourseContent): string | null {
   const repository = content.repository;
   return content.type === 'GITHUB_REPO' && repository

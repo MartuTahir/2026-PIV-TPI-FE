@@ -358,13 +358,18 @@
       "COURSE_BASE_SHORT_NAME_TAKEN": "An active subject with that short name already exists in the institution. Choose another short name.",
       "COURSE_COHORT_NAME_TAKEN": "A course with that name already exists. Choose another name.",
       "COURSE_REPOSITORY_URL_INVALID": "That link is not a GitHub repository. Use the form https://github.com/user/repository.",
-      "COURSE_REPOSITORY_NOT_FOUND": "We couldn't find that repository on GitHub, or it is not public. Check the link or make the repository public.",
+      "COURSE_REPOSITORY_NOT_FOUND": "We couldn't find that repository on GitHub. If it is private, add a token that can read it.",
       "COURSE_REPOSITORY_REF_NOT_FOUND": "The branch, tag or commit in the link doesn't exist in the repository, or the repository is empty.",
       "COURSE_GITHUB_RATE_LIMITED": "GitHub is limiting the requests of the platform. Try again in a few minutes.",
       "COURSE_GITHUB_UNAVAILABLE": "We couldn't reach GitHub. Try again in a few minutes.",
       "COURSE_REPOSITORY_PATH_NOT_FOUND": "That file or folder is not in the published version of the repository.",
       "COURSE_REPOSITORY_SOURCE_GONE": "GitHub no longer has this file: the repository was deleted or is no longer public. Let your teacher know.",
       "COURSE_REPOSITORY_REFRESH_TOO_SOON": "The repository was updated a moment ago. Wait {{ retryAfterSeconds }} seconds and try again.",
+      "COURSE_REPOSITORY_TOKEN_INVALID": "That doesn't look like a GitHub token: it must start with github_pat_ or ghp_.",
+      "COURSE_REPOSITORY_TOKEN_REJECTED": "GitHub rejected the token: it was copied wrong, it expired, or it cannot read this repository.",
+      "COURSE_REPOSITORY_TOO_LARGE": "The private repository is too large to copy to the platform.",
+      "COURSE_REPOSITORY_TOKEN_REQUIRED": "This repository is private: updating it needs a GitHub token.",
+      "COURSE_REPOSITORY_PRIVATE_FILE_UNAVAILABLE": "This file of the private repository is not available. Ask your teacher to update the repository.",
       "DUPLICATE_LETTER": "Another status already uses that letter. Pick another.",
       "INVALID_LETTER": "The letter must be a single letter from A to Z.",
       "LETTER_USED_AS_NEXT_KEY": "That letter is the key that moves to the next student. Pick another.",
@@ -12739,6 +12744,7 @@
     "contentActions": {
       "add": "+ Add content",
       "resource": "Activity or resource",
+      "repository": "GitHub repository",
       "challenge": "Challenge",
       "subsection": "Subsection"
     },
@@ -12946,6 +12952,7 @@
       "openVideoAria": "Watch the video {{ title }}",
       "repository": "GitHub repository · {{ name }}",
       "repositoryUnnamed": "GitHub repository",
+      "repositoryPrivate": "Private GitHub repository · {{ name }}",
       "openRepositoryAria": "View the repository {{ title }}",
       "read": "Read",
       "blocked": "Blocked"
@@ -12988,6 +12995,12 @@
       "binaryTitle": "This file is not text",
       "onlyOnGithub": "You can view or download it on GitHub.",
       "openFileOnGithub": "View this file on GitHub",
+      "privateNote": "Private repository: its files were copied to the platform when it was published.",
+      "tokenTitle": "Update the private repository",
+      "tokenSubtitle": "Paste a GitHub token that can read this repository. It is only used for this update and is not saved.",
+      "tokenLabel": "GitHub token",
+      "tokenConfirm": "Update",
+      "tokenClose": "Close without updating",
       "retry": "Retry"
     },
     "content": {
@@ -13007,7 +13020,8 @@
         "urlInvalid": "The URL isn't valid.",
         "urlProtocol": "The URL must start with http:// or https://.",
         "urlCredentials": "The URL can't include a username or password.",
-        "repositoryUrl": "The URL must be a GitHub repository, for example https://github.com/user/repository."
+        "repositoryUrl": "The URL must be a GitHub repository, for example https://github.com/user/repository.",
+        "repositoryToken": "That doesn't look like a GitHub token: it must start with github_pat_ or ghp_."
       }
     },
     "sectionSettings": {
@@ -13152,7 +13166,10 @@
       "open": "Open",
       "htmlType": "HTML code",
       "htmlHint": "Write or paste a web page before publishing it. Students see the page, never the code.",
-      "repositoryHint": "Paste the link of a public GitHub repository. The latest commit of the branch is published, and students see that version until you update it.",
+      "repositoryHint": "Paste the link of a GitHub repository; if it is private, add a token. The latest commit of the branch is published, and students see that version until you update it.",
+      "repositoryToken": "GitHub token (only for private repositories)",
+      "repositoryTokenHint": "For a private repository, create a fine-grained token on GitHub with access to that repository only and the Contents: Read-only permission. It is used once to copy the files and is not saved.",
+      "repositoryTokenLink": "Create a token on GitHub",
       "writeHtml": "Write HTML code"
     },
     "restrictionEditor": {

@@ -10,10 +10,12 @@ import {
   externalHost,
   formatFileSize,
   mimeTypeFor,
+  isPrivateRepository,
   repositoryName,
   validateContentFile,
   validateExternalUrl,
   validateGithubRepositoryUrl,
+  validateGithubToken,
 } from './course-content.models';
 
 const es = spanishI18n();
@@ -250,6 +252,34 @@ describe('course-content.models', () => {
       expect(repositoryName(content({ type: 'GITHUB_REPO', repository }))).toBe('utn/tp-final');
       expect(repositoryName(content({ type: 'GITHUB_REPO', repository: null }))).toBeNull();
       expect(repositoryName(content({ type: 'LINK' }))).toBeNull();
+    });
+
+    it('tells a private repository by the visibility the backend returns', () => {
+      const repository = {
+        owner: 'utn',
+        name: 'tp-final',
+        ref: 'main',
+        commitSha: 'abc',
+        description: null,
+        treeTruncated: false,
+      };
+      expect(
+        isPrivateRepository(
+          content({ type: 'GITHUB_REPO', repository: { ...repository, visibility: 'PRIVATE' } }),
+        ),
+      ).toBe(true);
+      expect(isPrivateRepository(content({ type: 'GITHUB_REPO', repository }))).toBe(false);
+      expect(isPrivateRepository(content({ type: 'LINK' }))).toBe(false);
+    });
+
+    it('accepts a blank token, a fine-grained or a classic one, and nothing else', () => {
+      expect(validateGithubToken('  ')).toBe('');
+      expect(validateGithubToken(` github_pat_${'a'.repeat(40)} `)).toBe('');
+      expect(validateGithubToken(`ghp_${'A1b2'.repeat(9)}`)).toBe('');
+      expect(validateGithubToken('mi-clave')).toBe('courses.content.errors.repositoryToken');
+      expect(validateGithubToken('github_pat_corto')).toBe(
+        'courses.content.errors.repositoryToken',
+      );
     });
 
     it('picks an icon by type, with a PDF icon for PDF files', () => {
