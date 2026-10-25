@@ -34,30 +34,18 @@ import {
   PersonalKeyUse,
 } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
+import {
+  admitsPersonalModel,
+  FUNCTION_OF_USE,
+  noPersonalModelsKey,
+  PERSONAL_KEY_USES,
+} from '../../../admin/slices/10-llm-models/data-access/personal-key-uses';
 import { PersonalKeyRow } from '../../data-access/personal-key-row.models';
 import { CourseAiModelsComponent } from '../../ui/course-ai-models/course-ai-models.component';
 import { PersonalKeyUseComponent } from '../../ui/personal-key-use/personal-key-use.component';
 
-/** The course function each personal-key use runs, to look up the models recommended for it. */
-const FUNCTION_OF_USE: Readonly<Record<PersonalKeyUse, LlmFunction>> = {
-  generator: 'GENERATOR',
-  tutor: 'TUTOR',
-  moderator: 'MODERATOR',
-  authoring: 'AUTHORING',
-  practical_grader: 'PRACTICAL_GRADER',
-  open_answer_grader: 'OPEN_ANSWER_GRADER',
-  agent: 'AGENT',
-  evaluator: 'EVALUATOR',
-};
-
 /** Every use has its key controls in the drawer of the card of its function. */
-const USES = Object.keys(FUNCTION_OF_USE) as readonly PersonalKeyUse[];
-
-/**
- * Functions llm-service recommends a model for: a personal key only turns on those models there
- * (`RecommendedModels.admits`). Any other function takes any chat model of the key.
- */
-const RECOMMENDED_ONLY: readonly LlmFunction[] = ['TUTOR', 'GENERATOR', 'MODERATOR'];
+const USES = PERSONAL_KEY_USES;
 
 /** Message when my key failed in a use; the uses not listed say the platform answered. */
 const FAILURE_KEY: Partial<Record<PersonalKeyUse, string>> = {
@@ -129,18 +117,11 @@ export class CourseAiPanelComponent {
    */
   readonly optionsByUse = computed<Record<PersonalKeyUse, GenericSelectOption[]>>(() => {
     const evaluatorModel = this.evaluatorModelId();
-    const allowed = (use: PersonalKeyUse, choice: ModelChoice): boolean => {
-      const fn = FUNCTION_OF_USE[use];
-      if (use === 'evaluator') {
-        return evaluatorModel !== null && choice.modelId === evaluatorModel;
-      }
-      return !RECOMMENDED_ONLY.includes(fn) || choice.recommendedFor.includes(fn);
-    };
     return Object.fromEntries(
       USES.map(use => [
         use,
         this.choices()
-          .filter(choice => allowed(use, choice))
+          .filter(choice => admitsPersonalModel(use, choice, evaluatorModel))
           .map(choice => ({
             value: choice.ref,
             label: `${choice.providerName} · ${choice.modelId}`,
@@ -227,12 +208,7 @@ export class CourseAiPanelComponent {
    * @returns what to say when no model of the teacher's keys can be turned on for it
    */
   noModelsKey(use: PersonalKeyUse): string {
-    if (use === 'evaluator') {
-      return 'courses.aiSettings.personal.noSameModel';
-    }
-    return RECOMMENDED_ONLY.includes(FUNCTION_OF_USE[use])
-      ? 'courses.aiSettings.personal.noRecommendedModels'
-      : 'courses.aiSettings.personal.noModels';
+    return noPersonalModelsKey(use);
   }
 
   /**
