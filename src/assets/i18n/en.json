@@ -16421,6 +16421,9 @@
     "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question."
   },
   "contentPage": {
+    "statementPreviewLabel": "Statement preview",
+    "statementPreviewTitle": "Preview",
+    "statementPreviewEmpty": "Write the statement to see the preview.",
     "back": "← Back to the catalog",
     "courseQuestion": "Which course is this challenge taught in?",
     "courseHint": "Choose the course and, if you already know it, the cohort where it will be solved, so we can prepare the challenge's working template.",
@@ -19427,6 +19430,10 @@
     "keepMine": "Keep my changes",
     "useRepository": "Use the repository version"
   },
+  "markdownViewer": {
+    "diagramLabel": "Diagram {{ index }}",
+    "diagramError": "The diagram could not be displayed."
+  },
   "practicalAuthoringV2": {
     "validatingSave": "Validating and saving…",
     "invalidLanguageTestPath": "Place tests in the language public or private test directory and use a .test.js or .spec.js name.",
@@ -19694,7 +19701,9 @@
     "deleted": "Item deleted: {{ path }}. Pending save.",
     "loadingTitle": "Loading challenge…",
     "untitledChallenge": "Untitled challenge",
-    "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again"
+    "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again",
+    "statementPreviewTab": "Preview",
+    "statementPreviewEmpty": "Write the statement in Content to see the preview."
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",

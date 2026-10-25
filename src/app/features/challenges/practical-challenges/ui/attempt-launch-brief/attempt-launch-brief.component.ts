@@ -7,6 +7,7 @@ import {
   Difficulty,
   PracticalChallengeDetail,
 } from '../../data-access/practical-challenges.models';
+import { MarkdownViewerComponent } from '../markdown-viewer/markdown-viewer.component';
 
 /** One fact about the challenge, shown as a chip. */
 export interface LaunchBriefChip {
@@ -62,12 +63,19 @@ export function challengeBriefChips(
 /**
  * Presentational summary of what the student has to solve: the facts of the challenge as chips,
  * the deadline as a sentence and the full statement. The statement is plain text shown whole, never
- * truncated. While it loads a skeleton stands in, and when it could not be read a non-blocking
+ * truncated, unless the challenge type authors it as Markdown, which is then rendered. While it loads a skeleton stands in, and when it could not be read a non-blocking
  * notice takes its place, because the launch flow must work without it.
  */
 @Component({
   selector: 'app-attempt-launch-brief',
-  imports: [GenericBadge, GenericCallout, GenericCard, GenericSkeleton, TPipe],
+  imports: [
+    GenericBadge,
+    GenericCallout,
+    GenericCard,
+    GenericSkeleton,
+    MarkdownViewerComponent,
+    TPipe,
+  ],
   template: `
     <generic-card>
       <section class="brief" aria-labelledby="launch-brief-title">
@@ -107,7 +115,15 @@ export function challengeBriefChips(
             <p>{{ 'attemptLaunch.statementErrorBody' | t }}</p>
           </generic-callout>
         } @else if (statement()) {
-          <p class="brief__statement" data-testid="statement">{{ statement() }}</p>
+          @if (markdown()) {
+            <app-markdown-viewer
+              class="brief__statement brief__statement--markdown"
+              data-testid="statement"
+              [source]="statement() ?? ''"
+            />
+          } @else {
+            <p class="brief__statement" data-testid="statement">{{ statement() }}</p>
+          }
         }
       </section>
     </generic-card>
@@ -175,8 +191,10 @@ export class AttemptLaunchBriefComponent {
   readonly chips = input<readonly LaunchBriefChip[]>([]);
   /** The deadline as a sentence, or null without a deadline. */
   readonly deadlineText = input<string | null>(null);
-  /** Statement of the challenge, plain text. */
+  /** Statement of the challenge, plain text unless `markdown` is set. */
   readonly statement = input<string | null>(null);
+  /** The statement is Markdown (with Mermaid diagrams) and is rendered instead of shown as typed. */
+  readonly markdown = input(false);
   /** The statement is still loading. */
   readonly loading = input(false);
   /** The statement could not be read. */
