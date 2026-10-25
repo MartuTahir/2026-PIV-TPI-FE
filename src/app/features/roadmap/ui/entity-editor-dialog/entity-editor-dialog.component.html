@@ -63,20 +63,18 @@
             <div class="icon-options">
               @for (code of iconKeys; track code) {
                 <!-- ui-kit#164: the kit has no picker with a large preview per option. -->
-                <generic-tooltip [text]="iconKeyLabel[code] | t">
-                  <button
-                    type="button"
-                    genericButton
-                    variant="quiet"
-                    class="icon-option"
-                    [class.icon-option-on]="iconKey() === code"
-                    [attr.aria-pressed]="iconKey() === code"
-                    [attr.aria-label]="iconKeyLabel[code] | t"
-                    (click)="iconKey.set(code)"
-                  >
-                    <app-icon-3d [iconKey]="code" [size]="36" />
-                  </button>
-                </generic-tooltip>
+                <button
+                  type="button"
+                  genericButton
+                  variant="quiet"
+                  class="icon-option"
+                  [class.icon-option-on]="iconKey() === code"
+                  [attr.aria-pressed]="iconKey() === code"
+                  [attr.aria-label]="iconKeyLabel[code] | t"
+                  (click)="iconKey.set(code)"
+                >
+                  <app-icon-3d [iconKey]="code" [size]="36" />
+                </button>
               }
             </div>
           </div>
@@ -141,23 +139,22 @@
           }
           @if (offerResourceChoice()) {
             <div class="field-full">
-              <!-- Three small actions of the same weight; each one explains itself in its tooltip. -->
+              <!-- Three small actions of the same weight; each one says what it does in its label. -->
               <div class="material-source" role="group" aria-labelledby="material-source-label">
                 <p class="material-source-label" id="material-source-label">
                   {{ 'entityEditor.materialSourceLabel' | t }}
                 </p>
                 <div class="material-source-actions">
                   @for (option of materialSourceOptions(); track option.value) {
-                    <generic-tooltip class="material-source-tip" [text]="option.description">
-                      <generic-button
-                        size="sm"
-                        [variant]="option.value === materialSource() ? 'primary' : 'secondary'"
-                        (click)="setMaterialSource(option.value)"
-                      >
-                        <generic-icon [name]="option.icon" [size]="16" />
-                        {{ option.title }}
-                      </generic-button>
-                    </generic-tooltip>
+                    <generic-button
+                      class="material-source-tip"
+                      size="sm"
+                      [variant]="option.value === materialSource() ? 'primary' : 'secondary'"
+                      (click)="setMaterialSource(option.value)"
+                    >
+                      <generic-icon [name]="option.icon" [size]="16" />
+                      {{ option.title }}
+                    </generic-button>
                   }
                 </div>
               </div>

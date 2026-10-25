@@ -190,7 +190,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 @Component({
   selector: 'app-attempt-page',
   imports: [
+    OverlayFocusDirective,
     ArcadeWalkwayComponent,
+    OverlayFocusDirective,
     AttemptResultComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
@@ -202,6 +204,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericConfirmModal,
     GenericIcon,
     GenericModal,
+    OverlayFocusDirective,
     GenericSegmented,
     GenericPageLoading,
     GenericTooltip,

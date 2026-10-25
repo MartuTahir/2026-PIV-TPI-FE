@@ -40,7 +40,7 @@
   }
 
   .npc-dialogue-head {
-    padding-left: calc(var(--space-7) + var(--space-5));
+    padding-left: calc(var(--space-6) + var(--space-1) + var(--space-5));
   }
 }
 
@@ -50,7 +50,7 @@
   gap: var(--space-2);
   margin-bottom: var(--space-3);
   padding-bottom: var(--space-2);
-  padding-left: calc(var(--space-7) + var(--space-2));
+  padding-left: calc(var(--space-6) + var(--space-1) + var(--space-2));
   border-bottom: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
 }
 

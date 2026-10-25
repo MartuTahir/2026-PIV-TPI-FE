@@ -69,6 +69,7 @@ import {
   type NodeWizardResult,
   type SectionWizardResult,
 } from '../../../roadmap/ui/node-creation-wizard/node-creation-wizard.component';
+import { formatIsoDay } from '../../../../core/format';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
@@ -145,6 +146,24 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
               />
             </ng-container>
           }
+          <ng-container ngProjectAs="[actions]">
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="sections().length === 0"
+              (click)="setAllSectionsExpanded(true)"
+            >
+              {{ 'courses.general.expandAll' | t }}
+            </generic-button>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="sections().length === 0"
+              (click)="setAllSectionsExpanded(false)"
+            >
+              {{ 'courses.general.collapseAll' | t }}
+            </generic-button>
+          </ng-container>
         </app-course-tab-header>
       }
 
@@ -225,6 +244,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
                 [restrictions]="restrictionSummariesById()"
                 [mutatingId]="mutatingSectionId()"
                 [isDragging]="isDraggingSection()"
+                [bulkExpanded]="bulkExpanded()"
                 (action)="handleSectionAction($event.section, $event.item)"
                 (completionRequested)="toggleSectionCompletion($event)"
               />
@@ -410,6 +430,7 @@ export class CohortGeneralPageComponent {
   );
   /** Keeps the visible tree mounted while a silent list refresh is in flight. */
   private readonly lastLoadedSections = signal<SectionResponse[]>([]);
+  readonly bulkExpanded = signal<boolean | null>(null);
   /** Optimistic root order while a section move is being persisted. */
   private readonly optimisticSectionIds = signal<readonly string[] | null>(null);
   readonly allSections = computed<SectionResponse[]>(() => {
@@ -631,8 +652,7 @@ export class CohortGeneralPageComponent {
   }
 
   private formatRestrictionDate(value: string): string {
-    const [year, month, day] = value.slice(0, 10).split('-');
-    return year && month && day ? `${day}/${month}/${year}` : value;
+    return formatIsoDay(value, this.i18n.locale()) ?? value;
   }
 
   /** Returns the direct children of one section in sibling order. */
@@ -955,6 +975,10 @@ export class CohortGeneralPageComponent {
 
   onSectionDragEnded(): void {
     this.isDraggingSection.set(false);
+  }
+
+  setAllSectionsExpanded(expanded: boolean): void {
+    this.bulkExpanded.set(expanded);
   }
 
   onSectionDrop(event: CdkDragDrop<SectionResponse[]>): void {

@@ -58,7 +58,7 @@ export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: T
   ],
   template: `
     <article class="row tpi-card tpi-studs" [class]="toneClass()">
-      <div class="art"><generic-item-icon [kind]="art().kind" [size]="56" /></div>
+      <div class="art"><generic-item-icon [kind]="art().kind" [size]="36" /></div>
 
       <div class="main">
         <div class="meta">

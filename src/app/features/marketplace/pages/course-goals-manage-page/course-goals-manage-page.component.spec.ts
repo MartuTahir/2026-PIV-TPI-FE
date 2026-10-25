@@ -275,7 +275,7 @@ describe('CourseGoalsManagePageComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.searchQuery()).toBe('');
     http
-      .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('size') === '12')
+      .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('size') === '6')
       .flush({
         content: sampleGoals,
         page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
@@ -307,13 +307,13 @@ describe('CourseGoalsManagePageComponent', () => {
     await answerBiggestPage(many);
     const page = fixture.componentInstance;
     expect(count()).toBe('30 metas');
-    expect(page.displayedGoals().length).toBe(12);
+    expect(page.displayedGoals().length).toBe(6);
     expect(element().querySelector('generic-pagination')).not.toBeNull();
 
     // The filtered result is paged here: no request, and the last page holds the rest.
-    page.onPageChange(2);
+    page.onPageChange(4);
     fixture.detectChanges();
-    expect(page.shownPage()).toBe(2);
+    expect(page.shownPage()).toBe(4);
     expect(page.displayedGoals().map(goal => goal.title)).toEqual(
       many.slice(24).map(goal => goal.title),
     );
@@ -553,6 +553,14 @@ describe('CourseGoalsManagePageComponent', () => {
 
     fixture.componentInstance.onViewModeChange('list');
     fixture.detectChanges();
+    // Rows page by 8 and cards by 6: the list asks again for its first page.
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('size') === '8')
+      .flush({
+        content: sampleGoals,
+        page: { size: 8, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
 
     expect(fixture.componentInstance.viewMode()).toBe('list');
     expect(localStorage.getItem('tpi.view.marketplace.goals')).toBe('list');
@@ -763,7 +771,7 @@ describe('CourseGoalsManagePageComponent', () => {
       .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('page') === '1')
       .flush({
         content: [sampleGoals[0]],
-        page: { size: 12, number: 1, totalElements: 13, totalPages: 2 },
+        page: { size: 12, number: 1, totalElements: 7, totalPages: 2 },
       });
     await settle();
 
@@ -776,7 +784,7 @@ describe('CourseGoalsManagePageComponent', () => {
     // The cancelled goal leaves the OPEN filter: page 1 is now past the end.
     http
       .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('page') === '1')
-      .flush({ content: [], page: { size: 12, number: 1, totalElements: 12, totalPages: 1 } });
+      .flush({ content: [], page: { size: 12, number: 1, totalElements: 6, totalPages: 1 } });
     // The resource settles asynchronously and the page correction then runs in a view
     // effect. whenStable would wait forever on the corrected page's pending request.
     for (let turn = 0; turn < 5; turn++) {
@@ -789,7 +797,7 @@ describe('CourseGoalsManagePageComponent', () => {
       .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('page') === '0')
       .flush({
         content: [sampleGoals[0]],
-        page: { size: 12, number: 0, totalElements: 12, totalPages: 1 },
+        page: { size: 12, number: 0, totalElements: 6, totalPages: 1 },
       });
     await settle();
 
