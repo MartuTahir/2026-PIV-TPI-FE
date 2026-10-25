@@ -73,28 +73,30 @@
               </span>
               <div class="icon-options">
                 @for (code of genericIcons; track code) {
-                  <generic-tooltip [text]="code">
-                    <button
-                      type="button"
-                      genericButton
-                      class="icon-option"
-                      [variant]="iconSel() === code ? 'secondary' : 'ghost'"
-                      [attr.aria-pressed]="iconSel() === code"
-                      [attr.aria-label]="code"
-                      (click)="iconSel.set(code)"
-                    >
+                  <button
+                    type="button"
+                    genericButton
+                    class="icon-option"
+                    [variant]="iconSel() === code ? 'secondary' : 'ghost'"
+                    [attr.aria-pressed]="iconSel() === code"
+                    [attr.aria-label]="code"
+                    (click)="iconSel.set(code)"
+                  >
+                    @if (insigniaImage(code); as imageUrl) {
+                      <img class="catalog-insignia-option" [src]="imageUrl" alt="" />
+                    } @else {
                       <app-pixel-icon
                         [grid]="genericIcon(code).grid"
                         [colors]="genericIcon(code).colors"
                         [size]="32"
                       />
-                      @if (genericIcon(code).needsRework) {
-                        <generic-badge class="icon-option-flag" tone="gold" size="sm">
-                          {{ 'badges.catalog.iconPending' | t }}
-                        </generic-badge>
-                      }
-                    </button>
-                  </generic-tooltip>
+                    }
+                    @if (genericIcon(code).needsRework) {
+                      <generic-badge class="icon-option-flag" tone="gold" size="sm">
+                        {{ 'badges.catalog.iconPending' | t }}
+                      </generic-badge>
+                    }
+                  </button>
                 }
               </div>
             </div>
@@ -213,7 +215,11 @@
         <generic-card class="catalog-card" padding="md">
           <div class="catalog-card-body">
             <div class="catalog-card-head">
-              <app-pixel-icon [grid]="icon(i).grid" [colors]="icon(i).colors" [size]="56" />
+              @if (insigniaImage(i.code); as imageUrl) {
+                <img class="catalog-insignia" [src]="imageUrl" alt="" />
+              } @else {
+                <app-pixel-icon [grid]="icon(i).grid" [colors]="icon(i).colors" [size]="56" />
+              }
               <generic-title [level]="3">{{ i.name }}</generic-title>
             </div>
             <generic-text [muted]="true">{{ i.description }}</generic-text>

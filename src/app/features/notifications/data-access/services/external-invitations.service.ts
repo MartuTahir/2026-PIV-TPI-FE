@@ -12,16 +12,14 @@ import type {
   ManagedCourse,
 } from '../models/external-invitations.model';
 
-/** Invitation fields stay snake_case, like the rest of the external groups contract. */
+const INVITATIONS_PATH = '/notifications/external-invitations';
 const INVITATIONS_REQUEST_OPTIONS = {
   context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
 };
 
-const INVITATIONS_PATH = '/notifications/external-invitations';
-
 /**
- * Invitation centre: the invites of the course groups a student has not answered, and the
- * courses whose groups a professor manages. Paths live under `/api/notifications/external-invitations`.
+ * Invitation centre: pending course-group invites for a student, and the courses whose
+ * groups a professor manages. Bodies stay snake_case to match the Jackson wire.
  */
 @Injectable({ providedIn: 'root' })
 export class ExternalInvitationsService {

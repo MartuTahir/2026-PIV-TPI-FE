@@ -537,16 +537,53 @@ describe('formatWait', () => {
 });
 
 describe('describeGeneratorError (HU85, contract section 6)', () => {
-  it('CA3 - keeps the violations of a 400 validation_error', () => {
+  it('CA3 - explains the violations of a 400 validation_error in our own words', () => {
     const view = describeGeneratorError(
       problem(400, {
         error: 'validation_error',
-        violations: ['documents: page_to fuera de rango'],
+        violations: ['El rango de páginas es inválido: empieza después de terminar'],
       }),
     );
 
-    expect(view.violations).toEqual(['documents: page_to fuera de rango']);
+    expect(view.violations).toEqual([
+      'El rango de páginas de un documento no es válido: revisá las páginas de inicio y fin.',
+    ]);
     expect(view.retryable).toBe(false);
+  });
+
+  it('ERR-062 - never lists the server wording: an unrecognized violation becomes the generic copy', () => {
+    const view = describeGeneratorError(
+      problem(400, {
+        error: 'validation_error',
+        violations: ['some_internal_field: whatever the service said'],
+      }),
+    );
+
+    expect(view.violations).toEqual([
+      'Revisá las instrucciones y los parámetros de generación ingresados.',
+    ]);
+  });
+
+  it('ERR-062 - names each rejected part of the request once, even when several violations repeat it', () => {
+    const view = describeGeneratorError(
+      problem(400, {
+        error: 'validation_error',
+        violations: [
+          'La cantidad de preguntas debe estar entre 1 y 30',
+          'Los porcentajes por tipo deben ser enteros entre 0 y 100 y sumar 100',
+          'Los porcentajes por dificultad deben ser enteros entre 0 y 100 y sumar 100',
+          'El documento 3f1a no está disponible en el curso',
+          'Se deben elegir entre 1 y 5 documentos',
+        ],
+      }),
+    );
+
+    expect(view.violations).toEqual([
+      'La cantidad de preguntas pedida no está entre las permitidas. Ajustá el número e intentá de nuevo.',
+      'El reparto por tipo de pregunta tiene que sumar 100 %. Ajustá los porcentajes.',
+      'El reparto por dificultad tiene que sumar 100 %. Ajustá los porcentajes.',
+      'Los documentos elegidos no están disponibles o el pedido no los admite. Revisá la selección.',
+    ]);
   });
 
   it('CA4 - says how long to wait after 429 quota_exceeded, from retry_after', () => {
@@ -606,11 +643,13 @@ describe('describeGeneratorError behind authInterceptor (HU92, the ApiError of a
     const view = describeGeneratorError(
       apiError(400, {
         error: 'validation_error',
-        violations: ['documents: page_to fuera de rango'],
+        violations: ['El tema de foco contiene texto no permitido'],
       }),
     );
 
-    expect(view.violations).toEqual(['documents: page_to fuera de rango']);
+    expect(view.violations).toEqual([
+      'El tema de foco no se puede usar: revisá su largo y que no traiga instrucciones incrustadas.',
+    ]);
   });
 
   it('says how long to wait after a 429, from retry_after in the body', () => {

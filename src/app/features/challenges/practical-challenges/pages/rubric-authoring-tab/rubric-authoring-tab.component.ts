@@ -223,6 +223,13 @@ export class RubricAuthoringTabComponent {
    * is `undefined` the answer is still pending and no editor is shown.
    */
   readonly aiEnabled = input<boolean | undefined>(false);
+  /**
+   * Intention carried from the creation flow (`aiEvaluator=LLM`). When `LLM` and the course allows
+   * AI, preselects LLM in the evaluator UI and prepares it; as soon as the teacher saves the LLM
+   * rubric, the evaluator is written as `LLM`. If the teacher switches back to `INTERNAL`, that is
+   * respected (applied only once per load).
+   */
+  readonly evaluatorIntention = input<string | undefined>(undefined);
   /** The course has not answered whether it has AI: nothing can be edited yet. */
   readonly aiPending = computed(() => this.aiEnabled() === undefined);
 
@@ -338,10 +345,35 @@ export class RubricAuthoringTabComponent {
   );
 
   private readonly checkRequests = new Subject<RubricDocument>();
+  private handledChallengeId: string | null = null;
 
   constructor() {
     effect(() => this.service.select(this.challengeId()));
     this.destroyRef.onDestroy(() => this.service.select(undefined));
+
+    // The LLM intention from the create page is only a request: once per challenge, and once the
+    // evaluator in force is known, it opens the same cost confirmation as choosing LLM by hand.
+    effect(() => {
+      const challengeId = this.challengeId();
+      const ai = this.aiEnabled();
+      if (ai === undefined || this.handledChallengeId === challengeId) return;
+      if (ai === true && !this.evaluatorResource.hasValue() && !this.evaluatorResource.error()) {
+        return;
+      }
+      this.handledChallengeId = challengeId;
+      // An unreadable evaluator shows its own retry callout; do not ask to change what is unknown.
+      if (this.evaluatorResource.error()) return;
+      if (ai === true && this.evaluatorIntention() === 'LLM' && this.evaluator() !== 'LLM') {
+        untracked(() => this.costOpen.set(true));
+      }
+    });
+
+    // If the evaluator is already LLM in the backend, clear any pending preparation.
+    effect(() => {
+      if (this.evaluator() === 'LLM' && this.preparingLlm()) {
+        this.preparingLlm.set(false);
+      }
+    });
 
     // Every edit is checked once the professor pauses, so the problems appear before saving.
     effect(() => {

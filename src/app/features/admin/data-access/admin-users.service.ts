@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API } from '../../../core/config/api.config';
+import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   AddEmailRequest,
@@ -12,11 +13,13 @@ import {
   ReviewWhitelistRequest,
   WhitelistPageResponse,
   WhitelistRequest,
+  WhitelistRequestPageResponse,
+  WhitelistRequestStatus,
 } from './admin-users.model';
 
 @Injectable({ providedIn: 'root' })
 export class AdminUsersService {
-  private readonly http = inject(HttpClient);
+  private readonly http = inject(HttpGenericService);
 
   /**
    * ADMIN directory — GET /api/users (active accounts, newest first).
@@ -29,25 +32,34 @@ export class AdminUsersService {
   }
 
   deleteUser(id: string, body: DeleteUserRequest): Observable<void> {
-    return this.http.request<void>('delete', API.userById(id), { body });
+    return this.http.deleteWithBody<void, DeleteUserRequest>(API.userById(id), body);
   }
 
   changeRole(id: string, body: ChangeRoleRequest): Observable<AdminUser> {
-    return this.http.patch<AdminUser>(API.userRole(id), body);
+    return this.http.patch<AdminUser, ChangeRoleRequest>(API.userRole(id), body);
   }
 
   createWhitelistRequest(body: CreateWhitelistRequest): Observable<WhitelistRequest> {
-    return this.http.post<WhitelistRequest>(API.whitelistRequests, body);
+    return this.http.post<WhitelistRequest, CreateWhitelistRequest>(API.whitelistRequests, body);
   }
 
   /** ADMIN/GESTOR direct add — POST /api/users/whitelist (DEC-29). */
   addEmailToWhitelist(body: AddEmailRequest): Observable<{ id: string }> {
-    return this.http.post<{ id: string }>(API.whitelist, body);
+    return this.http.post<{ id: string }, AddEmailRequest>(API.whitelist, body);
   }
 
-  /** ADMIN/GESTOR whitelist page — GET /api/users/whitelist. */
-  listWhitelist(page = 0, size = 10): Observable<WhitelistPageResponse> {
-    return this.http.get<WhitelistPageResponse>(API.whitelist, { params: { page, size } });
+  /**
+   * ADMIN/GESTOR whitelist page — GET /api/users/whitelist.
+   * @param email optional search: the backend keeps the entries whose email contains it, across
+   *   the whole whitelist, before counting and paging. Left out when blank, so a plain page
+   *   request stays the legacy `page`/`size` call.
+   */
+  listWhitelist(page = 0, size = 10, email?: string): Observable<WhitelistPageResponse> {
+    const search = email?.trim();
+    const params: Record<string, string | number> = search
+      ? { page, size, email: search }
+      : { page, size };
+    return this.http.get<WhitelistPageResponse>(API.whitelist, { params });
   }
 
   /** ADMIN/GESTOR remove from whitelist — DELETE /api/users/whitelist/{id}. */
@@ -57,7 +69,7 @@ export class AdminUsersService {
 
   /** Reissues an expired invitation for an existing whitelist entry. */
   resendStaffInvitation(id: string): Observable<unknown> {
-    return this.http.post<unknown>(API.staffInvitationResend(id), {});
+    return this.http.post<unknown, Record<string, never>>(API.staffInvitationResend(id), {});
   }
 
   /** ADMIN/GESTOR review queue — GET /api/users/whitelist/requests (DEC-29). */
@@ -65,7 +77,23 @@ export class AdminUsersService {
     return this.http.get<WhitelistRequest[]>(API.whitelistRequests);
   }
 
+  /**
+   * One page of the review queue, newest first, optionally narrowed to one status —
+   * GET /api/users/whitelist/requests/paged. Its `totalElements` counts the whole filtered
+   * queue, so a caller can show "N pending" without downloading every request.
+   */
+  listWhitelistRequestsPage(
+    options: { status?: WhitelistRequestStatus; page?: number; size?: number } = {},
+  ): Observable<WhitelistRequestPageResponse> {
+    const params: Record<string, string | number> = {
+      page: options.page ?? 0,
+      size: options.size ?? 10,
+    };
+    if (options.status) params['status'] = options.status;
+    return this.http.get<WhitelistRequestPageResponse>(API.whitelistRequestsPaged, { params });
+  }
+
   reviewWhitelistRequest(id: string, body: ReviewWhitelistRequest): Observable<void> {
-    return this.http.patch<void>(API.whitelistRequestById(id), body);
+    return this.http.patch<void, ReviewWhitelistRequest>(API.whitelistRequestById(id), body);
   }
 }

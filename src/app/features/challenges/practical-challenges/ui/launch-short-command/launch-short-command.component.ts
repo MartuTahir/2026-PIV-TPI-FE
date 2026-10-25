@@ -50,7 +50,8 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
   template: `
     <section class="short" aria-labelledby="launch-short-title" data-testid="short-command">
       <header class="short-head">
-        <h3 id="launch-short-title" class="short-title">
+        <!-- The panel heading already names the moment: this one only orders the page for readers. -->
+        <h3 id="launch-short-title" class="tpi-sr-only">
           {{ 'attemptLaunch.shortCommand.title' | t }}
         </h3>
         <generic-segmented
@@ -61,7 +62,7 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
         />
       </header>
       <!-- Politely announces the system the command now shown is for. -->
-      <p class="sr-only" aria-live="polite" data-testid="short-announcement">
+      <p class="tpi-sr-only" aria-live="polite" data-testid="short-announcement">
         @if (picked(); as chosen) {
           {{ 'attemptLaunch.shortCommand.shown' | t: { os: osLabel(chosen) } }}
         }
@@ -97,7 +98,7 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
       @if (command(); as current) {
         <generic-code-block
           [code]="current"
-          [language]="os() === 'windows' ? 'powershell' : 'bash'"
+          [filename]="os() === 'windows' ? 'PowerShell' : 'Terminal'"
           [showCopyButton]="true"
           data-testid="short-command-code"
         />
@@ -106,7 +107,6 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
             {{ 'attemptLaunch.shortCommand.linuxExperimental' | t }}
           </p>
         }
-        <p class="short-note">{{ 'attemptLaunch.shortCommand.whatItDoes' | t }}</p>
       } @else {
         <p class="short-note" data-testid="short-unavailable">
           {{ 'attemptLaunch.shortCommand.unavailable' | t }}

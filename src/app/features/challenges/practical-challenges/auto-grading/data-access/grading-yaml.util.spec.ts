@@ -344,4 +344,34 @@ suites:
     expect(read.timeoutSec).toBe(26);
     expect(read.memoryMb).toBe(512);
   });
+
+  it('reads retiredIds when present and ignores invalid types with tolerance', () => {
+    const valid = readGradingExecution(
+      'schemaVersion: 1\nprofile: java21-junit\nretiredIds:\n  - old-one\n  - old-two\n',
+    );
+    expect(valid).toEqual({
+      profile: 'java21-junit',
+      timeoutSec: null,
+      memoryMb: null,
+      retiredIds: ['old-one', 'old-two'],
+    });
+
+    const notAList = readGradingExecution(
+      'schemaVersion: 1\nprofile: java21-junit\nretiredIds: "not-a-list"\n',
+    );
+    expect(notAList).toEqual({
+      profile: 'java21-junit',
+      timeoutSec: null,
+      memoryMb: null,
+    });
+
+    const mixedList = readGradingExecution(
+      'schemaVersion: 1\nprofile: java21-junit\nretiredIds:\n  - valid\n  - 123\n',
+    );
+    expect(mixedList).toEqual({
+      profile: 'java21-junit',
+      timeoutSec: null,
+      memoryMb: null,
+    });
+  });
 });

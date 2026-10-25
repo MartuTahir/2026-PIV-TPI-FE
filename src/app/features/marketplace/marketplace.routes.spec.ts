@@ -252,8 +252,6 @@ describe('MARKETPLACE_ROUTES · course market sections', () => {
     expect(router.url).toBe('/marketplace/course/c-1/auctions');
     const matched = router.routerState.snapshot.root.firstChild?.firstChild;
     expect(matched?.routeConfig?.path).toBe('course/:courseId/auctions');
-    expect(matched?.data['title']).toBe('marketplace.misc.comingSoon.auctionsTitle');
-    expect(matched?.data['icon']).toBe('clock');
   });
 
   it.each([

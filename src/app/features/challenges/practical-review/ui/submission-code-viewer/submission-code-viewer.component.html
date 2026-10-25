@@ -437,6 +437,7 @@
 
 @if (reviewable()) {
   <generic-modal
+    [closeLabel]="'common.actions.close' | t"
     size="md"
     [title]="'practicalReview.code.review.publishTitle' | t"
     [open]="publishOpen()"
@@ -476,6 +477,7 @@
 
 @if (reviewable()) {
   <generic-modal
+    [closeLabel]="'common.actions.close' | t"
     size="md"
     [title]="'practicalReview.code.review.grade.adjustTitle' | t"
     [open]="adjustOpen()"

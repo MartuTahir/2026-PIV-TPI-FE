@@ -26,7 +26,14 @@ export const MODEL_ASSIGNMENTS_BASE = '/llm/model-assignments';
 export const EVALUATOR_MODELS_BASE = '/llm/admin/evaluator-models';
 
 /** Functions with a single platform model, without backups or calibration. */
-type SingleFunction = 'MODERATOR' | 'PRACTICAL_GRADER' | 'GENERATOR' | 'AUTHORING' | 'EMBEDDING';
+type SingleFunction =
+  | 'MODERATOR'
+  | 'PRACTICAL_GRADER'
+  | 'GENERATOR'
+  | 'AUTHORING'
+  | 'OPEN_ANSWER_GRADER'
+  | 'AGENT'
+  | 'EMBEDDING';
 
 /** The screen presents safe errors for these requests, so they raise no global toast. */
 const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
@@ -209,6 +216,15 @@ export class FunctionModelsService {
   }
 
   /**
+   * "Volver a heredar": the platform Agent goes back to the Tutor's model.
+   *
+   * @returns completes when the Agent has no model of its own
+   */
+  inheritAgentFromTutor(): Observable<void> {
+    return this.http.delete<void>(`${MODEL_ASSIGNMENTS_BASE}/agent`, { context: quiet() });
+  }
+
+  /**
    * "Guardar como candidato": the evaluator in use keeps evaluating until the candidate passes
    * the calibration.
    *
@@ -373,6 +389,22 @@ export class FunctionModelsService {
     return this.http.delete<unknown>(`${coursePath(courseId)}/personal-keys/${use}`, {
       context: quiet(),
     });
+  }
+
+  /**
+   * "Probar": a real inference with my personal key that reopens it if it was suspended. If the
+   * provider fails its error comes back and the key stays as it was.
+   *
+   * @param courseId the course
+   * @param use the use of the key
+   * @returns the activation as it stays
+   */
+  probePersonalKey(courseId: string, use: PersonalKeyUse): Observable<PersonalKeyActivation> {
+    return this.http.post<PersonalKeyActivation>(
+      `${coursePath(courseId)}/personal-keys/${use}/probe`,
+      {},
+      { context: quiet() },
+    );
   }
 
   /**

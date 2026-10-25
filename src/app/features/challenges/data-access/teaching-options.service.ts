@@ -81,6 +81,7 @@ export class TeachingOptionsService {
             ]
           : [];
       }),
+      this.i18n?.locale(),
     );
   });
 

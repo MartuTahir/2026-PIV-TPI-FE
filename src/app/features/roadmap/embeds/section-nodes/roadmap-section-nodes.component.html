@@ -14,9 +14,7 @@
     <p class="nodes-hint">{{ 'roadmapNodes.notInRoadmap' | t }}</p>
   }
 
-  @let focus = dependencyFocus();
-  <!-- Positioning box of the dependency links drawn while a node is hovered or focused. -->
-  <div class="node-list" #nodeList>
+  <div class="node-list">
     <ul>
       @for (row of rows(); track rowKey(row)) {
         @let node = row.kind === 'node' ? row.node : null;
@@ -31,13 +29,17 @@
           [class.dragging]="canWrite() && !!dragRow() && rowKey(dragRow()!) === rowKey(row)"
           [class.drop-before]="canWrite() && dropKey() === rowKey(row) && dropBefore()"
           [class.drop-after]="canWrite() && dropKey() === rowKey(row) && !dropBefore()"
-          [draggable]="canWrite() && !isDropping()"
+          [draggable]="canWrite() && !isCreatingNode()"
+          [attr.tabindex]="canWrite() && node ? 0 : null"
+          [attr.aria-keyshortcuts]="canWrite() && node ? 'Alt+ArrowUp Alt+ArrowDown' : null"
           (mousedown)="canWrite() && onRowMouseDown($event)"
           (dragstart)="canWrite() && onRowDragStart($event, row)"
           (dragover)="canWrite() && onRowDragOver($event, row)"
-          (drop)="canWrite() && un && onRowDrop(un.id, row)"
+          (drop)="canWrite() && un && onRowDrop(un.id, row, $event)"
           (dragend)="canWrite() && onRowDragEnd()"
           [attr.data-row-key]="rowKey(row)"
+          [attr.id]="node ? 'roadmap-node-' + node.id : null"
+          tabindex="-1"
         >
           <span class="node-icon" aria-hidden="true">
             <generic-icon [name]="iconOf(row)" [size]="20" />
@@ -77,10 +79,12 @@
             @if (node) {
               <span class="node-type">{{ nodeTypeLabel[node.type] | t }}</span>
             }
-            @if (role === 'focus' && focus && focus.prerequisites.length > 0) {
-              <span class="dependency-summary" aria-hidden="true">
-                {{ dependencySummary() }}
-              </span>
+            @if (node && prerequisiteChips().get(node.id); as dependencies) {
+              <app-prerequisite-chips
+                [prerequisites]="dependencies.chips"
+                [modeKey]="dependencies.modeKey"
+                (chosen)="goToPrerequisite($event)"
+              />
             }
             @if (node?.challengeUnavailable) {
               <generic-badge class="node-flag" tone="danger" size="sm">
@@ -105,12 +109,12 @@
                   (itemSelect)="onMoveMenuPick($event, row)"
                 />
               }
-              @if (resource?.htmlPage) {
+              @if (resource?.richContentFormat) {
                 <generic-button
                   variant="ghost"
                   size="sm"
                   [ariaLabel]="'roadmapNodes.editHtmlAria' | t: { name: titleOf(row) }"
-                  (click)="editHtmlPage.emit(resource!.id)"
+                  (click)="editRichContent(row, resource!.richContentFormat)"
                 >
                   {{ 'roadmapNodes.editHtml' | t }}
                 </generic-button>
@@ -143,9 +147,6 @@
         <li class="empty">{{ 'courseBuilder.noNodes' | t }}</li>
       }
     </ul>
-    @if (focus) {
-      <app-node-dependency-links [layout]="dependencyLayout()" />
-    }
   </div>
 </section>
 
@@ -178,8 +179,11 @@
       [initialTimeLimitMinutes]="e.timeLimitMinutes"
       [initialItemEffects]="e.allowedItemEffects"
       [initialUsesAi]="e.usesAi ?? false"
+      [openRichContentFormat]="e.richContentFormat ?? null"
       [aiEnabled]="aiEnabled()"
       [materials]="store.materialChoicesOf(e.sectionId)"
+      [courseCohortId]="store.courseCohortId()"
+      [courseSectionId]="courseSectionId()"
       [challengePool]="challengePoolStore.catalog()"
       [isNew]="e.isNew"
       [canCreateChallenge]="canAuthorChallenges()"
@@ -202,6 +206,7 @@
       (addResource)="leaveToAddResource($event)"
       (addHtmlPage)="leaveToAddResource($event, 'html')"
       (materialLinked)="confirmMaterialLinked()"
+      (resourceUploaded)="onResourceUploaded()"
     />
   }
 
@@ -212,6 +217,8 @@
       [challengePool]="challengePoolStore.catalog()"
       [materialsOf]="materialsOf"
       [aiEnabled]="aiEnabled()"
+      [courseCohortId]="store.courseCohortId() ?? ''"
+      [courseSectionId]="courseSectionId()"
       [saving]="wizardSaving()"
       (cancelled)="closeWizard()"
       (retryChallengePool)="challengePoolStore.reload()"

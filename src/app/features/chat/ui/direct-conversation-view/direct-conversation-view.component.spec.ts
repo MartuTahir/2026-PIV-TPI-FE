@@ -157,6 +157,101 @@ describe('DirectConversationViewComponent', () => {
     expect(emitted).toHaveBeenCalledWith(true);
   });
 
+  describe('clear chat', () => {
+    const clearButton = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'button.conversation__clear',
+      );
+
+    it('offers a named clear control and asks the container to clear', () => {
+      fixture.detectChanges();
+      const emitted = vi.fn();
+      fixture.componentInstance.clearRequested.subscribe(emitted);
+
+      expect(clearButton()?.getAttribute('aria-label')).toBe('Vaciar chat');
+      clearButton()?.click();
+
+      expect(emitted).toHaveBeenCalledTimes(1);
+    });
+
+    it('disables the control while the clear is in flight', () => {
+      fixture.componentRef.setInput('clearBusy', true);
+      fixture.detectChanges();
+
+      expect(clearButton()?.disabled).toBe(true);
+    });
+
+    it('hides the control when the conversation is read-only', () => {
+      fixture.componentRef.setInput('readOnly', true);
+      fixture.detectChanges();
+
+      expect(clearButton()).toBeNull();
+    });
+  });
+
+  describe('block (HU-13)', () => {
+    const view = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const blockButton = (): HTMLButtonElement | null =>
+      view().querySelector<HTMLButtonElement>('button.conversation__block');
+    const composerInput = (): HTMLInputElement | null =>
+      view().querySelector<HTMLInputElement>('.conversation__composer input');
+
+    it('offers no block control where a block does not apply', () => {
+      fixture.detectChanges();
+
+      expect(blockButton()).toBeNull();
+    });
+
+    it('offers a named block control and asks the container to block', () => {
+      fixture.componentRef.setInput('blockable', true);
+      fixture.detectChanges();
+      const emitted = vi.fn();
+      fixture.componentInstance.blockRequested.subscribe(emitted);
+
+      expect(blockButton()?.getAttribute('aria-label')).toBe('Bloquear a esta persona');
+      blockButton()?.click();
+
+      expect(emitted).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes the composer and offers to unblock when the viewer blocked the person', () => {
+      fixture.componentRef.setInput('blockable', true);
+      fixture.componentRef.setInput('blockState', 'BY_ME');
+      fixture.detectChanges();
+      const emitted = vi.fn();
+      fixture.componentInstance.unblockRequested.subscribe(emitted);
+
+      expect(blockButton()).toBeNull();
+      expect(composerInput()?.disabled).toBe(true);
+      expect(view().textContent).toContain('Bloqueaste a esta persona');
+      view().querySelector<HTMLButtonElement>('.conversation__unblock button')?.click();
+
+      expect(emitted).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes the composer with a neutral notice when the other person blocked the viewer', () => {
+      fixture.componentRef.setInput('blockable', true);
+      fixture.componentRef.setInput('blockState', 'BY_PEER');
+      fixture.detectChanges();
+
+      expect(composerInput()?.disabled).toBe(true);
+      expect(view().textContent).toContain('No podés enviar mensajes en esta conversación.');
+      expect(view().textContent).not.toContain('Desbloquear');
+    });
+
+    it('does not send while a block stands', () => {
+      fixture.componentRef.setInput('blockState', 'BY_PEER');
+      fixture.detectChanges();
+      const emitted = vi.fn();
+      fixture.componentInstance.send.subscribe(emitted);
+      fixture.componentInstance.draft.set('hola');
+
+      fixture.componentInstance.submit();
+
+      expect(emitted).not.toHaveBeenCalled();
+    });
+  });
+
   it('emits the trimmed draft on submit', () => {
     fixture.detectChanges();
     const emitted = vi.fn();

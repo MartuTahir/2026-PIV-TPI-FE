@@ -619,11 +619,11 @@ export class ComposeQuizPageComponent {
   readonly selectedCategoryValue = computed(() => this.bankCategory() ?? ALL_CATEGORIES);
 
   readonly fullScore = computed(() => fullScoreCents(this.gradeScale()));
-  readonly fullScoreLabel = computed(() => formatCents(this.fullScore()));
+  readonly fullScoreLabel = computed(() => formatCents(this.fullScore(), this.i18n.locale()));
   readonly totalCents = computed(() =>
     this.selected().reduce((sum, selection) => sum + toCents(selection.pointsInput), 0),
   );
-  readonly totalLabel = computed(() => formatCents(this.totalCents()));
+  readonly totalLabel = computed(() => formatCents(this.totalCents(), this.i18n.locale()));
 
   /** The quiz as the list shows it. */
   readonly questionRows = computed<QuizQuestionRow[]>(() => {
@@ -676,7 +676,7 @@ export class ComposeQuizPageComponent {
     if (this.totalCents() < this.fullScore()) {
       return {
         text: this.i18n.t('myQuiz.validation.pointsMissing', {
-          amount: formatCents(this.fullScore() - this.totalCents()),
+          amount: formatCents(this.fullScore() - this.totalCents(), this.i18n.locale()),
           total: this.fullScoreLabel(),
         }),
         position: firstFixed,
@@ -690,7 +690,7 @@ export class ComposeQuizPageComponent {
   private pointsOverProblem(position: number): { text: string; position: number } {
     return {
       text: this.i18n.t('myQuiz.validation.pointsOver', {
-        amount: formatCents(this.totalCents() - this.fullScore()),
+        amount: formatCents(this.totalCents() - this.fullScore(), this.i18n.locale()),
         total: this.fullScoreLabel(),
       }),
       position,
@@ -1498,7 +1498,9 @@ export class ComposeQuizPageComponent {
 
   /** Changes the quiz and splits the points again, so they keep adding up to the full score. */
   private updateSelections(change: (list: QuizSelection[]) => QuizSelection[]): void {
-    this.selected.update(list => rebalancePoints(change(list), this.fullScore()));
+    this.selected.update(list =>
+      rebalancePoints(change(list), this.fullScore(), this.i18n.locale()),
+    );
   }
 
   private openEditor(state: Omit<EditorState, 'session'>): void {
@@ -1699,10 +1701,10 @@ export class ComposeQuizPageComponent {
     if (sum === undefined)
       return this.i18n.t('myQuiz.save.totalMismatch', { total: this.fullScoreLabel() });
     const cents = toScaleCents(toCents(sum) / 100, this.gradeScale());
-    const amount = formatCents(Math.abs(this.fullScore() - cents));
+    const amount = formatCents(Math.abs(this.fullScore() - cents), this.i18n.locale());
     return this.i18n.t(
       cents < this.fullScore() ? 'myQuiz.save.backendMissing' : 'myQuiz.save.backendOver',
-      { sum: formatCents(cents), total: this.fullScoreLabel(), amount },
+      { sum: formatCents(cents, this.i18n.locale()), total: this.fullScoreLabel(), amount },
     );
   }
 

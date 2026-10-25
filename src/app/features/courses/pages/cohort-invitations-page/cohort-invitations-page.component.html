@@ -186,6 +186,7 @@
           [pageSize]="pageSize()"
           [total]="totalElements()"
           (pageChange)="page.set($event)"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
         />
       }
     }

@@ -33,6 +33,12 @@ export const PIRATE_OCEAN_PALETTE: OceanPalette = {
   deep: 0x0a6b7d,
 };
 
+export const MEADOW_LAKE_PALETTE: OceanPalette = {
+  shore: 0x4dd8e6,
+  mid: 0x1a98c7,
+  deep: 0x0c5478,
+};
+
 /** Live ocean instance owned by the 3D service. */
 export interface Ocean {
   mesh: THREE.Mesh;

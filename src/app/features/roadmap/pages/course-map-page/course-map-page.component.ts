@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -9,15 +10,21 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink, type UrlTree } from '@angular/router';
 
-import { catchError, distinctUntilChanged, of, startWith, switchMap } from 'rxjs';
+import { catchError, distinctUntilChanged, finalize, of, startWith, switchMap } from 'rxjs';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { contentErrorMessage } from '../../../courses/data-access/course-content-error';
+import type {
+  CourseContent,
+  SectionContentPublishRequest,
+} from '../../../courses/data-access/course-content.models';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { MaterialChoices, Section } from '../../data-access/roadmap/roadmap.models';
@@ -86,14 +93,7 @@ import {
   type Point,
   type UnitSeed,
 } from './map-layout';
-import {
-  planNodeDrop,
-  swapRuleChoices,
-  type DropNode,
-  type DropPlan,
-  type DropUnit,
-  type NodeRuleState,
-} from './map-drag';
+import { planNodeDrop, type DropNode, type DropPlan, type DropUnit } from './map-drag';
 import {
   EntityEditorDialogComponent,
   type EditorResult,
@@ -119,6 +119,8 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
+  GenericDisclosure,
+  GenericDropdown,
   GenericEmptyState,
   GenericInput,
   GenericIcon,
@@ -127,6 +129,7 @@ import {
   GenericSelect,
   GenericSwitch,
   GenericTitle,
+  type GenericMenuItem,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
@@ -356,6 +359,8 @@ function linesFor(s: string, untitled: string): string[] {
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
+    GenericDisclosure,
+    GenericDropdown,
     GenericEmptyState,
     GenericInput,
     GenericIcon,
@@ -373,6 +378,8 @@ export class CourseMapPageComponent {
   protected readonly kindLabel = ENTITY_KIND_LABEL;
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly courseContentService = inject(CourseContentService);
   readonly store = inject(RoadmapStore);
 
   readonly materialsOf = (sectionId: string): MaterialChoices =>
@@ -1163,7 +1170,7 @@ export class CourseMapPageComponent {
     else this.moveNodeToUnit(node, plan.targetSectionId);
   }
 
-  /** Drops a node on a sibling: they exchange their place and their unlock rules. */
+  /** Drops a node on a sibling: they exchange their place and keep their own rules. */
   private swapWithSibling(node: N, targetNodeId: string): void {
     const sectionId = node.sectionId;
     if (!sectionId) return;
@@ -1171,13 +1178,10 @@ export class CourseMapPageComponent {
     const first = activities.find(activity => activity.id === node.id);
     const second = activities.find(activity => activity.id === targetNodeId);
     if (!first || !second) return;
-    const choices = swapRuleChoices(this.ruleStateOf(first), this.ruleStateOf(second));
     this.store.swapSiblings(
       sectionId,
       first.id,
       second.id,
-      choices.first,
-      choices.second,
       () => this.liveAnnouncement.set(this.i18n.t('courseMap.swapSaved')),
       () => this.liveAnnouncement.set(this.i18n.t('courseMap.swapFailed')),
     );
@@ -1195,16 +1199,6 @@ export class CourseMapPageComponent {
       },
       () => this.liveAnnouncement.set(this.i18n.t('courseMap.moveFailed')),
     );
-  }
-
-  /** Rules of a node as the swap reads them: the tree when it has one, else mode plus edges. */
-  private ruleStateOf(activity: Activity): NodeRuleState {
-    return {
-      id: activity.id,
-      rule: combinedRuleOf(activity),
-      mode: prerequisiteModeOf(activity),
-      prerequisiteIds: prerequisitesOf(this.store.connections(), activity.id),
-    };
   }
 
   /** Id of the roadmap connection behind a `requires` edge, so the map can remove it. */
@@ -1298,6 +1292,44 @@ export class CourseMapPageComponent {
     this.sections().map(section => ({ value: section.id, label: section.name })),
   );
   readonly selectedUnitId = computed(() => this.selected()?.sectionId ?? '');
+
+  /** Folded sections of the selected node's panel: closed until the teacher asks for them (M-11). */
+  readonly requirementsSectionOpen = signal(false);
+  readonly locationSectionOpen = signal(false);
+
+  /**
+   * The less frequent actions of the selected node, behind one menu so the panel keeps a single
+   * primary action. The destructive one goes last (M-11).
+   */
+  readonly nodeMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const items: GenericMenuItem[] = [];
+    if (this.hasMaterial()) {
+      items.push({ id: 'material', label: this.i18n.t('courseMap.viewMaterial') });
+    }
+    items.push({ id: 'connect', label: `${this.i18n.t('courseMap.connect')} (C)` });
+    items.push({ id: 'delete', label: this.i18n.t('courseMap.delete'), danger: true });
+    return items;
+  });
+
+  onNodeMenuSelect(item: GenericMenuItem): void {
+    switch (item.id) {
+      case 'material':
+        this.openMaterial();
+        break;
+      case 'connect':
+        this.startConnectMode();
+        break;
+      case 'delete':
+        this.requestRemoveSelected();
+        break;
+    }
+  }
+
+  /** Name of the unit the selected node lives in, shown while the location section is folded. */
+  readonly selectedUnitName = computed(
+    () => this.unitOptions().find(option => option.value === this.selectedUnitId())?.label ?? '',
+  );
 
   /** Moves the selected node to the unit picked in the panel: the keyboard path of the drag. */
   onMoveUnitChange(sectionId: string): void {
@@ -1587,10 +1619,13 @@ export class CourseMapPageComponent {
   }
 
   /** Where the requirements picker goes back to: this map, as it is now. */
-  requirementsLink(owner: 'node' | 'section', id: string): string {
+  requirementsLink(owner: 'node' | 'section', id: string): UrlTree {
     const course = this.store.courseCohortId() ?? '';
-    const returnUrl = encodeURIComponent(this.router.url);
-    return `/roadmap/teacher/course/${course}/requirements?owner=${owner}&id=${id}&returnUrl=${returnUrl}`;
+    // A UrlTree keeps `?owner=…&id=…&returnUrl=…` as query params; a string with the query inside
+    // was encoded as part of the path and led to the not-found page.
+    return this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
+      queryParams: { owner, id, returnUrl: this.router.url },
+    });
   }
 
   /**
@@ -1729,14 +1764,49 @@ export class CourseMapPageComponent {
 
   readonly assistantOpen = signal(false);
   readonly assistantSaving = signal(false);
+  readonly contentUploadPending = signal(false);
+  readonly contentUploadError = signal<string | null>(null);
+  readonly uploadedContent = signal<CourseContent | null>(null);
 
   openAssistant(): void {
+    this.contentUploadError.set(null);
+    this.uploadedContent.set(null);
     this.assistantOpen.set(true);
   }
 
   closeAssistant(): void {
     this.assistantOpen.set(false);
     this.assistantSaving.set(false);
+    this.contentUploadError.set(null);
+    this.uploadedContent.set(null);
+  }
+
+  onAssistantContentUpload(request: SectionContentPublishRequest): void {
+    if (this.contentUploadPending()) return;
+    const courseCohortId = this.store.courseCohortId();
+    if (!courseCohortId) {
+      this.contentUploadError.set(this.i18n.t('courses.sectionSettings.errors.contentGeneric'));
+      return;
+    }
+
+    this.contentUploadPending.set(true);
+    this.contentUploadError.set(null);
+    this.courseContentService
+      .publish(courseCohortId, request.draft, request.courseSectionId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.contentUploadPending.set(false)),
+      )
+      .subscribe({
+        next: content => {
+          this.uploadedContent.set(content);
+          this.contentUploadError.set(null);
+          this.store.loadMaterials();
+        },
+        error: (error: unknown) => {
+          this.contentUploadError.set(contentErrorMessage(error, this.i18n));
+        },
+      });
   }
 
   onAssistantSave(result: NodeWizardResult): void {

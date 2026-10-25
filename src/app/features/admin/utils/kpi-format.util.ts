@@ -20,3 +20,12 @@ export function formatPercent(value: number | null | undefined): string {
 export function formatCount(value: number | null | undefined): string {
   return value == null ? HIDDEN_VALUE : value.toString();
 }
+/**
+ * Formats a Net Promoter Score of the KPI dashboard.
+ *
+ * @param value the NPS score, or null/undefined when the backend hides it.
+ * @returns the score with one decimal, or a dash.
+ */
+export function formatNps(value: number | null | undefined): string {
+  return value == null ? HIDDEN_VALUE : value.toFixed(1);
+}

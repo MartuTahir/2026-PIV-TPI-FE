@@ -11,6 +11,8 @@ export type LlmFunction =
   | 'PRACTICAL_GRADER'
   | 'GENERATOR'
   | 'AUTHORING'
+  | 'OPEN_ANSWER_GRADER'
+  | 'AGENT'
   | 'EMBEDDING';
 
 /**
@@ -30,8 +32,10 @@ export interface FunctionSpec {
 /** Same order as the approved mockup; the Generator goes after the Evaluator. */
 export const FUNCTIONS: readonly FunctionSpec[] = [
   { key: 'TUTOR', kind: 'chat' },
+  { key: 'AGENT', kind: 'chat' },
   { key: 'MODERATOR', kind: 'chat' },
   { key: 'EVALUATOR', kind: 'chat' },
+  { key: 'OPEN_ANSWER_GRADER', kind: 'chat' },
   { key: 'GENERATOR', kind: 'chat', platformOnly: true },
   { key: 'AUTHORING', kind: 'chat' },
   { key: 'PRACTICAL_GRADER', kind: 'chat' },
@@ -280,6 +284,8 @@ export const MAX_CHAT_MODERATION_BACKUPS = 1;
 /** `GET /llm/model-assignments/{function}`. */
 export interface SingleAssignment {
   readonly modelDeploymentId: string;
+  /** Only the Agent: `TUTOR` while it has no model of its own and uses the Tutor's. */
+  readonly inheritedFrom?: 'TUTOR' | null;
 }
 
 /** An evaluator deployment (`/llm/admin/evaluator-models/**`). */
@@ -305,8 +311,22 @@ export interface CourseAssignment {
   readonly assignedAt?: string | null;
 }
 
-/** What a personal key can be activated for in a course (decision of 2026-10-21). */
-export type PersonalKeyUse = 'generator' | 'tutor';
+/** Why the platform cut a personal key: no balance left at the provider, or repeated failures. */
+export type SuspendedReason = 'PROVIDER_ECONOMIC_QUOTA' | 'REPEATED_FAILURES';
+
+/**
+ * What a personal key can be activated for in a course. The generator is one per teacher; every
+ * other use is one per course.
+ */
+export type PersonalKeyUse =
+  | 'generator'
+  | 'tutor'
+  | 'moderator'
+  | 'authoring'
+  | 'practical_grader'
+  | 'open_answer_grader'
+  | 'agent'
+  | 'evaluator';
 
 /**
  * A personal key activated in a course (`GET /llm/courses/{id}/personal-keys`). The generator is
@@ -317,8 +337,17 @@ export interface PersonalKeyActivation {
   readonly function: PersonalKeyUse;
   readonly ownerUserId: string;
   readonly mine: boolean;
-  /** `UNAVAILABLE` when the key or the model was disabled or removed: the platform answers. */
-  readonly status: 'ACTIVE' | 'UNAVAILABLE';
+  /**
+   * `UNAVAILABLE` when the key or the model was disabled or removed; `SUSPENDED` when the platform
+   * cut the key (see `suspendedReason`). In both the platform answers meanwhile.
+   */
+  readonly status: 'ACTIVE' | 'UNAVAILABLE' | 'SUSPENDED';
+  /** Why the key is suspended; only for its owner. */
+  readonly suspendedReason?: SuspendedReason | null;
+  /** When it was suspended (ISO-8601); only for its owner. */
+  readonly suspendedAt?: string | null;
+  /** Only for `REPEATED_FAILURES`: when the suspension ends by itself (ISO-8601). */
+  readonly suspendedUntil?: string | null;
   /** Only for its owner. */
   readonly model?: {
     readonly modelDeploymentId: string;

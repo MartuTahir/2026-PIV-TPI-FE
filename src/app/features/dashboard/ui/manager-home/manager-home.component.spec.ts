@@ -5,12 +5,18 @@ import { Observable, of } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
-import { AdminUser, WhitelistRequest } from '../../../admin/data-access/admin-users.model';
+import {
+  AdminUser,
+  WhitelistRequestPageResponse,
+  WhitelistRequestStatus,
+} from '../../../admin/data-access/admin-users.model';
 import { DashboardService } from '../../data-access/dashboard.service';
 import { ManagerHomeComponent } from './manager-home.component';
 
 describe('ManagerHomeComponent', () => {
   it('summarizes only the gestor-accessible queues and cohorts', async () => {
+    const pageRequests: { status?: WhitelistRequestStatus; page?: number; size?: number }[] = [];
+    let fullQueueRequested = false;
     TestBed.configureTestingModule({
       imports: [ManagerHomeComponent],
       providers: [
@@ -38,11 +44,24 @@ describe('ManagerHomeComponent', () => {
                   accountStatus: 'ACTIVE',
                 },
               ]),
-            listWhitelistRequests: (): Observable<WhitelistRequest[]> =>
-              of([
-                { id: 'r1', email: 'prof@example.test', status: 'PENDING' },
-                { id: 'r2', email: 'old@example.test', status: 'APPROVED' },
-              ]),
+            listWhitelistRequests: (): Observable<never[]> => {
+              fullQueueRequested = true;
+              return of([]);
+            },
+            listWhitelistRequestsPage: (options: {
+              status?: WhitelistRequestStatus;
+              page?: number;
+              size?: number;
+            }): Observable<WhitelistRequestPageResponse> => {
+              pageRequests.push(options);
+              return of({
+                content: [{ id: 'r1', email: 'prof@example.test', status: 'PENDING' }],
+                page: 0,
+                size: 3,
+                totalElements: 42,
+                totalPages: 14,
+              });
+            },
           },
         },
         {
@@ -68,7 +87,10 @@ describe('ManagerHomeComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('prof@example.test');
-    expect(host.textContent).not.toContain('old@example.test');
+    // The stat counts the whole pending queue from the page total, not from the preview rows.
+    expect(host.querySelector('generic-stat')?.textContent).toContain('42');
+    expect(pageRequests).toEqual([{ status: 'PENDING', size: 3 }]);
+    expect(fullQueueRequested).toBe(false);
     expect(host.textContent).toContain('Programación IV');
     expect(host.querySelectorAll('generic-stat').length).toBe(3);
     expect(host.querySelector('a[href="/admin/whitelist"]')).not.toBeNull();

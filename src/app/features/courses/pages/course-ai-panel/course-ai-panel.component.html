@@ -1,0 +1,31 @@
+<app-course-ai-models
+  [assignments]="assignments.value()"
+  [deployments]="deployments.value()"
+  [activations]="activations.value()"
+  [drawerExtras]="extras()"
+  [loading]="loading()"
+  [failed]="failed()"
+  [deploymentsFailed]="deploymentsFailed()"
+  (retry)="retry()"
+/>
+
+@for (use of uses; track use) {
+  <ng-template #slot>
+    <app-personal-key-use
+      [row]="rowFor(use)"
+      [options]="optionsByUse()[use]"
+      [picked]="pickedOf(use)"
+      [hasKeys]="hasKeys()"
+      [keysFailed]="keysFailed()"
+      (retryKeys)="retryKeys()"
+      [busy]="busy()[use] ?? false"
+      [noModelsKey]="noModelsKey(use)"
+      [fallback]="fallbackOf(use)"
+      [modelsPending]="modelsPendingOf(use)"
+      (pick)="pick(use, $event)"
+      (activate)="activate(use)"
+      (deactivate)="deactivate(use)"
+      (probe)="probe(use)"
+    />
+  </ng-template>
+}

@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,6 +27,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { LocalDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   Challenge,
@@ -50,6 +50,8 @@ import {
   baseXpFor,
   settingsContext,
 } from '../../utils/challenge-authoring.util';
+
+import { ChallengeDescriptionComponent } from '../challenge-description/challenge-description.component';
 import { QuizEditAvailability } from '../../utils/quiz-edit-availability.util';
 
 /**
@@ -60,7 +62,8 @@ import { QuizEditAvailability } from '../../utils/quiz-edit-availability.util';
   selector: 'app-challenge-side-panel',
   standalone: true,
   imports: [
-    DatePipe,
+    ChallengeDescriptionComponent,
+    LocalDateTimePipe,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,

@@ -6,6 +6,11 @@ import { inject, signal } from '@angular/core';
 import { Observable, map, of, throwError } from 'rxjs';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import type {
+  CourseContent,
+  CourseContentDraft,
+} from '../../../courses/data-access/course-content.models';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
 
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
@@ -48,6 +53,26 @@ let wireSections: BackendGraphViewSection[] | null = null;
 /** Makes the next graph read fail, to exercise the map's fallback to the section DTOs. */
 let graphFails = false;
 let graphReads = 0;
+let publishResult: Observable<CourseContent>;
+let publishCourseContent: (
+  courseCohortId: string,
+  draft: CourseContentDraft,
+  courseSectionId?: string,
+) => Observable<CourseContent>;
+
+const uploadedCourseContent: CourseContent = {
+  id: 'content-uploaded-1',
+  courseCohortId: COURSE_SEED_ID,
+  courseSectionId: 'section-1',
+  type: 'FILE',
+  title: 'apunte.pdf',
+  externalUrl: null,
+  fileName: 'apunte.pdf',
+  contentType: 'application/pdf',
+  size: 1024,
+  status: 'READY',
+  createdDatetime: '2026-10-24T10:00:00Z',
+};
 
 /**
  * The open roadmap as `GET /roadmaps/{id}/graph` carries it, with the positions the teacher saved
@@ -134,6 +159,8 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     wireSections = null;
     graphFails = false;
     graphReads = 0;
+    publishResult = of(uploadedCourseContent);
+    publishCourseContent = vi.fn(() => publishResult);
   });
   afterEach(() => {
     localStorage.clear();
@@ -156,6 +183,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
           useValue: {
             getCohortById: (): Observable<object> => of({ courseBaseName: 'Programación IV' }),
           },
+        },
+        {
+          provide: CourseContentService,
+          useValue: { publish: publishCourseContent },
         },
         {
           provide: ChallengePoolStore,
@@ -193,6 +224,35 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(kinds).toContain('section');
     expect(kinds).toContain('node');
     expect(component.edges().length).toBeGreaterThan(0);
+  });
+
+  it('publishes uploaded content in the page container and returns the confirmed content', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const file = new File(['content'], 'apunte.pdf', { type: 'application/pdf' });
+    const draft: CourseContentDraft = { type: 'FILE', title: 'apunte.pdf', file };
+
+    component.onAssistantContentUpload({ draft, courseSectionId: 'section-1' });
+    fixture.detectChanges();
+
+    expect(publishCourseContent).toHaveBeenCalledWith(COURSE_SEED_ID, draft, 'section-1');
+    expect(component.uploadedContent()).toEqual(uploadedCourseContent);
+    expect(component.contentUploadPending()).toBe(false);
+  });
+
+  it('keeps raw backend details out of content upload errors', async () => {
+    publishResult = throwError(() => ({ status: 500, error: { detail: 'internal stack trace' } }));
+    const fixture = await create();
+    const component = fixture.componentInstance;
+
+    component.onAssistantContentUpload({
+      draft: { type: 'LINK', title: 'Guía', url: 'https://example.test' },
+      courseSectionId: 'section-1',
+    });
+
+    expect(component.contentUploadError()).not.toContain('internal stack trace');
+    expect(component.contentUploadError()).not.toBeNull();
+    expect(component.contentUploadPending()).toBe(false);
   });
 
   it('leaves the units to Courses: none is created, edited or removed from the map (T-37.1)', async () => {
@@ -396,14 +456,23 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const buttonsOf = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement[] =>
       Array.from(dialogOf(fixture)?.querySelectorAll<HTMLButtonElement>('button') ?? []);
 
-    const deleteButton = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement => {
-      const button = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-          '.side-actions button',
-        ),
-      ).find(b => b.textContent?.trim() === 'Borrar');
-      if (!button) throw new Error('delete button not rendered');
-      return button;
+    const menuTrigger = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement => {
+      const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.side-primary generic-dropdown button',
+      );
+      if (!trigger) throw new Error('actions menu not rendered');
+      return trigger;
+    };
+
+    /** Opens the "more actions" menu of the selected node and returns its delete entry. */
+    const deleteButton = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLElement => {
+      menuTrigger(fixture).click();
+      fixture.detectChanges();
+      const item = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+        entry => entry.textContent?.trim() === 'Borrar',
+      );
+      if (!item) throw new Error('delete entry not rendered in the menu');
+      return item;
     };
 
     it('asks first, names the node and removes nothing yet', async () => {
@@ -490,12 +559,12 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(dialogOf(fixture)).toBeNull();
     });
 
-    it('gives the focus back to the delete button when it is cancelled', async () => {
+    it('gives the focus back to the actions menu when it is cancelled', async () => {
       const { fixture } = await withSelectedNode();
-      const trigger = deleteButton(fixture);
+      const trigger = menuTrigger(fixture);
       trigger.focus();
 
-      trigger.click();
+      deleteButton(fixture).click();
       fixture.detectChanges();
       expect(dialogOf(fixture)).not.toBeNull();
 
@@ -528,9 +597,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const [a, b, target] = ids.slice(-3);
 
     component.select(target);
+    component.requirementsSectionOpen.set(true);
     fixture.detectChanges();
     const rulesButton = Array.from(
-      root.querySelectorAll<HTMLElement>('.side-actions generic-button'),
+      root.querySelectorAll<HTMLElement>('.side-fold-body generic-button'),
     ).find(button => button.textContent?.includes('Reglas'));
     rulesButton?.click();
     fixture.detectChanges();
@@ -897,6 +967,62 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(root.querySelector('.side-subsections-inner')?.textContent).toContain(
         'Claro del bosque',
       );
+    });
+  });
+
+  describe('side panel of a selected node (M-11)', () => {
+    async function withNodeSelected(): Promise<{
+      fixture: ComponentFixture<CourseMapPageComponent>;
+      component: CourseMapPageComponent;
+      root: HTMLElement;
+    }> {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const activity = component.sections()[0]?.activities[0];
+      if (!activity) throw new Error('seed section without activities');
+      component.select(activity.id);
+      fixture.detectChanges();
+      return { fixture, component, root: fixture.nativeElement as HTMLElement };
+    }
+
+    it('leads with one primary action and keeps the rest in a menu', async () => {
+      const { component, root } = await withNodeSelected();
+
+      const primary = Array.from(root.querySelectorAll('.side-primary generic-button')).map(
+        button => button.textContent?.trim(),
+      );
+      expect(primary[0]).toBeTruthy();
+      expect(primary.length).toBeLessThanOrEqual(2);
+      expect(root.querySelector('.side-primary generic-dropdown')).not.toBeNull();
+      // The old pile of equal buttons is gone
+      expect(root.querySelectorAll('.side-actions generic-button').length).toBe(0);
+      expect(component.nodeMenuItems().map(item => item.id)).toContain('connect');
+    });
+
+    it('puts the destructive action last in the menu and marks it as danger', async () => {
+      const { component } = await withNodeSelected();
+
+      const items = component.nodeMenuItems();
+      expect(items.at(-1)).toMatchObject({ id: 'delete', danger: true });
+      expect(items.filter(item => item.danger).length).toBe(1);
+    });
+
+    it('folds the requirements and the location until they are asked for', async () => {
+      const { component, root } = await withNodeSelected();
+
+      expect(component.requirementsSectionOpen()).toBe(false);
+      expect(component.locationSectionOpen()).toBe(false);
+      expect(root.querySelectorAll('.map-side generic-disclosure').length).toBe(2);
+      // The unit the node lives in stays visible while the section is folded
+      expect(component.selectedUnitName()).not.toBe('');
+    });
+
+    it('builds the requirements link as a URL with query params, not an encoded path', async () => {
+      const { component } = await withNodeSelected();
+
+      const url = component.requirementsLink('node', 'node-1').toString();
+      expect(url).toContain('/requirements?owner=node&id=node-1&returnUrl=');
+      expect(url).not.toContain('%3F');
     });
   });
 
