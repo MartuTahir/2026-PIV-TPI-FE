@@ -171,6 +171,7 @@ const NODE_NAME_MIN = 2;
   ],
   template: `
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       size="lg"
       [title]="'nodeWizard.title' | t"

@@ -544,6 +544,20 @@ describe('CommunityPageComponent', () => {
         `/courses/${mockCohortId}/community/moderators`,
       ]);
     });
+
+    it('gives a student moderator the moderation tray but not the moderators panel', () => {
+      store.setMe({
+        ...mockMe,
+        cohortRole: 'STUDENT',
+        isCohortModerator: true,
+        permissions: { ...mockMe.permissions, canManageReports: true, canAssignModerators: false },
+      });
+      fixture.detectChanges();
+
+      expect(links().map(link => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
+        ['community.management.moderation', `/courses/${mockCohortId}/community/moderation`],
+      ]);
+    });
   });
 
   describe('feed views', () => {

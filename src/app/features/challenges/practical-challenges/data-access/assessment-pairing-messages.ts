@@ -112,7 +112,8 @@ export function describeSessionStatus(
     case 'EXPIRED':
       return view('ended', 'neutral');
     default:
-      return view('none', 'neutral');
+      // Nothing linked yet: the next move is the student's, so it reads as attention.
+      return view('none', 'gold');
   }
 }
 
